@@ -1,0 +1,9 @@
+-e git+https://github.com/mike-china-80/AcpGenerator.git@e199c13461e0ad2caadf91dae5cab128a71da522#egg=acpgen
+colorama==0.4.6
+iniconfig==2.3.1
+packaging==26.4
+pip==26.2.1
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+ruamel.yaml==0.19.1
