@@ -125,16 +125,31 @@ ITSO conduct their required integration reviews in independent sessions.
 
 ## Task branches and releases
 
-1. Start each approved implementation task on `task/<id>` from the current `origin/master`. Use the same branch for all attempts at that task. The Project Lead records the branch and worktree for each task.
-2. Before integration review, fetch the latest `origin/master` and merge it into the task branch. The tester and ITSO independently approve the same synchronized task commit. When either rejects it, correct the task on its existing branch and verify the corrected commit.
-3. The primary thread or console operator coordinates one Git integration at a time. Once the two reviews approve the synchronized commit, update the clean `master` checkout, merge the approved commit into it with `--no-ff` (a visible merge commit keeps the task branch in the graph — fast-forward leaves no trace and IDE logs then look like unmerged parallel lanes), and push `master`. Verify the published commit. If `origin/master` advances before the push, synchronize the task branch again and obtain fresh approvals for the new commit before retrying an ordinary push.
-4. After all tasks and the version document are published on `master` and the global work is verified, the Project Lead creates a local branch named `vX.Y.Z` at the verified published commit containing `docs/releases/vX.Y.Z.md`. Use the version agreed for the global work. If that branch already points to the verified commit, record it as already created. If it points elsewhere, raise the naming conflict for a decision. Obtain authorization for any remote publication of the version branch.
+**Integration branch.** Integration happens on the repository's **default
+branch** (`main` in this repository), never on a branch name written from
+memory. The default branch is resolved in this order, with no silent fallback
+and no guessed name:
+
+1. an explicit branch argument;
+2. `git ls-remote --symref origin HEAD`;
+3. `git symbolic-ref refs/remotes/origin/HEAD`;
+4. otherwise a coded `DeliveryError` that names the sources tried.
+
+`orchestration/delivery.py` implements exactly this order. The steps below
+write "the default branch" and `origin/<default>` for that reason: a repository
+whose default branch is `main` and one whose default branch is `master` follow
+the same instructions.
+
+1. Start each approved implementation task on `task/<id>` from the current `origin/<default>`. Use the same branch for all attempts at that task. The Project Lead records the branch and worktree for each task.
+2. Before integration review, fetch the latest `origin/<default>` and merge it into the task branch. The tester and ITSO independently approve the same synchronized task commit. When either rejects it, correct the task on its existing branch and verify the corrected commit.
+3. The primary thread or console operator coordinates one Git integration at a time. Once the two reviews approve the synchronized commit, update the clean default-branch checkout, merge the approved commit into it with `--no-ff` (a visible merge commit keeps the task branch in the graph — fast-forward leaves no trace and IDE logs then look like unmerged parallel lanes), and push the default branch. Verify the published commit. If the remote default branch advances before the push, synchronize the task branch again and obtain fresh approvals for the new commit before retrying an ordinary push.
+4. After all tasks and the version document are published on the default branch and the global work is verified, the Project Lead creates a local branch named `vX.Y.Z` at the verified published commit containing `docs/releases/vX.Y.Z.md`. Use the version agreed for the global work. If that branch already points to the verified commit, record it as already created. If it points elsewhere, raise the naming conflict for a decision. Obtain authorization for any remote publication of the version branch.
 
 ## Git hygiene and long-run practices
 
 - Push each task branch early and often: `git push -u origin task/<id>` after the first verified commit and after each later one. A commit that is not pushed does not exist.
-- Never force-push a shared branch; `--force-with-lease` only on your own task branch. `master` is merged with `--no-ff` and never rebased or rewritten, per the procedure above.
-- Do not delete merged task branches without an explicit decision. Merged branches remain ancestors of `master` (`git branch --merged master` lists them); deleting them is a separate, explicit cleanup step, never automatic.
+- Never force-push a shared branch; `--force-with-lease` only on your own task branch. The default branch is merged with `--no-ff` and never rebased or rewritten, per the procedure above.
+- Do not delete merged task branches without an explicit decision. Merged branches remain ancestors of the default branch (`git branch --merged` with the default branch as its argument lists them); deleting them is a separate, explicit cleanup step, never automatic.
 - Version branches are persisted on the remote: once the version is authorized for publication, push the `vX.Y.Z` branch (and the `vX.Y.Z` tag) to `origin` so the release line survives locally-deleted worktrees. Until then, keep the branch local.
 - Long agent turns must not go silent: `orchestration.backends` prints a heartbeat line every `HEARTBEAT_SECONDS` (60 s) during a turn, because clients cut connections that produce no output for ~12 minutes. Interrupt stays available at any time via `turn/interrupt`.
 - The full reference is [docs/git-acp-practices.md](docs/git-acp-practices.md): ACP client/agent practices and the git branch/push/merge/version rules.
@@ -142,5 +157,5 @@ ITSO conduct their required integration reviews in independent sessions.
 ## Commit and push
 
 - At the end of each verified change, first display the summary of the result, the checks, the files to include, the target branch and a commit message suited to the diff and the repository conventions.
-- Use the task integration procedure when the approved plan includes that delivery. Push integration only after both independent approvals and the required checks.
+- Use the task integration procedure when the approved plan includes that delivery. Integration pushes go to the default branch resolved by that procedure, never to a branch name assumed from memory. Push integration only after both independent approvals and the required checks.
 - If the next step has not already been requested, then display the interactive question with three choices: "Commit and push", "Commit only" or "Keep changes local". The question must be the last element displayed before the user's answer. Keep the turn open so the choices remain accessible. After the answer, perform the chosen action, then display the result. If the interactive tool is unavailable, end the summary with the same question and the same choices in the conversation.

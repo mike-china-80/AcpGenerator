@@ -68,15 +68,16 @@ When the Project Lead delegates a sub-task to a specialist:
 3. **Integration and verification.** The sub-task lead defines the
    integration point (how sub-sub-task results compose into a small runnable
    increment/preview), merges the sub-sub-task branches sequentially — one Git
-   integration at a time, never directly to `master` — into **one synchronized
-   commit**, runs the acceptance checks per sub-sub-task commit (fail fast)
-   and fully re-runs them on the integrated commit, recording per-criterion
-   status, method, evidence, and the exact commit SHAs in `docs/tasks/<id>.md`,
-   and reports completion to the primary thread. Blocking findings (ITSO
-   Critical/High, tester release-blocking) are escalated immediately and
-   directly to the primary thread **in parallel with** the sub-task lead, which
-   must forward all unresolved findings; the tester and ITSO integration
-   reviews of the synchronized commit remain in sessions independent of the
+   integration at a time, never directly to the default branch — into **one
+   synchronized commit**, runs the acceptance checks per sub-sub-task commit
+   (fail fast) and fully re-runs them on the integrated commit, recording
+   per-criterion status, method, evidence, and the exact commit SHAs in
+   `docs/tasks/<id>.md`, and reports completion to the primary thread. Blocking
+   findings (ITSO Critical/High, tester release-blocking) are escalated
+   immediately and directly to the primary thread **in parallel with** the
+   sub-task lead, which must forward all unresolved findings; the tester and
+   ITSO integration reviews of the synchronized commit remain in sessions
+   independent of the
    sub-task lead and its children (gatekeeping unchanged — see
    [Role gatekeeping](#role-gatekeeping)). Note: agents spawned inside a client
    session (not by the console) appear as `external` in `agents list` and are
@@ -118,9 +119,10 @@ When the Project Lead delegates a sub-task to a specialist:
 
 - `python -m orchestration create acp manifest.json` runs named `acpgen` steps.
   Allowed commands are the `spec/acpgen.spec (Part B)` section 5 set: `discover`, `select`,
-  `suggest`, `validate`, `generate`, `deploy`, `diff`. At the L1 stage only
-  `discover` and `select` are implemented; the remaining commands are
-  whitelisted for later increments and exit non-zero if invoked now.
+  `suggest`, `validate`, `generate`, `deploy`, `diff`. All eight commands of that section
+  are registered in the CLI; a command whose increment has not landed exits 1 with
+  `Error: <cmd> is not implemented in this build`, so a step that names one fails
+  cleanly. The eighth command, `gui`, is loopback-only and is not a console step.
 - ACP runs require only `AGENTS.md` at the workspace root and `acpgen` on
   `PATH`. Codex runs additionally require `.codex/config.toml` and a trusted
   project. See [README.md](../README.md#workflow-console) for the full console

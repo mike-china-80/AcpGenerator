@@ -1,7 +1,11 @@
 
 # Live tail of the selected transcript (v1.5, L5 amendment)
 
-Implementation of [spec/agent-control-plane.spec](../../spec/agent-control-plane.spec)
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
+
+Implementation of [spec/acpgen.spec (Part A)](../../spec/acpgen.spec)
 v1.5, normative §16.8: the L5 monitoring GUI gains a **live tail** — selecting
 a transcript (run/step/attempt or external source/thread) streams its new
 lines, the `tail -f` equivalent, into the left pane below the transcript list.

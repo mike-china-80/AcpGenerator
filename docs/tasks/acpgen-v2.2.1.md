@@ -1,4 +1,10 @@
+> Evidence status: not evidenced in this history. The files, branches, commits and test counts cited below are absent from this repository's history and cannot be reproduced. Read this document as a description of intent, not as verification evidence.
+
 # Task acpgen-v2.2.1 — residuals of the v2.2 line (T1 code, T2 spec, T3 security)
+
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
 
 Implements the approved plan T4 residuals on branch `task/acpgen-residuals`,
 against [spec/acpgen.spec](../../spec/acpgen.spec) **Part B v2.2.1**: T1 code

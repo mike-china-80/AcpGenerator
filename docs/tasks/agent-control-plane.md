@@ -1,6 +1,10 @@
 # Agent control plane (L1-L5)
 
-Implementation of [spec/agent-control-plane.spec](../../spec/agent-control-plane.spec)
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
+
+Implementation of [spec/acpgen.spec (Part A)](../../spec/acpgen.spec)
 (spec v1.4): ACP transcript capture with a transcript explorer, read-only
 detection of running agent processes with a local registry, a stdlib-only MCP
 server, external transcript readers, the L4 layer (generic ACP client, server

@@ -48,5 +48,6 @@ launching environment's credentials directly.
   object embedded in prose).
 - Approval prompts from the agent (`session/request_permission`) are refused
   with -32601 by default; the write step avoids them via `accept-edits` mode.
-- The spec (`spec/agent-control-plane.spec`) still names the Codex App Server;
-  a spec amendment naming vibe-acp as default backend is a follow-up.
+- The spec (`spec/acpgen.spec` Part A, formerly `spec/agent-control-plane.spec`)
+  still names the Codex App Server; a spec amendment naming vibe-acp as default
+  backend is a follow-up.

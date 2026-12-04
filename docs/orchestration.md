@@ -91,11 +91,13 @@ questions are printed and the run stops instead of retrying.
 The console delivers finished work itself — it never commits (the agent
 commits on the `task/*` branch with the Mistral Vibe trailer), but when a run
 completes on a `task/*` branch, `start` automatically merges the branch into
-`master` with a `--no-ff` merge commit in a temporary worktree, pushes
-`master`, verifies the published commit with `ls-remote`, and — when the run
-request contains `release vX.Y.Z` — creates the `vX.Y.Z` branch and annotated
-tag at the published commit and pushes both. After a verified push, the local
-checkout is synced too: `checkout master` + `merge --ff-only origin/master`
+the repository's default branch (`main` here, resolved as described in
+[AGENTS.md](../AGENTS.md#task-branches-and-releases)) with a `--no-ff` merge
+commit in a temporary worktree, pushes that branch, verifies the published
+commit with `ls-remote`, and — when the run request contains `release vX.Y.Z` —
+creates the `vX.Y.Z` branch and annotated tag at the published commit and
+pushes both. After a verified push, the local checkout is synced too: checkout
+of the default branch plus `merge --ff-only` of its remote-tracking ref
 (best-effort — a local sync failure never fails the delivery). Use
 `start RUN_ID --no-deliver` to skip delivery. The same delivery is available manually:
 
@@ -172,9 +174,11 @@ python -m orchestration start RUN_ID
 
 - Allowed step commands are the [spec/acpgen.spec (Part B)](../spec/acpgen.spec) section 5
   set: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
-  `diff`. At the L1 stage only `discover` and `select` are implemented; the
-  other commands are whitelisted for later increments and exit non-zero if
-  invoked now.
+  `diff`. All eight commands of that section are registered in the CLI; a
+  command whose increment has not landed exits 1 with
+  `Error: <cmd> is not implemented in this build`, so a step that names one
+  fails cleanly instead of producing partial output. The eighth command, `gui`,
+  is loopback-only and is not a console step.
 - Arguments are passed to `acpgen` as separate strings, without a shell. A step
   passes only on exit code 0, once its effects are durable. An ACP stop takes
   effect at the next step boundary.

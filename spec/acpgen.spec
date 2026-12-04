@@ -2,15 +2,18 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.2.1            |
+| Version     | v2.3.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 
-This single spec merges the former `spec/agent-control-plane.spec` (**Part A**)
-and `spec/acp1.spec` (**Part B**). The two functionalities stay separated: each
-part keeps its own section numbering (§1–§19), so a bare "§N" reference is
-relative to the part it appears in; from outside, qualify as "Part A §6.6" or
-"Part B §5".
+This single spec merges the two former specifications: the local agent control
+plane (**Part A**) and the `acpgen` mapping generator (**Part B**). The two
+functionalities stay separated: each part keeps its own section numbering
+(Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
+it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
+
+The release version is `v2.3.0`; each part declares its own **component**
+version, which is not the release version (§20 V1-V6).
 
 ---
 
@@ -47,15 +50,23 @@ role profiles, the `docs/` tree, and the test suite — all from this single spe
 
 ---
 
-## Part A — Local agent control plane over ACP/MCP (former spec/agent-control-plane.spec, v1.8)
+## Part A — Local agent control plane over ACP/MCP (former Part A specification, v1.8)
 
 
-| Key         | Value                                              |
-|-------------|----------------------------------------------------|
-| Version     | 1.11 (v1.11 amendment: Runs/Threads tab column reordering + vibe-only backend, §16.11; v1.10: backend stderr capture/classification/surfacing, §16.10; v1.9 GUI live-tail amendments: no horizontal overflow, try json json.dumps(json_object, indent=2) to set it more readable, transcript pane auto-scroll, Kill button required) |
-| Date        | 2026-12-04                                         |
-| Status      | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 amendment normative |
-| Deliverable | Extensions to the `orchestration` console package  |
+| Key               | Value                                              |
+|-------------------|----------------------------------------------------|
+| Component version | 1.11.0 (Part A; independent)                       |
+| Date              | 2026-12-04                                         |
+| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 amendment normative. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`). |
+| Deliverable       | Extensions to the `orchestration` console package  |
+
+Note - Part A version history. The component version is `1.11.0`, independent of
+the release version (§20 V1-V6). It supersedes the former header value `1.11`,
+whose amendment trail reads: v1.11 amendment - Runs/Threads tab column reordering
+and vibe-only backend (§16.11); v1.10 - backend stderr capture, classification and
+surfacing (§16.10); v1.9 - GUI live-tail amendments (no horizontal overflow,
+`json.dumps(..., indent=2)` readability, transcript pane auto-scroll, Kill button
+required).
 
 v1.1–v1.4 were reviewed read-only by the analyst, architect, dba_dwh_specialist,
 itso, developer, tester, documentalist, and designer roles (branch
@@ -728,9 +739,10 @@ python -m orchestration deliver [--release vX.Y.Z] [--no-push]                  
 ### 11.1 Delivery — `deliver` and auto-delivery on run completion (normative)
 
 The console never commits; the agent commits on the `task/*` branch (with the
-Mistral Vibe trailer). Delivery merges the current task branch into `master`
-with a `--no-ff` merge commit in a temporary worktree, pushes `master`, and
-verifies the published commit with `ls-remote`; a mismatch fails the delivery.
+Mistral Vibe trailer). Delivery merges the current task branch into the
+**integration branch** with a `--no-ff` merge commit in a temporary worktree,
+pushes the integration branch, and verifies the published commit with
+`ls-remote`; a mismatch fails the delivery.
 When a run completes on a `task/*` branch, `start` auto-delivers (skip with
 `--no-deliver`), detecting the release version from a `release vX.Y.Z` marker
 in the run request, falling back to the spec header `Version`). `--release`
@@ -738,8 +750,30 @@ takes **no argument**: the version is always read from the `spec/acpgen.spec`
 header (the spec is the judge), and the `vX.Y.Z` branch + annotated tag are
 created at the published commit and pushed; existing refs are never
 overwritten. After a verified push, the
-local checkout is synced (`checkout master` + `merge --ff-only origin/master`,
-best-effort). Delivery refuses a dirty worktree and a non-`task/*` branch.
+local checkout is synced (`checkout <integration branch>` + `merge --ff-only
+origin/<integration branch>`, best-effort). Delivery refuses a dirty worktree
+and a non-`task/*` branch.
+
+**Integration branch resolution (normative).** Delivery, and every instruction
+that describes it, resolves the integration branch instead of assuming a name:
+this repository integrates on `main`, another clone may integrate on `master`,
+and neither name may be written into the code. The branch is resolved in this
+order, and the first step that yields a value wins:
+
+1. the **explicit branch supplied by the caller** (the branch argument of the
+   `deliver` entry point; whether a CLI option also exposes it is an
+   implementation detail of that entry point);
+2. `git ls-remote --symref origin HEAD` - the branch the remote `HEAD` points
+   at, read from the `ref: refs/heads/<name>` line, without fetching objects;
+3. `git symbolic-ref --short refs/remotes/origin/HEAD` - the local record of the
+   remote default branch;
+4. otherwise **fail closed**: raise the coded `DeliveryError`, report the probes
+   that were attempted, exit non-zero and change nothing.
+
+There is **no branch-name literal and no silent default** in the resolution, in
+the post-push sync, or in any sentence of this part that mentions the
+integration branch. A step that reaches item 4 aborts; it never guesses a name,
+never retries against the other common name, and never reports success.
 
 **Merge source.** After `fetch origin`, delivery merges `origin/<branch>`;
 if that remote ref does not exist (task branch never pushed), it falls back
@@ -748,7 +782,20 @@ the remote one.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
-Run with the project venv: `.\.venv\Scripts\python.exe -B -m unittest discover -s tests`.
+**This suite does not exist (`NT-PARTA-SUITE`).** No `tests/` tree is tracked in
+this repository and none has ever been committed in this history. The case list
+below is the contract a future Part A suite must satisfy: it is normative for
+that suite and evidence for nothing today. No Part A test count, pass rate or
+"all green" statement may be claimed in any task note, `CHANGELOG.md` entry or
+release document, and no `BLK-*` or `NT-*` code counts as coverage.
+
+What is claimed about Part A in this release is bounded to: the 15 normative
+modules of §4 exist, every module byte-compiles and imports on CPython 3.14.7,
+and `python -m orchestration --version` prints `1.11.0` and exits 0 without
+writing state. The Part A §12, §16.6, §16.11 and §16.12 obligations are **unmet**
+and recorded as `NT-PARTA-SUITE`, `NT-PARTA-PRESENT` and `NT-PARTA-GUARD`.
+
+Run the suite, once it exists, with the project venv: `.\.venv\Scripts\python.exe -B -m unittest discover -s tests`.
 
 - Extend the `FAKE_CODEX` App Server fixture (or a sibling fixture) to emit
   several `item/completed` types (tool call, error), a server→client request
@@ -828,7 +875,7 @@ Run with the project venv: `.\.venv\Scripts\python.exe -B -m unittest discover -
 - `docs/tasks/agent-control-plane.md` on the task branch: changes, how to try
   them, verification evidence, known limitations.
 - `CHANGELOG.md` entry under `## [Unreleased]` / `### Added`, citing
-  `spec/agent-control-plane.spec`.
+  `spec/acpgen.spec` (Part A).
 - When L1 lands: add the new commands to `docs/orchestration.md` and the
   `README.md` "Workflow console" section.
 
@@ -837,8 +884,8 @@ Run with the project venv: `.\.venv\Scripts\python.exe -B -m unittest discover -
 - [AGENTS.md](../AGENTS.md) — repository instructions (verification, language, changelog).
 - [README.md](../README.md#workflow-console) — console quick reference the new commands extend.
 - [docs/orchestration.md](../docs/orchestration.md) — complete console guide.
-- [tests/test_orchestration.py](../tests/test_orchestration.py) — the `FAKE_CODEX` fixture pattern §12 extends.
-- [spec/acp1.spec](acp1.spec) — the `acpgen` application specification.
+- [tests/test_orchestration.py](../tests/test_orchestration.py) — the `FAKE_CODEX` fixture pattern §12 extends (not present in this repository: see `NT-PARTA-SUITE`).
+- [spec/acpgen.spec](acpgen.spec) — this file; its Part B is the `acpgen` application specification.
 
 ## 16. Monitoring GUI (L5 — implemented)
 
@@ -1351,7 +1398,7 @@ When the operator points the console at a specification file (per
 [AGENTS.md](../AGENTS.md) "Requests via specification file"), for example:
 
 ```text
-python -m orchestration create codex "spec/agent-control-plane.spec"
+python -m orchestration create codex "spec/acpgen.spec"
 ```
 
 generation is **incremental and resumes from existing local state**:
@@ -1481,15 +1528,15 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
 
 ---
 
-## Part B — acp1: CDC_view → Raw Data Vault 2.1 mapping generator (former spec/acp1.spec, v2.1)
+## Part B — acpgen: CDC_view → Raw Data Vault 2.1 mapping generator (former Part B specification, v2.1)
 
 
-| Key         | Value                                    |
-|-------------|------------------------------------------|
-| Version     | 2.2.1                                    |
-| Date        | 2026-12-04                               |
-| Status      | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding) |
-| Deliverable | Python console application `acpgen`      |
+| Key               | Value                                    |
+|-------------------|------------------------------------------|
+| Component version | 2.3.0 (Part B; derived from the release version, §20 V1) |
+| Date              | 2026-12-04                               |
+| Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part |
+| Deliverable       | Python console application `acpgen`      |
 
 ---
 
@@ -1520,7 +1567,11 @@ Build a console application that:
 
 - Business Vault beyond PIT/Bridge (business rules, computed satellites).
 - Information marts.
-- Graphical / web interface.
+- Graphical / web interface - with one exception: the loopback-only
+  `acpgen gui` command and its `/about` page of §20 (V7-V15) are **in scope** as
+  the last increment (L7, §16). That exception is one local `http.server` bound to
+  `127.0.0.1`, read-only, with no static files and no route into a database
+  command; every other graphical or web surface stays out of scope.
 - Non-Oracle sources.
 
 ## 3. Glossary
@@ -1537,17 +1588,33 @@ Build a console application that:
 
 ## 4. Technical stack
 
-- Python ≥ 3.11, packaged with `pyproject.toml`, entry point `acpgen`.
-- Intended libraries:
-  - `oracledb` (thin mode): data dictionary reads;
-  - `typer`: CLI commands;
-  - `questionary` (or `InquirerPy`): interactive selection and validation;
-  - `rich`: tables / score display;
-  - `pydantic`: configuration file validation;
-  - `ruamel.yaml`: YAML read/write **preserving comments and ordering** (manual editing);
-  - `jinja2`: SQL and Python generation templates;
-  - Oracle Data Transforms Python API: mapping generation and deployment.
-- Tests: `pytest`, no database required (metadata fixtures).
+- Python ≥ 3.11, packaged with `pyproject.toml`, console script `acpgen`
+  (entry point `acpgen.cli:main`).
+- **Minimal dependency set (OD-4 b).** One required dependency and two optional
+  extras; nothing else may be imported at module scope.
+  - **Required: `ruamel.yaml`** - YAML read/write that preserves comments and
+    ordering, so `acp_model.yaml` stays hand-editable (§8).
+  - **Extra `db`: `oracledb`** (thin mode) - the live data-dictionary reads of
+    §6 and the ODT deployment seam of §12. It is imported lazily, inside
+    `acpgen/discovery.py` and `acpgen/odt_api.py` only, and never at package
+    import time: `acpgen --version`, `--help`, `select`, `suggest`, `validate`,
+    `generate`, `diff`, `deploy --dry-run` and `gui` all run without it.
+  - **Extra `test`: `pytest`** - runs the same `unittest` items as
+    `python -m unittest discover`; it is a runner, not a framework the
+    application imports.
+- The standard library covers everything else: `argparse` for the CLI,
+  `dataclasses` for the parsed model, `json`, `hashlib`, `textwrap` for the
+  presentation rules of §5.2, and `http.server` for the loopback GUI of §20,
+  imported lazily by `acpgen/gui.py` alone.
+- **Removed from the stack.** `typer`, `rich`, `questionary`, `InquirerPy`,
+  `prompt-toolkit`, `pydantic` and `jinja2` are not dependencies and are not
+  used: the CLI is `argparse`, the console output is plain ASCII (§5.2), the
+  interactive menu reads stdin directly (§9.7), the model is validated by
+  `dataclasses` plus explicit checks (§8), and SQL/Python artifacts are produced
+  by in-code templates (§11).
+- The Oracle Data Transforms Python API is reached only through
+  `acpgen/odt_api.py` (§12); no other module may import it.
+- Tests: no database required (metadata fixtures); see §15 and §16.
 
 ## 5. CLI commands
 
@@ -1564,6 +1631,32 @@ acpgen gui        [--port 8734]                                    → loopback-
 
 All commands are **idempotent** and **deterministic** (same input → same output, stable ordering).
 
+- `gui` is a command of the `acpgen` application but **not** a workflow-console
+  step: `orchestration/backends.py` pins
+  `ACP_COMMANDS = {discover, select, suggest, validate, generate, diff, deploy}`,
+  `gui` is not in that set, and a manifest naming `gui` is refused before any
+  step runs. Launching the GUI is a documented manual operator step (§20 V7+),
+  never a console step.
+- **No command accepts scripted input.** The interactive surfaces
+  (`select --interactive`, `suggest --interactive`, §9.7) read the terminal
+  only: there is no `--answers FILE` and no `--yes`-style option (plan decision
+  PD-1). The menu is exercised in-process through an injected `answers=`
+  iterator in the test suite, and a non-TTY run of an interactive command
+  refuses (§5.2).
+- Results go to stdout, error messages to stderr (§5.2).
+
+**Exit codes (normative).** `0` success; `1` a reported failure; `2` command-line
+misuse (argparse); `130` interrupted (`KeyboardInterrupt`). One case is not a
+failure of the work itself: **`diff` exits 1 when it finds drift, after printing
+the full report.** The whole report is on stdout before the exit status is
+returned, so a caller always has the complete diff. When the workflow console
+runs `diff` as a step, the frozen seam `orchestration/backends.py` (`run_acp`)
+records that step as `failed` and prints the line
+`acpgen exited with code 1. Check for partial effects.` That `failed` status
+means **drift was found**, not that the step left partial effects behind: `diff`
+reads the workspace and writes nothing (OD-13 a). Any document quoting the seam
+line states this explicitly.
+
 ### 5.1 Global options (v2.3 — normative)
 
 - `--version` prints `acpgen <__version__>` and exits 0 (§20).
@@ -1579,7 +1672,11 @@ All commands are **idempotent** and **deterministic** (same input → same outpu
   (dsn, user, password_env name — never the password), the configured
   `active_tables` keys, the objects visible in the schema, the visible views
   when an `active_tables` key is missing, and the raw `oracledb.Error` on
-  connection/query failure.
+  connection/query failure. This is the named exception `VERBOSE-DIAG` of §14:
+  it is the **only** place where a connection identity or a driver message may
+  be printed, it applies to the `--verbose` console stream only, and it is
+  bounded exactly as §14 states. It overrides the "no DSN, no raw driver text"
+  rule of §14 for that stream and for nothing else.
 
 - `--conn` is resolved relative to the workspace and containment-checked:
   absolute paths and `..` escaping the workspace are refused (exit ≠ 0), so
@@ -1594,6 +1691,59 @@ and stops between steps. Application entry points own transaction boundaries, co
 and durable load checkpoints. When exposing load commands to the console, use a successful exit
 only once the command's effects and checkpoint are durable. A run that lost its worker or a step
 that reported an error requires operator inspection before retry.
+
+### 5.2 CLI presentation contract (v2.3 — normative)
+
+Every sentence below is testable, and each one has at least one assertion in the
+suite of §15. A sentence without an assertion is a defect in the suite, not a
+relaxation of this contract. "Console line" means one line of stdout; "display
+column" means one column of a monospaced terminal.
+
+1. **Streams.** Command results go to stdout; error messages go to stderr. A
+   command that fails exits non-zero (§5).
+2. **Error prefix.** Every error message on stderr starts with `Error: ` -
+   exactly one space after the colon, for example `Error: conn.yaml is missing.`
+3. **The one declared exception.** The pair that `argparse` itself emits - the
+   `usage: ...` block followed by `<prog>: error: <message>` - is the only
+   stderr output that does not start with `Error: `. It is pinned verbatim by a
+   test and is never wrapped, prefixed or rewritten by the application.
+4. **Tabular rows.** A row that reports a finding carries a fixed-width `ERROR`
+   or `WARN` token in a fixed column, then a stable code matching
+   `[A-Z][A-Z0-9_]{2,}`, then the message. The token column is the same for every
+   row of one command and is asserted byte-for-byte.
+5. **Plain ASCII.** Output carries no ESC byte (`0x1B`) and no non-ASCII
+   character: no colour, no spinner, no box drawing, no emoji. Truncation uses
+   `...` (three ASCII dots).
+6. **Environment independence.** Output is byte-identical under `TERM=dumb`,
+   under `NO_COLOR=1`, and when stdout is a pipe rather than a terminal.
+7. **Widths.** `--help` is byte-identical at `COLUMNS=40`, `COLUMNS=80` and
+   `COLUMNS=200`; `formatter_class` is passed to **every** `add_parser` call,
+   because subparsers do not inherit it from the parent parser, and help never
+   adapts to a width below the pinned one. Command output is byte-identical at
+   `COLUMNS=80` and `COLUMNS=200`.
+8. **Line length.** No console line exceeds 80 display columns, including every
+   `--help` page and every table.
+9. **One summary line.** A command's output ends with exactly one deterministic
+   summary line; re-running the same command on the same input prints the same
+   line at the same position.
+10. **Scores.** A score prints with two decimals, a denominator expressed as
+    `points of max` (`0.92 points of 1.35`), and a band word `high`, `medium` or
+    `low` derived from the fraction of the maximum positive weight sum (§9.2).
+11. **Drift markers.** A drift line begins with `+`, `-` or `~`, then the object
+    path, then the field, then a reason phrase. That field order
+    (`marker, object, field, reason`) never changes inside one report.
+12. **Empty states.** An empty result prints an explicit sentence such as
+    `No selected table.` or `No drift.`; never a bare header, never a zero-row
+    table.
+13. **NULL.** A NULL value prints as `-` in the documented columns, and the
+    command's help text names which columns may carry `-`.
+14. **No single-channel meaning.** No meaning is carried by colour, by a glyph or
+    by position alone: every row states its outcome in words.
+15. **Exit codes.** `0`, `1`, `2` and `130` exactly as §5 defines them, including
+    the `diff` drift case (report printed in full, then exit 1).
+16. **Interactive refusal.** An interactive command started without a TTY prints
+    one `Error: ` line, exits 1 and reads **zero** bytes from stdin; it never
+    blocks waiting for input in a console-driven run.
 
 ## 6. Metadata acquisition (`discover`)
 
@@ -1786,9 +1936,33 @@ When no FK is available: a column of view A whose name and type match the BK of 
 
 ### 9.7 Interactive validation
 
-For each view, the console shows the proposal (`rich` table with scores) and offers:
-`Accept` / `Edit BK` / `Edit classification` / `Edit satellites` / `Skip view` / `Postpone`.
-Each decision is written immediately to `acp_model.yaml` (resumable after interruption).
+For each view, the console prints an ASCII score block (§5.2: no `rich`, no table
+borders, no colour) and then the menu:
+
+```
+CUSTOMER_V
+  hub        HUB_CUSTOMER            1.05 points of 1.35  high
+    base table PK                   0.50
+    unique index                    0.35
+    name matches *_NO               0.15
+    NOT NULL column                 0.05
+  satellite  SAT_CUSTOMER_CDC        0.71 points of 1.35  medium
+```
+
+Menu: `Accept` / `Edit BK` / `Edit classification` / `Edit satellites` /
+`Skip view` / `Postpone`. Each decision is written immediately to
+`acp_model.yaml` (resumable after interruption).
+
+- The menu reads stdin directly. There is **no** scripted-input option (§5,
+  plan decision PD-1): the menu is driven in-process by an injected `answers=`
+  iterator in the test suite, and a non-TTY run refuses before the first view is
+  printed (§5.2 item 16).
+- The block is deterministic: fixed line order (view, then the proposed parents
+  in processing order §9.6, then one line per scored signal), scores with two
+  decimals and a `points of max` denominator, band word from §9.2, and no line
+  over 80 display columns.
+- An empty selection prints `No selected table.` and exits 0; it never opens the
+  menu.
 
 ## 10. Data Vault 2.1 generation rules
 
@@ -1855,13 +2029,28 @@ out/
   manifest.json               # object list, source model hash, acpgen version
 ```
 
-- Generated files carry a header: "generated by acpgen — do not edit", with the hash of `acp_model.yaml`.
+- Generated files carry an ASCII header line `generated by acpgen - do not edit`
+  followed by the hash of `acp_model.yaml`. The header carries no timestamp and
+  no other non-ASCII character, so two runs on the same model are byte-identical
+  (§13).
 - The SQL in `load/` and the ODT data flow logic implement **the same rules** (§10); the SQL also serves as the test reference.
 
 ## 12. ODT deployment (`deploy`)
 
-- Runs `out/odt/deploy.py` with the ODT Python API: creates/updates referenced connections, data entities, data flows, workflow.
-- `--dry-run`: lists the objects that would be created/modified, without any write call.
+- `--dry-run` is offline and side-effect free. It builds its ordered plan from
+  `manifest.json` plus `out/odt/`, verifies every `sha256` recorded in the
+  manifest against the artifact on disk, prints the plan in deployment order and
+  exits. It **reads no credential** (a workspace without `conn.yaml` succeeds),
+  **imports no `oracledb`**, **constructs no ODT client**, **spawns no child
+  process** and **writes nothing** - not to `out/`, not to `acpgen.log`, not to
+  the ODT instance. A `manifest.json` or artifact `sha256` mismatch refuses with
+  exit 1 and no plan. This is the offline-checkable half of §15.8 (§15.8a); the
+  real-object half is §15.8b and is Blocked (`BLK-ODT-07`).
+- Real `deploy` (no `--dry-run`) runs the generated `out/odt/deploy.py` with the
+  ODT Python API: it creates or updates the referenced connections, data
+  entities, data flows and workflow. It runs `sys.executable <path>` with an
+  argv list and no shell, passes its payload on stdin as JSON, and gives the
+  child an explicit environment allowlist; it echoes no credential.
 - ODT credentials: `odt.url`/`user`/`password_env` are read from `conn.yaml`
   at runtime only; prefer referencing an existing ODT connection by name over
   creating one; generated `out/` artifacts and `manifest.json` (object list,
@@ -1898,6 +2087,15 @@ No password in files; only through environment variables.
   "Verification"). Generated artifacts under `out/` stay versionable and must
   never contain credentials (no dsn/url/user/password keys); a snapshot test
   asserts this.
+- **What is versioned.** `out/` is git-ignored (the anchored patterns of
+  `.gitignore` cover `/out/`, `/metadata/`, `/build/`, `/conn.yaml`,
+  `/acpgen.log`) and is **reproducible** from the versioned inputs: two runs of
+  `generate` on the same `acp_model.yaml` and the same snapshot produce
+  byte-identical trees, and `manifest.json` names exactly the files that must
+  appear. The versioned artifacts of this application are therefore
+  `acp_model.yaml`, the metadata snapshots kept as fixtures, and the golden
+  outputs under `tests/fixtures/golden/` - never a generated `out/` tree, and
+  never `acpgen.log`. A diff between two runs is the test, not the artifact.
 
 ## 14. Non-functional requirements
 
@@ -1906,9 +2104,49 @@ No password in files; only through environment variables.
 - Logging (`--verbose`, `acpgen.log` file): logs and console output never
   contain passwords, environment-variable values, DSNs, or raw driver error
   text (Oracle errors surface as the error code only); `acpgen.log` is
-  created `0600` where the platform supports it.
+  created `0600` where the platform supports it. One named and bounded
+  exception applies: `VERBOSE-DIAG` (§14.1).
 - Code, messages, documentation and generated artifacts in English.
 - Test coverage of the suggestion algorithm and generators (output snapshots).
+
+### 14.1 Exception `VERBOSE-DIAG` (v2.3 — normative)
+
+`VERBOSE-DIAG` is the single declared exception to the logging rule above. It is
+opt-in (it requires `--verbose`), it serves the operator, and it is bounded by
+exactly four bounds. Anything outside them is a defect, not a diagnostic.
+
+- **Bound 1 - what may be printed, and where.** On the `--verbose` **console
+  stream only**, four values may appear: the `dsn`, the `user`, the
+  `password_env` variable **name**, and the raw `oracledb.Error` text of a failed
+  connection or query. Nothing else joins them: no SQL text, no row data, no
+  environment dump.
+- **Bound 2 - what is never printed, at any verbosity.** The password value and
+  the value of any environment variable are never printed, logged, written into
+  an artifact or shown in a traceback - not on the verbose stream, not at
+  default verbosity, not in `out/`, not in `manifest.json`, not in `acpgen.log`,
+  not in a forced traceback. A `password_env` appears as a name
+  (`ACPGEN_SRC_PWD`), never as `NAME=value`.
+- **Bound 3 - refusal before connecting.** A DSN that carries embedded
+  credentials (a `user/password@` prefix, a `PASSWORD=` clause or any other
+  inline secret) is refused **before any connection attempt**, with exit 1 and a
+  message that identifies the offending part of the DSN without repeating the
+  secret. That refusal happens before the point where bound 1 prints the DSN, so
+  a credential-bearing DSN is never echoed in full.
+- **Bound 4 - redaction at every sink, one file sink kept clean.** A value-based
+  redaction filter runs before every sink (console, file, generated artifact,
+  manifest) and replaces any value equal to the resolved password or to a
+  configured environment-variable value with `***REDACTED***`; its test uses a
+  per-run `secrets.token_hex(16)` sentinel. `acpgen.log` stays **INFO only** -
+  DEBUG records, including everything bound 1 permits, never reach the file - and
+  the file is created `0600` where the platform supports it.
+
+**Accepted risk SE-1.** With `--verbose`, the operator's terminal may show the
+DSN, the user name and the raw driver message. This is accepted: it is an
+explicit operator action on an interactive console, the four bounds remove the
+password value, every environment-variable value and every credential-bearing
+DSN, and the alternative - opaque driver errors - makes a failed connection
+impossible to support. `SE-1` is carried verbatim in the release document and is
+never silently re-scoped.
 
 ## 15. Acceptance criteria
 
@@ -1918,19 +2156,66 @@ No password in files; only through environment variables.
 4. A manual edit of `acp_model.yaml` (comments included) is preserved after `suggest`.
 5. `validate` detects: inconsistent BKs across sources of the same hub, non-existent columns, unknown parent, duplicate names.
 6. `generate` produces DDL, load SQL and executable ODT scripts; the DDL runs without error on an empty schema.
+   - **Proof status: Blocked, `BLK-ORACLE-05`** (the generated DDL text is proven
+     offline; its execution is not).
+   - Owner: `dba_dwh_specialist`.
+   - Offline substitute accepted today: DDL text goldens that parse, carry
+     `(HK, LOAD_DTS)` uniqueness, use NLS-pinned `TO_CHAR` and contain no
+     `SYSDATE`.
+   - Reopen condition: an approved non-production Oracle schema is reachable
+     through `acpgen`'s own entry points.
 7. Initial load then micro-batch on a test dataset yield a compliant RDV (no duplicates, correct history, idempotent re-run).
-8. `deploy --dry-run` then `deploy` create the expected ODT objects.
+   - **Proof status: Blocked, `BLK-ORACLE-06`** (the SQL text is proven offline;
+     the load is not).
+   - Owner: `dba_dwh_specialist`.
+   - Offline substitute accepted today: SQL goldens for initial load and delta,
+     the `(CDC_TS, CDC_SCN)` watermark, the tie-break and the control
+     statements.
+   - Reopen condition: an approved non-production schema and a test data set are
+     reachable through `acpgen`'s own entry points.
+8. Deployment, in two separately verifiable halves.
+   - **15.8a - offline dry-run plan and integrity.** `deploy --dry-run` builds the
+     ordered plan from `manifest.json` plus `out/odt/`, verifies every recorded
+     `sha256`, and succeeds in a workspace with no `conn.yaml`, importing no
+     `oracledb`, constructing no ODT client, spawning no child and writing
+     nothing; a `sha256` mismatch refuses with exit 1. This half is verified
+     offline and carries no block code.
+   - **15.8b - real object creation.** `deploy` against an ODT instance creates or
+     updates the expected connections, data entities, data flows and workflow.
+     **Proof status: Blocked, `BLK-ODT-07`.**
+     - Owner: `itso`.
+     - Offline substitute accepted today: the §15.8a plan and integrity checks.
+     - Reopen condition: an approved ODT instance is reachable through `deploy`.
+9. `acpgen gui` serves the loopback pages of §20 V7-V15: the process binds the
+   `127.0.0.1` literal, refuses a foreign or missing `Host`, refuses a missing or
+   wrong per-run token, answers exactly `GET /`, `GET /about` and `HEAD` with
+   200, answers 405 with an `Allow: GET, HEAD` header on any state-changing
+   method, answers 404 elsewhere, sets the five security headers, exposes no
+   static file and no `Server` banner, keeps the token out of every response
+   body, and reaches no `discover`/`generate`/`deploy` path; `/about` renders the
+   application name, `__version__` and the constructor line. All of it is
+   asserted in-process, offline.
+   - **Rendering claims are separate and Blocked, `BLK-WEB-RENDER`** (contrast,
+     zoom, fonts, screen-reader traversal, browser-side DNS rebinding).
+   - Owner: `product_designer`.
+   - Reopen condition: a browser and an assistive-technology pass on an approved
+     machine.
 
 ## 16. Proposed increments
 
 | Increment | Content |
 |-----------|---------|
 | L1 | CLI skeleton, `discover`, JSON snapshot, `select` |
-| L2 | `acp_model.yaml` (pydantic schema, ruamel), `suggest` (hubs/links/sats) + interactive validation, `validate` |
+| L2 | `acp_model.yaml` (ruamel round-trip + `dataclasses`, no schema library), `suggest` (hubs/links/sats) + interactive validation, `validate` |
 | L3 | `generate ddl` + `generate load` (SQL), control table, init/micro-batch |
 | L4 | Multi-active, effectivity, record-tracking |
-| L5 | `generate odt` + `deploy` |
+| L5 | `generate odt` + `deploy` (dry-run offline, real deployment behind the lazy `odt_api` seam) |
 | L6 | PIT / Bridge, `diff` |
+| L7 | `gui` and `/about` - loopback-only, stdlib `http.server`, in the §20 V7-V15 control set. Last increment: it ships only after L5, adds no dependency, and is the single declared socket exception in the package |
+
+Increments L1-L7 run in that order; each one is a runnable, testable preview, and
+the presentation contract of §5.2 is honoured from L1 onwards rather than
+retrofitted at L7.
 
 ## 17. Open points / assumptions
 
@@ -1944,11 +2229,13 @@ No password in files; only through environment variables.
 | 6 | Existing DWH naming conventions | Prefixes from §8, configurable |
 | 7 | BV schema for PIT/Bridge: existing or to be created | `BV`, created by the generated DDL |
 
-Resolved-assumption annotations (v2.2.1): #2 SHA256, #5 hub+sat reference default,
-#6 §8 prefixes and #7 `BV` are resolved as stated; #1 is resolved by the configurable
-`cdc:` block (§8); #3 is resolved for the generated-SQL path (ODT API deployment is
-covered by `deploy --dry-run` offline evidence only — §15.6–§15.8 remain Blocked, no
-approved test environment); #4 is resolved as a scheduled ODT workflow.
+Resolved-assumption annotations (v2.2.1, carried into v2.3.0): #2 SHA256, #5 hub+sat
+reference default, #6 §8 prefixes and #7 `BV` are resolved as stated; #1 is resolved
+by the configurable `cdc:` block (§8); #3 is resolved for the generated-SQL path -
+ODT API deployment is covered by `deploy --dry-run` offline evidence only (§15.8a) -
+while real object creation stays Blocked (§15.8b, `BLK-ODT-07`), as do §15.6 and
+§15.7 (`BLK-ORACLE-05` and `BLK-ORACLE-06`), because no approved test environment
+is available; #4 is resolved as a scheduled ODT workflow.
 
 
 ## 18 password_env handling (rewritten per decision D-A)
@@ -1960,24 +2247,243 @@ interactive TTY flag; it is never offered in console-driven (non-TTY) runs.
 
 ## 19 GenDatavault GUI (deferred per decision D-B)
 
-Deferred and out of scope for v2.2.1: a graphical front-end for acpgen contradicts
-§2 ("Graphical / web interface" out of scope, except the loopback-only `acpgen gui`
-of §5). To be re-proposed in its own spec if still wanted.
+Deferred and out of scope for v2.3.0: the GenDatavault GUI - a graphical
+modelling front-end that would let a user build and edit the Data Vault model
+itself (hubs, links, satellites, PITs, bridges) - contradicts §2 ("Graphical /
+web interface" out of scope) and is not delivered by any increment. To be
+re-proposed in its own specification if still wanted.
 
-## 20 Version embedding (v2.3 — normative)
+The GenDatavault GUI is **not** the `acpgen gui` command of §5 and §20 (V7-V15).
+The two differ in scope, not only in shape:
 
-- **Embedded version.** The spec header `Version` (top table, e.g. `v2.2.1`)
-  is the **single source of truth** for the release version; the generated
-  `acpgen/__init__.py: __version__` mirrors it exactly (a test asserts the
-  equality). `deliver --release` takes no argument and reads this header.
-- **CLI.** `python -m acpgen --version` prints the program name and
-  `__version__` and exits 0 without running any command.
-- **GUI About.** The loopback web GUI (`acpgen/gui.py`) exposes an `/about`
-  page (linked in the nav bar) showing the application name, the embedded
-  `__version__`, and the constructor line
-  `Constructor: FPS Mobility and Transports - DBBI`.
-- **Tests (offline).** `--version` output contains `__version__`; the `/about`
-  handler renders version + constructor without a live workspace.
+| | `acpgen gui` (§20 V7-V15) | GenDatavault GUI (this section) |
+| --- | --- | --- |
+| Status | In scope: L7, the last increment (§16) | Deferred: no increment, no date |
+| Surface | One local `http.server` bound to `127.0.0.1` | A graphical modelling front-end |
+| Capability | Read-only presentation: `/` and `/about` | Building and editing the model |
+| Effect on files | None: no route writes anything | Would write the model |
 
+`acpgen gui` states what the tool is and which version it is; it cannot create,
+edit or validate a model, and every mutating path stays on the command line
+(§5). Reading OD-2 b as authorizing the GenDatavault GUI would be a scope error:
+that decision authorizes the loopback pages only.
 
-## 20
+## 20 Version embedding and loopback GUI controls (v2.3 - normative)
+
+### 20.1 Version authority (V1-V6)
+
+- **V1 - one release version, one bare token.** The **first** `Version` row of
+  this file (the top header table) is the single release version, and its cell is
+  the bare token: `v2.3.0`. It carries no annotation, no date, no parenthetical
+  and no second version token. `deliver --release` takes no argument and reads
+  that row.
+- **V2 - the component versions are declared, not inferred.** The Part A table
+  row whose key is `Component version` (cell `1.11.0 (Part A; independent)`) and
+  the Part B table row whose key is `Component version` (cell `2.3.0 (Part B;
+  derived from the release version, §20 V1)`) are *component* versions, not
+  release versions: their key is not `Version`, their cell is not a bare token,
+  and they must **not** match `SPEC_VERSION_RE` of
+  `orchestration/delivery.py`. A component cell that began with a bare token
+  after a `Version` key would make `spec_release()` return a component value
+  silently and `deliver` would then refuse for the wrong reason; that is why this
+  rule is a test and not a convention.
+- **V3 - one literal, one reader.** `acpgen/__init__.py` declares exactly one
+  `__version__ = "2.3.0"` literal and imports nothing at all - no module, no
+  package, no metadata lookup - so it stays import-free. `pyproject.toml` reads
+  that literal statically through `attr` (`dynamic = ["version"]` with
+  `[tool.setuptools.dynamic] version = {attr = "acpgen.__version__"}`), so the
+  distribution version and the embedded version cannot drift. No second place
+  writes the version.
+- **V4 - the seam is frozen.** `orchestration/delivery.py` - `SPEC_VERSION_RE`
+  and `spec_release()` - keeps its behaviour and its pattern: the first matching
+  row wins, a missing spec returns `None`, and a spec without a matching row
+  makes `deliver` refuse. Reading the release version is outside every task's
+  edit scope; changing that module is a separate decision with its own review.
+- **V5 - what the tests assert.** A test reads the first `Version` row of this
+  file at test time and asserts that `acpgen.__version__` equals the cell with
+  its leading `v` stripped; another asserts that exactly one row of the whole
+  file matches `SPEC_VERSION_RE` and that it is the first. **No test asserts that
+  `orchestration.__version__` equals the release version.** Part A is an
+  independent component, so `python -m orchestration --version` printing
+  `1.11.0` while the release is `v2.3.0` is the correct outcome.
+- **V6 - who may differ.** Part A **may** differ from the release version, and
+  does: component `1.11.0` against release `v2.3.0`. Part B **may not**: the
+  release version is the `acpgen` version, and the Part B component cell restates
+  the same value.
+
+### 20.2 Loopback GUI control set (V7-V15)
+
+Normative for `acpgen gui` (§16 L7), asserted offline and in-process without a
+browser (§15 item 9). This is the whole permitted surface: anything not listed
+here is out of scope.
+
+- **V7 - bind.** The server binds the **literal** `127.0.0.1`: never `0.0.0.0`,
+  never `::`, never a hostname, never an address taken from configuration or from
+  the environment. `--port` defaults to `8734` and is range-checked to `1..65535`
+  before the socket is created; an out-of-range or non-numeric value is
+  command-line misuse (exit 2, §5).
+- **V8 - `Host` allowlist.** Only `127.0.0.1:<port>` and `localhost:<port>` are
+  accepted, with the port actually bound. Any other `Host` - a foreign name, a
+  DNS-rebinding name, a missing header, or an allowlisted name on the wrong port
+  - is refused with 403 and the generic body of V13, and the request is never
+  routed.
+- **V9 - per-run token.** Exactly one token per run, generated with
+  `secrets.token_hex`, compared with `hmac.compare_digest`. A request without a
+  valid token is refused with 403 and the generic body. The token never appears
+  in a response body, in a page, in `acpgen.log` or in `out/`; the startup
+  console line prints the URL once so the operator can open it, and no rendered
+  page carries a token or a link containing one.
+- **V10 - routes and methods.** Exactly these request shapes are served:
+  `GET /`, `GET /about` and the same two paths with `HEAD`. Every other method
+  (`POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, ...) returns 405 with an
+  `Allow: GET, HEAD` header; every other path returns 404. There are no static
+  files, no directory listing, no form target and no redirect.
+- **V11 - response headers.** Every response sets `Content-Security-Policy:
+  default-src 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options:
+  DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and
+  declares `Content-Type: text/html; charset=utf-8` for the two pages. The
+  server announces no `Server` banner and no `X-Powered-By` header.
+- **V12 - page structure.** `/` and `/about` are each one static ASCII HTML
+  document with `lang="en"`, exactly one `<h1>`, a non-empty `<title>` equal to
+  that `<h1>`, one `<main>` and one `<nav aria-label="Main">`, no skipped heading
+  level, no `<script>`, no form, no image and no external URL. `/about` shows the
+  application name, `__version__` and the constructor line
+  `Constructor: FPS Mobility and Transports - DBBI`, byte-identical to this
+  specification.
+- **V13 - errors.** Any refusal or failure returns a short generic body naming
+  the status code and nothing else: no traceback, no filesystem path, no
+  environment value, no token, no library version.
+- **V14 - no side effects, no shortcuts.** No route reaches `discover`,
+  `select`, `suggest`, `validate`, `generate`, `diff`, `deploy` or any other
+  `acpgen` command; the pages do not open `conn.yaml`, do not query a database,
+  do not write a file and do not spawn a process. `acpgen gui` never calls
+  `webbrowser.open`: the operator opens the URL.
+- **V15 - lifecycle and isolation.** `shutdown()` leaves no listening socket and
+  no live thread. `acpgen/gui.py` is the **single** module that may import
+  `http.server`, `socket`, `socketserver` or `ssl`; the CLI imports it lazily;
+  and it imports no `oracledb`, no `discovery`, no `deploy`, no `odt_api`, no
+  `generate`, no `sqlgen` and no `odtgen`. A static scan asserts both the
+  allowlist and the denylist.
+
+### 20.3 What stays unproven
+
+Rendered contrast, fonts, zoom, screen-reader traversal and browser-side
+DNS-rebinding are not provable by an in-process test: `BLK-WEB-RENDER` (owner
+`product_designer`) records them, and reopens when a browser and an
+assistive-technology pass are available on an approved machine. The token, the
+`Host` allowlist and the method restriction reduce but do not remove the
+disclosure of the application name, version and constructor line to any local
+process on the default port; that residual disclosure is the accepted risk
+carried with `SE-1` (§14.1).
+
+## v2.3.0 amendments (S1)
+
+This paragraph records, once, every edit that produced this revision. The text
+above is the current text: inside this specification nothing is marked
+"superseded" and no earlier wording is kept inline, so a reader never has to
+choose between two live statements. Each item names its change and the decision
+that authorized it (plan revision v3, section 7).
+
+1. **S1-01 - volatile header.** The top header `Version` cell is the bare token
+   `v2.3.0` and the `Date` is `2026-12-04`. Nothing else may appear in that cell:
+   `orchestration/delivery.py` reads it with `SPEC_VERSION_RE` and an annotated
+   cell would make `spec_release()` return `None` silently. (OD-1 a)
+2. **S1-02 - Part A header table.** The key `Version` became `Component
+   version`, with the cell `1.11.0 (Part A; independent)`. The corrupted prose
+   that occupied the old cell moved to the note below that table. (OD-1 a)
+3. **S1-03 - Part B header table.** The key `Version` became `Component
+   version`, with the cell `2.3.0 (Part B; derived from the release version, §20
+   V1)`. (OD-1 a)
+4. **S1-04 - trailing heading.** The empty `## 20` heading at the end of the file
+   is deleted; the file now ends with this paragraph. (OD-8a)
+5. **S1-05 - version authority.** §20 V1-V6 were rewritten: the first `Version`
+   row is the single release version and its cell is the bare token; the Part A
+   and Part B `Component version` rows are declared component versions and must
+   not match `SPEC_VERSION_RE` (`orchestration/delivery.py`); one import-free
+   literal lives in `acpgen/__init__.py` and is read statically by setuptools
+   through `attr`; `delivery.spec_release()` and `SPEC_VERSION_RE` are frozen; no
+   test asserts that the console version equals the release version; Part A may
+   differ from the release and Part B may not. (OD-1 a, OD-8b)
+6. **S1-06 - loopback GUI controls.** §20.2 gains V7-V15 (literal `127.0.0.1`
+   bind, range-checked `--port`, `Host` allowlist, per-run token compared with
+   `compare_digest`, the exact route and method set with 405 plus `Allow` and 404
+   elsewhere, the five security headers, no static files, no `Server` banner,
+   generic error bodies, no `webbrowser.open`, no route into a database command);
+   §15 gains item 9 as its acceptance criterion; §16 gains the L7 row as the last
+   increment. (OD-2 b)
+7. **S1-07 - §2 scope.** The out-of-scope bullet "Graphical / web interface" is
+   kept and extended with the loopback-only `acpgen gui` and `/about` of §20, so
+   the carve-out is stated where scope is decided. (OD-2 b)
+8. **S1-08 - §19.** The GenDatavault GUI stays deferred, and the section now
+   states explicitly that it is *not* the §20 loopback GUI; the version reference
+   is updated to v2.3.0. (OD-2 b)
+9. **S1-09 - §5 command table.** `gui` stays in the table, with the statement
+   that it is not a console step (the frozen `ACP_COMMANDS` of
+   `orchestration/backends.py` excludes it) and that no command accepts scripted
+   input (PD-1). (OD-2 b, PD-1)
+10. **S1-10 - §5.2 CLI presentation contract.** New normative section, stated as
+   sixteen testable sentences: results on stdout; errors on stderr with the
+   `Error: ` prefix; the argparse `usage:`/`acpgen: error:` pair as the one
+   declared verbatim exception; a fixed-width `ERROR`/`WARN` token in a fixed
+   column with stable codes; plain ASCII with no `0x1B` byte; byte-identical
+   output under `TERM=dumb`, `NO_COLOR=1` and when piped; `--help` byte-identical
+   at `COLUMNS=40/80/200` with `formatter_class` on every `add_parser`; command
+   output byte-identical at `COLUMNS=80/200`; no line over 80 display columns;
+   one deterministic summary line last; two-decimal scores with a `points of max`
+   denominator and a `high|medium|low` band; `+ - ~` drift markers with a reason
+   phrase in a fixed field order; explicit empty states; `-` for NULL in a
+   documented column; no meaning by colour, glyph or position alone; exit codes
+   `0/1/2/130`; non-TTY refusal with zero bytes read. (OD-8b)
+11. **S1-11 - §14 exception `VERBOSE-DIAG`.** §14.1 names the exception and its
+    four bounds (dsn, user, `password_env` name and raw driver text on the
+    `--verbose` console stream only; never the password value or any
+    environment-variable value; a DSN carrying embedded credentials refused
+    before connecting; value-based redaction at every sink with `acpgen.log`
+    INFO-only and `0600` where supported) and records the accepted risk `SE-1`;
+    the §5.1 `--verbose` bullet cross-references it. (OD-3 a)
+12. **S1-12 - §12 dry-run.** `deploy --dry-run` is stated as building its ordered
+    plan from `manifest.json` plus `out/odt/`, verifying every `sha256`, reading
+    no credential, importing no `oracledb`, constructing no ODT client, spawning
+    no child and writing nothing; real `deploy` is stated with its process
+    contract. (OD-8b)
+13. **S1-13 - §13 versioned artifacts.** `out/` is git-ignored and reproducible;
+    the versioned artifacts are `acp_model.yaml`, the snapshots kept as fixtures
+    and the goldens, never a generated tree. (OD-8b)
+14. **S1-14 - §15 proof status.** Items 6 and 7 carry `BLK-ORACLE-05` and
+    `BLK-ORACLE-06`; item 8 is split into 15.8a (offline plan and integrity, no
+    block code) and 15.8b (real object creation, `BLK-ODT-07`); each annotation
+    names an `Owner` and a `Reopen condition`. (OD-6 a)
+15. **S1-15 - minimal stack.** §4 lists `ruamel.yaml` as the single required
+    dependency, `oracledb` in a `db` extra and `pytest` in a `test` extra, and
+    removes `typer`, `rich`, `questionary`, `InquirerPy`, `prompt-toolkit`,
+    `pydantic` and `jinja2`; §16 L2 replaces the pydantic schema with ruamel plus
+    `dataclasses`; §9.7 replaces the `rich` table with an ASCII score block; §11
+    replaces the em dash of the generated header with `-`. (OD-4 b)
+16. **S1-16 - Part A §11.1.** `deliver` resolves the integration branch through
+    the chain explicit argument, `git ls-remote --symref origin HEAD`,
+    `symbolic-ref refs/remotes/origin/HEAD`, then the coded `DeliveryError`; no
+    branch-name literal and no silent default remain, and the surrounding prose
+    no longer calls the target `master`. (OD-9 a)
+17. **S1-17 - exit codes.** §5 and §5.2 state that a drift `diff` prints the full
+    report and then exits 1, and that the frozen console seam then records the
+    step as failed with the line "acpgen exited with code 1. Check for partial
+    effects." - a status that means drift, not a partial effect. (OD-13 a)
+18. **S1-18 - Part A status and §12 banner.** The Part A `Status` row and the
+    §12 banner state that the Part A suite is not implemented
+    (`NT-PARTA-SUITE`), that no Part A test count may be claimed, and what is
+    still claimed about Part A. (OD-7 b)
+19. **S1-19 - dead references.** Part A §15 no longer links a separate Part B
+    spec file and cites `spec/acpgen.spec`; the same mechanical retirement covers
+    every other former-file path in this document (the merge note, both part
+    headings, Part A §14's changelog citation and the §18 example command), so no
+    path to a file that does not exist survives in the spec. (OD-8a)
+
+Two consequences worth stating once, because they are easy to lose:
+
+- The release version and the two component versions are three different
+  declarations with one rule between them: only the first `Version` row is the
+  release. Everything else - `acpgen --version`, the distribution version, the
+  tag - derives from that one row (§20 V1-V6).
+- No item above adds scope. `acpgen gui` and `/about` enter scope because OD-2 b
+  says so, and the GenDatavault GUI stays out because §19 says so; S1 edits the
+  specification, and the increments that implement it are L1-L7 (§16).

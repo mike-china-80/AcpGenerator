@@ -1,6 +1,13 @@
+> Evidence status: not evidenced in this history. The files, branches, commits and test counts cited below are absent from this repository's history and cannot be reproduced. Read this document as a description of intent, not as verification evidence.
+
 # Task acp1 — CDC_view → Raw Data Vault 2.1 mapping generator
 
-Implements `spec/acp1.spec` v2.1 (revised plan v2, tasks T1–T7 over increments L1–L7).
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
+
+Implements `spec/acpgen.spec` Part B (formerly `spec/acp1.spec`) v2.1 (revised
+plan v2, tasks T1–T7 over increments L1–L7).
 
 ## What changed
 

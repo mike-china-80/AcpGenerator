@@ -1,7 +1,11 @@
 # Task: agent control plane v1.6 UX + v1.7 dev sandboxes
 
-Implements the two remaining spec-only drafts of `spec/agent-control-plane.spec`
-on branch `task/agent-control-plane-v1.6-v1.7`.
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
+
+Implements the two remaining spec-only drafts of `spec/acpgen.spec` Part A (formerly
+`spec/agent-control-plane.spec`) on branch `task/agent-control-plane-v1.6-v1.7`.
 
 ## What changed
 
@@ -28,7 +32,7 @@ on branch `task/agent-control-plane-v1.6-v1.7`.
   §9.4 one-time-token gate — refused without a token, applied only with a token issued by a
   separate `issue-token --sandbox NAME sandbox_<action>` CLI invocation (only the sha256 hash is
   stored; consumption is atomic and fail-closed single-use). The §2 carve-out spec edit bringing
-  these tools into scope is included in `spec/agent-control-plane.spec`.
+  these tools into scope is included in `spec/acpgen.spec` (Part A §2).
 
 ## How to try
 

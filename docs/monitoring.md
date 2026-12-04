@@ -23,7 +23,8 @@ All console state lives in the git-ignored `.acp-orchestrator/` directory
 | `python -m orchestration resume RUN_ID` | Continues a stopped run from the first unfinished step, same thread. |
 | `python -m orchestration retry RUN_ID STEP [--acknowledge-uncertain]` | Reruns one step in a fresh attempt, invalidates downstream results; the STEP name is required. `start RUN_ID` refuses to run while a step is `failed`/`uncertain` — recover with `show RUN_ID STEP` → `retry RUN_ID STEP` → `start RUN_ID`. `--acknowledge-uncertain` is only for `uncertain` steps. |
 | `python -m orchestration approve RUN_ID` | Approves the reviewed plan at the `approval` step. |
-| `python -m orchestration deliver [--release vX.Y.Z] [--no-push]` | Merges the current `task/*` branch into `master` (`--no-ff`, temp worktree), pushes and verifies `master` via `ls-remote`; with `--release`, also creates and pushes the `vX.Y.Z` branch + annotated tag. Runs automatically when a `start` completes on a task branch (release detected from `release vX.Y.Z` in the request); `start --no-deliver` opts out. |
+| `python -m orchestration deliver [--release] [--no-push]` | Merges the current `task/*` branch into the repository's default branch (`--no-ff`, temp worktree), pushes and verifies it via `ls-remote`; `--release` takes **no argument**: the version is read from the `spec/acpgen.spec` header (`delivery.spec_release`), and the `vX.Y.Z` branch + annotated tag are created and pushed at the published commit. Runs automatically when a `start` completes on a task branch (release detected from a `release vX.Y.Z` marker in the request, falling back to the spec header); `start --no-deliver` opts out. |
+| `python -m orchestration --version` | Prints the program name and `__version__` (currently `1.11.0`) and exits 0 without running a command. |
 
 Typical monitoring loop while a run is active:
 
@@ -36,19 +37,34 @@ python -m orchestration approve RUN_ID             # release implementation
 ## Agent control plane (processes and ACP servers)
 
 Detection is read-only with respect to detected processes: it never signals or
-kills them, and control applies only to agents the console itself started
-(`managed` rows), always after explicit operator confirmation.
+kills them. Termination exists only as the explicit `agents kill` command
+below, applied to a registered pid; control over a running turn applies only to
+agents the console itself started (`managed` rows), always after explicit
+operator confirmation.
 
 | Command | What it shows / does |
 | --- | --- |
 | `python -m orchestration agents list` | Registered agents merged with a live process scan, in memory only (no writes). Managed agents first. |
 | `python -m orchestration agents detect [--json]` | Scans local processes (POSIX `/proc`, Windows CIM/`ps -W`), upserts the registry, prints `detected N, new N, gone N`; `--json` prints the full report envelope. |
-
 | `python -m orchestration agents prune [--json]` | Refreshes the registry against a live scan, then deletes rows whose pid is gone; prints `gone N, pruned M`. Detected processes are never touched. |
-
 | `python -m orchestration agent-monitoring [--interval SECONDS]` | Opens the local desktop monitoring GUI (tkinter, stdlib only): live agent list, on-demand Threads tab, Runs tab, Transcript viewer with a live tail of the selected transcript (v1.5, `tail -f` equivalent), and the managed-agent interrupt behind a confirmation dialog. Read-only polling; no network listener; exits 1 with `Error: …` when tkinter or a display is missing. |
 | `python -m orchestration agents discover [--json] [--command NAME=ARGV]` | Spawns each configured ACP server (`acp-servers.json`) and queries read-only: `thread/list` (Codex dialect) or `session/list` fallback (vibe-acp). |
 | `python -m orchestration agents interrupt AGENT_ID` | Sends the agent's dialect cancel (`session/cancel` for vibe-acp, `turn/interrupt` for Codex) to a **managed** agent only; refuses unmanaged/unknown agents, dead or reused pids, masked commands. |
+| `python -m orchestration agents kill AGENT_ID` | Terminates the process tree of a **registered** agent, managed or external (`taskkill /F /T /PID` on Windows, `SIGTERM` on POSIX), after the same pid-reuse checks. Refuses unknown agents, rows with no live pid and masked commands; prints the `Killed agent` report line. Being a separate invocation, it is the operator confirmation; the registry row is left for `agents prune`. |
+
+## Dev sandboxes over ACP (v1.7)
+
+| Command | What it shows / does |
+| --- | --- |
+| `python -m orchestration sandbox create NAME [--base REF]` | Creates the git worktree `build/worktrees/NAME` (default base: current `HEAD`) after validating `NAME`, refusing an existing path and checking containment; records the sandbox in the console workspace registry. |
+| `python -m orchestration sandbox list [--json]` | Lists sandboxes with their managed agent row and linked run; read-only, newest first. |
+| `python -m orchestration sandbox run NAME "REQUEST"` | Spawns the configured ACP server in the sandbox with a minimal allowlisted environment, registers a `managed` `console-run` agent row and starts a run. |
+| `python -m orchestration sandbox stop NAME` | Interrupts the sandbox's managed agent through the same ACP path as `agents interrupt`, as a separate invocation that is the operator confirmation. |
+| `python -m orchestration sandbox remove NAME [--force]` | Removes the sandbox worktree after re-resolving the path and rejecting symlinks; `--force` skips only the dirty-worktree check, never the running-turn check. Removal is destructive and explicit. |
+
+Sandbox agents are managed rows, so control stays in ACP: never a signal. The
+worktree is code-tree isolation, not credential isolation: a sandbox agent
+runs as the same OS user as the operator. Spec: `spec/acpgen.spec` Part A §19.
 
 ## Transcripts
 
@@ -78,7 +94,9 @@ confirmation.
 
 | Command | What it shows / does |
 | --- | --- |
-| `acpgen --help` / `acpgen discover --help` / `acpgen select --help` | Command surface and options (at the L1 stage: `discover`, `select`). |
+| `acpgen --help` / `acpgen <command> --help` | Command surface and options of all eight commands: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`, `diff`, `gui`. A command whose increment has not landed exits 1 with `Error: <cmd> is not implemented in this build`. |
+| `acpgen --version` / `python -m acpgen --version` | Prints `acpgen <__version__>`, the version declared in `spec/acpgen.spec`, and exits 0 without running a command. |
+| `acpgen gui [--port 8734]` | Loopback-only web front end (binds `127.0.0.1`, `/` and `/about`), launched by the operator. **Not a console step**: the ACP command allowlist excludes `gui`, so start it in its own terminal and stop it with Ctrl+C. Opening it needs no database connection. |
 | `acpgen --verbose discover --conn conn.yaml --schema CDC_VIEW [--profile]` | `discover` with DEBUG console diagnostics; writes `metadata/CDC_VIEW.json`. |
 | `acpgen --verbose select [--file selection.yaml] [--interactive] [--schema CDC_VIEW]` | `select` with console diagnostics; writes `acp_model.yaml`. |
 | `acpgen.log` | File log in the working directory (INFO, DEBUG with `--verbose`); console shows WARNING+ unless `--verbose`. Git-ignored. |

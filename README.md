@@ -32,12 +32,15 @@ next time you run `acpgen`.
 
 ### Build and install a wheel
 
-Use this option to build an installable package. The wheel name includes the
-project version. Use the name produced by the build if it differs from the example.
+Use this option to build an installable package. The wheel filename carries the
+version declared in `spec/acpgen.spec`, so the commands below use a wildcard
+instead of a fixed filename. If your shell passes the pattern through
+unchanged, list `build\wheels\` and install the `acpgen-*.whl` file it
+contains.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip wheel --no-deps --wheel-dir .\build\wheels .
-.\.venv\Scripts\python.exe -m pip install .\build\wheels\acpgen-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\build\wheels\acpgen-*.whl
 ```
 
 ### Launch the commands
@@ -176,11 +179,15 @@ criterion to evidence or explains the gap. [Shared workflow](AGENTS.md#team-work
 
 Agents use synthetic fixtures for offline checks. Approved database-backed tests go through the application in a test environment. The application owns the Oracle connection and credentials.
 
-Each implementation task starts on a branch from `origin/master`. The tester
-and ITSO approve the same commit after it incorporates the latest `master`.
-Corrections stay on the task branch. After integration and global verification,
-the Project Lead creates the local `vX.Y.Z` branch at the verified commit on
-`origin/master`. The console operator handles Git operations for console runs.
+Each implementation task starts on a branch from the repository's default
+branch (`main` here). The tester and ITSO approve the same commit after it
+incorporates the latest state of that branch. Corrections stay on the task
+branch. After integration and global verification, the Project Lead creates the
+local `vX.Y.Z` branch at the verified commit on the default branch. The default
+branch is resolved, never assumed: an explicit branch argument, then
+`git ls-remote --symref origin HEAD`, then
+`symbolic-ref refs/remotes/origin/HEAD`, then a coded `DeliveryError`. The
+console operator handles Git operations for console runs.
 [Task branches and releases](AGENTS.md#task-branches-and-releases)
 
 ## Workflow console
@@ -188,11 +195,19 @@ the Project Lead creates the local `vX.Y.Z` branch at the verified commit on
 Run the console from the repository root with Python 3.11 or later. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the virtual environment is inactive. Vibe runs (the default) require `vibe-acp` on `PATH`; Codex runs require an authenticated Codex CLI on `PATH`, a trusted project, and `.codex/config.toml` at the repository root. ACP runs require only `AGENTS.md` at the repository root and `acpgen` on `PATH` (`acpgen.exe` on Windows).
 
 ACP manifest steps may only invoke the `acpgen` commands defined in
-[spec/acpgen.spec (Part B)](spec/acpgen.spec) section 5: `discover`, `select`, `suggest`,
-`validate`, `generate`, `deploy`, `diff`. At the L1 stage only `discover` and
-`select` are implemented; the remaining commands are whitelisted for later
-increments and exit non-zero if invoked now. Run database-backed commands such
-as `deploy` only against an approved test environment.
+[spec/acpgen.spec (Part B)](spec/acpgen.spec) section 5 and allowlisted by the
+console: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
+`diff`. The eighth command of that section, `gui`, is not a console step: it
+serves a loopback-only web front end and the operator launches it (see
+[command-line monitoring](docs/monitoring.md)).
+
+All eight commands are registered in the CLI. A command whose increment has not
+landed yet exits with status 1 and prints
+`Error: <cmd> is not implemented in this build`, so a manifest step that names
+one fails cleanly instead of producing partial output. This statement is being
+updated by the v2.3.0 work as increments land; `spec/acpgen.spec` Part B
+section 5 remains the reference for the full surface. Run database-backed
+commands such as `deploy` only against an approved test environment.
 
 ```text
 python -m orchestration create vibe "Describe the requested change"

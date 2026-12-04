@@ -8,6 +8,69 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Integration policy is default-branch aware. `AGENTS.md` (task branches and
+  releases, git hygiene, commit and push) no longer mandates `master`: the
+  integration target is the repository's default branch (`main` here), resolved
+  as explicit branch argument, then `git ls-remote --symref origin HEAD`, then
+  `git symbolic-ref refs/remotes/origin/HEAD`, then a coded `DeliveryError`,
+  matching the contract of `orchestration/delivery.py`. `merge --no-ff`, push
+  and verification are unchanged, and the approval rules are untouched.
+  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+
+### Fixed
+
+- Documentation truth-up (task M0, `docs/tasks/M0.md`): the stale references to
+  the merged-away `spec/agent-control-plane.spec` and `spec/acp1.spec` now
+  point at `spec/acpgen.spec` with the PART qualification (Part A for the
+  control plane, Part B for the mapping generator), and each repaired document
+  carries a specification-history line. Files:
+  `docs/releases/v1.1.0.md`, `docs/releases/v1.7.0.md`,
+  `docs/tasks/agent-control-plane.md`, `docs/tasks/live-tail.md`,
+  `docs/tasks/agent-control-plane-v1.6-v1.7.md`, `docs/tasks/acp1.md`,
+  `docs/tasks/vibe-acp.md`.
+- `README.md`: the wheel install example no longer names the stale
+  `acpgen-0.1.0-py3-none-any.whl` but uses a wildcard over the version
+  declared in `spec/acpgen.spec`, and the workflow-console section no longer
+  claims that only `discover` and `select` are implemented: all eight commands
+  are registered and an unlanded one exits 1 with
+  `Error: <cmd> is not implemented in this build`.
+- `docs/releases/v2.2.1.md`: acceptance criterion 7 is quoted from
+  `spec/acpgen.spec` as "yield a compliant RDV" instead of "yield a compliant
+  ACP".
+- `docs/monitoring.md`: documents `python -m orchestration --version`,
+  `agents kill AGENT_ID`, the five `sandbox` commands, `acpgen --version` and
+  `acpgen gui` (loopback-only, not a console step), and its agent-control
+  table is a single table again.
+  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+- Consistency sweep of the same defect class (task M0 follow-up): `README.md`
+  ("Team workflow" paragraph), `docs/README.md` (git best-practices row,
+  previously "fast-forward master"), `docs/orchestration.md` (delivery
+  section), `docs/team-workflow.md` (sub-sub-task integration bullet) and the
+  `docs/monitoring.md` `deliver` row no longer name `master`; they use the
+  default-branch wording of `AGENTS.md`. `docs/orchestration.md` and
+  `docs/team-workflow.md` also stop claiming that only `discover` and `select`
+  are implemented, and the `deliver` row now records that `--release` takes no
+  argument (version read from the `spec/acpgen.spec` header, Part A §11.1).
+  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+
+### Added
+
+- Documentation conventions in `docs/README.md`: an evidence-status banner
+  template for notes whose claims are not reproducible in this history, and a
+  specification-history line template for notes written before the two specs
+  were merged. The banner is applied to `docs/tasks/acp1.md`,
+  `docs/tasks/acpgen-v2.2.md`, `docs/tasks/acpgen-v2.2.1.md`,
+  `docs/tasks/acpgen-v1.9-gui.md`, `docs/tasks/acpgen-v1.12-v2.3.md`,
+  `docs/releases/v2.1.0.md`, `docs/releases/v2.2.0.md`,
+  `docs/releases/v2.2.1.md`; their claims are kept unchanged and marked as
+  intent, not evidence.
+- Task note `docs/tasks/M0.md`: audit commands with their before/after results,
+  per-file change list, banner template text, tester re-run checks and the
+  proposed CHANGELOG entry.
+  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+
+### Changed
+
 - The spec header `Version` (`spec/acpgen.spec` top table) is now the single
   source of truth for the release version: `acpgen.__version__` mirrors it
   (test-enforced) and `orchestration deliver --release` no longer takes a
