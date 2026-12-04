@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rdvgen"
+version = "0.1.0"
+description = "Discover Oracle CDC source metadata and select objects for the Raw Data Vault."
+requires-python = ">=3.11"
+dependencies = [
+    "InquirerPy>=0.3.4,<0.4",
+    "oracledb>=3,<5",
+    "prompt-toolkit>=3.0.1,<4",
+    "ruamel.yaml>=0.18,<0.20",
+    "typer>=0.16,<1",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+rdvgen = "rdvgen.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["rdvgen*"]

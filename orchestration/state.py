@@ -1,0 +1,488 @@
+"""Persistent workflow state and coordination between console processes."""
+
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+from uuid import uuid4
+
+
+class WorkflowError(Exception):
+    """A workflow operation could not be completed."""
+
+
+# v1.7 (§9.4 gate for the mutating MCP sandbox tools, §19).
+SANDBOX_TOKEN_ACTIONS = ("sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def worker_lock(path):
+    """Keep a run's worker exclusive until the process releases its handle."""
+    with path.open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise WorkflowError("This run already has an active worker.") from exc
+        yield
+
+
+class Store:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        directory.mkdir(exist_ok=True)
+        try:
+            os.chmod(directory, 0o700)  # the registry holds bearer-token hashes (L4d)
+        except OSError:
+            pass
+        self.db = sqlite3.connect(directory / "state.sqlite3")
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.execute("PRAGMA busy_timeout = 5000")
+        try:
+            os.chmod(directory / "state.sqlite3", 0o600)
+        except OSError:
+            pass
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS runs (
+                id TEXT PRIMARY KEY, kind TEXT NOT NULL, request TEXT NOT NULL,
+                created TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS steps (
+                run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
+                ordinal INTEGER NOT NULL, args TEXT NOT NULL, status TEXT NOT NULL,
+                current_attempt INTEGER REFERENCES attempts(id),
+                PRIMARY KEY (run_id, name)
+            );
+            CREATE TABLE IF NOT EXISTS attempts (
+                id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, step TEXT NOT NULL,
+                status TEXT NOT NULL, started TEXT NOT NULL, finished TEXT,
+                thread_id TEXT, turn_id TEXT, result TEXT,
+                FOREIGN KEY (run_id, step) REFERENCES steps(run_id, name)
+            );
+            CREATE TABLE IF NOT EXISTS agents (
+                id TEXT PRIMARY KEY, kind TEXT NOT NULL, pid INTEGER UNIQUE,
+                ppid INTEGER, command TEXT NOT NULL DEFAULT '', workspace TEXT,
+                endpoint TEXT, started TEXT, managed INTEGER NOT NULL DEFAULT 0,
+                source TEXT NOT NULL, run_id TEXT, attempt_id INTEGER,
+                first_seen TEXT NOT NULL, last_seen TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS agents_kind ON agents(kind);
+            CREATE TABLE IF NOT EXISTS tokens (
+                id TEXT PRIMARY KEY,          -- sha256 hex of the bearer token
+                run_id TEXT NOT NULL, action TEXT NOT NULL, step TEXT,
+                acknowledged INTEGER NOT NULL DEFAULT 0,
+                created TEXT NOT NULL, expires TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS sandboxes (
+                name TEXT PRIMARY KEY, path TEXT NOT NULL, base TEXT,
+                created TEXT NOT NULL, agent_id TEXT, run_id TEXT
+            );
+        """)
+        # v1.6 (§18): request identity key for resume-not-duplicate; added
+        # idempotently because CREATE TABLE IF NOT EXISTS never alters a table.
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+        if "request_hash" not in columns:
+            self.db.execute("ALTER TABLE runs ADD COLUMN request_hash TEXT")
+
+    def close(self):
+        self.db.close()
+
+    @contextmanager
+    def write(self):
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            yield
+
+    def create(self, kind, request, steps):
+        run_id = uuid4().hex[:12]
+        request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
+        with self.write():
+            self.db.execute(
+                "INSERT INTO runs (id, kind, request, created, request_hash) VALUES (?, ?, ?, ?, ?)",
+                (run_id, kind, request, now(), request_hash),
+            )
+            self.db.executemany(
+                "INSERT INTO steps VALUES (?, ?, ?, ?, 'pending', NULL)",
+                [(run_id, name, ordinal, json.dumps(args))
+                 for ordinal, (name, args) in enumerate(steps)],
+            )
+        return run_id
+
+    def run(self, run_id):
+        run = self.db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if run is None:
+            raise WorkflowError(f"Unknown run {run_id}.")
+        return run
+
+    def list_runs(self):
+        return self.db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
+
+    def drop_run(self, run_id):
+        """Delete a run and its steps/attempts/tokens. Refuses while an attempt runs."""
+        with self.write():
+            row = self.db.execute("SELECT id FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise WorkflowError(f"Unknown run {run_id}.")
+            running = self.db.execute(
+                "SELECT COUNT(*) FROM attempts WHERE run_id = ? AND status = 'running'", (run_id,)
+            ).fetchone()[0]
+            if running:
+                raise WorkflowError(f"Run {run_id} has a running attempt; stop it before dropping.")
+            self.db.execute("UPDATE agents SET run_id = NULL, attempt_id = NULL WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM tokens WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM attempts WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM steps WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+        return True
+
+    def steps(self, run_id):
+        self.run(run_id)
+        return self.db.execute("""
+            SELECT s.*, a.thread_id, a.turn_id, a.started, a.finished, a.result
+            FROM steps s LEFT JOIN attempts a ON a.id = s.current_attempt
+            WHERE s.run_id = ? ORDER BY s.ordinal
+        """, (run_id,)).fetchall()
+
+    def current(self, run_id):
+        return next((step for step in self.steps(run_id) if step["status"] != "passed"), None)
+
+    def history(self, run_id, name):
+        if not any(step["name"] == name for step in self.steps(run_id)):
+            raise WorkflowError(f"Unknown step {name}.")
+        return self.db.execute(
+            "SELECT * FROM attempts WHERE run_id = ? AND step = ? ORDER BY id",
+            (run_id, name),
+        ).fetchall()
+
+    def find_runs_by_request(self, kind, request):
+        """v1.6 §18: runs already recorded locally for this exact request."""
+        request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
+        return [dict(row) for row in self.db.execute(
+            "SELECT * FROM runs WHERE kind = ? AND request_hash = ? ORDER BY created",
+            (kind, request_hash),
+        ).fetchall()]
+
+    def attempt(self, attempt_id):
+        row = self.db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
+        return dict(row) if row else None
+
+    def add_sandbox(self, name, path, base):
+        with self.write():
+            self.db.execute(
+                "INSERT INTO sandboxes (name, path, base, created) VALUES (?, ?, ?, ?)",
+                (name, str(path), base, now()),
+            )
+
+    def get_sandbox(self, name):
+        row = self.db.execute("SELECT * FROM sandboxes WHERE name = ?", (name,)).fetchone()
+        return dict(row) if row else None
+
+    def list_sandboxes(self):
+        return [dict(row) for row in self.db.execute(
+            "SELECT * FROM sandboxes ORDER BY created DESC"
+        ).fetchall()]
+
+    def set_sandbox_agent(self, name, agent_id, run_id):
+        with self.write():
+            self.db.execute(
+                "UPDATE sandboxes SET agent_id = ?, run_id = ? WHERE name = ?",
+                (agent_id, run_id, name),
+            )
+
+    def delete_sandbox(self, name):
+        with self.write():
+            self.db.execute("DELETE FROM sandboxes WHERE name = ?", (name,))
+
+    def lock(self, run_id):
+        self.run(run_id)
+        return worker_lock(self.directory / f"{run_id}.lock")
+
+    def stop(self, run_id):
+        with self.write():
+            self._stop(run_id)
+
+    def _stop(self, run_id):
+        if self.current(run_id) is None:
+            raise WorkflowError("This run has already completed.")
+        self.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (run_id,))
+
+    def resume(self, run_id):
+        with self.write():
+            self._resume(run_id)
+
+    def _resume(self, run_id):
+        current = self.current(run_id)
+        if current is None or not self.run(run_id)["paused"]:
+            raise WorkflowError("This run is not stopped.")
+        if current["status"] in ("failed", "uncertain"):
+            raise WorkflowError(f"Use retry for the {current['status']} step {current['name']}.")
+        self.db.execute("UPDATE runs SET paused = 0 WHERE id = ?", (run_id,))
+
+    def approve(self, run_id):
+        with self.write():
+            step = self.current(run_id)
+            if step is None or step["name"] != "approval" or step["status"] != "pending":
+                raise WorkflowError("A reviewed plan must be awaiting approval.")
+            attempt_id = self._new_attempt(step, "passed")
+            self.db.execute(
+                "UPDATE attempts SET finished = ?, result = ? WHERE id = ?",
+                (now(), "The operator approved the reviewed plan.", attempt_id),
+            )
+
+    def _new_attempt(self, step, status):
+        attempt_id = self.db.execute(
+            "INSERT INTO attempts (run_id, step, status, started) VALUES (?, ?, ?, ?)",
+            (step["run_id"], step["name"], status, now()),
+        ).lastrowid
+        self.db.execute(
+            "UPDATE steps SET status = ?, current_attempt = ? WHERE run_id = ? AND name = ?",
+            (status, attempt_id, step["run_id"], step["name"]),
+        )
+        return attempt_id
+
+    def claim(self, run_id):
+        with self.write():
+            if self.run(run_id)["paused"]:
+                return None
+            step = self.current(run_id)
+            if (
+                step is None or step["name"] == "approval"
+                or step["status"] not in ("pending", "stopped")
+            ):
+                return None
+            return step, self._new_attempt(step, "running")
+
+    def record_context(self, attempt_id, thread_id, turn_id=None):
+        with self.write():
+            self.db.execute(
+                "UPDATE attempts SET thread_id = ?, turn_id = ? WHERE id = ?",
+                (thread_id, turn_id, attempt_id),
+            )
+
+    def _finish(self, run_id, attempt_id, status, result):
+        self.db.execute(
+            "UPDATE attempts SET status = ?, finished = ?, result = ? WHERE id = ?",
+            (status, now(), result, attempt_id),
+        )
+        self.db.execute(
+            "UPDATE steps SET status = ? WHERE run_id = ? AND current_attempt = ?",
+            (status, run_id, attempt_id),
+        )
+        if status in ("stopped", "uncertain"):
+            self.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (run_id,))
+
+    def finish(self, run_id, attempt_id, status, result):
+        with self.write():
+            self._finish(run_id, attempt_id, status, result)
+
+    def recover(self, run_id):
+        """Call only with the worker lock held. A running record has lost its worker."""
+        with self.write():
+            step = self.current(run_id)
+            if step is not None and step["status"] == "running":
+                self._finish(
+                    run_id, step["current_attempt"], "uncertain",
+                    "The worker exited before recording a final state. Check for partial work.",
+                )
+
+    def upsert_agent(self, *, id, kind, pid, ppid, command, workspace=None, endpoint=None,
+                     started=None, managed=0, source, run_id=None, attempt_id=None):
+        """Upsert an agent row keyed on pid; a console-run row is never downgraded."""
+        row = None
+        if pid is not None:
+            row = self.db.execute("SELECT * FROM agents WHERE pid = ?", (pid,)).fetchone()
+        timestamp = now()
+        if row is None:
+            agent_id = id or uuid4().hex[:12]
+            self.db.execute(
+                "INSERT INTO agents (id, kind, pid, ppid, command, workspace, endpoint, started,"
+                " managed, source, run_id, attempt_id, first_seen, last_seen)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (agent_id, kind, pid, ppid, command, workspace, endpoint, started,
+                 managed, source, run_id, attempt_id, timestamp, timestamp),
+            )
+            return agent_id, True
+        self.db.execute(
+            "UPDATE agents SET kind = ?, ppid = ?, command = ?, started = ?, last_seen = ?,"
+            " managed = MAX(managed, ?), source = ?, run_id = COALESCE(run_id, ?),"
+            " attempt_id = COALESCE(attempt_id, ?), endpoint = COALESCE(?, endpoint) WHERE id = ?",
+            (kind, ppid, command, started, timestamp, managed,
+             source if row["source"] != "console-run" else row["source"],
+             run_id, attempt_id, endpoint, row["id"]),
+        )
+        return row["id"], False
+
+    def get_agent(self, agent_id):
+        return self.db.execute("SELECT * FROM agents WHERE id = ?", (agent_id,)).fetchone()
+
+    def list_agents(self):
+        return self.db.execute(
+            "SELECT * FROM agents ORDER BY managed DESC, last_seen DESC, id"
+        ).fetchall()
+
+    def clear_unseen_agents(self, seen_pids):
+        """Mark process-scan rows whose pid disappeared as not running. Returns the count."""
+        gone = 0
+        rows = self.db.execute(
+            "SELECT id, pid FROM agents WHERE pid IS NOT NULL AND source != 'console-run'"
+        ).fetchall()
+        for row in rows:
+            if row["pid"] not in seen_pids:
+                self.db.execute("UPDATE agents SET pid = NULL WHERE id = ?", (row["id"],))
+                gone += 1
+        return gone
+
+    def prune_dead_agents(self):
+        """Delete registry rows with no live pid. Returns the count."""
+        cur = self.db.execute("DELETE FROM agents WHERE pid IS NULL")
+        return cur.rowcount
+
+    def register_worker_agent(self, run_id, attempt_id, pid, command, endpoint=None,
+                              kind="codex-app-server", workspace=None):
+        """command is the masked display argv; endpoint is the exact spawn argv (JSON list)."""
+        with self.write():
+            # One console-run row per run: reuse it for each new worker process.
+            row = self.db.execute(
+                "SELECT id FROM agents WHERE source = 'console-run' AND run_id = ?"
+                " ORDER BY last_seen DESC LIMIT 1",
+                (run_id,),
+            ).fetchone()
+            if row is not None:
+                self.db.execute(
+                    "UPDATE agents SET pid = ?, command = ?, attempt_id = ?, last_seen = ?,"
+                    " kind = ?, endpoint = COALESCE(?, endpoint),"
+                    " workspace = COALESCE(?, workspace) WHERE id = ?",
+                    (pid, command, attempt_id, now(), kind, endpoint, workspace, row["id"]),
+                )
+                return row["id"]
+            agent_id, _ = self.upsert_agent(
+                id=None, kind=kind, pid=pid, ppid=None, command=command,
+                endpoint=endpoint, managed=1, source="console-run", run_id=run_id, attempt_id=attempt_id,
+                workspace=workspace,
+            )
+            return agent_id
+
+    def clear_worker_agent(self, agent_id):
+        with self.write():
+            self.db.execute("UPDATE agents SET pid = NULL WHERE id = ?", (agent_id,))
+
+    def retry(self, run_id, name, acknowledge_uncertain):
+        with self.write():
+            self._retry(run_id, name, acknowledge_uncertain)
+
+    def _retry(self, run_id, name, acknowledge_uncertain):
+        run = self.run(run_id)
+        selected = next((step for step in self.steps(run_id) if step["name"] == name), None)
+        if selected is None or name == "approval" or selected["status"] == "pending":
+            raise WorkflowError("Choose a step that has already been attempted.")
+        if run["kind"] == "rdv" and selected["status"] == "passed":
+            raise WorkflowError("A completed RDV step cannot be retried in this run.")
+        current = self.current(run_id)
+        if (
+            (current is not None and current["status"] == "uncertain")
+            or (run["kind"] == "rdv" and selected["status"] == "failed")
+        ) and not acknowledge_uncertain:
+            raise WorkflowError(
+                "Check for partial effects, then use retry with --acknowledge-uncertain."
+            )
+        if current is not None and selected["ordinal"] > current["ordinal"]:
+            raise WorkflowError("Complete the earlier step before retrying this step.")
+        self.db.execute(
+            "UPDATE steps SET status = 'pending', current_attempt = NULL "
+            "WHERE run_id = ? AND ordinal >= ?",
+            (run_id, selected["ordinal"]),
+        )
+        self.db.execute("UPDATE runs SET paused = 0 WHERE id = ?", (run_id,))
+
+    def running_attempt_ids(self):
+        return {row["id"] for row in self.db.execute(
+            "SELECT id FROM attempts WHERE status = 'running'"
+        ).fetchall()}
+
+    def issue_token(self, run_id, action, step=None, ttl=300, acknowledged=False):
+        """Create a one-time action token; stores only its sha256 hash. Returns the raw token."""
+        self.run(run_id)  # unknown run -> WorkflowError
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl)).isoformat(timespec="seconds")
+        with self.write():
+            self.db.execute(
+                "INSERT INTO tokens (id, run_id, action, step, acknowledged, created, expires, used)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                (digest, run_id, action, step, 1 if acknowledged else 0, now(), expires),
+            )
+        return token
+
+    def consume_token(self, token, run_id, action, step=None):
+        """Validate and apply a one-time token atomically in one write transaction."""
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.write():
+            row = self.db.execute("SELECT * FROM tokens WHERE id = ?", (digest,)).fetchone()
+            if (
+                row is None or row["used"] or row["expires"] <= now()
+                or row["run_id"] != run_id or row["action"] != action or row["step"] != step
+            ):
+                raise WorkflowError("Invalid, expired, used, or mismatched token.")
+            if action == "stop":
+                self._stop(run_id)
+            elif action == "resume":
+                self._resume(run_id)
+            elif action == "retry":
+                self._retry(run_id, row["step"], bool(row["acknowledged"]))
+            else:
+                raise WorkflowError(f"Unknown token action {action!r}.")
+            self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
+            return f"{action} applied to run {run_id}."
+
+    def issue_sandbox_token(self, name, action, ttl=300):
+        """One-time token for a mutating MCP sandbox tool (v1.7, §9.4 gate).
+
+        The tokens.run_id column is NOT NULL, so the sandbox scope is encoded
+        as `sandbox:<name>`; only the sha256 hash of the token is stored.
+        """
+        if action not in SANDBOX_TOKEN_ACTIONS:
+            raise WorkflowError(f"Unknown sandbox token action {action!r}.")
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl)).isoformat(timespec="seconds")
+        with self.write():
+            self.db.execute(
+                "INSERT INTO tokens (id, run_id, action, step, acknowledged, created, expires, used)"
+                " VALUES (?, ?, ?, NULL, 0, ?, ?, 0)",
+                (digest, f"sandbox:{name}", action, now(), expires),
+            )
+        return token
+
+    def consume_sandbox_token(self, token, action, name):
+        """Validate and mark used a sandbox token atomically in one write transaction.
+
+        The mutating sandbox action itself (git worktree / ACP spawn) cannot run
+        inside the sqlite transaction, so the MCP layer consumes the token first
+        (single-use, fail-closed) and then applies the action; a reused, expired,
+        or mismatched token is refused and changes nothing.
+        """
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.write():
+            row = self.db.execute("SELECT * FROM tokens WHERE id = ?", (digest,)).fetchone()
+            if (
+                row is None or row["used"] or row["expires"] <= now()
+                or row["run_id"] != f"sandbox:{name}" or row["action"] != action
+            ):
+                raise WorkflowError("Invalid, expired, used, or mismatched token.")
+            self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
+            return f"{action} token consumed for sandbox {name}."

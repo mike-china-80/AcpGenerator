@@ -1,0 +1,577 @@
+"""Local console for the Codex and RDV workflows."""
+
+import argparse
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from time import sleep
+
+from . import __version__
+from . import agents as agents_module
+from . import control
+from . import delivery as delivery_module
+from . import views
+from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, rdv_steps, run_rdv
+from .mcp import serve
+from .state import Store, WorkflowError
+from . import transcripts
+from .transcripts import TranscriptWriter, transcript_path
+
+# Fix loop: in --max-retries mode, when one of these steps fails, the console
+# re-queues its fixer step instead of retrying the check on the same result,
+# so the agent corrects the work and the check runs again (review -> implement
+# -> review -> ...). The retry budget still bounds the whole loop.
+FIX_LOOP_TARGET = {"review": "implement"}
+
+
+def parser():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = cli.add_subparsers(dest="action", required=True)
+    create = commands.add_parser("create", help="Create a run without executing it.")
+    kinds = create.add_subparsers(dest="kind", required=True)
+    kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
+    kinds.add_parser("codex").add_argument("request")
+    kinds.add_parser("rdv").add_argument("manifest", type=Path)
+    commands.add_parser("list", help="List existing runs.")
+    drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
+    drop.add_argument("run")
+    drop.add_argument("--transcripts", action="store_true",
+                      help="Also delete the run's captured transcripts directory.")
+
+    for name, help_text in (
+        ("start", "Run pending steps up to the next stop, failure, or approval."),
+        ("status", "Show the state of each step."),
+        ("stop", "Request a stop for the run."),
+        ("resume", "Continue a stopped run."),
+        ("retry", "Start a new attempt for the named step only."),
+        ("show", "Show the result and attempt history for a step."),
+        ("approve", "Approve the current reviewed Codex plan."),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("run")
+        if name in ("retry", "show"):
+            command.add_argument("step")
+        if name == "retry":
+            command.add_argument(
+                "--acknowledge-uncertain", action="store_true",
+                help="Confirm that any partial effects have been checked before retrying.",
+            )
+        if name == "status":
+            command.add_argument("--watch", action="store_true")
+        if name == "start":
+            command.add_argument(
+                "--max-retries", type=int, default=0, metavar="N",
+                help="Auto-retry a failed step up to N times in-process; each previous "
+                     "failure is fed back to the agent in the next attempt. Also "
+                     "auto-approves a passed plan-review and continues into implement.",
+            )
+            command.add_argument(
+                "--acknowledge-uncertain", action="store_true",
+                help="Let the --max-retries loop also retry an uncertain step "
+                     "(partial effects assumed checked).",
+            )
+            command.add_argument(
+                "--no-deliver", action="store_true",
+                help="Do not auto-deliver (merge to master + push + release) when the run completes.",
+            )
+    transcript = commands.add_parser(
+        "transcript",
+        help="Show the captured ACP transcript of a step attempt, or an external agent transcript.",
+    )
+    transcript.add_argument("run", nargs="?", help="Run id (run mode; omit with --external).")
+    transcript.add_argument("step", nargs="?", help="Step name (run mode; omit with --external).")
+    transcript.add_argument("--attempt", type=int, default=None, help="Run mode: select an attempt id.")
+    transcript.add_argument("--raw", action="store_true", help="Print the stored JSONL lines.")
+    transcript.add_argument("--last", type=int, default=None, help="Limit pretty output to the last N records.")
+    transcript.add_argument("--follow", action="store_true",
+                            help="Run mode: tail -f equivalent — print the tail, then stream new lines (v1.6).")
+    transcript.add_argument("--external", choices=("codex", "vibe"), default=None,
+                            help="External mode: read an agent transcript the console does not drive.")
+    transcript.add_argument("--thread", default=None, help="External mode: session/thread id; omit to list sessions.")
+    agents = commands.add_parser("agents", help="Detect, discover, list, and control local agents.")
+    agents_sub = agents.add_subparsers(dest="agents_action", required=True)
+    detect = agents_sub.add_parser("detect", help="Scan processes and refresh the registry.")
+    detect.add_argument("--json", action="store_true", help="Print the detection report as JSON.")
+    agents_sub.add_parser("list", help="List registered agents merged with a live scan (no writes).")
+    discover = agents_sub.add_parser("discover", help="Query configured ACP servers (thread/list, read-only).")
+    discover.add_argument("--json", action="store_true", help="Print the discovery report as JSON.")
+    discover.add_argument("--command", action="append", default=[], metavar="NAME=ARGV",
+                          help="Add an ACP server to query (repeatable).")
+    interrupt = agents_sub.add_parser("interrupt", help="Send ACP turn/interrupt to a managed agent only.")
+    interrupt.add_argument("agent", help="Agent id from the registry.")
+    kill = agents_sub.add_parser("kill", help="Terminate a registered agent process tree (managed or external).")
+    kill.add_argument("agent", help="Agent id from the registry.")
+    prune = agents_sub.add_parser("prune", help="Delete registry rows for agents no longer running.")
+    prune.add_argument("--json", action="store_true", help="Print the prune report as JSON.")
+    issue = commands.add_parser("issue-token", help="Issue a one-time token for an MCP control action (phase 1 of 2).")
+    issue.add_argument("run", nargs="?", help="Run id (run actions), or omit with --sandbox NAME (v1.7 sandbox actions).")
+    issue.add_argument("operation", choices=("stop", "resume", "retry",
+                                             "sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove"))
+    issue.add_argument("--sandbox", default=None, metavar="NAME",
+                       help="Issue the token for a v1.7 sandbox action on sandbox NAME instead of a run.")
+    issue.add_argument("--step", default=None, help="Step name (required for retry, forbidden otherwise).")
+    issue.add_argument("--ttl", type=int, default=300, help="Token lifetime in seconds (default 300).")
+    issue.add_argument("--acknowledge-uncertain", action="store_true",
+                       help="Retry only: confirm partial effects were checked.")
+    rotate = commands.add_parser("rotate-transcripts", help="Gzip oversized transcripts (0600) and truncate them.")
+    rotate.add_argument("--max-bytes", type=int, default=10_485_760)
+    rotate.add_argument("--dry-run", action="store_true", help="List would-rotate files without writing.")
+    sandbox = commands.add_parser("sandbox", help="Dev sandboxes over ACP (v1.7): create/list/run/stop/remove.")
+    sandbox_sub = sandbox.add_subparsers(dest="sandbox_action", required=True)
+    sb_create = sandbox_sub.add_parser("create", help="Create a git worktree sandbox under build/worktrees/.")
+    sb_create.add_argument("name")
+    sb_create.add_argument("--base", default=None, help="Git ref to check out (default: current HEAD).")
+    sb_list = sandbox_sub.add_parser("list", help="List sandboxes with their managed agent and run (read-only).")
+    sb_list.add_argument("--json", action="store_true")
+    sb_run = sandbox_sub.add_parser("run", help="Spawn the ACP agent in the sandbox and start a run.")
+    sb_run.add_argument("name")
+    sb_run.add_argument("request")
+    sb_stop = sandbox_sub.add_parser("stop", help="Interrupt the sandbox's managed agent (§9.3).")
+    sb_stop.add_argument("name")
+    sb_remove = sandbox_sub.add_parser("remove", help="Remove the sandbox worktree (destructive; containment re-checked).")
+    sb_remove.add_argument("name")
+    sb_remove.add_argument("--force", action="store_true",
+                           help="Skip the worktree-dirty check only; never the running-turn check.")
+    deliver_cmd = commands.add_parser(
+        "deliver",
+        help="Merge the current task branch into master (--no-ff), push, verify, "
+             "and optionally cut a vX.Y.Z release branch + tag.",
+    )
+    deliver_cmd.add_argument("--release", action="store_true",
+                             help="Also create the release branch and annotated tag at the published "
+                                  "commit; the version is read from the spec header (spec/rdvgen.spec), "
+                                  "never passed as an argument.")
+    deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
+    commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
+    gui_cmd = commands.add_parser("agent-monitoring", help="Open the local desktop agent-monitoring GUI (tkinter, stdlib only).")
+    gui_cmd.add_argument("--interval", type=float, default=2.0,
+                         help="Poll interval in seconds for the read-only panes (default 2).")
+    return cli
+
+
+def show_status(store, run_id, watch):
+    previous = None
+    while True:
+        lines = views.status_lines(store, run_id)
+        if lines != previous:
+            print("\n".join(lines), flush=True)
+            previous = lines
+        if not watch:
+            return
+        sleep(1)
+
+
+def show_history(store, run_id, step):
+    print(views.history_text(store, run_id, step))
+
+
+def execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
+    """Run one step attempt; returns (status, result, questions) where questions
+    are the operator decisions the agent asked for in its OUTCOME (if any)."""
+    run_id = run["id"]
+    started = False
+    try:
+        if run["kind"] == "rdv":
+            if store.run(run_id)["paused"]:
+                return "stopped", "Stop requested before the application step started.", []
+            status, result = run_rdv(workspace, json.loads(step["args"]))
+            return status, result, []
+
+        prompt = step_prompt(store, run, step, operator_answers)
+        transcript = None
+        try:
+            transcript = TranscriptWriter(
+                transcript_path(store.directory, run_id, step["name"], attempt_id)
+            )
+        except WorkflowError:
+            pass  # Unsafe step name: skip capture rather than fail the turn.
+        run_kind = run["kind"]
+        if run_kind in ("vibe", "codex"):
+            kind = run_kind  # the run's kind selects the ACP backend explicitly
+        else:
+            kind = default_agent_kind()
+        if kind is None:
+            return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
+        backend = VibeAcp if kind == "vibe" else Codex
+        with backend(workspace, transcript=transcript) as agent:
+            worker_agent = store.register_worker_agent(
+                run_id, attempt_id, getattr(agent.process, "pid", None),
+                agents_module.mask_command(" ".join(agent.command)),
+                endpoint=json.dumps(agent.command),
+                kind="vibe-acp" if kind == "vibe" else "codex-app-server",
+            )
+            try:
+                previous_session = step["thread_id"] if step["status"] == "stopped" else None
+                session_id = agent.start_or_resume(previous_session, write=step["name"] == "implement")
+                if store.run(run_id)["paused"]:
+                    if previous_session:
+                        store.record_context(attempt_id, previous_session)
+                    return "stopped", "Stop requested before the agent turn started.", []
+                store.record_context(attempt_id, session_id)
+                started = True
+                status, result = agent.run(
+                    session_id, prompt, stopped=lambda: store.run(run_id)["paused"],
+                    record_turn=lambda turn_id: store.record_context(attempt_id, session_id, turn_id),
+                )
+                return status, result, getattr(agent, "last_questions", [])
+            finally:
+                store.clear_worker_agent(worker_agent)
+    except (WorkflowError, OSError, KeyError, ValueError) as exc:
+        return ("uncertain" if started else "failed"), str(exc), []
+    except KeyboardInterrupt:
+        return "uncertain", "The worker was interrupted. Check for partial work before retrying.", []
+
+
+def ask_operator(questions):
+    """Prompt the operator for each open question; returns [(question, answer), ...].
+
+    answer is None when the operator skipped the question (Enter). Choices are
+    selected by number; free text otherwise.
+    """
+    answers = []
+    for index, question in enumerate(questions, 1):
+        text = question["question"]
+        choices = question["choices"]
+        print(f"\nOperator decision {index}/{len(questions)}: {text}", flush=True)
+        if choices:
+            for choice_index, choice in enumerate(choices, 1):
+                print(f"  {choice_index}) {choice}", flush=True)
+            while True:
+                raw = input(f"Choose 1-{len(choices)} (Enter to skip): ").strip()
+                if not raw:
+                    answers.append((text, None))
+                    break
+                if raw.isdigit() and 1 <= int(raw) <= len(choices):
+                    answers.append((text, choices[int(raw) - 1]))
+                    break
+                print(f"Invalid choice: {raw!r}", flush=True)
+        else:
+            answer = input("Answer (Enter to skip): ").strip()
+            answers.append((text, answer or None))
+    return answers
+
+
+def print_questions(questions):
+    print("The agent needs operator decisions (rerun in an interactive terminal to answer):", flush=True)
+    for index, question in enumerate(questions, 1):
+        line = f"  {index}) {question['question']}"
+        if question["choices"]:
+            line += " [choices: " + " | ".join(question["choices"]) + "]"
+        print(line, flush=True)
+
+
+def run_steps(store, workspace, args):
+    run_id = args.run
+    with store.lock(run_id):
+        store.recover(run_id)
+        if args.action == "resume":
+            store.resume(run_id)
+        elif args.action == "retry":
+            store.retry(run_id, args.step, args.acknowledge_uncertain)
+        elif getattr(args, "max_retries", 0):
+            current = store.current(run_id)
+            if current is not None and current["status"] in ("failed", "uncertain"):
+                store.retry(run_id, current["name"], getattr(args, "acknowledge_uncertain", False))
+        elif store.run(run_id)["paused"]:
+            raise WorkflowError("This run is stopped. Inspect its status, then use resume or retry.")
+
+        run = store.run(run_id)
+        max_retries = max(0, getattr(args, "max_retries", 0) or 0)
+        retries_used = 0
+        operator_answers = None
+        escalated_for = None  # step name that already got its operator escalation
+        while True:
+            while claimed := store.claim(run_id):
+                step, attempt_id = claimed
+                if step["name"] != escalated_for:
+                    escalated_for = None
+                print(f"{step['name']}: running (attempt {attempt_id})", flush=True)
+                status, result, questions = execute_step(
+                    store, workspace, run, step, attempt_id, operator_answers
+                )
+                operator_answers = None
+                store.finish(run_id, attempt_id, status, result)
+                print(f"{step['name']}: {status}. {result}", flush=True)
+                if status in ("failed", "uncertain"):
+                    if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
+                        return 1
+                    if questions and not sys.stdin.isatty():
+                        print_questions(questions)
+                        return 1
+                    if retries_used < max_retries:
+                        retries_used += 1
+                        if questions:
+                            operator_answers = ask_operator(questions)
+                        fix_target = FIX_LOOP_TARGET.get(step["name"])
+                        store.retry(run_id, fix_target or step["name"], True)
+                        if fix_target:
+                            print(
+                                f"{step['name']}: auto-retry {retries_used}/{max_retries} "
+                                f"via {fix_target} (fix loop: the failure is fed back to "
+                                f"{fix_target}, then {step['name']} runs again)",
+                                flush=True,
+                            )
+                        else:
+                            print(
+                                f"{step['name']}: auto-retry {retries_used}/{max_retries} "
+                                "(the previous failure is fed back to the agent)",
+                                flush=True,
+                            )
+                        continue
+                    # Retries exhausted: the problem is not solvable by retry
+                    # alone — escalate once to the operator for guidance, then
+                    # run one final operator-guided attempt before giving up.
+                    if max_retries > 0 and escalated_for is None and sys.stdin.isatty():
+                        escalated_for = step["name"]
+                        if not questions:
+                            questions = [{
+                                "question": (
+                                    f"{step['name']} still fails after {retries_used} auto-retry(ies) "
+                                    "and cannot self-correct. Guidance for one final attempt "
+                                    "(Enter on every question = abort the run)?"
+                                ),
+                                "choices": [],
+                            }]
+                        try:
+                            operator_answers = ask_operator(questions)
+                        except (EOFError, OSError):
+                            operator_answers = [(q["question"], None) for q in questions]
+                        if all(answer is None for _, answer in operator_answers):
+                            print(f"{step['name']}: no operator guidance — stopping.", flush=True)
+                            return 1
+                        store.retry(run_id, step["name"], True)
+                        print(
+                            f"{step['name']}: final operator-guided attempt "
+                            "(failure + your answers are fed back)",
+                            flush=True,
+                        )
+                        continue
+                    if questions:
+                        print_questions(questions)
+                    return 1
+                if status == "stopped" or args.action == "retry":
+                    return 0
+
+            # Auto-chaining: in --max-retries mode a passed plan-review is
+            # approved automatically and the run continues into implement.
+            current = store.current(run_id)
+            plan_review = next(
+                (s for s in store.steps(run_id) if s["name"] == "plan-review"), None
+            )
+            if (
+                max_retries > 0
+                and current is not None
+                and current["name"] == "approval"
+                and current["status"] == "pending"
+                and plan_review is not None
+                and plan_review["status"] == "passed"
+            ):
+                store.approve(run_id)
+                print(
+                    f"approval: auto-approved (plan-review passed, --max-retries {max_retries}); "
+                    "continuing to implement",
+                    flush=True,
+                )
+                continue
+            break
+
+        current = store.current(run_id)
+        if current is None:
+            print("Run completed.")
+            if run["kind"] != "rdv" and not getattr(args, "no_deliver", False):
+                if delivery_module.current_task_branch(workspace):
+                    try:
+                        delivery_module.deliver(
+                            workspace, release=delivery_module.detect_release(run["request"])
+                            or delivery_module.spec_release(workspace)
+                        )
+                    except delivery_module.DeliveryError as exc:
+                        print(f"delivery: {exc}", flush=True)
+                        return 1
+        elif current["status"] in ("failed", "uncertain"):
+            raise WorkflowError(f"Step {current['name']} is {current['status']}. Inspect it before using retry.")
+        elif store.run(run_id)["paused"]:
+            print("Run stopped at a step boundary.")
+        elif current["name"] == "approval":
+            print(f"Review the plan with show {run_id} plan-review, then use approve {run_id}.")
+        return 0
+
+
+def main(argv=None, workspace=None):
+    cli = parser()
+    args = cli.parse_args(argv)
+    workspace = Path.cwd() if workspace is None else workspace
+    try:
+        if not (workspace / "AGENTS.md").is_file():
+            raise WorkflowError("Run the orchestrator from the RdvGenerator repository root.")
+        if args.action == "create" and args.kind == "codex" and not (workspace / ".codex/config.toml").is_file():
+            raise WorkflowError("Codex runs require .codex/config.toml at the repository root.")
+        if args.action == "create" and args.kind == "vibe" and agent_server_command("vibe") is None:
+            raise WorkflowError("vibe runs require the vibe-acp executable on PATH.")
+        if args.action == "transcript":
+            if args.external is not None:
+                if args.run is not None or args.step is not None or args.attempt is not None:
+                    cli.error("transcript --external cannot be combined with RUN_ID, STEP or --attempt.")
+            elif args.run is None or args.step is None:
+                cli.error("transcript requires RUN_ID STEP, or --external {codex,vibe} [--thread ID].")
+            if args.external is None and args.thread is not None:
+                cli.error("--thread requires --external.")
+            if args.follow and args.raw:
+                cli.error("--follow cannot be combined with --raw.")
+            if args.follow and args.external is not None:
+                cli.error("--follow requires RUN_ID STEP (run mode).")
+        if args.action == "deliver":
+            release = delivery_module.spec_release(workspace) if args.release else None
+            if args.release and not release:
+                print("delivery: no Version found in spec/rdvgen.spec header; skipping release", flush=True)
+            delivery_module.deliver(workspace, release=release, push=not args.no_push)
+            return 0
+        if args.action == "mcp":
+            return serve(workspace, sys.stdin, sys.stdout)
+        if args.action == "agent-monitoring":
+            if args.interval <= 0:
+                cli.error("--interval must be a positive number of seconds.")
+            try:
+                import importlib
+                gui_module = importlib.import_module(".monitoring_gui", package=__package__)  # lazy import
+            except ImportError as exc:
+                raise WorkflowError(f"tkinter is not available in this Python build: {exc}")
+            return gui_module.run(workspace, interval=args.interval)
+        store = Store(workspace / ".rdv-orchestrator")
+        try:
+            if args.action == "create":
+                if args.kind in ("vibe", "codex"):
+                    if not args.request.strip():
+                        raise WorkflowError(f"Provide the {args.kind} task request.")
+                    # §18 resume-not-duplicate: a request that already has a local
+                    # run reports it and asks resume vs fresh (separate gesture);
+                    # the non-interactive default is a fresh run.
+                    existing = store.find_runs_by_request(args.kind, args.request)
+                    if existing:
+                        ids = ", ".join(row["id"] for row in existing)
+                        print(f"Existing run(s) for this request: {ids}")
+                        if sys.stdin.isatty():
+                            try:
+                                answer = input("Resume the existing run? [y/N] ").strip().lower()
+                            except (EOFError, OSError):
+                                answer = ""
+                            if answer in ("y", "yes"):
+                                print(f"Use: python -m orchestration start {existing[0]['id']}")
+                                return 0
+                            print("Starting a fresh run (operator chose fresh over resume).")
+                        else:
+                            print("Starting a fresh run (non-interactive default).")
+                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS])
+                else:
+                    run_id = store.create("rdv", "", rdv_steps(args.manifest))
+                print(run_id)
+            elif args.action == "drop":
+                store.drop_run(args.run)
+                if args.transcripts:
+                    import shutil as _shutil
+                    from .transcripts import SAFE_COMPONENT
+                    if not SAFE_COMPONENT.match(args.run):
+                        raise WorkflowError(f"Unsafe run id for a transcript path: {args.run!r}.")
+                    _shutil.rmtree(store.directory / "transcripts" / args.run, ignore_errors=True)
+                print(f"Dropped run {args.run}.")
+            elif args.action == "list":
+                print(views.runs_text(store))
+            elif args.action == "status":
+                show_status(store, args.run, args.watch)
+            elif args.action == "show":
+                show_history(store, args.run, args.step)
+            elif args.action == "transcript":
+                if args.external is not None:
+                    print(views.external_text(args.external, args.thread, args.raw, args.last))
+                elif args.follow:
+                    views.follow_transcript(store, args.run, args.step, args.attempt, args.last)
+                else:
+                    print(views.transcript_text(store, args.run, args.step, args.attempt, args.raw, args.last))
+            elif args.action == "agents":
+                if args.agents_action == "detect":
+                    report = agents_module.detect_agents(store)
+                    print(json.dumps(report) if args.json else views.detect_text(report))
+                elif args.agents_action == "list":
+                    print(views.agents_list_text(agents_module.list_agents(store)))
+                elif args.agents_action == "discover":
+                    report = agents_module.discover_agents(store, extra_commands=args.command)
+                    print(json.dumps(report) if args.json else views.discover_text(report))
+                elif args.agents_action == "prune":
+                    report = agents_module.prune_agents(store)
+                    print(json.dumps(report) if args.json else views.prune_text(report))
+                elif args.agents_action == "interrupt":
+                    print(control.interrupt(store, args.agent))
+                else:
+                    print(control.kill(store, args.agent))
+            elif args.action == "sandbox":
+                from . import sandbox as sandbox_module
+                if args.sandbox_action == "create":
+                    row = sandbox_module.sandbox_create(store, workspace, args.name, base=args.base)
+                    print(f"Created sandbox {row['name']} at {row['path']} (base {row['base']}).")
+                elif args.sandbox_action == "list":
+                    if args.json:
+                        print(json.dumps(sandbox_module.sandbox_list(store), default=str))
+                    else:
+                        print(sandbox_module.sandbox_text(store))
+                elif args.sandbox_action == "run":
+                    result = sandbox_module.sandbox_run(store, workspace, args.name, args.request)
+                    print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}")
+                elif args.sandbox_action == "stop":
+                    print(sandbox_module.sandbox_stop(store, workspace, args.name))
+                elif args.sandbox_action == "remove":
+                    result = sandbox_module.sandbox_remove(store, workspace, args.name, force=args.force)
+                    print(f"Removed sandbox {result['removed']} ({result['path']}).")
+            elif args.action == "issue-token":
+                sandbox_op = args.operation.startswith("sandbox_")
+                if args.sandbox and args.run:
+                    cli.error("issue-token takes either RUN_ID or --sandbox NAME, not both.")
+                if args.sandbox and not sandbox_op:
+                    cli.error(f"issue-token --sandbox requires a sandbox_* operation, not {args.operation}.")
+                if not args.sandbox and sandbox_op:
+                    cli.error(f"issue-token {args.operation} requires --sandbox NAME.")
+                if not args.sandbox and not args.run:
+                    cli.error("issue-token requires RUN_ID or --sandbox NAME.")
+                if args.sandbox and (args.step or args.acknowledge_uncertain):
+                    cli.error("issue-token --sandbox forbids --step and --acknowledge-uncertain.")
+                if args.operation == "retry" and not args.step:
+                    cli.error("issue-token retry requires --step.")
+                if args.operation in ("stop", "resume") and args.step:
+                    cli.error(f"issue-token {args.operation} forbids --step.")
+                if args.ttl < 1:
+                    cli.error("--ttl must be a positive number of seconds.")
+                if args.sandbox:
+                    print(store.issue_sandbox_token(args.sandbox, args.operation, args.ttl))
+                else:
+                    print(store.issue_token(
+                        args.run, args.operation, args.step, args.ttl, args.acknowledge_uncertain
+                    ))
+            elif args.action == "rotate-transcripts":
+                if args.max_bytes < 1:
+                    cli.error("--max-bytes must be a positive integer.")
+                report = transcripts.rotate_transcripts(
+                    store.directory, store.running_attempt_ids(), args.max_bytes, args.dry_run
+                )
+                print(views.rotate_text(report))
+            elif args.action == "stop":
+                store.stop(args.run)
+                print("Stop requested.")
+            elif args.action == "approve":
+                with store.lock(args.run):
+                    store.approve(args.run)
+                print("Reviewed plan approved. Use start to continue.")
+            else:
+                return run_steps(store, workspace, args)
+        finally:
+            store.close()
+    except (WorkflowError, OSError, sqlite3.Error, ValueError, delivery_module.DeliveryError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

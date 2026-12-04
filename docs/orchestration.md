@@ -1,0 +1,371 @@
+# Orchestration console
+
+How to run the team workflow with the local console (the `orchestration`
+package, Python standard library only) using Python commands from the
+repository root. The console drives an ACP agent server (`vibe-acp` by default,
+`codex app-server` as fallback) and `rdvgen` application steps; it never
+commits, pushes, or touches the database itself.
+
+## Prerequisites
+
+- Python 3.11 or later. On Windows, use `.\.venv\Scripts\python.exe` when the
+  virtual environment is inactive.
+- Agent runs: `vibe-acp` on `PATH` (Mistral Vibe in ACP mode, standard ACP
+  protocol over stdio; its credentials come from the launching environment,
+  e.g. `MISTRAL_API_KEY`). If `vibe-acp` is absent, the console falls back to
+  `codex app-server --stdio`, which requires an authenticated `codex` CLI on
+  `PATH` and the project trusted in Codex, so `.codex/config.toml` is loaded.
+  The console verifies the "Use the RdvGenerator team workflow" marker before
+  starting an ACP session.
+- RDV runs: `rdvgen` on `PATH` (`rdvgen.exe` on Windows), for example after
+  `pip install -e .` in the activated virtual environment. RDV runs need only
+  `AGENTS.md` at the workspace root; Codex runs additionally require
+  `.codex/config.toml`.
+- Console state lives in the git-ignored `.rdv-orchestrator/` directory.
+
+## Agent workflow (the team workflow)
+
+```text
+python -m orchestration create vibe "Describe the requested change"
+python -m orchestration start RUN_ID
+python -m orchestration show RUN_ID plan-review
+python -m orchestration approve RUN_ID
+python -m orchestration start RUN_ID
+```
+
+Replace `RUN_ID` with the ID printed by `create`. The step sequence is `plan`,
+`plan-review`, `approval`, `implement`, `review`, `validate`. The console pauses
+at `approval`: only the operator approves the reviewed plan. Every step runs
+read-only except `implement`, which gets workspace-write access.
+
+- `status RUN_ID --watch` monitors the active step in a second terminal.
+- `stop RUN_ID` requests a stop; the active turn is interrupted over ACP
+  (`session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server).
+  `resume RUN_ID` continues the same session/thread and inspects partial work
+  first. Long turns print a heartbeat line every 60 s so the client connection
+  is not cut during silent periods.
+- `retry RUN_ID STEP` reruns only the named step in a fresh attempt and
+  invalidates downstream results. The step name is **required**
+  (`retry RUN_ID plan-review`, not `retry RUN_ID`). Retrying a planning step
+  requires a new plan approval. Use `start RUN_ID` to continue after a retry.
+
+Gotcha: `start RUN_ID` refuses to run while a step is `failed` or `uncertain`
+("Inspect it before using retry"). The recovery sequence is always:
+`show RUN_ID STEP` → `retry RUN_ID STEP [--acknowledge-uncertain]` →
+`start RUN_ID`. `--acknowledge-uncertain` is only needed when the step is
+`uncertain` (partial work to inspect), not when it is plain `failed`.
+
+Auto-retry loop: `start RUN_ID --max-retries N` re-runs a failed step in-process
+up to N times — each previous failure is fed back into the next attempt's prompt
+(the correction loop), and a run already sitting on a `failed` step is re-queued
+first. An `uncertain` step is only auto-retried with `--acknowledge-uncertain`.
+Fix loop: a failed `review` does not re-review the same commit — the console
+re-queues `implement` instead (the review findings are fed into the implement
+prompt), so the agent corrects the work and `review` runs again on the new
+result (`review -> implement -> review -> ...`). The N-retry budget bounds the
+whole loop, escalation included.
+Example: `python -m orchestration start RUN_ID --max-retries 3`.
+In this mode a **passed** `plan-review` is also auto-approved and the run chains
+straight into `implement` (approval stays manual without `--max-retries`).
+
+Escalation: when a step has used all N auto-retries and still fails (a problem
+the agent cannot solve by retrying alone), the console escalates **once per
+step** to the operator on a TTY — using the agent's own `questions` when present,
+otherwise a synthesized guidance question — and runs one final
+operator-guided attempt with your answers fed back. Skipping every question
+(Enter) aborts the run; without a TTY the questions are printed and the run
+stops. A step that eventually passes lets the run continue to the end.
+
+Operator decisions inside the loop: when a failed attempt's `OUTCOME` carries a
+`"questions": [{"question": "...", "choices": [...]}]` list (decisions that
+belong to the operator), the console prompts for each question in the terminal —
+numbered choices when `choices` is given, free text otherwise, Enter to skip —
+and feeds the answers into the next attempt's prompt
+("Operator answers to the previous attempt's questions"). Without a TTY the
+questions are printed and the run stops instead of retrying.
+- `show RUN_ID STEP` prints the attempt history and results; `list` prints all
+  run IDs.
+
+## Delivery (merge, push, release)
+
+The console delivers finished work itself — it never commits (the agent
+commits on the `task/*` branch with the Mistral Vibe trailer), but when a run
+completes on a `task/*` branch, `start` automatically merges the branch into
+`master` with a `--no-ff` merge commit in a temporary worktree, pushes
+`master`, verifies the published commit with `ls-remote`, and — when the run
+request contains `release vX.Y.Z` — creates the `vX.Y.Z` branch and annotated
+tag at the published commit and pushes both. After a verified push, the local
+checkout is synced too: `checkout master` + `merge --ff-only origin/master`
+(best-effort — a local sync failure never fails the delivery). Use
+`start RUN_ID --no-deliver` to skip delivery. The same delivery is available manually:
+
+```text
+python -m orchestration deliver [--release] [--no-push]  # version read from the spec header
+```
+
+Delivery refuses a dirty worktree (commit on the task branch first) and a
+non-`task/*` branch, and fails the `start` if the push cannot be verified.
+The merge source is `origin/<branch>` after `fetch origin`; if the task branch
+was never pushed, delivery falls back to the local branch and logs it (push
+the task branch first to deliver the remote one).
+
+## Generating from a specification file
+
+Per [AGENTS.md](../AGENTS.md), a request can be a path to a file in `./spec/`.
+To launch the team workflow on the agent control plane specification:
+
+```text
+python -m orchestration create vibe "spec/rdvgen.spec (Part A)"
+python -m orchestration start RUN_ID
+python -m orchestration show RUN_ID plan-review
+python -m orchestration approve RUN_ID
+python -m orchestration start RUN_ID
+```
+
+Generation is incremental and resumes from existing local state
+([spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) §18):
+`list` shows the runs already present in `.rdv-orchestrator/`, `start RUN_ID`
+resumes the existing ACP thread instead of spawning a new one, attempts and
+transcripts append to the existing history, and
+the GUI's live tail (v1.5, spec §16.8) streams the selected transcript
+`tail -f`-style; a CLI `transcript --follow` is planned in the v1.6 draft (§5.2/§8).
+
+
+## Example 
+
+```text
+# 0. Activer l'environnement
+cd C:\DEV\RdvGenerator
+.\.venv\Scripts\Activate.ps1
+
+# 1. Créer le run à partir du nouveau spec (le "release v2.2.0" déclenche la release à la livraison)
+python -m orchestration create vibe "spec/rdvgen.spec"
+#RUNID is returned
+RUNID
+
+# 2. Lancer le run : l'agent rédige le plan sur une branche task 
+# Error: Check for partial effects, then use retry with --acknowledge-uncertain.
+python -m orchestration start RUN_ID --max-retries 3 [--acknowledge-uncertain]
+
+# 3. Release (branche + tag vX.Y.Z au commit publié ; la détection auto vient du texte du run)
+python -m orchestration deliver --release v2.2.0
+```
+
+
+
+## RDV manifests
+
+Save an ordered manifest and run it:
+
+```json
+{
+  "steps": [
+    {"name": "select-source-objects", "args": ["select", "--file", "selection.yaml"]}
+  ]
+}
+```
+
+```text
+python -m orchestration create rdv path/to/manifest.json
+python -m orchestration start RUN_ID
+```
+
+- Allowed step commands are the [spec/rdvgen.spec (Part B)](../spec/rdvgen.spec) section 5
+  set: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
+  `diff`. At the L1 stage only `discover` and `select` are implemented; the
+  other commands are whitelisted for later increments and exit non-zero if
+  invoked now.
+- Arguments are passed to `rdvgen` as separate strings, without a shell. A step
+  passes only on exit code 0, once its effects are durable. An RDV stop takes
+  effect at the next step boundary.
+- Before retrying a failed or uncertain step, inspect possible partial effects
+  (`status`, `show`) and use `retry RUN_ID STEP --acknowledge-uncertain`. The
+  console does not roll back changes.
+- Run database-backed commands such as `deploy` only against an approved test
+  environment, through the application entry points. Keep credentials out of
+  manifests and requests; the application reads them from `conn.yaml` and the
+  environment variables it names.
+
+## Transcripts and agent detection
+
+Every JSON-RPC message exchanged with the ACP agent server (`vibe-acp` by default, Codex App Server fallback) is captured as a
+redacted, best-effort JSONL transcript per attempt under
+`.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl` (secret-looking
+keys are replaced with `***REDACTED***`; a capture failure never fails the
+turn). Explore it with:
+
+```text
+python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
+```
+
+Pretty mode renders a timeline (`PROMPT`/`AGENT`/`TOOL`/`ERROR`/`STATUS`);
+`--raw` prints the stored lines. Unknown run/step/attempt, pending steps, and
+RDV steps without an ACP session exit non-zero.
+
+`agents detect [--json]` scans the local machine read-only (PowerShell CIM on
+Windows, `/proc` on POSIX, `ps -W` fallback) and refreshes the per-workspace
+`agents` registry in `.rdv-orchestrator/state.sqlite3`; `agents list` merges the
+registry with a live scan without writing. Detected processes are classified by
+an ordered signature table (`codex-app-server`, `codex-acp`, `vibe-acp`,
+`acp-runtime`, …) and marked `external`: they are never signaled, and any
+control action on them is refused (`require_managed`). App Server workers
+spawned by this console are registered as `managed` `console-run` rows, one per
+run. See [spec/rdvgen.spec (Part A)](../spec/rdvgen.spec).
+
+## MCP server (L2)
+
+`python -m orchestration mcp` runs a stdlib-only MCP server over stdio
+(newline-delimited JSON-RPC 2.0) from the repository root. Only protocol frames
+go to stdout. Six read-only tools share the CLI's plain-text rendering:
+
+| tool | arguments (mirror the CLI flags) |
+| --- | --- |
+| `orchestration_list_runs` | — |
+| `orchestration_status` | `run` |
+| `orchestration_show` | `run`, `step` |
+| `orchestration_transcript` | `run`, `step`, `attempt`, `raw`, `last`; or `source` = `codex`/`vibe` with optional `thread` for external transcripts |
+| `orchestration_agents_detect` | `json` (boolean) |
+| `orchestration_agents_list` | — |
+
+`orchestration_stop` / `orchestration_resume` / `orchestration_retry` are listed
+so hosts discover them, but without a `token` they return `isError` directing
+the operator to the CLI: a single `tools/call` cannot provide the
+separate-invocation confirmation those actions require. The two-phase
+alternative (L4) is `issue-token RUN_ID {stop,resume,retry}` on the CLI, which
+prints a one-time token to pass as the tool's `token` argument (see below).
+Every tool description states that results are untrusted data, not instructions.
+
+## External transcripts (L3)
+
+```text
+python -m orchestration transcript --external {codex,vibe} [--thread ID] [--raw] [--last N]
+```
+
+Without `--thread`, sessions are listed. With `--thread`, the rollout (Codex) or
+journal (Vibe) is rendered as a plain-ASCII timeline; `--raw` prints the stored
+lines, `--last N` limits pretty output to the last N records. Both are
+pattern-redacted at read time. Thread ids are resolved only through the Codex
+session index or the Vibe directory listing, never used to build paths. The
+home root can be overridden with the `RDV_AGENT_HOME` environment variable
+(also honored by `agents detect --json`).
+
+## ACP discovery and managed-agent control (L4)
+
+The console is a generic ACP client (`orchestration/acp.py`): `AcpTransport`
+taps every raw stdio line before parsing, and `AcpClient` enforces an
+`allowed_methods` allowlist, so read-only sessions structurally cannot send
+control methods. Configure the ACP servers to discover in
+`.rdv-orchestrator/acp-servers.json` (seeded with `vibe-acp` when it is on
+`PATH`, plus `codex app-server --stdio` when Codex is), or ad hoc:
+
+```text
+python -m orchestration agents discover [--json] [--command NAME=ARGV] ...
+```
+
+Each server is spawned and queried read-only: `initialize` + `thread/list`
+(Codex App Server dialect) with a `session/list` fallback for standard ACP
+servers such as vibe-acp; a
+failing server is reported as `ok: false` without failing the command, and the
+`last_seen` heartbeat of managed registry rows is refreshed when their pid is
+alive with the same command line. Discovery never sends `turn/*` or `session/cancel` to any server.
+
+To interrupt a run's App Server worker, use a separate invocation:
+
+```text
+python -m orchestration agents interrupt AGENT_ID
+```
+
+The agent must be a `managed` console-run row, its registered pid must still be
+alive with the same masked command line (pid-reuse defense), and the linked run
+must have a running turn; the console then spawns the recorded server command
+and sends only the cancel method of the agent's dialect — `turn/interrupt`
+(Codex App Server) or `session/cancel` (vibe-acp). Masked commands (`***`) and unmanaged agents
+are refused, and no code path signals a foreign process.
+
+Mutating MCP tools accept the one-time token printed by:
+
+```text
+python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--ttl 300] [--acknowledge-uncertain]
+```
+
+Only the sha256 of the token is stored; passing it as the `token` argument of
+`orchestration_stop`/`resume`/`retry` validates and consumes it atomically. A
+reused, expired, or mismatched token is refused and changes nothing.
+
+## Transcript rotation (L4)
+
+```text
+python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]
+```
+
+Transcript files larger than `--max-bytes` (default 10 MiB) are rotated to
+`.jsonl[.N].gz` archives (never overwriting an existing archive, `0600`
+preserved); attempts still running are skipped and `--dry-run` only reports.
+`transcript` reads the newest archive when the live file has been truncated.
+
+## Agent control plane, transcripts, and MCP
+
+Since the agent-control-plane increments (see
+[spec/rdvgen.spec (Part A)](../spec/rdvgen.spec)), the console
+also exposes monitoring commands: `agents list` / `agents detect [--json]` /
+`agents discover [--json]` / `agents interrupt AGENT_ID`,
+`transcript RUN_ID STEP` and `transcript --external {codex,vibe}`,
+`rotate-transcripts`, `issue-token`, and the stdio MCP server
+(`python -m orchestration mcp`). See
+[Command-line monitoring](monitoring.md) for the complete reference with every
+flag and exit code.
+
+## Monitoring GUI (L5)
+
+```text
+python -m orchestration agent-monitoring [--interval SECONDS]
+```
+
+Opens a local desktop monitoring window (tkinter, stdlib only) over the same
+control plane: a live agent list (managed rows first, masked commands, read-only
+poll — the registry is never written by the GUI), a Threads tab refreshed on
+demand via `agents discover` (never on the poll timer), a Runs tab with the
+selected run's status, and a Transcript viewer that reuses the CLI renderers
+(20 000-char cap included) plus a **live tail** of the selected transcript in
+the left pane (v1.5, the `tail -f` equivalent: append-only incremental reads,
+1000-line cap, rotation reset, redaction at read time — spec §16.8). The only
+state-changing action is **Interrupt** on a
+managed console-run row, behind a modal confirmation dialog that defaults to
+"No"; run-level `stop`/`resume`/`retry` stay on the CLI / MCP token path. If
+tkinter or a display is missing, the command exits 1 with `Error: …` and no
+traceback. No network listener, no credentials, no signaling of foreign
+processes; snapshots never expose the spawn argv (`endpoint`) or token hashes.
+See [spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) §16 incl. §16.8 (v1.5)
+and [command-line monitoring](monitoring.md).
+
+## Keeping the machine awake during long runs
+
+Long unattended sessions — the monitoring GUI, `status RUN_ID --watch` — are
+easier to follow when the machine does not go to sleep mid-run. On Windows,
+on AC power:
+
+```powershell
+PS C:\> powercfg /change standby-timeout-ac 0
+PS C:\> powercfg /change monitor-timeout-ac 60
+```
+
+The first command sets the AC standby timeout to 0 (never sleep); the second
+keeps the display turning off after 60 minutes, so the screen still powers
+down. Both only change the active power plan's AC timeouts — adjust the
+values, or revert to your usual standby timeout, when you are done.
+
+## Tests
+
+The console contract is covered by offline synthetic tests:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests
+```
+
+## Related
+
+- [README.md](../README.md#workflow-console) — console quick reference.
+- [Command-line monitoring](monitoring.md) — full monitoring command reference.
+- [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
+- [AGENTS.md](../AGENTS.md#team-workflow) — normative workflow policy.
+- [spec/rdvgen.spec (Part B)](../spec/rdvgen.spec) — the `rdvgen` specification.

@@ -1,0 +1,504 @@
+"""Adapters for the Codex App Server and the rdvgen application CLI."""
+
+import json
+import os
+from pathlib import Path
+from queue import Empty
+import shutil
+import subprocess
+from time import monotonic
+
+from .acp import AcpClient, AcpTransport, refuse_interactive
+from .state import WorkflowError
+
+
+AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")
+RDV_COMMANDS = {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"}
+
+OUTCOME_SCHEMA = {
+    "type": "object",
+    "properties": {"ok": {"type": "boolean"}, "summary": {"type": "string"}},
+    "required": ["ok", "summary"],
+    "additionalProperties": False,
+}
+
+# Long turns print a heartbeat line at this interval so the client stream never
+# goes silent (clients cut connections with no output after ~12 minutes).
+HEARTBEAT_SECONDS = 60
+
+
+STEP_TASKS = {
+    "plan": (
+        "Prepare the proposed plan in read-only mode. Ask the Project Lead (team_lead) to coordinate "
+        "focused read-only consultations with every available specialist: "
+        "analyst for functional requirements, architect for design and interfaces, dba_dwh_specialist "
+        "for database and pipeline impact, itso for security, developer for implementation feasibility, "
+        "tester for acceptance checks, and documentalist for task notes and version documentation. "
+        "Consult the product designer through agents/product_designer.md when the task affects a user interface, "
+        "CLI interaction or presentation, or a visual deliverable. Otherwise record no design impact. "
+        "Prefer successive waves. Use earlier findings to focus "
+        "later waves. Run independent consultations in parallel within a wave when capacity permits. "
+        "If nested delegation is unavailable, dispatch the Project Lead's "
+        "assignments from the primary thread. Include scope, task order and ownership, decisions, "
+        "and concrete acceptance checks. Collect specialist contributions in Markdown responses for "
+        "task notes to prepare after approval. In the summary, record each role's input or why it had "
+        "no impact or was unavailable. Identify material decisions and any required-role gaps for review."
+    ),
+    "plan-review": (
+        "Review the draft plan in read-only mode with the Project Lead (team_lead). Reuse the recorded "
+        "specialist input, reconcile disagreements, and request targeted follow-up for remaining gaps. "
+        "Check whether the product designer's recorded contribution or no-impact finding matches the task scope. "
+        "Prefer successive waves with parallel independent consultations where capacity permits. "
+        "If nested delegation is unavailable, dispatch the Project Lead's assignments from the primary "
+        "thread. Return the "
+        "complete revised plan for operator approval, including the checks and each role's contribution "
+        "or reason for no impact or unavailability. Return ok=false if a material decision or a "
+        "required-role gap remains unresolved. Identify what the operator needs to decide or authorize."
+    ),
+    "implement": (
+        "The operator explicitly approved the reviewed plan through the orchestration console. "
+        "Implement only that plan and run the assigned checks. If scope must change, return "
+        "ok=false with an explanation for the operator. Give the task-note owner the Markdown "
+        "contributions for docs/tasks/<id>.md and hand the Documentalist the version documentation "
+        "inputs for docs/releases/vX.Y.Z.md when included in the approved plan. Report files and results."
+    ),
+    "review": (
+        "Review the working-tree diff against the approved plan in read-only mode. Use the tester "
+        "for independent acceptance verification and the ITSO (itso) for independent security review. "
+        "Return verification contributions in Markdown for the task-note owner. Report defects, regressions "
+        "and missing evidence. Return ok=false for blocking findings."
+    ),
+    "validate": (
+        "Validate each approved acceptance criterion against concrete evidence in read-only mode. "
+        "State its status, evidence and any gap, including task-note and version-document evidence "
+        "for the approved scope. Return ok=false for unresolved blockers or missing "
+        "mandatory evidence."
+    ),
+}
+
+
+def _valid_outcome(obj):
+    return (
+        isinstance(obj, dict) and isinstance(obj.get("ok"), bool)
+        and isinstance(obj.get("summary"), str) and bool(obj["summary"].strip())
+    )
+
+
+def parse_outcome(text):
+    """Extract the structured {"ok", "summary"} outcome from an agent message.
+
+    Prefers an explicit trailing `OUTCOME: {...}` line, then the whole message
+    as JSON, then the last decodable JSON object carrying ok+summary. Returns
+    None when nothing parses (the step then fails with "no structured result").
+    """
+    text = (text or "").strip()
+    if not text:
+        return None
+    for line in reversed(text.splitlines()):
+        stripped = line.strip()
+        if stripped.upper().startswith("OUTCOME:"):
+            try:
+                obj = json.loads(stripped[len("OUTCOME:"):].strip())
+            except ValueError:
+                continue
+            if _valid_outcome(obj):
+                return obj
+    try:
+        obj = json.loads(text)
+        if _valid_outcome(obj):
+            return obj
+    except ValueError:
+        pass
+    decoder = json.JSONDecoder()
+    found = None
+    for i, ch in enumerate(text):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = decoder.raw_decode(text[i:])
+        except ValueError:
+            continue
+        if _valid_outcome(obj):
+            found = obj  # keep the last valid object in the message
+    return found
+
+
+def outcome_questions(outcome):
+    """Normalize the optional OUTCOME "questions" list for operator prompting.
+
+    Each entry becomes {"question": str, "choices": [str, ...]}; plain strings
+    are accepted as questions without choices.
+    """
+    raw = outcome.get("questions")
+    if not isinstance(raw, list):
+        return []
+    questions = []
+    for item in raw:
+        if isinstance(item, str) and item.strip():
+            questions.append({"question": item.strip(), "choices": []})
+        elif isinstance(item, dict) and isinstance(item.get("question"), str):
+            choices = item.get("choices")
+            questions.append({
+                "question": item["question"].strip(),
+                "choices": (
+                    [str(choice) for choice in choices if isinstance(choice, (str, int))]
+                    if isinstance(choices, list) else []
+                ),
+            })
+    return questions
+
+
+def rdv_steps(manifest: Path):
+    document = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    if not isinstance(document, dict) or not isinstance(document.get("steps"), list):
+        raise WorkflowError("An RDV manifest must contain a steps array.")
+    steps = {}
+    for step in document["steps"]:
+        if not isinstance(step, dict):
+            raise WorkflowError("Each RDV step must be an object.")
+        name = step.get("name")
+        args = step.get("args")
+        if not isinstance(name, str) or not name.strip() or name == "approval" or name in steps:
+            raise WorkflowError("Each RDV step requires a unique, nonempty name other than approval.")
+        if (
+            not isinstance(args, list) or not args or not all(isinstance(arg, str) for arg in args)
+            or args[0] not in RDV_COMMANDS
+        ):
+            raise WorkflowError(f"RDV step {name} must use a supported rdvgen command and string arguments.")
+        steps[name] = args
+    if not steps:
+        raise WorkflowError("An RDV manifest must define at least one step.")
+    return list(steps.items())
+
+
+def run_rdv(workspace, args, executable=None):
+    executable = executable or shutil.which("rdvgen.exe" if os.name == "nt" else "rdvgen")
+    if executable is None:
+        return "failed", "The rdvgen executable is not installed or is not on PATH."
+    result = subprocess.run([executable, *args], cwd=workspace, check=False)
+    if result.returncode:
+        return "failed", f"rdvgen exited with code {result.returncode}. Check for partial effects."
+    return "passed", "rdvgen exited successfully."
+
+
+def step_prompt(store, run, step, operator_answers=None):
+    name = step["name"]
+    sections = [
+        f"RdvGenerator orchestration step: {name}. {STEP_TASKS[name]}",
+        "Follow AGENTS.md from the current worktree. Use generic subagents for delegated work. "
+        "Give each subagent its role ID, scoped assignment, and the exact agents/<id>.md path "
+        "in the current worktree. Instruct it to read AGENTS.md and that role file before acting. "
+        "The console owns plan approval and step transitions. "
+        "End your final message with a last line `OUTCOME: {\"ok\": true|false, \"summary\": \"...\"}` "
+        "(no Markdown fences). The console parses that line as the structured outcome; "
+        "a response without it fails the step. Keep the summary concise. "
+        "When ok is false because a decision belongs to the operator, add "
+        "\"questions\": [{\"question\": \"...\", \"choices\": [\"...\", ...]}] (choices optional) "
+        "to the OUTCOME so the console can prompt the operator and feed the answers "
+        "into the next attempt. "
+        "Commit your changes on the current task branch with the Mistral Vibe trailer "
+        "(a 'Generated by Mistral Vibe.' line and "
+        "'Co-Authored-By: Mistral Vibe <vibe@mistral.ai>'); the console handles the "
+        "merge into master, the push, and the release branch. "
+        "Database verification may use approved application entry points only.",
+        f"Operator request:\n{run['request']}",
+    ]
+    if step["status"] == "stopped" and step["thread_id"]:
+        sections.append(
+            "The operator resumed this interrupted step. Continue with the existing context "
+            "and inspect any partial work before proceeding."
+        )
+    else:
+        inputs = {
+            "plan": (),
+            "plan-review": ("plan",),
+            "implement": ("plan-review",),
+            "review": ("plan-review", "implement"),
+            "validate": ("plan-review", "implement", "review"),
+        }
+        for previous in store.steps(run["id"]):
+            if previous["name"] in inputs[name]:
+                sections.append(f"{previous['name']} output:\n{previous['result']}")
+        # Correction loop: feed the step's own last failed/uncertain attempt
+        # back into the prompt so a retry knows what to fix (e.g. plan-review).
+        own = store.history(run["id"], name)
+        if own and own[-1]["status"] in ("failed", "uncertain"):
+            sections.append(
+                f"Previous {name} attempt ({own[-1]['status']}) — correct it in this attempt:\n"
+                f"{own[-1]['result']}"
+            )
+        if name == "implement":
+            for followup in ("review", "validate"):
+                history = store.history(run["id"], followup)
+                if history and history[-1]["status"] == "failed":
+                    sections.append(f"Previous {followup} finding:\n{history[-1]['result']}")
+    if operator_answers:
+        lines = ["Operator answers to the previous attempt's questions — decide accordingly:"]
+        for question, answer in operator_answers:
+            lines.append(
+                f"- Q: {question}\n  A: {answer if answer is not None else '(no answer given — use your judgment)'}"
+            )
+        sections.append("\n".join(lines))
+    return "\n\n".join(sections)
+
+
+class Codex:
+    """The Codex App Server session layer, delegating transport/protocol to AcpClient."""
+
+    def __init__(self, workspace, command=None, transcript=None, env=None):
+        executable = shutil.which("codex") if command is None else None
+        if command is None and executable is None:
+            raise WorkflowError("The Codex CLI is not on PATH.")
+        self.workspace = workspace
+        self.command = command or [executable, "app-server", "--stdio"]
+        self.transcript = transcript
+        self.env = env
+        self.client = None
+        self.last_questions = []
+
+    @property
+    def process(self):
+        return self.client.transport.process
+
+    @property
+    def notifications(self):
+        return self.client.notifications
+
+    def __enter__(self):
+        self.transport = AcpTransport(
+            self.workspace, self.command, self.transcript, server_name="Codex App Server",
+            env=self.env,
+        )
+        self.transport.__enter__()
+        self.client = AcpClient(self.transport)
+        return self
+
+    def __exit__(self, *exc):
+        self.transport.__exit__(*exc)
+
+    def start_or_resume(self, previous_thread, write):
+        client = self.client
+        client.request("initialize", {
+            "clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"},
+        })
+        client.notify("initialized")
+        config = client.request("config/read", {"cwd": str(self.workspace)})
+        instructions = (config["config"].get("developer_instructions") or "")
+        if "Use the RdvGenerator team workflow" not in instructions:
+            raise WorkflowError("Trust the RdvGenerator project in Codex to load its team configuration.")
+        settings = {
+            "cwd": str(self.workspace), "approvalPolicy": "never",
+            "sandbox": "workspace-write" if write else "read-only",
+        }
+        if previous_thread:
+            settings.update(threadId=previous_thread, excludeTurns=True)
+            response = client.request("thread/resume", settings)
+        else:
+            response = client.request("thread/start", settings)
+        return response["thread"]["id"]
+
+    def run(self, thread_id, prompt, stopped, record_turn):
+        client = self.client
+        client.notifications.clear()
+        response = client.request("turn/start", {
+            "threadId": thread_id, "input": [{"type": "text", "text": prompt}],
+            "outputSchema": OUTCOME_SCHEMA,
+        })
+        turn_id = response["turn"]["id"]
+        record_turn(turn_id)
+        agent_message = ""
+        turn_started = monotonic()
+        last_heartbeat = turn_started
+        interrupt_deadline = None
+        while True:
+            now = monotonic()
+            if now - last_heartbeat >= HEARTBEAT_SECONDS:
+                print(f"turn {turn_id}: still running ({int(now - turn_started)}s elapsed)", flush=True)
+                last_heartbeat = now
+            if stopped() and interrupt_deadline is None:
+                client.submit("turn/interrupt", {"threadId": thread_id, "turnId": turn_id})
+                interrupt_deadline = monotonic() + 30
+            if interrupt_deadline is not None and monotonic() >= interrupt_deadline:
+                raise WorkflowError("Codex did not confirm interruption. Check for partial work.")
+            try:
+                message = client.notifications.popleft() if client.notifications else client.receive(0.25)
+            except Empty:
+                continue
+            params = message.get("params", {})
+            if params.get("threadId") != thread_id:
+                continue
+            method = message.get("method")
+            if method == "item/completed" and params.get("turnId") == turn_id:
+                item = params["item"]
+                if item["type"] == "agentMessage":
+                    agent_message = item["text"]
+            if method == "turn/completed" and params["turn"]["id"] == turn_id:
+                status, result, self.last_questions = self._outcome(params["turn"], agent_message)
+                return status, result
+
+    @staticmethod
+    def _outcome(turn, agent_message):
+        status = turn["status"]
+        if status == "interrupted":
+            return "stopped", "Codex confirmed interruption. Resume to continue this thread.", []
+        if status != "completed":
+            error = turn.get("error") or {}
+            return "failed", error.get("message", f"Codex ended the turn with status {status}."), []
+        outcome = parse_outcome(agent_message)
+        if outcome is None:
+            return "failed", "Codex did not return a structured result.", []
+        return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)
+
+
+def agent_server_command(kind):
+    """The default ACP server command for a backend kind ("vibe" or "codex")."""
+    if kind == "vibe":
+        exe = shutil.which("vibe-acp.exe" if os.name == "nt" else "vibe-acp") or shutil.which("vibe-acp")
+        return [exe] if exe else None
+    exe = shutil.which("codex.exe" if os.name == "nt" else "codex")
+    return [exe, "app-server", "--stdio"] if exe else None
+
+
+def default_agent_kind():
+    """Preferred ACP backend: RDV_AGENT_BACKEND env override, else vibe-acp when
+    on PATH, else codex app-server."""
+    override = os.environ.get("RDV_AGENT_BACKEND", "").strip().lower()
+    if override in ("vibe", "codex"):
+        return override
+    if agent_server_command("vibe"):
+        return "vibe"
+    if agent_server_command("codex"):
+        return "codex"
+    return None
+
+
+class VibeAcp:
+    """The Vibe ACP session layer (`vibe-acp` over stdio, standard ACP protocol v1).
+
+    Same interface as Codex: start_or_resume returns a session id, run() drives
+    session/prompt with streaming session/update chunks, session/cancel for
+    interrupt, session/load for resume. Long turns emit a heartbeat line every
+    HEARTBEAT_SECONDS so clients with a no-output timeout stay connected.
+    """
+
+    def __init__(self, workspace, command=None, transcript=None, env=None):
+        if command is None:
+            command = agent_server_command("vibe")
+        if command is None:
+            raise WorkflowError("The vibe-acp executable is not on PATH.")
+        self.workspace = workspace
+        self.command = command
+        self.transcript = transcript
+        self.env = env
+        self.client = None
+        self.last_questions = []
+
+    @property
+    def process(self):
+        return self.client.transport.process
+
+    @property
+    def notifications(self):
+        return self.client.notifications
+
+    def __enter__(self):
+        self.transport = AcpTransport(
+            self.workspace, self.command, self.transcript, server_name="Vibe ACP",
+            env=self.env,
+        )
+        self.transport.__enter__()
+        self.client = AcpClient(self.transport)
+        self.client.on_request_handler = self._answer_server_request
+        return self
+
+    def __exit__(self, *exc):
+        self.transport.__exit__(*exc)
+
+    def _answer_server_request(self, message):
+        # The console drives this session headlessly, so a permission prompt
+        # must not kill the turn: auto-select the first offered option (the
+        # session mode already constrains what the agent may do). Any other
+        # interactive request keeps the default refusal.
+        if message.get("method") == "session/request_permission":
+            options = (message.get("params") or {}).get("options") or []
+            option_id = options[0].get("optionId", "") if options else ""
+            self.client.transport.send({
+                "id": message["id"],
+                "result": {"outcome": {"outcome": "selected", "optionId": option_id}},
+            })
+            return
+        refuse_interactive(self.client.transport, message)
+
+    def start_or_resume(self, previous_session, write):
+        client = self.client
+        client.request("initialize", {
+            "protocolVersion": 1,
+            "clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"},
+        })
+        if previous_session:
+            client.request("session/load", {
+                "sessionId": previous_session, "cwd": str(self.workspace), "mcpServers": [],
+            })
+            return previous_session
+        result = client.request("session/new", {"cwd": str(self.workspace), "mcpServers": []})
+        session_id = result["sessionId"]
+        if write:
+            try:
+                client.request("session/set_mode", {"sessionId": session_id, "modeId": "accept-edits"})
+            except WorkflowError:
+                pass  # server without session/set_mode: its default mode applies
+        return session_id
+
+    def run(self, session_id, prompt, stopped, record_turn):
+        client = self.client
+        client.notifications.clear()
+        prompt_id = client.submit("session/prompt", {
+            "sessionId": session_id,
+            "prompt": [{"type": "text", "text": prompt}],
+        })
+        record_turn(session_id)
+        agent_message = ""
+        turn_started = monotonic()
+        last_heartbeat = turn_started
+        cancel_deadline = None
+        while True:
+            now = monotonic()
+            if now - last_heartbeat >= HEARTBEAT_SECONDS:
+                print(f"session {session_id}: still running ({int(now - turn_started)}s elapsed)", flush=True)
+                last_heartbeat = now
+            if stopped() and cancel_deadline is None:
+                client.submit("session/cancel", {"sessionId": session_id})
+                cancel_deadline = monotonic() + 30
+            if cancel_deadline is not None and monotonic() >= cancel_deadline:
+                raise WorkflowError("Vibe did not confirm cancellation. Check for partial work.")
+            try:
+                message = client.notifications.popleft() if client.notifications else client.receive(0.25)
+            except Empty:
+                continue
+            if message.get("id") == prompt_id:
+                if "error" in message:
+                    raise WorkflowError(f"session/prompt: {message['error'].get('message', 'failed')}")
+                status, result, self.last_questions = self._outcome(
+                    (message.get("result") or {}).get("stopReason"), agent_message
+                )
+                return status, result
+            if "id" in message:
+                continue  # response to another request
+            params = message.get("params", {})
+            if message.get("method") == "session/update" and params.get("sessionId") == session_id:
+                update = params.get("update", {})
+                if update.get("sessionUpdate") == "agent_message_chunk":
+                    content = update.get("content", {})
+                    if content.get("type") == "text":
+                        agent_message += content.get("text", "")
+
+    @staticmethod
+    def _outcome(stop_reason, agent_message):
+        if stop_reason == "cancelled":
+            return "stopped", "Vibe confirmed cancellation. Resume to continue this session.", []
+        if stop_reason not in ("end_turn", None):
+            return "failed", f"Vibe ended the prompt with stopReason {stop_reason}.", []
+        outcome = parse_outcome(agent_message)
+        if outcome is None:
+            return "failed", "Vibe did not return a structured result.", []
+        return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)
