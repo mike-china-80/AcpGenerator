@@ -67,7 +67,7 @@ indicator label shows the offset/line count or the tail error.
 - `.\.venv\Scripts\python.exe -B -m unittest discover -s tests` — 80 tests OK
   (70 previous + 10 in `tests/test_agent_control_plane_l5_tail.py`), all
   offline with synthetic fixtures (temp workspace transcripts, fixture
-  `RDV_AGENT_HOME` with Codex rollout / Vibe journals, `MonitorModel` driven
+  `ACP_AGENT_HOME` with Codex rollout / Vibe journals, `MonitorModel` driven
   by `refresh_once()` with `autostart=False`, `Path.open` patched to prove no
   filesystem access on unsafe threads).
 

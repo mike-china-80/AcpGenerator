@@ -1,6 +1,6 @@
 """Read-only detection of running agent processes and use of the local registry.
 
-See spec/rdvgen.spec (Part A) section 6. This module never signals,
+See spec/acpgen.spec (Part A) section 6. This module never signals,
 kills, or modifies a detected process: it must not import `signal` or call
 `os.kill`. The only writes go to the console's own sqlite registry through
 `Store.write()`. Control of agents is gated by `require_managed`, which refuses
@@ -144,8 +144,8 @@ def iter_processes():
 
 
 def default_home():
-    """Home root for read-only cross-references: RDV_AGENT_HOME override, else Path.home()."""
-    return Path(os.environ.get("RDV_AGENT_HOME") or Path.home())
+    """Home root for read-only cross-references: ACP_AGENT_HOME override, else Path.home()."""
+    return Path(os.environ.get("ACP_AGENT_HOME") or Path.home())
 
 
 def known_endpoints(home=None):
@@ -319,7 +319,7 @@ DISCOVER_METHODS = ("initialize", "thread/list", "session/list")  # + "initializ
 
 
 def load_servers(directory: Path, extra_commands=()):
-    """ACP server configs: .rdv-orchestrator/acp-servers.json (0600) + --command NAME=ARGV... overrides.
+    """ACP server configs: .acp-orchestrator/acp-servers.json (0600) + --command NAME=ARGV... overrides.
 
     Servers are only ever spawned from this configuration, never connected to
     via the endpoint/control files of detected agents.
@@ -405,7 +405,7 @@ def discover_agents(store, scan=None, extra_commands=None):
         try:
             with AcpTransport(workspace, servers[name], server_name=name) as transport:
                 client = AcpClient(transport, allowed_methods=set(DISCOVER_METHODS))
-                client.request("initialize", {"clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"}}, timeout=15)
+                client.request("initialize", {"clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"}}, timeout=15)
                 client.notify("initialized")
                 try:
                     threads = client.request("thread/list", {}, timeout=15)

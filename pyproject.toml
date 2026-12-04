@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rdvgen"
+name = "acpgen"
 version = "0.1.0"
 description = "Discover Oracle CDC source metadata and select objects for the Raw Data Vault."
 requires-python = ">=3.11"
@@ -19,7 +19,7 @@ dependencies = [
 test = ["pytest>=8,<10"]
 
 [project.scripts]
-rdvgen = "rdvgen.cli:app"
+acpgen = "acpgen.cli:app"
 
 [tool.setuptools.packages.find]
-include = ["rdvgen*"]
+include = ["acpgen*"]

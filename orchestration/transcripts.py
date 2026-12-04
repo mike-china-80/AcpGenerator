@@ -1,6 +1,6 @@
 """ACP transcript capture, exploration, and rotation for orchestration runs.
 
-See spec/rdvgen.spec (Part A) sections 5 and 15. Capture is best-effort: a
+See spec/acpgen.spec (Part A) sections 5 and 15. Capture is best-effort: a
 write failure never fails the turn. Stored lines are redacted by pattern.
 Rotation (L4e) archives oversized transcripts to gzip files with 0600 and
 truncates the live file; read_transcript falls back to the archives.

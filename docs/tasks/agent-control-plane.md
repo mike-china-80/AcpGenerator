@@ -14,7 +14,7 @@ are incorporated in spec v1.1-v1.4.
 
 - `orchestration/transcripts.py` (new, L1a; rotation in L4e): per-attempt JSONL
   capture
-  (`.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`) with a flat
+  (`.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`) with a flat
   `{ts, seq, dir, ...message}` envelope, recursive redaction of secret-looking
   keys, `0600` files where supported, path-component validation with a
   containment check, and a plain-ASCII pretty renderer
@@ -44,7 +44,7 @@ are incorporated in spec v1.1-v1.4.
   as a pure read, `prune_agents` (explicit gone/prune cleanup, §6.5), the
   `require_managed` guardrail seam, argv masking of secret-looking flags,
   `load_servers`/`discover_agents`/`heartbeat_managed` (server config from
-  `.rdv-orchestrator/acp-servers.json` 0600 plus `--command NAME=ARGV`
+  `.acp-orchestrator/acp-servers.json` 0600 plus `--command NAME=ARGV`
   overrides parsed by the backslash-safe `split_argv`). The module never
   imports `signal` or calls `os.kill` (static test).
 - `orchestration/state.py`: `agents` table (`pid` natural key, `run_id`/
@@ -91,7 +91,7 @@ are incorporated in spec v1.1-v1.4.
   (index-driven, exact `rollout-*-<id>.jsonl` suffix, containment-checked)
   and Vibe `unified/<id>/journal/*.jsonl`; `--thread` validated before any
   filesystem access; undecodable lines skipped; output redacted at read time
-  (including `--raw`); home root via `RDV_AGENT_HOME` (shared
+  (including `--raw`); home root via `ACP_AGENT_HOME` (shared
   `default_home()` with `agents.known_endpoints`).
 
 ## Try it
@@ -135,7 +135,7 @@ writing.
   [live-tail.md](live-tail.md)), all offline with
   synthetic fixtures: extended fake App Server, `ps -W`/CIM JSON fixtures,
   guardrail refusals, detection with `os.kill`/`subprocess.Popen` patched to
-  raise, a synthetic in-process MCP host, a fixture home via `RDV_AGENT_HOME`,
+  raise, a synthetic in-process MCP host, a fixture home via `ACP_AGENT_HOME`,
   the L4 fake ACP server subprocess recording received methods, and for L5 the
   headless `MonitorModel` (snapshot determinism/ordering, deep-copy isolation,
   renderer equality with `views.*`, pure-read poll, snapshot allowlist, thread
@@ -164,7 +164,7 @@ writing.
   are documented in the spec (guardrails section).
 - Live process detection was exercised on Windows (PowerShell CIM); the POSIX
   `/proc` path is covered by parser fixtures only.
-- The registry is per-workspace (`.rdv-orchestrator/` under the repo root);
+- The registry is per-workspace (`.acp-orchestrator/` under the repo root);
   machine-wide visibility comes from the live scan in `agents detect/list`.
 - Vibe `active/.registry` session correlation remains deferred (spec open
   questions); the L3 readers use the `unified/` layout.

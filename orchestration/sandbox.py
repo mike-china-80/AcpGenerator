@@ -93,7 +93,7 @@ def sandbox_run(store, workspace, name, request, env=None, git=default_git):
     The child gets cwd = the sandbox path and the minimal allowlisted env
     (OBS-1); the agent row is written to the console's own registry with
     workspace = the sandbox path; transcripts stay under the console's
-    .rdv-orchestrator/.
+    .acp-orchestrator/.
     """
     sandbox = store.get_sandbox(name)
     if sandbox is None:

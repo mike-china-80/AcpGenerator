@@ -1,50 +1,50 @@
-# Task rdv1 — CDC_view → Raw Data Vault 2.1 mapping generator
+# Task acp1 — CDC_view → Raw Data Vault 2.1 mapping generator
 
-Implements `spec/rdv1.spec` v2.1 (revised plan v2, tasks T1–T7 over increments L1–L7).
+Implements `spec/acp1.spec` v2.1 (revised plan v2, tasks T1–T7 over increments L1–L7).
 
 ## What changed
 
-- `rdvgen/model.py` — load/persist `rdv_model.yaml` with ruamel (comments and
+- `acpgen/model.py` — load/persist `acp_model.yaml` with ruamel (comments and
   ordering preserved) and `validate` consistency checks: duplicate names,
   unknown parents/hubs, BK consistency across hub feeders, multi-active
   subsequence requirement, PIT satellite references, and — against the
   `metadata/<schema>.json` snapshot (spec §15.5) — non-existent columns in hub
   business keys, link hub references, satellite columns and sub-sequences, and
-  tables absent from the snapshot. `rdvgen validate` and `generate` both load
+  tables absent from the snapshot. `acpgen validate` and `generate` both load
   the snapshot and pass the known columns to `validate_model`.
-- `rdvgen/suggest.py` — suggestion algorithm (§9): transposed PK/UK scoring,
+- `acpgen/suggest.py` — suggestion algorithm (§9): transposed PK/UK scoring,
   name-pattern and NOT NULL signals, technical-column penalty, profiling bonus,
   link detection by BK name matching (§9.4), CDC-delete record-tracking
   satellites, PII split proposal, PIT proposal for hubs with ≥ 2 satellites.
   `origin: user` entries are never overwritten (§8).
-- `rdvgen/generate.py` — deterministic `generate --target ddl|load|odt|all`:
+- `acpgen/generate.py` — deterministic `generate --target ddl|load|odt|all`:
   control table + hub/link/satellite/PIT/Bridge DDL (ghost records included),
-  parameterized load SQL (init + micro-batch via `RDV_LOAD_CONTROL`),
+  parameterized load SQL (init + micro-batch via `ACP_LOAD_CONTROL`),
   ODT `entities.py`, per-object data flows, `workflow.py`, `deploy.py`, and a
   credential-free `manifest.json` carrying the model hash.
-- `rdvgen/deploy.py` — `deploy --dry-run` lists objects without writes; a real
+- `acpgen/deploy.py` — `deploy --dry-run` lists objects without writes; a real
   run requires the ODT Python API and fails closed otherwise. Manifest is
   checked to never contain credentials.
-- `rdvgen/diff.py` — `diff` reports new/removed/changed/unchanged objects
+- `acpgen/diff.py` — `diff` reports new/removed/changed/unchanged objects
   against the metadata snapshot.
-- `rdvgen/gui.py` — T7 loopback-only web front-end (127.0.0.1) over the CLI
+- `acpgen/gui.py` — T7 loopback-only web front-end (127.0.0.1) over the CLI
   core: model view, validate, generate, diff.
-- `rdvgen/__main__.py` — `python -m rdvgen` entry point.
+- `acpgen/__main__.py` — `python -m acpgen` entry point.
 - CLI commands added: `suggest`, `validate`, `generate`, `deploy`, `diff`, `gui`.
 
 ## How to try
 
-Offline, from a workspace with `metadata/<schema>.json` and `rdv_model.yaml`:
+Offline, from a workspace with `metadata/<schema>.json` and `acp_model.yaml`:
 
 ```
-rdvgen suggest && rdvgen validate && rdvgen generate --target all
-rdvgen deploy --dry-run && rdvgen diff
-rdvgen gui        # http://127.0.0.1:8734
+acpgen suggest && acpgen validate && acpgen generate --target all
+acpgen deploy --dry-run && acpgen diff
+acpgen gui        # http://127.0.0.1:8734
 ```
 
 ## Verification
 
-- `tests/acceptance/test_rdvgen_model.py` — offline fixtures covering
+- `tests/acceptance/test_acpgen_model.py` — offline fixtures covering
   suggest → validate → generate → deploy --dry-run → diff, `origin: user`
   preservation, invalid-model rejection, a no-credentials manifest check,
   §15.5 non-existent-column detection (unit and CLI level, fixing tester

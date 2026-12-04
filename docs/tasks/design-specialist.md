@@ -27,7 +27,7 @@ py -3 -B -m unittest discover -s tests -p test_orchestration.py -k designer_appl
 
 | Request in the fixture | Expected planning result |
 | --- | --- |
-| Improve the layout and filter feedback of interactive `rdvgen select`. | The plan records Designer input on terminal presentation and keyboard interaction. |
+| Improve the layout and filter feedback of interactive `acpgen select`. | The plan records Designer input on terminal presentation and keyboard interaction. |
 | Correct the column order of a composite Oracle constraint. | The plan records no design impact because the change affects internal SQL behavior. |
 
 ## Verification

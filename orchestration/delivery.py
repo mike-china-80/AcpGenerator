@@ -29,12 +29,12 @@ SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.I
 
 
 def spec_release(workspace):
-    """The release version declared in the spec header (`spec/rdvgen.spec`).
+    """The release version declared in the spec header (`spec/acpgen.spec`).
 
     The spec is the single source of truth for the version: `--release` takes
     no argument and resolves to this value.
     """
-    spec = Path(workspace) / "spec" / "rdvgen.spec"
+    spec = Path(workspace) / "spec" / "acpgen.spec"
     try:
         text = spec.read_text(encoding="utf-8")
     except OSError:
@@ -113,7 +113,7 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None):
         merge_ref = branch
     else:
         merge_ref = remote_ref
-    tmp = tempfile.mkdtemp(prefix="rdv-deliver-")
+    tmp = tempfile.mkdtemp(prefix="acp-deliver-")
     try:
         git(workspace, "worktree", "add", tmp, "origin/master")
         git(tmp, "merge", "--no-ff", merge_ref, "-m", MERGE_MESSAGE.format(branch=branch))

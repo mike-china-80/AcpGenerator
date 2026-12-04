@@ -1,13 +1,13 @@
-# Task rdvgen-v2.2.1 — residuals of the v2.2 line (T1 code, T2 spec, T3 security)
+# Task acpgen-v2.2.1 — residuals of the v2.2 line (T1 code, T2 spec, T3 security)
 
-Implements the approved plan T4 residuals on branch `task/rdvgen-residuals`,
-against [spec/rdvgen.spec](../../spec/rdvgen.spec) **Part B v2.2.1**: T1 code
-residuals in `rdvgen/generate.py`, T2 spec-text fixes, and T3 security pinning
+Implements the approved plan T4 residuals on branch `task/acpgen-residuals`,
+against [spec/acpgen.spec](../../spec/acpgen.spec) **Part B v2.2.1**: T1 code
+residuals in `acpgen/generate.py`, T2 spec-text fixes, and T3 security pinning
 tests.
 
 ## What changed (user-visible)
 
-- **INSERT-missing initial load** (`rdvgen/generate.py`): the initial-load SQL
+- **INSERT-missing initial load** (`acpgen/generate.py`): the initial-load SQL
   now uses INSERT for keys missing from the target instead of `MERGE`, pinned
   by a negative test.
 - **Deterministic hash expressions**: `TO_CHAR` hash inputs are pinned to an
@@ -21,24 +21,24 @@ tests.
   arrivals.
 - **Single rule table**: one `LOAD_RULES` rule table is now shared by the
   generated SQL and ODT artifacts, so both load paths apply identical rules.
-- **Spec text** (`spec/rdvgen.spec`): Part B header bumped to v2.2.1; §18
+- **Spec text** (`spec/acpgen.spec`): Part B header bumped to v2.2.1; §18
   rewritten per decision D-A (fail-closed `password_env`, interactive prompt
   only on an explicit TTY flag); §19 marked deferred per decision D-B; §17
   resolved-assumption annotations.
-- **Security pinning tests**: new `tests/test_rdvgen_security.py` asserts the
+- **Security pinning tests**: new `tests/test_acpgen_security.py` asserts the
   GUI binds loopback only and sweeps output for redaction; `--conn` escape
-  tests live in `tests/test_rdvgen_v23_cli.py`; static no-signal scans and
+  tests live in `tests/test_acpgen_v23_cli.py`; static no-signal scans and
   token invariants live in `tests/test_agent_control_plane_l4.py`.
 
 ## How to try it
 
 ```
-.\.venv\Scripts\python.exe -m rdvgen generate load    # INSERT-missing load, NLS-pinned hashes, CDC_SCN tie-break
-.\.venv\Scripts\python.exe -m rdvgen generate odt     # ODT artifacts share the LOAD_RULES table
+.\.venv\Scripts\python.exe -m acpgen generate load    # INSERT-missing load, NLS-pinned hashes, CDC_SCN tie-break
+.\.venv\Scripts\python.exe -m acpgen generate odt     # ODT artifacts share the LOAD_RULES table
 .\.venv\Scripts\python.exe -B -m pytest tests -q      # full offline suite
 ```
 
-Set `cdc.watermark_overlap_seconds` in `rdv_model.yaml` to widen or narrow the
+Set `cdc.watermark_overlap_seconds` in `acp_model.yaml` to widen or narrow the
 micro-batch overlap window.
 
 ## Verification

@@ -1,8 +1,8 @@
-# Task rdv1 — Part A v1.9 GUI live-tail/transcript amendments
+# Task acp1 — Part A v1.9 GUI live-tail/transcript amendments
 
-Implements the three normative v1.9 amendments of `spec/rdvgen.spec` Part A
-(§16.8 widget rule, §16.9.2, §16.9.3) on branch `task/rdv1`, per the approved
-revised plan (`docs/plans/rdvgen-plan.md`, task T1).
+Implements the three normative v1.9 amendments of `spec/acpgen.spec` Part A
+(§16.8 widget rule, §16.9.2, §16.9.3) on branch `task/acp1`, per the approved
+revised plan (`docs/plans/acpgen-plan.md`, task T1).
 
 ## What changed
 
@@ -44,7 +44,7 @@ action strip shows Interrupt, Kill, Prune.
 - `.\.venv\Scripts\python.exe -B -m unittest discover -s tests` — 174 tests OK
   (2 display-guarded Tk smoke tests skipped headless).
 - `.\.venv\Scripts\python.exe -B -m pytest tests/acceptance -q` — 25 passed
-  (Part B rdvgen acceptance fixtures).
+  (Part B acpgen acceptance fixtures).
 
 ## Known limitations
 

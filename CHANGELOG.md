@@ -8,50 +8,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The spec header `Version` (`spec/rdvgen.spec` top table) is now the single
-  source of truth for the release version: `rdvgen.__version__` mirrors it
+- The spec header `Version` (`spec/acpgen.spec` top table) is now the single
+  source of truth for the release version: `acpgen.__version__` mirrors it
   (test-enforced) and `orchestration deliver --release` no longer takes a
   `vX.Y.Z` argument — the flag reads the version from the spec header
   (`delivery.spec_release`); auto-delivery falls back to it when the run
-  request has no `release vX.Y.Z` marker. rdvgen bumped to 2.2.1.
+  request has no `release vX.Y.Z` marker. acpgen bumped to 2.2.1.
 
 ### Added
 
-- Version embedding in both apps (`spec/rdvgen.spec` §16.12 / §20): the
+- Version embedding in both apps (`spec/acpgen.spec` §16.12 / §20): the
   `orchestration` console now has `orchestration/__init__.py: __version__`
   (1.11.0), a `--version` CLI flag, and a Help > About dialog in the
-  monitoring GUI; `rdvgen` aligns `__version__` on the release line (2.2.0),
+  monitoring GUI; `acpgen` aligns `__version__` on the release line (2.2.0),
   gains a `--version` flag, and its web GUI gets an `/about` page. Both About
   surfaces show the constructor line
   `FPS Mobility and Transports - DBBI`.
   Tests: `tests/test_version_embedding.py`.
 
-- rdvgen CLI ergonomics (`spec/rdvgen.spec` §5.1): `-h` is now accepted at the
+- acpgen CLI ergonomics (`spec/acpgen.spec` §5.1): `-h` is now accepted at the
   top level and on every subcommand, and `--verbose`/`--no-verbose` is accepted
   both before and after the subcommand (per-command flag wins). The
-  `rdvgen` console script is reinstalled editable (`pip install -e .`) so it
+  `acpgen` console script is reinstalled editable (`pip install -e .`) so it
   no longer runs a stale site-packages copy. `.gitattributes` forces LF
   line endings on commit.
 
-- Spec amendment rdvgen Part B v2.3 (`spec/rdvgen.spec` §6.1): the
+- Spec amendment acpgen Part B v2.3 (`spec/acpgen.spec` §6.1): the
   `source.active_tables` list is the list of CDC **source objects** — a view
   or a table; a table is its own active source and its native constraints and
   unique indexes feed business-key inference in `suggest` (decision D-O).
-- `rdvgen discover --verbose` now logs at DEBUG level the connection identity
+- `acpgen discover --verbose` now logs at DEBUG level the connection identity
   (dsn/user/password_env name, never the password), the visible schema
-  objects, and the raw `oracledb.Error` on failure (`spec/rdvgen.spec` §5.1).
+  objects, and the raw `oracledb.Error` on failure (`spec/acpgen.spec` §5.1).
 
-- `rdvgen discover` no longer fails when a configured active table is outside
+- `acpgen discover` no longer fails when a configured active table is outside
   the view's visible base-table lineage: it warns and uses the configured
   table as-is (the configured `active_tables` list is authoritative,
-  `spec/rdvgen.spec` §6.1 v2.3 amendment). The "unavailable in schema" error
+  `spec/acpgen.spec` §6.1 v2.3 amendment). The "unavailable in schema" error
   now only fires for keys matching no object of the schema at all.
-- `rdvgen --conn` is resolved relative to the workspace and containment-checked:
+- `acpgen --conn` is resolved relative to the workspace and containment-checked:
   absolute paths and `..` escaping the workspace are refused with a non-zero
   exit, so agent-driven runs cannot point at an arbitrary credentials file
-  (`spec/rdvgen.spec` §5.1). Tests: `tests/test_rdvgen_v23_cli.py`.
+  (`spec/acpgen.spec` §5.1). Tests: `tests/test_acpgen_v23_cli.py`.
 
-- Implemented rdvgen Part A v1.10/v1.11 (`spec/rdvgen.spec` §16.10/§16.11) on
+- Implemented acpgen Part A v1.10/v1.11 (`spec/acpgen.spec` §16.10/§16.11) on
   `task/agent-control-plane-v1.10-v1.11`: ACP backend stderr is captured on a
   reader thread, classified (error/warn/info, config noise = warn), written to
   the run transcript and surfaced in the monitoring GUI snapshot and live-tail
@@ -59,44 +59,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   display-only sorters; the GUI and the configured server set are vibe-only.
   Tests: `tests/test_agent_control_plane_l5.py` (`L5V110V111Test`).
 
-- Spec amendment rdvgen Part A v1.11 (`spec/rdvgen.spec` §16.10 display
+- Spec amendment acpgen Part A v1.11 (`spec/acpgen.spec` §16.10 display
   format): backend diagnostics render as the main information in the GUI
   live-tail pane, `HH:MM:SS <- message`, newest at the bottom, with the same
   `... truncated ...` cap as the transcript tail.
 
-- Spec amendment rdvgen Part A v1.11 (`spec/rdvgen.spec` §16.11): the
+- Spec amendment acpgen Part A v1.11 (`spec/acpgen.spec` §16.11): the
   monitoring GUI Runs tab (`id`, `kind`, `created`, `paused`) and Threads tab
   get the same clickable sortable column headings as the main agent list
   (display-only reorder), and the backend scope is narrowed to Vibe/vibe-acp —
   all Codex/codex-acp references read as Vibe.
 
-- Spec amendment rdvgen Part A v1.10 (`spec/rdvgen.spec` §16.10): ACP backend
+- Spec amendment acpgen Part A v1.10 (`spec/acpgen.spec` §16.10): ACP backend
   stderr must be captured, classified (error/warn/info; known-noise config
   warnings are warn), and surfaced in transcripts and the monitoring GUI,
   with offline tests using a stderr-emitting fake backend — closes the gap
   where real Codex diagnostics (e.g. "unrecognized configuration settings")
   were invisible to the test suite.
 
-- Spec amendment rdvgen Part B v2.2 (`spec/rdvgen.spec` §6.1): `discover`
+- Spec amendment acpgen Part B v2.2 (`spec/acpgen.spec` §6.1): `discover`
   snapshots source **tables** as first-class objects alongside views (each
   object carries a `kind` field), `select` gains `--kind view|table|all`, and
   `source.active_tables` may reference a table as well as a view.
 
-- Implemented the rdvgen Part B v2.2 table-discovery delta
-  (`spec/rdvgen.spec` §6.1) plus operator decisions D-N/D-O: the snapshot
+- Implemented the acpgen Part B v2.2 table-discovery delta
+  (`spec/acpgen.spec` §6.1) plus operator decisions D-N/D-O: the snapshot
   lists tables and views in one pinned, sorted ordering (name, then kind);
   `source.active_tables` keys are validated kind-matched against the schema
   objects and the "unavailable in schema" error names the offending keys;
-  `rdvgen select --kind view|table|all` (default `all`) filters the
+  `acpgen select --kind view|table|all` (default `all`) filters the
   selectable pool while other kinds keep their flags; tables use their
   native constraints and unique indexes with no lineage walk or transposition
   (D-O, also applied by `suggest` when scoring table business keys); the
   micro-batch watermark falls back to the configurable
   `cdc.fallback_ts_column` when `cdc.change_ts_column` is absent from a source
   object, failing closed when neither exists (D-N). Tests:
-  `tests/acceptance/test_rdvgen_discovery.py`,
-  `tests/acceptance/test_rdvgen_selection.py`,
-  `tests/acceptance/test_rdvgen_model.py`.
+  `tests/acceptance/test_acpgen_discovery.py`,
+  `tests/acceptance/test_acpgen_selection.py`,
+  `tests/acceptance/test_acpgen_model.py`.
 
 - `orchestration agents kill <id>` (spec agent-control-plane v1.8, §6.6/§9.3a):
   operator-authorized termination of a registered agent process tree, managed
@@ -107,7 +107,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (Ctrl+K) next to Interrupt/Prune, behind a modal `default="no"` dialog
   (§16.9.3). Tests: `tests/test_agent_control_plane_kill.py`.
 
-- Agent-monitoring GUI v1.9 amendments (`spec/rdvgen.spec` Part A §16.8/§16.9.2/
+- Agent-monitoring GUI v1.9 amendments (`spec/acpgen.spec` Part A §16.8/§16.9.2/
   §16.9.3): the live-tail and Transcript pretty panes (and all read-only text
   panes) never overflow horizontally — `wrap="word"`, vertical scrollbar only,
   no horizontal scrollbar or xscroll hook; the Transcript pretty pane
@@ -117,15 +117,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   element of the action strip (Interrupt, Kill, Prune). Tests:
   `tests/test_agent_control_plane_l5.py` (v1.9 cases).
 
-- rdvgen v2.2.1 residuals (`spec/rdvgen.spec` Part B v2.2.1, branch
-  `task/rdvgen-residuals`): the initial-load SQL uses INSERT for keys missing
+- acpgen v2.2.1 residuals (`spec/acpgen.spec` Part B v2.2.1, branch
+  `task/acpgen-residuals`): the initial-load SQL uses INSERT for keys missing
   from the target instead of `MERGE` (negative test pinned); `TO_CHAR` hash
   expressions are NLS-pinned for stable hashes; micro-batch rows sharing a
   `CDC_TS` watermark are tie-broken by `CDC_SCN`; new configurable
   `cdc.watermark_overlap_seconds` sets the micro-batch re-read window; a
   single `LOAD_RULES` rule table is shared by the generated SQL and ODT
-  artifacts. Tests: `tests/test_rdvgen_security.py`,
-  `tests/test_rdvgen_v23_cli.py`.
+  artifacts. Tests: `tests/test_acpgen_security.py`,
+  `tests/test_acpgen_v23_cli.py`.
 
 ### Fixed
 
@@ -144,18 +144,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   spurious ImportError path. Stale `orchestration.gui` references in
   `tests/test_agent_control_plane_l5.py` updated to `monitoring_gui`.
 
-- Spec Part B text aligned to v2.2.1 (`spec/rdvgen.spec`): header bumped to
+- Spec Part B text aligned to v2.2.1 (`spec/acpgen.spec`): header bumped to
   v2.2.1, §18 `password_env` handling rewritten per decision D-A (fail-closed,
   interactive prompt only on an explicit TTY flag), §19 marked deferred per
   decision D-B, §17 resolved-assumption annotations added. Security pinning:
-  `tests/test_rdvgen_security.py` asserts the GUI binds loopback only and
+  `tests/test_acpgen_security.py` asserts the GUI binds loopback only and
   sweeps output for redaction.
 
 ### Changed
 
-- The two specs are merged into a single `spec/rdvgen.spec` with two separated
+- The two specs are merged into a single `spec/acpgen.spec` with two separated
   parts: **Part A** = agent control plane (former `spec/agent-control-plane.spec`
-  v1.8), **Part B** = rdv1 mapping generator (former `spec/rdv1.spec` v2.1).
+  v1.8), **Part B** = acp1 mapping generator (former `spec/acp1.spec` v2.1).
   Each part keeps its own §1–§19 numbering; cross-part references are qualified
   ("Part A §6.6", "Part B §5"). All doc/code references updated.
 
@@ -166,7 +166,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Agent-monitoring GUI: all agent-list columns (`id`, `tag`, `kind`, `pid`,
   `source`, `last_seen`, `running`, `command`) are now sortable by clicking
   the column heading (second click toggles direction; `pid` numeric). Display
-  only, no registry writes. Spec: `spec/rdvgen.spec` Part A §16.2 (v1.8).
+  only, no registry writes. Spec: `spec/acpgen.spec` Part A §16.2 (v1.8).
 
 - Spec Part A §16.4 (v1.8): every monitoring-GUI change now requires a
   `product_designer` review covering both functionality (reachable,
@@ -190,17 +190,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `spec/rdvgen.spec (Part B)` v2.1 implementation (plan tasks T1–T7, L1–L7): new `rdvgen`
+- `spec/acpgen.spec (Part B)` v2.1 implementation (plan tasks T1–T7, L1–L7): new `acpgen`
   commands `suggest` (DV 2.1 proposal algorithm with confidence scores, never
   overwriting `origin: user` entries), `validate`, `generate --target
   ddl|load|odt|all` (control table, hub/link/satellite/MSAT/ESAT/RTSAT/PIT/Bridge
   DDL, load SQL, ODT scripts, credential-free `manifest.json`), `deploy
   --dry-run`, `diff`, and a loopback-only `gui` web front-end. Task note:
-  `docs/tasks/rdv1.md`. Tests: `tests/acceptance/test_rdvgen_model.py`.
+  `docs/tasks/acp1.md`. Tests: `tests/acceptance/test_acpgen_model.py`.
 
 ### Added
 
-- `spec/rdvgen.spec (Part A)` v1.6/v1.7 implemented (no longer spec-only):
+- `spec/acpgen.spec (Part A)` v1.6/v1.7 implemented (no longer spec-only):
   CLI `transcript --follow` (tail -f equivalent, pretty lines only, redacted at
   read time, exit 130 on Ctrl+C, incompatible with `--raw`), GUI agent detail
   with depth-limited cycle-safe process subtree and parent chain (§16.9.1, zero
@@ -251,7 +251,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   run already sitting on a `failed` step is re-queued first; `uncertain` steps
   require `--acknowledge-uncertain`. Default `N=0` keeps the previous
   stop-on-failure behavior. Covered by `tests/test_orchestration_auto_retry.py`.
-- `spec/rdvgen.spec (Part A)` v1.7 (implemented, released in v1.7.0): dev sandboxes over
+- `spec/acpgen.spec (Part A)` v1.7 (implemented, released in v1.7.0): dev sandboxes over
   ACP (§19) — console-created git worktrees under `build/worktrees/`, one
   managed ACP agent each, registered in the console's own registry with the
   full guardrail chain, §5.1 transcripts, and the §16.9 UX reused; lifecycle
@@ -262,7 +262,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   OS identity note).
 - `python -m orchestration create vibe "REQUEST"`: new `vibe` run kind driving
   `vibe-acp` explicitly (the run's kind selects the ACP backend; `create codex`
-  and `create rdv` are unchanged). Docs examples now use `create vibe`.
+  and `create acp` are unchanged). Docs examples now use `create vibe`.
 - `python -m orchestration drop RUN_ID [--transcripts]`: deletes a run with its
   steps, attempts and tokens (refused while an attempt is running); `--transcripts`
   also removes the run's captured transcript directory. Tests →
@@ -290,7 +290,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `turn/interrupt`). Tests → `tests/test_agent_control_plane_dialect.py`.
 
 
-- `spec/rdvgen.spec (Part A)` v1.6 (implemented, released in v1.7.0): UX amendments —
+- `spec/acpgen.spec (Part A)` v1.6 (implemented, released in v1.7.0): UX amendments —
   selecting an ACP agent shows the process subtree running underneath
   (§16.9.1), `transcript --follow` as the CLI `tail -f` equivalent (§5.2/§8),
   kill/prune as explicit GUI actions (Interrupt + on-demand Prune, §16.9.3),
@@ -305,7 +305,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   fallback); `agents discover` lists `vibe-acp` as a configured server. Long
   turns print a heartbeat line every `HEARTBEAT_SECONDS` (60 s).
   Tests → `tests/test_agent_control_plane_vibe_acp.py`.
-- v1.5 live tail of `spec/rdvgen.spec (Part A)` (normative §16.8): the L5
+- v1.5 live tail of `spec/acpgen.spec (Part A)` (normative §16.8): the L5
   monitoring GUI gains a live tail — selecting a transcript (run/step/attempt
   or external source/thread) streams its new lines, the `tail -f` equivalent,
   into the left pane below the transcript list. Incremental byte-offset reads
@@ -345,23 +345,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   so `agents list` no longer accumulates `not running` entries. Detected
   processes are never touched (read-only, like `agents detect`).
 
-- L1 of `spec/rdvgen.spec (Part A)`: a local agent control plane for the
+- L1 of `spec/acpgen.spec (Part A)`: a local agent control plane for the
   orchestration console. The Codex App Server client now captures a redacted,
   best-effort ACP transcript per attempt under
-  `.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`, explored with
+  `.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`, explored with
   `python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw]
   [--last N]`. New `agents detect [--json]` and `agents list` commands
   read-only detect running agent processes (Codex App Server, `codex-acp`,
   `vibe-acp`, ACP runtimes) and keep a per-workspace registry in
-  `.rdv-orchestrator/state.sqlite3`; control stays managed-only through the
+  `.acp-orchestrator/state.sqlite3`; control stays managed-only through the
   `require_managed` guardrail. Standard library only, offline synthetic tests.
 
-- `spec/rdvgen.spec (Part A)`: specification of the agent control plane
+- `spec/acpgen.spec (Part A)`: specification of the agent control plane
   (ACP transcript explorer, process detection, agent registry, control
   guardrails, MCP server, external transcript readers, L4 control-plane
   extensions, and the L5 local monitoring GUI; v1.4).
 
-- L2 of `spec/rdvgen.spec (Part A)`: `python -m orchestration mcp`, a
+- L2 of `spec/acpgen.spec (Part A)`: `python -m orchestration mcp`, a
   stdlib-only stdio MCP server exposing six read-only tools
   (`orchestration_list_runs`, `orchestration_status`, `orchestration_show`,
   `orchestration_transcript`, `orchestration_agents_detect`,
@@ -369,15 +369,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `orchestration_stop`/`resume`/`retry` are listed but always refused with
   `isError`, directing the operator to the CLI.
 
-- L3 of `spec/rdvgen.spec (Part A)`: read-only external transcript readers
+- L3 of `spec/acpgen.spec (Part A)`: read-only external transcript readers
   (`orchestration/external.py`) for Codex rollouts (`~/.codex/sessions/**`,
   resolved via `session_index.jsonl` by exact filename suffix) and Vibe session
   journals (`~/.vibe/logs/session/unified/<id>/journal/*.jsonl`), exposed as
   `transcript --external {codex,vibe} [--thread ID] [--raw] [--last N]` and
   through the MCP `orchestration_transcript` tool; output is pattern-redacted
-  at read time; home root is overridable with `RDV_AGENT_HOME`.
+  at read time; home root is overridable with `ACP_AGENT_HOME`.
 
-- L4 of `spec/rdvgen.spec (Part A)`: a generic ACP client in
+- L4 of `spec/acpgen.spec (Part A)`: a generic ACP client in
   `orchestration/acp.py` (`AcpTransport` raw-line tap + `AcpClient` with an
   `allowed_methods` allowlist that structurally forbids control methods on
   read-only sessions; `backends.Codex` delegates to it unchanged), ACP server
@@ -392,7 +392,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rotate-transcripts [--max-bytes N] [--dry-run]` (running attempts skipped,
   `0600` preserved, `read_transcript` falls back to the archives).
 
-- L5 of `spec/rdvgen.spec (Part A)` (spec v1.4): `python -m orchestration
+- L5 of `spec/acpgen.spec (Part A)` (spec v1.4): `python -m orchestration
   gui [--interval SECONDS]`, a local desktop monitoring GUI (tkinter, stdlib
   only) over the control plane — `orchestration/monitor.py` holds a headless
   `MonitorModel` whose single worker thread owns the sqlite `Store` (polls are
@@ -411,7 +411,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `docs/README.md` (documentation index) and `docs/orchestration.md` (guide for
   running the team workflow with the `python -m orchestration` console commands
-  and RDV manifests).
+  and ACP manifests).
 
 - `docs/team-workflow.md`: "Model selection" section — where each AI client
   (Mistral Vibe, Codex, Claude Code, Google Antigravity) defines its model; the
@@ -419,33 +419,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `docs/monitoring.md`: reference of all command-line monitoring commands —
   orchestration runs, agent control plane (`agents detect/list/discover/interrupt`,
-  `transcript`, `rotate-transcripts`, `mcp`, `issue-token`), `rdvgen --verbose`
-  / `rdvgen.log`, and test commands — linked from the documentation index and
-  `README.md`. Cites `spec/rdvgen.spec (Part A)`.
+  `transcript`, `rotate-transcripts`, `mcp`, `issue-token`), `acpgen --verbose`
+  / `acpgen.log`, and test commands — linked from the documentation index and
+  `README.md`. Cites `spec/acpgen.spec (Part A)`.
 
 - Add a Designer role for visual direction, user interaction, and accessibility
   on tasks with design impact.
 - Add a Documentalist role and Markdown documentation contributions for tasks
   and version deliverables.
 - Add ITSO and Functional Analyst profiles to the Codex team.
-- L1 of `spec/rdvgen.spec (Part B)`: installable `rdvgen` CLI, read-only Oracle metadata
+- L1 of `spec/acpgen.spec (Part B)`: installable `acpgen` CLI, read-only Oracle metadata
   discovery with deterministic JSON snapshots and optional profiling, and offline
   source selection from a file, the console, or both.
 
 - A Python requirements file and PowerShell instructions for creating the virtual environment and running the tests.
-- A local Python console to monitor, stop, resume, and retry Codex and RDV workflow steps, with persistent attempt history and explicit Codex plan approval.
+- A local Python console to monitor, stop, resume, and retry Codex and ACP workflow steps, with persistent attempt history and explicit Codex plan approval.
 - A Codex team workflow with team lead, architect, Oracle DBA, developer, and tester roles, explicit user approval before implementation, and independent verification.
 - `AGENTS.md`: agent instructions (autonomy, requests via `./spec/`, changelog, verification, out-of-scope decisions, commit and push).
 - `CLAUDE.md`: imports `AGENTS.md`.
 - `CHANGELOG.md`: this file.
-- `spec/rdvgen.spec (Part B)`: specification of the `rdvgen` console application (CDC_view metadata → Data Vault 2.1 model, suggestion algorithm, DDL/SQL/ODT generation, ODT deployment).
+- `spec/acpgen.spec (Part B)`: specification of the `acpgen` console application (CDC_view metadata → Data Vault 2.1 model, suggestion algorithm, DDL/SQL/ODT generation, ODT deployment).
 
 ### Changed
 
-- `spec/rdvgen.spec (Part B)` v1.1 (draft): security hardening per the ITSO read-only
+- `spec/acpgen.spec (Part B)` v1.1 (draft): security hardening per the ITSO read-only
   review (approve-with-changes, findings F1–F7, no blocking finding) —
   `conn.yaml` permission rule and fail-closed env-secret behavior, `--conn`
-  containment check, logging never contains secrets (`rdvgen.log` `0600`),
+  containment check, logging never contains secrets (`acpgen.log` `0600`),
   ODT credentials read at runtime only and never written into `out/`
   artifacts, test-environment cross-reference. No dedicated git user or
   service identity required.
@@ -461,7 +461,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `docs/team-workflow.md`, the other role profiles, the orchestration prompts in
   `orchestration/backends.py`, and `tests/test_orchestration.py`.
 
-- L4 of `spec/rdvgen.spec (Part A)`: the mutating MCP tools
+- L4 of `spec/acpgen.spec (Part A)`: the mutating MCP tools
   (`orchestration_stop`/`resume`/`retry`) now accept an optional one-time
   `token` argument issued by the CLI `issue-token` command; without a token the
   refusal is unchanged (byte-identical to L2), with a valid token the action is
@@ -487,12 +487,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Expand the Oracle DBA role into a DBA/DWH Specialist covering multiple engines,
   Raw Data Vault, and data pipeline orchestration. Refocus the Project Lead on
   delegation, delivery coordination, and reporting observed activity.
-- Document PowerShell commands to build, install, and launch the `rdvgen` package
-  introduced in L1 of `spec/rdvgen.spec (Part B)`.
+- Document PowerShell commands to build, install, and launch the `acpgen` package
+  introduced in L1 of `spec/acpgen.spec (Part B)`.
 - Require a review before user approval of the Codex plan, followed by a review of the final diff and validation of acceptance evidence before completion.
 - Scale Codex specialist involvement to the change and link each acceptance criterion to verification evidence.
 - `AGENTS.md`: adds the "Language" section (all generated content in English).
-- `spec/rdvgen.spec (Part B)`: translated to English.
+- `spec/acpgen.spec (Part B)`: translated to English.
 - `CHANGELOG.md`: translated to English.
 - `AGENTS.md`: translated to English.
 - `AGENTS.md`: adds the "Web requests" section (always allowed, no personal data).
@@ -517,9 +517,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   permission prompt no longer kills the turn (`plan: uncertain`); other
   interactive server→client requests keep the `-32601` refusal. Tests →
   `tests/test_agent_control_plane_vibe_acp.py`.
-- Orchestration console: remove the non-spec `load` entry from the RDV command
-  whitelist (`load` is a `generate --target` value, not an `rdvgen` command), and
-  require `.codex/config.toml` only for Codex runs, not for RDV-only runs.
+- Orchestration console: remove the non-spec `load` entry from the ACP command
+  whitelist (`load` is a `generate --target` value, not an `acpgen` command), and
+  require `.codex/config.toml` only for Codex runs, not for ACP-only runs.
 - `docs/tasks/documentation-and-role-profiles.md`: correct the stale role count
   and offline test counts.
 

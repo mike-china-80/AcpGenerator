@@ -1,3 +1,3 @@
-"""Local agent control plane console (ACP/MCP) for the RdvGenerator workflow."""
+"""Local agent control plane console (ACP/MCP) for the AcpGenerator workflow."""
 
 __version__ = "1.11.0"

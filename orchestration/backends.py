@@ -1,4 +1,4 @@
-"""Adapters for the Codex App Server and the rdvgen application CLI."""
+"""Adapters for the Codex App Server and the acpgen application CLI."""
 
 import json
 import os
@@ -13,7 +13,7 @@ from .state import WorkflowError
 
 
 AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")
-RDV_COMMANDS = {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"}
+ACP_COMMANDS = {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"}
 
 OUTCOME_SCHEMA = {
     "type": "object",
@@ -148,43 +148,43 @@ def outcome_questions(outcome):
     return questions
 
 
-def rdv_steps(manifest: Path):
+def acp_steps(manifest: Path):
     document = json.loads(manifest.read_text(encoding="utf-8-sig"))
     if not isinstance(document, dict) or not isinstance(document.get("steps"), list):
-        raise WorkflowError("An RDV manifest must contain a steps array.")
+        raise WorkflowError("An ACP manifest must contain a steps array.")
     steps = {}
     for step in document["steps"]:
         if not isinstance(step, dict):
-            raise WorkflowError("Each RDV step must be an object.")
+            raise WorkflowError("Each ACP step must be an object.")
         name = step.get("name")
         args = step.get("args")
         if not isinstance(name, str) or not name.strip() or name == "approval" or name in steps:
-            raise WorkflowError("Each RDV step requires a unique, nonempty name other than approval.")
+            raise WorkflowError("Each ACP step requires a unique, nonempty name other than approval.")
         if (
             not isinstance(args, list) or not args or not all(isinstance(arg, str) for arg in args)
-            or args[0] not in RDV_COMMANDS
+            or args[0] not in ACP_COMMANDS
         ):
-            raise WorkflowError(f"RDV step {name} must use a supported rdvgen command and string arguments.")
+            raise WorkflowError(f"ACP step {name} must use a supported acpgen command and string arguments.")
         steps[name] = args
     if not steps:
-        raise WorkflowError("An RDV manifest must define at least one step.")
+        raise WorkflowError("An ACP manifest must define at least one step.")
     return list(steps.items())
 
 
-def run_rdv(workspace, args, executable=None):
-    executable = executable or shutil.which("rdvgen.exe" if os.name == "nt" else "rdvgen")
+def run_acp(workspace, args, executable=None):
+    executable = executable or shutil.which("acpgen.exe" if os.name == "nt" else "acpgen")
     if executable is None:
-        return "failed", "The rdvgen executable is not installed or is not on PATH."
+        return "failed", "The acpgen executable is not installed or is not on PATH."
     result = subprocess.run([executable, *args], cwd=workspace, check=False)
     if result.returncode:
-        return "failed", f"rdvgen exited with code {result.returncode}. Check for partial effects."
-    return "passed", "rdvgen exited successfully."
+        return "failed", f"acpgen exited with code {result.returncode}. Check for partial effects."
+    return "passed", "acpgen exited successfully."
 
 
 def step_prompt(store, run, step, operator_answers=None):
     name = step["name"]
     sections = [
-        f"RdvGenerator orchestration step: {name}. {STEP_TASKS[name]}",
+        f"AcpGenerator orchestration step: {name}. {STEP_TASKS[name]}",
         "Follow AGENTS.md from the current worktree. Use generic subagents for delegated work. "
         "Give each subagent its role ID, scoped assignment, and the exact agents/<id>.md path "
         "in the current worktree. Instruct it to read AGENTS.md and that role file before acting. "
@@ -279,13 +279,13 @@ class Codex:
     def start_or_resume(self, previous_thread, write):
         client = self.client
         client.request("initialize", {
-            "clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"},
+            "clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"},
         })
         client.notify("initialized")
         config = client.request("config/read", {"cwd": str(self.workspace)})
         instructions = (config["config"].get("developer_instructions") or "")
-        if "Use the RdvGenerator team workflow" not in instructions:
-            raise WorkflowError("Trust the RdvGenerator project in Codex to load its team configuration.")
+        if "Use the AcpGenerator team workflow" not in instructions:
+            raise WorkflowError("Trust the AcpGenerator project in Codex to load its team configuration.")
         settings = {
             "cwd": str(self.workspace), "approvalPolicy": "never",
             "sandbox": "workspace-write" if write else "read-only",
@@ -360,9 +360,9 @@ def agent_server_command(kind):
 
 
 def default_agent_kind():
-    """Preferred ACP backend: RDV_AGENT_BACKEND env override, else vibe-acp when
+    """Preferred ACP backend: ACP_AGENT_BACKEND env override, else vibe-acp when
     on PATH, else codex app-server."""
-    override = os.environ.get("RDV_AGENT_BACKEND", "").strip().lower()
+    override = os.environ.get("ACP_AGENT_BACKEND", "").strip().lower()
     if override in ("vibe", "codex"):
         return override
     if agent_server_command("vibe"):
@@ -433,7 +433,7 @@ class VibeAcp:
         client = self.client
         client.request("initialize", {
             "protocolVersion": 1,
-            "clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"},
+            "clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"},
         })
         if previous_session:
             client.request("session/load", {

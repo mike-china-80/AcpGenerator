@@ -1,6 +1,6 @@
 # Task agent-control-plane-v1.10-v1.11 — Part A v1.10/v1.11 monitoring GUI amendments
 
-Implements the normative v1.10/v1.11 amendments of `spec/rdvgen.spec` Part A
+Implements the normative v1.10/v1.11 amendments of `spec/acpgen.spec` Part A
 (§16.10 backend stderr diagnostics, §16.11 Runs/Threads sorting + vibe-only
 backend) on branch `task/agent-control-plane-v1.10-v1.11`, per the approved
 revised plan.

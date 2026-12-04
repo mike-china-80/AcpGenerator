@@ -1,4 +1,4 @@
-"""Local console for the Codex and RDV workflows."""
+"""Local console for the Codex and ACP workflows."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
 from . import views
-from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, rdv_steps, run_rdv
+from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp
 from .mcp import serve
 from .state import Store, WorkflowError
 from . import transcripts
@@ -33,7 +33,7 @@ def parser():
     kinds = create.add_subparsers(dest="kind", required=True)
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
     kinds.add_parser("codex").add_argument("request")
-    kinds.add_parser("rdv").add_argument("manifest", type=Path)
+    kinds.add_parser("acp").add_argument("manifest", type=Path)
     commands.add_parser("list", help="List existing runs.")
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -62,7 +62,7 @@ def parser():
             command.add_argument("--watch", action="store_true")
         if name == "start":
             command.add_argument(
-                "--max-retries", type=int, default=0, metavar="N",
+                "--max-retries", type=int, default=3, metavar="N",
                 help="Auto-retry a failed step up to N times in-process; each previous "
                      "failure is fed back to the agent in the next attempt. Also "
                      "auto-approves a passed plan-review and continues into implement.",
@@ -141,7 +141,7 @@ def parser():
     )
     deliver_cmd.add_argument("--release", action="store_true",
                              help="Also create the release branch and annotated tag at the published "
-                                  "commit; the version is read from the spec header (spec/rdvgen.spec), "
+                                  "commit; the version is read from the spec header (spec/acpgen.spec), "
                                   "never passed as an argument.")
     deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
     commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
@@ -173,10 +173,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
     run_id = run["id"]
     started = False
     try:
-        if run["kind"] == "rdv":
+        if run["kind"] == "acp":
             if store.run(run_id)["paused"]:
                 return "stopped", "Stop requested before the application step started.", []
-            status, result = run_rdv(workspace, json.loads(step["args"]))
+            status, result = run_acp(workspace, json.loads(step["args"]))
             return status, result, []
 
         prompt = step_prompt(store, run, step, operator_answers)
@@ -380,7 +380,7 @@ def run_steps(store, workspace, args):
         current = store.current(run_id)
         if current is None:
             print("Run completed.")
-            if run["kind"] != "rdv" and not getattr(args, "no_deliver", False):
+            if run["kind"] != "acp" and not getattr(args, "no_deliver", False):
                 if delivery_module.current_task_branch(workspace):
                     try:
                         delivery_module.deliver(
@@ -405,7 +405,7 @@ def main(argv=None, workspace=None):
     workspace = Path.cwd() if workspace is None else workspace
     try:
         if not (workspace / "AGENTS.md").is_file():
-            raise WorkflowError("Run the orchestrator from the RdvGenerator repository root.")
+            raise WorkflowError("Run the orchestrator from the AcpGenerator repository root.")
         if args.action == "create" and args.kind == "codex" and not (workspace / ".codex/config.toml").is_file():
             raise WorkflowError("Codex runs require .codex/config.toml at the repository root.")
         if args.action == "create" and args.kind == "vibe" and agent_server_command("vibe") is None:
@@ -425,7 +425,7 @@ def main(argv=None, workspace=None):
         if args.action == "deliver":
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
-                print("delivery: no Version found in spec/rdvgen.spec header; skipping release", flush=True)
+                print("delivery: no Version found in spec/acpgen.spec header; skipping release", flush=True)
             delivery_module.deliver(workspace, release=release, push=not args.no_push)
             return 0
         if args.action == "mcp":
@@ -439,8 +439,17 @@ def main(argv=None, workspace=None):
             except ImportError as exc:
                 raise WorkflowError(f"tkinter is not available in this Python build: {exc}")
             return gui_module.run(workspace, interval=args.interval)
-        store = Store(workspace / ".rdv-orchestrator")
+        store = Store(workspace / ".acp-orchestrator")
         try:
+            if args.action == "start" and Path(args.run).is_file():
+                # start <spec-file>: create a vibe run from the file content, then start it
+                if agent_server_command("vibe") is None:
+                    raise WorkflowError("vibe runs require the vibe-acp executable on PATH.")
+                request = Path(args.run).read_text(encoding="utf-8")
+                if not request.strip():
+                    raise WorkflowError(f"Empty spec file: {args.run}")
+                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS])
+                print(args.run)
             if args.action == "create":
                 if args.kind in ("vibe", "codex"):
                     if not args.request.strip():
@@ -465,7 +474,7 @@ def main(argv=None, workspace=None):
                             print("Starting a fresh run (non-interactive default).")
                     run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS])
                 else:
-                    run_id = store.create("rdv", "", rdv_steps(args.manifest))
+                    run_id = store.create("acp", "", acp_steps(args.manifest))
                 print(run_id)
             elif args.action == "drop":
                 store.drop_run(args.run)

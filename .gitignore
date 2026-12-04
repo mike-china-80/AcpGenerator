@@ -9,7 +9,7 @@ include/
 .claude/
 .codex/
 .idea/
-.rdv-orchestrator/
+.acp-orchestrator/
 
 # Logs and local outputs
 *.log

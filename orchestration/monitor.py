@@ -108,7 +108,7 @@ class MonitorModel:
 
     def _get_store(self):
         if self._store is None:
-            self._store = Store(self.workspace / ".rdv-orchestrator")
+            self._store = Store(self.workspace / ".acp-orchestrator")
         return self._store
 
     def _work(self):

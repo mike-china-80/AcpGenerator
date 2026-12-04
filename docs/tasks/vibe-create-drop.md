@@ -5,12 +5,12 @@
 
 - `orchestration/__main__.py`: `create vibe "REQUEST"` creates a run whose kind
   selects the `VibeAcp` backend explicitly (kind `codex` selects `Codex`;
-  `RDV_AGENT_BACKEND` still overrides via `default_agent_kind()` for other
+  `ACP_AGENT_BACKEND` still overrides via `default_agent_kind()` for other
   kinds). Early guard: `create vibe` fails fast when `vibe-acp` is not on PATH.
   New `drop RUN_ID [--transcripts]` command: deletes the run row, its steps,
   attempts and tokens, and clears agent links; refused while an attempt is
   running; `--transcripts` also removes
-  `.rdv-orchestrator/transcripts/<run_id>/` (run id validated against
+  `.acp-orchestrator/transcripts/<run_id>/` (run id validated against
   `SAFE_COMPONENT` first).
 - `orchestration/state.py`: `Store.drop_run()` with the running-attempt guard.
 - Docs: `docs/orchestration.md`, `README.md`, `docs/monitoring.md` examples now

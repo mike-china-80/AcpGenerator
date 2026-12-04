@@ -1,8 +1,8 @@
-# Proposed plan — spec/rdvgen.spec (merged Part A v1.9 + Part B v2.1)
+# Proposed plan — spec/acpgen.spec (merged Part A v1.9 + Part B v2.1)
 
 Status: REVISED after operator answers to the open questions (see section 5);
 ready for operator approval. No implementation authorized yet.
-Branch: `task/rdv1`. Prepared by the primary thread dispatching the Project Lead's
+Branch: `task/acp1`. Prepared by the primary thread dispatching the Project Lead's
 assignments (nested delegation unavailable); each specialist ran as a generic
 subagent with its role ID, scoped assignment, and profile path `agents/<id>.md` in
 this worktree, in two successive waves (wave 1: analyst, architect,
@@ -20,9 +20,9 @@ consultations completed read-only; no role unavailable.
   `paused — scrolled up` indicator otherwise, §16.9.2); (3) Kill button required in
   the action strip (Interrupt, Kill, Prune, §16.9.3). Plus v1.9-specific tests in
   `tests/test_agent_control_plane_l5.py` and docs/CHANGELOG.
-- **Part B (main build):** the `rdvgen` CDC_view → Raw Data Vault 2.1 mapping
+- **Part B (main build):** the `acpgen` CDC_view → Raw Data Vault 2.1 mapping
   generator, increments L1–L6 per Part B §16: L1 CLI skeleton + `discover` +
-  `select`; L2 `rdv_model.yaml` + `suggest` + `validate`; L3 `generate ddl/load`;
+  `select`; L2 `acp_model.yaml` + `suggest` + `validate`; L3 `generate ddl/load`;
   L4 multi-active/effectivity/record-tracking; L5 `generate odt` + `deploy`; L6
   PIT/Bridge + `diff`. Offline pytest with metadata fixtures; DB/ODT-backed checks
   only via approved application entry points in an approved test environment.
@@ -88,7 +88,7 @@ ITSO approve the same commit, `--no-ff` into master).
   `build/previews/` with commands, expected result, and known limits; Part B
   previews are exercised hands-on (help text, exit codes, empty/error/success
   states, interrupted-and-resumed `suggest`) per AGENTS.md and product_designer.
-- **D-K (new):** an rdvgen CLI presentation contract mirroring Part A §6.4
+- **D-K (new):** an acpgen CLI presentation contract mirroring Part A §6.4
   (plain ASCII, truncation markers, empty/error states, no color-only meaning,
   exit-code discipline) so the interactive `select`/`suggest` flows meet
   terminal-UX expectations (product_designer).
@@ -112,8 +112,8 @@ Wave 2 (focused on wave-1 findings) — all approve-with-changes:
 |------|---------------|
 | developer | D-C concrete (pinned versions + advisory check before T3); SQL identifier-validation rule (B3); §11 MERGE wording fix; preview itemization; B4 test environment |
 | tester | Offline/integration split of Part B §15 (§15.1–5 + 15.8-dry-run offline; §15.6–7 integration-only); per-commit-SHA evidence; A1–A9 check list; B1–B3 blockers |
-| documentalist | Spec-level corrections required (not just plan): §18 struck/rewritten, §19 marked deferred, header labels fixed; named doc files (`docs/rdvgen.md`, README, release doc); blocked-verification wording in release doc |
-| product_designer | Kill/Prune keyboard paths pinned or mouse-only documented; rdvgen CLI presentation contract (D-K); hands-on preview verification (D-J) |
+| documentalist | Spec-level corrections required (not just plan): §18 struck/rewritten, §19 marked deferred, header labels fixed; named doc files (`docs/acpgen.md`, README, release doc); blocked-verification wording in release doc |
+| product_designer | Kill/Prune keyboard paths pinned or mouse-only documented; acpgen CLI presentation contract (D-K); hands-on preview verification (D-J) |
 
 No role was unavailable; no role reported no-impact (product_designer was required:
 GUI/CLI presentation affected).

@@ -1,6 +1,6 @@
 # Team workflow per client
 
-How to use the RdvGenerator team workflow from each supported AI client. The
+How to use the AcpGenerator team workflow from each supported AI client. The
 normative policy lives in [AGENTS.md](../AGENTS.md) ("Team workflow"); this
 page is the usage guide. The workflow sequence is: plan, plan-review, explicit
 user approval, implement, review, validate.
@@ -54,15 +54,15 @@ When the Project Lead delegates a sub-task to a specialist:
    sub-sub-tasks). Sub-sub-tasks stay within the approved sub-task plan;
    cross-role needs are requested from the Project Lead as new sub-tasks,
    never shadow-delegated to another profile. Before fan-out, the sub-task
-   lead fixes shared cross-cutting conventions (e.g. RDV model conventions)
+   lead fixes shared cross-cutting conventions (e.g. ACP model conventions)
    in one owned file; sub-sub-tasks may consume but not redefine them.
    Database-backed sub-sub-tasks are not parallelizable against a shared
    target: they are serialized through the sub-task lead, or run in parallel
    only against separate per-sub-sub-task target schemas in the approved test
    environment, through the application's supported entry points. Every
    spawned agent inherits the global rules: never read, handle, or exfiltrate
-   `conn.yaml`, `.rdv-orchestrator/` state, or control-plane tokens; never run
-   `issue-token` or the token-gated mutating MCP tools; `.rdv-orchestrator/`
+   `conn.yaml`, `.acp-orchestrator/` state, or control-plane tokens; never run
+   `issue-token` or the token-gated mutating MCP tools; `.acp-orchestrator/`
    is read-only for sub-sub-task agents; no secrets and no other
    sub-sub-task's scope in prompts, transcripts, or external web requests.
 3. **Integration and verification.** The sub-task lead defines the
@@ -114,14 +114,14 @@ When the Project Lead delegates a sub-task to a specialist:
 
 - Reads `AGENTS.md` natively. Delegate with the generic recipe above.
 
-## Orchestration console and RDV manifests
+## Orchestration console and ACP manifests
 
-- `python -m orchestration create rdv manifest.json` runs named `rdvgen` steps.
-  Allowed commands are the `spec/rdvgen.spec (Part B)` section 5 set: `discover`, `select`,
+- `python -m orchestration create acp manifest.json` runs named `acpgen` steps.
+  Allowed commands are the `spec/acpgen.spec (Part B)` section 5 set: `discover`, `select`,
   `suggest`, `validate`, `generate`, `deploy`, `diff`. At the L1 stage only
   `discover` and `select` are implemented; the remaining commands are
   whitelisted for later increments and exit non-zero if invoked now.
-- RDV runs require only `AGENTS.md` at the workspace root and `rdvgen` on
+- ACP runs require only `AGENTS.md` at the workspace root and `acpgen` on
   `PATH`. Codex runs additionally require `.codex/config.toml` and a trusted
   project. See [README.md](../README.md#workflow-console) for the full console
   reference.
@@ -171,4 +171,4 @@ model unless the agent profile sets its own `active_model`.
 - [Orchestration console](orchestration.md) — run the team workflow with `python -m orchestration`.
 - [AGENTS.md](../AGENTS.md) — shared policy (roles, planning, delivery).
 - [README.md](../README.md#team-workflow) — quick start and role table.
-- [spec/rdvgen.spec (Part B)](../spec/rdvgen.spec) — the `rdvgen` specification.
+- [spec/acpgen.spec (Part B)](../spec/acpgen.spec) — the `acpgen` specification.

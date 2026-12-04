@@ -59,7 +59,7 @@ def interrupt(store, agent_id, scan=None):
         methods = ("initialize", "session/cancel") if is_vibe else ("initialize", "turn/interrupt")
         client = AcpClient(transport, allowed_methods=set(methods))
         client.request(
-            "initialize", {"clientInfo": {"name": "rdv_orchestrator", "version": "1.0.0"}}, timeout=15
+            "initialize", {"clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"}}, timeout=15
         )
         client.notify("initialized")
         if is_vibe:

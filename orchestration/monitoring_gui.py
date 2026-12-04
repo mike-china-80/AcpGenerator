@@ -35,7 +35,7 @@ def run(workspace, interval=2.0) -> int:
         root = tk.Tk()
     except tk.TclError as exc:
         raise WorkflowError(f"No display available for the GUI: {exc}")
-    root.title(f"RdvGenerator — orchestration monitor — {workspace}")
+    root.title(f"AcpGenerator — orchestration monitor — {workspace}")
     root.minsize(1024, 640)
 
     from . import __version__

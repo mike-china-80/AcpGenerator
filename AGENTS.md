@@ -4,7 +4,7 @@ Instructions for agents (Claude Code, Codex, etc.) working on this repository.
 
 ## Project
 
-**RdvGenerator**: Oracle Data Transforms (Python API) mapping generator used to build and load the **Raw Data Vault (RDV)** schema of the DWH from the `CDC_view` layer (views unifying active and history tables extracted by GoldenGate).
+**AcpGenerator**: Oracle Data Transforms (Python API) mapping generator used to build and load the **Raw Data Vault (RDV)** schema of the DWH from the `CDC_view` layer (views unifying active and history tables extracted by GoldenGate).
 
 - Initial load, then micro-batches.
 - Reference: https://docs.oracle.com/en/database/data-integration/data-transforms/using/python-api-oracle-data-transforms1.html

@@ -3,7 +3,7 @@
 How to run the team workflow with the local console (the `orchestration`
 package, Python standard library only) using Python commands from the
 repository root. The console drives an ACP agent server (`vibe-acp` by default,
-`codex app-server` as fallback) and `rdvgen` application steps; it never
+`codex app-server` as fallback) and `acpgen` application steps; it never
 commits, pushes, or touches the database itself.
 
 ## Prerequisites
@@ -15,13 +15,13 @@ commits, pushes, or touches the database itself.
   e.g. `MISTRAL_API_KEY`). If `vibe-acp` is absent, the console falls back to
   `codex app-server --stdio`, which requires an authenticated `codex` CLI on
   `PATH` and the project trusted in Codex, so `.codex/config.toml` is loaded.
-  The console verifies the "Use the RdvGenerator team workflow" marker before
+  The console verifies the "Use the AcpGenerator team workflow" marker before
   starting an ACP session.
-- RDV runs: `rdvgen` on `PATH` (`rdvgen.exe` on Windows), for example after
-  `pip install -e .` in the activated virtual environment. RDV runs need only
+- ACP runs: `acpgen` on `PATH` (`acpgen.exe` on Windows), for example after
+  `pip install -e .` in the activated virtual environment. ACP runs need only
   `AGENTS.md` at the workspace root; Codex runs additionally require
   `.codex/config.toml`.
-- Console state lives in the git-ignored `.rdv-orchestrator/` directory.
+- Console state lives in the git-ignored `.acp-orchestrator/` directory.
 
 ## Agent workflow (the team workflow)
 
@@ -115,7 +115,7 @@ Per [AGENTS.md](../AGENTS.md), a request can be a path to a file in `./spec/`.
 To launch the team workflow on the agent control plane specification:
 
 ```text
-python -m orchestration create vibe "spec/rdvgen.spec (Part A)"
+python -m orchestration create vibe "spec/acpgen.spec (Part A)"
 python -m orchestration start RUN_ID
 python -m orchestration show RUN_ID plan-review
 python -m orchestration approve RUN_ID
@@ -123,8 +123,8 @@ python -m orchestration start RUN_ID
 ```
 
 Generation is incremental and resumes from existing local state
-([spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) §18):
-`list` shows the runs already present in `.rdv-orchestrator/`, `start RUN_ID`
+([spec/acpgen.spec (Part A)](../spec/acpgen.spec) §18):
+`list` shows the runs already present in `.acp-orchestrator/`, `start RUN_ID`
 resumes the existing ACP thread instead of spawning a new one, attempts and
 transcripts append to the existing history, and
 the GUI's live tail (v1.5, spec §16.8) streams the selected transcript
@@ -135,11 +135,11 @@ the GUI's live tail (v1.5, spec §16.8) streams the selected transcript
 
 ```text
 # 0. Activer l'environnement
-cd C:\DEV\RdvGenerator
+cd C:\DEV\AcpGenerator
 .\.venv\Scripts\Activate.ps1
 
 # 1. Créer le run à partir du nouveau spec (le "release v2.2.0" déclenche la release à la livraison)
-python -m orchestration create vibe "spec/rdvgen.spec"
+python -m orchestration create vibe "spec/acpgen.spec"
 #RUNID is returned
 RUNID
 
@@ -153,7 +153,7 @@ python -m orchestration deliver --release v2.2.0
 
 
 
-## RDV manifests
+## ACP manifests
 
 Save an ordered manifest and run it:
 
@@ -166,17 +166,17 @@ Save an ordered manifest and run it:
 ```
 
 ```text
-python -m orchestration create rdv path/to/manifest.json
+python -m orchestration create acp path/to/manifest.json
 python -m orchestration start RUN_ID
 ```
 
-- Allowed step commands are the [spec/rdvgen.spec (Part B)](../spec/rdvgen.spec) section 5
+- Allowed step commands are the [spec/acpgen.spec (Part B)](../spec/acpgen.spec) section 5
   set: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
   `diff`. At the L1 stage only `discover` and `select` are implemented; the
   other commands are whitelisted for later increments and exit non-zero if
   invoked now.
-- Arguments are passed to `rdvgen` as separate strings, without a shell. A step
-  passes only on exit code 0, once its effects are durable. An RDV stop takes
+- Arguments are passed to `acpgen` as separate strings, without a shell. A step
+  passes only on exit code 0, once its effects are durable. An ACP stop takes
   effect at the next step boundary.
 - Before retrying a failed or uncertain step, inspect possible partial effects
   (`status`, `show`) and use `retry RUN_ID STEP --acknowledge-uncertain`. The
@@ -190,7 +190,7 @@ python -m orchestration start RUN_ID
 
 Every JSON-RPC message exchanged with the ACP agent server (`vibe-acp` by default, Codex App Server fallback) is captured as a
 redacted, best-effort JSONL transcript per attempt under
-`.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl` (secret-looking
+`.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl` (secret-looking
 keys are replaced with `***REDACTED***`; a capture failure never fails the
 turn). Explore it with:
 
@@ -200,17 +200,17 @@ python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
 
 Pretty mode renders a timeline (`PROMPT`/`AGENT`/`TOOL`/`ERROR`/`STATUS`);
 `--raw` prints the stored lines. Unknown run/step/attempt, pending steps, and
-RDV steps without an ACP session exit non-zero.
+ACP steps without an ACP session exit non-zero.
 
 `agents detect [--json]` scans the local machine read-only (PowerShell CIM on
 Windows, `/proc` on POSIX, `ps -W` fallback) and refreshes the per-workspace
-`agents` registry in `.rdv-orchestrator/state.sqlite3`; `agents list` merges the
+`agents` registry in `.acp-orchestrator/state.sqlite3`; `agents list` merges the
 registry with a live scan without writing. Detected processes are classified by
 an ordered signature table (`codex-app-server`, `codex-acp`, `vibe-acp`,
 `acp-runtime`, …) and marked `external`: they are never signaled, and any
 control action on them is refused (`require_managed`). App Server workers
 spawned by this console are registered as `managed` `console-run` rows, one per
-run. See [spec/rdvgen.spec (Part A)](../spec/rdvgen.spec).
+run. See [spec/acpgen.spec (Part A)](../spec/acpgen.spec).
 
 ## MCP server (L2)
 
@@ -246,7 +246,7 @@ journal (Vibe) is rendered as a plain-ASCII timeline; `--raw` prints the stored
 lines, `--last N` limits pretty output to the last N records. Both are
 pattern-redacted at read time. Thread ids are resolved only through the Codex
 session index or the Vibe directory listing, never used to build paths. The
-home root can be overridden with the `RDV_AGENT_HOME` environment variable
+home root can be overridden with the `ACP_AGENT_HOME` environment variable
 (also honored by `agents detect --json`).
 
 ## ACP discovery and managed-agent control (L4)
@@ -255,7 +255,7 @@ The console is a generic ACP client (`orchestration/acp.py`): `AcpTransport`
 taps every raw stdio line before parsing, and `AcpClient` enforces an
 `allowed_methods` allowlist, so read-only sessions structurally cannot send
 control methods. Configure the ACP servers to discover in
-`.rdv-orchestrator/acp-servers.json` (seeded with `vibe-acp` when it is on
+`.acp-orchestrator/acp-servers.json` (seeded with `vibe-acp` when it is on
 `PATH`, plus `codex app-server --stdio` when Codex is), or ad hoc:
 
 ```text
@@ -306,7 +306,7 @@ preserved); attempts still running are skipped and `--dry-run` only reports.
 ## Agent control plane, transcripts, and MCP
 
 Since the agent-control-plane increments (see
-[spec/rdvgen.spec (Part A)](../spec/rdvgen.spec)), the console
+[spec/acpgen.spec (Part A)](../spec/acpgen.spec)), the console
 also exposes monitoring commands: `agents list` / `agents detect [--json]` /
 `agents discover [--json]` / `agents interrupt AGENT_ID`,
 `transcript RUN_ID STEP` and `transcript --external {codex,vibe}`,
@@ -335,7 +335,7 @@ managed console-run row, behind a modal confirmation dialog that defaults to
 tkinter or a display is missing, the command exits 1 with `Error: …` and no
 traceback. No network listener, no credentials, no signaling of foreign
 processes; snapshots never expose the spawn argv (`endpoint`) or token hashes.
-See [spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) §16 incl. §16.8 (v1.5)
+See [spec/acpgen.spec (Part A)](../spec/acpgen.spec) §16 incl. §16.8 (v1.5)
 and [command-line monitoring](monitoring.md).
 
 ## Keeping the machine awake during long runs
@@ -368,4 +368,4 @@ The console contract is covered by offline synthetic tests:
 - [Command-line monitoring](monitoring.md) — full monitoring command reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
 - [AGENTS.md](../AGENTS.md#team-workflow) — normative workflow policy.
-- [spec/rdvgen.spec (Part B)](../spec/rdvgen.spec) — the `rdvgen` specification.
+- [spec/acpgen.spec (Part B)](../spec/acpgen.spec) — the `acpgen` specification.

@@ -1,4 +1,4 @@
-# Example connection settings for `rdvgen discover --conn <file>`.
+# Example connection settings for `acpgen discover --conn <file>`.
 # Copy to conn.yaml and fill in real values. Never commit conn.yaml itself
 # (it names a password environment variable and a DSN).
 source:
@@ -7,15 +7,15 @@ source:
   # Schema holding the CDC_view layer (views unifying active + history tables).
   user: CDC_VIEW
   # Name of the environment variable holding the password (never the password itself).
-  password_env: RDVGEN_SOURCE_PWD
+  password_env: ACPGEN_SOURCE_PWD
   # CDC source objects: view -> active table. Keys may be views OR tables
-  # (spec/rdvgen.spec §6.1, v2.3): a table is its own active source and its
+  # (spec/acpgen.spec §6.1, v2.3): a table is its own active source and its
   # native constraints feed business-key inference in `suggest`.
   active_tables:
     CUSTOMER_V: CDC_VIEW.CUSTOMER
     ORDER_V: CDC_VIEW.ORDER
     # A plain table works too:
-    # PPL_RESERVATION: CDC_VIEW.PPL_RESERVATION
+    # HWC_RESERVATION: CDC_VIEW.HWC_RESERVATION
 profile:
   # Optional sampling for column/key profiling (0.000001 .. <100).
   # sample_percent: 1.0

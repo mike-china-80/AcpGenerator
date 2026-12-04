@@ -390,12 +390,12 @@ class Store:
         selected = next((step for step in self.steps(run_id) if step["name"] == name), None)
         if selected is None or name == "approval" or selected["status"] == "pending":
             raise WorkflowError("Choose a step that has already been attempted.")
-        if run["kind"] == "rdv" and selected["status"] == "passed":
-            raise WorkflowError("A completed RDV step cannot be retried in this run.")
+        if run["kind"] == "acp" and selected["status"] == "passed":
+            raise WorkflowError("A completed ACP step cannot be retried in this run.")
         current = self.current(run_id)
         if (
             (current is not None and current["status"] == "uncertain")
-            or (run["kind"] == "rdv" and selected["status"] == "failed")
+            or (run["kind"] == "acp" and selected["status"] == "failed")
         ) and not acknowledge_uncertain:
             raise WorkflowError(
                 "Check for partial effects, then use retry with --acknowledge-uncertain."

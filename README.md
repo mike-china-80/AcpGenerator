@@ -1,6 +1,6 @@
 
 
-# Rdv mapping generator for data transform
+# Acp mapping generator for data transform
 
 ## references
 
@@ -24,7 +24,7 @@ py -3 -m venv .venv
 ### Install from source
 
 Use an editable install when you want changes to the checkout to take effect the
-next time you run `rdvgen`.
+next time you run `acpgen`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e .
@@ -37,20 +37,20 @@ project version. Use the name produced by the build if it differs from the examp
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip wheel --no-deps --wheel-dir .\build\wheels .
-.\.venv\Scripts\python.exe -m pip install .\build\wheels\rdvgen-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\build\wheels\acpgen-0.1.0-py3-none-any.whl
 ```
 
 ### Launch the commands
 
 ```powershell
-.\.venv\Scripts\rdvgen.exe --help
+.\.venv\Scripts\acpgen.exe --help
 .\.venv\Scripts\python.exe -m orchestration --help
 ```
 
-Use [RDV metadata and selection](#rdv-metadata-and-selection) for the commands
-that discover a source schema and select tables or views. For RDV workflow runs
+Use [ACP metadata and selection](#acp-metadata-and-selection) for the commands
+that discover a source schema and select tables or views. For ACP workflow runs
 through the console, activate the virtual environment in that terminal so the
-console can find `rdvgen.exe` on `PATH`.
+console can find `acpgen.exe` on `PATH`.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -71,7 +71,7 @@ The orchestration console and its own tests use only the Python standard library
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-## RDV metadata and selection
+## ACP metadata and selection
 
 Create a local `conn.yaml` for the read-only source connection. Set the named password
 environment variable in the shell used to run discovery.
@@ -79,8 +79,8 @@ environment variable in the shell used to run discovery.
 ```yaml
 source:
   dsn: host:1521/service
-  user: RDVGEN_READ
-  password_env: RDVGEN_SRC_PWD
+  user: ACPGEN_READ
+  password_env: ACPGEN_SRC_PWD
   active_tables:
     CUSTOMER_V: CDC_SOURCE.CUSTOMER
 ```
@@ -91,10 +91,10 @@ view with multiple base tables, the mapping identifies the active table as
 discovery keeps the lineage and source metadata in the snapshot and emits a warning.
 
 ```powershell
-.\.venv\Scripts\rdvgen.exe discover --conn conn.yaml --schema CDC_VIEW
-.\.venv\Scripts\rdvgen.exe select --interactive
-.\.venv\Scripts\rdvgen.exe select --file selection.yaml
-.\.venv\Scripts\rdvgen.exe select --file selection.yaml --interactive
+.\.venv\Scripts\acpgen.exe discover --conn conn.yaml --schema CDC_VIEW
+.\.venv\Scripts\acpgen.exe select --interactive
+.\.venv\Scripts\acpgen.exe select --file selection.yaml
+.\.venv\Scripts\acpgen.exe select --file selection.yaml --interactive
 ```
 
 `discover` writes `metadata/CDC_VIEW.json`. Add `--profile` to measure
@@ -104,9 +104,9 @@ percentage from 0.000001 up to but excluding 100. Oracle can reject sampling for
 some views, including CDC views that combine active and history tables. In that
 case, remove the sampling setting to run full profiling. Pass
 `--verbose` before the command for console diagnostics. The application also logs
-to `rdvgen.log`.
+to `acpgen.log`.
 
-`select` reads the snapshot offline and saves selections to `rdv_model.yaml`. It
+`select` reads the snapshot offline and saves selections to `acp_model.yaml`. It
 uses the current model's source schema or the only available snapshot. Use
 `--schema` to choose a snapshot when starting a model with multiple snapshots
 available. In `selection.yaml`, an omitted `include` matches everything. An empty
@@ -185,10 +185,10 @@ the Project Lead creates the local `vX.Y.Z` branch at the verified commit on
 
 ## Workflow console
 
-Run the console from the repository root with Python 3.11 or later. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the virtual environment is inactive. Vibe runs (the default) require `vibe-acp` on `PATH`; Codex runs require an authenticated Codex CLI on `PATH`, a trusted project, and `.codex/config.toml` at the repository root. RDV runs require only `AGENTS.md` at the repository root and `rdvgen` on `PATH` (`rdvgen.exe` on Windows).
+Run the console from the repository root with Python 3.11 or later. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the virtual environment is inactive. Vibe runs (the default) require `vibe-acp` on `PATH`; Codex runs require an authenticated Codex CLI on `PATH`, a trusted project, and `.codex/config.toml` at the repository root. ACP runs require only `AGENTS.md` at the repository root and `acpgen` on `PATH` (`acpgen.exe` on Windows).
 
-RDV manifest steps may only invoke the `rdvgen` commands defined in
-[spec/rdvgen.spec (Part B)](spec/rdvgen.spec) section 5: `discover`, `select`, `suggest`,
+ACP manifest steps may only invoke the `acpgen` commands defined in
+[spec/acpgen.spec (Part B)](spec/acpgen.spec) section 5: `discover`, `select`, `suggest`,
 `validate`, `generate`, `deploy`, `diff`. At the L1 stage only `discover` and
 `select` are implemented; the remaining commands are whitelisted for later
 increments and exit non-zero if invoked now. Run database-backed commands such
@@ -206,8 +206,8 @@ Replace `RUN_ID` with the ID printed by `create`. The Codex sequence is `plan`, 
 
 In a second terminal, use `status RUN_ID --watch` to monitor the active step and `stop RUN_ID` to request a stop. Codex is interrupted through its App Server. `resume RUN_ID` continues a stopped Codex step in its existing thread. `retry RUN_ID STEP` runs only the named step in a fresh attempt and invalidates downstream results. Retrying either planning step requires a new plan approval. Use `start RUN_ID` to continue after a retry. These controls preserve any filesystem changes already made.
 
-For RDV, save an ordered manifest and use `create rdv path/to/manifest.json`, then
-`start RUN_ID`. A manifest contains named `rdvgen` invocations with each argument
+For ACP, save an ordered manifest and use `create acp path/to/manifest.json`, then
+`start RUN_ID`. A manifest contains named `acpgen` invocations with each argument
 in a separate string. For example, with a local snapshot and a selection file:
 
 ```json
@@ -218,10 +218,10 @@ in a separate string. For example, with a local snapshot and a selection file:
 }
 ```
 
-An RDV stop takes effect at the next step boundary. The application finishes the active command and records its result. `resume` starts from the first unfinished step after a clean stop. Before retrying an unsuccessful RDV command or any uncertain attempt, inspect possible partial effects and use `retry RUN_ID STEP --acknowledge-uncertain`. The console does not roll back changes. RDV commands receive their connection settings through the application. Keep credentials out of manifests and requests.
+An ACP stop takes effect at the next step boundary. The application finishes the active command and records its result. `resume` starts from the first unfinished step after a clean stop. Before retrying an unsuccessful ACP command or any uncertain attempt, inspect possible partial effects and use `retry RUN_ID STEP --acknowledge-uncertain`. The console does not roll back changes. ACP commands receive their connection settings through the application. Keep credentials out of manifests and requests.
 
-Use `list` to find run IDs and `show RUN_ID STEP` to inspect the attempt history. Every ACP message exchanged with the Codex App Server is captured as a redacted JSONL transcript per attempt under `.rdv-orchestrator/transcripts/`; inspect it with `transcript RUN_ID STEP [--attempt N] [--raw] [--last N]`. The `agents detect [--json]` and `agents list` commands read-only list the agent processes running on the machine (Codex App Server, `codex-acp`, `vibe-acp`, ACP runtimes) in a per-workspace registry; detected agents are never signaled, and control stays limited to runs the console started. `transcript --external {codex,vibe} [--thread ID]` reads the on-disk transcripts of agents the console does not drive, and `python -m orchestration mcp` exposes read-only tools over MCP (mutating tools need a one-time token from `issue-token RUN_ID {stop,resume,retry}`; without it they are refused — use the CLI). `agents discover [--command NAME=ARGV]` lists the threads of the configured ACP servers (`initialize` + `thread/list` only), `agents interrupt AGENT_ID` interrupts a managed console-run agent through ACP (never a signal), and `rotate-transcripts [--max-bytes N] [--dry-run]` gzips large transcripts while skipping running attempts. See [spec/rdvgen.spec (Part A)](spec/rdvgen.spec).
-The console stores state under the ignored `.rdv-orchestrator/` directory. The
+Use `list` to find run IDs and `show RUN_ID STEP` to inspect the attempt history. Every ACP message exchanged with the Codex App Server is captured as a redacted JSONL transcript per attempt under `.acp-orchestrator/transcripts/`; inspect it with `transcript RUN_ID STEP [--attempt N] [--raw] [--last N]`. The `agents detect [--json]` and `agents list` commands read-only list the agent processes running on the machine (Codex App Server, `codex-acp`, `vibe-acp`, ACP runtimes) in a per-workspace registry; detected agents are never signaled, and control stays limited to runs the console started. `transcript --external {codex,vibe} [--thread ID]` reads the on-disk transcripts of agents the console does not drive, and `python -m orchestration mcp` exposes read-only tools over MCP (mutating tools need a one-time token from `issue-token RUN_ID {stop,resume,retry}`; without it they are refused — use the CLI). `agents discover [--command NAME=ARGV]` lists the threads of the configured ACP servers (`initialize` + `thread/list` only), `agents interrupt AGENT_ID` interrupts a managed console-run agent through ACP (never a signal), and `rotate-transcripts [--max-bytes N] [--dry-run]` gzips large transcripts while skipping running attempts. See [spec/acpgen.spec (Part A)](spec/acpgen.spec).
+The console stores state under the ignored `.acp-orchestrator/` directory. The
 console contract can be tested locally with synthetic commands using
 `python -m unittest discover -s tests`.
 

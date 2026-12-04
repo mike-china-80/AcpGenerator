@@ -45,7 +45,7 @@ offline tests in `tests/test_agent_control_plane*.py`.
   operations, and credentials/tokens never reach the agent (redacted transcripts
   only, `transcripts.py`).
 - **Capture**: every raw JSON-RPC line is captured per attempt under
-  `.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`, redacted and
+  `.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`, redacted and
   0600, so any run can be replayed/explored (`transcript` command, monitoring GUI).
 - **Structured outcome**: each turn must end with a JSON `{"ok": bool,
   "summary": str}` agent message (`OUTCOME_SCHEMA`); anything else is a `failed`

@@ -4,22 +4,22 @@ Every command available to watch, inspect, and control runs, agents, and
 transcripts. Run everything from the repository root. On Windows, use
 `.\.venv\Scripts\python.exe` when the virtual environment is inactive.
 
-All console state lives in the git-ignored `.rdv-orchestrator/` directory
+All console state lives in the git-ignored `.acp-orchestrator/` directory
 (SQLite state, per-run lock files, JSONL transcripts, ACP server configs).
 
 ## Orchestration runs
 
 | Command | What it shows / does |
 | --- | --- |
-| `python -m orchestration list` | All run IDs with kind (`vibe` / `codex` / `rdv`) and creation time. |
-| `python -m orchestration create vibe "REQUEST"` | Creates a vibe-acp run, prints its `RUN_ID` (steps: `plan`, `plan-review`, `approval`, `implement`, `review`, `validate`). `create codex` and `create rdv MANIFEST` remain available. |
+| `python -m orchestration list` | All run IDs with kind (`vibe` / `codex` / `acp`) and creation time. |
+| `python -m orchestration create vibe "REQUEST"` | Creates a vibe-acp run, prints its `RUN_ID` (steps: `plan`, `plan-review`, `approval`, `implement`, `review`, `validate`). `create codex` and `create acp MANIFEST` remain available. |
 | `python -m orchestration drop RUN_ID [--transcripts]` | Deletes a run with its steps, attempts and tokens; refused while an attempt is running. `--transcripts` also deletes the captured transcript directory. |
-| `python -m orchestration create rdv manifest.json` | Creates an RDV run from a manifest, prints its `RUN_ID`. |
+| `python -m orchestration create acp manifest.json` | Creates an ACP run from a manifest, prints its `RUN_ID`. |
 | `python -m orchestration start RUN_ID [--max-retries N] [--acknowledge-uncertain]` | Runs pending steps up to the next stop, failure, or approval; prints each step status live. With `--max-retries N`, a failed step is retried in-process up to N times (the previous failure is fed back to the agent each attempt; an `uncertain` step additionally needs `--acknowledge-uncertain`). If the failed attempt's `OUTCOME` has a `questions` list, the console prompts the operator in the terminal (numbered choices / free text, Enter to skip) and feeds the answers into the next attempt; without a TTY the questions are printed and the run stops. In `--max-retries` mode a passed `plan-review` is auto-approved and the run continues into `implement`. When all N retries of a step are exhausted, the console escalates once per step to the operator (the attempt's `questions`, or a synthesized guidance question) and runs one final operator-guided attempt; skipping every question aborts, and without a TTY the run stops with the questions printed. |
 | `python -m orchestration status RUN_ID` | One-shot state: run state plus every step with status, attempt, start time, ACP session/turn ID (`awaiting approval`, `stopped`, `needs inspection`, …). |
 | `python -m orchestration status RUN_ID --watch` | Same output refreshed every second; use in a second terminal during a run. |
 | `python -m orchestration show RUN_ID STEP` | Attempt history of one step: status, timestamps, thread ID, full result text. |
-| `python -m orchestration stop RUN_ID` | Requests a stop at the next step boundary (active turn interrupted via ACP: `session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server; an RDV step finishes first). |
+| `python -m orchestration stop RUN_ID` | Requests a stop at the next step boundary (active turn interrupted via ACP: `session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server; an ACP step finishes first). |
 | `python -m orchestration resume RUN_ID` | Continues a stopped run from the first unfinished step, same thread. |
 | `python -m orchestration retry RUN_ID STEP [--acknowledge-uncertain]` | Reruns one step in a fresh attempt, invalidates downstream results; the STEP name is required. `start RUN_ID` refuses to run while a step is `failed`/`uncertain` — recover with `show RUN_ID STEP` → `retry RUN_ID STEP` → `start RUN_ID`. `--acknowledge-uncertain` is only for `uncertain` steps. |
 | `python -m orchestration approve RUN_ID` | Approves the reviewed plan at the `approval` step. |
@@ -58,7 +58,7 @@ kills them, and control applies only to agents the console itself started
 | `python -m orchestration transcript --external {codex,vibe} [--thread ID] [--raw] [--last N]` | Reads on-disk sessions of agents the console does not drive (Codex rollouts, Vibe journals); without `--thread`, lists sessions. |
 | `python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]` | Gzips transcripts over the size limit (default 10 MiB) to `.jsonl.N.gz` and truncates the live file; `--dry-run` only reports. |
 
-Transcripts are stored under `.rdv-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`,
+Transcripts are stored under `.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`,
 written best-effort (a capture failure never fails the turn), redacted by
 pattern (`password|token|secret|…` → `***REDACTED***`), with `0600` permissions.
 External transcripts are redacted at read time, including `--raw`.
@@ -74,14 +74,14 @@ Without a token, mutating MCP tools are refused with `isError: true` and a
 pointer to the CLI — a single `tools/call` cannot carry the separate operator
 confirmation.
 
-## rdvgen application
+## acpgen application
 
 | Command | What it shows / does |
 | --- | --- |
-| `rdvgen --help` / `rdvgen discover --help` / `rdvgen select --help` | Command surface and options (at the L1 stage: `discover`, `select`). |
-| `rdvgen --verbose discover --conn conn.yaml --schema CDC_VIEW [--profile]` | `discover` with DEBUG console diagnostics; writes `metadata/CDC_VIEW.json`. |
-| `rdvgen --verbose select [--file selection.yaml] [--interactive] [--schema CDC_VIEW]` | `select` with console diagnostics; writes `rdv_model.yaml`. |
-| `rdvgen.log` | File log in the working directory (INFO, DEBUG with `--verbose`); console shows WARNING+ unless `--verbose`. Git-ignored. |
+| `acpgen --help` / `acpgen discover --help` / `acpgen select --help` | Command surface and options (at the L1 stage: `discover`, `select`). |
+| `acpgen --verbose discover --conn conn.yaml --schema CDC_VIEW [--profile]` | `discover` with DEBUG console diagnostics; writes `metadata/CDC_VIEW.json`. |
+| `acpgen --verbose select [--file selection.yaml] [--interactive] [--schema CDC_VIEW]` | `select` with console diagnostics; writes `acp_model.yaml`. |
+| `acpgen.log` | File log in the working directory (INFO, DEBUG with `--verbose`); console shows WARNING+ unless `--verbose`. Git-ignored. |
 
 Exit codes: `0` on success (effects durable), `1` with a sanitized `ERROR: …`
 message on failure — the console uses these codes as step status. Error
@@ -100,7 +100,7 @@ listener, no credentials, no signaling of foreign processes; WCAG 2.2 AA target
 with keyboard operability (F5 refresh, Ctrl+I interrupt). v1.5 adds a **live
 tail** of the selected transcript in the left pane (append-only, 1000-line cap,
 rotation reset, redaction at read time). Spec:
-[spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) §16 incl.
+[spec/acpgen.spec (Part A)](../spec/acpgen.spec) §16 incl.
 §16.8 (v1.5); web interfaces stay out of scope.
 
 ## Tests
@@ -114,6 +114,6 @@ rotation reset, redaction at read time). Spec:
 
 - [Orchestration console](orchestration.md) — full guide with examples and manifests.
 - [Documentation index](README.md) — all project documentation.
-- [spec/rdvgen.spec (Part A)](../spec/rdvgen.spec) — control plane and L5 GUI specification.
+- [spec/acpgen.spec (Part A)](../spec/acpgen.spec) — control plane and L5 GUI specification.
 - [README.md](../README.md#workflow-console) — console quick reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
