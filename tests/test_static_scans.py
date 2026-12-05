@@ -4,8 +4,10 @@ Verified against the tree as L0 found it: ``orchestration/`` imports the standar
 library only, never ``acpgen``, has no socket import and no denylisted call, and
 ``orchestration/control.py`` is the single module that imports ``signal`` or
 calls ``os.kill``. ``acpgen/`` has no third-party import at L0, and the network
-scan is empty until ``acpgen/gui.py`` lands (task G1), when it becomes an
-equality.
+scan is the equality ``{acpgen/gui.py}`` since task T5 landed the loopback GUI:
+``acpgen/gui.py`` is the single module that imports the network stack (section
+20.2 V15's allowlist), and it imports none of the denied Part B modules (V15's
+denylist).
 """
 
 import tempfile
@@ -80,11 +82,11 @@ class NetworkFamilyTests(unittest.TestCase):
 
     def test_acpgen_network_import_is_empty_or_gui_only(self):
         found = _scanned("acpgen", NETWORK_MODULES)
-        self.assertLessEqual(found, {GUI_MODULE})
-        if (ACP_ROOT / "gui.py").exists():
-            self.assertEqual(found, {GUI_MODULE})
-        else:
-            self.assertEqual(found, set())
+        self.assertEqual(
+            found,
+            {GUI_MODULE},
+            "acpgen/gui.py is the single module that imports the network stack",
+        )
 
     def test_meta_test_docstring_mentions_are_not_findings(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -153,8 +155,7 @@ class CallDenylistTests(unittest.TestCase):
 class GuiDenylistTests(unittest.TestCase):
     def test_gui_module_denylist(self):
         gui = ACP_ROOT / "gui.py"
-        if not gui.exists():
-            self.skipTest("acpgen/gui.py has not landed yet (task G1)")
+        self.assertTrue(gui.is_file(), "task T5 lands acpgen/gui.py; the scan needs it")
         imported = staticscan.imported_modules(gui)
         for name in GUI_DENYLIST:
             with self.subTest(name=name):

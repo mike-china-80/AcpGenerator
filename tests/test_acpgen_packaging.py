@@ -25,6 +25,7 @@ import sys
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import support.collection as collection
 import support.staticscan as staticscan
@@ -43,16 +44,13 @@ MAX_LINE = 80
 PYTEST_ARGS = ["-q"]
 
 COMMANDS = ("discover", "select", "suggest", "validate", "generate", "diff", "deploy", "gui")
-REQUIRED_ARGV = {
-    "discover": ["discover", "--conn", "conn.yaml", "--schema", "CDC_VIEW"],
-    "select": ["select"],
-    "suggest": ["suggest"],
-    "validate": ["validate"],
-    "generate": ["generate"],
-    "diff": ["diff"],
-    "deploy": ["deploy"],
-    "gui": ["gui"],
-}
+#: One synthetic command whose handler module does not exist, so the unlanded
+#: path of ``cli.dispatch`` is asserted on **every** run: once ``acpgen/gui.py``
+#: landed (task T5) no real command was left to exercise it, and a test that
+#: skips when every handler has landed proves nothing.
+SYNTHETIC_COMMAND = "synthetic"
+SYNTHETIC_MODULE = "acpgen.handler_module_that_does_not_exist"
+SYNTHETIC_ARGV = argparse.Namespace(command=SYNTHETIC_COMMAND, port=None)
 
 
 def _repo_on_path():
@@ -381,20 +379,29 @@ class ConsoleScriptTests(unittest.TestCase):
         _repo_on_path()
         from acpgen import cli
 
-        checked = 0
-        for name in COMMANDS:
-            spec = cli.COMMANDS[name]
-            if importlib.util.find_spec(spec.module) is not None:
-                continue
-            checked += 1
-            code, out, err = _run_main(REQUIRED_ARGV[name])
-            with self.subTest(command=name):
-                self.assertEqual(code, 1)
-                self.assertEqual(out, "")
-                self.assertEqual(err, f"Error: {name} is not implemented in this build\n")
-                self.assertNotIn("Traceback", err)
-        if not checked:
-            self.skipTest("every handler module has landed; the fallback is unproven here")
+        self.assertNotIn(
+            SYNTHETIC_COMMAND, cli.COMMANDS, "the synthetic command stays unregistered"
+        )
+        self.assertIsNone(
+            importlib.util.find_spec(SYNTHETIC_MODULE),
+            "the synthetic handler module must not exist",
+        )
+        spec = cli.Command(
+            "a command whose handler module does not exist",
+            SYNTHETIC_MODULE,
+            "run_synthetic",
+            cli._unimplemented,
+        )
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(cli.COMMANDS, {SYNTHETIC_COMMAND: spec}):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.dispatch(SYNTHETIC_ARGV)
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), "", "the report goes to stderr only")
+        self.assertEqual(
+            err.getvalue(),
+            f"Error: {SYNTHETIC_COMMAND} is not implemented in this build\n",
+        )
 
     def test_cli_import_is_lazy(self):
         script = (
