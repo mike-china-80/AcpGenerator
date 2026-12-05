@@ -1,0 +1,166 @@
+# Interaction guidelines - keys, tone, timings
+
+**Design intent for the not-yet-shipped parts; quoted evidence for the parts
+that exist.** The console surfaces exist today as listed; the `select` prompt
+(`T6`) and the two loopback pages (`T5`) do not ship, so their rows say so and
+their keys are not written here.
+
+Derived from: ### 5.1 Global options (v2.3 — normative)
+
+## 1. Keyboard shortcut map
+
+Three kinds of row, and the status column is the point of the table: a binding
+either exists today (and is quoted from the authority and the code), or is
+pending `T1b-1a` (the norm home of the prompt's keys), or belongs to the browser
+and cannot be observed in-process.
+
+| Key or gesture | Surface | Effect | Status |
+| --- | --- | --- | --- |
+| `-h`, `--help` | every console surface | prints the help page and exits 0; accepted at the top level and on every subcommand | exists: section 5.1; measured M2 |
+| `--version` | every console surface | prints `acpgen 2.3.0` and exits 0, running nothing | exists: section 5.1; measured M10 |
+| `--verbose` / `--no-verbose` | every console surface | raises the console level to DEBUG; accepted before and after the subcommand | exists: section 5.1 |
+| interrupt (Ctrl+C) | every console surface | the command stops and exits 130 | exists: `acpgen/cli.py` catches the interrupt and returns the 130 code; section 5 |
+| the pattern line | the `select` prompt | narrows the listing to the objects whose name carries the pattern | pending `T1b-1a` |
+| row cursor down | the `select` prompt | moves the cursor one row down, without changing the selection | pending `T1b-1a` |
+| row cursor up | the `select` prompt | moves the cursor one row up, without changing the selection | pending `T1b-1a` |
+| toggle | the `select` prompt | selects or deselects the row under the cursor | pending `T1b-1a` |
+| confirm | the `select` prompt | writes `tables[].selected` and returns | pending `T1b-1a` |
+| cancel | the `select` prompt | returns without writing `acp_model.yaml` | pending `T1b-1a` |
+| Tab, Shift+Tab | the two loopback pages | moves the browser's focus between the single link and the browser chrome | browser-side, `blocked (BLK-WEB-RENDER)` |
+| Enter | the two loopback pages | follows the focused link | browser-side, `blocked (BLK-WEB-RENDER)` |
+
+Reading rules:
+
+- The prompt's keys are **not decided on this page**. Part B section 7 is their
+  norm home; `T1b-1a` freezes the key map, the status words and the two empty
+  sentences before `T6` implements them. Writing a literal here would be the
+  code-first inversion the plan rejects.
+- Consequently the set-equality assertion "the map's keys equal the key set of
+  Part B section 7" cannot be evaluated yet: `tests/test_design_checklist.py`
+  carries it behind a skip whose reason names `T1b-1a`. When that section lands,
+  the skip is removed and the assertion becomes an equality.
+- No binding in this table is a single printable character, so section 2.1.4 of
+  WCAG 2.2 (character key shortcuts) has nothing to constrain today; when
+  `T1b-1a` freezes single-key bindings, that criterion gains a real subject.
+
+## 2. Keyboard-only operation and focus order
+
+- Console: every surface is driven by arguments and keystrokes only; there is no
+  pointer, so keyboard-only operation is complete by construction (measured M2:
+  `python -m acpgen --help` exits 0 with no input device involved).
+- The `select` prompt: one focus loop inside the prompt - the pattern line, the
+  table cursor and the footer. No nested mode, no dialog and no trap: cancel
+  leaves from any position.
+- Pages: two documents, one link each, no form and no script. The reading order
+  is the document order, and the navigation band precedes the main region so the
+  first thing the keyboard meets is the way to the other page.
+
+## 3. Error-message tone guide
+
+### 3.1 The shape
+
+Every console refusal of the two surfaces is one line, on stderr, and follows
+the same five rules, all anchored in the authority:
+
+1. it starts with `Error: ` - exactly one space after the colon (section 5.2
+   item 2), and never a doubled prefix;
+2. it is plain ASCII with no escape byte and no non-ASCII character, and
+   `presentation.sanitize` turns any offender into `?` (section 5.2 item 5);
+3. it is at most 80 display columns, clipped to 74 for the message part
+   (section 5.2 item 8);
+4. stdout stays empty, so a caller can pipe stdout without filtering prose
+   (section 5.2 item 1);
+5. it exits 1 for a reported failure and 2 for command-line misuse, whose
+   `usage:` pair is the one declared exception (section 5.2 item 3).
+
+### 3.2 The tone
+
+| # | Rule | Why |
+| --- | --- | --- |
+| T1 | name the missing thing, then the command that supplies it | the operator's next action is in the line, not in a document |
+| T2 | write the actor as the file or the value, never as the person | "acp_model.yaml is missing." names the fact, not a fault |
+| T3 | no blame, no surprise, no exclamation | a refusal is a normal outcome, not an incident |
+| T4 | never print a local path, a credential, a token or a driver message | section 14 bounds the one exception, `VERBOSE-DIAG`, to the verbose console stream |
+| T5 | keep the sentence in the present tense and the indicative mood | "is missing", not "could not be found" |
+| T6 | one sentence, one full stop, no trailing ellipsis | the line is clipped mechanically, never rhetorically |
+| T7 | a value in the message is quoted exactly as the code holds it, with no reformatting | the operator can search the tree for it |
+| T8 | a refusal that names a count names it as a numeral, never as a word | the count is data, and data is compared, not read aloud |
+
+### 3.3 Every template these surfaces emit, verbatim
+
+Sixteen message templates are emitted by the two console surfaces at `fed055d`:
+ten by `select` (nine in `acpgen/selection.py`, one in
+`acpgen/presentation.py`) and six by `generate` (`acpgen/generate.py`). Each is
+quoted below with the `Error: ` prefix the operator sees. A template in braces
+is a placeholder the code fills at run time; the "reachable" column says whether
+a CLI invocation can produce it today.
+
+| Code | Template as emitted on stderr | Reachable from the CLI today | Tone note |
+| --- | --- | --- | --- |
+| `GENERATE_MODEL_MISSING` | `Error: {MODEL_FILE} is missing.` | yes - measured M4 prints `Error: acp_model.yaml is missing.` | T2, T5: the file, then nothing else; the next step is obvious from the command the operator just ran |
+| `GENERATE_SNAPSHOT_MISSING` | `Error: {relative} is missing; run acpgen discover first` | yes, once a model exists | T1: names the file and the command in one line |
+| `GENERATE_SNAPSHOT_SCHEMA` | `Error: {relative} holds schema {found.schema}, not {schema}` | yes, once a model exists | T7: both values quoted as held, so the operator can compare them |
+| `GENERATE_TARGET` | `Error: unknown --target value: {name}` | no - the parser restricts `--target` to four values first and exits 2 with the `usage:` pair | T7: the offending value is quoted verbatim |
+| `GENERATE_TARGET` | `Error: no generation phase was requested` | no - no CLI path reaches it | T6: one sentence, no ellipsis |
+| `GENERATE_TARGET_UNBUILT` | `Error: --target {name} is not implemented in this build` | no - the unbuilt set is empty today | T5, T6: states the limit of the build, nothing more |
+| `SELECTION_FILE_MISSING` | `Error: {Path(str(selection_name)).name} is missing.` | yes | T2, T7: the base name only, never the resolved path |
+| `SELECTION_UNKNOWN_KEY` | `Error: selection file has an unknown key: {sorted(unknown)[0]}` | yes | T7: one key named, so the operator can fix one thing at a time |
+| `SELECTION_PATTERN_INVALID` | `Error: selection key {key} must be a list of patterns` | yes | T1: says which key and what shape it takes |
+| `SELECTION_PATTERN_INVALID` | `Error: selection key {key} holds an empty pattern` | yes | T1: the same shape, one level deeper |
+| `SELECTION_SNAPSHOT_MISSING` | `Error: {relative} is missing; run acpgen discover first` | yes | T1: identical wording to the generation surface, on purpose |
+| `SELECTION_SNAPSHOT_MISSING` | `Error: no metadata snapshot; run acpgen discover first` | yes | T1: the case where there is no name to give |
+| `SELECTION_SNAPSHOT_AMBIGUOUS` | `Error: {len(candidates)} snapshots in {METADATA_DIR}/; name one in {MODEL_FILE}` | yes | T8: the count is a numeral; the file to edit is named |
+| `SELECTION_KIND_INVALID` | `Error: unknown kind {kind}; use view, table or all` | no - the parser restricts `--kind` to three values first | T7: the accepted values are named in the line |
+| `SELECTION_INTERACTIVE_UNAVAILABLE` | `Error: the interactive selector is not implemented in this build` | no - `require_tty` refuses first when there is no terminal, so the line is reachable only from a terminal, and reachable in-process without one | T5: the limit of the build, stated without apology |
+| `INTERACTIVE_TTY_REQUIRED` | `Error: this command needs a terminal; run it without --interactive` | yes - measured M3 | T1: names the terminal and the alternative invocation |
+
+Two consequences the Lead should know, both measured:
+
+- two of the sixteen are unreachable from a CLI invocation because the parser
+  refuses the value first (`--kind`, `--target`); they are still quoted here
+  because an in-process caller can raise them, and because the guide's rule is
+  that no emitted template is left undocumented;
+- the loopback pages emit **no** `Error: ` string at all: section 20.2 V13
+  returns a short generic body naming the status code. The console line that
+  `acpgen gui` prints today, `Error: gui is not implemented in this build`, comes
+  from the CLI dispatch (`acpgen/cli.py`, the unimplemented default), not from a
+  page; it is quoted and measured as M9 and it disappears when `T5` lands.
+
+## 4. Animation timings
+
+**Not applicable.** There is no animation, no transition, no spinner and no
+progress indicator on any of the five surfaces, so no timing exists to specify.
+
+The evidence is a grep for the escape byte, which is what a terminal animation,
+a colour change or a spinner would need:
+
+```text
+$ grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py \
+      acpgen/generate.py docs/monitoring.md
+$ echo $?
+1
+```
+
+No file matched (M1), and the only mention of the byte under `acpgen/` is the
+guard that rejects it (`acpgen/presentation.py:49`, `if code == 0x1B or code >
+0x7E:`, the second command of M1). On the pages, section 20.2 V12 forbids a
+script and an image and V11 sends
+`Content-Security-Policy: default-src 'none'`, so the document cannot animate;
+whatever motion a browser adds is browser-side and recorded as
+`blocked (BLK-WEB-RENDER)`.
+
+If a later surface needs motion, this section gains a table of durations and an
+easing curve, and the ESC grep stops being the evidence.
+
+## 5. Fail-able check and honest limits
+
+- Checked by machine: every template of section 3.3 is present verbatim, so an
+  emitted refusal that the guide does not quote reddens
+  `tests/test_design_checklist.py`; and the `surface:` and `Derived from:`
+  checks of this page.
+- Skipped, deliberately: the equality between section 1's key set and the key
+  set of Part B section 7, with a skip reason naming `T1b-1a`.
+- Not checked by machine: whether the tone is good. T1 to T8 are review
+  criteria, bounded by the verbatim-template check above.
+- Not claimed: that the prompt's keys, labels and empty sentences are decided.
+  They are not; `T1b-1a` writes them.
