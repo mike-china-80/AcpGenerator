@@ -144,7 +144,6 @@ class AuthorityResolutionTests(unittest.TestCase):
 
 
 class AuthorityUniquenessTests(unittest.TestCase):
-    @unittest.skip("enabled by the retirement commit: spec/acpgen.spec still carries a Version row")
     def test_exactly_one_file_under_spec_carries_a_version_row(self):
         carrying = _carrying_files(SPEC_DIR)
         self.assertEqual(
