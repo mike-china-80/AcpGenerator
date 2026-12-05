@@ -6,8 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Human-readable transcript rendering (source: `spec/acpgen_and_monitor.spec`,
+  Part A v1.12 amendment, next version): `session/update` payloads (tool calls,
+  tool-call updates, agent thoughts and messages, usage), `session/request_permission`
+  and permission `outcome.optionId` results, and §16.10 backend stderr records
+  now render as labeled one-liners in the shared pretty renderer
+  (`orchestration/transcripts.py::render` plus `render_text_line` /
+  `render_text_lines` and `external.render_external_text` for raw tail deltas).
+  `orchestration transcript` (pretty and `--follow`), the MCP
+  `orchestration_transcript` tool and the monitoring GUI live tail (panel now
+  titled "Live tail") all show the same readable, redacted lines instead of raw
+  JSONL. Field fallbacks make real vibe-acp shapes render fully: chunk text from
+  `text` or `content.text`, permission title from `toolCall.title` →
+  `params.title`/`label` → first location path → `kind` → `id=<toolCallId>`,
+  bare tool-call updates show `id=<toolCallId>`. Covered by
+  `tests/test_orchestration_transcripts.py`.
+- Selecting a `console-run` agent in the monitoring GUI now also selects its
+  linked run in the Runs tab and drives the Transcript tab selectors
+  (mode/run/step/attempt), so the transcript pane and the live tail follow the
+  selected process automatically (source: `spec/acpgen_and_monitor.spec`, Part A
+  v1.13 amendment, next version). The follow re-applies when the linked attempt
+  advances; a manual transcript choice within the same attempt is kept. Covered
+  by `tests/test_orchestration_monitor_follow.py`.
+
 ### Changed
 
+- Operator decisions (OD) are pre-checked by the Project Lead before being posed to the operator (source: `agents/team_lead.md`, Strict Decision Rules, new rule 6): an OD fully determined by an active rule (the precedence list, `agents/` role profiles, `AGENTS.md`, the governing spec) is auto-resolved and recorded in the run state and the spec's OD annotation as `auto` with the determining rule cited, without prompting; only ODs no rule resolves are asked. An OD is never posed with a "recommended" option that violates an active rule (an ITSO zero-tolerance finding is accepted as-is, never informally excepted).
 - Integration policy is default-branch aware. `AGENTS.md` (task branches and
   releases, git hygiene, commit and push) no longer mandates `master`: the
   integration target is the repository's default branch (`main` here), resolved
