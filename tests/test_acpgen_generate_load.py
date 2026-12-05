@@ -520,16 +520,45 @@ class LoadScopeTests(LoadTestCase):
         self.assertIn("ddl/00_control.sql", names)
         self.assertIn(BATCH, names)
 
-    def test_a_satellite_kind_of_l4_refuses_and_writes_nothing(self):
+    def test_an_effectivity_satellite_of_l4_generates_its_load_file(self):
+        """L4 supersedes the pre-L4 refusal: the pattern generates its load file.
+
+        The slice's satellite becomes an effectivity satellite that declares no
+        attribute, so its file carries the open branch and the close branch of
+        section 10.3 and no data-modifying statement of its own. The "nothing is
+        published on a refusal" half of the old assertion stays covered by
+        ``test_a_column_the_snapshot_does_not_hold_refuses``.
+        """
+
         text = SLICE_MODEL.read_text(encoding="utf-8")
         (self.root / "acp_model.yaml").write_text(
-            text.replace("type: standard", "type: effectivity"), encoding="utf-8"
+            text.replace("type: standard", "type: effectivity").replace(
+                "columns: [FIRST_NAME, LAST_NAME, BIRTH_DATE, EMAIL]",
+                "columns: []",
+            ),
+            encoding="utf-8",
         )
         code, out, err = self.run_cli(["generate", "--target", "load"])
-        self.assertEqual(code, 1)
-        self.assertEqual(out, "")
-        self.assertIn("no load rule for satellite type effectivity", err)
-        self.assertEqual(self.tree(), {})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(err, "")
+        self.assertNotIn("GENERATE_RULE_MISSING", err)
+        self.assertEqual(sorted(self.tree()), sorted(SLICE_LOAD + ("manifest.json",)))
+        self.assertIn("load/SAT_CUSTOMER_CDC.sql", self.tree())
+        self.assertIn("load/SAT_CUSTOMER_CDC.sql", out)
+        sql = self.text("load/SAT_CUSTOMER_CDC.sql")
+        self.assertIn("    e.CDC_TS AS START_DTS,", sql)
+        self.assertIn("    CAST(NULL AS TIMESTAMP(6)) AS END_DTS,", sql)
+        self.assertIn("  WHERE e.IS_ACTIVE = 'Y'", sql)
+        self.assertIn("  WHERE e.IS_ACTIVE = 'N'", sql)
+        self.assertIn(
+            "    k.START_DTS, e.CDC_TS AS END_DTS, 'N' AS IS_ACTIVE", sql
+        )
+        for line in self.statements("load/SAT_CUSTOMER_CDC.sql"):
+            with self.subTest(line=line):
+                upper = line.upper()
+                self.assertNotIn("UPDATE ", upper)
+                self.assertNotIn("DELETE ", upper)
+                self.assertNotIn("MERGE", upper)
 
     def test_a_column_the_snapshot_does_not_hold_refuses(self):
         text = SLICE_MODEL.read_text(encoding="utf-8")
@@ -630,6 +659,23 @@ class RuleUseTests(LoadTestCase):
                 self.assertTrue(rule.odt_template.startswith("odt/dataflows/"))
 
     def test_a_kind_without_a_rule_is_refused_by_sqlgen(self):
+        """The intent survives L4: a type with no rule is refused, and a declared
+        one is classified instead of borrowing another pattern's rules.
+
+        ``record_tracking`` is a declared type of section 10.2 since task L4, so
+        the satellite this method seeds reaches ``sqlgen`` through the same
+        iteration as a standard one; the refusal half moves to a type that has no
+        rule at all.
+        """
+
+        for unknown in ("bitemporal", ""):
+            with self.subTest(unknown=unknown):
+                with self.assertRaises(errors.GenerationError) as raised:
+                    rules.rule_for(unknown)
+                self.assertEqual(raised.exception.code, "GENERATE_RULE_MISSING")
+                with self.assertRaises(errors.GenerationError) as raised:
+                    rules.rule_for_satellite(unknown)
+                self.assertEqual(raised.exception.code, "GENERATE_RULE_MISSING")
         current = model.Model.from_mapping(
             {
                 "version": 1,
@@ -651,9 +697,14 @@ class RuleUseTests(LoadTestCase):
                 ],
             }
         )
-        with self.assertRaises(errors.GenerationError) as raised:
-            sqlgen.objects(current)
-        self.assertEqual(raised.exception.code, "GENERATE_RULE_MISSING")
+        found = sqlgen.objects(current)
+        self.assertEqual(
+            [item.name for item in found], ["HUB_CUSTOMER", "RTS_CUSTOMER"]
+        )
+        self.assertEqual(
+            [item.kind for item in found],
+            [rules.KIND_HUB, rules.KIND_SATELLITE],
+        )
 
     def test_an_unselected_table_is_not_generated(self):
         text = SLICE_MODEL.read_text(encoding="utf-8")

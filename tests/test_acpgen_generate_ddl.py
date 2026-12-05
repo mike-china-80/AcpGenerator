@@ -193,15 +193,40 @@ class LoadRulesTests(unittest.TestCase):
         rule = rules.rule_for_satellite(model.SATELLITE_STANDARD)
         self.assertEqual(rule.compare, rules.COMPARE_HASHDIFF)
 
-    def test_a_satellite_kind_of_l4_refuses_instead_of_borrowing_a_rule(self):
-        for kind in (
-            model.SATELLITE_MULTI_ACTIVE,
-            model.SATELLITE_EFFECTIVITY,
-            model.SATELLITE_RECORD_TRACKING,
+    def test_every_declared_satellite_type_has_a_rule_of_its_own(self):
+        """L4 supersedes the pre-L4 refusal: each type resolves to its own rule.
+
+        A declared type of section 10.2 reaches one object kind and one SQL
+        template of the shared rule table, so none of them can borrow another
+        pattern's rules.
+        """
+
+        for satellite_type, template in (
+            (model.SATELLITE_STANDARD, rules.SQL_TEMPLATE_SATELLITE),
+            (model.SATELLITE_MULTI_ACTIVE, rules.SQL_TEMPLATE_MULTI_ACTIVE),
+            (model.SATELLITE_EFFECTIVITY, rules.SQL_TEMPLATE_EFFECTIVITY),
+            (model.SATELLITE_RECORD_TRACKING, rules.SQL_TEMPLATE_RECORD_TRACKING),
         ):
-            with self.subTest(kind=kind):
+            with self.subTest(satellite_type=satellite_type):
+                self.assertEqual(
+                    rules.kind_of_satellite(satellite_type), rules.KIND_SATELLITE
+                )
+                self.assertIs(
+                    rules.rule_for_satellite(satellite_type),
+                    rules.SATELLITE_LOAD_RULES[satellite_type],
+                )
+                self.assertEqual(
+                    rules.rule_for_satellite(satellite_type).sql_template, template
+                )
+
+    def test_a_satellite_type_without_a_rule_still_refuses(self):
+        for satellite_type in ("bitemporal", ""):
+            with self.subTest(satellite_type=satellite_type):
                 with self.assertRaises(errors.GenerationError) as raised:
-                    rules.kind_of_satellite(kind)
+                    rules.kind_of_satellite(satellite_type)
+                self.assertEqual(raised.exception.code, "GENERATE_RULE_MISSING")
+                with self.assertRaises(errors.GenerationError) as raised:
+                    rules.rule_for_satellite(satellite_type)
                 self.assertEqual(raised.exception.code, "GENERATE_RULE_MISSING")
 
     def test_the_subsequence_hook_is_pinned_for_l4(self):
@@ -765,19 +790,40 @@ class RefusalTests(GenerateTestCase):
         self.assertEqual(code, 1)
         self.assertIn("CUSTOMER_V.CUSTOMER_ID is not a column", err)
 
-    def test_a_satellite_kind_of_l4_refuses_at_this_increment(self):
+    def test_a_multi_active_satellite_of_l4_generates_its_table(self):
+        """L4 supersedes the pre-L4 refusal: the pattern generates its table.
+
+        ``EMAIL`` is the sub-sequence of the slice's satellite and
+        ``FIRST_NAME`` its attribute, so the key and the columns are the
+        multi-active ones of section 10.2. The "nothing is published on a
+        refusal" half of the old assertion stays covered by
+        ``test_a_column_the_snapshot_does_not_hold_refuses`` and
+        ``test_the_out_argument_is_contained_in_the_workspace``.
+        """
+
         text = SLICE_MODEL.read_text(encoding="utf-8")
         self.write(
             "acp_model.yaml",
             text.replace("type: standard", "type: multi_active").replace(
                 "columns: [FIRST_NAME, LAST_NAME, BIRTH_DATE, EMAIL]",
-                "subsequence: [LINE_NO]\n        columns: [FIRST_NAME]",
+                "subsequence: [EMAIL]\n        columns: [FIRST_NAME]",
             ),
         )
         code, _, err = self.run_cli(["generate", "--target", "ddl"])
-        self.assertEqual(code, 1)
-        self.assertIn("no load rule for satellite type multi_active", err)
-        self.assertEqual(self.tree(), {})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(err, "")
+        self.assertNotIn("GENERATE_RULE_MISSING", err)
+        self.assertEqual(sorted(self.tree()), sorted(SLICE_DDL + ("manifest.json",)))
+        ddl = self.text(SATELLITES)
+        self.assertIn(
+            "  CONSTRAINT PK_SAT_CUSTOMER_CDC PRIMARY KEY "
+            "(HK_CUSTOMER, LOAD_DTS, EMAIL)",
+            ddl,
+        )
+        self.assertIn("  EMAIL VARCHAR2(120),", ddl)
+        self.assertIn("  HASHDIFF RAW(32) NOT NULL,", ddl)
+        self.assertIn("  FIRST_NAME VARCHAR2(60),", ddl)
+        self.assertIn("'0' AS EMAIL,", ddl)
 
     def test_the_out_argument_is_contained_in_the_workspace(self):
         for value in ("../escape", "/absolute", "C:relative", "\\\\server\\share"):

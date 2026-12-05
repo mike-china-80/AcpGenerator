@@ -66,12 +66,58 @@ the constant ``GHOST`` of the ghost row.
 
 No line of a generated artifact exceeds 80 columns: a line that would is a
 coded ``GENERATE_LINE_WIDTH`` refusal rather than a silently wrapped one.
+
+**Task L4 - the three further satellite patterns (section 10.2, 10.3).** A
+satellite is one object kind with four load patterns, and the pattern is read
+from :data:`acpgen.rules.SATELLITE_LOAD_RULES` through its `sql_template`, so a
+multi-active, effectivity or record-tracking satellite enters exactly the same
+iteration, group file and manifest entry as a standard one:
+
+- **multi-active.** Columns ``HK, LOAD_DTS, <sub-sequence>..., HASHDIFF,
+  attributes..., RECORD_SOURCE``, primary key ``(HK, LOAD_DTS,
+  <sub-sequence>...)``. The load materialises the **whole set** of a hash key at
+  one batch timestamp (``LOAD_DTS`` is the maximum ``CDC_TS`` of that key in the
+  batch) and inserts it only when the set of ``(sub-sequence, HASHDIFF)`` pairs
+  differs from the set already stored at the key's latest ``LOAD_DTS`` - a
+  symmetric difference, so an added, a changed **and** a removed line all count
+  as a change. A re-run of an unchanged batch inserts nothing: the set matches
+  and every ``(HK, LOAD_DTS, sub-sequence)`` row already exists.
+- **effectivity.** Columns ``HK, LOAD_DTS, START_DTS, END_DTS, IS_ACTIVE,
+  RECORD_SOURCE``, primary key ``(HK, LOAD_DTS)``. **Pinned semantics
+  (plan section 5.4):** insert-only history rows carry ``IS_ACTIVE`` and the
+  closed interval - there is no ``UPDATE``, no physical delete and no physical
+  ``END_DTS`` on the open row. An appearance inserts ``(START_DTS = CDC_TS,
+  END_DTS = NULL, IS_ACTIVE = 'Y')``; a disappearance inserts
+  ``(START_DTS = <START_DTS of the open interval>, END_DTS = CDC_TS,
+  IS_ACTIVE = 'N')``. The interval is tracked per link hash key, whose first
+  declared hub is the driving key; the driving lane is therefore the hash key
+  and no driving-key column is stored, because section 10.2 fixes the column
+  set.
+- **record-tracking.** Columns ``HK, LOAD_DTS, IS_DELETED, RECORD_SOURCE``,
+  primary key ``(HK, LOAD_DTS)``. ``IS_DELETED`` is ``'Y'`` when
+  ``cdc.operation_column`` holds one of ``cdc.delete_values`` and ``'N'``
+  otherwise, so the reappearance of a key after a delete becomes a second row
+  with ``'N'``. Both the column name and the values come from the model, read
+  through the rule record's ``compare`` - the generator holds no operation column
+  name of its own.
+- **deletes in the multi-active state.** A row whose operation is a delete value
+  is not part of the current set, so it never enters the state read while it
+  still marks its hash key as touched: a removed line therefore changes the set.
+- **idempotency is physical as well as logical.** Every one of the three
+  statements ends with a ``NOT EXISTS`` on the object's full primary key, so a
+  re-run of the same batch cannot create a duplicate even if a state comparison
+  were to disagree.
+- **ghost rows.** A multi-active ghost row carries one zero of the sub-sequence
+  column's own family (:func:`acpgen.rules.ghost_value`), an effectivity ghost
+  row carries ``START_DTS`` 1900-01-01, ``END_DTS`` NULL and ``IS_ACTIVE``
+  ``'N'``, and a record-tracking ghost row carries ``IS_DELETED`` ``'N'`` - all
+  pinned constants of the template, never model values.
 """
 
 import re
 from dataclasses import dataclass
 
-from . import errors, presentation, rules
+from . import errors, model, presentation, rules
 
 MAX_LINE = presentation.MAX_LINE
 
@@ -132,6 +178,52 @@ ZERO_FILL = "00"
 COMMENT_PREFIX = "-- "
 COLUMN_TYPE_RE = re.compile(r"^[A-Z][A-Z0-9_]*(\([0-9]+(,[0-9]+)?\))?$")
 RECORD_SOURCE_PLACEHOLDER = "{table}"
+
+#: The satellite word of one load pattern, in the artifact prologue.
+SATELLITE_WORDS = {
+    model.SATELLITE_STANDARD: "satellite",
+    model.SATELLITE_MULTI_ACTIVE: "multi-active satellite",
+    model.SATELLITE_EFFECTIVITY: "effectivity satellite",
+    model.SATELLITE_RECORD_TRACKING: "record-tracking satellite",
+}
+
+#: The state note of one load pattern, above the binds of its load file.
+SATELLITE_STATE_NOTES = {
+    model.SATELLITE_STANDARD: (
+        "The batch keeps the latest state per hash key, deduped on the",
+        "hash key, the timestamp and the SCN.",
+    ),
+    model.SATELLITE_MULTI_ACTIVE: (
+        "The whole set of a hash key at this batch timestamp is inserted, and",
+        "only when that set differs from the set already stored for the key.",
+        "LOAD_DTS is the maximum CDC_TS of the key in the batch.",
+    ),
+    model.SATELLITE_EFFECTIVITY: (
+        "Insert-only intervals: an appearance opens a row and a disappearance",
+        "closes a copy of the open interval; nothing is updated or deleted.",
+        "IS_ACTIVE and the closed interval carry the state, not a physical",
+        "END_DTS on the open row.",
+    ),
+    model.SATELLITE_RECORD_TRACKING: (
+        "One row per hash key and change: IS_DELETED is Y on a CDC delete and",
+        "N on the reappearance, compared with the latest stored value.",
+    ),
+}
+
+CASE_INDENT = SELECT_INDENT + "  "
+INNER_INDENT = SELECT_INDENT + "  "
+
+#: Task L4: the extra group-file note of a satellite group that holds a
+#: multi-active, effectivity or record-tracking satellite. It is appended only
+#: when such an object is present, so a standard-only group stays byte-identical
+#: to the L3 golden.
+SATELLITE_GROUP_NOTES = (
+    "Multi-active: (hash key, LOAD_DTS, sub-sequence) is the key, and the",
+    "whole set of a key is inserted when that set changed.",
+    "Effectivity: insert-only intervals with IS_ACTIVE, START_DTS and",
+    "END_DTS; no update and no physical END_DTS on an open row.",
+    "Record-tracking: IS_DELETED is Y on a CDC delete, N on reappearance.",
+)
 
 
 def _fail(code, message):
@@ -196,6 +288,35 @@ def scn_column(current):
     return rules.SCN_COLUMN
 
 
+def operation_column(current):
+    """Return the allowlisted CDC operation column of the model (task L4)."""
+
+    name = str(current.cdc.operation_column or "").strip()
+    if not name:
+        raise _fail("GENERATE_CDC_MISSING", "cdc.operation_column is missing")
+    return rules.reject(name, "cdc.operation_column")
+
+
+def delete_values(current):
+    """Return the ``IN (...)`` list of the CDC delete values (task L4)."""
+
+    return rules.delete_literals(current.cdc.delete_values)
+
+
+def satellite_type(item):
+    """Return the satellite type of one object, refusing a non-satellite."""
+
+    if item.kind != rules.KIND_SATELLITE:
+        raise _fail("GENERATE_RULE_MISSING", f"{item.name} is not a satellite")
+    return str(item.body.type)
+
+
+def satellite_rule(item):
+    """Return the load rule of one satellite, through the shared rule table."""
+
+    return rules.rule_for_satellite(satellite_type(item))
+
+
 def hk_column(name, conventions):
     """Return the hash-key column of one object: ``HUB_CUSTOMER`` -> ``HK_CUSTOMER``."""
 
@@ -242,7 +363,23 @@ def objects(current):
             )
         seen.add(item.name)
     order = {kind: index for index, kind in enumerate(rules.KIND_ORDER)}
-    return sorted(found, key=lambda item: (order[item.kind], item.name))
+    satellite_rank = {
+        name: index for index, name in enumerate(rules.SATELLITE_LOAD_RULES)
+    }
+
+    def _rank(item):
+        """Sort key: object kind, then the load pattern, then the name.
+
+        Section 10.4 orders a batch hubs -> links -> satellites ->
+        effectivity/record-tracking, and every satellite is one object kind, so
+        the *pattern* order of the rule table carries that last step.
+        """
+
+        if item.kind == rules.KIND_SATELLITE:
+            return (order[item.kind], satellite_rank[satellite_type(item)], item.name)
+        return (order[item.kind], 0, item.name)
+
+    return sorted(found, key=_rank)
 
 
 def _snapshot_object(found, table_name):
@@ -496,20 +633,7 @@ def _table_columns(kind, item, current, found, conventions):
         columns.append(rules.LOAD_DTS_COLUMN)
         types.append(rules.LOAD_DTS_TYPE)
     else:
-        parent = str(item.body.parent or "")
-        if not parent:
-            raise _fail(
-                "GENERATE_PARENT_UNKNOWN", f"satellite {item.name} names no parent"
-            )
-        columns.append(hk_column(parent, conventions))
-        types.append(key_type)
-        columns.append(rules.LOAD_DTS_COLUMN)
-        types.append(rules.LOAD_DTS_TYPE)
-        columns.append(rules.HASHDIFF_COLUMN)
-        types.append(key_type)
-        attributes = _column_names(found, item.table.name, item.body.columns)
-        columns.extend(attributes)
-        types.extend(_types(found, item.table.name, attributes))
+        columns, types = _satellite_columns(item, current, found, conventions)
     columns.append(rules.RECORD_SOURCE_COLUMN)
     types.append(rules.RECORD_SOURCE_TYPE)
     seen = set()
@@ -524,15 +648,126 @@ def _table_columns(kind, item, current, found, conventions):
     return columns, types
 
 
+def _subsequence_columns(item, found):
+    """Return the allowlisted sub-sequence columns of one multi-active satellite."""
+
+    names = _column_names(found, item.table.name, item.body.subsequence)
+    if not names:
+        raise _fail(
+            "GENERATE_SUBSEQUENCE_MISSING",
+            f"multi-active satellite {item.name} declares no sub-sequence",
+        )
+    return names
+
+
+def _satellite_parent(item, conventions):
+    """Return the hash-key column of one satellite's parent, or raise."""
+
+    parent = str(item.body.parent or "")
+    if not parent:
+        raise _fail("GENERATE_PARENT_UNKNOWN", f"satellite {item.name} names no parent")
+    return hk_column(parent, conventions)
+
+
+def _satellite_columns(item, current, found, conventions):
+    """Return ``(columns, types)`` of one satellite table, before RECORD_SOURCE.
+
+    The pattern is read from the load rule of the satellite type, so a new shape
+    is added by appending a rule and a builder - never by letting one satellite
+    type borrow another's columns.
+    """
+
+    template = satellite_rule(item).sql_template
+    key_type = hash_type(conventions)
+    hk = _satellite_parent(item, conventions)
+    columns = [hk]
+    types = [key_type]
+    columns.append(rules.LOAD_DTS_COLUMN)
+    types.append(rules.LOAD_DTS_TYPE)
+    attributes = _column_names(found, item.table.name, item.body.columns)
+    if template == rules.SQL_TEMPLATE_MULTI_ACTIVE:
+        subsequence = _subsequence_columns(item, found)
+        columns.extend(subsequence)
+        types.extend(_types(found, item.table.name, subsequence))
+        columns.append(rules.HASHDIFF_COLUMN)
+        types.append(key_type)
+        columns.extend(attributes)
+        types.extend(_types(found, item.table.name, attributes))
+    elif template == rules.SQL_TEMPLATE_EFFECTIVITY:
+        columns.extend(
+            [
+                rules.START_DTS_COLUMN,
+                rules.END_DTS_COLUMN,
+                rules.IS_ACTIVE_COLUMN,
+            ]
+        )
+        types.extend([rules.LOAD_DTS_TYPE, rules.LOAD_DTS_TYPE, rules.FLAG_TYPE])
+    elif template == rules.SQL_TEMPLATE_RECORD_TRACKING:
+        columns.append(rules.IS_DELETED_COLUMN)
+        types.append(rules.FLAG_TYPE)
+    elif template == rules.SQL_TEMPLATE_SATELLITE:
+        columns.append(rules.HASHDIFF_COLUMN)
+        types.append(key_type)
+        columns.extend(attributes)
+        types.extend(_types(found, item.table.name, attributes))
+    else:
+        raise _fail(
+            "GENERATE_RULE_MISSING",
+            f"no satellite template for {item.name}: {template}",
+        )
+    return columns, types
+
+
+def _satellite_key(item, found):
+    """Return the sub-sequence part of one satellite's primary key, if any."""
+
+    if satellite_rule(item).sql_template == rules.SQL_TEMPLATE_MULTI_ACTIVE:
+        return _subsequence_columns(item, found)
+    return []
+
+
+def _ghost_values(item, found):
+    """Return the pinned ghost-row value of every column task L4 adds."""
+
+    template = satellite_rule(item).sql_template
+    if template == rules.SQL_TEMPLATE_MULTI_ACTIVE:
+        values = {}
+        for name in _subsequence_columns(item, found):
+            values[name] = rules.ghost_value(
+                column_type(found, item.table.name, name)
+            )
+        return values
+    if template == rules.SQL_TEMPLATE_EFFECTIVITY:
+        return {
+            rules.START_DTS_COLUMN: rules.GHOST_LOAD_DTS,
+            rules.IS_ACTIVE_COLUMN: rules.GHOST_FLAG,
+        }
+    if template == rules.SQL_TEMPLATE_RECORD_TRACKING:
+        return {rules.IS_DELETED_COLUMN: rules.GHOST_FLAG}
+    return {}
+
+
 def _required_columns(columns):
     """Return the technical columns declared NOT NULL."""
 
     required = {rules.HASHDIFF_COLUMN, rules.LOAD_DTS_COLUMN, rules.RECORD_SOURCE_COLUMN}
+    required.update(rules.REQUIRED_FLAG_COLUMNS)
     return {
         name
         for name in columns
         if name in required or name.startswith(rules.HK_PREFIX)
     }
+
+
+def _primary_key_lines(name, key):
+    """Return the PRIMARY KEY clause of one table, wrapped when it is too wide."""
+
+    constraint = rules.CONSTRAINT_PREFIX + name
+    head = f"  CONSTRAINT {constraint} PRIMARY KEY ("
+    line = head + ", ".join(key) + ")"
+    if len(line) <= MAX_LINE:
+        return [line]
+    return [head] + _wrapped(key, SELECT_INDENT, suffix=")")
 
 
 def _create_table(schema, name, columns, types, key):
@@ -543,19 +778,25 @@ def _create_table(schema, name, columns, types, key):
     for index, column in enumerate(columns):
         nullability = " NOT NULL" if column in required else ""
         lines.append(f"  {column} {types[index]}{nullability},")
-    constraint = rules.CONSTRAINT_PREFIX + name
-    primary = ", ".join(key)
-    lines.append(f"  CONSTRAINT {constraint} PRIMARY KEY ({primary})")
+    lines.extend(_primary_key_lines(name, key))
     lines.append(");")
     return lines
 
 
-def _ghost(schema, name, columns, key, zero):
-    """Return the lines of the ghost-row INSERT of one object."""
+def _ghost(schema, name, columns, key, zero, values=None):
+    """Return the lines of the ghost-row INSERT of one object.
 
+    ``values`` overrides the rendered value of a named column: task L4 pins the
+    ghost value of a sub-sequence column, of ``START_DTS``, of ``IS_ACTIVE`` and
+    of ``IS_DELETED``; every other column keeps the L3 convention.
+    """
+
+    overrides = dict(values or {})
     rendered = []
     for column in columns:
-        if column.startswith(rules.HK_PREFIX) or column == rules.HASHDIFF_COLUMN:
+        if column in overrides:
+            rendered.append(overrides[column])
+        elif column.startswith(rules.HK_PREFIX) or column == rules.HASHDIFF_COLUMN:
             rendered.append(zero)
         elif column == rules.LOAD_DTS_COLUMN:
             rendered.append(rules.GHOST_LOAD_DTS)
@@ -589,16 +830,26 @@ def _group_ddl(current, found, kind, members):
     schema = _target(current)
     conventions = current.conventions
     title, notes = GROUP_TITLES[kind]
+    if kind == rules.KIND_SATELLITE and any(
+        satellite_type(item) != model.SATELLITE_STANDARD for item in members
+    ):
+        notes = list(notes) + list(SATELLITE_GROUP_NOTES)
     blocks = [_prologue(f"{GROUP_FILES[kind]}: {title}", notes)]
     if not members:
         raise _fail("GENERATE_GROUP_EMPTY", f"the {kind} group holds no object")
-    rule = rules.rule_for(kind)
     zero = _zero_hash(conventions)
     for item in members:
         columns, types = _table_columns(kind, item, current, found, conventions)
-        key = _key_columns(rule, columns[0])
+        if kind == rules.KIND_SATELLITE:
+            rule = satellite_rule(item)
+            key = _key_columns(rule, columns[0], _satellite_key(item, found))
+            values = _ghost_values(item, found)
+        else:
+            rule = rules.rule_for(kind)
+            key = _key_columns(rule, columns[0])
+            values = {}
         blocks.append(_create_table(schema, item.name, columns, types, key))
-        blocks.append(_ghost(schema, item.name, columns, key, zero))
+        blocks.append(_ghost(schema, item.name, columns, key, zero, values))
     return _document(blocks, GROUP_FILES[kind])
 
 
@@ -902,10 +1153,384 @@ def _satellite_statement(current, item, found, delta):
     return lines
 
 
+def _latest_row(alias, partition, ordering):
+    """Return the ``ROW_NUMBER()`` lines that keep the latest row of one key."""
+
+    keys = ", ".join(f"{alias}.{name} DESC" for name in ordering)
+    groups = ", ".join(f"{alias}.{name}" for name in partition)
+    return [
+        "    ROW_NUMBER() OVER (",
+        f"      PARTITION BY {groups}",
+        f"      ORDER BY {keys}) AS RN",
+    ]
+
+
+def _latest_cte(name, schema, table, hk, carried):
+    """Return the CTE lines that read the latest row of every stored hash key."""
+
+    items = [hk] + [item for item in carried if item != hk]
+    lines = [f"{name} AS (", "  SELECT"]
+    lines.extend(_wrapped([f"{KNOWN_ALIAS}.{item}" for item in items], SELECT_INDENT))
+    lines.append(f"  FROM {schema}.{table} {KNOWN_ALIAS}")
+    lines.append("  JOIN (")
+    lines.append(
+        f"    SELECT u.{hk}, MAX(u.{rules.LOAD_DTS_COLUMN})"
+        f" AS {rules.LOAD_DTS_COLUMN}"
+    )
+    lines.append(f"    FROM {schema}.{table} u")
+    lines.append(f"    GROUP BY u.{hk}")
+    lines.append("  ) m")
+    lines.append(f"    ON m.{hk} = {KNOWN_ALIAS}.{hk}")
+    lines.append(
+        f"    AND m.{rules.LOAD_DTS_COLUMN} = {KNOWN_ALIAS}.{rules.LOAD_DTS_COLUMN}"
+    )
+    lines.append(")")
+    return lines
+
+
+def _multi_active_statement(current, item, found, delta):
+    """Return one multi-active statement: insert the whole changed set.
+
+    The set of one hash key is the set of its ``(sub-sequence, HASHDIFF)`` pairs
+    as of ``:batch_scn``; it is materialised at the key's maximum ``CDC_TS`` of
+    the batch and inserted only when it differs - in either direction - from the
+    set already stored at the key's latest ``LOAD_DTS``.
+    """
+
+    schema = _target(current)
+    conventions = current.conventions
+    hk = hk_column(item.body.parent, conventions)
+    columns, _ = _table_columns(
+        rules.KIND_SATELLITE, item, current, found, conventions
+    )
+    subsequence = _subsequence_columns(item, found)
+    attributes = _column_names(found, item.table.name, item.body.columns)
+    parent_columns = _parent_columns(current, item)
+    change_ts = change_ts_column(current)
+    scn = scn_column(current)
+    operation = operation_column(current)
+    deletes = delete_values(current)
+    keyed = [hk] + subsequence
+    carried = [hk] + subsequence + [rules.HASHDIFF_COLUMN] + attributes
+    member = subsequence + [rules.HASHDIFF_COLUMN]
+    ordering = (change_ts, scn)
+    lines = _insert_head(schema, item.name, columns)
+    lines.append("WITH batch AS (")
+    lines.append("  SELECT")
+    select = [
+        _hash_item(
+            SOURCE_ALIAS,
+            parent_columns,
+            _types(found, item.table.name, parent_columns),
+            conventions,
+            hk,
+            SELECT_INDENT,
+        ),
+        _hash_item(
+            SOURCE_ALIAS,
+            attributes,
+            _types(found, item.table.name, attributes),
+            conventions,
+            rules.HASHDIFF_COLUMN,
+            SELECT_INDENT,
+        ),
+    ]
+    for name in subsequence + [change_ts, scn]:
+        select.append([f"{SELECT_INDENT}{SOURCE_ALIAS}.{name} AS {name}"])
+    lines.extend(_select_list(select))
+    lines.append(_source_from(current, item.table.name))
+    lines.extend(_window(current, delta))
+    lines.append("),")
+    lines.append("touched AS (")
+    lines.append("  SELECT")
+    lines.append(f"    b.{hk},")
+    lines.append(f"    MAX(b.{change_ts}) AS {rules.LOAD_DTS_COLUMN}")
+    lines.append("  FROM batch b")
+    lines.append(f"  GROUP BY b.{hk}")
+    lines.append("),")
+    lines.append("state AS (")
+    lines.append("  SELECT")
+    lines.extend(_wrapped([f"v.{name}" for name in carried], SELECT_INDENT))
+    lines[-1] = lines[-1] + ","
+    lines.extend(_latest_row("v", keyed, ordering))
+    lines.append("  FROM (")
+    lines.append("    SELECT")
+    select = [
+        _hash_item(
+            SOURCE_ALIAS,
+            parent_columns,
+            _types(found, item.table.name, parent_columns),
+            conventions,
+            hk,
+            INNER_INDENT,
+        ),
+        _hash_item(
+            SOURCE_ALIAS,
+            attributes,
+            _types(found, item.table.name, attributes),
+            conventions,
+            rules.HASHDIFF_COLUMN,
+            INNER_INDENT,
+        ),
+    ]
+    for name in subsequence + [change_ts, scn]:
+        select.append([f"{INNER_INDENT}{SOURCE_ALIAS}.{name} AS {name}"])
+    lines.extend(_select_list(select))
+    lines.append(SELECT_INDENT + _source_from(current, item.table.name).strip())
+    lines.append(f"{SELECT_INDENT}WHERE {SOURCE_ALIAS}.{scn} <= :batch_scn")
+    lines.append(
+        f"{SELECT_INDENT}  AND {SOURCE_ALIAS}.{operation}"
+        f" NOT IN {deletes}"
+    )
+    lines.append("  ) v")
+    lines.append("  WHERE EXISTS (")
+    lines.append("    SELECT 1 FROM touched t")
+    lines.append(f"    WHERE t.{hk} = v.{hk})")
+    lines.append("),")
+    lines.append("latest_state AS (")
+    lines.append("  SELECT")
+    lines.extend(_wrapped([f"v.{name}" for name in carried], SELECT_INDENT))
+    lines.append("  FROM state v")
+    lines.append("  WHERE v.RN = 1")
+    lines.append("),")
+    lines.extend(_latest_cte("current_state", schema, item.name, hk, member))
+    lines[-1] = lines[-1] + ","
+    lines.append("set_changed AS (")
+    lines.append("  SELECT")
+    lines.append(f"    v.{hk}")
+    lines.append("  FROM latest_state v")
+    lines.append(f"  LEFT JOIN current_state {KNOWN_ALIAS}")
+    lines.append(f"    ON {KNOWN_ALIAS}.{hk} = v.{hk}")
+    for name in member:
+        lines.append(f"    AND {KNOWN_ALIAS}.{name} = v.{name}")
+    lines.append(f"  WHERE {KNOWN_ALIAS}.{hk} IS NULL")
+    lines.append("  UNION")
+    lines.append("  SELECT")
+    lines.append(f"    {KNOWN_ALIAS}.{hk}")
+    lines.append(f"  FROM current_state {KNOWN_ALIAS}")
+    lines.append("  JOIN touched t")
+    lines.append(f"    ON t.{hk} = {KNOWN_ALIAS}.{hk}")
+    lines.append("  LEFT JOIN latest_state v")
+    lines.append(f"    ON v.{hk} = {KNOWN_ALIAS}.{hk}")
+    for name in member:
+        lines.append(f"    AND v.{name} = {KNOWN_ALIAS}.{name}")
+    lines.append(f"  WHERE v.{hk} IS NULL")
+    lines.append(")")
+    lines.append("SELECT")
+    output = [f"v.{name}" for name in carried]
+    output.insert(1, f"t.{rules.LOAD_DTS_COLUMN}")
+    output.append(":record_source")
+    lines.extend(_wrapped(output, TOP_INDENT))
+    lines.append("FROM latest_state v")
+    lines.append("JOIN touched t")
+    lines.append(f"  ON t.{hk} = v.{hk}")
+    lines.append("JOIN set_changed c")
+    lines.append(f"  ON c.{hk} = v.{hk}")
+    lines.append("WHERE NOT EXISTS (")
+    lines.append(f"  SELECT 1 FROM {schema}.{item.name} d")
+    lines.append(f"  WHERE d.{hk} = v.{hk}")
+    lines.append(f"    AND d.{rules.LOAD_DTS_COLUMN} = t.{rules.LOAD_DTS_COLUMN}")
+    for name in subsequence:
+        lines.append(f"    AND d.{name} = v.{name}")
+    lines.append(");")
+    return lines
+
+
+def _effectivity_statement(current, item, found, delta):
+    """Return one effectivity statement: insert-only interval open and close.
+
+    Pinned semantics of plan section 5.4: a row is never updated and a
+    ``END_DTS`` is never written onto an existing row. ``IS_ACTIVE`` and the
+    interval of the latest row of a hash key carry the state, an appearance
+    inserts an open row and a disappearance inserts a closed copy of it.
+    """
+
+    schema = _target(current)
+    conventions = current.conventions
+    hk = hk_column(item.body.parent, conventions)
+    columns, _ = _table_columns(
+        rules.KIND_SATELLITE, item, current, found, conventions
+    )
+    parent_columns = _parent_columns(current, item)
+    change_ts = change_ts_column(current)
+    scn = scn_column(current)
+    operation = operation_column(current)
+    deletes = delete_values(current)
+    dts = rules.LOAD_DTS_COLUMN
+    active = rules.IS_ACTIVE_COLUMN
+    start = rules.START_DTS_COLUMN
+    end = rules.END_DTS_COLUMN
+    lines = _insert_head(schema, item.name, columns)
+    lines.append("WITH batch AS (")
+    lines.append("  SELECT")
+    select = [
+        _hash_item(
+            SOURCE_ALIAS,
+            parent_columns,
+            _types(found, item.table.name, parent_columns),
+            conventions,
+            hk,
+            SELECT_INDENT,
+        ),
+        [f"{SELECT_INDENT}{SOURCE_ALIAS}.{change_ts} AS {change_ts}"],
+        [f"{SELECT_INDENT}{SOURCE_ALIAS}.{scn} AS {scn}"],
+        [
+            f"{SELECT_INDENT}CASE WHEN {SOURCE_ALIAS}.{operation} IN {deletes}",
+            f"{CASE_INDENT}THEN {rules.FLAG_NO} ELSE {rules.FLAG_YES} END",
+            f"{CASE_INDENT}AS {active}",
+        ],
+    ]
+    lines.extend(_select_list(select))
+    lines.append(_source_from(current, item.table.name))
+    lines.extend(_window(current, delta))
+    lines.append("),")
+    lines.append("latest AS (")
+    lines.append("  SELECT")
+    lines.append(f"    b.{hk}, b.{change_ts}, b.{active},")
+    lines.extend(_latest_row("b", [hk], (change_ts, scn)))
+    lines.append("  FROM batch b")
+    lines.append("),")
+    lines.append("event AS (")
+    lines.append("  SELECT")
+    lines.append(f"    l.{hk}, l.{change_ts}, l.{active}")
+    lines.append("  FROM latest l")
+    lines.append("  WHERE l.RN = 1")
+    lines.append("),")
+    lines.extend(_latest_cte("current", schema, item.name, hk, [start, active]))
+    lines[-1] = lines[-1] + ","
+    lines.append("candidates AS (")
+    lines.append("  SELECT")
+    lines.append(f"    e.{hk} AS {hk},")
+    lines.append(f"    e.{change_ts} AS {dts},")
+    lines.append(f"    e.{change_ts} AS {start},")
+    lines.append(f"    CAST(NULL AS {rules.LOAD_DTS_TYPE}) AS {end},")
+    lines.append(f"    {rules.FLAG_YES} AS {active}")
+    lines.append("  FROM event e")
+    lines.append(f"  LEFT JOIN current {KNOWN_ALIAS}")
+    lines.append(f"    ON {KNOWN_ALIAS}.{hk} = e.{hk}")
+    lines.append(f"  WHERE e.{active} = {rules.FLAG_YES}")
+    lines.append(f"    AND ({KNOWN_ALIAS}.{hk} IS NULL")
+    lines.append(f"      OR {KNOWN_ALIAS}.{active} = {rules.FLAG_NO})")
+    lines.append("  UNION ALL")
+    lines.append("  SELECT")
+    lines.append(f"    e.{hk}, e.{change_ts} AS {dts},")
+    lines.append(
+        f"    {KNOWN_ALIAS}.{start}, e.{change_ts} AS {end},"
+        f" {rules.FLAG_NO} AS {active}"
+    )
+    lines.append("  FROM event e")
+    lines.append(f"  JOIN current {KNOWN_ALIAS}")
+    lines.append(f"    ON {KNOWN_ALIAS}.{hk} = e.{hk}")
+    lines.append(f"  WHERE e.{active} = {rules.FLAG_NO}")
+    lines.append(f"    AND {KNOWN_ALIAS}.{active} = {rules.FLAG_YES}")
+    lines.append(")")
+    lines.append("SELECT")
+    output = [
+        f"v.{hk}",
+        f"v.{dts}",
+        f"v.{start}",
+        f"v.{end}",
+        f"v.{active}",
+        ":record_source",
+    ]
+    lines.extend(_wrapped(output, TOP_INDENT))
+    lines.append("FROM candidates v")
+    lines.append("WHERE NOT EXISTS (")
+    lines.append(f"  SELECT 1 FROM {schema}.{item.name} t")
+    lines.append(f"  WHERE t.{hk} = v.{hk}")
+    lines.append(f"    AND t.{dts} = v.{dts});")
+    return lines
+
+
+def _record_tracking_statement(current, item, found, delta):
+    """Return one record-tracking statement: insert the delete flag change."""
+
+    schema = _target(current)
+    conventions = current.conventions
+    hk = hk_column(item.body.parent, conventions)
+    columns, _ = _table_columns(
+        rules.KIND_SATELLITE, item, current, found, conventions
+    )
+    parent_columns = _parent_columns(current, item)
+    change_ts = change_ts_column(current)
+    scn = scn_column(current)
+    operation = operation_column(current)
+    deletes = delete_values(current)
+    flag = rules.IS_DELETED_COLUMN
+    lines = _insert_head(schema, item.name, columns)
+    lines.append("WITH batch AS (")
+    lines.append("  SELECT")
+    select = [
+        _hash_item(
+            SOURCE_ALIAS,
+            parent_columns,
+            _types(found, item.table.name, parent_columns),
+            conventions,
+            hk,
+            SELECT_INDENT,
+        ),
+        [f"{SELECT_INDENT}{SOURCE_ALIAS}.{change_ts} AS {change_ts}"],
+        [f"{SELECT_INDENT}{SOURCE_ALIAS}.{scn} AS {scn}"],
+        [
+            f"{SELECT_INDENT}CASE WHEN {SOURCE_ALIAS}.{operation} IN {deletes}",
+            f"{CASE_INDENT}THEN {rules.FLAG_YES} ELSE {rules.FLAG_NO} END",
+            f"{CASE_INDENT}AS {flag}",
+        ],
+    ]
+    lines.extend(_select_list(select))
+    lines.append(_source_from(current, item.table.name))
+    lines.extend(_window(current, delta))
+    lines.append("),")
+    lines.append("latest AS (")
+    lines.append("  SELECT")
+    lines.append(f"    b.{hk}, b.{change_ts}, b.{flag},")
+    lines.extend(_latest_row("b", [hk], (change_ts, scn)))
+    lines.append("  FROM batch b")
+    lines.append("),")
+    lines.append("event AS (")
+    lines.append("  SELECT")
+    lines.append(f"    l.{hk}, l.{change_ts}, l.{flag}")
+    lines.append("  FROM latest l")
+    lines.append("  WHERE l.RN = 1")
+    lines.append("),")
+    lines.extend(_latest_cte("current", schema, item.name, hk, [flag]))
+    lines.append("SELECT")
+    output = [
+        f"e.{hk}",
+        f"e.{change_ts} AS {rules.LOAD_DTS_COLUMN}",
+        f"e.{flag}",
+        ":record_source",
+    ]
+    lines.extend(_wrapped(output, TOP_INDENT))
+    lines.append("FROM event e")
+    lines.append(f"LEFT JOIN current {KNOWN_ALIAS}")
+    lines.append(f"  ON {KNOWN_ALIAS}.{hk} = e.{hk}")
+    lines.append("WHERE (")
+    lines.append(f"  {KNOWN_ALIAS}.{hk} IS NULL")
+    lines.append(f"  OR {KNOWN_ALIAS}.{flag} <> e.{flag})")
+    lines.append("  AND NOT EXISTS (")
+    lines.append(f"    SELECT 1 FROM {schema}.{item.name} t")
+    lines.append(f"    WHERE t.{hk} = e.{hk}")
+    lines.append(f"      AND t.{rules.LOAD_DTS_COLUMN} = e.{change_ts});")
+    return lines
+
+
 def _statement(current, found, item, delta):
     """Return the statement lines of one object and one window."""
 
     if item.kind == rules.KIND_SATELLITE:
+        template = satellite_rule(item).sql_template
+        if template == rules.SQL_TEMPLATE_MULTI_ACTIVE:
+            return _multi_active_statement(current, item, found, delta)
+        if template == rules.SQL_TEMPLATE_EFFECTIVITY:
+            return _effectivity_statement(current, item, found, delta)
+        if template == rules.SQL_TEMPLATE_RECORD_TRACKING:
+            return _record_tracking_statement(current, item, found, delta)
+        if template != rules.SQL_TEMPLATE_SATELLITE:
+            raise _fail(
+                "GENERATE_RULE_MISSING",
+                f"no load statement for {item.name}: {template}",
+            )
         return _satellite_statement(current, item, found, delta)
     return _hub_statement(current, item, found, delta)
 
@@ -919,10 +1544,8 @@ def load_file(current, found, item):
         rules.KIND_SATELLITE: "satellite",
     }[item.kind]
     if item.kind == rules.KIND_SATELLITE:
-        state = (
-            "The batch keeps the latest state per hash key, deduped on the",
-            "hash key, the timestamp and the SCN.",
-        )
+        kind_word = SATELLITE_WORDS[satellite_type(item)]
+        state = SATELLITE_STATE_NOTES[satellite_type(item)]
     else:
         state = "The batch keeps one row per hash key, first appearance first."
     notes = _bind_notes(current, item, state)
