@@ -2,16 +2,44 @@
 
 Every function returns a plain-ASCII string; the CLI prints it and MCP tools
 wrap the same text into content blocks, so both surfaces render identically.
+
+The transcript producers call the shared renderer of `transcripts` (`R-A-01`,
+`R-A-02`, `R-A-03` in Part A section 5.2 and 16.8): they redact what they read
+and pass the console width, so the CLI pretty mode, `--follow`, the MCP tool
+and the GUI live tail print the same bytes for the same record.
 """
 
 import json
+import sys
 
 from . import agents as agents_module
 from .state import WorkflowError
 from .transcripts import (
-    backing_file, check_transcript_path, read_transcript, read_transcript_from, redact, render,
-    transcript_path,
+    TRANSCRIPT_WIDTH, backing_file, check_transcript_path, read_transcript_details,
+    read_transcript_from, redact, render_stream, transcript_path,
 )
+
+
+def _empty_state(run_id, step_name, attempt_id) -> str:
+    """The empty-transcript sentence of Part A §5.2 (present, nothing captured)."""
+    return f"No transcript for {run_id} {step_name} attempt {attempt_id}."
+
+
+def _warn(message: str) -> None:
+    """Write one warning line to stderr; the rendered text stays on stdout."""
+    print(f"Warning: {message}", file=sys.stderr)
+
+
+def _redacted(entry) -> dict:
+    """Redact one stored entry: a record through `redact()`, a raw line unchanged.
+
+    One redaction invariant (`R-A-03`): the reset load, every delta, the CLI, the
+    MCP tool and the GUI pane mask alike, so no surface prints a line whose
+    fields redaction would change.
+    """
+    if "record" in entry:
+        return {"record": redact(entry["record"])}
+    return entry
 
 
 def runs_text(store):
@@ -74,7 +102,15 @@ def history_text(store, run_id, step):
     return "\n".join(lines)
 
 
-def transcript_text(store, run_id, step_name, attempt, raw, last):
+def transcript_text(store, run_id, step_name, attempt, raw, last, width=TRANSCRIPT_WIDTH):
+    """The pretty timeline, or the stored redacted JSONL under `raw`.
+
+    Four states stay distinguishable and no message names a filesystem path: an
+    absent transcript raises `WorkflowError` (stderr, exit 1), a present but
+    empty one returns the empty-state sentence (stdout, exit 0), a present but
+    unparsable one adds a stderr warning, and a stored line that is not JSON is
+    labelled `RAW` by the renderer.
+    """
     if attempt is not None and attempt < 1:
         raise WorkflowError("--attempt must be a positive attempt id.")
     if last is not None and last < 1:
@@ -87,13 +123,24 @@ def transcript_text(store, run_id, step_name, attempt, raw, last):
     if attempt is not None and attempt_id not in {row["id"] for row in history}:
         raise WorkflowError(f"Unknown attempt {attempt_id} for step {step_name}.")
     path = transcript_path(store.directory, run_id, step_name, attempt_id)
-    records = read_transcript(path)
+    details = read_transcript_details(path)
+    if not details["present"]:
+        raise WorkflowError(
+            f"No transcript for {run_id} {step_name} attempt {attempt_id}: nothing was captured."
+        )
     if raw:
-        return "\n".join(json.dumps(record) for record in records)
+        # `--raw` stays byte-identical to the stored redacted JSONL (Part A §5.2):
+        # every stored line in file order, a foreign line verbatim. A torn
+        # trailing line is not a line yet and is not printed.
+        return "\n".join(json.dumps(entry["record"]) if "record" in entry else entry["raw"]
+                         for entry in details["entries"])
+    if details["unparsed"]:
+        _warn(f"{details['unparsed']} stored line(s) of this transcript are not JSON; "
+              f"they render as RAW.")
     header = f"{run_id}  {step_name}  attempt {attempt_id}"
-    lines = render(records, last)
+    lines = render_stream([_redacted(entry) for entry in details["entries"]], last, width)
     if not lines:
-        return f"{header}\nNo transcript for {run_id} {step_name} attempt {attempt_id}."
+        return f"{header}\n{_empty_state(run_id, step_name, attempt_id)}"
     return header + "\n" + "\n".join(lines)
 
 
@@ -111,14 +158,16 @@ def resolve_transcript_attempt(store, run_id, step_name, attempt):
     return attempt_id
 
 
-def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=None):
+def follow_transcript(store, run_id, step_name, attempt, last, width=TRANSCRIPT_WIDTH,
+                      poll=1.0, sleep=None):
     """`transcript --follow` (spec §5.2/§16.9.2): print the tail, then stream new lines.
 
     Prints the header plus the last 10 rendered lines (or --last N), then polls
     the backing file every `poll` seconds and prints each new complete line
-    (pretty-rendered, redacted at read time). A torn trailing line is held back
-    by the offset reader; truncation/rotation triggers a full reload of the last
-    10 lines. KeyboardInterrupt propagates to the CLI, which exits 130.
+    (rendered by the same shared renderer at the same width, redacted at read
+    time). A torn trailing line is held back by the offset reader;
+    truncation/rotation triggers a full reload of the last 10 lines.
+    KeyboardInterrupt propagates to the CLI, which exits 130.
     """
     if sleep is None:
         import time
@@ -128,11 +177,15 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
         raise WorkflowError("--last must be a positive record count.")
     window = last if last is not None else 10
     path = transcript_path(store.directory, run_id, step_name, attempt_id)
+    details = read_transcript_details(path)
+    if not details["present"]:
+        raise WorkflowError(
+            f"No transcript for {run_id} {step_name} attempt {attempt_id}: nothing was captured."
+        )
     header = f"{run_id}  {step_name}  attempt {attempt_id}"
-    records = [redact(record) for record in read_transcript(path)]  # redacted at read time
-    lines = render(records, window)
+    lines = render_stream([_redacted(entry) for entry in details["entries"]], window, width)
     if not lines:
-        print(f"{header}\nNo transcript for {run_id} {step_name} attempt {attempt_id}.", flush=True)
+        print(f"{header}\n{_empty_state(run_id, step_name, attempt_id)}", flush=True)
     else:
         print(header + "\n" + "\n".join(lines), flush=True)
     offset = backing_file(check_transcript_path(path)).stat().st_size
@@ -141,8 +194,8 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
         text, new_offset, truncated = read_transcript_from(path, offset)
         if truncated:
             # Rotation/truncation: full reload of the last window lines.
-            records = [redact(record) for record in read_transcript(path)]
-            lines = render(records, window)
+            reloaded = read_transcript_details(path)["entries"]
+            lines = render_stream([_redacted(entry) for entry in reloaded], window, width)
             if lines:
                 print("\n".join(lines), flush=True)
             offset = backing_file(check_transcript_path(path)).stat().st_size
@@ -156,15 +209,15 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
                     new_records.append(json.loads(line))
                 except ValueError:
                     continue
-            lines = render(new_records)
+            lines = render(new_records, width=width)
             if lines:
                 print("\n".join(lines), flush=True)
             offset = new_offset
 
 
-def external_text(source, thread, raw, last, home=None):
+def external_text(source, thread, raw, last, home=None, width=TRANSCRIPT_WIDTH):
     from . import external as external_module  # lazy: L3 module, absent in an L2-only tree
-    return external_module.external_text(source, thread, raw, last, home)
+    return external_module.external_text(source, thread, raw, last, home, width)
 
 
 def detect_text(report):

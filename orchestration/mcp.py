@@ -15,6 +15,7 @@ from pathlib import Path
 from . import agents as agents_module
 from . import views
 from .state import Store, WorkflowError
+from .transcripts import TRANSCRIPT_WIDTH
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "acp-orchestrator", "version": "1.0.0"}
@@ -231,6 +232,7 @@ def _call_tool(workspace, name, arguments):
                 text = views.external_text(
                     arguments["source"], arguments.get("thread"),
                     arguments.get("raw", False), arguments.get("last"),
+                    width=TRANSCRIPT_WIDTH,
                 )
             else:
                 if not arguments.get("run") or not arguments.get("step"):
@@ -238,6 +240,7 @@ def _call_tool(workspace, name, arguments):
                 text = views.transcript_text(
                     store, arguments["run"], arguments["step"],
                     arguments.get("attempt"), arguments.get("raw", False), arguments.get("last"),
+                    width=TRANSCRIPT_WIDTH,
                 )
         elif name == "orchestration_agents_detect":
             report = agents_module.detect_agents(store)

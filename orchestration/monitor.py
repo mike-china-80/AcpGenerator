@@ -17,7 +17,7 @@ from . import agents, control, views
 from .external import READERS, render_external, render_external_text
 from .state import Store, WorkflowError, now  # WorkflowError re-exported for gui.py
 from .transcripts import (
-    backing_file, check_transcript_path, read_transcript, read_transcript_from,
+    TRANSCRIPT_WIDTH, backing_file, check_transcript_path, read_transcript, read_transcript_from,
     redact, redact_text, render, render_text_line, transcript_path,
 )
 
@@ -79,6 +79,7 @@ class MonitorModel:
         self._tail_out: queue.Queue = queue.Queue()  # model -> Tk tail messages
         self._tail = {"key": None, "offset": 0, "line_count": 0, "elided": 0,
                       "gen": 0, "ino": None, "following": True}
+        self._tail_width = TRANSCRIPT_WIDTH
         self._diagnostics = []
         self._stop = threading.Event()
         self._store = None
@@ -199,6 +200,13 @@ class MonitorModel:
                 status = self._snapshot.get("tail_status")
                 if status is not None:
                     status["following"] = bool(task[1])
+        elif kind == "tail_width":
+            columns = task[1]
+            if columns != self._tail_width:
+                self._tail_width = columns
+                # Lines are fitted at render time, so a new pane width re-reads
+                # the tail: the next refresh is a full reset at that width.
+                self._tail["key"] = None
 
     # -- public API (thread-safe; callable from the Tk thread) --
 
@@ -254,6 +262,14 @@ class MonitorModel:
 
     def set_tail_following(self, following):
         self._submit(("tail_following", bool(following)))
+
+    def set_tail_width(self, columns):
+        """Set the pane's column width: the live tail and the pane text fit to it.
+
+        None means no width; the GUI passes the column count of the selected
+        pane (Part A §16.8), the CLI and the MCP tool pass `TRANSCRIPT_WIDTH`.
+        """
+        self._submit(("tail_width", columns))
 
     def tail_messages(self):
         """Drain the model->Tk tail queue (Tk thread only)."""
@@ -333,7 +349,8 @@ class MonitorModel:
                 try:
                     if request.get("mode") == "run":
                         text = views.transcript_text(
-                            store, request["run"], request["step"], request.get("attempt"), False, None
+                            store, request["run"], request["step"], request.get("attempt"), False,
+                            None, width=self._tail_width,
                         )
                     else:
                         source = request.get("source", "vibe")
@@ -369,9 +386,14 @@ class MonitorModel:
             "error": self._snapshot.get("tail_error"),
         }
 
-    def _tail_reset(self, key, lines, offset, stat, raw_lines=None):
-        # v1.12: `lines` are human-readable rendered lines (spec §5.2 renderer);
-        # `raw_lines` (the stored JSONL) is only used for stderr diagnostics.
+    def _tail_reset(self, key, records, offset, stat, raw_lines=None, external_source=None):
+        # R-A-02/R-A-03: the reset load and the delta share one renderer and one
+        # redaction gate - every record is redacted before it is rendered, so no
+        # line reaches the pane that redaction would change.
+        if external_source:
+            lines = render_external(external_source, records, self._tail_width)
+        else:
+            lines = render([redact(record) for record in records], width=self._tail_width)
         self._tail.update(key=key, gen=self._tail["gen"] + 1, elided=0,
                           line_count=len(lines), offset=offset,
                           ino=(stat.st_dev, stat.st_ino) if stat is not None else None)
@@ -385,17 +407,17 @@ class MonitorModel:
             self._snapshot["diagnostics"] = list(self._diagnostics)
 
     def _tail_append(self, key, text, new_offset, stat, external_source=None):
-        # v1.12: the pane receives human-readable rendered lines; the raw JSONL
-        # delta is kept only for stderr diagnostics (§16.10).
+        # v1.15: the pane receives rendered lines; the raw JSONL delta is kept
+        # only for stderr diagnostics (§16.10).
         self._tail["key"] = key
         self._tail["offset"] = new_offset
         if stat is not None:
             self._tail["ino"] = (stat.st_dev, stat.st_ino)
         raw_lines = [line for line in text.splitlines() if line.strip()]
         if external_source:
-            new_lines = render_external_text(external_source, text)
+            new_lines = render_external_text(external_source, text, width=self._tail_width)
         else:
-            new_lines = [render_text_line(line) for line in raw_lines]
+            new_lines = [render_text_line(line, self._tail_width) for line in raw_lines]
         new_lines = [line[:TRANSCRIPT_CAP] for line in new_lines]
         kept, dropped = tail_append(self._tail["line_count"], new_lines)
         if dropped:
@@ -436,7 +458,7 @@ class MonitorModel:
                     records = read_transcript(path)
                     recent = records[-TAIL_INITIAL_LINES:]
                     raw = [json.dumps(redact(record)) for record in recent]
-                    self._tail_reset(key, render(recent), stat.st_size, stat, raw_lines=raw)
+                    self._tail_reset(key, recent, stat.st_size, stat, raw_lines=raw)
                 else:
                     self._tail_append(key, text, new_offset, stat)
             else:
@@ -459,8 +481,8 @@ class MonitorModel:
                     records = READERS[source]["read"](home, thread)
                     recent = records[-TAIL_INITIAL_LINES:]
                     raw = [record["raw"] for record in recent]
-                    self._tail_reset(key, render_external(source, recent),
-                                     READERS[source]["size"](home, thread), None, raw_lines=raw)
+                    self._tail_reset(key, recent, READERS[source]["size"](home, thread), None,
+                                     raw_lines=raw, external_source=source)
                 else:
                     self._tail_append(key, text, new_offset, None, external_source=source)
         except Exception as exc:

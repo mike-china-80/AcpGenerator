@@ -493,11 +493,14 @@ def main(argv=None, workspace=None):
                 show_history(store, args.run, args.step)
             elif args.action == "transcript":
                 if args.external is not None:
-                    print(views.external_text(args.external, args.thread, args.raw, args.last))
+                    print(views.external_text(args.external, args.thread, args.raw, args.last,
+                                              width=transcripts.TRANSCRIPT_WIDTH))
                 elif args.follow:
-                    views.follow_transcript(store, args.run, args.step, args.attempt, args.last)
+                    views.follow_transcript(store, args.run, args.step, args.attempt, args.last,
+                                            width=transcripts.TRANSCRIPT_WIDTH)
                 else:
-                    print(views.transcript_text(store, args.run, args.step, args.attempt, args.raw, args.last))
+                    print(views.transcript_text(store, args.run, args.step, args.attempt, args.raw,
+                                                args.last, width=transcripts.TRANSCRIPT_WIDTH))
             elif args.action == "agents":
                 if args.agents_action == "detect":
                     report = agents_module.detect_agents(store)

@@ -1,18 +1,25 @@
 """Thin tkinter view over MonitorModel (spec section 16).
 
-Layering rule (static test): this module imports only tkinter/ttk and
+Layering rule (static test): this module imports only tkinter/ttk/font and
 .monitor — never state/acp/agents/control/transcripts. All untrusted content
 (transcripts, scanned argv) is inserted into widgets as data only; no Tcl
 eval/subst/call with script strings, no images. No sockets, no signals.
+
+Since v1.15 the live tail shows the rendered lines the model produces
+(`R-A-02`, Part A section 16.8), fitted to the pane's column width; the pane
+owns no display shape of its own.
 """
 
-import json
-
 from .monitor import MonitorModel, WorkflowError
+
 
 AGENT_COLUMNS = ("id", "tag", "kind", "pid", "source", "last_seen", "running", "command")
 
 CONSTRUCTOR = "FPS Mobility and Transports - DBBI"
+
+# §16.8 (v1.15): the floor of the pane's column count, so a narrow window still
+# renders a readable line instead of clipping the preserved head away.
+PANE_MIN_COLUMNS = 20
 
 
 def about_text(version: str) -> str:
@@ -27,6 +34,7 @@ def about_text(version: str) -> str:
 def run(workspace, interval=2.0) -> int:
     try:
         import tkinter as tk
+        from tkinter import font as tkfont
         from tkinter import messagebox, ttk
     except ImportError as exc:
         raise WorkflowError(f"tkinter is not available in this Python build: {exc}")
@@ -274,6 +282,20 @@ def run(workspace, interval=2.0) -> int:
         widget.configure(state="disabled")
 
     tail_state = {"gen": 0, "key": None, "elided": 0, "following": True}
+    # §16.8 (v1.15): the panes fit rendered lines to the live tail's column
+    # count. TkFixedFont is monospace, so one glyph measure is one column; a
+    # new width re-reads the tail at that width in the model.
+    tail_font = tkfont.Font(root=root, font="TkFixedFont")
+    pane_state = {"columns": None}
+
+    def sync_pane_width():
+        pixels = tail.winfo_width()
+        if pixels <= 1:  # not mapped yet
+            return
+        columns = max(PANE_MIN_COLUMNS, pixels // max(1, tail_font.measure("0")))
+        if columns != pane_state["columns"]:
+            pane_state["columns"] = columns
+            model.set_tail_width(columns)
 
     def tail_mutate(fn):
         # Tk ignores insert/delete on a disabled Text: toggle around each mutation.
@@ -282,21 +304,6 @@ def run(workspace, interval=2.0) -> int:
             fn()
         finally:
             tail.configure(state="disabled")
-
-    def format_tail_line(line):
-        # §16.10 (v1.11 display format): backend diagnostics render in the
-        # live-tail pane as `HH:MM:SS <- <classified message>`, newest at the
-        # bottom; classification prefix for error/warn, plain message for info.
-        try:
-            record = json.loads(line)
-        except ValueError:
-            return line
-        if isinstance(record, dict) and record.get("dir") == "stderr":
-            stamp = str(record.get("ts", ""))[11:19]
-            level = record.get("level", "info")
-            prefix = {"error": "ERROR ", "warn": "WARN "}.get(level, "")
-            return f"{stamp} <- {prefix}{record.get('payload', '')}"
-        return line
 
     def format_tail_key(key):
         if key is None:
@@ -325,13 +332,13 @@ def run(workspace, interval=2.0) -> int:
         for msg in model.tail_messages():
             if msg["kind"] == "reset":
                 tail_state.update(gen=msg["gen"], key=msg["key"], elided=0)
-                lines = [format_tail_line(line) for line in msg["lines"]]
+                lines = msg["lines"]
                 tail_mutate(lambda: (tail.delete("1.0", "end"),
                                      [tail.insert("end", line + "\n") for line in lines]))
                 tail.yview_moveto(1.0)
             elif msg["gen"] == tail_state["gen"] and msg["key"] == tail_state["key"]:
                 if msg["kind"] == "append":
-                    lines = [format_tail_line(line) for line in msg["lines"]]
+                    lines = msg["lines"]
                     tail_mutate(lambda: [tail.insert("end", line + "\n") for line in lines])
                     if tail_state["following"]:
                         tail.yview_moveto(1.0)
@@ -446,6 +453,7 @@ def run(workspace, interval=2.0) -> int:
             if transcript_following:
                 transcript_text.yview_moveto(1.0)
         apply_tail_messages(snap)
+        sync_pane_width()
         managed = sum(1 for row in snap["agents"] if row.get("managed"))
         status_var.set(
             f"{workspace}  last refresh {snap.get('updated_at') or '—'}  "
