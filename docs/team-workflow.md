@@ -120,11 +120,15 @@ When the Project Lead delegates a sub-task to a specialist:
 ## Orchestration console and ACP manifests
 
 - `python -m orchestration create acp manifest.json` runs named `acpgen` steps.
-  Allowed commands are the `spec/acpgen.spec (Part B)` section 5 set: `discover`, `select`,
-  `suggest`, `validate`, `generate`, `deploy`, `diff`. All eight commands of that section
-  are registered in the CLI; a command whose increment has not landed exits 1 with
-  `Error: <cmd> is not implemented in this build`, so a step that names one fails
-  cleanly. The eighth command, `gui`, is loopback-only and is not a console step.
+  Allowed commands are the
+  [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec)
+  section 5 set: `discover`, `select`, `suggest`, `validate`, `generate`,
+  `deploy`, `diff`. All eight commands of that section are registered in the
+  CLI and all eight resolve to a real handler in this build, so none answers
+  with `Error: <cmd> is not implemented in this build` (that fallback exists
+  for a handler module that is absent, and a step that named one would fail
+  cleanly). The eighth command, `gui`, is loopback-only and is not a console
+  step.
 - ACP runs require only `AGENTS.md` at the workspace root and `acpgen` on
   `PATH`. Codex runs additionally require `.codex/config.toml` and a trusted
   project. See [README.md](../README.md#workflow-console) for the full console
@@ -176,4 +180,5 @@ model unless the agent profile sets its own `active_model`.
 - [Orchestration console](orchestration.md) — run the team workflow with `python -m orchestration`.
 - [AGENTS.md](../AGENTS.md) — shared policy (roles, planning, delivery).
 - [README.md](../README.md#team-workflow) — quick start and role table.
-- [spec/acpgen.spec (Part B)](../spec/acpgen.spec) — the `acpgen` specification.
+- [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) — the release
+  authority: Part A is the control plane, Part B is `acpgen`.

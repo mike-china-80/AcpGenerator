@@ -102,7 +102,7 @@ of the default branch plus `merge --ff-only` of its remote-tracking ref
 `start RUN_ID --no-deliver` to skip delivery. The same delivery is available manually:
 
 ```text
-python -m orchestration deliver [--release] [--no-push]  # version read from the spec header
+python -m orchestration deliver [--release] [--no-push]  # version read from the authority
 ```
 
 Delivery refuses a dirty worktree (commit on the task branch first) and a
@@ -117,7 +117,7 @@ Per [AGENTS.md](../AGENTS.md), a request can be a path to a file in `./spec/`.
 To launch the team workflow on the agent control plane specification:
 
 ```text
-python -m orchestration create vibe "spec/acpgen.spec (Part A)"
+python -m orchestration create vibe "spec/acpgen_and_monitor.spec (Part A)"
 python -m orchestration start RUN_ID
 python -m orchestration show RUN_ID plan-review
 python -m orchestration approve RUN_ID
@@ -125,32 +125,35 @@ python -m orchestration start RUN_ID
 ```
 
 Generation is incremental and resumes from existing local state
-([spec/acpgen.spec (Part A)](../spec/acpgen.spec) §18):
+([spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §18):
 `list` shows the runs already present in `.acp-orchestrator/`, `start RUN_ID`
 resumes the existing ACP thread instead of spawning a new one, attempts and
-transcripts append to the existing history, and
-the GUI's live tail (v1.5, spec §16.8) streams the selected transcript
-`tail -f`-style; a CLI `transcript --follow` is planned in the v1.6 draft (§5.2/§8).
+transcripts append to the existing history, and both the GUI's live tail (v1.5,
+spec §16.8) and the CLI's `transcript --follow` stream the selected transcript
+`tail -f`-style. `--follow` is run mode only (it is refused with `--raw` and
+with `--external`).
 
-
-## Example 
+## Example
 
 ```text
-# 0. Activer l'environnement
+# 0. Activate the environment and create the run from the request.
 cd C:\DEV\AcpGenerator
 .\.venv\Scripts\Activate.ps1
 
-# 1. Créer le run à partir du nouveau spec (le "release v2.2.0" déclenche la release à la livraison)
-python -m orchestration create vibe "spec/acpgen.spec"
-#RUNID is returned
-RUNID
+# 1. Create the run. A "release vX.Y.Z" marker in the request makes delivery
+#    cut that version; without one, the version is read from the release
+#    authority's Version row.
+python -m orchestration create vibe "spec/acpgen_and_monitor.spec (Part A)"
+# RUN_ID is printed
+RUN_ID
 
-# 2. Lancer le run : l'agent rédige le plan sur une branche task 
-# Error: Check for partial effects, then use retry with --acknowledge-uncertain.
+# 2. Run: the agent writes the plan on the task branch.
+# On a failure: Error: Check for partial effects, then use retry with --acknowledge-uncertain.
 python -m orchestration start RUN_ID --max-retries 3 [--acknowledge-uncertain]
 
-# 3. Release (branche + tag vX.Y.Z au commit publié ; la détection auto vient du texte du run)
-python -m orchestration deliver --release v2.2.0
+# 3. Release: --release takes no argument. The branch and the annotated tag are
+#    created at the published commit, with the version read from the authority.
+python -m orchestration deliver --release
 ```
 
 
@@ -172,13 +175,14 @@ python -m orchestration create acp path/to/manifest.json
 python -m orchestration start RUN_ID
 ```
 
-- Allowed step commands are the [spec/acpgen.spec (Part B)](../spec/acpgen.spec) section 5
+- Allowed step commands are the [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec) section 5
   set: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
-  `diff`. All eight commands of that section are registered in the CLI; a
-  command whose increment has not landed exits 1 with
-  `Error: <cmd> is not implemented in this build`, so a step that names one
-  fails cleanly instead of producing partial output. The eighth command, `gui`,
-  is loopback-only and is not a console step.
+  `diff`. All eight commands of that section are registered in the CLI, and all
+  eight resolve to a real handler in this build; the CLI's fallback line
+  `Error: <cmd> is not implemented in this build` answers only a handler module
+  that is absent, so a step that named one would fail cleanly instead of
+  producing partial output. The eighth command, `gui`, is loopback-only and is
+  not a console step.
 - Arguments are passed to `acpgen` as separate strings, without a shell. A step
   passes only on exit code 0, once its effects are durable. An ACP stop takes
   effect at the next step boundary.
@@ -194,16 +198,21 @@ python -m orchestration start RUN_ID
 
 Every JSON-RPC message exchanged with the ACP agent server (`vibe-acp` by default, Codex App Server fallback) is captured as a
 redacted, best-effort JSONL transcript per attempt under
-`.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl` (secret-looking
-keys are replaced with `***REDACTED***`; a capture failure never fails the
-turn). Explore it with:
+`.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl` (the closed key set
+is masked to `key: ***REDACTED***` and a shape pass masks a token-shaped value; a
+capture failure never fails the turn). Explore it with:
 
 ```text
 python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
 ```
 
-Pretty mode renders a timeline (`PROMPT`/`AGENT`/`TOOL`/`ERROR`/`STATUS`);
-`--raw` prints the stored lines. Unknown run/step/attempt, pending steps, and
+Pretty mode renders one line per record, under one label of the closed set
+(`PROMPT`, `AGENT`, `THOUGHT`, `TOOL`, `PERMISSION`, `USAGE`, `STATUS`, `UPDATE`,
+`ERROR`, `WARN`, `RAW`); a record whose kind the set does not name takes
+`UPDATE`. `--raw` prints the stored lines. Lines are fitted to 80 columns
+without dropping a timestamp, a label, a status word or an id, and a line over
+80 columns exists only when it carries one of those tokens. `--follow` streams
+the selection live (run mode only). Unknown run/step/attempt, pending steps, and
 ACP steps without an ACP session exit non-zero.
 
 `agents detect [--json]` scans the local machine read-only (PowerShell CIM on
@@ -214,7 +223,7 @@ an ordered signature table (`codex-app-server`, `codex-acp`, `vibe-acp`,
 `acp-runtime`, …) and marked `external`: they are never signaled, and any
 control action on them is refused (`require_managed`). App Server workers
 spawned by this console are registered as `managed` `console-run` rows, one per
-run. See [spec/acpgen.spec (Part A)](../spec/acpgen.spec).
+run. See [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec).
 
 ## MCP server (L2)
 
@@ -310,7 +319,7 @@ preserved); attempts still running are skipped and `--dry-run` only reports.
 ## Agent control plane, transcripts, and MCP
 
 Since the agent-control-plane increments (see
-[spec/acpgen.spec (Part A)](../spec/acpgen.spec)), the console
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec)), the console
 also exposes monitoring commands: `agents list` / `agents detect [--json]` /
 `agents discover [--json]` / `agents interrupt AGENT_ID`,
 `transcript RUN_ID STEP` and `transcript --external {codex,vibe}`,
@@ -339,7 +348,7 @@ managed console-run row, behind a modal confirmation dialog that defaults to
 tkinter or a display is missing, the command exits 1 with `Error: …` and no
 traceback. No network listener, no credentials, no signaling of foreign
 processes; snapshots never expose the spawn argv (`endpoint`) or token hashes.
-See [spec/acpgen.spec (Part A)](../spec/acpgen.spec) §16 incl. §16.8 (v1.5)
+See [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §16 incl. §16.8 (v1.5)
 and [command-line monitoring](monitoring.md).
 
 ## Keeping the machine awake during long runs
@@ -372,4 +381,4 @@ The console contract is covered by offline synthetic tests:
 - [Command-line monitoring](monitoring.md) — full monitoring command reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
 - [AGENTS.md](../AGENTS.md#team-workflow) — normative workflow policy.
-- [spec/acpgen.spec (Part B)](../spec/acpgen.spec) — the `acpgen` specification.
+- [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec) — the `acpgen` specification.

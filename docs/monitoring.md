@@ -23,8 +23,8 @@ All console state lives in the git-ignored `.acp-orchestrator/` directory
 | `python -m orchestration resume RUN_ID` | Continues a stopped run from the first unfinished step, same thread. |
 | `python -m orchestration retry RUN_ID STEP [--acknowledge-uncertain]` | Reruns one step in a fresh attempt, invalidates downstream results; the STEP name is required. `start RUN_ID` refuses to run while a step is `failed`/`uncertain` — recover with `show RUN_ID STEP` → `retry RUN_ID STEP` → `start RUN_ID`. `--acknowledge-uncertain` is only for `uncertain` steps. |
 | `python -m orchestration approve RUN_ID` | Approves the reviewed plan at the `approval` step. |
-| `python -m orchestration deliver [--release] [--no-push]` | Merges the current `task/*` branch into the repository's default branch (`--no-ff`, temp worktree), pushes and verifies it via `ls-remote`; `--release` takes **no argument**: the version is read from the `spec/acpgen.spec` header (`delivery.spec_release`), and the `vX.Y.Z` branch + annotated tag are created and pushed at the published commit. Runs automatically when a `start` completes on a task branch (release detected from a `release vX.Y.Z` marker in the request, falling back to the spec header); `start --no-deliver` opts out. |
-| `python -m orchestration --version` | Prints the program name and `__version__` (currently `1.11.0`) and exits 0 without running a command. |
+| `python -m orchestration deliver [--release] [--no-push]` | Merges the current `task/*` branch into the repository's default branch (`--no-ff`, temp worktree), pushes and verifies it via `ls-remote`; `--release` takes **no argument**: the version is read from the `Version` row of the release authority, `spec/acpgen_and_monitor.spec`, resolved through the single module constant `delivery.AUTHORITY_SPEC_PATH` (`delivery.spec_release`), and the `vX.Y.Z` branch + annotated tag are created and pushed at the published commit. Runs automatically when a `start` completes on a task branch (release detected from a `release vX.Y.Z` marker in the request, falling back to the spec header); `start --no-deliver` opts out. |
+| `python -m orchestration --version` | Prints the program name and `__version__` (currently `1.15.0`) and exits 0 without running a command. |
 
 Typical monitoring loop while a run is active:
 
@@ -58,13 +58,14 @@ operator confirmation.
 | --- | --- |
 | `python -m orchestration sandbox create NAME [--base REF]` | Creates the git worktree `build/worktrees/NAME` (default base: current `HEAD`) after validating `NAME`, refusing an existing path and checking containment; records the sandbox in the console workspace registry. |
 | `python -m orchestration sandbox list [--json]` | Lists sandboxes with their managed agent row and linked run; read-only, newest first. |
-| `python -m orchestration sandbox run NAME "REQUEST"` | Spawns the configured ACP server in the sandbox with a minimal allowlisted environment, registers a `managed` `console-run` agent row and starts a run. |
+| `python -m orchestration sandbox run NAME "REQUEST"` | Spawns the configured ACP server in the sandbox with a **default-deny** environment: the eleven-name allowlist (`sandbox.ENV_ALLOWLIST`) plus the run-scoped display grant, never the console environment. Registers a `managed` `console-run` agent row and starts a run. The grant is deleted when the run ends and is never a static allowlist entry; a display that names a non-local host is refused with one `Error: ` line, exit 1, and the value is not echoed. |
 | `python -m orchestration sandbox stop NAME` | Interrupts the sandbox's managed agent through the same ACP path as `agents interrupt`, as a separate invocation that is the operator confirmation. |
 | `python -m orchestration sandbox remove NAME [--force]` | Removes the sandbox worktree after re-resolving the path and rejecting symlinks; `--force` skips only the dirty-worktree check, never the running-turn check. Removal is destructive and explicit. |
 
 Sandbox agents are managed rows, so control stays in ACP: never a signal. The
 worktree is code-tree isolation, not credential isolation: a sandbox agent
-runs as the same OS user as the operator. Spec: `spec/acpgen.spec` Part A §19.
+runs as the same OS user as the operator. Spec:
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §19.
 
 ## Transcripts
 
@@ -75,9 +76,15 @@ runs as the same OS user as the operator. Spec: `spec/acpgen.spec` Part A §19.
 | `python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]` | Gzips transcripts over the size limit (default 10 MiB) to `.jsonl.N.gz` and truncates the live file; `--dry-run` only reports. |
 
 Transcripts are stored under `.acp-orchestrator/transcripts/<run>/<step>/<attempt>.jsonl`,
-written best-effort (a capture failure never fails the turn), redacted by
-pattern (`password|token|secret|…` → `***REDACTED***`), with `0600` permissions.
-External transcripts are redacted at read time, including `--raw`.
+written best-effort (a capture failure never fails the turn), redacted at capture
+**and** at read time, with `0600` permissions. Redaction is one invariant
+(Part A §16.8 `R-A-03`): a closed key set read from the authority plus a shape
+pass on every string leaf, masked as `key: ***REDACTED***`; a stored `command`
+value keeps the argv form `***`. External transcripts are redacted at read time,
+including `--raw`. Two residues are registered rather than closed: a secret under
+a key outside the closed set is masked only when its value carries a shape
+(`BLK-REDACT-OPEN-KEYS`), and a letters-only value after a bare scheme word stays
+readable (`BLK-REDACT-PROSE-VALUE`).
 
 ## MCP server and two-phase control tokens
 
@@ -94,16 +101,18 @@ confirmation.
 
 | Command | What it shows / does |
 | --- | --- |
-| `acpgen --help` / `acpgen <command> --help` | Command surface and options of all eight commands: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`, `diff`, `gui`. A command whose increment has not landed exits 1 with `Error: <cmd> is not implemented in this build`. |
-| `acpgen --version` / `python -m acpgen --version` | Prints `acpgen <__version__>`, the version declared in `spec/acpgen.spec`, and exits 0 without running a command. |
-| `acpgen gui [--port 8734]` | Loopback-only web front end (binds `127.0.0.1`, `/` and `/about`), launched by the operator. **Not a console step**: the ACP command allowlist excludes `gui`, so start it in its own terminal and stop it with Ctrl+C. Opening it needs no database connection. |
+| `acpgen --help` / `acpgen <command> --help` | Command surface and options of all eight commands: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`, `diff`, `gui`. All eight resolve to a real handler in this build, so none answers with the CLI's fallback line `Error: <cmd> is not implemented in this build` (the fallback stays for a handler module that is absent). |
+| `acpgen --version` / `python -m acpgen --version` | Prints `acpgen <__version__>`, the version of the `Component version` row of Part B in `spec/acpgen_and_monitor.spec`, and exits 0 without running a command. |
+| `acpgen gui [--port 8734]` | Loopback-only web front end (binds `127.0.0.1`, serves `/` and `/about`), launched by the operator. Prints `Serving http://127.0.0.1:8734/?token=<32 hex characters>` and `Stop it with the interrupt key (Ctrl+C) in this terminal.`; the request gate is Host, then method, then token, then path, and a port outside 1-65535 is misuse (exit 2, one `Error: ` line). **Not a console step**: the ACP command allowlist excludes `gui`, so start it in its own terminal and stop it with Ctrl+C. Opening it needs no database connection. |
 | `acpgen --verbose discover --conn conn.yaml --schema CDC_VIEW [--profile]` | `discover` with DEBUG console diagnostics; writes `metadata/CDC_VIEW.json`. |
-| `acpgen --verbose select [--file selection.yaml] [--interactive] [--schema CDC_VIEW]` | `select` with console diagnostics; writes `acp_model.yaml`. |
+| `acpgen --verbose select [--file selection.yaml] [--interactive] [--kind {view,table,all}]` | `select` with console diagnostics; writes `acp_model.yaml`. The snapshot is named by `source.schema` in `acp_model.yaml` or is the only file in `metadata/`; there is **no** `--schema` option on `select`, and an ambiguous workspace refuses with `Error: 2 snapshots in metadata/; name one in acp_model.yaml`, exit 1. |
 | `acpgen.log` | File log in the working directory (INFO, DEBUG with `--verbose`); console shows WARNING+ unless `--verbose`. Git-ignored. |
 
-Exit codes: `0` on success (effects durable), `1` with a sanitized `ERROR: …`
-message on failure — the console uses these codes as step status. Error
-messages never contain local paths or credentials.
+Exit codes: `0` on success (effects durable), `1` with a sanitized `Error: …`
+line on stderr for a reported failure, `2` for command-line misuse
+(`argparse` keeps its own `usage:`/`acpgen: error:` pair) and `130` when
+interrupted — the console uses these codes as step status. Error messages never
+contain local paths or credentials.
 
 ## Local desktop GUI (L5)
 
@@ -118,8 +127,9 @@ listener, no credentials, no signaling of foreign processes; WCAG 2.2 AA target
 with keyboard operability (F5 refresh, Ctrl+I interrupt). v1.5 adds a **live
 tail** of the selected transcript in the left pane (append-only, 1000-line cap,
 rotation reset, redaction at read time). Spec:
-[spec/acpgen.spec (Part A)](../spec/acpgen.spec) §16 incl.
-§16.8 (v1.5); web interfaces stay out of scope.
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §16
+incl. §16.8 (v1.5). The console keeps no web interface of its own: the loopback
+front end belongs to the application, as `acpgen gui` (Part B §20.2).
 
 ## Tests
 
@@ -128,10 +138,17 @@ rotation reset, redaction at read time). Spec:
 | `python -m pytest tests` | Full suite (acceptance + orchestration/control-plane tests, synthetic fixtures only; no database). |
 | `python -m unittest discover -s tests` | Same suite via unittest, standard library only. |
 
+The acceptance command of this release is run from `tests/`:
+`../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .`.
+Its result is valid on the acceptance host only (win64 CPython 3.14.7); the
+figures and the skip set are in
+[docs/tasks/acpgen-v2.3.0.md](tasks/acpgen-v2.3.0.md).
+
 ## Related
 
 - [Orchestration console](orchestration.md) — full guide with examples and manifests.
 - [Documentation index](README.md) — all project documentation.
-- [spec/acpgen.spec (Part A)](../spec/acpgen.spec) — control plane and L5 GUI specification.
+- [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) — the release
+  authority: Part A is the control plane and the L5 GUI, Part B is `acpgen`.
 - [README.md](../README.md#workflow-console) — console quick reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.

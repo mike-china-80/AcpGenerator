@@ -30,6 +30,55 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   v1.13 amendment, next version). The follow re-applies when the linked attempt
   advances; a manual transcript choice within the same attempt is kept. Covered
   by `tests/test_orchestration_monitor_follow.py`.
+- `acpgen gui` is a real command: a stdlib-only HTTP front end bound to
+  `127.0.0.1` serving `/` and `/about` and nothing else (source:
+  `spec/acpgen_and_monitor.spec`, Part B §20.2 `V7`-`V15`). It prints one URL
+  line carrying that run's `secrets.token_hex(16)` value and one stop line; the
+  request gate is Host, then method, then token, then path, so an unknown path
+  answers 404 only to a correct token and 403 otherwise; `--port` outside
+  1-65535 is misuse (exit 2, one `Error: ` line). The command is not a console
+  step, and `acpgen/cli.py` needed no edit. Covered by
+  `tests/test_acpgen_gui.py`.
+- `acpgen select --interactive` is the console mode of selection (source:
+  `spec/acpgen_and_monitor.spec`, Part B §7 `R-A-11`): a filterable
+  multi-select table with the frozen key map (`text`, `Backspace`, `Up`,
+  `Down`, `Tab`, `Enter`, `Esc`), the three status words `new`,
+  `already-modelled` and `changed`, two distinct empty sentences and a last
+  line `{n} object listed, {m} selected, {k} new, {j} changed.`. Without a
+  terminal it refuses with one `Error: ` line before reading any byte. No new
+  CLI option. Covered by `tests/test_acpgen_selection.py`; the real-terminal
+  proof stays blocked (`BLK-TTY-INTERACTIVE`, `NT-TTY-SELECT`).
+- The free-text redaction detector (source: `spec/acpgen_and_monitor.spec`,
+  Part A §16.8 `R-A-03`): the closed key set is read out of the authority at
+  test time and applied to every string leaf, and a shape pass masks
+  `Authorization: Bearer <token>`, a bare scheme, `scheme://user:pass@`, `sk-`,
+  `ghp_`, `github_pat_` and `eyJ...` values. The masked form in transcripts is
+  `key: ***REDACTED***`; stored `command` values keep the argv form `***`.
+  Two residues are registered rather than hidden: `BLK-REDACT-OPEN-KEYS` (a
+  secret under a key outside the closed set is masked only when its value
+  carries a shape) and `BLK-REDACT-PROSE-VALUE` (a letters-only value after a
+  bare scheme word stays readable). Covered by `tests/test_orchestration_redaction.py`.
+- Two specification controls: `tests/test_orchestration_component_version.py`
+  asserts that the Part A component cell, §16.12's embedded literal and
+  `orchestration/__init__.py` agree, and `tests/test_spec_blob_pin.py` pins the
+  authority's sha256 and line count and asserts the enumerated security heading
+  set by set equality (source: `spec/acpgen_and_monitor.spec`, Part A §20 V5 and
+  §16.12). The blob pin is a movement detector, not a security verdict.
+- The design deliverables for the five operator-facing surfaces (source:
+  `spec/acpgen_and_monitor.spec`, Part B §7 and §20.2 for the two pages that
+  have a norm home in it): `docs/design/` carries the intent pages, the
+  component inventory with its seven states, the interaction guidelines with
+  the key map and the error-message tone guide, and the WCAG 2.2 AA checklist
+  whose every row carries one verdict token; `docs/design/as-built/` carries
+  the as-built record and `docs/design/demo/` a committed, re-runnable demo with
+  its expected output. The artifacts are derivative of the authority, never a
+  second source. Asserted by `tests/test_design_checklist.py` and
+  `tests/test_design_asbuilt.py`; six checklist subjects stay
+  `blocked (BLK-WEB-RENDER)`.
+- The aggregate task note `docs/tasks/acpgen-v2.3.0.md` and the version
+  document `docs/releases/v2.3.0.md`, with the condition-closure and
+  blocked-items tables derived from the plan's condition lists rather than
+  typed.
 
 ### Changed
 
@@ -42,6 +91,87 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matching the contract of `orchestration/delivery.py`. `merge --no-ff`, push
   and verification are unchanged, and the approval rules are untouched.
   Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+- One release authority (source: `spec/acpgen_and_monitor.spec`, Part A §20 V1,
+  V2 and V4). `delivery.spec_release()` resolves
+  `spec/acpgen_and_monitor.spec` through the single module constant
+  `AUTHORITY_SPEC_PATH`; no reader names a second specification file, and every
+  other file under `spec/` declares a `Component version` row that
+  `SPEC_VERSION_RE` cannot match, so exactly one file answers the version
+  question. The frozen seam clause now freezes the mechanism (the pattern) and
+  not the path; the three test path constants and the two operator messages
+  were repointed in the same landing. `python -m orchestration deliver
+  --release` still takes no argument. Asserted by `tests/test_spec_authority.py`
+  with a planted second `Version` row.
+- Specification truth-up, content and identifiers (source:
+  `spec/acpgen_and_monitor.spec`, Part A §5.2 `R-A-01`, §16.8 and §16.12): one
+  closed label set with one shape per label and `TOOL <name>` superseded on both
+  render paths; absent fields print `-` and a missing timestamp `--:--:--`; one
+  requirement identifier per amended block with one RFC 2119 keyword and one
+  acceptance check; the renderer reassigned to `v1.15`; Part A §13 rows for
+  `v1.10`, `v1.11`, `v1.14` and `v1.15` keyed by subject. The `v1.12` token now
+  has three carriers, each named in the note. Asserted by
+  `tests/test_spec_truthup.py`.
+- Part C leaves the release authority for its own normative home (source:
+  `spec/acpgen_and_monitor.spec`, the `## Part C` pointer; `spec/monitoring.spec`,
+  §0): the pointer is imperative, one heading matches it, and it records the
+  extraction; `spec/monitoring.spec` is now English with a rewritten §0 that
+  says a proposal SHALL NOT override it and amends through the approval gate.
+  The translation is lossless against the removed slice as a one-shot,
+  commit-pinned record; it is not a live assertion.
+- Part B §7 records the `select` norm before the code that emits it (source:
+  `spec/acpgen_and_monitor.spec`, Part B §7 `R-A-11`): the closed key map, the
+  header literal, the three status words with one spelling each, the two empty
+  sentences, and the width and refusal rules cross-referenced to §5.2 items 8,
+  12 and 16 instead of restated. Requirement identifiers only: no version token
+  and no §13 row, so a Part B landing cannot breach §20 V1 or V6.
+- Code-dependent specification text (source: `spec/acpgen_and_monitor.spec`,
+  Part A §5.2, §12, §13, §16.8 and §16.12): the console width rule as a soft
+  budget of 80 columns with a preserved-token floor and a three-step clip
+  order, the four §5.2 state sentences, the `DB-20` and `DB-23` rule sentences,
+  the corrected tracked-`tests/` sentence, and the §12 unmet list that now
+  distinguishes delivered from still-unmet.
+- The orchestration component moves from `1.11.0` to `1.15.0` (source:
+  `spec/acpgen_and_monitor.spec`, Part A header row, §13 and §16.12; the
+  coupling rule the same landing writes): the component value is the highest
+  delivered capability amendment id, so it moved in one commit with the rule
+  that derives it. `python -m orchestration --version` prints
+  `python.exe -m orchestration 1.15.0`; the single historical carrier is the
+  `S1-02` record, which keeps its quote.
+- One transcript renderer for four surfaces (source:
+  `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-02`): `views.transcript_text`,
+  `transcripts.render`, `render_text_line`, `views.follow_transcript`,
+  `external.render_external_text` and the GUI live tail produce byte-identical
+  lines for one record set at equal width, and `format_tail_line` is gone. One
+  record is one physical line: control bytes, `\n`, `\r` and `\t` are removed or
+  collapsed inside `clip()`. A record whose kind the label set does not name
+  takes `UPDATE` (it was uppercased before), a missing `USAGE` counter prints
+  `-` (it printed `?`), and a tool title that resolves nowhere prints
+  `id=<toolCallId>`. Width is one `fit(line, width)` step: 80 columns for
+  `transcript`, `--follow` and the MCP tool, the pane's column count for the
+  GUI, and no width by default.
+- `acpgen generate --target all` writes the whole tree of §11 in one atomic
+  publication (source: `spec/acpgen_and_monitor.spec`, Part B §11, §12 and
+  §13): `out/ddl`, `out/load` **and** `out/odt`, one report table, one
+  `manifest.json` naming the three phases and one `os.replace` publish. `all`
+  is also the default, so a plain `generate` produces the three phases, and
+  `deploy --dry-run` over that tree plans the ODT steps. The summary count is
+  the number of files the tree holds, asserted from the tree rather than pinned
+  as a numeral. Nine committed L3/L4 assertions were re-pinned in the same
+  commit.
+- Governance registration (source: `spec/acpgen_and_monitor.spec`, Part A §20
+  V4 read with `agents/`): `spec_specialist` is registered at four sites, in
+  `AGENTS.md` (role table and the planning list) and in `docs/team-workflow.md`
+  (canonical-model name list and role-gatekeeping table), replacing a bullet
+  that cited a test file which does not exist. The Part C ownership line names
+  the `developer` as accountable owner and the `itso` as redaction reviewer.
+  `AGENTS.md` gains the standing blob-pin rule and the re-pin procedure.
+- Live documentation corrected against the implementation: `docs/monitoring.md`
+  (`--version` reads `1.15.0`; the `deliver` and `acpgen --version` rows name
+  the authority; the `select` row loses a `--schema` option the parser does not
+  have; the `gui` row describes what serves), `docs/orchestration.md` and
+  `docs/team-workflow.md` (the authority path; the unlanded-command sentence),
+  and `README.md` (the snapshot-selection paragraph, the unlanded-command
+  sentence and the authority link).
 
 ### Fixed
 
@@ -78,6 +208,68 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are implemented, and the `deliver` row now records that `--release` takes no
   argument (version read from the `spec/acpgen.spec` header, Part A §11.1).
   Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+- Five generator defects confirmed on the committed goldens before the change
+  and fixed in one commit (source: `spec/acpgen_and_monitor.spec`, Part B §10,
+  §10.3, §11 and §15.6): `DB-1` a Python tuple repr reached the `first_seen`
+  projection of every link load file (12 repr lines per file before, 0 in every
+  committed `.sql` after, with the business key projected through
+  `KEEP (DENSE_RANK FIRST ORDER BY LOAD_DTS, CDC_SCN)` and the hub and link
+  grouped by the hash key alone); `DB-3` and `DB-19` the ordering and dedup
+  chain; `DB-20` and `DB-23` are now refused with a coded error naming the
+  object from the model path, so `validate` and `generate` fail identically and
+  the two refusal strings render through the existing `presentation` tokens
+  (`presentation.py` was not edited). The five committed `manifest.json` files
+  were regenerated **once**, by a regenerator with `--plan` and `--write` and a
+  round-trip test; acceptance is a recompute-on-disk check over every entry, and
+  no committed golden file was added or removed. A token-shape scanner asserts
+  that no generated `.sql` carries `.` followed by `(`, a `[` or `]`, or a bare
+  `None`/`True`/`False`. Covered by `tests/test_acpgen_sql_validity.py`.
+- `docs/tasks/L0.md`, `docs/tasks/L3.md`, `docs/tasks/L5.md`,
+  `docs/tasks/B-L1a.md`, `docs/tasks/A2.md` and `docs/tasks/S1.md` corrected in
+  place where the implementation falsified them: `acpgen/gui.py` is no longer
+  absent and the GUI denylist test is no longer skipped; `--target odt` no
+  longer refuses and `--target all` is three phases, not two; the `OD-L5-1`
+  record states what the later decision closed; `select --interactive` is
+  implemented rather than refusing; and the component version reads `1.15.0`,
+  not `1.11.0`. Their own historical measurements keep their commit and their
+  host, and one dead specification link in `L0.md` was repointed.
+
+### Removed
+
+- `spec/acpgen.spec` is retired (source: `spec/acpgen_and_monitor.spec`, Part A
+  §20 V4; the authority switch above). It is not restored and not recreated:
+  the 2489-line merged text stays recoverable from the object store
+  (`git cat-file blob 0a51818c...`, also reachable as
+  `git show 97924a0:spec/acpgen.spec`) and the 292-line `acpgen2` proposal it
+  briefly held stays at `32a998d:spec/acpgen.spec`. The retirement is what makes
+  the uniqueness control enforceable: `grep -rl '^| *Version' spec/` returns
+  exactly one file. Recorded in `docs/README.md` and
+  `docs/tasks/spec-authority.md`; superseded citations are marked in place by
+  the correction-notice convention, and the `CHANGELOG.md` occurrences above
+  stay as frozen history.
+
+### Security
+
+- Redaction is one invariant across the reset path and the delta path (source:
+  `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`): `monitor._tail_reset`
+  renders `redact(record)` for every element, `views.transcript_text` redacts
+  what it reads, and no surface -- CLI pretty path, `--follow`, MCP tool, GUI
+  live tail -- prints a line whose fields `redact()` would change. The masked
+  form `key: ***REDACTED***` is norm text and is asserted at the entry points.
+  Two residues are registered with codes instead of being waived:
+  `BLK-REDACT-OPEN-KEYS` and `BLK-REDACT-PROSE-VALUE`.
+- Sandbox spawn environments are default-deny (source:
+  `spec/acpgen_and_monitor.spec`, Part A §19): `sandbox.spawn_env` hands the
+  child the eleven-name allowlist plus a **run-scoped** display grant, never the
+  console environment, and the grant travels through the console's own store and
+  is deleted when the run ends. The display refusal is defined rather than
+  adjective: a `:N` unix socket is local, `localhost:N`, `127.0.0.1:N` and
+  `[::1]:N` are forwarded displays that require the grant, any other host is
+  refused, and `XAUTHORITY` is granted only together with a display grant. The
+  refusal never echoes the value, because a `DISPLAY` can carry a host name.
+  Covered by `tests/test_orchestration_sandbox.py` and
+  `tests/test_orchestration_state.py` (set equality over
+  `child.keys() == ENV_ALLOWLIST | granted`, both granted and ungranted).
 
 ### Added
 

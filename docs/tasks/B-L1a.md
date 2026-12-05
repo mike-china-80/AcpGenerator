@@ -253,19 +253,25 @@ OK (skipped=1)
 164 passed, 1 skipped, 286 subtests passed in 6.49s
 ```
 
-The single skip is L0's `test_static_scans.py::GuiDenylistTests` (no
-`acpgen/gui.py` yet, task G1). `MIN_TESTS` (55) was not touched: the suite now
+The single skip at this commit is L0's
+`test_static_scans.py::GuiDenylistTests` (no
+`acpgen/gui.py` yet, task G1). That file landed in task `T5` (`8f7dca8`), so the
+test no longer skips and the suite's declared skip set holds eleven ids, none of
+them this test. `MIN_TESTS` (55) was not touched: the suite now
 collects 165 items. `git status --porcelain` after the run lists only this task's
 files (see the task report) plus the pre-existing A2 changes in the shared
 worktree.
 
 ## Known limits
 
-- **The interactive menu is not implemented.** `select --interactive` refuses
-  twice over: without a TTY (one `Error:` line, exit 1, zero stdin bytes) and,
-  on a TTY, with `Error: the interactive selector is not implemented in this
-  build`. `BLK-TTY-INTERACTIVE` remains open; no scripted-input option was added
-  (PD-1).
+- **The interactive menu was not implemented at this commit.** `select
+  --interactive` refused twice over: without a TTY (one `Error:` line, exit 1,
+  zero stdin bytes) and, on a TTY, with `Error: the interactive selector is not
+  implemented in this build`. Task `T6` (`6f8a69c`) removed the second line and
+  implemented the prompt of Part B §7 `R-A-11`, so only the non-TTY refusal
+  remains, as `presentation.require_tty`; `BLK-TTY-INTERACTIVE` and
+  `NT-TTY-SELECT` are still open because no scripted-input option was added
+  (PD-1) and the proof on a real terminal is still owed.
 - **Live lineage is absent.** `discover` cannot read a schema: `oracledb` is not
   installed and the query set is task B-L1b's. The live path fails with one coded
   line (`DISCOVERY_DRIVER_MISSING` without the `db` extra,
