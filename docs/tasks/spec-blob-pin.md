@@ -26,19 +26,31 @@ tester and the verdict is not in this file.
 
 ## 1. The pin
 
-Measured at `git rev-parse HEAD` → `fc5fc24d5f31a782ffae722ceb0b66cde07693c4`:
+**Re-pinned at the `v2.3.0` implement pass.** The pin below was taken at
+`fc5fc24` for the reviewed blob; the one spec write of the implement pass moved
+it, and the constants now name `d876aec`. Both states are recorded, because the
+re-pin is the record (§5) and a note that only carried the new numbers would not
+show what moved.
+
+| File | sha256 at `fc5fc24` (reviewed blob) | at `d876aec` (current pin) | Lines | Declared as |
+| --- | --- | --- | --- | --- |
+| `spec/acpgen_and_monitor.spec` | `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376` | `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5` | 3074 → **3079** | `AUTHORITY_SHA256`, `AUTHORITY_LINE_COUNT` |
+| `spec/monitoring.spec` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` (unchanged) | 127 → 127 | `MONITORING_SHA256`, `MONITORING_LINE_COUNT` |
+| the commit the pin names | `fc5fc24…` | `d876aec…` | — | `PINNED_COMMIT` (full 40-hex in the module) |
+
+Measured at `git rev-parse HEAD` → `d876aec4d3c3dc0a8d202b2501b9fff2568f97a9`:
 
 ```
 cd /mnt/c/DEV/AcpGenerator
 sha256sum spec/acpgen_and_monitor.spec spec/monitoring.spec
 wc -l spec/acpgen_and_monitor.spec spec/monitoring.spec
+git show d876aec:spec/acpgen_and_monitor.spec | sha256sum    # the committed text
+git show d876aec:spec/acpgen_and_monitor.spec | wc -l
 ```
 
-| File | sha256 | Lines | Declared as |
-| --- | --- | --- | --- |
-| `spec/acpgen_and_monitor.spec` | `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376` | 3074 | `AUTHORITY_SHA256`, `AUTHORITY_LINE_COUNT` |
-| `spec/monitoring.spec` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` | 127 | `MONITORING_SHA256`, `MONITORING_LINE_COUNT` |
-| the commit the pin names | — | — | `PINNED_COMMIT = "fc5fc24…"` (full 40-hex in the module) |
+The committed text and the working tree agree on both measures, which is the
+claim `PINNED_COMMIT` makes: the constant names a commit that carries the blob
+the constants describe.
 
 The component spec carries a pin of its own because Part C's two-phase token
 clause is part of the same security set and its normative home is that file
@@ -55,7 +67,7 @@ removed, say — would carry a different byte stream, and that is a re-pin event
 with a stated reason (section 5), not a silent pass.
 
 `PINNED_COMMIT` is an anchor, not decoration: two tests read
-`git show fc5fc24…:<path>` and require its sha256 and line count to equal the
+`git show d876aec…:<path>` and require its sha256 and line count to equal the
 declared pair, so a constant re-pinned to text the named commit does not carry
 reddens.
 
@@ -72,22 +84,28 @@ grep -n '^### 19\.\|^## 19\.' spec/acpgen_and_monitor.spec
 
 ## 2. The enumerated security heading set
 
-Seven headings, each matched by **document + Part + section number + stable
+Eight headings, each matched by **document + Part + section number + stable
 prefix** (`DECLARED_HEADINGS` in the module). The comparison is a **set
 equality** against every heading the two texts actually carry, and a second
 equality over occurrence counts.
+
+Locator 4 was added at the `v2.3.0` implement pass and is the review's `S-4`
+finding: `### 16.5 Guardrails and security` was enumerated while `### 16.8 Live
+tail of the selected transcript`, which carries `R-A-03`, was not — so the only
+gate on the write that voids the security verdict would have been the sha256.
 
 | # | Document | Part | Number | Stable prefix | The heading line as carried |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `spec/acpgen_and_monitor.spec` | A | `9.4` | `Two-phase MCP confirm — one-time tokens` | `### 9.4 Two-phase MCP confirm — one-time tokens (L4d)` |
 | 2 | `spec/acpgen_and_monitor.spec` | A | `10` | `Guardrails for control actions` | `## 10. Guardrails for control actions` |
 | 3 | `spec/acpgen_and_monitor.spec` | A | `16.5` | `Guardrails and security` | `### 16.5 Guardrails and security` |
-| 4 | `spec/acpgen_and_monitor.spec` | A | `19` | `Dev sandboxes over ACP` | `## 19. Dev sandboxes over ACP (v1.7 — normative, implemented in v1.7.0)` |
-| 5 | `spec/acpgen_and_monitor.spec` | A | `19.2` | `Guardrails` | `### 19.2 Guardrails` |
-| 6 | `spec/acpgen_and_monitor.spec` | B | `13` | `Connections and secrets` | `## 13. Connections and secrets` |
-| 7 | `spec/monitoring.spec` | — | `4` | `Two-phase control tokens` | `## 4. Two-phase control tokens` |
+| 4 | `spec/acpgen_and_monitor.spec` | A | `16.8` | `Live tail of the selected transcript` | `### 16.8 Live tail of the selected transcript (v1.5 — normative)` |
+| 5 | `spec/acpgen_and_monitor.spec` | A | `19` | `Dev sandboxes over ACP` | `## 19. Dev sandboxes over ACP (v1.7 — normative, implemented in v1.7.0)` |
+| 6 | `spec/acpgen_and_monitor.spec` | A | `19.2` | `Guardrails` | `### 19.2 Guardrails` |
+| 7 | `spec/acpgen_and_monitor.spec` | B | `13` | `Connections and secrets` | `## 13. Connections and secrets` |
+| 8 | `spec/monitoring.spec` | — | `4` | `Two-phase control tokens` | `## 4. Two-phase control tokens` |
 
-Locator 7 is the Part C two-phase token clause and it is located by its
+Locator 8 is the Part C two-phase token clause and it is located by its
 **translated** heading. Before `T1b-1` the heading was French; `git show
 a7f3f5c:spec/monitoring.spec` prints `## 4. Tokens de contrôle à deux phases`,
 and the English title is what the pin names now. A test asserts the English
@@ -113,7 +131,7 @@ Commands, from `/mnt/c/DEV/AcpGenerator/tests`:
 | Class | Claim | What reddens it |
 | --- | --- | --- |
 | `AuthorityBlobPinTests` | the two files are the pinned blobs; the pinned commit carries them | any write under `spec/` that changes a byte or a line of either file; a constant re-pinned to text the named commit does not carry |
-| `SecurityHeadingSetTests` | the seven security headings, and only those, are present, once each, in the Part they belong to | an absent heading; a stray heading carrying a declared prefix at another number; a heading moved to another Part; an unnumbered copy; a duplicated heading; a reworded heading |
+| `SecurityHeadingSetTests` | the eight security headings, and only those, are present, once each, in the Part they belong to | an absent heading; a stray heading carrying a declared prefix at another number; a heading moved to another Part; an unnumbered copy; a duplicated heading; a reworded heading |
 | `KeySetAgreementTests` | the closed key set `R-A-03` lists is the set `orchestration.transcripts` masks | a name the detector drops; a name it masks beyond the list; a hard-coded tuple in place of the derivation; a list whose stated cardinality disagrees with it |
 
 Every check is a predicate over text, and each planted-violation test applies the
@@ -122,15 +140,15 @@ under `spec/` and owns no byte of it.
 
 ### The key-set agreement
 
-`R-A-03` (Part A §16.8) closes the key set at eight names — `password`,
-`passwd`, `secret`, `token`, `api_key`, `apikey`, `authorization`, `auth` — and
+`R-A-03` (Part A §16.8) closes the key set at nine names — `password`,
+`passwd`, `secret`, `token`, `api_key`, `apikey`, `authorization`, `auth`, `cookie` — and
 `orchestration/transcripts.py` derives its own set from that item at import
 (`SECRET_KEYS = secret_keys_from(_authority_text())`). The module reads the list
 with **its own** parser, never with `transcripts`'s, because comparing two
 readings that share one implementation proves nothing. Four assertions then hold
 the agreement:
 
-1. the item is stated exactly once, and its own sentence ("closed, eight names")
+1. the item is stated exactly once, and its own sentence ("closed, nine names")
    agrees with the number of names it lists;
 2. the tuple read out of the authority equals `transcripts.SECRET_KEYS`,
    in the authority's order;
@@ -265,8 +283,31 @@ unreviewed one.
 
 **After a re-pin the specification gate and the ITSO review are re-run at the new
 blob**, and no earlier verdict, review result or acceptance check carries over
-(plan §4.0 item 2; `AGENTS.md`, "Standing blob-pin rule"). This task does not
-re-pin: it pins `39d7620b…` / 3074 lines, the blob it was assigned.
+(plan §4.0 item 2; `AGENTS.md`, "Standing blob-pin rule"). `T11` did not re-pin:
+it pinned `39d7620b…` / 3074 lines, the blob it was assigned.
+
+### The re-pin the `v2.3.0` implement pass took
+
+The implement pass's one spec write (review finding `K-2`: `R-A-03`'s key set
+widened to nine names, its cardinality word moved with the list, and the argv
+positional rule `K-1` implements stated beside it) moved the authority, so the
+procedure above ran:
+
+| Step | Measurement |
+| --- | --- |
+| before the write | `git rev-parse HEAD` → `b593ac1…`; `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376`, 3074 lines |
+| after the write | `git rev-parse HEAD` → `d876aec4d3c3dc0a8d202b2501b9fff2568f97a9`; `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, 3079 lines |
+| the committed text | `git show d876aec:spec/acpgen_and_monitor.spec \| sha256sum` → `8fc1bd41…`; `\| wc -l` → 3079 |
+| component spec | unchanged: `8140ed22…`, 127 lines |
+| heading set | locator 4 (`### 16.8`) added; the other seven rows unchanged |
+| ordering | the blob landed at `d876aec`; the constants moved in the landing after it, because `PINNED_COMMIT` must name a commit that already carries the blob |
+
+**What the move voids, stated rather than implied:** every verdict taken at
+`39d7620b` — including the withheld security set the review recorded — is void
+for `8fc1bd41`, the specification gate is re-run at the new blob, and `C12` and
+`IT-10` are **owed**, not closed, until that review is issued. A green pin says
+only that the set is the set that was pinned.
+
 
 ## 6. What this pin is not — the honest limits
 

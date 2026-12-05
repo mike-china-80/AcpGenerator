@@ -60,7 +60,7 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 
 # --- The pin -----------------------------------------------------------------
 #
-# Measured at `fc5fc24`, working tree clean, win64 CPython 3.14.7 (MSC v.1944
+# Measured at `d876aec`, working tree clean, win64 CPython 3.14.7 (MSC v.1944
 # 64-bit, Windows-11-10.0.26300). The commands are in
 # `docs/tasks/spec-blob-pin.md` section 1:
 #
@@ -72,9 +72,15 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 # `sha256sum` and this module both hash the file's bytes as the working tree
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
-PINNED_COMMIT = "fc5fc24d5f31a782ffae722ceb0b66cde07693c4"
-AUTHORITY_SHA256 = "39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376"
-AUTHORITY_LINE_COUNT = 3074
+#
+# The previous pin was `fc5fc24` / `39d7620b…` / 3074 lines. The move is the
+# `v2.3.0` implement pass's one spec write: `R-A-03`'s key set widened to nine
+# names, its cardinality word moved with the list, and the argv positional rule
+# stated beside it. `docs/tasks/spec-blob-pin.md` section 5 records the re-pin;
+# no verdict taken at the previous blob carries over to this one.
+PINNED_COMMIT = "d876aec4d3c3dc0a8d202b2501b9fff2568f97a9"
+AUTHORITY_SHA256 = "8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5"
+AUTHORITY_LINE_COUNT = 3079
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
