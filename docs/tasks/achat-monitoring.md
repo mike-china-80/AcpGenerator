@@ -322,14 +322,19 @@ with its count; no row is a whole-suite claim on both interpreters.
 | --- | --- | --- | --- |
 | Clean tree: `git archive` of `4b850af` extracted in `build/base-check`, with only this task's files applied | venv 3.14.7 | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` | `Ran 715 tests` / `OK (skipped=11)` |
 | Same clean tree | `/usr/bin/python3.11` | `python3.11 -m unittest discover -s tests` | `Ran 297 tests` / `FAILED (failures=3, errors=22, skipped=3)` |
+| **Verification anchor: `git archive` of the committed task commit `94156e7`** | venv 3.14.7 | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` | `Ran 801 tests` / `OK (skipped=11)` |
+| Same committed commit | `/usr/bin/python3.11` | `python3.11 -m unittest discover -s tests` | `Ran 299 tests` / `FAILED (failures=3, errors=26, skipped=3)` |
 | Live worktree, whole suite | venv | `-B -m unittest discover -s tests` | `Ran 801 tests` / `FAILED (failures=17, skipped=11)` |
 | `achat` modules only | venv | `-B -m unittest discover -s tests -p 'test_achat_*.py'` | `Ran 192 tests` / `OK (skipped=10)` |
 
-The 3.11 clean-tree row carries the **same failure signature** as the pinned baseline at `cd3191a`
+The 3.11 rows carry the **same failure signature** as the pinned baseline at `cd3191a`
 (`Ran 105` / `FAILED (failures=3, errors=22)`): all of it is the pre-existing `ruamel` truncation,
-eleven modules do not import on 3.11, which yields eleven `_FailedTest` placeholders plus eleven
-`test_every_module_executes_at_least_one_item` subtest failures — the 22 errors. The collected total
-grew from 105 to 297 because more modules import now; the green/red shape did not change.
+modules that do not import on 3.11, which yields one `_FailedTest` placeholder plus one
+`test_every_module_executes_at_least_one_item` subtest failure per module — the 22 errors at
+`4b850af`, and 26 at the committed task commit because the branch head added two more importing
+modules (thirteen modules, thirteen placeholders, thirteen subtest failures). The collected total
+grew with every added module; the green/red shape did not change, and **no `achat` id fails on
+either interpreter** (`Ran 192` / `OK (skipped=1)` on 3.11).
 
 The 17 live-worktree failures are all the concurrent L5 lane, in files this task neither edited nor
 committed: `test_acpgen_odt` 8, `test_acpgen_deploy_dryrun` 6, `test_acpgen_rules_multi_active` 3.
