@@ -20,7 +20,14 @@ What this module proves:
   changes the generated description;
 - :mod:`acpgen.odt_api` is the single client seam, imports the driver only inside
   a function, and applies a generated plan through the documented four
-  operations, proven with a recorder client and no database.
+  operations, proven with a recorder client and no database;
+- **every docstring of the tree is escaped content** and every source view that
+  reaches one is an allowlisted identifier: a quote, a triple quote, a backslash
+  or a triple-quote-plus-code shape cannot end a docstring or reopen a literal,
+  and a view renamed ``A"B`` in the model and in the snapshot makes
+  ``generate --target odt`` exit 1 with one ``Error:`` line and no file at all,
+  in ``odt/entities.py`` (``SOURCE_ENTITIES``) and in the data flow of the
+  object alike.
 
 **Blocked, not proven here** (never a claim that an object was created):
 ``BLK-ODT-07`` - section 15.8b, the objects actually created or updated in an ODT
@@ -53,7 +60,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support.staticscan as staticscan  # noqa: E402
 
 from acpgen import cli, errors, generate, log, manifest, model, odt_api  # noqa: E402
-from acpgen import odtgen, rules, sqlgen, workspace  # noqa: E402
+from acpgen import odtgen, rules, snapshot, sqlgen, workspace  # noqa: E402
 
 GOLDEN = TESTS_DIR / "fixtures" / "golden" / "odt"
 METADATA = TESTS_DIR / "fixtures" / "metadata" / "CDC_VIEW.json"
@@ -769,6 +776,160 @@ class RuleDrivenTests(OdtTestCase):
                 with self.assertRaises(errors.GenerationError) as raised:
                     odtgen.dataflow_file(name)
                 self.assertEqual(raised.exception.code, "GENERATE_IDENTIFIER")
+
+
+PROBE = "odt/dataflows/PROBE.py"
+PROBE_TITLE = "ODT data flow of PROBE (hub)."
+#: One shape per way a docstring line can leave its literal: a bare quote, the
+#: three-quote delimiter, the delimiter plus a statement, a backslash, and the
+#: two together.
+DOCSTRING_HOSTILE = (
+    'A"B',
+    'A"""B',
+    'A""" + print("pwn") + """B',
+    "A\\B",
+    'A\\"""B"""C',
+)
+INJECTED = DOCSTRING_HOSTILE[2]
+PROBE_SOURCE = "Source view {value}."
+
+
+class DocstringEscapeTests(OdtTestCase):
+    """``odtgen._docstring`` escapes its content: no line can end it early.
+
+    One choke point for every docstring of the tree. A source view is now refused
+    before it reaches one, but the prose of another task could still carry a
+    quote, and ``odt/deploy.py`` imports every data flow with ``exec_module``: an
+    unescaped literal would be executed as code instead of read as text.
+    """
+
+    def render(self, value):
+        """Write one probe module whose docstring names a view of that shape."""
+
+        lines = [PROBE_TITLE, "", PROBE_SOURCE.format(value=value), ""]
+        lines.extend(odtgen.FLOW_NOTES)
+        text = odtgen._document(
+            [
+                odtgen._docstring(lines),
+                [odtgen._constant("SOURCE_VIEW", odtgen._py(value))],
+            ],
+            PROBE,
+        )
+        # The closing delimiter sits on its own line, so the content ends with
+        # one newline: every line is renderable and the read value is exact.
+        return self.write(f"probe/{PROBE}", text), "\n".join(lines) + "\n"
+
+    def test_a_quote_a_triple_quote_or_a_backslash_cannot_end_the_docstring(self):
+        for value in DOCSTRING_HOSTILE:
+            with self.subTest(value=value):
+                path, expected = self.render(value)
+                compile(path.read_text(encoding="ascii"), str(path), "exec")
+                module = _load(path)
+                self.assertEqual(module.__doc__, expected)
+                self.assertEqual(module.SOURCE_VIEW, value)
+
+    def test_a_triple_quote_plus_code_shape_is_read_as_text_and_not_run(self):
+        path, expected = self.render(INJECTED)
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            module = _load(path)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertEqual(module.__doc__, expected)
+        self.assertEqual(module.SOURCE_VIEW, INJECTED)
+        self.assertIn('Source view A""" + print("pwn") + """B.', module.__doc__)
+
+    def test_an_ordinary_line_is_rendered_byte_for_byte(self):
+        self.assertEqual(
+            odtgen._docstring([PROBE_TITLE, "", "Source view CUSTOMER_V.", ""]),
+            ['"""' + PROBE_TITLE, "", "Source view CUSTOMER_V.", "", '"""'],
+        )
+
+
+class SourceViewRefusalTests(OdtTestCase):
+    """A source view name that is not allowlisted refuses; nothing is published."""
+
+    message = 'a source view name is not an allowlisted Oracle identifier: A"B'
+
+    def rename(self, name='A"B'):
+        """Rename the CUSTOMER_V source view in the model and in the snapshot.
+
+        The value is written as one single-quoted YAML scalar so that every shape
+        of the section 4 identifier criterion reaches the generator unchanged
+        instead of being read as YAML syntax.
+        """
+
+        self.write(
+            "acp_model.yaml",
+            COMMITTED_MODEL.read_text(encoding="utf-8").replace(
+                "name: CUSTOMER_V", f"name: '{name}'"
+            ),
+        )
+        document = json.loads(METADATA.read_text(encoding="utf-8"))
+        for entry in document["objects"]:
+            if entry["name"] == "CUSTOMER_V":
+                entry["name"] = name
+        self.write("metadata/CDC_VIEW.json", json.dumps(document))
+
+    def current(self):
+        """Return the renamed model and its snapshot."""
+
+        return (
+            model.load_model(self.root / "acp_model.yaml"),
+            snapshot.Snapshot.load(self.root / "metadata" / "CDC_VIEW.json"),
+        )
+
+    def test_the_odt_target_refuses_the_renamed_source_view(self):
+        self.rename()
+        code, out, err = self.run_cli(["generate", "--target", "odt"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertTrue(err.startswith("Error: "), err)
+        self.assertEqual(err.splitlines(), ["Error: " + self.message])
+        self.assertEqual(self.tree(), {})
+
+    def test_the_other_shapes_of_the_identifier_criterion_are_refused(self):
+        """The section 4 shapes, on the ODT side, with an empty ``out/``.
+
+        An embedded newline is not expressible as a one-line YAML scalar of this
+        fixture, and ``acpgen.odtgen._py`` / ``_checked`` already refuse a control
+        character at the value level; every other shape of the criterion reaches
+        the source view guard of this module.
+        """
+
+        for value in ("X; DROP TABLE", "A--B", "{{7*7}}", "A B", "A" * 129):
+            with self.subTest(value=value):
+                self.rename(value)
+                code, out, err = self.run_cli(["generate", "--target", "odt"])
+                self.assertEqual(code, 1, err)
+                self.assertEqual(out, "")
+                self.assertEqual(len(err.splitlines()), 1, err)
+                self.assertTrue(
+                    err.startswith(
+                        "Error: a source view name is not an allowlisted Oracle"
+                        " identifier: "
+                    ),
+                    err,
+                )
+                self.assertEqual(self.tree(), {})
+
+    def test_the_entities_module_refuses_it_on_its_own(self):
+        self.rename()
+        current, found = self.current()
+        with self.assertRaises(errors.GenerationError) as raised:
+            odtgen.entities(current, found, sqlgen.objects(current))
+        self.assertEqual(raised.exception.code, "GENERATE_IDENTIFIER")
+        self.assertEqual(str(raised.exception), self.message)
+
+    def test_the_rdv_dataflow_of_the_object_refuses_it_on_its_own(self):
+        self.rename()
+        current, found = self.current()
+        hub = [
+            item for item in sqlgen.objects(current) if item.kind == rules.KIND_HUB
+        ][0]
+        with self.assertRaises(errors.GenerationError) as raised:
+            odtgen.dataflow(current, found, hub, 1)
+        self.assertEqual(raised.exception.code, "GENERATE_IDENTIFIER")
+        self.assertEqual(str(raised.exception), self.message)
 
 
 class SeamTests(OdtTestCase):

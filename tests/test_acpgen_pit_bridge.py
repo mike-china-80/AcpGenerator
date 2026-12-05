@@ -20,7 +20,11 @@ What this module proves, offline:
   `SYSDATE` or `SYSTIMESTAMP`, every load value is a bind, and no credential key
   reaches `out/`;
 - a model that declares no PIT and no Bridge writes no BV artifact, and every
-  inconsistent PIT or Bridge is a coded refusal with no published tree.
+  inconsistent PIT or Bridge is a coded refusal with no published tree;
+- a source view renamed `A"B` in the model and in the snapshot is refused by the
+  ODT phase through the PIT path and through the Bridge path, by `--target odt`
+  and by `--target all`, with one `Error:` line naming the value and no file
+  published, and every module of a valid BV tree still compiles.
 
 **Blocked, never "passed" here:** `BLK-PIT-BRIDGE` - no Business Vault schema is
 reachable from this environment, so the calendar, the column set and the
@@ -570,6 +574,87 @@ class OdtAlignmentTests(BvTestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
+
+
+class OdtSourceViewTests(BvTestCase):
+    """The ODT phase refuses a source view name that is not allowlisted (B-1).
+
+    A PIT names the view of its hub and a Bridge the view of its first link, in
+    the docstring and in the ``SOURCE`` constant of their module, so the allowlist
+    refusal the load SQL applies must cover the Business Vault path too: a view
+    renamed ``A"B`` in the model and in the snapshot exits non-zero and publishes
+    nothing, and every module of a valid BV tree still compiles.
+    """
+
+    quoted = 'A"B'
+    message = 'a source view name is not an allowlisted Oracle identifier: A"B'
+    hub_view = "CUSTOMER_V"
+    link_view = "ORDER_LINE_V"
+
+    def rename(self, view):
+        """Rename one source view of the model and of the snapshot."""
+
+        self.write_model(
+            self.model_text().replace(f"name: {view}", f"name: {self.quoted}")
+        )
+        path = self.root / "metadata" / "CDC_VIEW.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        for entry in document["objects"]:
+            if entry["name"] == view:
+                entry["name"] = self.quoted
+        path.write_text(json.dumps(document), encoding="utf-8")
+
+    def refuse(self, view, target):
+        """Rename ``view``, run one target and return the single stderr line."""
+
+        self.rename(view)
+        code, out, err = self.run_cli(["generate", "--target", target])
+        self.assertEqual(code, 1, err)
+        self.assertEqual(out, "")
+        self.assertTrue(err.startswith("Error: "), err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(self.tree(), {})
+        return err
+
+    def test_the_odt_target_refuses_the_pit_source_view(self):
+        err = self.refuse(self.hub_view, "odt")
+        self.assertEqual(err.splitlines(), ["Error: " + self.message])
+
+    def test_the_odt_target_refuses_the_bridge_source_view(self):
+        err = self.refuse(self.link_view, "odt")
+        self.assertEqual(err.splitlines(), ["Error: " + self.message])
+
+    def test_the_all_target_refuses_the_pit_source_view(self):
+        err = self.refuse(self.hub_view, "all")
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn(self.quoted, err)
+
+    def test_the_all_target_refuses_the_bridge_source_view(self):
+        err = self.refuse(self.link_view, "all")
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn(self.quoted, err)
+
+    def test_every_module_of_a_valid_bv_tree_compiles(self):
+        code, out = self.run_generate(target="odt")
+        self.assertEqual(code, 0, out)
+        tree = self.tree()
+        for relative in (f"odt/dataflows/{PIT}.py", f"odt/dataflows/{BRIDGE}.py"):
+            with self.subTest(relative=relative):
+                self.assertIn(relative, tree)
+                self.assertIn(b"Source view ", tree[relative])
+        for relative in sorted(name for name in tree if name.endswith(".py")):
+            with self.subTest(relative=relative):
+                compile(tree[relative].decode("ascii"), relative, "exec")
+
+    def test_the_pit_module_still_names_its_source_view_as_text(self):
+        self.run_generate(target="odt")
+        self.assertIn(
+            b"Source view CUSTOMER_V.\n", self.tree()[f"odt/dataflows/{PIT}.py"]
+        )
+        self.assertIn(
+            b"Source view ORDER_LINE_V.\n",
+            self.tree()[f"odt/dataflows/{BRIDGE}.py"],
+        )
 
 
 class RefusalTests(BvTestCase):
