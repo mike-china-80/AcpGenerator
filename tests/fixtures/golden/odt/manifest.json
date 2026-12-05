@@ -60,19 +60,27 @@
       "sha256": "edb95c5aa436beaf013e26f7a34e41cbeb1648f718eb2cd40db707b9117a18f1"
     },
     {
+      "kind": "pit",
+      "name": "PIT_CUSTOMER",
+      "artifact": "odt/dataflows/PIT_CUSTOMER.py",
+      "phase": "odt",
+      "order": 7,
+      "sha256": "12c9d0a750dd31ea29fcc256b2ff394367b9b33211753c39682a7a6f18b47560"
+    },
+    {
       "kind": "workflow",
       "name": "WORKFLOW",
       "artifact": "odt/workflow.py",
       "phase": "odt",
-      "order": 7,
-      "sha256": "e551457b5c9545cdcbb1a6eb23554af00c5af02acde2278b77ba76ff3008f5cd"
+      "order": 8,
+      "sha256": "662bb9952ce6ff130b313596bb5d4765c27e3d56073b64c485ba7c1f84ce333f"
     },
     {
       "kind": "deploy",
       "name": "DEPLOY",
       "artifact": "odt/deploy.py",
       "phase": "odt",
-      "order": 8,
+      "order": 9,
       "sha256": "3dd4930230fb3759f9c1be168aa9bcc3f3a648425b33b9cbe4705a99a41225e0"
     }
   ]

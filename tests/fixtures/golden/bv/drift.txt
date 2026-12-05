@@ -1,0 +1,5 @@
+~ CUSTOMER_V.CUSTOMER_NO               nullable   key column is nullable
++ CUSTOMER_V.EMAIL                     column     column is not modelled
+- CUSTOMER_V.PROVINCE                  column     not a snapshot column
+~ ORDER_LINE_V.UNIT_PRICE              data_type  not an allowlisted type
+Drift: 4.

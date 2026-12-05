@@ -55,13 +55,15 @@ WHERE c.OBJECT_NAME = :object_name
   AND c.LOAD_PHASE = :load_phase
 FOR UPDATE NOWAIT;
 
--- step 4: run the object files in order: hubs, links, satellites.
+-- step 4: run the object files in order: hubs, links, satellites,
+-- then PIT and Bridge.
 --   1  HUB_CUSTOMER             load/HUB_CUSTOMER.sql
 --   2  LNK_ORDER_PRODUCT        load/LNK_ORDER_PRODUCT.sql
 --   3  SAT_CUSTOMER_CDC         load/SAT_CUSTOMER_CDC.sql
 --   4  MSAT_ORDER_PRODUCT_LINE  load/MSAT_ORDER_PRODUCT_LINE.sql
 --   5  ESAT_ORDER_PRODUCT       load/ESAT_ORDER_PRODUCT.sql
 --   6  RTS_CUSTOMER             load/RTS_CUSTOMER.sql
+--   7  PIT_CUSTOMER             load/PIT_CUSTOMER.sql
 
 -- step 5: commit the watermark of one object once its load is
 -- durable.

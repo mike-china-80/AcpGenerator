@@ -60,11 +60,19 @@
       "sha256": "f90d54b4340cd4e7aaa8b2e4eb7f316b48177b08fe7879b2cf1105df88d27656"
     },
     {
+      "kind": "pit",
+      "name": "PIT_CUSTOMER",
+      "artifact": "ddl/40_pit_bridge.sql",
+      "phase": "ddl",
+      "order": 7,
+      "sha256": "a356eb405aac62a685b6928bf7956f58f0313ffe99cf190d67693302f5f9c562"
+    },
+    {
       "kind": "hub",
       "name": "HUB_CUSTOMER",
       "artifact": "load/HUB_CUSTOMER.sql",
       "phase": "load",
-      "order": 7,
+      "order": 8,
       "sha256": "4abfd10a40520aa69d2d7dbcec1ecd006da63d76d95e6ca145a9ae596d3beb22"
     },
     {
@@ -72,7 +80,7 @@
       "name": "LNK_ORDER_PRODUCT",
       "artifact": "load/LNK_ORDER_PRODUCT.sql",
       "phase": "load",
-      "order": 8,
+      "order": 9,
       "sha256": "5dffe803996c237be769139613232083fd6e900965e2e309623582f3f07cc9f9"
     },
     {
@@ -80,7 +88,7 @@
       "name": "SAT_CUSTOMER_CDC",
       "artifact": "load/SAT_CUSTOMER_CDC.sql",
       "phase": "load",
-      "order": 9,
+      "order": 10,
       "sha256": "94bcdec8027fab6c3bd44714aeb74dabc7aeb72fcc9be0b5ebb95e1bed5e865c"
     },
     {
@@ -88,7 +96,7 @@
       "name": "MSAT_ORDER_PRODUCT_LINE",
       "artifact": "load/MSAT_ORDER_PRODUCT_LINE.sql",
       "phase": "load",
-      "order": 10,
+      "order": 11,
       "sha256": "492c5eab17a53f70a44b98e3133a96e59668623ce6ae785536830df15e37f0f1"
     },
     {
@@ -96,7 +104,7 @@
       "name": "ESAT_ORDER_PRODUCT",
       "artifact": "load/ESAT_ORDER_PRODUCT.sql",
       "phase": "load",
-      "order": 11,
+      "order": 12,
       "sha256": "c63db268798609247f1714d635cff91e09b591873415989f569719ccf18a10db"
     },
     {
@@ -104,16 +112,24 @@
       "name": "RTS_CUSTOMER",
       "artifact": "load/RTS_CUSTOMER.sql",
       "phase": "load",
-      "order": 12,
+      "order": 13,
       "sha256": "5b7e101f765995964863d413ef30392da55f6c167411957952380f294c5e63b7"
+    },
+    {
+      "kind": "pit",
+      "name": "PIT_CUSTOMER",
+      "artifact": "load/PIT_CUSTOMER.sql",
+      "phase": "load",
+      "order": 14,
+      "sha256": "30edef421284ca9e4ac1dfd252fa696ce6719854a71633aab1bfa08dfe9007e9"
     },
     {
       "kind": "batch",
       "name": "RUN_BATCH",
       "artifact": "load/run_batch.sql",
       "phase": "load",
-      "order": 13,
-      "sha256": "8ba3b6f5fdf53c7917ca4cdbc4ab4a92e32068a7b9be86d0df538f00d8c53ab0"
+      "order": 15,
+      "sha256": "7673dbaf2e62910c5d08dcca1d6b4e7c76321e4bb7e69db7cd2b26cf1cb33a43"
     }
   ]
 }

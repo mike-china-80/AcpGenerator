@@ -56,6 +56,12 @@ KIND_BATCH = "batch"
 KIND_ENTITIES = "entities"
 KIND_WORKFLOW = "workflow"
 KIND_DEPLOY = "deploy"
+# Task L6 appends the two Business Vault kinds, so a PIT and a Bridge reach the
+# tree through the same manifest, the same staging and the same publication as
+# every RDV object. Append-only: no existing kind changes and the JSON shape of
+# ``HEADER_KEYS``/``ENTRY_KEYS`` is untouched.
+KIND_PIT = "pit"
+KIND_BRIDGE = "bridge"
 MANIFEST_KINDS = (
     KIND_CONTROL,
     KIND_HUB,
@@ -65,6 +71,8 @@ MANIFEST_KINDS = (
     KIND_ENTITIES,
     KIND_WORKFLOW,
     KIND_DEPLOY,
+    KIND_PIT,
+    KIND_BRIDGE,
 )
 
 #: The phases a manifest may record. Task L5 appends ``odt`` to the two phases

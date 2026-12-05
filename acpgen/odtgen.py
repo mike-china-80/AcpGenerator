@@ -63,7 +63,12 @@ WORKFLOW_NAME = "WORKFLOW"
 DEPLOY_NAME = "DEPLOY"
 
 WORKFLOW_LABEL = "ACP_WORKFLOW"
-PENDING_GROUPS = ("pit", "bridge")
+#: Task L6: no group of section 11 is pending any more. The constant stays,
+#: empty, because ``odt/workflow.py`` declares the key and the seam reads it.
+PENDING_GROUPS = ()
+#: The two Business Vault groups, appended to the workflow only when the model
+#: declares a PIT or a Bridge, so a BV-free tree stays byte-identical.
+BV_GROUPS = (sqlgen.KIND_PIT, sqlgen.KIND_BRIDGE)
 GROUP_ORDER = tuple(rules.KIND_ORDER)
 
 BINDS = (
@@ -97,12 +102,13 @@ ENTITIES_NOTES = (
     "odt/workflow.py; this file imports nothing and carries no credential.",
 )
 TITLE_WORKFLOW = "ODT workflow of {count}: hubs, links, then satellites."
+TITLE_WORKFLOW_BV = "ODT workflow of {count}: hubs, links, satellites, PIT, Bridge."
 WORKFLOW_NOTES = (
     "The order is the section 10.4 order of one batch: every hub, then every",
     "link, then the satellites by load pattern and name. PIT and Bridge steps",
-    "follow the satellites once task L6 lands. Every step is a path relative to",
-    "the directory of this file; this file imports nothing and carries no",
-    "credential.",
+    "follow the satellites when the model declares them (task L6). Every step",
+    "is a path relative to the directory of this file; this file imports",
+    "nothing and carries no credential.",
 )
 TITLE_DEPLOY = "ODT entry point of this tree, run by acpgen deploy."
 DEPLOY_NOTES = (
@@ -651,14 +657,17 @@ def workflow(members):
     count = f"{len(members)} data flow" if len(members) == 1 else (
         f"{len(members)} data flows"
     )
+    bv = any(item.kind in sqlgen.BV_KIND_ORDER for item in members)
+    title = TITLE_WORKFLOW_BV if bv else TITLE_WORKFLOW
+    groups = list(GROUP_ORDER) + (list(BV_GROUPS) if bv else [])
     blocks = [
         _docstring(
-            [TITLE_WORKFLOW.format(count=count), ""] + list(WORKFLOW_NOTES)
+            [title.format(count=count), ""] + list(WORKFLOW_NOTES)
         ),
         [
             _constant("NAME", _py(WORKFLOW_LABEL)),
         ]
-        + _tuple_constant("GROUP_ORDER", list(GROUP_ORDER))
+        + _tuple_constant("GROUP_ORDER", groups)
         + _tuple_constant("PENDING_GROUPS", list(PENDING_GROUPS))
         + _tuple_constant("STEPS", [workflow_step(item.name) for item in members]),
         _describe(WORKFLOW_PAIRS),
@@ -686,6 +695,9 @@ def build(current, found):
     """
 
     members = sqlgen.objects(current)
+    # Task L6: the Business Vault objects follow every RDV object, so the
+    # workflow reads hubs, links, satellites, then PIT and Bridge.
+    all_members = list(members) + list(sqlgen.bv_objects(current))
     files = {}
     items = [
         sqlgen.Item(
@@ -693,13 +705,16 @@ def build(current, found):
         )
     ]
     files[ENTITIES_FILE] = entities(current, found, members)
-    for order, item in enumerate(members, 1):
+    for order, item in enumerate(all_members, 1):
         relative = dataflow_file(item.name)
-        files[relative] = dataflow(current, found, item, order)
+        if item.kind in sqlgen.BV_KIND_ORDER:
+            files[relative] = bv_dataflow(current, found, item, order)
+        else:
+            files[relative] = dataflow(current, found, item, order)
         items.append(
             sqlgen.Item(item.kind, item.name, PHASE_ODT, relative)
         )
-    files[WORKFLOW_FILE] = workflow(members)
+    files[WORKFLOW_FILE] = workflow(all_members)
     items.append(
         sqlgen.Item(manifest.KIND_WORKFLOW, WORKFLOW_NAME, PHASE_ODT, WORKFLOW_FILE)
     )
@@ -724,3 +739,87 @@ __all__ = [
     "entities",
     "workflow",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Task L6 - PIT and Bridge data flows of the Business Vault (sections 10.2, 11).
+# ---------------------------------------------------------------------------
+#
+# Appended section. The BV objects come from :func:`acpgen.sqlgen.bv_objects`,
+# their rule record from :data:`acpgen.sqlgen.BV_LOAD_RULES` and their column
+# list from the same ``pit_columns``/``bridge_columns`` functions the DDL uses,
+# so the SQL of a PIT or a Bridge and its ODT description cannot disagree. The
+# shape of a module is the one of every other data flow - the constants of
+# :data:`DESCRIBE_HEAD` plus ``BINDS`` - because ``acpgen/odt_api.py`` pins that
+# key set and is not this task's file.
+#
+# ``odt/entities.py`` keeps naming the RDV side only: its ``describe()`` carries
+# the six keys of ``odt_api.ENTITY_KEYS``, which a BV target list would extend,
+# and that module boundary is L5's. The BV targets are reached through the steps
+# of the workflow, whose ``target`` names ``<bv_schema>.<object>``; the gap is
+# recorded as ``LIM-L6-1`` in `docs/tasks/L6.md`.
+
+TITLE_BV_FLOW = "ODT data flow of {name} ({word}) of the Business Vault."
+BV_FLOW_NOTES = (
+    "Declarative description of one Business Vault rebuild: the snapshot",
+    "calendar, the target table, the key, the comparison and the strategy,",
+    "all read from the same rule record as the load SQL of this object.",
+    "Applied by acpgen.odt_api; this file imports nothing and carries no",
+    "credential.",
+)
+BV_BINDS = (sqlgen.SNAPSHOT_FROM_BIND, sqlgen.SNAPSHOT_TO_BIND)
+
+
+def _bv_source(current, item):
+    """Return the source view whose batch feeds one BV object, or raise."""
+
+    if item.kind == sqlgen.KIND_PIT:
+        hub, _ = sqlgen.pit_parts(current, item)
+        return hub.table.name
+    _, links = sqlgen.bridge_parts(current, item)
+    return links[0].table.name
+
+
+def bv_dataflow(current, found, item, order):
+    """Return the text of one PIT or Bridge data flow module (task L6)."""
+
+    rule = sqlgen.bv_rule(item.kind)
+    word = sqlgen.BV_WORDS[item.kind]
+    if item.kind == sqlgen.KIND_PIT:
+        columns = sqlgen.pit_columns(current, item)[0]
+        hashes = sqlgen.pit_hash_columns(current, item)
+    else:
+        columns = sqlgen.bridge_columns(current, item)[0]
+        hashes = sqlgen.bridge_hash_columns(current, item)
+    target = f"{sqlgen.bv_schema(current)}.{item.name}"
+    source = f"{sqlgen.source_schema(current)}.{_bv_source(current, item)}"
+    blocks = [
+        _docstring(
+            [
+                TITLE_BV_FLOW.format(name=item.name, word=word),
+                "",
+                FLOW_SOURCE.format(table=_bv_source(current, item)),
+                "",
+            ]
+            + list(BV_FLOW_NOTES)
+        )
+    ]
+    head = [
+        _constant("NAME", _py(item.name)),
+        _constant("KIND", _py(item.kind)),
+        _constant("ORDER", str(int(order))),
+        _constant("TARGET", _py(target)),
+        _constant("SOURCE", _py(source)),
+        _constant("SQL_FILE", _py(f"load/{item.name}.sql")),
+        _constant("STRATEGY", _py(rule.strategy)),
+        _constant("COMPARE", _py(rule.compare)),
+    ]
+    head.extend(_tuple_constant("ORDERING", _ordering(current, rule)))
+    head.append(_constant("OVERLAP", "True" if rule.overlap else "False"))
+    head.append(_constant("TEMPLATE", _py(rule.sql_template)))
+    head.extend(_tuple_constant("KEY_COLUMNS", sqlgen.bv_key_columns(rule, hashes)))
+    head.extend(_tuple_constant("COLUMNS", columns))
+    head.extend(_tuple_constant("BINDS", BV_BINDS))
+    blocks.append(head)
+    blocks.append(_describe(tuple(DESCRIBE_HEAD)))
+    return _document(blocks, dataflow_file(item.name))

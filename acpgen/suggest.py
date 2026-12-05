@@ -10,7 +10,8 @@ Four things live here, in the order section 9 states them:
   :class:`Proposal` records in the processing order: business keys and hubs
   across every selected object first, then links, then satellites (standard,
   multi-active, effectivity, record tracking), then the PIT of a hub with two
-  satellites or more. Bridge proposals stay with task L6;
+  satellites or more, then the Bridge of a chain of two consecutive links or
+  more (section 9.3, task L6);
 - :func:`commit`, the **only** function of the application that applies a
   decision to ``acp_model.yaml``. It reads the document through
   :mod:`acpgen.yaml_io` (so comments, key order and quoting survive), refuses an
@@ -51,6 +52,7 @@ lists signals, not arithmetic):
   fraction of the maximum, rounded to two decimals.
 """
 
+import math
 import os
 import sys
 from dataclasses import dataclass, field
@@ -83,16 +85,25 @@ OBJECT_HUB = "hub"
 OBJECT_LINK = "link"
 OBJECT_SATELLITE = "satellite"
 OBJECT_PIT = "pit"
-OBJECT_KINDS = (OBJECT_HUB, OBJECT_LINK, OBJECT_SATELLITE, OBJECT_PIT)
+#: Task L6 appends the Bridge kind of section 9.3, last in the processing order.
+OBJECT_BRIDGE = "bridge"
+OBJECT_KINDS = (
+    OBJECT_HUB,
+    OBJECT_LINK,
+    OBJECT_SATELLITE,
+    OBJECT_PIT,
+    OBJECT_BRIDGE,
+)
 
 #: The processing order of section 9.6: business keys and hubs, then links, then
-#: satellites, then PIT. Sorting on it is stable, so the document order of the
-#: source objects survives inside one phase.
+#: satellites, then PIT and Bridge. Sorting on it is stable, so the document
+#: order of the source objects survives inside one phase.
 PHASE_RANK = {
     OBJECT_HUB: 0,
     OBJECT_LINK: 1,
     OBJECT_SATELLITE: 2,
     OBJECT_PIT: 3,
+    OBJECT_BRIDGE: 4,
 }
 
 CLASSIFICATION_HUB = "own BK with attributes"
@@ -107,6 +118,9 @@ CLASSIFICATION_MULTI_ACTIVE_SAT = "multi-active satellite"
 CLASSIFICATION_EFFECTIVITY_SAT = "effectivity satellite"
 CLASSIFICATION_RECORD_TRACKING_SAT = "record-tracking satellite"
 CLASSIFICATION_PIT = "hub with two satellites or more"
+#: Task L6, section 9.3 last row: reported with a low score and never written by
+#: a suggestion, so the classification says so in words (section 5.2 item 14).
+CLASSIFICATION_BRIDGE = "consecutive link chain (disabled by default)"
 
 BK_NAME_SUFFIXES = ("_NO", "_NR", "_CODE", "_KEY", "_ID")
 BK_NAME_EXACT = ("ID",)
@@ -360,7 +374,7 @@ class Proposal:
     def object_name(self):
         """Return the name of the single Data Vault object this proposal carries."""
 
-        for key in ("hubs", "links", "satellites", "pits"):
+        for key in ("hubs", "links", "satellites", "pits", "bridges"):
             for item in self.payload.get(key) or ():
                 return str(item.get("name") or "")
         return ""
@@ -1063,6 +1077,7 @@ def suggest(model, snapshot, weights=DEFAULT_SCORE_WEIGHTS, profiling=None):
             continue
         plans.extend(_proposals_for(context, obj, primary, attributes, table.name))
     plans.extend(_pit_proposals(context, plans))
+    plans.extend(_bridge_proposals(context, plans))
     plans.sort(key=lambda item: PHASE_RANK[item.object_kind])
     return plans
 
@@ -1588,3 +1603,139 @@ def run_suggest(args, workspace_root=None, log_path=None, answers=None):
     summary += "."
     presentation.emit_summary(summary)
     return errors.EXIT_OK
+
+
+# ---------------------------------------------------------------------------
+# Task L6 - the Bridge proposal of section 9.3 (last row) and 9.6 (step 4).
+# ---------------------------------------------------------------------------
+#
+# "Frequently traversed link chain (>= 2 consecutive links) -> Bridge proposed
+# (low score, disabled by default)." The section's own words drive three
+# decisions:
+#
+# - **consecutive** means *sharing a hub*: two link proposals are consecutive
+#   when their hub lists intersect, and a chain grows while the next link
+#   proposal in the processing order shares a hub with it. The chain's hub list
+#   is the union in first-appearance order, and its **connector** is the first
+#   hub carried by two links of the chain - the hub the Bridge is named after
+#   (`BRG_<entity>`, the `bridge` prefix of section 8);
+# - **low score** is structural, not tuned: the proposal carries the weaker of
+#   its links' scores, capped at 39 % of the maximum positive weight sum,
+#   truncated to two decimals. The fraction is therefore below the 0.40 medium
+#   edge for every weight table whose maximum is at least 0.03, so the `low`
+#   band of section 9.2 holds by construction rather than by luck;
+# - **disabled by default** is the write path: the proposal is printed in the
+#   score block of section 9.7 and its payload carries the `bridges` block of
+#   section 8, but neither :meth:`ViewPlan.bodies` nor
+#   :func:`commit` reads that key, so no suggestion ever writes a Bridge. A
+#   Bridge reaches `acp_model.yaml` through an explicit edit, and `validate` and
+#   `generate` then treat it as one more Business Vault object (task L6).
+
+BRIDGE_MIN_LINKS = 2
+BRIDGE_CAP_FRACTION = 0.39
+BRIDGE_SNAPSHOT = "daily"
+
+
+def _floor2(value):
+    """Return ``value`` truncated (not rounded) to two decimals."""
+
+    return math.floor(float(value) * 100 + 1e-9) / 100.0
+
+
+def _bridge_name(prefixes, hub):
+    """Return ``BRG_<entity>`` of the connector hub of one chain."""
+
+    hub_prefix = _prefix(prefixes, "hub")
+    text = str(hub)
+    if text.upper().startswith(hub_prefix.upper()):
+        text = text[len(hub_prefix) :]
+    return _prefix(prefixes, "bridge") + text.upper()
+
+
+def _link_entries(proposals):
+    """Return ``(name, hubs, proposal)`` of every link proposal, in order."""
+
+    found = []
+    for proposal in proposals:
+        if proposal.object_kind != OBJECT_LINK:
+            continue
+        entries = proposal.payload.get("links") or ()
+        if not entries:
+            continue
+        link = entries[0]
+        hubs = [str(item.get("hub")) for item in link.get("hubs") or ()]
+        found.append((str(link.get("name")), hubs, proposal))
+    return found
+
+
+def _link_chains(proposals):
+    """Return the chains of consecutive link proposals, in processing order."""
+
+    chains = []
+    for name, hubs, proposal in _link_entries(proposals):
+        placed = False
+        for chain in chains:
+            if set(chain["hubs"]) & set(hubs):
+                chain["links"].append((name, hubs, proposal))
+                for hub in hubs:
+                    if hub not in chain["hubs"]:
+                        chain["hubs"].append(hub)
+                placed = True
+                break
+        if not placed:
+            chains.append({"links": [(name, hubs, proposal)], "hubs": list(hubs)})
+    return [chain for chain in chains if len(chain["links"]) >= BRIDGE_MIN_LINKS]
+
+
+def _connectors(chain):
+    """Return the hubs a chain carries more than once, in first-appearance order."""
+
+    counts = {}
+    order = []
+    for _, hubs, _ in chain["links"]:
+        for hub in hubs:
+            if hub not in counts:
+                counts[hub] = 0
+                order.append(hub)
+            counts[hub] += 1
+    return [hub for hub in order if counts[hub] > 1]
+
+
+def _bridge_score(chain, maximum):
+    """Return the capped low score of one chain: weaker link, then 39 % of max."""
+
+    weakest = min(proposal.score for _, _, proposal in chain["links"])
+    return _round(min(float(weakest), _floor2(BRIDGE_CAP_FRACTION * maximum)))
+
+
+def _bridge_proposals(context, proposals):
+    """Return one Bridge proposal per chain of two consecutive links or more."""
+
+    found = []
+    for chain in _link_chains(proposals):
+        connectors = _connectors(chain)
+        if not connectors:
+            continue
+        connector = connectors[0]
+        score = _bridge_score(chain, context.maximum)
+        names = [name for name, _, _ in chain["links"]]
+        bridge = {
+            "name": _bridge_name(context.prefixes, connector),
+            "hubs": list(chain["hubs"]),
+            "links": names,
+            "snapshot": BRIDGE_SNAPSHOT,
+        }
+        found.append(
+            Proposal(
+                table=chain["links"][0][2].table,
+                object_kind=OBJECT_BRIDGE,
+                classification=CLASSIFICATION_BRIDGE,
+                score=score,
+                max_score=context.maximum,
+                band=band_for(score, context.maximum),
+                signals=((f"chain of {len(names)} links", score),),
+                alternatives=(),
+                payload={"bridges": [bridge]},
+            )
+        )
+    return found

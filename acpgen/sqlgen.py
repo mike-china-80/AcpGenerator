@@ -752,6 +752,9 @@ def _required_columns(columns):
 
     required = {rules.HASHDIFF_COLUMN, rules.LOAD_DTS_COLUMN, rules.RECORD_SOURCE_COLUMN}
     required.update(rules.REQUIRED_FLAG_COLUMNS)
+    # Task L6: the snapshot column of a PIT or a Bridge is part of its key, so
+    # it is declared NOT NULL like the hash keys. No RDV object carries one.
+    required.add(SNAPSHOT_DTS_COLUMN)
     return {
         name
         for name in columns
@@ -1564,7 +1567,14 @@ def load_file(current, found, item):
 def _run_order(members):
     """Return the comment block that lists the object files in run order."""
 
-    lines = ["-- step 4: run the object files in order: hubs, links, satellites."]
+    # Task L6 appends the Business Vault steps: the prefix stays byte-identical
+    # for a model that declares no PIT and no Bridge.
+    lines = ["-- step 4: run the object files in order: hubs, links, satellites"]
+    if any(item.kind in BV_KIND_ORDER for item in members):
+        lines[-1] = lines[-1] + ","
+        lines.append("-- then PIT and Bridge.")
+    else:
+        lines[-1] = lines[-1] + "."
     if not members:
         lines.append("--   no object in the model.")
         return lines
@@ -1679,6 +1689,9 @@ def build(current, found, phases):
     if not wanted:
         raise _fail("GENERATE_TARGET", "no generation phase was requested")
     members = objects(current)
+    # Task L6: the Business Vault objects come after every RDV object, so the
+    # order is hubs, links, satellites, then PIT and Bridge (sections 9.6, 10.4).
+    bv_members = bv_objects(current)
     files = {}
     items = []
     if rules.PHASE_DDL in wanted:
@@ -1695,11 +1708,19 @@ def build(current, found, phases):
             files[GROUP_FILES[kind]] = _group_ddl(current, found, kind, group)
             for item in group:
                 items.append(Item(kind, item.name, rules.PHASE_DDL, GROUP_FILES[kind]))
+        if bv_members:
+            files[DDL_BV] = bv_group_ddl(current, found)
+            for item in bv_members:
+                items.append(Item(item.kind, item.name, rules.PHASE_DDL, DDL_BV))
     if rules.PHASE_LOAD in wanted:
         load_items = []
         for item in members:
             path = f"load/{item.name}.sql"
             files[path] = load_file(current, found, item)
+            load_items.append(Item(item.kind, item.name, rules.PHASE_LOAD, path))
+        for item in bv_members:
+            path = f"load/{item.name}.sql"
+            files[path] = bv_load_file(current, found, item)
             load_items.append(Item(item.kind, item.name, rules.PHASE_LOAD, path))
         files[LOAD_RUN_BATCH] = batch_file(current, load_items)
         items.extend(load_items)
@@ -1707,3 +1728,630 @@ def build(current, found, phases):
             Item(KIND_BATCH, BATCH_NAME, rules.PHASE_LOAD, LOAD_RUN_BATCH)
         )
     return files, tuple(items)
+
+
+# ---------------------------------------------------------------------------
+# Task L6 - PIT and Bridge into the Business Vault (sections 10.2, 10.3, 11).
+# ---------------------------------------------------------------------------
+#
+# Appended section: every name below is new, and the only names it takes from
+# the body above are helpers that already existed (`_target`, `hk_column`,
+# `hash_type`, `_zero_hash`, `_insert_head`, `_wrapped`, `_select_list`,
+# `_create_table`, `_ghost`, `_prologue`, `_document`, `_fail`, `objects`).
+# Nothing above was rewritten, so a model that holds no PIT and no Bridge still
+# yields the exact L3/L4 tree.
+#
+# **One rule record per Business Vault kind, same seven fields.**
+# `rules.LOAD_RULES` is keyed by RDV kind and was frozen at L3/L4, so the two BV
+# records live here, in :data:`BV_LOAD_RULES`, as
+# :class:`acpgen.rules.LoadRule` values carrying the very same seven fields -
+# `strategy, key_columns, compare, ordering, overlap, sql_template,
+# odt_template`. `sqlgen` reads them for the DDL and the load SQL, `odtgen`
+# reads the same records for the data flow, so the two implementations cannot
+# disagree about a BV object (section 11).
+#
+# **Columns (section 10.2).** A PIT carries `HK_<hub>`, `SNAPSHOT_DTS` and one
+# `(HK_<sat>, LOAD_DTS_<sat>)` pair per satellite, in declared order; a Bridge
+# carries `SNAPSHOT_DTS`, then the hash key of each declared hub and of each
+# declared link, in declared order. `<sat>` is the satellite object name as
+# declared - `SAT_CUSTOMER_CDC` gives `HK_SAT_CUSTOMER_CDC` - because the hub
+# column already carries the `HK_<hub>` form and stripping the kind prefix
+# would collide with it.
+#
+# **The snapshot calendar.** The BV group file creates `BV_SNAPSHOT_DATES`, the
+# snapshot dates table of section 10.3, and an idempotent insert of one date per
+# bind: the batch fills the calendar and the generated SQL reads no clock, so no
+# statement holds `SYSDATE`/`SYSTIMESTAMP` and no date literal is invented.
+#
+# **Rebuilt, never merged.** A PIT and a Bridge are rebuilt for the snapshot
+# range of the batch (`:snapshot_from_ts` inclusive, `:snapshot_to_ts`
+# exclusive) with `INSERT ... SELECT ... WHERE NOT EXISTS`: the insert-only
+# posture of section 10.3, no `MERGE`, and the same physical idempotency the L4
+# patterns use. Each BV table carries the ghost row of section 10.2: zero hash
+# keys and `SNAPSHOT_DTS` 1900-01-01.
+#
+# **What stays unproven.** `BLK-PIT-BRIDGE`: no Business Vault schema is
+# reachable from this environment, so the calendar, the column set, the order
+# and the statements are goldens - never an execution.
+
+DDL_BV = "ddl/40_pit_bridge.sql"
+
+KIND_PIT = "pit"
+KIND_BRIDGE = "bridge"
+BV_KIND_ORDER = (KIND_PIT, KIND_BRIDGE)
+
+BV_WORDS = {
+    KIND_PIT: "point-in-time table",
+    KIND_BRIDGE: "bridge table",
+}
+
+BV_SNAPSHOT_TABLE = "BV_SNAPSHOT_DATES"
+SNAPSHOT_DTS_COLUMN = "SNAPSHOT_DTS"
+SNAPSHOT_LOAD_DTS_PREFIX = "LOAD_DTS_"
+
+SNAPSHOT_FROM_BIND = "snapshot_from_ts"
+SNAPSHOT_TO_BIND = "snapshot_to_ts"
+SNAPSHOT_DATE_BIND = "snapshot_dts"
+BV_BINDS = (SNAPSHOT_FROM_BIND, SNAPSHOT_TO_BIND)
+
+SQL_TEMPLATE_PIT = "pit_rebuild_snapshot"
+SQL_TEMPLATE_BRIDGE = "bridge_rebuild_snapshot"
+COMPARE_SNAPSHOT = "snapshot"
+
+HUB_ALIAS = "h"
+KEY_ALIAS = "k"
+GRID_ALIAS = "g"
+LOOKUP_ALIAS = "l"
+CHAIN_ALIAS = "c"
+SNAPSHOT_ALIAS = "s"
+TARGET_ALIAS = "b"
+LINK_ALIAS_PREFIX = "l"
+
+#: Task L6: one load rule per Business Vault kind, with the seven frozen fields
+#: of :class:`acpgen.rules.LoadRule`. `key_columns` names the tokens the
+#: generator expands: `hash_key` becomes the object's own hash columns,
+#: `snapshot_dts` becomes the calendar column.
+BV_LOAD_RULES = {
+    KIND_PIT: rules.LoadRule(
+        strategy=rules.STRATEGY_INSERT_MISSING,
+        key_columns=("hash_key", "snapshot_dts"),
+        compare=COMPARE_SNAPSHOT,
+        ordering=(),
+        overlap=False,
+        sql_template=SQL_TEMPLATE_PIT,
+        odt_template="odt/dataflows/pit.py",
+    ),
+    KIND_BRIDGE: rules.LoadRule(
+        strategy=rules.STRATEGY_INSERT_MISSING,
+        key_columns=("snapshot_dts", "hash_key"),
+        compare=COMPARE_SNAPSHOT,
+        ordering=(),
+        overlap=False,
+        sql_template=SQL_TEMPLATE_BRIDGE,
+        odt_template="odt/dataflows/bridge.py",
+    ),
+}
+
+BV_GROUP_NOTES = (
+    "The Business Vault of the model: the snapshot calendar first, then one",
+    "PIT table per pit and one Bridge table per bridge.",
+    "Columns follow section 10.2: a PIT carries the hub hash key,",
+    "SNAPSHOT_DTS and one hash-key and load-timestamp pair per satellite;",
+    "a Bridge carries SNAPSHOT_DTS and the hash key of every hub and link",
+    "of its chain.",
+    "The batch fills the calendar, one bind per date. No statement of this",
+    "file reads the clock: no SYSDATE and no SYSTIMESTAMP.",
+)
+
+
+def bv_rule(kind):
+    """Return the :class:`acpgen.rules.LoadRule` of one BV kind, or raise."""
+
+    rule = BV_LOAD_RULES.get(str(kind))
+    if rule is None:
+        raise _fail("GENERATE_RULE_MISSING", f"no load rule for BV kind {kind}")
+    return rule
+
+
+def bv_schema(current):
+    """Return the allowlisted Business Vault schema name of the model."""
+
+    name = str(current.target.bv_schema or "").strip()
+    if not name:
+        raise _fail("GENERATE_SCHEMA_MISSING", "target.bv_schema is missing")
+    return rules.reject(name, "target.bv_schema")
+
+
+def bv_objects(current):
+    """Return the PIT then Bridge objects of the model, names allowlisted."""
+
+    found = []
+    for pit in current.pits:
+        found.append(
+            _Object(KIND_PIT, rules.reject(pit.name, "the pit name"), None, pit)
+        )
+    for bridge in current.bridges:
+        found.append(
+            _Object(
+                KIND_BRIDGE,
+                rules.reject(bridge.name, "the bridge name"),
+                None,
+                bridge,
+            )
+        )
+    seen = set()
+    for item in found:
+        if item.name in seen:
+            raise _fail(
+                "GENERATE_OBJECT_DUPLICATE",
+                f"{item.name} is declared twice in the model",
+            )
+        seen.add(item.name)
+    return tuple(found)
+
+
+def _rdv_index(current):
+    """Return ``{kind: {name: object}}`` of every generated RDV object."""
+
+    index = {}
+    for item in objects(current):
+        index.setdefault(item.kind, {})[item.name] = item
+    return index
+
+
+def pit_parts(current, item):
+    """Return ``(hub, satellites)`` of one PIT, or raise a coded refusal."""
+
+    index = _rdv_index(current)
+    hub_name = str(item.body.hub or "").strip()
+    if not hub_name:
+        raise _fail("GENERATE_PIT_HUB", f"pit {item.name} names no hub")
+    hub = index.get(rules.KIND_HUB, {}).get(hub_name)
+    if hub is None:
+        raise _fail(
+            "GENERATE_PIT_HUB",
+            f"pit {item.name} names no hub of the model: {hub_name}",
+        )
+    satellites = []
+    for name in item.body.satellites:
+        satellite = index.get(rules.KIND_SATELLITE, {}).get(str(name))
+        if satellite is None:
+            raise _fail(
+                "GENERATE_PIT_SATELLITE",
+                f"pit {item.name} names no satellite of the model: {name}",
+            )
+        if str(satellite.body.parent) != hub_name:
+            raise _fail(
+                "GENERATE_PIT_SATELLITE",
+                f"pit {item.name} names satellite {name} of"
+                f" {satellite.body.parent}, not of {hub_name}",
+            )
+        satellites.append(satellite)
+    if not satellites:
+        raise _fail(
+            "GENERATE_PIT_SATELLITE", f"pit {item.name} names no satellite"
+        )
+    return hub, tuple(satellites)
+
+
+def bridge_parts(current, item):
+    """Return ``(hubs, links)`` of one Bridge, or raise a coded refusal."""
+
+    index = _rdv_index(current)
+    links = []
+    for name in item.body.links:
+        link = index.get(rules.KIND_LINK, {}).get(str(name))
+        if link is None:
+            raise _fail(
+                "GENERATE_BRIDGE_LINK",
+                f"bridge {item.name} names no link of the model: {name}",
+            )
+        links.append(link)
+    if not links:
+        raise _fail("GENERATE_BRIDGE_LINK", f"bridge {item.name} names no link")
+    for left, right in zip(links, links[1:]):
+        shared = [
+            name
+            for name in left.body.hub_names()
+            if name in right.body.hub_names()
+        ]
+        if not shared:
+            raise _fail(
+                "GENERATE_BRIDGE_CHAIN",
+                f"bridge {item.name} links {left.name} and {right.name} share"
+                " no hub, so they are not consecutive",
+            )
+    carried = []
+    for link in links:
+        for owner in link.body.hubs:
+            if owner.hub not in carried:
+                carried.append(owner.hub)
+    hubs = []
+    for name in item.body.hubs:
+        text = str(name)
+        if text not in carried:
+            raise _fail(
+                "GENERATE_BRIDGE_HUB",
+                f"bridge {item.name} names hub {text}, which no link of its"
+                " chain carries",
+            )
+        hubs.append(text)
+    if not hubs:
+        raise _fail("GENERATE_BRIDGE_HUB", f"bridge {item.name} names no hub")
+    return tuple(hubs), tuple(links)
+
+
+def pit_hash_columns(current, item):
+    """Return the hash-key columns a PIT's own primary key is built on."""
+
+    hub, _ = pit_parts(current, item)
+    return (hk_column(hub.name, current.conventions),)
+
+
+def bridge_hash_columns(current, item):
+    """Return the hash-key columns a Bridge's own primary key is built on."""
+
+    hubs, links = bridge_parts(current, item)
+    names = [hk_column(name, current.conventions) for name in hubs]
+    names.extend(hk_column(link.name, current.conventions) for link in links)
+    return tuple(names)
+
+
+def bv_key_columns(rule, hash_columns):
+    """Return the primary-key columns one BV rule demands, in order."""
+
+    tokens = {
+        "hash_key": tuple(hash_columns),
+        "snapshot_dts": SNAPSHOT_DTS_COLUMN,
+    }
+    columns = []
+    for token in rule.key_columns:
+        if token not in tokens:
+            raise _fail("GENERATE_RULE_MISSING", f"unknown key column token: {token}")
+        value = tokens[token]
+        if token == "hash_key":
+            columns.extend(value)
+            continue
+        columns.append(value)
+    return columns
+
+
+def pit_columns(current, item):
+    """Return ``(columns, types)`` of one PIT, in section 10.2 order."""
+
+    hub, satellites = pit_parts(current, item)
+    key_type = hash_type(current.conventions)
+    columns = [hk_column(hub.name, current.conventions), SNAPSHOT_DTS_COLUMN]
+    types = [key_type, rules.LOAD_DTS_TYPE]
+    for satellite in satellites:
+        columns.append(rules.HK_PREFIX + satellite.name)
+        types.append(key_type)
+        columns.append(SNAPSHOT_LOAD_DTS_PREFIX + satellite.name)
+        types.append(rules.LOAD_DTS_TYPE)
+    return columns, types
+
+
+def bridge_columns(current, item):
+    """Return ``(columns, types)`` of one Bridge, in section 10.2 order."""
+
+    hubs, links = bridge_parts(current, item)
+    key_type = hash_type(current.conventions)
+    columns = [SNAPSHOT_DTS_COLUMN]
+    types = [rules.LOAD_DTS_TYPE]
+    for name in hubs:
+        columns.append(hk_column(name, current.conventions))
+        types.append(key_type)
+    for link in links:
+        columns.append(hk_column(link.name, current.conventions))
+        types.append(key_type)
+    return columns, types
+
+
+def bv_table_columns(current, item):
+    """Return ``(columns, types, key)`` of one BV table, collision-checked."""
+
+    if item.kind == KIND_PIT:
+        columns, types = pit_columns(current, item)
+        hashes = pit_hash_columns(current, item)
+    elif item.kind == KIND_BRIDGE:
+        columns, types = bridge_columns(current, item)
+        hashes = bridge_hash_columns(current, item)
+    else:
+        raise _fail("GENERATE_RULE_MISSING", f"{item.name} is not a BV object")
+    seen = set()
+    for name in columns:
+        if name in seen:
+            raise _fail(
+                "GENERATE_COLUMN_COLLISION",
+                f"{item.name} declares column {name} twice",
+            )
+        seen.add(name)
+        rules.reject(name, f"a column of {item.name}")
+    return columns, types, bv_key_columns(bv_rule(item.kind), hashes)
+
+
+def _snapshot_values(columns):
+    """Return the pinned ghost value of every snapshot column of one BV table."""
+
+    values = {}
+    for name in columns:
+        if name == SNAPSHOT_DTS_COLUMN or name.startswith(SNAPSHOT_LOAD_DTS_PREFIX):
+            values[name] = rules.GHOST_LOAD_DTS
+    return values
+
+
+def snapshot_calendar(current):
+    """Return the lines that create and fill ``BV_SNAPSHOT_DATES``."""
+
+    schema = bv_schema(current)
+    table = f"{schema}.{BV_SNAPSHOT_TABLE}"
+    return [
+        f"CREATE TABLE {table} (",
+        f"  {SNAPSHOT_DTS_COLUMN} {rules.LOAD_DTS_TYPE} NOT NULL,",
+        f"  CONSTRAINT {rules.CONSTRAINT_PREFIX}{BV_SNAPSHOT_TABLE}"
+        f" PRIMARY KEY ({SNAPSHOT_DTS_COLUMN})",
+        ");",
+        f"INSERT INTO {table} ({SNAPSHOT_DTS_COLUMN})",
+        f"SELECT :{SNAPSHOT_DATE_BIND} AS {SNAPSHOT_DTS_COLUMN}",
+        "FROM dual",
+        "WHERE NOT EXISTS (",
+        f"  SELECT 1 FROM {table} d",
+        f"  WHERE d.{SNAPSHOT_DTS_COLUMN} = :{SNAPSHOT_DATE_BIND}",
+        ");",
+    ]
+
+
+def bv_group_ddl(current, found=None):
+    """Return the text of ``ddl/40_pit_bridge.sql``: calendar, PITs, Bridges."""
+
+    schema = bv_schema(current)
+    zero = _zero_hash(current.conventions)
+    members = bv_objects(current)
+    if not members:
+        raise _fail("GENERATE_GROUP_EMPTY", "the BV group holds no object")
+    calendar = snapshot_calendar(current)
+    blocks = [
+        _prologue(
+            f"{DDL_BV}: the Business Vault - calendar, PIT and Bridge.",
+            BV_GROUP_NOTES,
+        ),
+        calendar[:4],
+        calendar[4:],
+    ]
+    for item in members:
+        columns, types, key = bv_table_columns(current, item)
+        blocks.append(_create_table(schema, item.name, columns, types, key))
+        blocks.append(
+            _ghost(schema, item.name, columns, key, zero, _snapshot_values(columns))
+        )
+    return _document(blocks, DDL_BV)
+
+
+def _snapshot_cte(current):
+    """Return the CTE block that reads the calendar range of the batch."""
+
+    schema = bv_schema(current)
+    return [
+        "snapshots AS (",
+        f"  SELECT {SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}",
+        f"  FROM {schema}.{BV_SNAPSHOT_TABLE} {SNAPSHOT_ALIAS}",
+        f"  WHERE {SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}"
+        f" >= :{SNAPSHOT_FROM_BIND}",
+        f"    AND {SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}"
+        f" < :{SNAPSHOT_TO_BIND}",
+        ")",
+    ]
+
+
+def _not_exists(schema, name, key, references):
+    """Return the ``NOT EXISTS`` lines that keep one BV table idempotent."""
+
+    lines = [
+        "WHERE NOT EXISTS (",
+        f"  SELECT 1 FROM {schema}.{name} {TARGET_ALIAS}",
+    ]
+    for index, column in enumerate(key):
+        lead = "  WHERE" if index == 0 else "    AND"
+        lines.append(f"{lead} {TARGET_ALIAS}.{column} = {references[column]}")
+    lines.append(");")
+    return lines
+
+
+def pit_statement(current, item):
+    """Return the lines of one PIT rebuild over the snapshot range of a batch."""
+
+    schema = bv_schema(current)
+    rdv = _target(current)
+    conventions = current.conventions
+    hub, satellites = pit_parts(current, item)
+    hub_key = hk_column(hub.name, conventions)
+    columns, _ = pit_columns(current, item)
+    zero = _zero_hash(conventions)
+    lines = _insert_head(schema, item.name, columns)
+    blocks = [
+        _snapshot_cte(current),
+        [
+            "keys AS (",
+            "  SELECT",
+            f"    {HUB_ALIAS}.{hub_key} AS {hub_key}",
+            f"  FROM {rdv}.{hub.name} {HUB_ALIAS}",
+            f"  WHERE {HUB_ALIAS}.{hub_key} <> {zero}",
+            ")",
+        ],
+        [
+            "grid AS (",
+            "  SELECT",
+            f"    {KEY_ALIAS}.{hub_key} AS {hub_key},",
+            f"    {SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}"
+            f" AS {SNAPSHOT_DTS_COLUMN}",
+            f"  FROM keys {KEY_ALIAS}",
+            f"  CROSS JOIN snapshots {SNAPSHOT_ALIAS}",
+            ")",
+        ],
+    ]
+    lookup = ["lookup AS (", "  SELECT"]
+    lookup.extend(
+        [
+            f"    {GRID_ALIAS}.{hub_key} AS {hub_key},",
+            f"    {GRID_ALIAS}.{SNAPSHOT_DTS_COLUMN}"
+            f" AS {SNAPSHOT_DTS_COLUMN},",
+        ]
+    )
+    for index, satellite in enumerate(satellites):
+        load_dts = SNAPSHOT_LOAD_DTS_PREFIX + satellite.name
+        lookup.append(
+            f"    {GRID_ALIAS}.{hub_key} AS {rules.HK_PREFIX}{satellite.name},"
+        )
+        lookup.extend(
+            [
+                "    (",
+                f"      SELECT MAX({HUB_ALIAS}.{rules.LOAD_DTS_COLUMN})",
+                f"      FROM {rdv}.{satellite.name} {HUB_ALIAS}",
+                f"      WHERE {HUB_ALIAS}.{hub_key} = {GRID_ALIAS}.{hub_key}",
+                f"        AND {HUB_ALIAS}.{rules.LOAD_DTS_COLUMN}"
+                f" <= {GRID_ALIAS}.{SNAPSHOT_DTS_COLUMN}",
+            ]
+        )
+        tail = "," if index < len(satellites) - 1 else ""
+        lookup.append(f"    ) AS {load_dts}{tail}")
+    lookup.append(f"  FROM grid {GRID_ALIAS}")
+    lookup.append(")")
+    blocks.append(lookup)
+    blocks[0][0] = "WITH " + blocks[0][0]
+    lines.extend(_select_list(blocks))
+    lines.append("SELECT")
+    output = [f"{LOOKUP_ALIAS}.{hub_key}"]
+    output.append(f"{LOOKUP_ALIAS}.{SNAPSHOT_DTS_COLUMN}")
+    for satellite in satellites:
+        output.append(f"{LOOKUP_ALIAS}.{rules.HK_PREFIX}{satellite.name}")
+        output.append(f"{LOOKUP_ALIAS}.{SNAPSHOT_LOAD_DTS_PREFIX}{satellite.name}")
+    lines.extend(_wrapped(output, TOP_INDENT))
+    lines.append(f"FROM lookup {LOOKUP_ALIAS}")
+    references = {
+        hub_key: f"{LOOKUP_ALIAS}.{hub_key}",
+        SNAPSHOT_DTS_COLUMN: f"{LOOKUP_ALIAS}.{SNAPSHOT_DTS_COLUMN}",
+    }
+    lines.extend(
+        _not_exists(
+            schema, item.name, bv_key_columns(bv_rule(KIND_PIT), (hub_key,)),
+            references,
+        )
+    )
+    return lines
+
+
+def bridge_statement(current, item):
+    """Return the lines of one Bridge rebuild over the snapshot range."""
+
+    schema = bv_schema(current)
+    rdv = _target(current)
+    conventions = current.conventions
+    hubs, links = bridge_parts(current, item)
+    hub_keys = [hk_column(name, conventions) for name in hubs]
+    link_keys = [hk_column(link.name, conventions) for link in links]
+    columns, _ = bridge_columns(current, item)
+    zero = _zero_hash(conventions)
+    aliases = [f"{LINK_ALIAS_PREFIX}{index}" for index in range(len(links))]
+    carriers = {}
+    for link, alias in zip(links, aliases):
+        for owner in link.body.hubs:
+            carriers.setdefault(owner.hub, alias)
+    chain = ["chain AS (", "  SELECT"]
+    select = []
+    for name, key in zip(hubs, hub_keys):
+        select.append([f"    {carriers[name]}.{key} AS {key}"])
+    for key, alias in zip(link_keys, aliases):
+        select.append([f"    {alias}.{key} AS {key}"])
+    chain.extend(_select_list(select))
+    chain.append(f"  FROM {rdv}.{links[0].name} {aliases[0]}")
+    for index in range(1, len(links)):
+        left, right = links[index - 1], links[index]
+        alias = aliases[index]
+        chain.append(f"  JOIN {rdv}.{right.name} {alias}")
+        shared = [
+            name
+            for name in left.body.hub_names()
+            if name in right.body.hub_names()
+        ]
+        for position, name in enumerate(shared):
+            lead = "    ON" if position == 0 else "    AND"
+            key = hk_column(name, conventions)
+            chain.append(f"{lead} {alias}.{key} = {aliases[index - 1]}.{key}")
+    chain.append(f"  WHERE {aliases[0]}.{link_keys[0]} <> {zero}")
+    for index in range(1, len(links)):
+        chain.append(f"    AND {aliases[index]}.{link_keys[index]} <> {zero}")
+    chain.append(")")
+    lines = _insert_head(schema, item.name, columns)
+    blocks = [chain, _snapshot_cte(current)]
+    blocks[0][0] = "WITH " + blocks[0][0]
+    lines.extend(_select_list(blocks))
+    lines.append("SELECT")
+    output = [f"{SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}"]
+    output.extend(f"{CHAIN_ALIAS}.{key}" for key in hub_keys + link_keys)
+    lines.extend(_wrapped(output, TOP_INDENT))
+    lines.append(f"FROM chain {CHAIN_ALIAS}")
+    lines.append(f"CROSS JOIN snapshots {SNAPSHOT_ALIAS}")
+    references = {SNAPSHOT_DTS_COLUMN: f"{SNAPSHOT_ALIAS}.{SNAPSHOT_DTS_COLUMN}"}
+    for key in hub_keys + link_keys:
+        references[key] = f"{CHAIN_ALIAS}.{key}"
+    lines.extend(
+        _not_exists(
+            schema,
+            item.name,
+            bv_key_columns(bv_rule(KIND_BRIDGE), tuple(hub_keys + link_keys)),
+            references,
+        )
+    )
+    return lines
+
+
+def bv_statement(current, item):
+    """Return the statement lines of one BV object, refusing an unknown kind."""
+
+    if item.kind == KIND_PIT:
+        return pit_statement(current, item)
+    if item.kind == KIND_BRIDGE:
+        return bridge_statement(current, item)
+    raise _fail(
+        "GENERATE_RULE_MISSING", f"no BV statement for {item.name}: {item.kind}"
+    )
+
+
+def bv_bind_notes(current, item):
+    """Return the comment lines that document one BV load file."""
+
+    schema = bv_schema(current)
+    notes = [
+        f"Written to {schema}.{item.name} (target.bv_schema, section 12).",
+        "Binds, and every load value is a bind; no model value is a literal:",
+        f"  :{SNAPSHOT_FROM_BIND} TIMESTAMP(6), first snapshot, inclusive;",
+        f"  :{SNAPSHOT_TO_BIND} TIMESTAMP(6), last snapshot, exclusive.",
+        f"The calendar is {schema}.{BV_SNAPSHOT_TABLE}, filled by the batch.",
+        "No SYSDATE and no SYSTIMESTAMP: insert missing only.",
+    ]
+    if item.kind == KIND_PIT:
+        hub, satellites = pit_parts(current, item)
+        notes.append("Hub " + hub.name + ".")
+        notes.append(
+            "Satellites " + ", ".join(item.name for item in satellites) + "."
+        )
+    else:
+        hubs, links = bridge_parts(current, item)
+        notes.append("Hubs " + ", ".join(hubs) + ".")
+        notes.append("Chain " + ", ".join(link.name for link in links) + ".")
+    return notes
+
+
+def bv_load_file(current, found, item):
+    """Return the text of the load file of one PIT or one Bridge."""
+
+    word = BV_WORDS[item.kind]
+    blocks = [
+        _prologue(
+            f"{item.name} ({word}) of the Business Vault.",
+            bv_bind_notes(current, item),
+        ),
+        ["-- one statement: rebuild the snapshot range of the batch."]
+        + bv_statement(current, item),
+    ]
+    return _document(blocks, f"load/{item.name}.sql")

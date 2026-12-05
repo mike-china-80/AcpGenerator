@@ -53,7 +53,9 @@ COMMITTED_MODEL = TESTS_DIR / "fixtures" / "models" / "acp_model.yaml"
 
 CONN = "conn.yaml"
 DRY = ("deploy", "--dry-run")
-PLAN_HEADER = "Plan from out/manifest.json: entry point odt/deploy.py, 8 ODT steps."
+# Task L6 supersedes these counts: the committed model declares one PIT, so the
+# ODT plan of that model carries one more step and one more verified artifact.
+PLAN_HEADER = "Plan from out/manifest.json: entry point odt/deploy.py, 9 ODT steps."
 TABLE_HEADERS = "ORDER  STEP                        ARTIFACT"
 PLAN_ROWS = (
     "1      ENTITIES                    odt/entities.py",
@@ -63,11 +65,12 @@ PLAN_ROWS = (
     "5      MSAT_ORDER_PRODUCT_LINE     odt/dataflows/MSAT_ORDER_PRODUCT_LINE.py",
     "6      ESAT_ORDER_PRODUCT          odt/dataflows/ESAT_ORDER_PRODUCT.py",
     "7      RTS_CUSTOMER                odt/dataflows/RTS_CUSTOMER.py",
-    "8      WORKFLOW                    odt/workflow.py",
+    "8      PIT_CUSTOMER                odt/dataflows/PIT_CUSTOMER.py",
+    "9      WORKFLOW                    odt/workflow.py",
 )
-PLAN_SUMMARY = "Dry run: 8 ODT steps, 9 artifacts verified, nothing written."
+PLAN_SUMMARY = "Dry run: 9 ODT steps, 10 artifacts verified, nothing written."
 EMPTY_STATE = "No ODT artifact to deploy."
-DEPLOYED = "Deployed 8 ODT steps from out/odt/."
+DEPLOYED = "Deployed 9 ODT steps from out/odt/."
 
 CONN_TEXT = (
     "source:\n"
@@ -273,8 +276,8 @@ class DryRunTests(DeployTestCase):
         document = json.loads(
             (self.root / "out" / "manifest.json").read_text("ascii")
         )
-        self.assertEqual(len(document["objects"]), 9)
-        self.assertIn("9 artifacts verified", out)
+        self.assertEqual(len(document["objects"]), 10)
+        self.assertIn("10 artifacts verified", out)
 
 
 class IntegrityTests(DeployTestCase):
@@ -402,7 +405,7 @@ class EmptyStateTests(DeployTestCase):
             out.splitlines(),
             [
                 EMPTY_STATE,
-                "Dry run: 0 ODT steps, 7 artifacts verified, nothing written.",
+                "Dry run: 0 ODT steps, 8 artifacts verified, nothing written.",
             ],
         )
 
@@ -536,7 +539,7 @@ class RealDeployTests(DeployTestCase):
             sorted(request), ["acpgen_version", "out", "tree"]
         )
         self.assertEqual(request["out"], "out")
-        self.assertEqual(len(request["tree"]), 9)
+        self.assertEqual(len(request["tree"]), 10)
 
     def test_the_child_environment_is_an_explicit_allowlist(self):
         _, _, _, recorder = self.run_deploy()

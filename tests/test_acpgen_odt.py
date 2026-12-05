@@ -76,7 +76,11 @@ STANDARD = "SAT_CUSTOMER_CDC"
 MULTI = "MSAT_ORDER_PRODUCT_LINE"
 EFFECTIVITY = "ESAT_ORDER_PRODUCT"
 TRACKING = "RTS_CUSTOMER"
-OBJECTS = (HUB, LINK, STANDARD, MULTI, EFFECTIVITY, TRACKING)
+# Task L6 supersedes this list: the committed model declares one PIT, so the
+# PIT is one more data flow of the tree, after every RDV object.
+PIT = "PIT_CUSTOMER"
+RDV_OBJECTS = (HUB, LINK, STANDARD, MULTI, EFFECTIVITY, TRACKING)
+OBJECTS = RDV_OBJECTS + (PIT,)
 
 ODT_FILES = (
     MANIFEST,
@@ -89,17 +93,21 @@ ODT_FILES = (
     f"{DATAFLOWS}/{MULTI}.py",
     f"{DATAFLOWS}/{EFFECTIVITY}.py",
     f"{DATAFLOWS}/{TRACKING}.py",
+    f"{DATAFLOWS}/{PIT}.py",
 )
 
 DDL_GROUP = {
     rules.KIND_HUB: "ddl/10_hubs.sql",
     rules.KIND_LINK: "ddl/20_links.sql",
     rules.KIND_SATELLITE: "ddl/30_satellites.sql",
+    # Task L6: the Business Vault shares one group file and one load file each.
+    sqlgen.KIND_PIT: sqlgen.DDL_BV,
 }
 KEY_TOKENS = {
     rules.KIND_HUB: (rules.KIND_HUB,),
     rules.KIND_LINK: (rules.KIND_LINK,),
     rules.KIND_SATELLITE: (rules.KIND_SATELLITE,),
+    sqlgen.KIND_PIT: (sqlgen.KIND_PIT,),
 }
 
 ORDER_COMMENT_RE = re.compile(r"Rows are ordered by ([A-Z0-9_]+), then ([A-Z0-9_]+)\.")
@@ -159,6 +167,12 @@ def _function_imports(text, function):
                     for alias in inner.names:
                         names.add(alias.name)
     return names
+
+
+def _schema_of(kind):
+    """The target schema of one object kind: the BV schema for a PIT or Bridge."""
+
+    return "BV" if kind in sqlgen.BV_KIND_ORDER else "RDV"
 
 
 def _primary_key(text, name, schema="RDV"):
@@ -305,7 +319,7 @@ class TreeTests(OdtTestCase):
         odt_entries = [
             entry for entry in document["objects"] if entry["phase"] == "odt"
         ]
-        self.assertEqual(len(odt_entries), 9)
+        self.assertEqual(len(odt_entries), 10)
         for entry in odt_entries:
             with self.subTest(artifact=entry["artifact"]):
                 data = (self.root / "out" / entry["artifact"]).read_bytes()
@@ -315,7 +329,7 @@ class TreeTests(OdtTestCase):
                 )
         self.assertEqual(
             {entry["kind"] for entry in odt_entries},
-            {"hub", "link", "satellite", "entities", "workflow", "deploy"},
+            {"hub", "link", "satellite", "pit", "entities", "workflow", "deploy"},
         )
 
     def test_the_odt_target_writes_no_sql_phase(self):
@@ -483,10 +497,13 @@ class GeneratedModuleTests(OdtTestCase):
                 module = self.generated(f"{DATAFLOWS}/{name}.py")
                 described = module.describe()
                 self.assertEqual(described["name"], name)
-                self.assertEqual(described["target"], f"RDV.{name}")
+                self.assertEqual(
+                    described["target"], f"{_schema_of(described['kind'])}.{name}"
+                )
                 self.assertEqual(described["sql_file"], f"load/{name}.sql")
                 self.assertEqual(described["strategy"], rules.STRATEGY_INSERT_MISSING)
-                self.assertIs(described["overlap"], True)
+                expected_overlap = described["kind"] not in sqlgen.BV_KIND_ORDER
+                self.assertIs(described["overlap"], expected_overlap)
                 self.assertTrue(described["key_columns"])
                 self.assertTrue(described["columns"])
 
@@ -499,13 +516,18 @@ class GeneratedModuleTests(OdtTestCase):
         self.assertEqual(
             sorted(described["source_entities"]), ["CUSTOMER_V", "ORDER_LINE_V"]
         )
-        self.assertEqual(list(described["target_entities"]), list(OBJECTS))
+        # The entities module names the RDV targets only: its describe() keys are
+        # pinned by odt_api.ENTITY_KEYS (task L5), which a BV list would extend.
+        self.assertEqual(list(described["target_entities"]), list(RDV_OBJECTS))
 
     def test_the_workflow_orders_hubs_then_links_then_satellites(self):
         described = self.generated(WORKFLOW).describe()
         self.assertEqual(described["name"], odtgen.WORKFLOW_LABEL)
-        self.assertEqual(tuple(described["group_order"]), ("hub", "link", "satellite"))
-        self.assertEqual(tuple(described["pending_groups"]), ("pit", "bridge"))
+        self.assertEqual(
+            tuple(described["group_order"]),
+            ("hub", "link", "satellite", "pit", "bridge"),
+        )
+        self.assertEqual(tuple(described["pending_groups"]), ())
         self.assertEqual(
             list(described["steps"]),
             [f"dataflows/{name}.py" for name in OBJECTS],
@@ -528,7 +550,7 @@ class GeneratedModuleTests(OdtTestCase):
         self.assertIs(odt_api.check_plan(plan), plan)
         client = RecorderClient()
         result = odt_api.apply(plan, client)
-        self.assertEqual(result, {"ok": True, "entities": 8, "flows": 6, "workflows": 1})
+        self.assertEqual(result, {"ok": True, "entities": 8, "flows": 7, "workflows": 1})
 
     def test_the_seam_applies_the_plan_in_deployment_order(self):
         plan = _load(self.root / "out" / DEPLOY).payload()
@@ -538,14 +560,14 @@ class GeneratedModuleTests(OdtTestCase):
             client.names(),
             ["ensure_connection"]
             + ["ensure_entity"] * 8
-            + ["ensure_flow"] * 6
+            + ["ensure_flow"] * 7
             + ["ensure_workflow"],
         )
         entities = [args[1:] for name, args in client.calls if name == "ensure_entity"]
         self.assertEqual(
             entities,
             [("CDC_VIEW", "CUSTOMER_V"), ("CDC_VIEW", "ORDER_LINE_V")]
-            + [("RDV", name) for name in OBJECTS],
+            + [("RDV", name) for name in RDV_OBJECTS],
         )
         flows = [args[1]["name"] for name, args in client.calls if name == "ensure_flow"]
         self.assertEqual(flows, list(OBJECTS))
@@ -586,9 +608,10 @@ class CrossGeneratorTests(OdtTestCase):
         for name in OBJECTS:
             with self.subTest(name=name):
                 kind = self.kind_of(name)
-                self.assertIn(kind, rules.KIND_ORDER)
+                self.assertIn(kind, rules.KIND_ORDER + sqlgen.BV_KIND_ORDER)
                 self.assertIn(
-                    f"CREATE TABLE RDV.{name} (", self.text(DDL_GROUP[kind], "sql")
+                    f"CREATE TABLE {_schema_of(kind)}.{name} (",
+                    self.text(DDL_GROUP[kind], "sql"),
                 )
 
     def test_the_key_columns_agree(self):
@@ -603,7 +626,11 @@ class CrossGeneratorTests(OdtTestCase):
         for name in OBJECTS:
             with self.subTest(name=name):
                 described = self.generated(f"{DATAFLOWS}/{name}.py", "odt").describe()
-                expected = _insert_columns(self.text(described["sql_file"], "sql"), name)
+                expected = _insert_columns(
+                    self.text(described["sql_file"], "sql"),
+                    name,
+                    schema=_schema_of(described["kind"]),
+                )
                 self.assertEqual(list(described["columns"]), expected)
 
     def test_the_ordering_agrees(self):
@@ -611,6 +638,12 @@ class CrossGeneratorTests(OdtTestCase):
             with self.subTest(name=name):
                 described = self.generated(f"{DATAFLOWS}/{name}.py", "odt").describe()
                 text = self.text(described["sql_file"], "sql")
+                if described["kind"] in sqlgen.BV_KIND_ORDER:
+                    # A snapshot rebuild is keyed on the calendar column, not on a
+                    # source change timestamp, so it declares no ordering.
+                    self.assertEqual(tuple(described["ordering"]), ())
+                    self.assertIsNone(ORDER_COMMENT_RE.search(text))
+                    continue
                 found = ORDER_COMMENT_RE.search(text)
                 self.assertIsNotNone(found, "the load file names its ordering")
                 self.assertEqual(tuple(described["ordering"]), found.groups())
@@ -624,7 +657,9 @@ class CrossGeneratorTests(OdtTestCase):
                 module = self.generated(f"{DATAFLOWS}/{name}.py", "odt")
                 self.assertEqual(module.STRATEGY, rules.STRATEGY_INSERT_MISSING)
                 text = self.text(module.SQL_FILE, "sql")
-                self.assertIn(f"INSERT INTO RDV.{name} (", text)
+                self.assertIn(
+                    f"INSERT INTO {_schema_of(module.KIND)}.{name} (", text
+                )
                 self.assertNotIn("MERGE", text)
                 statements = re.findall(r"^\s*(UPDATE|DELETE|MERGE)\s", text, re.MULTILINE)
                 self.assertEqual(statements, [])
@@ -642,6 +677,10 @@ class CrossGeneratorTests(OdtTestCase):
                         tuple(module.ORDERING),
                         (sqlgen.change_ts_column(self._current()), "CDC_SCN"),
                     )
+                elif module.KIND in sqlgen.BV_KIND_ORDER:
+                    rule = sqlgen.bv_rule(module.KIND)
+                    self.assertEqual(module.COMPARE, rule.compare)
+                    self.assertEqual(module.TEMPLATE, rule.sql_template)
                 else:
                     rule = rules.rule_for(module.KIND)
                     self.assertEqual(module.COMPARE, rule.compare)

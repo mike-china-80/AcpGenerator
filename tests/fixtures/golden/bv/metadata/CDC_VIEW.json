@@ -1,0 +1,419 @@
+{
+  "objects": [
+    {
+      "columns": [
+        {
+          "comment": "Business identifier.",
+          "data_type": "VARCHAR2(20)",
+          "name": "PRODUCT_CODE",
+          "nullable": false,
+          "position": 1
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(80)",
+          "name": "PRODUCT_NAME",
+          "nullable": true,
+          "position": 2
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(8)",
+          "name": "FAMILY_CODE",
+          "nullable": true,
+          "position": 3
+        },
+        {
+          "comment": "Change timestamp set by CDC.",
+          "data_type": "TIMESTAMP(6)",
+          "name": "CDC_TS",
+          "nullable": false,
+          "position": 4
+        },
+        {
+          "comment": "Change operation (I, U or D).",
+          "data_type": "CHAR(1)",
+          "name": "CDC_OP",
+          "nullable": false,
+          "position": 5
+        },
+        {
+          "comment": "System change number of the change.",
+          "data_type": "NUMBER(19)",
+          "name": "CDC_SCN",
+          "nullable": true,
+          "position": 6
+        }
+      ],
+      "comment": null,
+      "constraints": [
+        {
+          "columns": [
+            "PRODUCT_CODE"
+          ],
+          "kind": "PK",
+          "name": "PK_PRODUCT",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": null
+        }
+      ],
+      "kind": "TABLE",
+      "lineage": {
+        "active_table": null,
+        "base_tables": [],
+        "resolution": "table"
+      },
+      "name": "PRODUCT",
+      "row_count": null,
+      "unique_indexes": []
+    },
+    {
+      "columns": [
+        {
+          "comment": "Business identifier.",
+          "data_type": "VARCHAR2(10)",
+          "name": "SUPPLIER_NO",
+          "nullable": false,
+          "position": 1
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(80)",
+          "name": "SUPPLIER_NAME",
+          "nullable": true,
+          "position": 2
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(8)",
+          "name": "COUNTRY_CODE",
+          "nullable": true,
+          "position": 3
+        },
+        {
+          "comment": "Change timestamp set by CDC.",
+          "data_type": "TIMESTAMP(6)",
+          "name": "CDC_TS",
+          "nullable": false,
+          "position": 4
+        },
+        {
+          "comment": "Change operation (I, U or D).",
+          "data_type": "CHAR(1)",
+          "name": "CDC_OP",
+          "nullable": false,
+          "position": 5
+        },
+        {
+          "comment": "System change number of the change.",
+          "data_type": "NUMBER(19)",
+          "name": "CDC_SCN",
+          "nullable": true,
+          "position": 6
+        }
+      ],
+      "comment": null,
+      "constraints": [
+        {
+          "columns": [
+            "SUPPLIER_NO"
+          ],
+          "kind": "PK",
+          "name": "PK_SUPPLIER",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": null
+        }
+      ],
+      "kind": "TABLE",
+      "lineage": {
+        "active_table": null,
+        "base_tables": [],
+        "resolution": "table"
+      },
+      "name": "SUPPLIER",
+      "row_count": null,
+      "unique_indexes": []
+    },
+    {
+      "columns": [
+        {
+          "comment": "Customer identifier.",
+          "data_type": "VARCHAR2(10)",
+          "name": "CUSTOMER_NO",
+          "nullable": false,
+          "position": 1
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(60)",
+          "name": "FIRST_NAME",
+          "nullable": true,
+          "position": 2
+        },
+        {
+          "comment": null,
+          "data_type": "VARCHAR2(60)",
+          "name": "LAST_NAME",
+          "nullable": true,
+          "position": 3
+        },
+        {
+          "comment": "Contact address (PII).",
+          "data_type": "VARCHAR2(120)",
+          "name": "EMAIL",
+          "nullable": true,
+          "position": 4
+        },
+        {
+          "comment": "Change timestamp set by CDC.",
+          "data_type": "TIMESTAMP(6)",
+          "name": "CDC_TS",
+          "nullable": false,
+          "position": 5
+        },
+        {
+          "comment": "Change operation (I, U or D).",
+          "data_type": "CHAR(1)",
+          "name": "CDC_OP",
+          "nullable": false,
+          "position": 6
+        },
+        {
+          "comment": "System change number of the change.",
+          "data_type": "NUMBER(19)",
+          "name": "CDC_SCN",
+          "nullable": true,
+          "position": 7
+        }
+      ],
+      "comment": null,
+      "constraints": [
+        {
+          "columns": [
+            "CUSTOMER_NO"
+          ],
+          "kind": "PK",
+          "name": "PK_CUSTOMER",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": null
+        },
+        {
+          "columns": [
+            "EMAIL"
+          ],
+          "kind": "UK",
+          "name": "UK_CUSTOMER_EMAIL",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": null
+        }
+      ],
+      "kind": "VIEW",
+      "lineage": {
+        "active_table": "CUSTOMER",
+        "base_tables": [
+          "CUSTOMER"
+        ],
+        "resolution": "lineage"
+      },
+      "name": "CUSTOMER_V",
+      "row_count": 1200,
+      "unique_indexes": [
+        {
+          "columns": [
+            "EMAIL"
+          ],
+          "name": "UK_CUSTOMER_EMAIL"
+        }
+      ]
+    },
+    {
+      "columns": [
+        {
+          "comment": "FK to CUSTOMER.",
+          "data_type": "VARCHAR2(10)",
+          "name": "CUSTOMER_NO",
+          "nullable": false,
+          "position": 1
+        },
+        {
+          "comment": "FK to PRODUCT.",
+          "data_type": "VARCHAR2(20)",
+          "name": "PRODUCT_CODE",
+          "nullable": false,
+          "position": 2
+        },
+        {
+          "comment": null,
+          "data_type": "NUMBER(9,2)",
+          "name": "QUANTITY",
+          "nullable": true,
+          "position": 3
+        },
+        {
+          "comment": null,
+          "data_type": "NUMBER(11,2)",
+          "name": "UNIT_PRICE",
+          "nullable": true,
+          "position": 4
+        },
+        {
+          "comment": "Change timestamp set by CDC.",
+          "data_type": "TIMESTAMP(6)",
+          "name": "CDC_TS",
+          "nullable": false,
+          "position": 5
+        },
+        {
+          "comment": "Change operation (I, U or D).",
+          "data_type": "CHAR(1)",
+          "name": "CDC_OP",
+          "nullable": false,
+          "position": 6
+        },
+        {
+          "comment": "System change number of the change.",
+          "data_type": "NUMBER(19)",
+          "name": "CDC_SCN",
+          "nullable": true,
+          "position": 7
+        }
+      ],
+      "comment": null,
+      "constraints": [
+        {
+          "columns": [
+            "CUSTOMER_NO"
+          ],
+          "kind": "FK",
+          "name": "FK_ORDER_LINE_CUSTOMER",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": "CUSTOMER"
+        },
+        {
+          "columns": [
+            "PRODUCT_CODE"
+          ],
+          "kind": "FK",
+          "name": "FK_ORDER_LINE_PRODUCT",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": "PRODUCT"
+        }
+      ],
+      "kind": "VIEW",
+      "lineage": {
+        "active_table": "ORDER_LINE",
+        "base_tables": [
+          "ORDER_LINE"
+        ],
+        "resolution": "lineage"
+      },
+      "name": "ORDER_LINE_V",
+      "row_count": 48321,
+      "unique_indexes": [
+        {
+          "columns": [
+            "CUSTOMER_NO",
+            "PRODUCT_CODE"
+          ],
+          "name": "UX_ORDER_LINE"
+        }
+      ]
+    },
+    {
+      "columns": [
+        {
+          "comment": "FK to PRODUCT.",
+          "data_type": "VARCHAR2(20)",
+          "name": "PRODUCT_CODE",
+          "nullable": false,
+          "position": 1
+        },
+        {
+          "comment": "FK to SUPPLIER.",
+          "data_type": "VARCHAR2(10)",
+          "name": "SUPPLIER_NO",
+          "nullable": false,
+          "position": 2
+        },
+        {
+          "comment": null,
+          "data_type": "NUMBER(4)",
+          "name": "LEAD_TIME_DAYS",
+          "nullable": true,
+          "position": 3
+        },
+        {
+          "comment": "Change timestamp set by CDC.",
+          "data_type": "TIMESTAMP(6)",
+          "name": "CDC_TS",
+          "nullable": false,
+          "position": 4
+        },
+        {
+          "comment": "Change operation (I, U or D).",
+          "data_type": "CHAR(1)",
+          "name": "CDC_OP",
+          "nullable": false,
+          "position": 5
+        },
+        {
+          "comment": "System change number of the change.",
+          "data_type": "NUMBER(19)",
+          "name": "CDC_SCN",
+          "nullable": true,
+          "position": 6
+        }
+      ],
+      "comment": null,
+      "constraints": [
+        {
+          "columns": [
+            "PRODUCT_CODE"
+          ],
+          "kind": "FK",
+          "name": "FK_ORDER_PRODUCT_PRODUCT",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": "PRODUCT"
+        },
+        {
+          "columns": [
+            "SUPPLIER_NO"
+          ],
+          "kind": "FK",
+          "name": "FK_ORDER_PRODUCT_SUPPLIER",
+          "ref_columns": [],
+          "ref_schema": null,
+          "ref_table": "SUPPLIER"
+        }
+      ],
+      "kind": "VIEW",
+      "lineage": {
+        "active_table": "ORDER_PRODUCT",
+        "base_tables": [
+          "ORDER_PRODUCT"
+        ],
+        "resolution": "lineage"
+      },
+      "name": "ORDER_PRODUCT_V",
+      "row_count": 9100,
+      "unique_indexes": [
+        {
+          "columns": [
+            "PRODUCT_CODE",
+            "SUPPLIER_NO"
+          ],
+          "name": "UX_ORDER_PRODUCT"
+        }
+      ]
+    }
+  ],
+  "schema": "CDC_VIEW",
+  "snapshot_version": 1
+}

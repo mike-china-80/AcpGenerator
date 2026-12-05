@@ -57,6 +57,10 @@ DDL_CONTROL = "ddl/00_control.sql"
 DDL_HUBS = "ddl/10_hubs.sql"
 DDL_LINKS = "ddl/20_links.sql"
 DDL_SATELLITES = "ddl/30_satellites.sql"
+# Task L6 supersedes this tree: the committed model declares one PIT, so the
+# DDL and the load of the Business Vault are part of the accepted output.
+DDL_BV = "ddl/40_pit_bridge.sql"
+PIT_LOAD = "load/PIT_CUSTOMER.sql"
 MSAT_LOAD = f"load/{MSAT}.sql"
 MANIFEST = "manifest.json"
 
@@ -65,10 +69,12 @@ GOLDEN_FILES = (
     DDL_HUBS,
     DDL_LINKS,
     DDL_SATELLITES,
+    DDL_BV,
     "load/ESAT_ORDER_PRODUCT.sql",
     "load/HUB_CUSTOMER.sql",
     "load/LNK_ORDER_PRODUCT.sql",
     MSAT_LOAD,
+    PIT_LOAD,
     "load/RTS_CUSTOMER.sql",
     "load/SAT_CUSTOMER_CDC.sql",
     "load/run_batch.sql",
@@ -594,7 +600,7 @@ class PresentationTests(SatelliteTestCase):
         _, out = self.run_generate(out="third")
         self.assertEqual(
             out.splitlines()[-1],
-            "Generated 12 files in third for 1 hub, 1 link, 4 satellites.",
+            "Generated 14 files in third for 1 hub, 1 link, 4 satellites.",
         )
 
 
