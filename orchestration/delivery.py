@@ -1,16 +1,26 @@
-"""Delivery: merge a finished task branch into master, push, and cut a release.
+"""Delivery: merge a finished task branch into the integration branch, push, and
+cut a release.
 
 The console never commits: the agent commits its work on the `task/*` branch
 (with the Mistral Vibe trailer); delivery only fetches, merges `--no-ff` into
-`master` in a temporary worktree, pushes, verifies `origin/master` with
-`ls-remote`, and optionally creates the `vX.Y.Z` release branch + annotated
-tag at the published commit.
+the integration branch in a temporary worktree, pushes, verifies the published
+ref with `ls-remote`, and optionally creates the `vX.Y.Z` release branch +
+annotated tag at the published commit.
+
+The integration branch is **resolved, never assumed** (spec Part A section 11.1,
+amendment S1-16). :func:`resolve_integration_branch` walks, in this order: the
+explicit branch argument, `git ls-remote --symref origin HEAD`, then
+`git symbolic-ref --short refs/remotes/origin/HEAD`, and fails closed with a
+coded :class:`DeliveryError` when none of them names a branch. This differs from
+clone to clone, so no branch name is written into this module and no default is
+guessed.
 
 Used automatically by `start` when a run completes on a `task/*` branch (the
 release version is detected from the run request via "release vX.Y.Z"), and
 manually via `python -m orchestration deliver [--release vX.Y.Z] [--no-push]`.
-After a verified push, the local checkout is also synced: `checkout master` +
-`--ff-only` merge of `origin/master`, so the local clone follows the remote.
+After a verified push, the local checkout is also synced: `checkout
+<integration branch>` + `--ff-only` merge of `origin/<integration branch>`, so
+the local clone follows the remote.
 """
 
 import re
@@ -26,6 +36,20 @@ class DeliveryError(Exception):
 RELEASE_RE = re.compile(r"release\s+v(\d+\.\d+\.\d+)", re.IGNORECASE)
 
 SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE | re.MULTILINE)
+
+# Stable codes carried by DeliveryError messages, one per refusal.
+BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
+BRANCH_UNRESOLVED = "E-DELIVERY-BRANCH-UNRESOLVED"
+
+# The two branch probes of spec Part A section 11.1, in resolution order.
+LS_REMOTE_SYMREF = ("ls-remote", "--symref", "origin", "HEAD")
+SYMBOLIC_REF_REMOTE_HEAD = ("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+
+# Ref spellings the probes print, and the shape of a name we accept back.
+LOCAL_HEADS_PREFIX = "refs/heads/"
+REMOTE_ORIGIN_PREFIX = "refs/remotes/origin/"
+SHORT_ORIGIN_PREFIX = "origin/"
+BRANCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+/-]{0,199}$")
 
 
 def spec_release(workspace):
@@ -54,7 +78,6 @@ def detect_release(request):
     match = RELEASE_RE.search(request or "")
     return f"v{match.group(1)}" if match else None
 
-
 def default_git(workspace, *args, check=True):
     result = subprocess.run(
         ["git", "-C", str(workspace), *args], capture_output=True, text=True
@@ -63,7 +86,6 @@ def default_git(workspace, *args, check=True):
         detail = (result.stderr or result.stdout).strip()
         raise DeliveryError(f"git {' '.join(args)} failed: {detail}")
     return result
-
 
 def current_task_branch(workspace, git_fn=None):
     """The current branch if it is a task/* branch in a git repo, else None."""
@@ -75,63 +97,156 @@ def current_task_branch(workspace, git_fn=None):
     return branch if branch.startswith("task/") else None
 
 
-def sync_local_master(workspace, git_fn=None, log=print):
-    """After a verified push, move the local checkout to master and fast-forward it.
+def _plausible_branch_name(name):
+    """True when `name` is something `git` could use as a branch name."""
+    if not name or len(name) > 200 or ".." in name:
+        return False
+    if name.endswith("/") or name.endswith(".lock"):
+        return False
+    return BRANCH_NAME_RE.match(name) is not None
+
+
+def _branch_name(value, prefixes):
+    """The branch name carried by `value`, or None.
+
+    `value` is a ref or a short ref as `git` prints it; exactly one of the given
+    `prefixes` must match, and the remainder must be a plausible branch name, so
+    an unrelated line can never be mistaken for a branch (which would be the
+    silent default the specification forbids).
+    """
+    text = (value or "").strip()
+    for prefix in prefixes:
+        if text.startswith(prefix):
+            name = text[len(prefix):].strip()
+            return name if _plausible_branch_name(name) else None
+    return None
+
+
+def _probe(argv, workspace, git):
+    """Run one resolution probe; return its stdout, or None when it says nothing."""
+    try:
+        result = git(workspace, *argv, check=False)
+    except OSError:
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def resolve_integration_branch(workspace, branch=None, git_fn=None, log=None):
+    """Resolve the integration branch, or raise a coded DeliveryError.
+
+    Order (spec Part A section 11.1): the explicit `branch` argument, then
+    `git ls-remote --symref origin HEAD`, then
+    `git symbolic-ref --short refs/remotes/origin/HEAD`. The first step that
+    yields a value wins; there is no literal and no silent default.
+    """
+    workspace = Path(workspace)
+    git = git_fn or default_git
+    if branch:
+        explicit = _branch_name(branch, (LOCAL_HEADS_PREFIX, ""))
+        if explicit is None:
+            raise DeliveryError(
+                f"[{BRANCH_INVALID}] the explicit integration branch {branch!r} is not "
+                f"a usable branch name; refusing to deliver."
+            )
+        if log:
+            log(f"delivery: integration branch {explicit} (explicit argument)")
+        return explicit
+
+    for line in (_probe(LS_REMOTE_SYMREF, workspace, git) or "").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] == "ref:":
+            name = _branch_name(fields[1], (LOCAL_HEADS_PREFIX,))
+            if name:
+                if log:
+                    log(f"delivery: integration branch {name} (from git {' '.join(LS_REMOTE_SYMREF)})")
+                return name
+
+    recorded = _branch_name(
+        _probe(SYMBOLIC_REF_REMOTE_HEAD, workspace, git),
+        (REMOTE_ORIGIN_PREFIX, SHORT_ORIGIN_PREFIX),
+    )
+    if recorded:
+        if log:
+            log(f"delivery: integration branch {recorded} (from git {' '.join(SYMBOLIC_REF_REMOTE_HEAD)})")
+        return recorded
+
+    raise DeliveryError(
+        f"[{BRANCH_UNRESOLVED}] cannot resolve the integration branch: no explicit branch "
+        f"was given, `git {' '.join(LS_REMOTE_SYMREF)}` reported no \"{LOCAL_HEADS_PREFIX}\" "
+        f"ref line and `git {' '.join(SYMBOLIC_REF_REMOTE_HEAD)}` reported no "
+        f"\"{REMOTE_ORIGIN_PREFIX}\" ref; refusing to guess a branch name."
+    )
+
+
+def sync_local_branch(workspace, branch, git_fn=None, log=print):
+    """After a verified push, move the local checkout to `branch` and fast-forward it.
 
     Best-effort: the remote publication is the source of truth; a local sync
     failure must not fail the delivery.
     """
     git = git_fn or default_git
     workspace = Path(workspace)
-    branch = git(workspace, "branch", "--show-current", check=False).stdout.strip()
-    if branch and branch != "master":
-        git(workspace, "checkout", "master")
-    git(workspace, "merge", "--ff-only", "origin/master")
+    current = git(workspace, "branch", "--show-current", check=False).stdout.strip()
+    if current and current != branch:
+        git(workspace, "checkout", branch)
+    git(workspace, "merge", "--ff-only", f"origin/{branch}")
     sha = git(workspace, "rev-parse", "--short", "HEAD").stdout.strip()
-    log(f"delivery: local checkout synced to master at {sha}")
+    log(f"delivery: local checkout synced to {branch} at {sha}")
 
 
-def deliver(workspace, release=None, push=True, log=print, git_fn=None):
-    """Merge the current task branch into master, push, optionally cut a release.
+def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=None, resolve_fn=None):
+    """Merge the current task branch into the integration branch, push, optionally cut a release.
 
-    Returns the published master commit sha. `git_fn` is injectable for tests.
+    `branch` is the explicit integration branch (resolution step 1); when it is
+    None the branch is resolved by `resolve_fn`, by default
+    :func:`resolve_integration_branch`. Returns the published integration
+    commit sha. `git_fn` is injectable for tests.
     """
     git = git_fn or default_git
     workspace = Path(workspace)
-    branch = git(workspace, "branch", "--show-current").stdout.strip()
-    if not branch.startswith("task/"):
-        raise DeliveryError(f"Not on a task branch (current: {branch!r}); nothing to deliver.")
+    task = git(workspace, "branch", "--show-current").stdout.strip()
+    if not task.startswith("task/"):
+        raise DeliveryError(f"Not on a task branch (current: {task!r}); nothing to deliver.")
     if git(workspace, "status", "--porcelain").stdout.strip():
         raise DeliveryError("Uncommitted changes in the worktree; commit them on the task branch first.")
 
-    log(f"delivery: fetching origin and merging {branch} into master (--no-ff)")
+    # Resolve before touching the repository: a resolution failure must change
+    # nothing at all, so no fetch and no worktree have happened yet.
+    resolve = resolve_fn or resolve_integration_branch
+    integration = resolve(workspace, branch=branch, git_fn=git, log=log)
+
+    log(f"delivery: fetching origin and merging {task} into {integration} (--no-ff)")
     git(workspace, "fetch", "origin")
-    remote_ref = f"origin/{branch}"
+    remote_ref = f"origin/{task}"
     if git(workspace, "rev-parse", "--verify", "--quiet", remote_ref, check=False).returncode != 0:
-        log(f"delivery: {remote_ref} not found on origin; merging the local branch {branch} "
+        log(f"delivery: {remote_ref} not found on origin; merging the local branch {task} "
             f"(push the task branch first to deliver the remote one)")
-        merge_ref = branch
+        merge_ref = task
     else:
         merge_ref = remote_ref
     tmp = tempfile.mkdtemp(prefix="acp-deliver-")
     try:
-        git(workspace, "worktree", "add", tmp, "origin/master")
-        git(tmp, "merge", "--no-ff", merge_ref, "-m", MERGE_MESSAGE.format(branch=branch))
-        master_sha = git(tmp, "rev-parse", "HEAD").stdout.strip()  # tmp is detached: HEAD is the merge
+        git(workspace, "worktree", "add", tmp, f"origin/{integration}")
+        git(tmp, "merge", "--no-ff", merge_ref, "-m", MERGE_MESSAGE.format(branch=task))
+        delivered = git(tmp, "rev-parse", "HEAD").stdout.strip()  # tmp is detached: HEAD is the merge
         if push:
-            git(tmp, "push", "origin", "HEAD:master")
-            remote_master = git(workspace, "ls-remote", "origin", "master").stdout.split()[0]
-            if remote_master != master_sha:
+            git(tmp, "push", "origin", f"HEAD:{integration}")
+            fields = git(workspace, "ls-remote", "origin", integration).stdout.split()
+            published = fields[0] if fields else ""
+            if published != delivered:
                 raise DeliveryError(
-                    f"Push verification failed: origin/master is {remote_master}, merged commit is {master_sha}."
+                    f"Push verification failed: origin/{integration} is {published or 'missing'}, "
+                    f"merged commit is {delivered}."
                 )
-            log(f"delivery: master pushed and verified at {master_sha[:8]}")
+            log(f"delivery: {integration} pushed and verified at {delivered[:8]}")
             try:
-                sync_local_master(workspace, git, log)
+                sync_local_branch(workspace, integration, git, log)
             except (DeliveryError, OSError) as exc:
-                log(f"delivery: local checkout sync skipped ({exc}); origin/master is published.")
+                log(f"delivery: local checkout sync skipped ({exc}); origin/{integration} is published.")
         else:
-            log(f"delivery: merged locally at {master_sha[:8]} (--no-push)")
+            log(f"delivery: merged locally at {delivered[:8]} (--no-push)")
     finally:
         git(workspace, "worktree", "remove", tmp, "--force", check=False)
 
@@ -141,12 +256,12 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None):
         for ref in (f"refs/heads/{release}", f"refs/tags/{release}"):
             if git(workspace, "rev-parse", "--verify", ref, check=False).returncode == 0:
                 raise DeliveryError(f"{ref} already exists locally; refusing to overwrite it.")
-        git(workspace, "branch", release, master_sha)
-        git(workspace, "tag", "-a", release, master_sha, "-m", f"Release {release}")
+        git(workspace, "branch", release, delivered)
+        git(workspace, "tag", "-a", release, delivered, "-m", f"Release {release}")
         if push:
             git(workspace, "push", "origin", f"refs/heads/{release}")
             git(workspace, "push", "origin", f"refs/tags/{release}")
-        log(f"delivery: release {release} created at {master_sha[:8]} (branch + annotated tag)")
+        log(f"delivery: release {release} created at {delivered[:8]} (branch + annotated tag)")
 
-    log(f"delivery: {branch} delivered to master ({master_sha[:8]})")
-    return master_sha
+    log(f"delivery: {task} delivered to {integration} ({delivered[:8]})")
+    return delivered
