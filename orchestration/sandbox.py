@@ -23,6 +23,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 ENV_ALLOWLIST = (
     "PATH", "HOME", "SYSTEMROOT", "SYSTEMDRIVE", "TEMP", "TMP",
     "USERPROFILE", "APPDATA", "LOCALAPPDATA", "COMSPEC", "PATHEXT",
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",  # X11/Wayland forwarding (WSL/WSLg, ssh -X)
 )
 
 

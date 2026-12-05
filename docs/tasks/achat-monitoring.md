@@ -42,6 +42,7 @@ Everything an operator can see lives in the git-ignored `.achat-cli/` root of th
 | Entry | Content |
 | --- | --- |
 | `state.sqlite3` | Runs, steps, attempts and issued tokens. Rollback journal, `synchronous=FULL`, `application_id 0x41434854`, `user_version 1`, and the covering index `attempts_step` on `(run_id, step, id)` |
+| `state.sqlite3` (append-only `attempts`) | A `BEFORE DELETE` trigger, `attempts_append_only`, raises `attempts are append-only: …`. The transcript stem is the attempt's rank in its step, so a middle delete would re-attribute a survivor's file to a shorter rank and hand the re-attributed stem to the next attempt (R26). No column is added: `table_info(attempts)` is unchanged (R43). The writer re-asserts that one object when it opens a store created before `29bc594` — additively, with no column and no `user_version` change — and a read-only open never creates it |
 | `transcripts/<run>/<step>/<ordinal>.jsonl` | The redacted capture of one attempt, stem = the attempt's rank in its step |
 | `transcripts/<run>/<step>/<ordinal>.jsonl.N.gz` | A rotated archive, `N = max(existing) + 1`, a gap never refilled |
 | `achat.log` | The file log: INFO, DEBUG with `--verbose`; console shows WARNING and above unless `--verbose` |
@@ -76,7 +77,9 @@ mutation, a single-use token from `issue-token` is mandatory. On a terminal, `--
 `YES` authorises; Enter, an empty line or anything else cancels with
 `ERROR: <verb> not applied: no confirmation was given.` (exit 1), and every applied confirmation
 writes exactly one `WARNING: confirm …` audit line. `--token` with `--confirm` is misuse (exit 2).
-The successes print `Stop requested.`, `Resume requested.`, `Retry scheduled.`.
+The successes print `Stop requested.`, `Resume requested.`, `Retry scheduled.`. An issued token never
+begins with `-`, so the `Next:` line is usable exactly as printed: `argparse` would read a leading
+dash as an option and the value would be unusable through `--token <value>`.
 
 A refusal is one byte-identical line for an absent, empty, unknown, expired, reused or wrong-scope
 token — `ERROR: stop not applied: no valid, unused, unexpired operator token.` — with empty stdout
@@ -110,6 +113,15 @@ no token, writes nothing and ends with `--dry-run wrote nothing.`. A root withou
   `transcript --raw`, `show`, `runs list`, rotation report, MCP, GUI tail), plus a filter on both log
   handlers. `***REDACTED***` is produced by one module, `achat/monitoring/redact.py`, and by nothing
   else under `achat/`.
+
+A credential carried in the prose header form is masked as a whole — `Authorization: Bearer
+<credential>`, `Authorization: Basic …`, `Authorization: Digest …`, `authorization=<value>`, a bare
+`Bearer …` and `x-api-key: …` — on every persisted text and on every read path. Only the scheme word
+is kept; the credential goes. A scheme word on its own is not a secret, so plain prose such as "Basic
+authentication is required" is untouched, and a Digest credential set is masked to the end of its
+line, so its `response=…` and `nonce=…` go with it. A bare scheme followed by a credential shorter
+than eight characters, with no assignment word, is still not masked; that is the best-effort limit of
+the pattern, and the claim stays "redacted on every read path", never "no secrets at rest".
 
 ### 1.7 The two extra surfaces
 
@@ -311,6 +323,39 @@ the plan would otherwise expect different wording or a different shape.
     that makes the `achat` console script resolvable. That is an **environment change, not a
     repository change**: `setuptools` is not added to any requirements file.
 
+### 3.2 Review findings of the `6b9d6ac` review and their closure
+
+Five blocking findings were raised against `6b9d6ac` and closed by `8a339f4` ("fix(achat): close the
+five blocking review findings"). Each finding was reproduced on `6b9d6ac` before it was corrected,
+and each correction is pinned by the rows named in the last column.
+
+| Finding | Reproduced on `6b9d6ac` | Seam corrected | Row |
+| --- | --- | --- | --- |
+| A control token issued for one run mutated another, because the token row was looked up by digest alone | yes, a token for run `A` stopped run `B` | `Store.consume_token` now compares the stored `run_id` as well as the verb and the step, inside the same write transaction, and the cross-run refusal is the byte-identical single `ERROR: ` line (rc 1) | the three run-binding `TokenScopeBindingTests` rows, and the retry step-binding row, in `tests/test_achat_tokens.py` |
+| The static scan could not fail on three of the four reader-boundary clauses: single-name call matching missed attribute calls, and the read-write names were compared for equality instead of substring, so a planted `record.try_run_lock(...)`, a `"?mode=rw"` URI and a `connection.isolation_level = None` all passed | yes, all three planted violations passed | `support.staticscan.reader_boundary_findings` decides the four clauses from the AST (recover, run lock, read-write open, connection write attribute), four at this anchor and six after the follow-ups of section 3.3; each clause has a planted fixture that must be caught and a docstring-only fixture that must not be | `ReaderBoundaryTests` in `tests/test_achat_static_scans.py` |
+| R26: a middle delete shifted the derived ordinal, so the survivor was shown beside another attempt's file and the next attempt appended into the re-attributed orphan | yes, ranks became `[(1,1),(3,2)]` and the next attempt wrote `3.jsonl` | the schema refuses the delete and the writer refuses an insert whose stem another attempt owns, inside the insert transaction | the three R26 rows in `tests/test_achat_state.py` |
+| `Authorization: Bearer <credential>` lost only the scheme word and the credential was persisted | yes, the value survived in `attempts.result` | the scheme-then-credential form is masked as a whole before the assignment pattern, which then tolerates a scheme word | the four `CredentialHeaderRedactionTests` rows of `tests/test_achat_redaction.py`, as they stood at `8a339f4` |
+| `retry --confirm` applied the retry, then died on an attribute the writer never had and wrote no audit line | yes, exit 1 with the retry row already committed | the audit ordinal comes from `Store.latest_ordinal` | the pty row `test_yes_applies_a_retry_and_audits_the_ordinal_it_created` and the three `AuditLineTests` rows in `tests/test_achat_confirm.py` |
+
+The five corrections change no visible string, no verb, no exit code and no file layout, so sections 1
+and 2 of this note stand as written, apart from the two additions they now carry: the append-only row
+of section 1.2 and the header-form paragraph of section 1.6.
+
+### 3.3 Review follow-ups closed in `29bc594`
+
+Four follow-ups were raised on the review of `8a339f4` and closed by `29bc594` ("fix(achat): close the
+review follow-ups on redaction, the scan and the token value").
+
+| Follow-up | Raised by | Seam corrected | Row |
+| --- | --- | --- | --- |
+| About 1.6 % of issued tokens began with `-`, which `--token <value>` cannot pass because `argparse` reads a leading dash as an option: the value `issue-token` printed was unusable through the `Next:` line it prints, and the token rows were non-deterministic | `tester` | issuance regenerates such a value, so a printed token is always usable as printed | `test_an_issued_token_never_starts_with_a_dash` in `tests/test_achat_tokens.py`, under a mocked generator |
+| A scheme word was masked wherever it appeared, so ordinary prose was mangled, while a Digest credential set lost only its first token and `response=`/`nonce=` stayed | `itso` | a scheme word is masked only in a header or an assignment context, and a Digest credential set is masked to the end of its line | `test_a_scheme_word_alone_is_ordinary_prose`, `test_a_digest_credential_set_is_masked_to_the_end_of_its_line` and `test_a_short_credential_is_masked_after_a_scheme_word` in `CredentialHeaderRedactionTests`, `tests/test_achat_redaction.py` |
+| The scan missed `allow_recovery=True`, file writes (`open` with a write mode, `os.open` with a write flag, `os.replace` and friends, the path write methods), a name reached through `getattr`/`eval`/`__import__`, a banned callable imported under an alias, a read-write URI assembled from adjacent literals, and `os.open(..., os.O_RDWR)` | `tester` | six clauses instead of four, with eleven planted fixtures each caught alone; the docstring-only fixture and the four real reader modules yield nothing, and one row fails if `achat/monitoring/` holds a module that is neither a scanned reader nor a named non-reader | `test_the_scan_detects_each_planted_violation`, `test_every_monitoring_module_is_a_scanned_reader_or_a_named_non_reader`, `test_no_reader_module_violates_a_boundary_clause` and `test_a_docstring_mention_is_not_a_reader_finding` in `ReaderBoundaryTests`, `tests/test_achat_static_scans.py` |
+| The append-only trigger existed only on stores created with it, so a store opened from an earlier build carried the table without the schema-level refusal | `itso` | the writer re-asserts that one object on open, additively, with no column and no `user_version` change, and a read-only open still creates nothing | `test_the_writer_restores_the_trigger_on_a_store_written_before_it` and `test_the_writer_refuses_an_occupied_stem_it_did_not_create` in `RankingTests`, `tests/test_achat_state.py` |
+
+The five findings of section 3.2 and these four follow-ups are closed, and no visible string, no verb,
+no exit code and no file layout changed.
+
 ## 4. Acceptance evidence
 
 Every number below is a measured result, on the interpreter and the command named. A row is quoted
@@ -400,6 +445,37 @@ Read-only rows, run from the repository root; they create nothing.
 | `ACHAT_STATE_DIR=<absent> <py311> -B -m achat rotate-transcripts --confirm` | `ERROR: rotate-transcripts refuses --confirm: rotation destroys the audit trail`, rc 2 |
 | `ACHAT_STATE_DIR=<absent> <py311> -B -m achat rotate-transcripts --dry-run` | `Nothing to rotate.`, rc 0 (a root without a store never reaches the report) |
 
+### 4.6 Verification anchors 8a339f4 and 29bc594
+
+Two anchors are recorded here. `8a339f4` closed the five review findings of section 3.2; `29bc594`,
+its successor, closed the four follow-ups of section 3.3 and is the **anchor of record** of this note.
+Every row below is measured on a `git archive` extraction of the commit named, never on the shared
+worktree. Two commits sit between the anchors and belong to no part of this task: `86188c5` (the plan
+approval record) and `b3b0799` (a concurrent `acpgen` ODT fix).
+
+| Anchor | Scope | Interpreter | Command | Observed |
+| --- | --- | --- | --- | --- |
+| `8a339f4` | Whole suite | venv 3.14.7 | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` | `Ran 904 tests` / `OK (skipped=13)`, rc 0, 63.0 s |
+| `8a339f4` | Whole suite | `/usr/bin/python3.11` | `python3.11 -m unittest discover -s tests` | `Ran 318 tests` / `FAILED (failures=3, errors=32, skipped=4)`, rc 1, 9.8 s |
+| `8a339f4` | `achat` modules only | venv 3.14.7 | `-m unittest discover -s tests -p 'test_achat_*.py'` | `Ran 208 tests` / `OK (skipped=12)` |
+| `8a339f4` | `achat` modules only | `/usr/bin/python3.11` | same, 3.11 | `Ran 208 tests` / `OK (skipped=2)` |
+| `29bc594` | Whole suite | venv 3.14.7 | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` | `Ran 922 tests` / `OK (skipped=13)`, rc 0, 39.4 s |
+| `29bc594` | Whole suite | `/usr/bin/python3.11` | `python3.11 -m unittest discover -s tests` | `Ran 323 tests` / `FAILED (failures=3, errors=32, skipped=4)`, rc 1, 8.2 s |
+| `29bc594` | `achat` modules only | venv 3.14.7 | `-m unittest discover -s tests -p 'test_achat_*.py'` | `Ran 213 tests` / `OK (skipped=12)` |
+| `29bc594` | `achat` modules only | `/usr/bin/python3.11` | same, 3.11 | `Ran 213 tests` / `OK (skipped=2)` |
+
+The 213 `achat` items are green on both interpreters, against 208 at the first anchor and 192 at
+`6b9d6ac`. The `achat` skip counts are one higher on an extraction than in a worktree run, where they
+are `skipped=11` and `skipped=1`, because the row that shells out to `git check-ignore` skips in a
+tree without `.git`.
+
+The 3.11 row's shape is the pre-existing `ruamel` truncation of section 4.1, mapped to named
+non-monitoring modules, and it is identical at both anchors: no `ERROR:` or `FAIL:` line names an
+`achat` module, the 32 errors are the unimportable placeholders plus
+`test_every_module_executes_at_least_one_item`, and the 3 failures are `test_suite_size` collection
+rows — six more errors than `6b9d6ac`'s 26, because the concurrent `acpgen` lane added unimportable
+modules. Sections 4.1 and 4.2 stay pinned to the anchors they name.
+
 ## 5. Known limitations and open items
 
 1. **POSIX modes are requested, not proven, on the delivered mount.** `/mnt/c` states `777` on every
@@ -429,12 +505,33 @@ Read-only rows, run from the repository root; they create nothing.
    red suite passes review only when every id is mapped to a named non-monitoring task.
 9. **Review-time drift.** The shared worktree is dirty with the concurrent L5 lane, which is why every
    baseline here is pinned to a `git archive` extraction.
+10. **The trigger reaches every store the writer opens, and only through that writer.** A store whose
+    trigger another tool dropped keeps only the writer's stem guard: the guard refuses an insert whose
+    transcript stem another attempt owns, so that step becomes un-appendable until the offender is
+    removed. That is fail-closed by design, and it is reachable by any principal that can write the
+    state root — which on the delivered mount is exactly what `DEGRADED` means.
+11. **Header-form redaction is an enumeration.** Redaction remains pattern-based, and the six header
+    forms enumerated in section 1.6 are a closed list, not a proof: a credential in a form no pattern
+    anticipates is still persisted.
+12. **The 3.11 whole suite is red at both anchors.** It is red for the same pre-existing,
+    non-monitoring reasons recorded in section 4.6, and a red 3.11 suite stays acceptable only while
+    every failing identifier maps to a named non-monitoring task at that commit.
+13. **A refused mutation consumes its token.** The token is marked used in its own transaction before
+    the effect is applied, so a mutation that then fails — a `retry` on a perturbed store, say —
+    leaves a spent token and an unchanged state. A fresh `issue-token` is the recovery.
+14. **The token travels in `argv`.** `--token <value>` is visible in the process table and in the shell
+    history for that one invocation; the exposure is bounded by the default 300 s TTL, by single use,
+    and by the fact that only the sha256 is stored.
+15. **The scan decides direct syntax.** A form it does not name — a banned callable reached through a
+    wrapper the scan does not model, for instance — is a documented residual, not a proof of the
+    reader boundary.
 
 ## 6. Changelog proposal
 
 Not applied: `CHANGELOG.md` is a shared file. Proposal for its single writer, to insert under
-`## [Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). There is no `Fixed` entry: adjudication 9
-was found and corrected before anything was published.
+`## [Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). The `### Fixed` block carries the five
+findings of section 3.2 and the four follow-ups of section 3.3; adjudication 9 is not there, because
+it was found and corrected before anything was published.
 
 ```markdown
 ### Added
@@ -463,7 +560,7 @@ was found and corrected before anything was published.
 - A local read-only monitoring window (`achat monitor [--interval SECONDES]`), keyboard operable
   (`F5` refresh, `Ctrl+I` interrupt behind a modal defaulting to No), with a 1000-line live transcript
   tail reset at rotation.
-- 192 tests (`tests/test_achat_*.py`) covering state and identity, exit codes, permission verdicts,
+- 213 tests (`tests/test_achat_*.py`) covering state and identity, exit codes, permission verdicts,
   redaction at write and at read, rotation, the token channel, the terminal challenge through a
   pseudo-terminal, the MCP protocol surface and the headless GUI view model.
 
@@ -477,6 +574,40 @@ was found and corrected before anything was published.
   unparseable include fails hard.
 - `pyproject.toml` adds `achat*` to the packaging include and the `achat = "achat.cli:main"` console
   script.
+
+### Fixed
+
+- A control token issued for one run no longer mutates another, as the separate operator confirmation
+  of `spec/monitoring.spec` requires: the stored `run_id` is checked with the verb and the step inside
+  the same write transaction, and a cross-run token is refused with the single byte-identical
+  `ERROR: ` line and exit 1.
+- The reader-boundary static scan now fails on every clause of the read-only default of
+  `spec/monitoring.spec`: recover, run lock, read-write open and connection write attribute are
+  decided from the AST, so an attribute call, a `"?mode=rw"` URI and an `isolation_level` assignment
+  are caught instead of passing.
+- `attempts` is append-only in the schema: a `BEFORE DELETE` trigger refuses a middle delete, and the
+  writer refuses an insert whose transcript stem another attempt owns, so a transcript file is no
+  longer re-attributed to a shorter rank or appended to by the next attempt.
+- A credential carried in a prose header form (`Authorization: Bearer …`, `Authorization: Basic …`,
+  `Authorization: Digest …`, `authorization=…`, a bare `Bearer …`, `x-api-key: …`) is masked as a
+  whole before persistence and again on every read path, instead of losing only the scheme word and
+  reaching `attempts.result`.
+- `retry --confirm` writes its audit line: the audit ordinal comes from the writer's
+  `Store.latest_ordinal`, so an applied confirmation no longer fails after the retry row was
+  committed.
+- `issue-token` never prints a value beginning with `-`, so the `Next:` line it prints is usable as
+  printed and `--token <value>` is not read as an option.
+- Redaction masks a scheme word only in a header or an assignment context, so ordinary prose such as
+  "Basic authentication is required" is left intact, and a Digest credential set is masked to the end
+  of its line instead of losing only its first token.
+- The reader-boundary scan also fails on `allow_recovery=True`, on file writes through `open`,
+  `os.open`, `os.replace` and the path write methods, on a name reached through
+  `getattr`/`eval`/`__import__`, on a banned callable imported under an alias, on a read-write URI
+  assembled from adjacent literals, and on a module under `achat/monitoring/` that is neither a
+  scanned reader nor a named non-reader.
+- The append-only trigger reaches every store the writer opens: a store created before the trigger
+  existed has it re-asserted on open, additively, with no column and no `user_version` change, while a
+  read-only open still creates nothing.
 
 ### Security
 
@@ -518,7 +649,8 @@ reproducible evidence and therefore need no evidence-status banner.
 - **No `docs/releases/vX.Y.Z.md`.** Plan §10 `R-1` (release identity) stays open for release time,
   and the recommendation recorded there stands: the `achat` CLI needs a release later than `v2.3.0`,
   because it cannot be an ancestor of the `v2.3.0` commit while integration stays deferred. A version
-  note must not describe behaviour that is merged nowhere yet.
+  note must not describe behaviour that is merged nowhere yet. The inputs that note will need are
+  prepared in section 10.
 - **No default-branch integration.** `origin/main` is `71d4fa8` and holds none of the prerequisites;
   §3 of the plan forbids the changelog edit, and this task deliberately touches neither
   `CHANGELOG.md`, `README.md`, `docs/README.md` nor `docs/releases/`.
@@ -546,3 +678,62 @@ git ls-remote origin refs/heads/main                   # after: must still be 71
 No SHA list is written here, because the push has not happened in this step and a pre-written list
 would describe commits that do not exist yet. The list is captured at push time and appended to this
 section by the operator, together with the two `ls-remote` answers.
+
+## 10. Version documentation inputs (for `docs/releases/vX.Y.Z.md`, at release time)
+
+Release identity is item **R-1** of [the plan](../plans/achat-monitoring-plan.md#10-decisions): open,
+and deferred to release time. This task writes no `docs/releases/` file and no changelog entry, and
+R23 is a post-integration row: the changelog proposal of section 6 and the index proposal of section 7
+are applied by their single writer once both lanes have merged. The inputs below are prepared here so
+that the release note is a selection, not an investigation; they describe behaviour that is merged
+nowhere yet, so the note must not be written before the release identity is decided. The commit
+`29bc594` is the anchor of record of this note, and section 4.6 carries its measured rows beside the
+first anchor's.
+
+| Subject | What the release note must say |
+| --- | --- |
+| The twelve verbs and the read-only default | One monitoring and control layer, twelve verbs in eleven subcommands, one git-ignored state root, and a read-only default: `runs list`, `status [--watch]`, `show`, `transcript` never create the root, never recover a journal unless a read verb asks once for it, never take the run lock and never write |
+| The two-phase token and the terminal challenge | `issue-token` stores only the sha256 of a single-use value scoped to a run, a verb and a step; off a terminal, and for every MCP mutation, that token is mandatory. On a terminal, `--confirm` echoes the scope and applies the mutation only for the literal answer `YES`, and every applied confirmation writes one audit `WARNING: confirm` line |
+| The three permission verdicts | `ENFORCED`, `DEGRADED` and `UNMEASURED`, decided by `stat` alone; `DEGRADED` means **no POSIX-mode confidentiality and no POSIX-mode integrity on this mount** — the modes were requested, never verified, and the Windows ACL is unmeasured and not claimed — and `ACHAT_REQUIRE_0600=1` makes that verdict fatal |
+| The derived `uncertain` state | A `running` attempt with no recorded outcome after 900 s is **displayed** as `uncertain`, with one warning and one next-step hint in `status` and `show`; nothing is stored and no reader ever transitions the state |
+| The four MCP read tools with gated mutations | `achat mcp` serves JSON-RPC 2.0 over stdio with four read tools (`runs_list`, `status`, `show`, `transcript`) and three token-gated mutations; it never recovers a hot journal, never confirms a mutation, caps frames at 1 MiB and answers `-32603` with one fixed text |
+| The local GUI | `achat monitor` is a local read-only Tk window over a tkinter-free view model: the permission verdict in the header, text-carried state, a 1000-line tail reset at rotation, `F5` and `Ctrl+I` behind a modal whose default answer is No. Focus order, focus visibility and contrast stay declared blocked |
+| The five fixes | The token scope bound to its run, the reader-boundary scan that fails on every clause it declares, the append-only `attempts` schema with the writer's stem guard, the prose header credential masked as a whole, and the audit line of an applied `retry --confirm` (section 3.2) |
+| The four follow-ups | An issued token is always usable as printed, redaction leaves ordinary prose alone while masking a Digest credential set to the end of its line, the scan also fails on file writes, dynamic access, aliased imports, assembled read-write URIs and `allow_recovery=True`, and every store the writer opens carries the append-only trigger (section 3.3) |
+
+The lifecycle a release note has to convey, in one diagram:
+
+```mermaid
+stateDiagram-v2
+    [*] --> created: the monitored CLI records the run
+    created --> running: the worker inserts its first attempt
+    running --> passed: an attempt records an outcome
+    running --> stopping: stop requested by token or by YES
+    stopping --> stopping: the worker finishes the attempt in flight
+    stopping --> passed: the worker honours the stop
+    passed --> invalidated: a retry of an upstream step
+    invalidated --> running: the retry inserts a new attempt
+    passed --> [*]
+    invalidated --> [*]
+    note right of running
+        uncertain is displayed, never stored:
+        a running attempt silent for 900 s
+    end note
+    note right of passed
+        every attempt writes transcripts/RUN/STEP/ORDINAL.jsonl;
+        above max-bytes the file becomes ORDINAL.jsonl.N.gz
+    end note
+```
+
+The run's state is derived from its steps and attempts, and `state.sqlite3` stores no run-level status
+column; `uncertain` is a display, and rotation archives are numbered `max(existing) + 1` with a gap
+never refilled.
+
+The links a release note needs, written from `docs/releases/vX.Y.Z.md`:
+
+| Target | Link | What it supplies |
+| --- | --- | --- |
+| This task note | [`../tasks/achat-monitoring.md`](../tasks/achat-monitoring.md) | The delivered surface, the operator-facing strings, the `D/I/U` register and sections 5 and 6 |
+| The operator guide | [`../achat-monitoring.md`](../achat-monitoring.md) | Usage guidance: the verbs, the three environment variables, the verdicts, redaction, rotation and retention, the `Error:`/`ERROR:` split and the MCP codes |
+| The plan (reviewed, revision 4) | [`../plans/achat-monitoring-plan.md`](../plans/achat-monitoring-plan.md) | The rulings, the increments and the decisions, with release identity as R-1 |
+| The verification anchors | [`../tasks/achat-monitoring.md#46-verification-anchors-8a339f4-and-29bc594`](../tasks/achat-monitoring.md#46-verification-anchors-8a339f4-and-29bc594) | The measured suite and `achat`-module rows of section 4.6 on both interpreters, at `8a339f4` and at `29bc594`, the anchor of record |

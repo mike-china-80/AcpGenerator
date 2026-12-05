@@ -250,23 +250,6 @@ class RankingTests(unittest.TestCase):
             "a later attempt never appends to a re-attributed stem",
         )
 
-    def test_a_store_created_now_carries_the_trigger_in_the_same_process(self):
-        """The creation path installs it, not the next writer open (review finding D1)."""
-
-        with record.store_factory(self.root) as store:
-            self.assertEqual(
-                [
-                    row[0]
-                    for row in store.db.execute(
-                        "SELECT name FROM sqlite_master WHERE type = 'trigger'"
-                    )
-                ],
-                [state.APPEND_ONLY_TRIGGER],
-            )
-            store.start_attempt(self.run_id, "Fetch")
-            with self.assertRaises(sqlite3.IntegrityError):
-                store.db.execute("DELETE FROM attempts")
-
     def test_the_writer_restores_the_trigger_on_a_store_written_before_it(self):
         """A store created by an earlier build carries the table but not the trigger."""
 
@@ -324,6 +307,37 @@ class RankingTests(unittest.TestCase):
         written = transcripts.transcript_path(self.root, self.run_id, "Fetch", ordinal)
         self.assertTrue(written.is_file())
         self.assertNotEqual(written, first, "a later attempt never appends to an earlier stem")
+
+
+class AppendOnlyInstallationTests(unittest.TestCase):
+    """The creation path installs the trigger, not the next open (review finding D1).
+
+    The row must create the store and use it in one writer session: seeding first
+    and reopening afterwards proves nothing, because the reopen path re-asserts
+    the object on a store that never had it.
+    """
+
+    def test_a_store_created_now_carries_the_trigger_in_the_same_process(self):
+        root = seed.new_root()
+        with record.store_factory(root) as store:  # the first open is the creation
+            with closing(connect(root)) as other:
+                self.assertEqual(
+                    [
+                        row[0]
+                        for row in other.execute(
+                            "SELECT name FROM sqlite_master WHERE type = 'trigger'"
+                        )
+                    ],
+                    [state.APPEND_ONLY_TRIGGER],
+                    "creation installs the trigger, and not only the next writer open",
+                )
+            run_id = store.create_run("purchase", "buy a kettle", ["Fetch"])
+            store.start_attempt(run_id, "Fetch")
+            with self.assertRaises(sqlite3.IntegrityError):
+                store.db.execute("DELETE FROM attempts")
+            self.assertEqual(
+                store.db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 1
+            )
 
 
 class PathSafetyTests(unittest.TestCase):

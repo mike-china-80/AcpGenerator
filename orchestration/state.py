@@ -145,6 +145,9 @@ class Store:
                 raise WorkflowError(f"Run {run_id} has a running attempt; stop it before dropping.")
             self.db.execute("UPDATE agents SET run_id = NULL, attempt_id = NULL WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM tokens WHERE run_id = ?", (run_id,))
+            # steps.current_attempt REFERENCES attempts(id): break the circular
+            # reference before deleting attempts, or the FK check fails.
+            self.db.execute("UPDATE steps SET current_attempt = NULL WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM attempts WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM steps WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM runs WHERE id = ?", (run_id,))
@@ -215,6 +218,17 @@ class Store:
     def stop(self, run_id):
         with self.write():
             self._stop(run_id)
+        # If no worker holds the run, finish the orphaned running attempt now,
+        # otherwise `drop` stays blocked forever on a dead worker.
+        try:
+            with self.lock(run_id):
+                with self.write():
+                    step = self.current(run_id)
+                    if step is not None and step["status"] == "running":
+                        self._finish(run_id, step["current_attempt"], "stopped",
+                                     "Stop requested; no active worker holds the run.")
+        except WorkflowError:
+            pass  # an active worker owns the run; it will observe the pause
 
     def _stop(self, run_id):
         if self.current(run_id) is None:

@@ -2,6 +2,10 @@
 
 Ce document spécifie le programme de monitoring embarqué dans la CLI d'achat web (`achat-web-cli.spec`). Il reprend les patterns du programme de monitoring existant du projet (cf. `docs/monitoring.md`) appliqués aux exécutions de la CLI d'achat.
 
+## 0. Règle de priorité sur les choix techniques et UX
+
+Pour tout choix de **technologie client** et tout choix **UX** (interface, présentation, accessibilité) couvert par ce document, les propositions du **Product Designer (UX)** et de l'**Architect** ont **priorité sur le texte de cette spec**. Quand une proposition UX ou Architect entre en conflit avec une section de ce document, la proposition du spécialiste l'emporte et la spec est amendée en conséquence (la version amendée devient la plus récente, donc la vérité — cf. règle « la plus récente fait foi » du team_lead). Les choix retenus sont documentés dans la doc par le Documentalist.
+
 ## 1. Vision
 
 Chaque exécution de la CLI d'achat est un *run* traçable : état persisté, transcripts des échanges avec le modèle, logs, et commandes d'inspection/contrôle. Le monitoring est read-only par défaut ; toute action mutante exige une confirmation opérateur séparée.
@@ -47,7 +51,9 @@ Chaque exécution de la CLI d'achat est un *run* traçable : état persisté, tr
 - Polling read-only, aucun listener réseau, aucune interface web.
 - La seule action mutante (interruption d'un run géré par la console) passe derrière une boîte de confirmation modale (`default="no"`).
 - Cible accessibilité WCAG 2.2 AA : utilisable au clavier (F5 rafraîchir, Ctrl+I interrompre).
-- Sortie `1` avec `Error: …` si tkinter ou l'affichage est indisponible.
+- **Exécution distante obligatoire** : le client GUI doit pouvoir tourner (a) sous **WSL** (WSLg, DISPLAY fourni par Windows) et (b) en **SSH avec X11 forwarding** (`ssh -X` / `ssh -Y`, `DISPLAY=localhost:10.0` typique). Le client utilise simplement la variable `DISPLAY` de l'environnement ; aucune hypothèse d'affichage local n'est faite. Aucun serveur X embarqué, aucune interface web.
+- **Windows natif obligatoire** : le client GUI doit aussi tourner en natif sur Windows (tkinter utilise l'affichage Windows natif, aucune variable `DISPLAY` requise ; `SYSTEMROOT`/`SYSTEMDRIVE`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA`/`COMSPEC`/`PATHEXT` sont dans l'env allowlist de la sandbox).
+- Sortie `1` avec `Error: …` si tkinter ou l'affichage est indisponible (DISPLAY absent ou injoignable sous Linux/WSL/SSH, session Windows sans bureau), sans tentative de fallback réseau.
 
 ## 7. Serveur MCP (optionnel)
 
