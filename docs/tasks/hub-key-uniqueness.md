@@ -350,6 +350,13 @@ substitute:
 > `(HK, LOAD_DTS)` uniqueness, use NLS-pinned `TO_CHAR` and contain no
 > `SYSDATE`.
 
+*(Re-anchored by `T1b-2`: the quotation above is the **pre-amendment** form. Under
+Option A the item now reads "parse, use NLS-pinned `TO_CHAR` and contain no
+`SYSDATE`", then states that the pair key is the re-run's and that hash-key
+uniqueness is a loader invariant the DDL does not enforce, with `DB-16` open - so
+this note's contradiction §4 records is **closed in the authority** while the
+debt it names stays open.)*
+
 Part B §15, the same heading, item 7:
 
 > Initial load then micro-batch on a test dataset yield a compliant RDV (no

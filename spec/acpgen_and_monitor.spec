@@ -55,18 +55,25 @@ role profiles, the `docs/` tree, and the test suite — all from this single spe
 
 | Key               | Value                                              |
 |-------------------|----------------------------------------------------|
-| Component version | 1.11.0 (Part A; independent)                       |
+| Component version | 1.15.0 (Part A; independent)                       |
 | Date              | 2026-12-04                                         |
-| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 amendment normative; v1.13, v1.14 and v1.15 amendments normative (next version), the renderer carrying `v1.15`; every edit that produced this revision is recorded in the `S1` item namespace (`S1-nn`, at the end of this part), and this row names both namespaces. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`). |
+| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 to v1.15 amendments implemented, `v1.14` being a governance amendment with no component capability (`R-A-06`), the renderer carrying `v1.15`; every edit that produced this revision is recorded in the `S1` item namespace (`S1-nn`, at the end of this part), and this row names both namespaces. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`), and §12 states which obligations the committed modules do cover and which stay unmet. |
 | Deliverable       | Extensions to the `orchestration` console package  |
 
-Note - Part A version history. The component version is `1.11.0`, independent of
-the release version (§20 V1-V6). It supersedes the former header value `1.11`,
-whose amendment trail reads: v1.11 amendment - Runs/Threads tab column reordering
-and vibe-only backend (§16.11); v1.10 - backend stderr capture, classification and
-surfacing (§16.10); v1.9 - GUI live-tail amendments (no horizontal overflow,
-`json.dumps(..., indent=2)` readability, transcript pane auto-scroll, Kill button
-required).
+Note - Part A version history. The component version is `1.15.0`, independent of
+the release version (§20 V1-V6). The value is **derived, not chosen**: the
+component is the **highest delivered capability amendment id** of §13,
+id-ordered and not delivery-ordered, and it excludes the governance amendment
+`v1.14` and the structural extraction `v1.16`/`S1-21`, because neither adds a
+component capability. `v1.15` is delivered and no higher identifier is a
+capability, so the value is `1.15.0`; the register row of each identifier states
+that identifier's own delivery, and the console literal it must equal is
+`orchestration/__init__.py` (§16.12). The component version supersedes the
+former header value `1.11`, whose amendment trail reads: v1.11 amendment -
+Runs/Threads tab column reordering and vibe-only backend (§16.11); v1.10 -
+backend stderr capture, classification and surfacing (§16.10); v1.9 - GUI
+live-tail amendments (no horizontal overflow, `json.dumps(..., indent=2)`
+readability, transcript pane auto-scroll, Kill button required).
 
 v1.1–v1.4 were reviewed read-only by the analyst, architect, dba_dwh_specialist,
 itso, developer, tester, documentalist, and designer roles (branch
@@ -154,7 +161,7 @@ finishes the attempt itself at the next boundary. (3) **sandbox spawn env**:
 `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` added to `ENV_ALLOWLIST` (§19) so
 GUI clients work under WSL/WSLg and SSH X11 forwarding.
 
-v1.15 amendment (next version, normative): **human-readable transcript
+v1.15 amendment (normative, implemented): **human-readable transcript
 rendering** — `session/update` payloads (tool calls, tool-call updates, agent
 thoughts, agent messages, usage), `session/request_permission` and its
 `outcome.optionId` result, and §16.10 backend stderr records render as labeled
@@ -168,7 +175,7 @@ commit-pinned copy). Earlier revisions of this file published the renderer under
 embedding. §16.12 keeps its own token; the renderer is `v1.15` from this landing
 on, and `R-A-02` (§16.8) is the requirement that makes the assignment checkable.
 
-v1.13 amendment (next version, normative): **selecting a `console-run` agent
+v1.13 amendment (normative, implemented): **selecting a `console-run` agent
 drives the dependent run and transcript** — the linked run is selected in the
 Runs tab, and the Transcript tab selectors follow automatically (mode `run`,
 run, the step of the linked attempt, the attempt id), so the transcript pane
@@ -176,7 +183,7 @@ and the live tail track the selected process without a manual step choice; the
 follow re-applies when the linked attempt advances, while a manual transcript
 choice within the same attempt is kept (§16.9.1, §16.9.4).
 
-v1.14 amendment (next version, normative; operator decision, auto — backref
+v1.14 amendment (normative, in force; operator decision, auto — backref
 commits `32a998d` and `61a24be` on `task/acpgen-v2.3.0`): **operator decisions
 (OD) are pre-checked and auto-resolved, never posed when already determined** —
 before asking the primary thread any OD-*, the Project Lead checks whether an
@@ -421,7 +428,7 @@ python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
   a stderr classification label follows the direction marker, and the final
   structured `{ok, summary}` agent message renders as `STATUS ok=true` plus the
   summary.
-- v1.15 (next version): opaque records render as labeled one-liners through the
+- v1.15 (implemented): opaque records render as labeled one-liners through the
   same shared renderer, one label per record, with the shapes of `R-A-01`:
   `session/update` yields the tool-call, thought, agent-message and usage
   labels (`AGENT <text>` reads the chunk text from `text` or from the ACP
@@ -448,8 +455,19 @@ python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
   with `--raw` (argparse misuse, exit 2) and prints pretty lines only.
 - Exit codes follow the existing convention: `1` (`WorkflowError` → `Error: …`
   on stderr) for unknown run/step/attempt or missing transcript; `2` for
-  argparse misuse; `130` for `KeyboardInterrupt`. Empty state:
-  `No transcript for RUN_ID STEP attempt N.`
+  argparse misuse; `130` for `KeyboardInterrupt`.
+- Four transcript states, each distinguishable, and no sentence of the four
+  carries a filesystem path, a directory name or a file extension:
+  (1) **absent** - nothing on stdout, the one stderr line `Error: No transcript
+  for RUN_ID STEP attempt N: nothing was captured.`, exit `1`; (2) **present and
+  empty** - the header and the one sentence `No transcript for RUN_ID STEP
+  attempt N.` on stdout, nothing on stderr, exit `0`; (3) **present but
+  unparsable** - the header, one `RAW` line per stored line the renderer cannot
+  parse, in file order, plus the single stderr line `Warning: N stored line(s) of
+  this transcript are not JSON; they render as RAW.`, exit `0`; (4) **non-JSON
+  stored line**, which is the per-line case of state 3 and renders the `RAW`
+  shape wherever it appears, in file order. A torn trailing line is not a fifth
+  state: a half-written append is neither rendered nor counted.
 - L3 (v1.2) adds the flag form `transcript --external {codex,vibe} [--thread ID]
   [--raw] [--last N]` (see §8). `RUN_ID`/`STEP` become optional positionals;
   exactly one mode must be given — run mode requires both `RUN_ID` and `STEP`
@@ -457,6 +475,26 @@ python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
   `RUN_ID`/`STEP`/`--attempt`. Misuse is argparse-level: usage on stderr, exit
   2. Unknown thread / missing files: `Error: …` on stderr, exit 1. The L1
   invocation `transcript RUN_ID STEP [...]` is unchanged.
+- **Console width (one rule, three steps, a soft budget).** The pretty timeline
+  is rendered at a **soft budget of 80 display columns** on `transcript`, on
+  `transcript --follow` and in the MCP `orchestration_transcript` tool - 80 is
+  the figure **Part B §5.2 item 8** fixes for a console line, cited here and not
+  restated - while the GUI live tail is not clipped to 80: it keeps
+  `wrap="word"` and wraps at its own pane width (§16.8). The budget is
+  **soft** because a rendered line is built and clipped in three steps, in this
+  order: (1) **field clip** - `clip()` removes an ANSI/OSC escape sequence
+  whole, turns every remaining control byte into whitespace, collapses the
+  whitespace run and caps the field at `MAX_TEXT = 200` characters with the
+  ASCII `...`; (2) **shape** - the line is assembled from the preserved tokens
+  of its label (timestamp, direction, method, label word, status, kind, title,
+  `id=`, `options:`, the usage field names) and its free-text detail, per the
+  closed set of `R-A-01`; (3) **width fit** - `fit(line, width)` shortens the
+  detail only and appends the same ASCII `...`. A preserved token is never
+  dropped and never cut: when the preserved head alone fills the budget the line
+  is returned whole, so **a line over 80 columns exists only when it carries a
+  declared preserved token**, and that line is emitted whole rather than
+  truncated. The renderer's own default is `width=None`; the three surfaces
+  named above pass 80.
 
 **R-A-01 (closed label set, one shape per label, `v1.15`).** The pretty renderer
 SHALL draw every per-item label from the closed set below, print each label in
@@ -922,16 +960,19 @@ the remote one.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
-**This suite does not exist (`NT-PARTA-SUITE`).** The `tests/` tree **is**
-tracked: `git ls-tree -r --name-only fed055d -- tests | wc -l` → 101 paths at
-that commit, and the count grows with each landing. What does not exist is a
-module that runs the case list below - the tree carries the Part B, `achat` and
-renderer modules, and the presence of a file under `tests/` is never evidence
-that a §12 case is covered. The case list below is the contract a future Part A
-suite must satisfy: it is normative for
-that suite and evidence for nothing today. No Part A test count, pass rate or
-"all green" statement may be claimed in any task note, `CHANGELOG.md` entry or
-release document, and no `BLK-*` or `NT-*` code counts as coverage.
+**This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
+Both halves of that sentence are measured. The `tests/` tree **is** tracked:
+`git ls-tree -r --name-only fed055d -- tests | wc -l` → 101 paths at that
+commit, and the count grows with each landing (`git ls-tree -r --name-only
+64effed -- tests | wc -l` → 112 at the commit this revision was written
+against). What does not exist is a module that runs the case list below - the
+tree carries the Part B, `achat`, `design`, `spec` and `orchestration` modules,
+and the presence of a file under `tests/` is never evidence that a §12 case is
+covered. The case list below is the contract a future Part A suite must satisfy:
+it is normative for that suite and evidence for nothing today. No Part A test
+count, pass rate or "all green" statement may be claimed in any task note,
+`CHANGELOG.md` entry or release document, and no `BLK-*` or `NT-*` code counts
+as coverage.
 
 **R-A-08 (what this section claims about the tree).** A Part A test count, pass
 rate or "all green" statement SHALL NOT be claimed while `NT-PARTA-SUITE` is
@@ -941,10 +982,32 @@ names its measuring command and the commit the measurement was taken at.
 numeral this section states, asserted by `tests/test_spec_truthup.py`.
 
 What is claimed about Part A in this release is bounded to: the 15 normative
-modules of §4 exist, every module byte-compiles and imports on CPython 3.14.7,
-and `python -m orchestration --version` prints `1.11.0` and exits 0 without
-writing state. The Part A §12, §16.6, §16.11 and §16.12 obligations are **unmet**
-and recorded as `NT-PARTA-SUITE`, `NT-PARTA-PRESENT` and `NT-PARTA-GUARD`.
+modules of §4 exist (`git ls-files orchestration | grep -c '\.py$'` → 15), every
+module byte-compiles and imports on CPython 3.14.7 (`python -m compileall -q
+orchestration` prints nothing, exit 0; importing all 15 modules succeeds), and
+`python -m orchestration --version` prints `1.15.0` and exits 0 without writing
+state.
+
+**Delivered, and asserted by a committed module.** §16.8's shared renderer and
+live-tail read, §16.10's stderr classification, §16.9.1's selection driving the
+transcript selectors, and the redaction invariant of `R-A-03` are implemented and
+asserted by `tests/test_orchestration_transcripts.py`,
+`tests/test_orchestration_monitor_follow.py` and
+`tests/test_orchestration_redaction.py`; the state layer, the delivery seam and
+the sandbox layer by `tests/test_orchestration_state.py`,
+`tests/test_orchestration_delivery.py` and `tests/test_orchestration_sandbox.py`.
+§16.12's code is delivered - one literal, `--version`, the About entry - while
+the agreement of its three declarations is `T1b-3`'s test, and the About dialog
+has no in-process assertion.
+
+**Still unmet, and recorded as `NT-PARTA-SUITE`, `NT-PARTA-PRESENT` and
+`NT-PARTA-GUARD`:** the case list of §12 itself; §16.6's L5 row list, of which
+the renderer-equality and static-scan rows are asserted and the interrupt and
+refusal rows, the purity and contention rows and the display-guarded Tk smoke
+test are not; and §16.11's sorting and backend scope, which no module asserts
+(`git ls-files tests | grep -c 'test_agent_control_plane_'` → 0). A delivered
+increment and an unmet test obligation are different claims, and this paragraph
+keeps them apart instead of trading one for the other.
 
 Run the suite, once it exists, with the project venv: `.\.venv\Scripts\python.exe -B -m unittest discover -s tests`.
 
@@ -1015,13 +1078,13 @@ Run the suite, once it exists, with the project venv: `.\.venv\Scripts\python.ex
 | v1.6 | UX amendment: agent detail with process subtree (§16.9.1), CLI `transcript --follow` (§5.2/§8), on-demand GUI Prune button (§16.9.3), incremental resumable generation from a spec (§18) | implemented (v1.7.0) |
 | v1.7 | Dev sandboxes over ACP — console-created git worktrees under `build/worktrees/`, one managed ACP agent each, full guardrails/transcripts/UX reuse (§19) | implemented (v1.7.0) |
 | v1.8 | `agents kill AGENT_ID` terminating any registered agent process tree behind the pid-reuse guard (§6.6, §9.3a), plus a GUI Kill button next to Interrupt/Prune (§16.9.3); `agents.py` stays read-only | implemented |
-| v1.9 | GUI live-tail/transcript amendments: no horizontal overflow in text panes (`wrap="word"`, vertical scrollbar only), Transcript tab pretty pane auto-scrolls with new entries (same `following` semantics as the live tail), Kill button of §16.9.3 required in the action strip | normative (this amendment) |
-| v1.10 | Backend stderr diagnostics: the backend's own stderr is captured on a reader thread, each captured line classified `error`/`warn`/`info`, and the classified lines surfaced in the run transcript and the GUI snapshot with their classification (§16.10) | normative (§16.10) |
-| v1.11 | Runs/Threads tab column reordering plus the vibe-only backend: sortable headings on every pane and the display format of §16.10 moved into the live-tail pane, newest at the bottom (§16.11) | normative (§16.11) |
-| v1.12 | Embedded version: one `__version__` literal in `orchestration/__init__.py`, `python -m orchestration --version` printing it and exiting 0 without state, the GUI About entry with the constructor line, and the offline tests of both (§16.12) | normative (next version) |
-| v1.13 | Selecting a `console-run` agent in the GUI drives the dependent run (Runs tab) and the Transcript selectors (run/step/attempt), so the transcript pane and live tail follow the selected process; re-applies on attempt advance, keeps manual choices within the same attempt (§16.9.1, §16.9.4) | normative (next version) |
+| v1.9 | GUI live-tail/transcript amendments: no horizontal overflow in text panes (`wrap="word"`, vertical scrollbar only), Transcript tab pretty pane auto-scrolls with new entries (same `following` semantics as the live tail), Kill button of §16.9.3 required in the action strip | implemented (`monitoring_gui.py`: `wrap="word"`, one vertical `Scrollbar`, no `xscrollcommand`) |
+| v1.10 | Backend stderr diagnostics: the backend's own stderr is captured on a reader thread, each captured line classified `error`/`warn`/`info`, and the classified lines surfaced in the run transcript and the GUI snapshot with their classification (§16.10) | implemented (`transcripts.capture_stderr`, `transcripts.classify_stderr`; §16.10) |
+| v1.11 | Runs/Threads tab column reordering plus the vibe-only backend: sortable headings on every pane and the display format of §16.10 moved into the live-tail pane, newest at the bottom (§16.11) | implemented (`monitoring_gui.make_sorter` on every Runs and Threads heading, display-only; §16.11) |
+| v1.12 | Embedded version: one `__version__` literal in `orchestration/__init__.py`, `python -m orchestration --version` printing it and exiting 0 without state, the GUI About entry with the constructor line, and the offline tests of both (§16.12) | implemented (`monitoring_gui.about_text`, `orchestration/__init__.py`; §16.12) |
+| v1.13 | Selecting a `console-run` agent in the GUI drives the dependent run (Runs tab) and the Transcript selectors (run/step/attempt), so the transcript pane and live tail follow the selected process; re-applies on attempt advance, keeps manual choices within the same attempt (§16.9.1, §16.9.4) | implemented (`monitoring_gui` selection drives the selectors; `tests/test_orchestration_monitor_follow.py`) |
 | v1.14 | Operator decisions are pre-checked and auto-resolved, never posed when an active rule or an endorsed recommendation already determines the answer, and recorded as `auto` or `auto (recommended, <role>)` with the determining rule or role cited; codified as rule 6 of the Strict Decision Rules in `agents/team_lead.md` (Part A version-history trail) | normative (governance amendment; no component capability) |
-| v1.15 | Human-readable transcript rendering in the shared renderer (`transcripts.render` + `render_text_line`/`render_text_lines`, `external.render_external_text`), one label per record from the closed label set of `R-A-01`: `session/update`, `session/request_permission`, permission outcomes and §16.10 stderr records become labeled one-liners in pretty mode, `--follow`, MCP and the GUI live tail (§5.2, §16.8) | normative (next version) |
+| v1.15 | Human-readable transcript rendering in the shared renderer (`transcripts.render` + `render_text_line`/`render_text_lines`, `external.render_external_text`), one label per record from the closed label set of `R-A-01`: `session/update`, `session/request_permission`, permission outcomes and §16.10 stderr records become labeled one-liners in pretty mode, `--follow`, MCP and the GUI live tail (§5.2, §16.8) | implemented (`transcripts.render`, the eleven labels of `R-A-01`, one renderer on four surfaces; §5.2, §16.8) |
 
 **R-A-05 (increment register).** Every delivered capability or governance `v1.x`
 identifier SHALL have exactly one row in this table, keyed by the identifier and
@@ -1329,7 +1392,7 @@ implemented (v1.1.0); the user-facing docs present `gui` as available.
 
 The left pane's bottom sash is the **live tail** of the transcript currently
 selected in the Transcript tab — the GUI equivalent of `tail -f` on that
-transcript. v1.15 (next version): tailed lines are the **same human-readable
+transcript. v1.15 (implemented): tailed lines are the **same human-readable
 rendered lines as the CLI pretty mode** (§5.2 `R-A-01` renderer) — the pane no
 longer shows raw JSONL; run-mode lines go through `transcripts.render` /
 `render_text_line`, external-mode lines through
@@ -1482,7 +1545,7 @@ interaction rules.
   cycle-safe, rendered as an indented ASCII tree with masked commands.
 - For `console-run` rows the detail also shows the linked run/step/attempt
   and the live `thread_id`/`turn_id` when the run is active.
-- v1.13 (next version): selecting a `console-run` row **also drives the other
+- v1.13 (implemented): selecting a `console-run` row **also drives the other
   panes** — `MonitorModel._follow_selected_agent` selects the linked run in
   the Runs tab (`selected_run`) and sets the transcript request to
   `{mode: "run", run, step of the linked attempt, attempt}` (the step comes
@@ -1612,7 +1675,9 @@ message was invisible to the §16.6 suite.
   records the reassignment that separated the two claimants of the renderer's
   earlier token.
 - **Embedded version.** The console package carries a single source of truth,
-  `orchestration/__init__.py: __version__ = "1.11.0"`.
+  `orchestration/__init__.py: __version__ = "1.15.0"`, and that literal is the
+  Part A `Component version` cell of this file restated as a token (§20 V5, V6,
+  and the coupling rule of the Part A version-history note).
 - **CLI.** `python -m orchestration --version` prints the program name and
   `__version__` and exits 0 without touching `.acp-orchestrator/` state.
 - **GUI About.** The monitoring GUI (`agent-monitoring`) exposes an **About**
@@ -1629,8 +1694,8 @@ token in its heading, name one embedded literal in one place
 *Check:* the token occurs on three lines of this file and no more - this
 heading, the matching register row of §13, and the rename record of the Part A
 version-history trail - which `tests/test_spec_truthup.py` asserts as an
-occurrence set, together with `grep -c 'v1\.12' orchestration/` → 0 once `T2` has
-moved the code docstrings that cite the renderer.
+occurrence set, together with `grep -c 'v1\.12' orchestration/*.py` → 0, measured
+after `T2` moved the code docstrings that cited the renderer.
 
 ## 17. Open questions
 
@@ -2357,6 +2422,27 @@ Menu: `Accept` / `Edit BK` / `Edit classification` / `Edit satellites` /
 | Record-tracking sat | Insert `IS_DELETED = 'Y'` on a CDC delete operation, `'N'` on reappearance. |
 | PIT / Bridge | Rebuilt for the batch `SNAPSHOT_DTS` (snapshot dates table). |
 
+Two shapes the table above cannot serve are **refused before anything is
+written**, by `validate` and `generate` alike, with one identical line and exit
+`1`. The two templates below are quoted from `acpgen/sqlgen.py` **verbatim**, and
+the `Error: ` prefix in front of one is the single prefix of §5.2 item 2:
+
+- **`DB-20` - a standard satellite with no attribute column.** Its `HASHDIFF`
+  would hash an empty attribute list, so it would be one constant for every
+  source row and the satellite row of the table above - insert when `HASHDIFF`
+  differs from the latest known one - could never fire twice. Code
+  `SATELLITE_NO_ATTRIBUTE`, template
+  `acp_model.yaml: satellite {name} has no attribute column`.
+- **`DB-23` - a PIT over a multi-active satellite.** The PIT row above stores one
+  `(HK_<sat>, LOAD_DTS_<sat>)` pair per satellite and selects one row per key,
+  while a multi-active satellite holds several rows per key at one `LOAD_DTS`,
+  so the pair cannot address them. Code `PIT_MULTI_ACTIVE`, template
+  `acp_model.yaml: multi-active {satellite} in pit {pit}`.
+
+A refusal is not a finding: it names the offending object as it is written in
+`acp_model.yaml` and prints no report, so a model that reports clean can never
+later generate a wrong artifact.
+
 ### 10.4 Initial load and micro-batch
 
 - Control table `RDV.RDV_LOAD_CONTROL` (object, last processed `change_ts`, status, timestamps, row count).
@@ -2528,9 +2614,14 @@ never silently re-scoped.
    - **Proof status: Blocked, `BLK-ORACLE-05`** (the generated DDL text is proven
      offline; its execution is not).
    - Owner: `dba_dwh_specialist`.
-   - Offline substitute accepted today: DDL text goldens that parse, carry
-     `(HK, LOAD_DTS)` uniqueness, use NLS-pinned `TO_CHAR` and contain no
-     `SYSDATE`.
+   - Offline substitute accepted today: DDL text goldens that parse, use
+     NLS-pinned `TO_CHAR` and contain no `SYSDATE`; they also carry
+     `(HK, LOAD_DTS)` uniqueness, which is the key of a **re-run**, not the hub's
+     or the link's identity - hash-key uniqueness is a loader invariant, held by
+     the `first_seen` grouping and the hash-key-only anti-join of the load SQL,
+     and the generated DDL does not enforce it (`DB-16`, open as a named debt).
+     Read the substitute as evidence about the text, never as evidence that a hub
+     holds one row per hash key.
    - Reopen condition: an approved non-production Oracle schema is reachable
      through `acpgen`'s own entry points.
 7. Initial load then micro-batch on a test dataset yield a compliant RDV (no duplicates, correct history, idempotent re-run).
@@ -2647,7 +2738,7 @@ that decision authorizes the loopback pages only.
   and no second version token. `deliver --release` takes no argument and reads
   that row.
 - **V2 - the component versions are declared, not inferred.** The Part A table
-  row whose key is `Component version` (cell `1.11.0 (Part A; independent)`) and
+  row whose key is `Component version` (cell `1.15.0 (Part A; independent)`) and
   the Part B table row whose key is `Component version` (cell `2.3.0 (Part B;
   derived from the release version, §20 V1)`) are *component* versions, not
   release versions: their key is not `Version`, their cell is not a bare token,
@@ -2677,12 +2768,17 @@ that decision authorizes the loopback pages only.
 - **V5 - what the tests assert.** A test reads the first `Version` row of this
   file at test time and asserts that `acpgen.__version__` equals the cell with
   its leading `v` stripped; another asserts that exactly one row of the whole
-  file matches `SPEC_VERSION_RE` and that it is the first. **No test asserts that
-  `orchestration.__version__` equals the release version.** Part A is an
+  file matches `SPEC_VERSION_RE` and that it is the first. **No test equates
+  `orchestration.__version__` with the release version.** Part A is an
   independent component, so `python -m orchestration --version` printing
-  `1.11.0` while the release is `v2.3.0` is the correct outcome.
+  `1.15.0` while the release is `v2.3.0` is the correct outcome. A test does
+  assert that it equals the Part A cell and the embedded literal of §16.12: the
+  agreement test `T1b-3` lands compares the three declarations, reddens when one
+  of them moves alone, reads both of this file's places by heading, and calls no
+  release reader - which is what keeps the coupling rule of the Part A
+  version-history note from drifting in silence.
 - **V6 - who may differ.** Part A **may** differ from the release version, and
-  does: component `1.11.0` against release `v2.3.0`. Part B **may not**: the
+  does: component `1.15.0` against release `v2.3.0`. Part B **may not**: the
   release version is the `acpgen` version, and the Part B component cell restates
   the same value.
 
@@ -2765,7 +2861,7 @@ and 5.1, where `S1-20` rests on Q1 = A.
 file SHALL appear as exactly one `S1` item naming its change and the decision
 that authorized it, and a withdrawn token is quoted once in this file, in the
 clause that withdraws it, with its replacement named beside it.
-*Check:* `tests/test_spec_truthup.py` requires the items `S1-01` to `S1-20` to
+*Check:* `tests/test_spec_truthup.py` requires the items `S1-01` to `S1-22` to
 be present and strictly increasing, each naming a decision token, and requires
 the withdrawn tool label of §5.2 clause (c) to be the file's only quotation of
 it.
@@ -2777,6 +2873,9 @@ it.
 2. **S1-02 - Part A header table.** The key `Version` became `Component
    version`, with the cell `1.11.0 (Part A; independent)`. The corrupted prose
    that occupied the old cell moved to the note below that table. (OD-1 a)
+   *Superseded by `S1-22`:* the value above is what this item recorded at its own
+   landing and is the historical quotation of a withdrawn value; from the
+   component bump on, the cell is `1.15.0`.
 3. **S1-03 - Part B header table.** The key `Version` became `Component
    version`, with the cell `2.3.0 (Part B; derived from the release version, §20
    V1)`. (OD-1 a)
@@ -2909,6 +3008,33 @@ it.
     **Expiry:** none; the strings are measured against `acpgen/selection.py` at
     `fed055d`, and the measurement is repeated, not superseded, when `T6`
     implements the prompt.
+22. **S1-22 - code-dependent text, and the component value.** The sentences that
+    the landed code made true, and the value that follows from them. (1) §5.2
+    gains the console-width clause - a soft budget of 80 display columns for
+    `transcript`, `--follow` and the MCP tool, citing Part B §5.2 item 8, the GUI
+    pane keeping `wrap="word"`, the preserved-token floor and the three-step clip
+    order of `clip()`, shape, `fit()` - and the four transcript-state sentences,
+    with their exit codes and the path-free rule. (2) §10.3 gains the `DB-20` and
+    `DB-23` refusal rules, quoting the two shipped templates of
+    `acpgen/sqlgen.py` verbatim. (3) §15 item 6's offline substitute stops
+    offering `(HK, LOAD_DTS)` uniqueness as key-integrity evidence: the pair key
+    is the re-run's, hash-key uniqueness is a loader invariant, and `DB-16` stays
+    open as a named debt (`T8`'s ruling, Option A). (4) §12 separates the
+    obligations a committed module asserts from the obligations no module
+    asserts, and §13 states the delivery of `v1.9` to `v1.15` per identifier.
+    (5) §20.1 V5 gains the sentence that a test does assert the component against
+    the Part A cell and §16.12, and that `T1b-3` lands it. (6) The component value
+    is re-derived under the coupling rule now written once in the Part A
+    version-history note: `1.15.0`, replacing the value `S1-02` recorded, which
+    that item now marks as its historical quotation.
+    **Answers:** Q3 = A in plan revision v7 section 5.1 (the bump happens at the
+    release boundary, conditional on the evidence being green) and the operator
+    addition OD-16 A (the width norm is not request-sourced). **Measured at:**
+    `64effed`, on win64 CPython 3.14.7, before the write. **Expiry:** the four
+    state sentences and the width clause are measured against the renderer's
+    frozen format table, so they are re-measured, not superseded, when that table
+    moves; the component value is re-derived, never re-quoted, when a capability
+    amendment lands after `v1.15`.
 
 Two consequences worth stating once, because they are easy to lose:
 
