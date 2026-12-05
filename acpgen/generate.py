@@ -1,0 +1,256 @@
+"""``generate`` (spec/acpgen.spec Part B sections 5, 5.2, 10, 11 and 13).
+
+One command, two phases at this increment::
+
+    acpgen generate --target ddl --out out
+    acpgen generate --target load --out out
+    acpgen generate --target all --out out     # ddl + load
+
+``--target odt`` stays unimplemented until task L5 and refuses with one coded
+``Error:`` line and exit 1; ``all`` therefore means "the phases this build
+knows" rather than "everything the specification lists", so a run never
+pretends an ODT tree exists.
+
+**Atomic publication.** The whole tree is built in memory first, then staged in
+a temporary directory beside the output directory, then published. Nothing is
+written inside ``out/`` before the tree is complete: a refusal, a bad
+identifier, an unusable column type, a ``KeyboardInterrupt`` or a write error
+leaves ``out/`` exactly as it was (absent, or the previous tree) and removes the
+staging directory. ``publish`` uses `os.replace`, which is atomic per rename: a
+target that does not exist yet is replaced in one step, an existing tree is
+replaced file by file, and the files of a generated phase that the new tree no
+longer names are pruned. Files that a user placed elsewhere under ``out/`` are
+never touched.
+
+**Determinism.** The output depends on ``acp_model.yaml`` bytes, the metadata
+snapshot, the model version and the pinned templates of :mod:`acpgen.sqlgen` and
+nothing else: no clock, no host name, no locale, no environment lookup. Two runs
+into separate roots are byte-identical and the tree holds exactly the file set
+``manifest.json`` names.
+
+**Presentation (section 5.2).** One fixed-width table on stdout, the ``ERROR``
+token column reserved for findings (this command prints none), no line over 80
+display columns, plain ASCII, and exactly one deterministic summary line last.
+
+No credential is read here and none can be written: this module never opens
+``conn.yaml``.
+"""
+
+import hashlib
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+from . import __version__
+from . import errors, log, manifest, model, presentation, rules, snapshot, sqlgen, workspace
+
+MODEL_FILE = model.MODEL_FILE
+METADATA_DIR = "metadata"
+DEFAULT_OUT = "out"
+
+TARGET_DDL = "ddl"
+TARGET_LOAD = "load"
+TARGET_ODT = "odt"
+TARGET_ALL = "all"
+TARGETS = {
+    TARGET_DDL: (rules.PHASE_DDL,),
+    TARGET_LOAD: (rules.PHASE_LOAD,),
+    TARGET_ALL: (rules.PHASE_DDL, rules.PHASE_LOAD),
+}
+UNBUILT_TARGETS = (TARGET_ODT,)
+
+STAGING_PREFIX = "."
+STAGING_SUFFIX = ".tmp"
+
+HEADERS = ("PHASE", "ARTIFACT", "OBJECT")
+COLUMN_WIDTHS = (5, 30, 30)
+MANIFEST_OBJECT = "manifest"
+META_PHASE = "meta"
+SUMMARY = "Generated {files} in {out} for {hubs}, {links}, {satellites}."
+OUT_DISPLAY_WIDTH = 30
+
+
+def _fail(code, message):
+    """Return the coded generation error of one refusal."""
+
+    return errors.GenerationError(code, message)
+
+
+def _workspace(value):
+    """Return a :class:`acpgen.workspace.Workspace` for ``value`` (default: cwd)."""
+
+    if isinstance(value, workspace.Workspace):
+        return value
+    return workspace.Workspace(os.getcwd() if value is None else value)
+
+
+def _plural(count, word, plural=None):
+    """Return ``<count> <word>`` with the plural form when ``count`` is not one."""
+
+    if count == 1:
+        return f"{count} {word}"
+    return f"{count} {plural if plural else word + 's'}"
+
+
+def phases_of(target):
+    """Return the phases one ``--target`` value generates, or raise."""
+
+    name = str(target if target is not None else TARGET_ALL)
+    if name in UNBUILT_TARGETS:
+        raise _fail(
+            "GENERATE_TARGET_UNBUILT",
+            f"--target {name} is not implemented in this build",
+        )
+    phases = TARGETS.get(name)
+    if phases is None:
+        raise _fail("GENERATE_TARGET", f"unknown --target value: {name}")
+    return phases
+
+
+def model_sha256(path):
+    """Return the SHA-256 of the bytes of ``acp_model.yaml``."""
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _snapshot(base, current):
+    """Return the metadata snapshot of the model's source schema, or raise."""
+
+    schema = sqlgen.source_schema(current)
+    relative = f"{METADATA_DIR}/{schema}.json"
+    path = base.resolve(relative)
+    if not path.is_file():
+        raise _fail(
+            "GENERATE_SNAPSHOT_MISSING",
+            f"{relative} is missing; run acpgen discover first",
+        )
+    found = snapshot.Snapshot.load(path)
+    if found.schema != schema:
+        raise _fail(
+            "GENERATE_SNAPSHOT_SCHEMA",
+            f"{relative} holds schema {found.schema}, not {schema}",
+        )
+    return found
+
+
+def write_artifact(path, data):
+    """Write one staged file atomically: the single write seam of this module."""
+
+    return snapshot.atomic_write_bytes(path, data)
+
+
+def _stage(directory, files):
+    """Write every artifact under ``directory``, in sorted order."""
+
+    for relative in sorted(files):
+        target = Path(directory).joinpath(*relative.split("/"))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        write_artifact(target, files[relative].encode("ascii"))
+
+
+def _prune(target, files, directories):
+    """Remove a file of a generated phase that the new tree no longer names."""
+
+    for name in directories:
+        directory = Path(target) / name
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(target).as_posix()
+            if relative not in files:
+                path.unlink()
+
+
+def publish(staging, target, files, directories=()):
+    """Publish a fully staged tree with ``os.replace``, then prune stale files."""
+
+    staging_path = Path(staging)
+    target_path = Path(target)
+    if not target_path.exists():
+        os.replace(str(staging_path), str(target_path))
+    else:
+        for relative in sorted(files):
+            destination = target_path.joinpath(*relative.split("/"))
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(str(staging_path.joinpath(*relative.split("/"))), str(destination))
+        shutil.rmtree(str(staging_path), ignore_errors=True)
+    _prune(target_path, files, directories)
+    return target_path
+
+
+def write_tree(destination, files, directories=()):
+    """Stage ``files`` beside ``destination`` and publish them atomically."""
+
+    target = Path(destination)
+    parent = target.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = tempfile.mkdtemp(
+        prefix=STAGING_PREFIX + target.name + ".",
+        suffix=STAGING_SUFFIX,
+        dir=str(parent),
+    )
+    try:
+        _stage(staging, files)
+        publish(staging, target, files, directories)
+    except BaseException:
+        shutil.rmtree(str(staging), ignore_errors=True)
+        raise
+    return target
+
+
+def summary_line(items, file_count, out_text):
+    """Return the single deterministic last line of the command."""
+
+    hubs = len({item.name for item in items if item.kind == rules.KIND_HUB})
+    links = len({item.name for item in items if item.kind == rules.KIND_LINK})
+    satellites = len(
+        {item.name for item in items if item.kind == rules.KIND_SATELLITE}
+    )
+    return SUMMARY.format(
+        files=_plural(file_count, "file"),
+        out=presentation.truncate(out_text, OUT_DISPLAY_WIDTH),
+        hubs=_plural(hubs, "hub"),
+        links=_plural(links, "link"),
+        satellites=_plural(satellites, "satellite"),
+    )
+
+
+def _report(items, files, out_text):
+    """Print the table of artifacts, then the one summary line."""
+
+    rows = [(item.phase, item.artifact, item.name) for item in items]
+    rows.append((META_PHASE, manifest.MANIFEST_NAME, MANIFEST_OBJECT))
+    presentation.render_table(HEADERS, rows, widths=COLUMN_WIDTHS)
+    return presentation.emit_summary(summary_line(items, len(files), out_text))
+
+
+def run_generate(args, workspace_root=None, log_path=None):
+    """Run ``generate`` and return the exit code of section 5."""
+
+    base = _workspace(workspace_root)
+    logger = log.get_logger(bool(getattr(args, "verbose", False)), path=log_path)
+    phases = phases_of(getattr(args, "target", None))
+    out_text = str(getattr(args, "out", None) or DEFAULT_OUT)
+    destination = base.resolve(out_text)
+    model_path = base.resolve(MODEL_FILE)
+    if not model_path.is_file():
+        raise _fail("GENERATE_MODEL_MISSING", f"{MODEL_FILE} is missing.")
+    current = model.load_model(model_path)
+    found = _snapshot(base, current)
+    digest = model_sha256(model_path)
+    logger.debug("generate: target %s, phases %s", getattr(args, "target", None),
+                 ", ".join(phases))
+    bodies, items = sqlgen.build(current, found, phases)
+    files = {
+        relative: manifest.with_header(text, digest)
+        for relative, text in bodies.items()
+    }
+    document = manifest.build(__version__, digest, files, items)
+    files[manifest.MANIFEST_NAME] = manifest.to_bytes(document).decode("ascii")
+    write_tree(destination, files, tuple(phases))
+    logger.debug("generate: %s artifacts, model sha256 %s", len(files), digest)
+    _report(items, files, out_text)
+    return errors.EXIT_OK

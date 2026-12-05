@@ -1,0 +1,44 @@
+# acp_model.yaml - the L3 link slice (spec/acpgen.spec Part B section 8).
+# One source view carrying a single link and one satellite on that link, so the
+# 20_links.sql and link-satellite paths have goldens of their own. The metadata
+# snapshot of this model is tests/fixtures/metadata/CDC_VIEW.json.
+version: 1
+source:
+  schema: CDC_VIEW
+  record_source_pattern: "CDC_VIEW.{table}"
+target:
+  rdv_schema: RDV
+  bv_schema: BV
+conventions:
+  hash_algorithm: SHA256
+  bk_delimiter: "||"
+  null_replacement: "^^"
+  normalize: [TRIM, UPPER]
+  prefixes: {hub: HUB_, link: LNK_, sat: SAT_, msat: MSAT_, esat: ESAT_, rtsat: RTS_, pit: PIT_, bridge: BRG_}
+cdc:
+  change_ts_column: CDC_TS
+  operation_column: CDC_OP
+  delete_values: [D]
+  excluded_from_hashdiff: [CDC_TS, CDC_OP, CDC_SCN]
+
+tables:
+  - name: ORDER_LINE_V
+    selected: true
+    origin: user
+    confidence: 0.71
+    hubs: []
+    links:
+      - name: LNK_ORDER_PRODUCT
+        hubs:
+          - {hub: HUB_ORDER, columns: [ORDER_NO]}
+          - {hub: HUB_PRODUCT, columns: [PRODUCT_CODE]}
+    satellites:
+      # A standard satellite on a link, with two NUMBER columns, so the pinned
+      # numeric mask of section 10.1 is exercised.
+      - name: SAT_ORDER_PRODUCT_LINE
+        parent: LNK_ORDER_PRODUCT
+        type: standard
+        columns: [QUANTITY, UNIT_PRICE]
+
+pits: []
+bridges: []
