@@ -24,7 +24,6 @@ from threading import Lock
 
 from .state import WorkflowError
 
-SECRET_KEYS = ("password", "passwd", "secret", "token", "api_key", "apikey", "authorization", "auth")
 SAFE_COMPONENT = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_TEXT = 200
 
@@ -45,20 +44,263 @@ CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 ELLIPSIS = "..."
 MIN_DETAIL_ROOM = 4
 
-# §16.10 (v1.10): raw-text redaction for backend stderr lines — same secret-flag
-# masking as agents.mask_command, applied to free text instead of an argv.
-SECRET_FLAG_TEXT = re.compile(
-    r"(--?[A-Za-z0-9_]*(?:password|passwd|secret|token|api[-_]?key|authorization)[A-Za-z0-9_-]*\s*)(\S+)",
-    re.I,
-)
 # Known-noise stderr patterns (unrecognized/deprecated configuration settings)
 # classify as warn, never error (§16.10).
 STDERR_NOISE = re.compile(r"unrecognized|deprecated", re.I)
 
+# --- Redaction: one invariant, one masked form, two closed sets (`R-A-03`) -----
+#
+# Part A section 16.8 `R-A-03` states the norm this detector implements, and both
+# closed sets are READ out of that item at import rather than typed beside it: the
+# key names come from the item's `transcripts.SECRET_KEYS` list, the eight shape
+# labels are matched one-to-one against the item's eight numbered shapes, and the
+# alternation every assignment pattern uses is built from those names. A change in
+# the authority therefore reaches the detector at the next import - there is no
+# second literal to keep in step - and a disagreement raises `WorkflowError`
+# instead of masking less in silence.
+AUTHORITY_SPEC_PATH = Path(__file__).resolve().parents[1] / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY_REDACTION_ITEM = "**R-A-03 ("
+
+# The masked form of a value in a transcript: `key: ***REDACTED***`. A stored
+# `command` keeps the argv form `***` (`agents.mask_command`): the same secret in a
+# different field with its own form, so the two forms are never one constant.
+REDACTED = "***REDACTED***"
+
+# One label per shape of the closed shape set, in the authority's order (its
+# numbered items 1 to 8). `shape_set_from()` proves the one-to-one claim against
+# the authority; this tuple is the code's side of it.
+SHAPE_LABELS = (
+    "authorization header",
+    "credential set",
+    "bearer token",
+    "bare scheme word",
+    "assignment on a secret key",
+    "JSON Web Token",
+    "URL user info",
+    "prefixed provider key",
+)
+
+# The scheme words a credential can follow. They are vocabulary, never a secret: a
+# bare one in prose ("Basic authentication is required") stays readable, which is
+# why the bare-scheme rule needs a credential-shaped value before it masks.
+SCHEME_WORDS = "bearer|basic|digest|token"
+
+# A key name may carry a prefix (`my_client_secret`, `x-api-key`,
+# `proxy-authorization`) and its own separator either way round (`api_key`,
+# `api-key`, `apikey`), so one alternative covers a whole name family.
+KEY_PREFIX = r"[A-Za-z0-9_-]*"
+
+# What makes a value after a scheme word look like a credential, not a word.
+CREDENTIAL_PUNCTUATION = frozenset("+/=-_~")
+
+
+def _authority_text(path=AUTHORITY_SPEC_PATH):
+    """The authority's text, or `WorkflowError` when it cannot be read.
+
+    Failing closed is deliberate: a detector that cannot read the two closed sets
+    it implements would mask less than the norm requires, in silence.
+    """
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise WorkflowError(
+            f"The redaction invariant's authority is unreadable: {Path(path).name}."
+        ) from exc
+
+
+def _redaction_item(text):
+    """The authority's `R-A-03` item: the one paragraph that states the norm.
+
+    The item runs from its own heading line to the next bullet or heading, so the
+    blank line inside it (before the numbered shapes) stays part of it. Locating it
+    by cardinality, not by first match, is what makes a duplicated item redden.
+    """
+    lines = text.splitlines()
+    starts = [index for index, line in enumerate(lines)
+              if line.startswith(AUTHORITY_REDACTION_ITEM)]
+    if len(starts) != 1:
+        raise WorkflowError(
+            f"The authority must carry exactly one `R-A-03` item; it carries {len(starts)}."
+        )
+    body = []
+    for line in lines[starts[0]:]:
+        if body and (line.startswith("- ") or line.startswith("#")):
+            break
+        body.append(line)
+    return "\n".join(body)
+
+
+def secret_keys_from(text):
+    """The closed key set, read out of the authority's redaction item, in order."""
+    match = re.search(r"`transcripts\.SECRET_KEYS`:(.+?)\.", _redaction_item(text), re.S)
+    if match is None:
+        raise WorkflowError("The redaction item no longer names `transcripts.SECRET_KEYS`.")
+    names = tuple(re.findall(r"`([A-Za-z0-9_-]+)`", match.group(1)))
+    if not names:
+        raise WorkflowError("The redaction item lists no key name.")
+    return names
+
+
+def shape_set_from(text):
+    """The closed shape set as `(label, authority text)` pairs, in its order.
+
+    Each label of `SHAPE_LABELS` must claim exactly one numbered shape of the
+    authority's item, and the labels must claim every one of them, so a ninth
+    shape - or a shape reworded past what the detector implements - reddens at
+    import instead of shrinking the coverage in silence. Backticks are dropped
+    before matching because the authority quotes its vocabulary in them.
+    """
+    shapes = []
+    for line in _redaction_item(text).splitlines():
+        if re.match(r"\d+\. ", line):
+            shapes.append([line])
+        elif shapes and line.startswith("  "):
+            shapes[-1].append(line)  # a shape that wraps onto a continuation line
+    texts = [" ".join(" ".join(chunk).split()) for chunk in shapes]
+    plain = [shape.replace("`", "") for shape in texts]
+    label_by_index = {}
+    for label in SHAPE_LABELS:
+        owners = [index for index, shape in enumerate(plain) if label in shape]
+        if len(owners) != 1:
+            raise WorkflowError(
+                f"The shape label {label!r} must claim exactly one authority shape; "
+                f"it claims {len(owners)}."
+            )
+        label_by_index[owners[0]] = label
+    if sorted(label_by_index) != list(range(len(plain))) or len(plain) != len(SHAPE_LABELS):
+        raise WorkflowError(
+            f"The authority closes {len(plain)} shapes; "
+            f"the detector implements {len(SHAPE_LABELS)}."
+        )
+    return tuple((label_by_index[index], plain[index]) for index in sorted(label_by_index))
+
+
+def key_alternation(names):
+    """The closed key names as one regex alternation, longest name first.
+
+    Longest-first is not cosmetic: `authorization` is offered before `auth` and
+    `api_key` before `apikey`, so an alternative can never match a name's prefix
+    and leave its tail to the value. A `_` in a name accepts `-` as well, so
+    `api_key`, `api-key` and `apikey` are one family rather than three literals.
+    Equal-length names keep the authority's order, so the alternation is stable.
+    """
+    return "|".join(
+        re.escape(name).replace("_", "[_-]?")
+        for name in sorted(names, key=len, reverse=True)
+    )
+
+
+SECRET_KEYS = secret_keys_from(_authority_text())
+SECRET_SHAPES = shape_set_from(_authority_text())
+
+_SECRET_NAMES = key_alternation(SECRET_KEYS)
+_SECRET_KEY = f"{KEY_PREFIX}(?:{_SECRET_NAMES})"
+_FLAG_KEY = f"--?{KEY_PREFIX}(?:{_SECRET_NAMES}){KEY_PREFIX}"
+
+# Shape 1: a closed key name, a separator and a scheme word. The whole line is the
+# credential set - a Digest header is one line of `key=value` pairs, so masking
+# only its first token would leave `response=...`, the actual credential, in place.
+_HEADER = re.compile(rf"(?i)({_SECRET_KEY})([ \t]*[:=][ \t]*)(?:{SCHEME_WORDS})\b[^\n]*")
+# Shape 2: a Digest credential set with no keyword in front of it.
+_DIGEST_SET = re.compile(r"(?i)\b(digest)[ \t]+\S*=[^\n]*")
+# Shape 3: a bearer token.
+_BEARER = re.compile(r"(?i)\b(bearer)[ \t]+[A-Za-z0-9._\-+/=]{8,}")
+# Shape 4: a bare scheme word, and only a credential-shaped value after it.
+_BARE_SCHEME = re.compile(r"(?i)\b(basic|digest)[ \t]+(\S+)")
+# Shape 5: a `key = value` assignment on a secret key name - the flag shape
+# (`--password <value>`, `-d password=...`) and the header shape (`x-api-key: ...`).
+_FLAG = re.compile(rf"(?i)({_FLAG_KEY})([=:][ \t]*|[ \t]+)(\S+)")
+_ASSIGNMENT = re.compile(
+    rf"(?i)({_SECRET_KEY})([ \t]*[:=][ \t]*)((?:{SCHEME_WORDS})[ \t]+)?(\S+)"
+)
+# Shape 6: a JSON Web Token.
+_JWT = re.compile(r"\beyJ[A-Za-z0-9._\-]{8,}")
+# Shape 7: URL user info, `scheme://user:password@host`.
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@")
+# Shape 8: a prefixed provider key.
+_PREFIXED = re.compile(r"\b(?:sk-[A-Za-z0-9_\-]{8,}|(?:ghp_|github_pat_)[A-Za-z0-9_]{8,})")
+
+
+def _mask_key(match):
+    """Mask a value after a key or a flag: the key and its separator, as found."""
+    return match.group(1) + match.group(2) + REDACTED
+
+
+def _mask_scheme(match):
+    """Mask what follows a scheme word, keeping the scheme word itself."""
+    return match.group(1) + " " + REDACTED
+
+
+def _mask_value(match):
+    """Mask a token that is a credential on its own shape."""
+    return REDACTED
+
+
+def _mask_userinfo(match):
+    """Mask the `user:password` of a URL, keeping the scheme and the `@`."""
+    return match.group(1) + REDACTED + "@"
+
+
+def looks_like_credential(token):
+    """True when a token after a scheme word is a value, not ordinary prose.
+
+    A Basic credential is base64, so it is long and almost always carries a digit
+    or a padding character; an English word that merely follows "Basic" or
+    "Digest" ("authentication", "algorithm") is letters only. A quoted value is a
+    credential by construction: that is how a header or a command line carries
+    one. The known miss is a letters-only base64 value, which no shape test can
+    tell from a word - it stays readable, as `BLK-REDACT-PROSE-VALUE` records.
+    """
+    text = str(token).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return True
+    return any(character.isdigit() or character in CREDENTIAL_PUNCTUATION for character in text)
+
+
+def _mask_bare_scheme(match):
+    """Mask the value after a bare scheme word when it looks like a credential."""
+    scheme, token = match.group(1), match.group(2)
+    if not looks_like_credential(token):
+        return match.group(0)
+    trailer = token[-1] if token[-1] in "\"'" else ""
+    return scheme + " " + REDACTED + trailer
+
+
+# The eight shapes, in the authority's order, each one pattern set and its
+# replacement. The order is the norm's: a header is masked to the end of its line
+# before a scheme word is masked on its own, and the assignment rules run after the
+# header rules that would otherwise hand them a scheme word as the value.
+SHAPE_PATTERNS = {
+    "authorization header": ((_HEADER, _mask_key),),
+    "credential set": ((_DIGEST_SET, _mask_scheme),),
+    "bearer token": ((_BEARER, _mask_scheme),),
+    "bare scheme word": ((_BARE_SCHEME, _mask_bare_scheme),),
+    "assignment on a secret key": ((_FLAG, _mask_key), (_ASSIGNMENT, _mask_key)),
+    "JSON Web Token": ((_JWT, _mask_value),),
+    "URL user info": ((_URL_USERINFO, _mask_userinfo),),
+    "prefixed provider key": ((_PREFIXED, _mask_value),),
+}
+
+if {label for label, _ in SECRET_SHAPES} != set(SHAPE_PATTERNS):
+    raise WorkflowError(
+        "The shape set the detector implements and the shape set the authority closes "
+        "disagree: one changed without the other."
+    )
+
 
 def redact_text(text):
-    """Mask secret-looking flag values in a raw (non-JSON) text line."""
-    return SECRET_FLAG_TEXT.sub(lambda match: match.group(1) + "***", str(text or ""))
+    """Mask the eight shapes of the closed shape set in one free-text value.
+
+    One rule per shape, applied in the authority's order, so a value is masked by
+    its own shape whatever key carries it (`R-A-03`: "a secret carried inside a
+    non-secret key is masked too"). Best-effort by norm: `BLK-REDACT-PROSE-VALUE`
+    records the letters-only value the bare-scheme guard deliberately leaves.
+    """
+    masked = str(text or "")
+    for rules in SHAPE_PATTERNS.values():
+        for pattern, replacement in rules:
+            masked = pattern.sub(replacement, masked)
+    return masked
 
 
 def classify_stderr(line):
@@ -77,14 +319,23 @@ def _timestamp():
 
 
 def redact(value):
-    """Replace values of secret-looking keys with a placeholder, recursively."""
+    """Mask a record: a closed key name's value, and the pattern stage everywhere.
+
+    `R-A-03`: "a string value is masked by the shape set as well as by the key
+    set", so every string leaf goes through `redact_text()` and not only the leaves
+    of a non-secret key. The key stage is closed - the eight names the authority
+    lists - so a *key* outside that set is masked only when its value carries a
+    shape; `BLK-REDACT-OPEN-KEYS` records that residue.
+    """
     if isinstance(value, dict):
         return {
-            key: ("***REDACTED***" if str(key).lower() in SECRET_KEYS else redact(item))
+            key: (REDACTED if str(key).lower() in SECRET_KEYS else redact(item))
             for key, item in value.items()
         }
     if isinstance(value, list):
         return [redact(item) for item in value]
+    if isinstance(value, str):
+        return redact_text(value)
     return value
 
 
