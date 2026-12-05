@@ -7,6 +7,7 @@ would force. Every other assertion here is an equality, because it can be.
 
 import ast
 import sys
+import tomllib
 import unittest
 
 import support.collection as collection
@@ -16,6 +17,26 @@ MIN_TESTS = 55
 
 SELF_MODULE = "test_suite_size"
 FORBIDDEN_PATHS = ("__init__.py", "conftest.py")
+
+# The first-party set is the packaging include of the installer, never the
+# on-disk directories: a directory named after a third-party package would
+# otherwise make ``import oracledb`` green. The two entries below are imported
+# by the suite and are not packaged.
+PACKAGING_INCLUDE = "include"
+PACKAGING_SECTION = ("tool", "setuptools", "packages", "find", PACKAGING_INCLUDE)
+UNINSTALLED_FIRST_PARTY = {"orchestration", "support"}
+
+
+def first_party_packages():
+    """The packaged first-party packages plus the named uninstalled ones."""
+
+    with (collection.REPO_ROOT / "pyproject.toml").open("rb") as handle:
+        section = tomllib.load(handle)
+    for key in PACKAGING_SECTION:
+        section = section[key]  # A missing section fails hard: no disk fallback.
+    if not isinstance(section, list) or not section:
+        raise AssertionError("pyproject.toml declares no packaging include")
+    return {str(entry).rstrip("*").rstrip(".") for entry in section} | UNINSTALLED_FIRST_PARTY
 
 
 class CollectionIntegrityTests(unittest.TestCase):
@@ -75,9 +96,9 @@ class CollectionIntegrityTests(unittest.TestCase):
                             name = ast.unparse(decorator)
                             self.assertNotIn("fixture", name)
 
-    def test_suite_imports_only_stdlib_support_acpgen_and_orchestration(self):
+    def test_suite_imports_only_stdlib_and_first_party_packages(self):
         allowed = set(sys.stdlib_module_names) | set(staticscan.EXTRA_STDLIB)
-        allowed |= {"support", "acpgen", "orchestration"}
+        allowed |= first_party_packages()
         for path in collection.expected_module_paths():
             with self.subTest(path=path.name):
                 extra = staticscan.absolute_modules(path) - allowed

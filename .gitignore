@@ -13,7 +13,7 @@ include/
 
 # Logs and local outputs
 *.log
-achat-cli/
+.achat-cli/
 rapport-*.html
 
 # acpgen workspace artifacts (anchored: they live at the repository root only)
