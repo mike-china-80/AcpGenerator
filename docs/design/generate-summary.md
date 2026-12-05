@@ -2,11 +2,11 @@
 
 surface: generate-summary
 
-**Design intent - surface not shipped in full.** `generate` prints a table and
-one summary line today for `--target ddl`, `--target load` and `--target odt`.
-The surface this page fixes is the one the operator reads after `T7` closes
-`--target all`: the same table, one summary line, and the `out/` tree it names.
-This is intent, not an as-built record; `T10b` records what ships.
+**Design intent, shipped in `T4`+`T7` (`30482db`).** One `acpgen generate`
+writes `out/ddl`, `out/load` and `out/odt` with `manifest.json`, and prints the
+table then the one summary line this page fixes. This is the intent record - the
+bands, their order and the vocabulary; the byte-identical record of what prints,
+with sample data, is `T10b`'s as-built page.
 
 Derived from: ## 11. Generated deliverables (generate)
 
@@ -41,6 +41,7 @@ PHASE  ARTIFACT                        OBJECT
 ddl    10_hubs.sql                    HUB_<subject>
 ddl    20_links.sql                   LNK_<subject>
 load   <object>.sql                   HUB_<subject>
+odt    dataflows/<object>.py          HUB_<subject>
 meta   manifest.json                  manifest
 -------------------------------------------------------------
 Generated <n> files in out for <h> hubs, <l> links, <s> satellites.
@@ -50,9 +51,9 @@ Band by band:
 
 | Band | Content | Status |
 | --- | --- | --- |
-| 1 | the artifact table: phase, artifact path, object name | shipped for `ddl` / `load` / `odt`; `--target all` closes in `T7` |
-| 2 | exactly one summary line: count of files, the `out` cell, then hubs, links and satellites | shipped; the counts of `--target all` are re-pinned in `T7` |
-| 3 | the `out/` tree: `ddl/`, `load/`, `odt/` and `manifest.json` | shipped per target; the `all` closure is `T7`'s |
+| 1 | the artifact table: phase, artifact path, object name | shipped in `T4`+`T7` for all four `--target` values |
+| 2 | exactly one summary line: count of files, the `out` cell, then hubs, links and satellites | shipped in `T4`+`T7` |
+| 3 | the `out/` tree: `ddl/`, `load/`, `odt/` and `manifest.json` | shipped in `T4`+`T7`; `--target all` writes all three phases |
 
 Determinism is part of the design, not an implementation detail: the same model
 and the same snapshot print the same table and the same summary line, with no
@@ -83,13 +84,16 @@ clock, no host name and no locale in either (module docstring, section 5).
 ## 5. Fail-able check and honest limits
 
 - Checked by machine: the `surface:` marker set, the single `Derived from:`
-  locator, and the verbatim `Error: ` strings of the two refusals in the tone
-  guide.
+  locator, and the verbatim `Error: ` strings of the refusals in the tone guide.
+- Checked in-process since `T4`+`T7`: the four `--target` values, the tree each
+  one writes, the manifest entries and the summary line of `--target all`.
 - Not checked by machine: the alignment of the three bands and the readability
   of the `out/` tree at 80 columns. `T10b` supplies that evidence by running
   all four `--target` values and recording the observed output at 80, 120 and
   200 columns.
-- Not claimed here: that `--target all` already produces the tree of section 11.
-  It does not - `T7` closes it, and until then this page is intent.
+- Not claimed here: that the printed table and the summary line match this
+  sketch band for band. They are `T10b`'s as-built page, and the numbers in the
+  summary line move with the model, so this page states the template and not a
+  count.
 - Blocked: browser-rendered properties of any page stay
   `blocked (BLK-WEB-RENDER)`; this console surface has none.

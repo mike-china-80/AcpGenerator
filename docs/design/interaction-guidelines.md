@@ -1,19 +1,19 @@
 # Interaction guidelines - keys, tone, timings
 
-**Design intent for the not-yet-shipped parts; quoted evidence for the parts
-that exist.** The console surfaces exist today as listed; the `select` prompt
-(`T6`) and the two loopback pages (`T5`) do not ship, so their rows say so - the
-prompt's keys are quoted from the authority's section 7, and the two pages'
-bindings stay browser-side.
+**Quoted evidence, plus design intent for what is still open.** Four of the five
+surfaces ship today: the `select` prompt in `T6` (`6f8a69c`) and the two loopback
+pages in `T5` (`8f7dca8`), and the `generate` summary and its refusals with the
+generator. Every row below therefore says what exists, not what was planned; the
+byte-level as-built record stays `T10b`'s.
 
 Derived from: ### 5.1 Global options (v2.3 — normative)
 
 ## 1. Keyboard shortcut map
 
 Three kinds of row, and the status column is the point of the table: a binding
-either exists today (and is quoted from the authority and the code), or is
-frozen in the authority's section 7 and not yet implemented (`T6`), or belongs
-to the browser and cannot be observed in-process.
+either exists in the authority's global options (and is quoted from the code), or
+is frozen in the authority's section 7 and shipped by `T6`, or belongs to the
+browser and cannot be observed in-process.
 
 | Key or gesture | Surface | Effect | Status |
 | --- | --- | --- | --- |
@@ -21,12 +21,12 @@ to the browser and cannot be observed in-process.
 | `--version` | every console surface | prints `acpgen 2.3.0` and exits 0, running nothing | exists: section 5.1; measured M10 |
 | `--verbose` / `--no-verbose` | every console surface | raises the console level to DEBUG; accepted before and after the subcommand | exists: section 5.1 |
 | interrupt (Ctrl+C) | every console surface | the command stops and exits 130 | exists: `acpgen/cli.py` catches the interrupt and returns the 130 code; section 5 |
-| `text`, `Backspace` | the `select` prompt | the pattern line: a printable character narrows the listing to the objects whose name carries the pattern, `Backspace` deletes the last character | frozen: section 7 `R-A-11`; `T6` implements it |
-| `Up` | the `select` prompt | moves the row cursor one row up, without changing the selection | frozen: section 7 `R-A-11`; `T6` implements it |
-| `Down` | the `select` prompt | moves the row cursor one row down, without changing the selection | frozen: section 7 `R-A-11`; `T6` implements it |
-| `Tab` | the `select` prompt | selects, or deselects, the row under the cursor | frozen: section 7 `R-A-11`; `T6` implements it |
-| `Enter` | the `select` prompt | writes `tables[].selected` and returns | frozen: section 7 `R-A-11`; `T6` implements it |
-| `Esc` | the `select` prompt | returns without writing `acp_model.yaml` | frozen: section 7 `R-A-11`; `T6` implements it |
+| `text`, `Backspace` | the `select` prompt | the pattern line: a printable character narrows the listing to the objects whose name carries the pattern, `Backspace` deletes the last character | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Up` | the `select` prompt | moves the row cursor one row up, without changing the selection | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Down` | the `select` prompt | moves the row cursor one row down, without changing the selection | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Tab` | the `select` prompt | selects, or deselects, the row under the cursor | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Enter` | the `select` prompt | writes `tables[].selected` and returns | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Esc` | the `select` prompt | returns without writing `acp_model.yaml` | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
 | Tab, Shift+Tab | the two loopback pages | moves the browser's focus between the single link and the browser chrome | browser-side, `blocked (BLK-WEB-RENDER)` |
 | Enter | the two loopback pages | follows the focused link | browser-side, `blocked (BLK-WEB-RENDER)` |
 
@@ -90,12 +90,15 @@ the same five rules, all anchored in the authority:
 
 ### 3.3 Every template these surfaces emit, verbatim
 
-Sixteen message templates are emitted by the two console surfaces at `fed055d`:
-ten by `select` (nine in `acpgen/selection.py`, one in
-`acpgen/presentation.py`) and six by `generate` (`acpgen/generate.py`). Each is
-quoted below with the `Error: ` prefix the operator sees. A template in braces
-is a placeholder the code fills at run time; the "reachable" column says whether
-a CLI invocation can produce it today.
+Seventeen template rows are emitted by the console surfaces at `0794e92`:
+fifteen raised inside the three console modules (nine by `select` - eight in
+`acpgen/selection.py`, one in `acpgen/presentation.py` - and six by `generate` in
+`acpgen/generate.py`), plus two carried by the shared refusal list of
+`acpgen/sqlgen.py` and raised with the same code and message by both `generate`
+and `validate`. Sixteen distinct texts, because one of them is used by both
+commands. Each is quoted below with the `Error: ` prefix the operator sees. A
+template in braces is a placeholder the code fills at run time; the "reachable"
+column says whether a CLI invocation can produce it today.
 
 | Code | Template as emitted on stderr | Reachable from the CLI today | Tone note |
 | --- | --- | --- | --- |
@@ -113,20 +116,27 @@ a CLI invocation can produce it today.
 | `SELECTION_SNAPSHOT_MISSING` | `Error: no metadata snapshot; run acpgen discover first` | yes | T1: the case where there is no name to give |
 | `SELECTION_SNAPSHOT_AMBIGUOUS` | `Error: {len(candidates)} snapshots in {METADATA_DIR}/; name one in {MODEL_FILE}` | yes | T8: the count is a numeral; the file to edit is named |
 | `SELECTION_KIND_INVALID` | `Error: unknown kind {kind}; use view, table or all` | no - the parser restricts `--kind` to three values first | T7: the accepted values are named in the line |
-| `SELECTION_INTERACTIVE_UNAVAILABLE` | `Error: the interactive selector is not implemented in this build` | no - `require_tty` refuses first when there is no terminal, so the line is reachable only from a terminal, and reachable in-process without one | T5: the limit of the build, stated without apology |
+| `SATELLITE_NO_ATTRIBUTE` | `Error: acp_model.yaml: satellite {name} has no attribute column` | yes - measured M12, and `validate` prints the identical line | T1, T7: the file, then the object, then the fact - the three things the operator needs to fix the model |
+| `PIT_MULTI_ACTIVE` | `Error: acp_model.yaml: multi-active {satellite} in pit {pit}` | yes - measured M13, and `validate` prints the identical line | T1, T7: both objects named, because either one may be the fix |
 | `INTERACTIVE_TTY_REQUIRED` | `Error: this command needs a terminal; run it without --interactive` | yes - measured M3 | T1: names the terminal and the alternative invocation |
 
-Two consequences the Lead should know, both measured:
+The row this guide carried for `SELECTION_INTERACTIVE_UNAVAILABLE` is gone:
+`T6` implemented the prompt, so the code no longer emits that line and a guide
+that quoted it would document a refusal nobody can meet.
 
-- two of the sixteen are unreachable from a CLI invocation because the parser
+Two consequences worth knowing, both measured:
+
+- two of the seventeen are unreachable from a CLI invocation because the parser
   refuses the value first (`--kind`, `--target`); they are still quoted here
   because an in-process caller can raise them, and because the guide's rule is
   that no emitted template is left undocumented;
 - the loopback pages emit **no** `Error: ` string at all: section 20.2 V13
-  returns a short generic body naming the status code. The console line that
-  `acpgen gui` prints today, `Error: gui is not implemented in this build`, comes
-  from the CLI dispatch (`acpgen/cli.py`, the unimplemented default), not from a
-  page; it is quoted and measured as M9 and it disappears when `T5` lands.
+  returns a short generic body naming the status code. The `gui` command that
+  serves them emits one line of its own for a bad port,
+  `Error: --port must be between 1 and 65535; got 70000` (measured M11, exit 2),
+  and quotes it on `gui-root.md`; the CLI default that used to answer
+  `acpgen gui` with `Error: gui is not implemented in this build` no longer
+  answers that command.
 
 ## 4. Animation timings
 
@@ -163,6 +173,9 @@ easing curve, and the ESC grep stops being the evidence.
   Part B section 7, which that module evaluates in both directions.
 - Not checked by machine: whether the tone is good. T1 to T8 are review
   criteria, bounded by the verbatim-template check above.
+- Checked by machine, in the other direction: this page may not call a surface
+  that ships unshipped, and the three shipped pages are pinned to the task that
+  landed them.
 - Not claimed: that the prompt's labels and empty sentences are decided on this
-  page. They are not; the authority's section 7 states them and `T6` implements
+  page. They are not; the authority's section 7 states them and `T6` implemented
   them.

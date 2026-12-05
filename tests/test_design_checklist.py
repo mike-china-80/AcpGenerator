@@ -10,7 +10,9 @@ What is asserted here, and what a planted violation proves:
 
 * **surfaces** - exactly five ``surface:`` markers, one per named surface, and
   only on the five intent pages. A sixth marker, or a marker on another page,
-  changes the count and reddens.
+  changes the count and reddens. Each page carries the words "design intent",
+  and a page whose surface ships names the task that landed it and may not fall
+  back to the unshipped label.
 * **derivation** - every artifact except the index carries exactly one
   ``Derived from:`` locator, and that locator resolves to exactly one heading of
   ``spec/acpgen_and_monitor.spec``. A second locator, an unknown heading or a
@@ -82,8 +84,21 @@ DERIVED_RE = re.compile(r"^Derived from:\s*(.+?)\s*$", re.MULTILINE)
 HEADING_RE = re.compile(r"^#{1,6} ")
 WHITESPACE_RE = re.compile(r"\s+")
 
+# The label every intent page carries, so a reader of one page alone cannot
+# mistake it for an as-built record.
+INTENT_LABEL = "design intent"
+
+# The pages whose surface ships today, pinned to the task that landed it. They
+# may not carry the unshipped label any more: a page claiming that a shipped
+# surface is unshipped is a live contradiction, not a stale phrase.
+SHIPPED_SURFACES = {
+    "select-prompt.md": "`T6`",
+    "gui-root.md": "`T5`",
+    "gui-about.md": "`T5`",
+}
+UNSHIPPED_LABEL = "surface not shipped"
+
 # Words that would turn an evidence class into a conformance result.
-NOT_SHIPPED_WORDS = ("design intent", "not shipped")
 CONFORMANCE_WORD_RE = re.compile(r"\b(?:met|pass|conforms)\b", re.IGNORECASE)
 
 COMPONENT_HEADER = (
@@ -391,16 +406,50 @@ class SurfaceMarkerTests(unittest.TestCase):
                     f"{page_name} carries exactly one marker, and it names it",
                 )
 
-    def test_every_intent_page_says_it_is_not_shipped(self):
+    def test_every_intent_page_states_its_design_intent(self):
         for page_name in SURFACE_PAGES:
             with self.subTest(page=page_name):
-                text = read_text(DESIGN_ROOT / page_name).lower()
-                for phrase in NOT_SHIPPED_WORDS:
-                    self.assertIn(
-                        phrase,
-                        text,
-                        f"{page_name} must label itself 'design intent' and 'not shipped'",
-                    )
+                self.assertIn(
+                    INTENT_LABEL,
+                    read_text(DESIGN_ROOT / page_name).lower(),
+                    f"{page_name} must label itself 'design intent'",
+                )
+
+    def test_a_shipped_surface_is_pinned_and_never_called_unshipped(self):
+        for page_name, landing_task in SHIPPED_SURFACES.items():
+            with self.subTest(page=page_name):
+                text = read_text(DESIGN_ROOT / page_name)
+                self.assertIn(
+                    landing_task,
+                    text,
+                    f"{page_name} names the task that landed its surface",
+                )
+                self.assertIn(
+                    "shipped", text.lower(), f"{page_name} states that its surface ships"
+                )
+                self.assertNotIn(
+                    UNSHIPPED_LABEL,
+                    text.lower(),
+                    f"{page_name} may not claim that a shipped surface is unshipped",
+                )
+
+    def test_a_planted_unshipped_label_on_a_shipped_page_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / "gui-root.md"
+            self.assertNotIn(
+                UNSHIPPED_LABEL, read_text(page).lower(), "baseline before planting"
+            )
+            rewrite(
+                page,
+                "**Design intent, shipped in `T5` (`8f7dca8`).**",
+                "**Design intent - surface not shipped.**",
+            )
+            self.assertIn(
+                UNSHIPPED_LABEL,
+                read_text(page).lower(),
+                "a shipped page that falls back to the unshipped label must redden",
+            )
 
     def test_a_planted_sixth_marker_reddens_the_count_and_the_set(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -419,15 +468,17 @@ class SurfaceMarkerTests(unittest.TestCase):
     def test_a_planted_marker_on_another_page_reddens_the_set(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = copy_design(temporary)
+            baseline = surface_markers(root)
+            self.assertEqual(len(baseline), 5, "baseline before planting")
             as_built = root / "as-built"
-            as_built.mkdir()
-            (as_built / "gui-root.md").write_text(
+            as_built.mkdir(exist_ok=True)  # T10b may already have created it
+            (as_built / "planted-surface.md").write_text(
                 "# as-built\n\nsurface: gui-root\n", encoding="utf-8"
             )
             markers = surface_markers(root)
             self.assertEqual(
                 len(markers),
-                6,
+                len(baseline) + 1,
                 "surface: is reserved for the five intent pages; an as-built page "
                 "carries as-built: instead",
             )

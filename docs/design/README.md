@@ -1,13 +1,16 @@
-# Design deliverables - intent, committed before the surfaces
+# Design deliverables - intent first, and what shipped since
 
 Plan task `T10a`, acceptance check section 4.12, condition `C13`. These
 artifacts are **derivative** of the release authority: they state no key
 binding, no state string and no acceptance result that the authority does not
 state, and each names the single authority heading it derives from.
 
-Everything in this directory describes **design intent**. No surface described
-here has shipped. `T10b` records the as-built state later, in its own
-`as-built/` pages and its own `review.md`; it never rewrites the pages below.
+Every page here is an **intent record**. Three of the five surfaces have shipped
+since it was written - the two loopback pages in `T5` (`8f7dca8`) and the
+`select` prompt in `T6` (`6f8a69c`) - so those pages say so and point at the
+as-built record instead of becoming one. `T10b` owns the as-built pages, the
+scripted demo and the hands-on review, in its own `as-built/` pages and its own
+`review.md`, and it never rewrites the pages below.
 
 ## The five operator-facing surfaces
 
@@ -21,17 +24,17 @@ here has shipped. `T10b` records the as-built state later, in its own
 
 ## Files
 
-| File | Kind | `surface:` marker |
-| --- | --- | --- |
-| `select-prompt.md` | wireframe / intent page | `select-prompt` |
-| `generate-summary.md` | wireframe / intent page | `generate-summary` |
-| `generate-refusals.md` | wireframe / intent page | `generate-refusals` |
-| `gui-root.md` | wireframe / intent page | `gui-root` |
-| `gui-about.md` | wireframe / intent page | `gui-about` |
-| `component-inventory.md` | component inventory, seven states per row | none |
-| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings | none |
-| `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none |
-| `README.md` | this index; states no design claim | none |
+| File | Kind | `surface:` marker | State today |
+| --- | --- | --- | --- |
+| `select-prompt.md` | wireframe / intent page | `select-prompt` | ships: `T6`, `6f8a69c` |
+| `generate-summary.md` | wireframe / intent page | `generate-summary` | ships for `ddl`, `load`, `odt`; `--target all` landed in `T4`+`T7`, `30482db` |
+| `generate-refusals.md` | wireframe / intent page | `generate-refusals` | ships, same commits |
+| `gui-root.md` | wireframe / intent page | `gui-root` | ships: `T5`, `8f7dca8` |
+| `gui-about.md` | wireframe / intent page | `gui-about` | ships: `T5`, `8f7dca8` |
+| `component-inventory.md` | component inventory, seven states per row | none | mixed: console components ship, page states stay browser-rendered |
+| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings | none | live: the key map is frozen by Part B section 7 |
+| `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none | evidence classes only |
+| `README.md` | this index; states no design claim | none | this file |
 
 ## Conventions the checks rely on
 
@@ -53,43 +56,61 @@ here has shipped. `T10b` records the as-built state later, in its own
   be asserted in-process; `blocked (<CODE>)` means a recorded blocked item
   denies the evidence and no claim is made. These are evidence classes, not a
   conformance score.
-- **No shipped claim.** Every intent page carries the words "design intent" and
-  "surface not shipped" so that a reader of one page alone cannot mistake it for
-  an as-built record.
+- **One label per shipping state.** Every intent page carries the words "design
+  intent", so a reader of one page alone cannot mistake it for an as-built
+  record. A page whose surface ships must also name the task that landed it, and
+  may not carry the label "surface not shipped" - the check pins the three
+  shipped pages to `T5` and `T6` and reddens if one of them slips back into
+  claiming it is not shipped.
 
 ## The checks
 
 `tests/test_design_checklist.py` asserts: exactly five surface markers naming
 the five surfaces; one `Derived from:` locator per artifact resolving to exactly
-one authority heading; the component-name set and the seven non-empty state
-cells; every `Error: ` template of the two console surfaces quoted verbatim in
-the tone guide; one permitted verdict token per checklist row; the six blocked
-subjects pinned to `blocked (BLK-WEB-RENDER)`; and no conformance word on any
-line that carries a blocked token. Each has a planted-violation control that
-must redden it.
+one authority heading; the label rule above, with the three shipped pages pinned
+to the task that landed them; the component-name set and the seven non-empty
+state cells; every `Error: ` template of the two console surfaces quoted
+verbatim in the tone guide; the key set of the keyboard map equal to the seven
+keys Part B section 7 freezes; one permitted verdict token per checklist row;
+the six blocked subjects pinned to `blocked (BLK-WEB-RENDER)`; and no
+conformance word on any line that carries a blocked token. Each has a
+planted-violation control that must redden it.
 
-One assertion is deliberately **skipped**: the equality between the keyboard
-map below and the key map of Part B section 7 is not reachable until `T1b-1a`
-writes that section. The skip reason names `T1b-1a`.
+The key-set equality started life **skipped**, because section 7 did not exist
+yet. `T1b-1a` (`2805180`) wrote that section and retired the skip, so the module
+now evaluates the equality in both directions and no assertion in it is skipped.
 
 ## Pin and host
 
-Measured at `fed055d` (T1a commit 2) on win64 CPython 3.14.7, WSL2 host, default
-umask:
+Measured at `0794e92` (T8) on win64 CPython 3.14.7, WSL2 host, default umask:
 
 ```text
-git rev-parse HEAD                             -> fed055de9c54f71323bc06e507c3fd132418f32d
-sha256sum spec/acpgen_and_monitor.spec         -> 247734afdf30bbf4bb1b39f750d8febf0e3e7bb134da65528c8e08a3e38cebe3
-wc -l spec/acpgen_and_monitor.spec             -> 2675
+$ git rev-parse HEAD
+0794e92
+$ git show 0794e92:spec/acpgen_and_monitor.spec | sha256sum
+7176ab295f5ee80e14349ba0385a5b586d7c6da5b5581a4c71590ce7334d8b94  -
+$ git show 0794e92:spec/acpgen_and_monitor.spec | wc -l
+2907
 ```
+
+The pin names a **committed blob**, not the working file: a later task may be
+writing `spec/` while these pages are read, and the eight locators below were
+re-resolved against the working text as well (each still resolves to exactly one
+heading).
+
+The first pin of these pages was `247734af` / 2675 lines at `fed055d`. It moved
+when `T1b-1a` wrote Part B section 7 - the one change that made the key-set
+equality reachable. Headings were re-anchored, and no locator here needed a line
+number.
 
 The pin is recorded here once, not repeated on every page: a page repeats a
 locator, never a line number.
 
 ## What is not claimed here
 
-- No surface described in this directory has shipped, and no page is a record of
-  what the application does today.
+- No page in this directory is a record of what the application serves or prints
+  today. Three surfaces ship and the pages say so, but the bytes belong to
+  `T10b`'s as-built pages.
 - WCAG 2.2 AA conformance is not claimed. The six blocked subjects of
   `BLK-WEB-RENDER` stay blocked and are recorded as such.
 - Alignment, spacing and the visual balance of the ASCII sketches are not
@@ -97,5 +118,5 @@ locator, never a line number.
   120 and 200 columns, taken by running the commands, not by reading this
   directory.
 - The key bindings of the `select` prompt are **not** decided here. Part B
-  section 7 is their norm home and `T1b-1a` freezes it before `T6` implements
-  it.
+  section 7 is their norm home: `R-A-11` froze the seven keys at `T1b-1a`
+  (`2805180`) and `T6` implements them.

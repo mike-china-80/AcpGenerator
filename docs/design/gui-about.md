@@ -2,11 +2,12 @@
 
 surface: gui-about
 
-**Design intent - surface not shipped.** `acpgen gui` refuses today
-(`Error: gui is not implemented in this build`, exit 1, measured M9) and
-`acpgen/gui.py` does not exist. This page fixes the structure and the identity
-block of the About page so that `T5` can implement it against section 20.2 and
-`T10b` can record the as-built page.
+**Design intent, shipped in `T5` (`8f7dca8`).** `acpgen gui` serves `/about` on
+the loopback address, and section 20.2 is its norm home. This page is the intent
+record - the bands, the order and the identity block the page was built against.
+The byte-identical wireframe of the served document, the demo and the hands-on
+review are `T10b`'s; the labels and bytes as shipped are recorded there, not
+here.
 
 Derived from: ### 20.1 Version authority (V1-V6)
 
@@ -31,12 +32,13 @@ this page does not restate it.
 
 ## 2. Structure of the page (design intent)
 
-Three bands: the title, the navigation band, then one identity block of
-label/value pairs. The identity block is the only content of the page; there is
-no action on it, because section 20.2 V14 forbids a route that runs a command.
+Three bands and nothing else: the title, the navigation band, then one identity
+block of label/value pairs. The identity block is the only content of the page;
+there is no action on it, because section 20.2 V14 forbids a route that runs a
+command.
 
 ```text
-<title> = <h1>: <the page title T5 writes>
+<title> = <h1>: <the page title, one string, shipped in T5>
 -------------------------------------------------------------
 <nav aria-label="Main">: [ <link to /> ]             (one link)
 -------------------------------------------------------------
@@ -55,31 +57,37 @@ Band by band:
 
 | Band | Content | Status |
 | --- | --- | --- |
-| 1 | the `<h1>` and the `<title>`, byte-identical to each other | rule quoted; text not frozen |
-| 2 | the single navigation link back to `/` | rule quoted; label not frozen |
-| 3 | the identity block: application name, version, constructor line | values fixed; the labels around them are written by `T5` |
+| 1 | the `<h1>` and the `<title>`, byte-identical to each other | rule quoted; the title is one string of the module, recorded in `T10b` |
+| 2 | the single navigation link back to `/` | rule quoted; the label ships with `T5`, recorded in `T10b` |
+| 3 | the identity block: application name, version, constructor line | values fixed; the labels around them ship with `T5` |
 | 4 | nothing else: no footer, no action, no external link | rule quoted |
 
 The constructor line is the one string on this page whose bytes are fixed by the
 authority itself, so it is quoted here exactly as section 20.2 V12 writes it.
 The version is fixed by the single literal of `acpgen/__init__.py`. The two
-labels around them are copy, and this page does not invent them.
+labels around them are copy of the module, and this page does not stand in for
+`T10b`'s record of them.
 
 ## 3. States of the page
 
 | State | Intent | What exists today |
 | --- | --- | --- |
-| served | the document is complete on arrival; the version is the literal, read once | not shipped |
-| served to `HEAD` | the same headers, no body | not shipped |
-| wrong method | 405 with `Allow: GET, HEAD` | not shipped |
-| unknown path | 404 with the generic body | not shipped |
-| foreign `Host` or missing token | 403 with the generic body; no page and no hint | not shipped |
-| refused command | one `Error: ` line on the console, exit 1, no listener | measured M9 |
+| served | the document is complete on arrival; the version is the literal, read once | shipped in `T5` |
+| served to `HEAD` | the same headers, no body | shipped in `T5` |
+| wrong method | 405 with `Allow: GET, HEAD` | shipped in `T5` |
+| unknown path | 404 with the generic body | shipped in `T5` |
+| foreign `Host` or missing token | 403 with the generic body; no page and no hint | shipped in `T5` |
+
+Those states are asserted in-process, without a browser, by
+`tests/test_acpgen_gui.py`; `T10b` adds the hands-on view.
 
 ## 4. Keyboard, pointer and width
 
 - Keyboard-only operation is complete: two pages, one link per page, no form and
   no script.
+- The route itself is typed: the startup console line prints the URL once, and
+  the operator appends the same token to the `/about` address (V9). No page
+  carries the token and no link carries one.
 - The only pointer target is the navigation link; its size, its focus ring and
   its hover rendering are browser-rendered and recorded as unobservable
   in-process in the component inventory.
@@ -90,12 +98,13 @@ labels around them are copy, and this page does not invent them.
 ## 5. Fail-able check and honest limits
 
 - Checked by machine today: the `surface:` marker set, the single
-  `Derived from:` locator, and the checklist verdict tokens.
-- Checked when `T5` lands: the presence of the application name, of the literal
-  version and of the constructor line, byte for byte, in the served body; the
-  one-`<h1>` and title equality of V12; and the dispatch assertion that the
-  handler is no longer the unimplemented default.
+  `Derived from:` locator, the checklist verdict tokens, and the label this page
+  may not carry now that the surface ships.
+- Checked in-process since `T5`: the presence of the application name, of the
+  literal version and of the constructor line, byte for byte, in the served
+  body; the one-`<h1>` and title equality of V12; and the dispatch assertion
+  that the handler is the real one.
 - Not checkable by machine: rendered contrast, fonts, zoom, focus-ring
   visibility, screen-reader traversal and browser-side rebinding.
-- Not claimed: that the page is reachable today. It is not; the command refuses
-  (M9).
+- Not claimed: that the served bytes match this sketch band for band. That is
+  `T10b`'s as-built page.
