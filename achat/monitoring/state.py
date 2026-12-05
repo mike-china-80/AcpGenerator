@@ -12,7 +12,8 @@ The rules here are the ones that keep readers readers:
 - ``attempts`` is append-only in the schema itself, by a ``BEFORE DELETE``
   trigger: the transcript stem is the attempt's rank among its step's rows, so a
   middle delete would re-attribute a survivor's file and hand an orphaned stem
-  to the next attempt (``R26``);
+  to the next attempt (``R26``). The writer re-asserts that one object on a store
+  created before it existed; no column and no ``user_version`` changes;
 - ``journal_mode`` must be ``delete``: WAL is sticky, and one stray conversion
   would break every ``mode=ro`` reader;
 - :class:`ReadStore` opens ``mode=ro`` with ``query_only``, materializes and
@@ -67,6 +68,15 @@ DEVICE_NAMES = frozenset(
     | {f"lpt{index}" for index in range(1, 10)}
 )
 
+APPEND_ONLY_TRIGGER = "attempts_append_only"
+APPEND_ONLY_TRIGGER_SQL = """
+CREATE TRIGGER IF NOT EXISTS attempts_append_only
+BEFORE DELETE ON attempts
+BEGIN
+    SELECT RAISE(ABORT, 'attempts are append-only: a deleted attempt re-attributes its transcript');
+END;
+"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
@@ -97,11 +107,6 @@ CREATE TABLE IF NOT EXISTS tokens (
     used INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS attempts_step ON attempts(run_id, step, id);
-CREATE TRIGGER IF NOT EXISTS attempts_append_only
-BEFORE DELETE ON attempts
-BEGIN
-    SELECT RAISE(ABORT, 'attempts are append-only: a deleted attempt re-attributes its transcript');
-END;
 """
 
 STATUS_STEPS_QUERY = "SELECT name, ordinal, status FROM steps WHERE run_id = ?"

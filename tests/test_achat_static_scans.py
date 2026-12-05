@@ -35,6 +35,14 @@ READER_MODULES = (
     "achat/monitoring/mcp.py",
     "achat/monitoring/gui.py",
 )
+NON_READER_MODULES = (
+    "achat/monitoring/__init__.py",
+    "achat/monitoring/record.py",
+    "achat/monitoring/redact.py",
+    "achat/monitoring/state.py",
+    "achat/monitoring/tokens.py",
+    "achat/monitoring/transcripts.py",
+)
 WRITE_STATEMENTS = ("insert ", "update ", "delete from", "create table", "drop table", "alter table")
 WRITE_NAMES = ("mode=rw", "mode=rwc", "rwc")
 
@@ -142,16 +150,28 @@ class ReaderBoundaryTests(unittest.TestCase):
                     "a reader never recovers, locks, opens read-write or writes",
                 )
 
-    def test_the_scan_detects_each_of_the_four_clauses(self):
+    def test_the_scan_detects_each_planted_violation(self):
         """A planted violation per clause: a scan that cannot fail proves nothing (G52)."""
 
         with tempfile.TemporaryDirectory() as directory:
-            for clause, source in staticscan.READER_VIOLATION_FIXTURES.items():
-                path = Path(directory) / f"{clause.replace('=', '_')}.py"
+            for name, source in staticscan.READER_VIOLATION_FIXTURES.items():
+                path = Path(directory) / f"{name.replace('=', '_')}.py"
                 path.write_text(source, encoding="utf-8")
-                with self.subTest(clause=clause):
+                with self.subTest(fixture=name):
                     found = {finding.clause for finding in staticscan.reader_boundary_findings(path)}
-                    self.assertEqual(found, {clause}, "each clause must be decidable alone")
+                    self.assertEqual(
+                        found,
+                        set(staticscan.READER_FIXTURE_CLAUSES[name]),
+                        "each clause must be decidable alone",
+                    )
+
+    def test_every_monitoring_module_is_a_scanned_reader_or_a_named_non_reader(self):
+        """A fifth reader module must fail this row rather than escape the scan."""
+
+        present = {
+            _relative(path) for path in staticscan.python_files(REPO_ROOT / "achat" / "monitoring")
+        }
+        self.assertEqual(present, set(READER_MODULES) | set(NON_READER_MODULES))
 
     def test_a_docstring_mention_is_not_a_reader_finding(self):
         with tempfile.TemporaryDirectory() as directory:

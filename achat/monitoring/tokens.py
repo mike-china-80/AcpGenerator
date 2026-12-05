@@ -39,10 +39,17 @@ def digest(value):
 
 
 def issue(store, run_id, action, step=None, ttl=DEFAULT_TTL_SECONDS):
-    """Create a single-use token for one verb and one scope."""
+    """Create a single-use token for one verb and one scope.
+
+    The value must be usable exactly as ``issue-token`` prints it, and argparse
+    reads a leading dash as an option, so a token starting with ``-`` is rejected
+    and regenerated rather than handed to the operator.
+    """
 
     validate_scope(action, step)
     token = secrets.token_urlsafe(32)
+    while token.startswith("-"):
+        token = secrets.token_urlsafe(32)
     store.issue_token(digest(token), run_id, action, step=step, ttl=ttl)
     return token
 

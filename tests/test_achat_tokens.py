@@ -17,6 +17,7 @@ import contextlib
 import io
 import os
 import unittest
+from unittest import mock
 
 import support.seed as seed
 from achat import cli, errors
@@ -132,6 +133,19 @@ class IssueTokenTests(unittest.TestCase):
         self.assertEqual(rows[0]["action"], "retry")
         self.assertEqual(rows[0]["step"], "Parse")
         self.assertEqual(rows[0]["used"], 0)
+
+    def test_an_issued_token_never_starts_with_a_dash(self):
+        """``--token <value>`` must work exactly as ``Next:`` prints it."""
+
+        with mock.patch.object(
+            tokens.secrets, "token_urlsafe", side_effect=["-dash-leading", "plain-value"]
+        ):
+            code, out, err = invoke(("issue-token", self.run, "stop"), self.root)
+        self.assertEqual(code, errors.EXIT_OK)
+        self.assertEqual(dismissed(err), [])
+        token = out.splitlines()[0][len(TOKEN_PREFIX):]
+        self.assertEqual(token, "plain-value")
+        self.assertEqual(read_tokens(self.root, self.run)[0]["id"], tokens.digest(token))
 
     def test_retry_without_etape_is_misuse(self):
         code, out, err = invoke(("issue-token", self.run, "retry"), self.root)

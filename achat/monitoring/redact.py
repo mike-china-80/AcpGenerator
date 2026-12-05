@@ -38,7 +38,12 @@ SECRET_KEYS = frozenset(
     }
 )
 
-_BEARER = re.compile(r"(?i)\b(bearer|basic|digest)\s+[A-Za-z0-9._\-+/=]{8,}")
+_BEARER = re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-+/=]{8,}")
+# A Digest credential set is one line of ``key=value`` pairs; masking only its
+# first token would leave ``response=…``, the actual credential, in place.
+_DIGEST_HEADER = re.compile(
+    r"(?i)\b(authorization|proxy-authorization)\b(\s*[:=]\s*)(digest)\s+[^\n]*"
+)
 _ASSIGNMENT = re.compile(
     r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|auth)\b"
     r"(\s*[:=]\s*)((?:bearer|basic|digest|token)\s+)?(\S+)"
@@ -51,16 +56,22 @@ _PREFIXED = re.compile(r"\b(?:sk-[A-Za-z0-9_\-]{8,}|(?:ghp_|github_pat_)[A-Za-z0
 def redact_text(text):
     """Mask secret-looking assignments and tokens in one free-text value.
 
-    The scheme-then-credential prose form comes first: ``Authorization: Bearer
-    <credential>`` is masked as a whole, because an assignment pattern applied
-    alone would consume only the word ``Bearer`` and leave the credential in
-    place. The assignment pattern then also tolerates a scheme word, so
-    ``token=Bearer …`` and ``Authorization: Basic …`` are covered as well.
+    The header forms come first: an assignment pattern applied alone would
+    consume only the scheme word and leave the credential behind, which is how
+    ``Authorization: Bearer <credential>`` used to persist. A Digest credential
+    set is masked to the end of its line. The assignment pattern then also
+    tolerates a scheme word, so ``token=Bearer …`` and ``Authorization: Basic …``
+    are covered as well. A scheme word on its own is never a finding, so "Basic
+    authentication is required" stays intact.
     """
 
     if not isinstance(text, str):
         return text
-    masked = _BEARER.sub(lambda match: match.group(1) + " " + REDACTED, text)
+    masked = _DIGEST_HEADER.sub(
+        lambda match: match.group(1) + match.group(2) + match.group(3) + " " + REDACTED,
+        text,
+    )
+    masked = _BEARER.sub(lambda match: match.group(1) + " " + REDACTED, masked)
     masked = _ASSIGNMENT.sub(
         lambda match: match.group(1)
         + match.group(2)

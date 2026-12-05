@@ -301,12 +301,41 @@ CONNECTION_ATTRIBUTES = (
     "rollback",
     "cursor",
 )
+READ_MODES = ("r", "rb", "rt")
+WRITE_METHODS = ("write_text", "write_bytes", "touch", "mkdir", "unlink", "rmdir")
+FILE_WRITE_CALLS = (
+    "os.replace",
+    "os.rename",
+    "os.remove",
+    "os.unlink",
+    "os.makedirs",
+    "shutil.copy",
+    "shutil.copyfile",
+    "shutil.move",
+)
+DYNAMIC_CALLS = ("eval", "exec", "__import__", "compile")
+DYNAMIC_ACCESSORS = ("getattr", "setattr")
+RECOVERY_KEYWORD = "allow_recovery"
+WRITE_OPEN_FLAGS = ("O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC")
+ALL_CLAUSES = (
+    "recover",
+    "run-lock",
+    "mode=rw",
+    "connection-write",
+    "file-write",
+    "dynamic-access",
+)
 
 READER_VIOLATION_FIXTURES = {
     "recover": '''def planted(store):
     """Planted: a reader that recovers the store."""
 
     return store.recover()
+''',
+    "recover-keyword": '''def planted(factory, root):
+    """Planted: a reader that asks the factory to recover a hot journal."""
+
+    return factory(root, read_only=True, allow_recovery=True)
 ''',
     "run-lock": '''from . import record
 
@@ -326,14 +355,65 @@ def planted(root, run_id):
 
     connection.isolation_level = None
 ''',
+    "file-write": '''def planted(path):
+    """Planted: a reader that writes a file."""
+
+    return open(path, "w")
+''',
+    "dynamic-access": '''def planted(store):
+    """Planted: a reader that reaches a method name by construction."""
+
+    return getattr(store, "recov" + "er")()
+''',
+    "aliased-import": '''from ..record import try_run_lock as lock
+
+
+def planted(root, run_id):
+    """Planted: a reader that imports the lock under another name."""
+
+    return lock(root, run_id)
+''',
+    "constant-getattr": '''def planted(store):
+    """Planted: a reader that names the recovery by a constant string."""
+
+    return getattr(store, "recover")()
+''',
+    "split-literal": '''def planted(path):
+    """Planted: a reader that builds the read-write URI from pieces."""
+
+    return str(path) + "?mode=" + "rw"
+''',
+    "os-open-write": '''import os
+
+
+def planted(path):
+    """Planted: a reader that opens a file with a write flag."""
+
+    return os.open(path, os.O_RDWR)
+''',
 }
 
-READER_DOCSTRING_FIXTURE = '''"""Fixture: a reader that only *mentions* the four boundary clauses.
+READER_FIXTURE_CLAUSES = {
+    "recover": frozenset({"recover"}),
+    "recover-keyword": frozenset({"recover"}),
+    "run-lock": frozenset({"run-lock"}),
+    "mode=rw": frozenset({"mode=rw"}),
+    "connection-write": frozenset({"connection-write"}),
+    "file-write": frozenset({"file-write"}),
+    "dynamic-access": frozenset({"dynamic-access"}),
+    "aliased-import": frozenset({"run-lock"}),
+    "constant-getattr": frozenset({"recover"}),
+    "os-open-write": frozenset({"file-write"}),
+    "split-literal": frozenset({"mode=rw"}),
+}
+
+READER_DOCSTRING_FIXTURE = '''"""Fixture: a reader that only *mentions* the boundary clauses.
 
 store.recover() and recover_hot_journal(store), record.try_run_lock(root, run_id)
-and fcntl.flock(handle, fcntl.LOCK_EX), sqlite3.connect("file:state.sqlite3?mode=rw")
-and connection.isolation_level = None all appear in this docstring and nowhere
-else, so a scan that finds anything here is a text grep in disguise.
+and fcntl.flock(handle, fcntl.LOCK_EX), sqlite3.connect("file:state.sqlite3?mode=rw"),
+connection.isolation_level = None, open(path, "w") and
+getattr(store, "recov" + "er")() all appear in this docstring and nowhere else,
+so a scan that finds anything here is a text grep in disguise.
 """
 '''
 
@@ -354,6 +434,14 @@ def _call_names(function):
     if isinstance(function, ast.Attribute):
         return [function.attr]
     return []
+
+
+def _dotted_call_name(function):
+    """``os.replace`` for an attribute call on a plain module name, else ``None``."""
+
+    if isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name):
+        return function.value.id + "." + function.attr
+    return None
 
 
 def _assigned_attributes(node):
@@ -379,11 +467,48 @@ def _import_roots(node):
     return []
 
 
-def reader_boundary_findings(path):
-    """The four reader-boundary clauses of ``G52``, decided from the AST.
+def _is_truthy_literal(node):
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    return False
 
-    A reader module must not recover the store, take the run lock, open the
-    database read-write or assign to a connection attribute. Each clause is an
+
+def _clause_of_name(name):
+    """The clause a bare name denotes, or ``None`` when it denotes nothing banned."""
+
+    lowered = str(name).lower()
+    if name in RECOVERY_NAMES:
+        return "recover"
+    if name in LOCK_NAMES or name in LOCK_MODULES:
+        return "run-lock"
+    if name in WRITE_METHODS or name in CONNECTION_ATTRIBUTES:
+        return "file-write" if name in WRITE_METHODS else "connection-write"
+    for fragment in READ_WRITE_FRAGMENTS:
+        if fragment in lowered:
+            return "mode=rw"
+    return None
+
+
+def _mode_is_read(function):
+    """True when an ``open`` call cannot write: no mode, or a read-only mode."""
+
+    for keyword in function.keywords:
+        if keyword.arg == "mode":
+            return isinstance(keyword.value, ast.Constant) and keyword.value.value in READ_MODES
+    if len(function.args) > 1:
+        mode = function.args[1]
+        return isinstance(mode, ast.Constant) and mode.value in READ_MODES
+    return True
+
+
+def reader_boundary_findings(path):
+    """The reader-boundary clauses of ``G52`` and its review follow-up, from the AST.
+
+    A reader module must not recover the store - neither by calling a recovery
+    function nor by asking the factory for ``allow_recovery=True`` - take the run
+    lock, open the database read-write, assign to a connection attribute, write a
+    file, or reach a method name by construction (``getattr(store, "recov"+"er")``
+    is the same defect with the name spelled indirectly). Each clause is an
     equality against the empty set over the syntax tree, never a grep: a
     docstring that merely names one of them yields no finding
     (:data:`READER_DOCSTRING_FIXTURE`), and each planted violation yields one
@@ -404,6 +529,32 @@ def reader_boundary_findings(path):
                     record(node.lineno, "recover")
                 elif name in LOCK_NAMES:
                     record(node.lineno, "run-lock")
+                elif name in WRITE_METHODS:
+                    record(node.lineno, "file-write")
+                elif name in DYNAMIC_CALLS:
+                    record(node.lineno, "dynamic-access")
+                elif name == "open" and not _mode_is_read(node):
+                    record(node.lineno, "file-write")
+                elif name in DYNAMIC_ACCESSORS and not (
+                    len(node.args) > 1
+                    and isinstance(node.args[1], ast.Constant)
+                    and isinstance(node.args[1].value, str)
+                ):
+                    record(node.lineno, "dynamic-access")
+                elif name in DYNAMIC_ACCESSORS and len(node.args) > 1:
+                    named = _clause_of_name(node.args[1].value)
+                    if named is not None:
+                        record(node.lineno, named)
+            if _dotted_call_name(node.func) in FILE_WRITE_CALLS:
+                record(node.lineno, "file-write")
+            if _dotted_call_name(node.func) == "os.open" and any(
+                isinstance(argument, ast.Attribute) and argument.attr in WRITE_OPEN_FLAGS
+                for argument in node.args
+            ):
+                record(node.lineno, "file-write")
+            for keyword in node.keywords:
+                if keyword.arg == RECOVERY_KEYWORD and _is_truthy_literal(keyword.value):
+                    record(node.lineno, "recover")
         if isinstance(node, ast.Attribute) and node.attr in RECOVERY_NAMES:
             record(node.lineno, "recover")
         for module in _import_roots(node):
@@ -411,11 +562,29 @@ def reader_boundary_findings(path):
                 record(node.lineno, "recover")
             elif module in LOCK_MODULES:
                 record(node.lineno, "run-lock")
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                named = _clause_of_name(alias.name)
+                if named is not None:
+                    record(node.lineno, named)
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if node.value not in docstrings:
                 lowered = node.value.lower()
                 for fragment in READ_WRITE_FRAGMENTS:
                     if fragment in lowered:
+                        record(node.lineno, "mode=rw")
+        if isinstance(node, ast.BinOp):
+            parts = [
+                (child.lineno, child.col_offset, child.value)
+                for child in ast.walk(node)
+                if isinstance(child, ast.Constant)
+                and isinstance(child.value, str)
+                and child.value not in docstrings
+            ]
+            if len(parts) > 1:
+                joined = "".join(text for _line, _column, text in sorted(parts)).lower()
+                for fragment in READ_WRITE_FRAGMENTS:
+                    if fragment in joined:
                         record(node.lineno, "mode=rw")
         if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
             for attribute in _assigned_attributes(node):

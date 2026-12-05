@@ -83,6 +83,18 @@ def ranks(root, run_id, step):
         return [(int(row["id"]), int(row["ordinal"])) for row in reader.attempts(run_id, step)]
 
 
+def triggers(root):
+    """The trigger names of the state database, read through a raw connection."""
+
+    with closing(connect(root)) as connection:
+        return [
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            )
+        ]
+
+
 def pinned(root):
     """The ``(entries, digests, directory mtimes)`` of a state root (R4)."""
 
@@ -236,6 +248,25 @@ class RankingTests(unittest.TestCase):
             transcripts.transcript_path(self.root, self.run_id, "Fetch", ordinal),
             survivor,
             "a later attempt never appends to a re-attributed stem",
+        )
+
+    def test_the_writer_restores_the_trigger_on_a_store_written_before_it(self):
+        """A store created by an earlier build carries the table but not the trigger."""
+
+        with closing(connect(self.root)) as connection:
+            connection.execute("DROP TRIGGER attempts_append_only")
+            connection.commit()
+        with record.store_factory(self.root, read_only=True, allow_recovery=True):
+            pass
+        self.assertEqual(triggers(self.root), [], "a reader never creates the object")
+        with record.store_factory(self.root):
+            pass
+        self.assertEqual(triggers(self.root), [state.APPEND_ONLY_TRIGGER])
+        with closing(connect(self.root)) as connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("DELETE FROM attempts WHERE id = ?", (self.attempts[1],))
+        self.assertEqual(
+            ranks(self.root, self.run_id, "Fetch"), [(1, 1), (2, 2), (3, 3)]
         )
 
     def test_the_writer_refuses_an_occupied_stem_it_did_not_create(self):

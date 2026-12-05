@@ -268,6 +268,25 @@ class CredentialHeaderRedactionTests(unittest.TestCase):
                 self.assertNotIn(self.VALUE, masked)
                 self.assertIn(redact.REDACTED, masked)
 
+    def test_a_digest_credential_set_is_masked_to_the_end_of_its_line(self):
+        masked = redact.redact_text(
+            "Authorization: Digest username=operator, realm=ops, nonce=abc123, "
+            "uri=/x, response=deadbeefcafe\nnext line stays"
+        )
+        for fragment in ("response=deadbeefcafe", "nonce=abc123", "username=operator"):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, masked)
+        self.assertIn("next line stays", masked, "only the credential line is masked")
+
+    def test_a_scheme_word_alone_is_ordinary_prose(self):
+        for prose in (
+            "Basic authentication is required",
+            "Digest algorithm negotiation finished",
+            "the bearer of this message",
+        ):
+            with self.subTest(prose=prose):
+                self.assertEqual(redact.redact_text(prose), prose)
+
     def test_a_short_credential_is_masked_after_a_scheme_word(self):
         self.assertEqual(
             redact.redact_text("Authorization: Bearer abc"),
