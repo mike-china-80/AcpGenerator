@@ -1,10 +1,13 @@
 # Component inventory - the reusable components of the five surfaces
 
-**Design intent - none of these components ships as a page or a prompt yet.**
-Nine of the sixteen are console components that exist in the code today
-(`acpgen/presentation.py`, `acpgen/selection.py`, `acpgen/generate.py`); seven
-belong to the `select` prompt (`T6`) or to the loopback pages (`T5`) and are
-recorded as intent. `T10b` records what ships.
+**Design intent, and the shipped state of each row.** This page was committed
+before the surfaces existed (`T10a`). Fifteen of the sixteen components now ship:
+nine console components in `acpgen/presentation.py`, `acpgen/selection.py` and
+`acpgen/generate.py`, two prompt components in `T6` (`6f8a69c`) and four page
+components in `T5` (`8f7dca8`). The sixteenth, a leading selection-marker cell,
+never shipped: Part B section 7 refuses it, and section 5 records why. The
+byte-level as-built record is `T10b`'s (`docs/design/as-built/`); this page
+records the component set and its states.
 
 Derived from: ### 5.2 CLI presentation contract (v2.3 — normative)
 
@@ -36,20 +39,20 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | table | yes | header row then one line per record, columns left-aligned, two spaces between, trailing spaces removed (`presentation.table`) | not applicable (plain ASCII, no pointer) | not applicable (a console table is not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a table is never dimmed; an empty listing prints the empty-state sentence instead) | a row with a different cell count raises `PRESENTATION_TABLE_SHAPE` instead of printing | not applicable (the tree of lines is built in full, then emitted once by `render_table`) |
 | header-row | yes | one line naming the columns: `name`, `columns`, `rows`, `status` for selection, `PHASE`, `ARTIFACT`, `OBJECT` for generation | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a header is never dimmed) | not applicable (a bad header is a code defect, caught by `ascii_only` and `assert_line`) | not applicable (no progressive header) |
-| row | yes | four cells at the declared widths 26 / 7 / 8 / 17, or three at 5 / 30 / 30 | not applicable (plain ASCII, no pointer) | not applicable today; the prompt row gains a cursor state, frozen by `T1b-1a` | not applicable today; the prompt row gains a selected state, frozen by `T1b-1a` | not applicable (a row is never dimmed) | a cell wider than its column is truncated with `...`; a non-ASCII cell raises `PRESENTATION_NON_ASCII` | not applicable (rows are emitted together with their table) |
+| row | yes | four cells at the declared widths 26 / 7 / 8 / 17, or three at 5 / 30 / 30 | not applicable (plain ASCII, no pointer) | not applicable - the frozen norm gives a row no visual focus: `R-A-11` names neither a cursor glyph nor a marker character, so `T6` states the position in the counter (`row <i> is <name>`) instead | not applicable - a row has no separate pressed state, and `Tab` changes the selection without drawing it in the cell: the selection is stated in words in the selection band, per `R-A-11` | not applicable (a row is never dimmed) | a cell wider than its column is truncated with `...`; a non-ASCII cell raises `PRESENTATION_NON_ASCII` | not applicable (rows are emitted together with their table) |
 | cell-null | yes | `-` for an unknown value (`presentation.NULL`), the one placeholder of section 5.2 item 13 | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a NULL is data, not a missing state) | not applicable (a NULL is not a failure) | not applicable (a NULL is known before the table is emitted) |
 | status-word | yes | one of `new`, `already-modelled`, `changed` (`selection.STATUS_*`), the only three words of the status column | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a status is never dimmed) | not applicable (the set is three constants; a fourth word is a code defect) | not applicable (the status is computed before the table is emitted) |
 | summary-line | yes | one line, always last: `{n} object listed, {m} selected, {k} new, {j} changed.` or `Generated {files} in {out} for {hubs}, {links}, {satellites}.` | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a command with no work still prints one summary line) | an empty summary raises `PRESENTATION_EMPTY_SUMMARY` instead of printing a blank last line | not applicable (the summary line is the end state, not a progress state) |
-| empty-state | yes | `No object to select.` (`selection.EMPTY_LISTING`), printed instead of a zero-row table, per section 5.2 item 12 | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (an empty result is not a disabled result) | not applicable (an empty result is data, not a failure) | not applicable (the sentence is the end state of an empty result) |
+| empty-state | yes | an explicit sentence instead of a zero-row table, per section 5.2 item 12 - and two sentences in all, because the operator acts differently on the two states: `No object to select.` (`selection.EMPTY_LISTING`) for a snapshot with no object, `No object matches this pattern.` (`selection.EMPTY_FILTER`) for a pattern that matches no row | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (an empty result is not a disabled result) | not applicable (an empty result is data, not a failure) | not applicable (the sentence is the end state of an empty result) |
 | error-line | yes | one `Error: ` line on stderr and exit 1 (`presentation.error`), with no doubled prefix | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (an error line is never suppressed by a state) | the component cannot fail: a control byte or a non-ASCII character becomes `?` and the line is clipped to 74 columns, never raised | not applicable (a refusal is the end state of the command) |
 | finding-row | yes | `ERROR <CODE>  <message>` with the token in a five-column field, section 5.2 item 4; `generate` prints none | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (a finding is never dimmed) | an unknown token or a malformed code raises `PRESENTATION_FINDING_TOKEN`, `PRESENTATION_FINDING_CODE` or `PRESENTATION_FINDING_MESSAGE` | not applicable (findings are emitted with the report) |
-| filter-field | no (`T6`) | one editable line above the table; the pattern search of section 7 narrows the listing as characters arrive | not applicable (a terminal has no pointer hover) | the pattern line owns the focus while the prompt is open | not applicable (there is no press state on a console input) | not applicable (the pattern line is the only input of the prompt) | not applicable (any pattern is accepted; an empty pattern widens the listing) | not applicable (the listing narrows without a progress state) |
-| selection-marker | no (`T6`) | one leading cell per row, telling a selected row from an unselected one; the characters of the two states are frozen by `T1b-1a` | not applicable (plain ASCII, no pointer) | the marker of the row under the cursor is the cursor state, frozen by `T1b-1a` | not applicable (plain ASCII, no pointer) | not applicable (a marker is never dimmed; a row outside the current filter is not listed) | not applicable (a marker carries no error state) | not applicable (the marker is redrawn with its row) |
-| key-hint | no (`T6`) | one footer line naming the keys of the prompt; wording and keys are frozen by `T1b-1a` | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (the footer is always shown) | not applicable (the footer carries no error state) | not applicable (the footer is static while the prompt is open) |
-| page-title | no (`T5`) | one `<h1>` with a `<title>` carrying the same text, section 20.2 V12 | browser-rendered, unobservable in-process (a heading has no hover state) | not applicable (a heading is not focusable) | not applicable (a heading has no press state) | not applicable (a heading is never disabled) | not applicable (the page either serves or V13 returns the generic body) | not applicable (the document is served complete; no script fills it in) |
-| nav-link | no (`T5`) | one link inside `<nav aria-label="Main">`; its label is written by `T5` | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | not applicable (the single link is never disabled) | not applicable (an unknown path returns 404 and a wrong method 405, per V10) | not applicable (no navigation happens in the document) |
-| about-entry | no (`T5`) | one identity block: application name, `__version__` and the constructor line, section 20.2 V12 | browser-rendered, unobservable in-process (plain text has no hover state) | not applicable (plain text is not focusable) | not applicable (plain text has no press state) | not applicable (the block is always shown) | not applicable (the block carries no error state; a refusal returns the generic body) | not applicable (the values are read before the page is served) |
-| refusal-body | no (`T5`) | a short generic body naming the status code and nothing else, section 20.2 V13 | browser-rendered, unobservable in-process (one short paragraph) | not applicable (there is nothing to focus) | not applicable (there is no action) | not applicable (a refusal is never disabled) | this component is the error state of both pages: 403, 404 or 405 and nothing else | not applicable (the body is the whole response) |
+| filter-field | yes (`T6`, `6f8a69c`) | one editable line above the table, labelled `pattern: ` (`selection.PATTERN_LABEL`); the pattern search of section 7 narrows the listing as characters arrive | not applicable (a terminal has no pointer hover) | the pattern line owns the focus while the prompt is open | not applicable (there is no press state on a console input) | not applicable (the pattern line is the only input of the prompt) | not applicable (any pattern is accepted; an empty pattern widens the listing) | not applicable (the listing narrows without a progress state) |
+| selection-marker | no - refused by `R-A-11` | the proposed leading cell per row never shipped. `R-A-11` (`2805180`) freezes the header row as a literal that starts at the first column and freezes no marker characters, so a leading cell would leave the header above no column; `T6` instead states the live selection in words in a band, `selected (<k>): ` (`selection.SELECTED_LABEL`) then the selected names, or the word `none` (`selection.NOTHING`), and section 5.2 item 14 also forbids a meaning carried by a glyph alone | not applicable (plain ASCII, no pointer) | not applicable - there is no cell to focus, and the row cursor is stated in the counter (`row <i> is <name>`) rather than drawn | not applicable (plain ASCII, no pointer) | not applicable (the refused cell is not dimmed; a row outside the current filter is not listed) | not applicable (the band carries no error state) | not applicable (the band is redrawn with each frame) |
+| key-hint | yes (`T6`, `6f8a69c`) | three footer lines naming the seven keys (`selection.PROMPT_KEY_LINES`); the keys are frozen by `R-A-11` and the hint wording is code copy | not applicable (plain ASCII, no pointer) | not applicable (not focusable) | not applicable (plain ASCII, no pointer) | not applicable (the footer is always shown) | not applicable (the footer carries no error state) | not applicable (the footer is static while the prompt is open) |
+| page-title | yes (`T5`, `8f7dca8`) | one `<h1>` with a `<title>` carrying the same text, section 20.2 V12 | browser-rendered, unobservable in-process (a heading has no hover state) | not applicable (a heading is not focusable) | not applicable (a heading has no press state) | not applicable (a heading is never disabled) | not applicable (the page either serves or V13 returns the generic body) | not applicable (the document is served complete; no script fills it in) |
+| nav-link | yes (`T5`, `8f7dca8`) | one link inside `<nav aria-label="Main">`, labelled by the module that serves it | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | not applicable (the single link is never disabled) | not applicable (an unknown path returns 404 and a wrong method 405, per V10) | not applicable (no navigation happens in the document) |
+| about-entry | yes (`T5`, `8f7dca8`) | one identity block: application name, `__version__` and the constructor line, section 20.2 V12 | browser-rendered, unobservable in-process (plain text has no hover state) | not applicable (plain text is not focusable) | not applicable (plain text has no press state) | not applicable (the block is always shown) | not applicable (the block carries no error state; a refusal returns the generic body) | not applicable (the values are read before the page is served) |
+| refusal-body | yes (`T5`, `8f7dca8`) | a short generic body naming the status code and nothing else, section 20.2 V13 | browser-rendered, unobservable in-process (one short paragraph) | not applicable (there is nothing to focus) | not applicable (there is no action) | not applicable (a refusal is never disabled) | this component is the error state of both pages: 403, 404 or 405 and nothing else | not applicable (the body is the whole response) |
 
 ## 3. Deliberate omissions
 
@@ -65,8 +68,10 @@ tooltip. None of the five surfaces carries one:
 - the console surfaces have no pointer, so no hover, press, drag or tooltip
   state can exist.
 
-`T5` and `T6` may add a component only by adding it to this table with all seven
-states, and `T10b` records the as-built states in its own pages.
+Neither `T5` nor `T6` added a component: the seven rows recorded as intent shipped
+as the table describes them, except the marker cell, which the norm refused, so
+the count stays sixteen and the `T10b` as-built pages describe the states of the
+components that ship.
 
 ## 4. Fail-able check and honest limits
 
@@ -74,8 +79,39 @@ states, and `T10b` records the as-built states in its own pages.
   of sixteen, and none of the seven state cells is empty. Deleting a component,
   adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
+- Not checked by machine: the `Shipped` column. It is a statement of state, not
+  an assertion, and the task id and commit in it were read from the tree rather
+  than proved by the suite.
 - Not checked by machine: whether `not applicable` is the right verdict for a
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
-- Not claimed: that any state here is observable today. Nine components are
-  console components with quoted behaviour; seven are intent.
+- Not claimed: that every state here was observed on a running surface. Fifteen
+  of the sixteen components ship; the console states are quoted from the code,
+  the page states stay `browser-rendered, unobservable in-process`, and the
+  sixteenth component is recorded as refused rather than shipped.
+
+## 5. The one component the norm refused
+
+This page proposed a leading selection-marker cell, one glyph per row, and left
+its characters "to be frozen by `T1b-1a`". `R-A-11` (`2805180`) refused it, and
+the `selection-marker` row of section 2 records the decision rather than the
+proposal:
+
+- the header row is a **literal that starts at the first column**, and the block
+  freezes the column set as `name`, `columns`, `rows`, `status`, so a leading
+  marker cell would leave the header above no column;
+- the block freezes **no marker characters**, so a glyph pair here would be a
+  binding the norm does not state, which is exactly what condition `C13` forbids
+  a derivative artifact from inventing;
+- section 5.2 item 14 forbids a meaning carried by a glyph alone, so a marker
+  would still need a word beside it.
+
+What ships instead is the selection band, `selected (<k>): ` then the selected
+names or the word `none`, which survives a width that truncates a cell and
+carries the selection twice: once as a count and once as names. The row stays in
+the table because the component set is a declared set that the machine check
+compares exactly - deleting the row, or adding a `selection-band` row, would
+redden `tests/test_design_checklist.py` in a page correction, so the correction
+records the refusal in place and the component set stays as `T10a` declared it.
+That is the honest shape of the record: the inventory says what shipped and what
+did not, and it does not quietly rewrite its own list.

@@ -68,15 +68,22 @@ built at all, so both commands put the same line on the **error** stream and
 print no report. A model that validates can therefore never later generate a
 wrong artifact, and a model that generates was never refused.
 
-## 5. Where the shipped surface differs from the intent page
+## 5. The intent page after the `a1ac68c` correction
 
-The intent page `../generate-refusals.md` names **R1 and R2** - the missing model
-and the missing snapshot - as "the two `generate` refusals", and records
-`T4`/`T7`'s copy as not yet written. Two statements of that page are therefore
-stale at `0794e92`: the copy exists, and the plan's `T10a` row pairs this surface
-with the two refusals `T4` delivered. This page records both pairs rather than
-choosing, and `../review.md` finding `FR-4` carries the disposition and names
-the page's owner.
+`../generate-refusals.md` was corrected at `a1ac68c` and now opens
+"Design intent, shipped in `T4`+`T7` (`30482db`)". Measured in the current tree,
+the two statements this record first called stale are closed, and the naming
+question is answered by that page rather than left to the plan:
+
+| The first intent page said | The intent page says now | What this record captures |
+| --- | --- | --- |
+| R1 is the missing model and R2 the missing snapshot, so "the two `generate` refusals" are preconditions | R1 is `DB-20` and R2 is `DB-23`, each with its template string and its source constant (`SATELLITE_NO_ATTRIBUTE_TEXT`, `PIT_MULTI_ACTIVE_TEXT`), which is the pair `T4` delivered | the four streams of §1 and §2, and the parity that makes the two commands print one identical line |
+| `T4`/`T7`'s copy is not yet written | every row of its states table says the state ships, three of the eight naming the producer (`presentation.sanitize`, `sqlgen.refusals`) or the measurement | `expected/07` to `expected/11`, re-derived by the demo |
+| the preconditions are "the two refusals" of the surface | they moved into that page's states table as preconditions, where this record also keeps them (`Error: acp_model.yaml is missing.`) | §1's third fence and the `expected/11` capture |
+
+So the intent page and this record now agree on all three points, the norm home
+being section 10.3 for the two generator refusals and section 5.2 for their
+shape. `../review.md` `FR-4` records the finding and its closure at `a1ac68c`.
 
 ## 6. What is a check and what is a judgement
 

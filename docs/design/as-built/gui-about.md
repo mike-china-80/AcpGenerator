@@ -69,13 +69,22 @@ behaviour, the 320 px reflow behaviour, screen-reader traversal and browser-side
 rebinding are all denied by `BLK-WEB-RENDER`; the honest structural proxies are
 the four of `../as-built/gui-root.md` §5 and the committed `ReflowProxyTests`.
 
-## 5. Where the shipped surface differs from the intent page
+## 5. The intent page after the `a1ac68c` correction
 
-`../gui-about.md` records the surface as not shipped, `acpgen gui` as refusing
-(`Error: gui is not implemented in this build`, its `M9`), `acpgen/gui.py` as
-absent, and the identity labels as "written by `T5`". At `0794e92` the page
-serves with the three labels above, and the module exists. `../review.md`
-finding `FR-3` carries the disposition and names the page's owner.
+`../gui-about.md` was corrected at `a1ac68c` and now opens
+"Design intent, shipped in `T5` (`8f7dca8`)". Measured in the current tree, the
+three statements this record first called stale are gone rather than restated:
+
+| The first intent page said | The intent page says now | What this record captures |
+| --- | --- | --- |
+| the surface is not shipped, and every served state is unreachable | all five rows of its states table read that `T5` shipped them, and it says each one is asserted in-process by `tests/test_acpgen_gui.py` | the seven states of §3, observed by the loopback probe of `../review.md` §4 |
+| `acpgen gui` refuses, measured as `M9` | `M9` is the bounded serving run of the sibling page: the `Serving` line, the stop hint, stderr empty | the served page of §2 |
+| `acpgen/gui.py` does not exist, and the identity labels are "written by `T5`" | the module exists, and the three labels "ship with `T5`" while the values around them stay fixed by the norm | the identity block of §2: `Name:`, `Version: 2.3.0` and the constructor line |
+
+The one string whose bytes the authority itself fixes is unchanged on both
+pages: the constructor line. The norm home is the same on both: section 20.1 and
+V3/V12 of section 20.2. `../review.md` `FR-3` records the finding and its closure
+at `a1ac68c`.
 
 ## 6. What is a check and what is a judgement
 

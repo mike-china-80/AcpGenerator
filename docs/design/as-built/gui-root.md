@@ -99,14 +99,21 @@ None of those refusals carries a `Server` banner.
   pages, with a planted `style="width:960px"` copy as the control
   (`tests/test_acpgen_gui.py`, `ReflowProxyTests`).
 
-## 6. Where the shipped surface differs from the intent page
+## 6. The intent page after the `a1ac68c` correction
 
-`../gui-root.md` records the surface as not shipped and `acpgen gui` as refusing
-with `Error: gui is not implemented in this build` (its measurement `M9`), and
-`acpgen/gui.py` as absent. All three statements are stale at `0794e92`: the
-command serves, the module exists, and the seven "not shipped" rows of that
-page's state table are reachable. `../review.md` finding `FR-3` carries the
-disposition and names the page's owner.
+`../gui-root.md` was corrected at `a1ac68c` and now opens
+"Design intent, shipped in `T5` (`8f7dca8`)". Measured in the current tree, the
+three statements this record first called stale are gone rather than restated:
+
+| The first intent page said | The intent page says now | What this record captures |
+| --- | --- | --- |
+| the surface is not shipped, and every served state is unreachable | all seven rows of its states table read that `T5` shipped them, and it says each one is asserted in-process by `tests/test_acpgen_gui.py` | the six states of §4, observed by the loopback probe of `../review.md` §4 |
+| `acpgen gui` refuses with `Error: gui is not implemented in this build`, measured as `M9` | `M9` is a bounded three-second run that serves: `Serving http://127.0.0.1:8791/?token=` then the stop hint, stderr empty, no `acpgen.log`, and the process still serving when the wrapper stopped it | the two startup lines and the out-of-range `--port` refusal of `../review.md` §4 |
+| `acpgen/gui.py` does not exist in the tree | not stated any more: a `grep -rn` over `docs/design/` for that phrase, or for "refuses today", finds no page carrying it | the served document and headers of §2 and §3 |
+
+No rule of that page and no byte of this one disagree today. The norm home is
+the same on both: section 20.2, V7 to V15. `../review.md` `FR-3` records the
+finding and its closure at `a1ac68c`.
 
 ## 7. What is a check and what is a judgement
 

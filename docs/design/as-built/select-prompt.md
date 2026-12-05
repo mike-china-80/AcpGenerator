@@ -90,13 +90,23 @@ deselected `CUSTOMER_V`, and `Enter` wrote the answer. `Esc`, and a key stream
 that ends without `Enter`, leave the file untouched - the demo's second run
 cancels and prints `No selection written.` with the summary line still last.
 
-## 6. Where the shipped frame differs from the intent sketch
+## 6. The intent page after the `a1ac68c` correction
 
-| Intent (`../select-prompt.md`) | As built | Why |
+`../select-prompt.md` was corrected at `a1ac68c` and now opens
+"Design intent, shipped in `T6` (`6f8a69c`)". The three differences this record
+first listed are closed, and each is stated the same way on both pages:
+
+| The first sketch said | The intent page says now | What this record captures |
 | --- | --- | --- |
-| a leading `selection-marker` cell per row, its two characters frozen by `T1b-1a` | no marker cell; the cursor and the selection are stated in words outside the table | the header row is `R-A-11`'s literal and starts at column 1, so a leading cell would leave the header above no column; section 5.2 item 14 forbids meaning carried by a glyph alone |
-| a `not-implemented refusal` row quoting `Error: the interactive selector is not implemented in this build` | the line is gone from the code | `T6` implemented the prompt; the guide that still quotes it is a `T10a` finding in `../review.md` |
-| "filtering", "no row matches" and "cancelled" recorded as not shipped | all three ship, and the two empty sentences are distinct | the prompt is the console mode of section 7 |
+| a leading `selection-marker` cell per row, its two characters "to be frozen by `T1b-1a`" | no marker column, and a correction paragraph that names the two reasons `R-A-11` dropped it - the header row is a literal that starts at the first column, and section 5.2 item 14 forbids a meaning carried by a glyph alone - so the selection is stated in words | the frame of §2, whose band reads `selected (2): CUSTOMER_V, ORDER_LINE_V` and whose rows start at column 1 under that header |
+| a `not-implemented refusal` row quoting `Error: the interactive selector is not implemented in this build` | gone: `grep -c "not implemented"` on that page returns `0`, and no module of `acpgen/` emits the line | the one refusal of §4, the terminal check of section 5.2 item 16 |
+| "filtering", "no row matches" and "cancelled" recorded as not shipped | every row of its states table says the state ships: five of the nine read that `T6` shipped them, two carry the empty sentence they print, one is the measured non-TTY refusal and one is the key outside the closed map | the frames of §2 and §3, and the persisted selection of §5 |
+
+Both pages take the same norm home: Part B section 7, whose `R-A-11` block was
+frozen at `2805180` - the landing that wrote the key map, the status words, the
+header row and the two empty sentences before the prompt existed - and which the
+code of `6f8a69c` conforms to. `../review.md` `FR-1` and `FR-2` record the two
+findings, each closed by `a1ac68c`; nothing on this subject remains open here.
 
 No key, label or empty sentence of this surface is invented on this page: every
 one of them is either a literal of `R-A-11` or a string the demo re-derived from
