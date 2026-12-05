@@ -170,6 +170,25 @@ and the live tail track the selected process without a manual step choice; the
 follow re-applies when the linked attempt advances, while a manual transcript
 choice within the same attempt is kept (§16.9.1, §16.9.4).
 
+v1.14 amendment (next version, normative; operator decision, auto — backref
+commits `32a998d` and `61a24be` on `task/acpgen-v2.3.0`): **operator decisions
+(OD) are pre-checked and auto-resolved, never posed when already determined** —
+before asking the primary thread any OD-*, the Project Lead checks whether an
+active rule (the Strict Decision Rules precedence in `agents/team_lead.md`, the
+`agents/` role profiles, `AGENTS.md`, or this spec) already determines the
+answer, and whether the OD carries a role-endorsed **recommended** option
+(Architect, ITSO, or a team_lead / spec_specialist ruling). If so, the OD is
+resolved automatically — following the endorsed recommended option when there
+is one — and recorded in the run state and in this spec's OD annotation as
+`auto` (or `auto (recommended, <role>)`) with the determining rule or role
+cited. The operator is prompted only for ODs that neither a rule nor an
+endorsed recommendation resolves (e.g. a scope addition the request does not
+contain, or a choice between two operationally valid options with no
+endorsement). An OD is never posed with a recommended option that violates an
+active rule: an ITSO zero-tolerance finding is accepted as-is, never informally
+excepted. Codified as rule 6 of the Strict Decision Rules in
+`agents/team_lead.md` (commits `32a998d`, `61a24be`).
+
 ---
 
 ## 1. Goal
