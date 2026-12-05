@@ -1,23 +1,28 @@
-"""Table selection for ``select`` (spec/acpgen.spec Part B sections 5.2 and 7).
+"""Table selection for ``select`` (spec/acpgen_and_monitor.spec Part B 5.2, 7).
 
-Two modes of section 7, plus the presentation contract of section 5.2:
+The two modes of section 7, plus the presentation contract of section 5.2:
 
 - **File mode** (``--file selection.yaml``): ``include`` and ``exclude`` lists of
   glob patterns are matched against the object names of the metadata snapshot,
   and the result is persisted in ``acp_model.yaml`` as ``tables[].selected``.
 - **Console mode** (``--interactive``): the filterable multi-select list of
-  section 7. It is *not* implemented in this build: without a terminal the
-  command prints one ``Error: `` line, exits 1 and reads **zero** bytes from
-  stdin (:func:`acpgen.presentation.require_tty`); with a terminal it reports
-  the same one-line refusal. ``select`` without ``--file`` prints the current
-  state of the snapshot and writes nothing (``BLK-TTY-INTERACTIVE`` records the
-  human-runnable gap).
+  section 7, ``R-A-11``, over the same four columns as the listing. It accepts
+  exactly the seven keys of that block's map (:data:`acpgen.presentation.PROMPT_KEYS`),
+  prints the header row of that block as its literal, and draws every status
+  from the three words below and from no fourth word. A start without a terminal
+  is §5.2 item 16: one ``Error: `` line from
+  :func:`acpgen.presentation.require_tty`, exit 1, **zero** bytes read
+  (``BLK-TTY-INTERACTIVE`` records the real-terminal gap that leaves open).
+- **Both modes combined**: the file pre-selects and the console adjusts. Only
+  ``Enter`` writes; ``Esc`` leaves ``acp_model.yaml`` untouched.
 
 Output (section 5.2): one fixed-width table with the columns ``name``,
 ``columns``, ``rows`` and ``status``; ``-`` means an unknown row count
 (``ALL_TABLES.NUM_ROWS`` is stale); the status words are exactly ``new``,
 ``already-modelled`` and ``changed``; an empty listing prints the sentence
-``No object to select.``; and exactly one deterministic summary line comes last.
+``No object to select.`` and an empty *filter* prints ``No object matches this
+pattern.`` (the two empty states of ``R-A-11``, because the operator acts
+differently on each); and exactly one deterministic summary line comes last.
 
 ``--kind view|table|all`` (default ``all``) narrows both the listing and the
 selection to one object kind of section 6.1.
@@ -35,6 +40,8 @@ it, and ``origin: user`` entries are never overwritten here - selection changes
 
 import fnmatch
 import os
+import sys
+import textwrap
 from pathlib import Path
 
 from . import errors, log, model, presentation, snapshot, workspace, yaml_io
@@ -52,7 +59,25 @@ KIND_ALL = "all"
 KINDS = ("view", "table", KIND_ALL)
 
 SELECTION_KEYS = ("include", "exclude")
+
+# The two empty states of ``R-A-11``. They are one sentence each on purpose: the
+# operator acts on an empty snapshot and on an empty filter differently, so a
+# single sentence would hide which of the two happened. ``EMPTY_LISTING`` also
+# covers the listing emptied by ``--kind``, which is the same state.
 EMPTY_LISTING = "No object to select."
+EMPTY_FILTER = "No object matches this pattern."
+
+# The prompt band of section 7, in the reading order of the design intent
+# (``docs/design/select-prompt.md``): pattern, counter, table, selection, keys.
+PATTERN_LABEL = "pattern: "
+SELECTED_LABEL = "selected ({count}): "
+NOTHING = "none"
+NOT_WRITTEN = "No selection written."
+PROMPT_KEY_LINES = (
+    "keys: text narrows, Backspace deletes, Up and Down move",
+    "Tab selects or deselects the row under the cursor",
+    "Enter writes acp_model.yaml, Esc cancels.",
+)
 
 
 def _fail(code, message):
@@ -223,14 +248,21 @@ def _empty_entry(name):
     }
 
 
-def _apply(document, schema, objects, include, exclude):
-    """Set ``tables[].selected`` and return ``(document, selected names)``.
+def _matched(objects, include, exclude):
+    """Return the names of ``objects`` the ``include``/``exclude`` patterns select."""
+
+    return {found.name for found in objects if matches(found.name, include, exclude)}
+
+
+def _apply(document, schema, objects, selected_names):
+    """Set ``tables[].selected`` from ``selected_names`` and return its record.
 
     ``document`` is the loaded model or ``None``; a ``None`` is replaced by the
     default document of ``schema``, which is what a first ``select`` writes.
     Existing entries keep their position, their comments and their ``origin``;
-    only ``selected`` changes. A matched object without an entry is appended in
-    snapshot order, so the result stays deterministic.
+    only ``selected`` changes. A selected object without an entry is appended in
+    snapshot order, so the result stays deterministic. The return value is the
+    ``(document, names selected among objects)`` pair.
     """
 
     if document is None:
@@ -239,33 +271,167 @@ def _apply(document, schema, objects, include, exclude):
     if tables is None:
         tables = []
         document["tables"] = tables
-    selected_names = set()
-    for found in objects:
-        if matches(found.name, include, exclude):
-            selected_names.add(found.name)
+    written = {found.name for found in objects if found.name in selected_names}
     existing = _entries(document)
     for found in objects:
         entry = existing.get(found.name)
         if entry is None:
-            if found.name not in selected_names:
+            if found.name not in written:
                 continue
             tables.append(_empty_entry(found.name))
             continue
-        entry["selected"] = found.name in selected_names
-    return document, selected_names
+        entry["selected"] = found.name in written
+    return document, written
 
 
-def run_select(args, workspace_root=None, log_path=None):
-    """Run ``select`` and return the exit code of section 5."""
+def _line(text):
+    """Return ``text`` as one console line, within the width budget of item 8."""
+
+    return presentation.assert_line(
+        presentation.truncate(str(text), presentation.MAX_LINE)
+    )
+
+
+def _visible(rows, pattern):
+    """Return the rows whose name carries ``pattern``, case-insensitively.
+
+    This is the narrow-the-listing rule of the ``text`` key in section 7: an
+    empty pattern keeps every row, so clearing the pattern widens the listing
+    back without a second binding.
+    """
+
+    text = str(pattern).upper()
+    if not text:
+        return list(rows)
+    return [row for row in rows if text in row[0].upper()]
+
+
+def _band(label, names):
+    """Return the selection band: the label, then the names in words, wrapped.
+
+    The selection is stated in words rather than drawn as a marker glyph,
+    because section 5.2 item 14 forbids a meaning carried by a glyph alone, and
+    because the header row of ``R-A-11`` is a literal that starts at the first
+    column: a leading marker cell would leave the header above no column.
+    """
+
+    if not names:
+        return [presentation.assert_line(f"{label}{NOTHING}")]
+    text = ", ".join(str(name) for name in names)
+    wrapped = textwrap.wrap(text, width=presentation.MAX_LINE - len(label))
+    indent = " " * len(label)
+    lines = [label + wrapped[0]]
+    lines.extend(indent + line for line in wrapped[1:])
+    return [presentation.assert_line(line) for line in lines]
+
+
+def _frame(rows, pattern, visible, cursor, selected):
+    """Return the lines of one prompt frame: pattern, counter, table, band, keys.
+
+    A frame is appended, never repainted in place: section 5.2 item 5 forbids the
+    escape byte that an in-place redraw would need.
+    """
+
+    matching = len(visible)
+    if matching:
+        counter = (
+            f"{matching} of {len(rows)} rows match; "
+            f"row {cursor + 1} is {visible[cursor][0]}."
+        )
+    else:
+        counter = f"{matching} of {len(rows)} rows match."
+    lines = [_line(f"{PATTERN_LABEL}{pattern}".rstrip()), _line(counter), ""]
+    if matching:
+        lines.extend(presentation.table(HEADERS, visible, widths=WIDTHS))
+    else:
+        lines.append(presentation.assert_line(EMPTY_FILTER))
+    lines.append("")
+    chosen = [row[0] for row in rows if row[0] in selected]
+    lines.extend(_band(SELECTED_LABEL.format(count=len(chosen)), chosen))
+    lines.extend(PROMPT_KEY_LINES)
+    return lines
+
+
+def _answer_token(value):
+    """Return the driver token of one ``answers`` entry; ``""`` means end of input."""
+
+    text = str(value)
+    if not text:
+        return ""
+    return presentation.key_token(text)
+
+
+def _reader(answers, stream=None):
+    """Return a zero-argument key reader from ``answers`` or from ``stream``.
+
+    ``answers`` is the injectable seam of the prompt (plan decision PD-1: no CLI
+    option is added): an iterable of key names or byte sequences, the same shape
+    ``acpgen.suggest`` drives its menu with. Without it the prompt reads the
+    terminal, one keystroke at a time.
+    """
+
+    if answers is None:
+        handle = sys.stdin if stream is None else stream
+        return lambda: presentation.read_key(handle)
+    items = iter(answers)
+    return lambda: _answer_token(next(items, ""))
+
+
+def _prompt(rows, selected, read):
+    """Run the console prompt of section 7 and return the chosen names, or ``None``.
+
+    ``rows`` are the four-column rows of the listing in snapshot order,
+    ``selected`` the names the model or the selection file already pre-selects,
+    and ``read`` a zero-argument reader of one key token. ``None`` means the
+    prompt was cancelled - by ``Esc``, or by the end of the key stream - so the
+    caller writes nothing. A key the closed map does not name does nothing.
+    """
+
+    pattern = ""
+    cursor = 0
+    chosen = set(selected)
+    while True:
+        visible = _visible(rows, pattern)
+        cursor = min(cursor, max(len(visible) - 1, 0))
+        presentation.emit_lines(_frame(rows, pattern, visible, cursor, chosen))
+        token = read()
+        if token in ("", presentation.KEY_ESC):
+            return None
+        if token is None:
+            continue
+        if token == presentation.KEY_ENTER:
+            return chosen
+        if token == presentation.KEY_TAB:
+            if visible:
+                name = visible[cursor][0]
+                if name in chosen:
+                    chosen.discard(name)
+                else:
+                    chosen.add(name)
+        elif token == presentation.KEY_UP:
+            cursor = max(cursor - 1, 0)
+        elif token == presentation.KEY_DOWN:
+            cursor = min(cursor + 1, max(len(visible) - 1, 0))
+        elif token == presentation.KEY_BACKSPACE:
+            pattern = pattern[:-1]
+            cursor = 0
+        else:
+            # The remaining token of the closed map is the printable character
+            # of the ``text`` key: it narrows the listing.
+            pattern += token
+            cursor = 0
+
+
+def run_select(args, workspace_root=None, log_path=None, answers=None):
+    """Run ``select`` and return the exit code of section 5.
+
+    ``answers`` is the injectable key stream of the console prompt; it is
+    ignored unless ``--interactive`` is set.
+    """
 
     base = _workspace(workspace_root)
     interactive = bool(getattr(args, "interactive", False))
     presentation.require_tty(interactive)
-    if interactive:
-        raise errors.InteractiveError(
-            "SELECTION_INTERACTIVE_UNAVAILABLE",
-            "the interactive selector is not implemented in this build",
-        )
     kind = str(getattr(args, "kind", None) or KIND_ALL)
     if kind not in KINDS:
         raise errors.UsageError(
@@ -305,21 +471,40 @@ def run_select(args, workspace_root=None, log_path=None):
                 status_of(entry, item),
             )
         )
-    if selection_name:
-        document, selected_names = _apply(
-            document, found.schema, objects, include, exclude
-        )
-        yaml_io.dump(document, base.resolve(MODEL_FILE))
+    stored_names = {
+        item.name
+        for item in objects
+        if (entries.get(item.name) or {}).get("selected") is True
+    }
+    if interactive:
+        if rows:
+            seed_names = (
+                _matched(objects, include, exclude) if selection_name else stored_names
+            )
+            chosen = _prompt(rows, seed_names, _reader(answers))
+            if chosen is None:
+                presentation.emit(NOT_WRITTEN)
+                selected_names = stored_names
+            else:
+                document, selected_names = _apply(
+                    document, found.schema, objects, chosen
+                )
+                yaml_io.dump(document, base.resolve(MODEL_FILE))
+        else:
+            presentation.emit(EMPTY_LISTING)
+            selected_names = set()
     else:
-        selected_names = {
-            item.name
-            for item in objects
-            if (entries.get(item.name) or {}).get("selected") is True
-        }
-    if not rows:
-        presentation.emit(EMPTY_LISTING)
-    else:
-        presentation.render_table(HEADERS, rows, widths=WIDTHS)
+        if selection_name:
+            document, selected_names = _apply(
+                document, found.schema, objects, _matched(objects, include, exclude)
+            )
+            yaml_io.dump(document, base.resolve(MODEL_FILE))
+        else:
+            selected_names = stored_names
+        if not rows:
+            presentation.emit(EMPTY_LISTING)
+        else:
+            presentation.render_table(HEADERS, rows, widths=WIDTHS)
     new_count = sum(1 for row in rows if row[3] == STATUS_NEW)
     changed_count = sum(1 for row in rows if row[3] == STATUS_CHANGED)
     presentation.emit_summary(

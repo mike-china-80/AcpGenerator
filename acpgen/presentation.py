@@ -1,4 +1,4 @@
-"""The CLI presentation contract of spec/acpgen.spec Part B section 5.2.
+"""The CLI presentation contract of spec/acpgen_and_monitor.spec Part B section 5.2.
 
 One module owns every console decision, so no other module re-invents one:
 
@@ -11,7 +11,9 @@ One module owns every console decision, so no other module re-invents one:
 - one deterministic summary line (item 9), ``points of`` scores and the
   ``high``/``medium``/``low`` band word (item 10), the ``+``/``-``/``~`` drift
   field order (item 11), ``-`` for NULL (item 13) and the non-TTY refusal
-  (item 16).
+  (item 16);
+- the closed key map of the ``select`` prompt (Part B section 7, ``R-A-11``):
+  :data:`PROMPT_KEYS`, :func:`key_of`, :func:`key_token` and :func:`read_key`.
 
 Rendering helpers raise :class:`acpgen.errors.PresentationError` instead of
 silently emitting output that breaks the contract.
@@ -34,6 +36,48 @@ DRIFT_MARKERS = ("+", "-", "~")
 BAND_HIGH = 0.70
 BAND_MEDIUM = 0.40
 ELLIPSIS = "..."
+
+# The closed key map of Part B section 7, ``R-A-11``: the names the console
+# prompt accepts, in the order that block lists them. The prompt's loop, its
+# footer and its key-set test all read this one tuple, so a key the code accepts
+# and the authority omits - or the reverse - is a single edit away from the
+# failing assertion.
+KEY_TEXT = "text"
+KEY_BACKSPACE = "Backspace"
+KEY_UP = "Up"
+KEY_DOWN = "Down"
+KEY_TAB = "Tab"
+KEY_ENTER = "Enter"
+KEY_ESC = "Esc"
+
+PROMPT_KEYS = (
+    KEY_TEXT,
+    KEY_BACKSPACE,
+    KEY_UP,
+    KEY_DOWN,
+    KEY_TAB,
+    KEY_ENTER,
+    KEY_ESC,
+)
+
+# One byte sequence per named key. The escape sequences are the only reason this
+# module reads input byte by byte instead of line by line: an arrow key arrives
+# as an escape introducer followed by two bytes.
+ESCAPE = "\x1b"
+ESC_INTRODUCER = "["
+ESCAPE_PREFIXES = (ESCAPE, ESCAPE + ESC_INTRODUCER)
+KEY_SEQUENCES = {
+    ESCAPE: KEY_ESC,
+    ESCAPE + ESC_INTRODUCER + "A": KEY_UP,
+    ESCAPE + ESC_INTRODUCER + "B": KEY_DOWN,
+    "\t": KEY_TAB,
+    "\r": KEY_ENTER,
+    "\n": KEY_ENTER,
+    "\x7f": KEY_BACKSPACE,
+    "\x08": KEY_BACKSPACE,
+}
+PRINTABLE_MIN = 0x20
+PRINTABLE_MAX = 0x7E
 
 
 def _presentation_error(code, message):
@@ -263,3 +307,70 @@ def require_tty(interactive, stream=None):
             "INTERACTIVE_TTY_REQUIRED",
             "this command needs a terminal; run it without --interactive",
         )
+
+
+def key_of(sequence):
+    """Return the prompt key one byte sequence names, or ``None``.
+
+    ``sequence`` is what a terminal delivers for one keystroke. A single
+    printable ASCII character is the ``text`` key of section 7; the six other
+    keys have one sequence each. The map is closed, so a sequence it does not
+    name returns ``None`` and the caller does nothing with it.
+    """
+
+    value = str(sequence)
+    named = KEY_SEQUENCES.get(value)
+    if named is not None:
+        return named
+    if len(value) == 1 and PRINTABLE_MIN <= ord(value) <= PRINTABLE_MAX:
+        return KEY_TEXT
+    return None
+
+
+def key_named(value):
+    """Return the frozen key name that ``value`` denotes, or ``None``.
+
+    ``value`` is a frozen name (``"Tab"``) or a byte sequence (``"\\t"``), so an
+    injected key stream and a real terminal name the same seven keys.
+    """
+
+    text = str(value)
+    if text in PROMPT_KEYS:
+        return text
+    return key_of(text)
+
+
+def key_token(sequence):
+    """Return the driver token of one input sequence.
+
+    The token is the character itself for the ``text`` key - the prompt appends
+    it to the pattern line - and the frozen key name for the other six keys.
+    ``None`` means the closed map does not name the sequence.
+    """
+
+    text = str(sequence)
+    name = key_named(text)
+    if name == KEY_TEXT:
+        return text if len(text) == 1 else None
+    return name
+
+
+def read_key(handle):
+    """Read one keystroke from ``handle`` and return its driver token.
+
+    ``""`` means end of input; otherwise the result is :func:`key_token` of the
+    bytes read. An escape introducer is followed only while the bytes read are a
+    proper prefix of a named sequence, so a lone introducer is ``Esc`` and never
+    swallows more than one following byte.
+    """
+
+    first = handle.read(1)
+    if not first:
+        return ""
+    sequence = first
+    while sequence in ESCAPE_PREFIXES:
+        following = handle.read(1)
+        if not following:
+            break
+        sequence += following
+    return key_token(sequence)
