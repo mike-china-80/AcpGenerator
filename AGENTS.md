@@ -26,6 +26,7 @@ delegated assignment.
 | Project Lead | [team_lead](agents/team_lead.md) |
 | Functional Analyst | [analyst](agents/analyst.md) |
 | Architect | [architect](agents/architect.md) |
+| Spec Specialist | [spec_specialist](agents/spec_specialist.md) |
 | DBA/DWH Specialist | [dba_dwh_specialist](agents/dba_dwh_specialist.md) |
 | ITSO | [itso](agents/itso.md) |
 | Developer | [developer](agents/developer.md) |
@@ -34,8 +35,9 @@ delegated assignment.
 | Product Designer | [product_designer](agents/product_designer.md) |
 
 Each role is the gatekeeper for one quality dimension (requirements,
-architecture, security, data, UX, implementation, verification, documentation,
-delivery); see [Role gatekeeping](docs/team-workflow.md#role-gatekeeping).
+architecture, specification, security, data, UX, implementation, verification,
+documentation, delivery); see
+[Role gatekeeping](docs/team-workflow.md#role-gatekeeping).
 
 Each role has one definition in `agents/`. Give a generic subagent the role ID,
 worktree, scope, and exact profile path. The subagent reads this file and
@@ -71,7 +73,7 @@ ITSO conduct their required integration reviews in independent sessions.
 ### Planning
 
 - Read the applicable repository instructions, the full request, and any referenced specification in read-only mode.
-- For every plan that proposes project changes, the Project Lead coordinates a focused, read-only review by every available specialist: `analyst`, `architect`, `dba_dwh_specialist`, `itso`, `developer`, `tester`, and `documentalist`. Prefer successive waves. Run independent reviews in parallel within a wave when capacity allows. Use findings from earlier waves to focus later assignments.
+- For every plan that proposes project changes, the Project Lead coordinates a focused, read-only review by every available specialist: `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`, `developer`, `tester`, and `documentalist`. Prefer successive waves. Run independent reviews in parallel within a wave when capacity allows. Use findings from earlier waves to focus later assignments.
 - Consult `product_designer` when the task affects user interaction, a visual interface, terminal presentation, or a visual deliverable. Record no design impact for work that changes internal behavior only.
 - Ask the analyst to prioritize small, end-to-end increments that people can run and test early. Plan several testable previews where the scope allows. Specify the user outcome, owner, dependencies, acceptance checks, preview location or artifact, test steps, and expected result for each increment.
 - The Project Lead reconciles the draft against the specialist findings and records each role's contribution, reason for no impact, or availability gap. Reuse completed consultations during review and follow up on material gaps. Present scope, task owners, dependencies, acceptance checks, and open decisions to the user.
@@ -89,6 +91,34 @@ ITSO conduct their required integration reviews in independent sessions.
 - Every implementation task contributes `docs/tasks/<id>.md` on its task branch. Record the user-visible changes, how to try them, the available verification evidence, and known limitations. Use repository-relative links and synthetic or redacted examples.
 - The Project Lead assigns one writer per task note. Specialists supply their findings and test evidence. The Documentalist reviews the note and prepares it for integration with the task. Include the reviewed note in the synchronized commit submitted to the tester and ITSO. Continue independent approved work while documentation is reviewed.
 - For an agreed version, the Documentalist selects useful material from the task notes and writes `docs/releases/vX.Y.Z.md`. Include usage guidance, links to relevant work, verification results, and known limitations. Use fenced Mermaid diagrams where they clarify the documentation. Integrate the version document before final verification and creation of the version branch.
+
+### Specification custodianship and the blob pin
+
+- **One release authority.** The release version is read from one specification
+  file, named once by the module constant `AUTHORITY_SPEC_PATH` in
+  `orchestration/delivery.py`. Today that file is
+  `spec/acpgen_and_monitor.spec`. Every other file under `spec/` declares a
+  `Component version` row and never a `Version` row, so exactly one file in
+  `spec/` can answer the version question.
+- **Part C ownership.** Part C of the release authority (the `achat` monitoring
+  component, whose normative home is `spec/monitoring.spec`) has one accountable
+  owner: the **developer**, accountable for its content and for the agreement
+  between that content and the code. The **ITSO** is the redaction reviewer for
+  its security clauses. Neither role settles a clause of the other's dimension
+  without the other's review.
+- **Standing blob-pin rule.** A specification verdict binds to a **blob**, not to
+  a commit, a branch or a worktree. A write that touches the security clause set
+  of the authority voids the ITSO verdict until the set is re-reviewed at the
+  **new** blob; no earlier verdict, review result or acceptance check carries
+  over to it.
+- **Re-pin procedure.** Before and after any write under `spec/`, the writer
+  records in the task note: `git rev-parse HEAD`, the sha256 and the line count
+  of `spec/acpgen_and_monitor.spec` measured on the committed or on-disk text
+  (`sha256sum` over `git show <rev>:spec/acpgen_and_monitor.spec`, and
+  `wc -l`), and whether the blob differs from the previous pin. When it differs,
+  the specification gate is re-run and its verdict re-issued at the new blob
+  before the next landing, and every citation in flight is re-anchored by
+  heading rather than by line.
 
 ## Language
 

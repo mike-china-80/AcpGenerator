@@ -1,5 +1,14 @@
 # Proposed plan — spec/acpgen.spec (acpgen2, Agent-Centric Project Generator v2)
 
+> **Withdrawn (OD-15).** This plan is withdrawn and is not an authority for any
+> work. The request is `spec/acpgen_and_monitor.spec`, and the plan that governs
+> it is [acpgen-and-monitor-plan.md](acpgen-and-monitor-plan.md). The acpgen2
+> direction is out of scope there, no task of this document is authorised, and
+> nothing here may be cited as an approved decision, an acceptance check or an
+> evidence record. The file stays as history: its statements are not rewritten
+> and not deleted. Any acpgen2 work reopens only through a new operator request,
+> planned and approved before it starts.
+
 | Key | Value |
 | --- | --- |
 | Status | **Draft, revision v1 — awaiting plan review and the operator's explicit approval.** No implementation has started. This document proposes scope, task graph, decisions and acceptance checks; it records no task as done and closes nothing. |

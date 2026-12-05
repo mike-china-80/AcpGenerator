@@ -8,12 +8,14 @@ user approval, implement, review, validate.
 ## Canonical model
 
 - One shared profile per role in `agents/` at the repository root: `team_lead`,
-  `analyst`, `architect`, `dba_dwh_specialist`, `itso`, `developer`, `tester`,
-  `documentalist`, `product_designer`.
-- No per-client copies of the profiles are kept in the repository. This is
-  enforced by `tests/test_orchestration.py`
-  (`test_shared_roles_have_no_provider_specific_copies`). To change a role,
-  edit only its `agents/<id>.md` file.
+  `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`,
+  `developer`, `tester`, `documentalist`, `product_designer`.
+- No per-client copies of the profiles are kept in the repository: `agents/`
+  holds the only profiles, one `agents/<id>.md` per role, and no client
+  configuration (`.codex/`, `.claude/`, `.vibe/`) carries a copy. The rule is
+  enforced by review against [AGENTS.md](../AGENTS.md) ("Team workflow") and
+  against this canonical list; no test asserts it today. To change a role, edit
+  only its `agents/<id>.md` file.
 - Delegation recipe, identical in every client: give the subagent the role ID,
   the worktree, the scope, and the exact profile path `agents/<id>.md`. The
   subagent reads `AGENTS.md` and that profile from the assigned worktree before
@@ -142,6 +144,7 @@ profile in `agents/` ("Governance and Escalation" section).
 | --- | --- |
 | [Functional Analyst](../agents/analyst.md) | Requirement quality |
 | [Architect](../agents/architect.md) | Architecture quality |
+| [Spec Specialist](../agents/spec_specialist.md) | Specification quality |
 | [ITSO](../agents/itso.md) | Security & compliance |
 | [Database & DWH Specialist](../agents/dba_dwh_specialist.md) | Data integrity & platform reliability |
 | [Product Designer](../agents/product_designer.md) | UX & UI (product design) |
