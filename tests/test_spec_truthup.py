@@ -87,6 +87,9 @@ AMENDED_BLOCKS = (
     ("## 15. References", 1),
     ("## Part C — Programme monitoring", 1),
     ("## v2.3.0 amendments (S1)", 1),
+    # Added by `T1b-1a`, which owns Part B section 7's select text: the block
+    # gains one requirement id, one keyword and one acceptance check.
+    ("## 7. Table selection (`select`)", 1),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -450,7 +453,7 @@ class RequirementDisciplineTests(unittest.TestCase):
 
     def test_the_requirement_ids_are_the_ten_this_landing_writes(self):
         ids = sorted(REQUIREMENT_RE.findall(self.text))
-        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 11)])
+        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 12)])
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
         keywords = len(KEYWORD_RE.findall(self.text))

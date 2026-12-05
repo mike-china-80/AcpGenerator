@@ -1793,7 +1793,7 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
 |-------------------|------------------------------------------|
 | Component version | 2.3.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
-| Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part |
+| Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
 
 ---
@@ -2049,7 +2049,10 @@ snapshot carries a `kind` field (`VIEW` or `TABLE`).
 
 ## 7. Table selection (`select`)
 
-- **Console**: filterable multi-select list (pattern search), showing name, column count, row count, status (new / already modeled / changed).
+Two modes: the **file** `selection.yaml` pre-selects rows, and the **console**
+prompt adjusts that pre-selection in a filterable multi-select list over the four
+columns `R-A-11` fixes.
+
 - **File** `selection.yaml`:
 
 ```yaml
@@ -2060,8 +2063,62 @@ exclude:
   - "*_TMP_V"
 ```
 
-- Both modes can be combined: the file pre-selects, the console adjusts.
-- The selection is persisted in `acp_model.yaml` (`tables[].selected`).
+- **Both modes can be combined**: the file pre-selects, the console adjusts.
+- **The selection is persisted in `acp_model.yaml`** (`tables[].selected`), so a
+  later `select`, `suggest` or `generate` starts from the previous answer.
+
+**R-A-11 (the console prompt: one key map, one status vocabulary, two empty
+states).** The console prompt SHALL accept exactly the keys of the map below,
+print the four columns under the header row of this block as that literal, draw
+every status from the three words of the measured vocabulary and from no fourth
+word, print the sentence that names its empty state - `No object to select.` for
+a snapshot with no object to list, `No object matches this pattern.` for a
+pattern that matches no row of a non-empty listing - and take its remaining
+presentation rules from the cross-references below instead of restating them.
+
+| Key | Effect in the prompt |
+| --- | --- |
+| `text` | one printable character appends to the pattern line, which narrows the listing to the objects whose name carries the pattern |
+| `Backspace` | deletes the last character of the pattern line |
+| `Up` | moves the row cursor one row up, without changing the selection |
+| `Down` | moves the row cursor one row down, without changing the selection |
+| `Tab` | selects, or deselects, the row under the cursor |
+| `Enter` | writes `tables[].selected` and returns |
+| `Esc` | returns without writing `acp_model.yaml` |
+
+- **The map is closed.** A key it does not name does nothing, and no second
+  binding family exists. `Ctrl+C` is not a prompt binding: it is the interrupt
+  every console surface carries (§5.2 item 15).
+- **Header row, as a literal**, over the four declared column widths `26`, `7`,
+  `8` and `17`, with two spaces between the columns:
+
+```text
+name                        columns  rows      status
+```
+
+- **The status vocabulary is three words, each spelled one way**, as
+  `acpgen/selection.py` declares it in `STATUS_NEW`, `STATUS_MODELLED` and
+  `STATUS_CHANGED`: `new` (the snapshot holds the object and the model holds no
+  entry for it), `already-modelled` (an entry whose referenced columns still
+  exist) and `changed` (an entry whose referenced columns no longer exist). The
+  hyphen and the doubled `l` belong to the middle word.
+- **The empty states are §5.2 item 12**; the two sentences `R-A-11` freezes are
+  the prompt's own instances of that rule, and one sentence for both states is
+  excluded, because the operator acts differently on an empty snapshot and on an
+  empty filter.
+- **The width rule is §5.2 item 8**: the four declared widths plus the three
+  two-space separators put the widest row of this table at 64 display columns.
+- **The refusal of a start without a terminal is §5.2 item 16**, which governs
+  the prompt as it governs every interactive command: this block adds no second
+  statement of it and no second shape for it.
+
+*Check:* `tests/test_acpgen_selection.py` pins the header row byte for byte and
+prints the snapshot-empty sentence, and `T6` asserts the closed key map against
+the table above, the three status words against the three constants of
+`acpgen/selection.py`, and the filter-empty sentence, with a planted extra key
+and a planted fourth status word that must redden;
+`tests/test_design_checklist.py` asserts that the key set of
+`docs/design/interaction-guidelines.md` equals the seven keys of the table above.
 
 ## 8. Configuration file `acp_model.yaml`
 
@@ -2410,6 +2467,19 @@ never silently re-scoped.
 
 1. `discover` produces a complete JSON snapshot of a test schema (columns, lineage, transposed constraints).
 2. `select` works with console only, file only, and combined.
+   - **Proof status: Partial, `BLK-TTY-INTERACTIVE`** (the file mode and the
+     combined path are proven offline, and the console prompt's own text is norm
+     text of §7; the prompt's code path and the human-driven terminal session are
+     not).
+   - Owner: `product_designer`.
+   - Offline substitute accepted today: the file-mode, `--kind` and refusal
+     blocks of `tests/test_acpgen_selection.py`, which pin the header row, the
+     three status words, the snapshot-empty sentence, one summary line last, and
+     one `Error: ` line with exit 1 and zero bytes read from stdin; `T6` adds the
+     key map, the filter-empty sentence and both in-process prompt runs.
+   - Reopen condition: one recorded session of `select --interactive` on a real
+     terminal, driven by a human at 80, 120 and 200 columns (`NT-TTY-SELECT`), on
+     a host where `BLK-POSIX-FIXTURE` is closed - the trigger that code shares.
 3. `suggest` proposes hubs/links/sats/MA/effectivity/record-tracking/PIT with scores; choices are persisted; re-running it modifies no `origin: user` entry.
 4. A manual edit of `acp_model.yaml` (comments included) is preserved after `suggest`.
 5. `validate` detects: inconsistent BKs across sources of the same hub, non-existent columns, unknown parent, duplicate names.
@@ -2773,6 +2843,31 @@ it.
     dies with this landing, since the English translation writes the second
     slice; from then on it is a historical statement about `fed055d` and never a
     live assertion. (Q1 = A, OD-1 b)
+21. **S1-21 - Part B §7's select text, as its own landing before the code.** §7
+    now carries the console prompt's norm: the closed key map of seven keys
+    (`text`, `Backspace`, `Up`, `Down`, `Tab`, `Enter`, `Esc`), the header row as a
+    literal over the four columns `name` / `columns` / `rows` / `status`, the
+    status vocabulary transcribed from `acpgen/selection.py` - `new`,
+    `already-modelled`, `changed`, with the middle word's hyphen and doubled `l`
+    spelled one way for the whole document - and **two distinct empty sentences**:
+    `No object to select.` for an empty snapshot, which the listing emits today,
+    and `No object matches this pattern.` for an empty filter, which `T6` adds.
+    One sentence for both states is excluded on purpose, because it would silently
+    regress the live one. The non-TTY refusal, the empty-state rule and the width
+    rule are cross-references to §5.2 items 16, 12 and 8, never restatements, and
+    §15 item 2 gains a proof status, an owner, an offline substitute and a reopen
+    condition. The block carries the requirement `R-A-11`, no version token and no
+    §13 row: a Part B increment has no status column, and a token there would name
+    a capability this part's register does not hold. **What the landing freezes:**
+    §7 is the norm for the prompt, `T6` conforms to it, and the design artifacts of
+    `T10a`/`T10b` cite it by heading instead of restating a key or a sentence.
+    **Answers:** none - this landing reopens no open decision; it rests on the
+    architect's ruling in plan revision v7 sections 3 and 4.5 that §7's text takes
+    requirement IDs and no version token, and on the designer's
+    inventory-before-the-prompt order that `T10a` recorded at `3d9d16f`.
+    **Expiry:** none; the strings are measured against `acpgen/selection.py` at
+    `fed055d`, and the measurement is repeated, not superseded, when `T6`
+    implements the prompt.
 
 Two consequences worth stating once, because they are easy to lose:
 

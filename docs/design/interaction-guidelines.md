@@ -2,8 +2,9 @@
 
 **Design intent for the not-yet-shipped parts; quoted evidence for the parts
 that exist.** The console surfaces exist today as listed; the `select` prompt
-(`T6`) and the two loopback pages (`T5`) do not ship, so their rows say so and
-their keys are not written here.
+(`T6`) and the two loopback pages (`T5`) do not ship, so their rows say so - the
+prompt's keys are quoted from the authority's section 7, and the two pages'
+bindings stay browser-side.
 
 Derived from: ### 5.1 Global options (v2.3 — normative)
 
@@ -11,8 +12,8 @@ Derived from: ### 5.1 Global options (v2.3 — normative)
 
 Three kinds of row, and the status column is the point of the table: a binding
 either exists today (and is quoted from the authority and the code), or is
-pending `T1b-1a` (the norm home of the prompt's keys), or belongs to the browser
-and cannot be observed in-process.
+frozen in the authority's section 7 and not yet implemented (`T6`), or belongs
+to the browser and cannot be observed in-process.
 
 | Key or gesture | Surface | Effect | Status |
 | --- | --- | --- | --- |
@@ -20,28 +21,29 @@ and cannot be observed in-process.
 | `--version` | every console surface | prints `acpgen 2.3.0` and exits 0, running nothing | exists: section 5.1; measured M10 |
 | `--verbose` / `--no-verbose` | every console surface | raises the console level to DEBUG; accepted before and after the subcommand | exists: section 5.1 |
 | interrupt (Ctrl+C) | every console surface | the command stops and exits 130 | exists: `acpgen/cli.py` catches the interrupt and returns the 130 code; section 5 |
-| the pattern line | the `select` prompt | narrows the listing to the objects whose name carries the pattern | pending `T1b-1a` |
-| row cursor down | the `select` prompt | moves the cursor one row down, without changing the selection | pending `T1b-1a` |
-| row cursor up | the `select` prompt | moves the cursor one row up, without changing the selection | pending `T1b-1a` |
-| toggle | the `select` prompt | selects or deselects the row under the cursor | pending `T1b-1a` |
-| confirm | the `select` prompt | writes `tables[].selected` and returns | pending `T1b-1a` |
-| cancel | the `select` prompt | returns without writing `acp_model.yaml` | pending `T1b-1a` |
+| `text`, `Backspace` | the `select` prompt | the pattern line: a printable character narrows the listing to the objects whose name carries the pattern, `Backspace` deletes the last character | frozen: section 7 `R-A-11`; `T6` implements it |
+| `Up` | the `select` prompt | moves the row cursor one row up, without changing the selection | frozen: section 7 `R-A-11`; `T6` implements it |
+| `Down` | the `select` prompt | moves the row cursor one row down, without changing the selection | frozen: section 7 `R-A-11`; `T6` implements it |
+| `Tab` | the `select` prompt | selects, or deselects, the row under the cursor | frozen: section 7 `R-A-11`; `T6` implements it |
+| `Enter` | the `select` prompt | writes `tables[].selected` and returns | frozen: section 7 `R-A-11`; `T6` implements it |
+| `Esc` | the `select` prompt | returns without writing `acp_model.yaml` | frozen: section 7 `R-A-11`; `T6` implements it |
 | Tab, Shift+Tab | the two loopback pages | moves the browser's focus between the single link and the browser chrome | browser-side, `blocked (BLK-WEB-RENDER)` |
 | Enter | the two loopback pages | follows the focused link | browser-side, `blocked (BLK-WEB-RENDER)` |
 
 Reading rules:
 
-- The prompt's keys are **not decided on this page**. Part B section 7 is their
-  norm home; `T1b-1a` freezes the key map, the status words and the two empty
-  sentences before `T6` implements them. Writing a literal here would be the
-  code-first inversion the plan rejects.
-- Consequently the set-equality assertion "the map's keys equal the key set of
-  Part B section 7" cannot be evaluated yet: `tests/test_design_checklist.py`
-  carries it behind a skip whose reason names `T1b-1a`. When that section lands,
-  the skip is removed and the assertion becomes an equality.
-- No binding in this table is a single printable character, so section 2.1.4 of
-  WCAG 2.2 (character key shortcuts) has nothing to constrain today; when
-  `T1b-1a` freezes single-key bindings, that criterion gains a real subject.
+- The prompt's keys are **not decided on this page**: Part B section 7 is their
+  norm home and `R-A-11` froze them at `T1b-1a`, which is why the rows above
+  quote seven keys and describe the six gestures the prompt has. A key added
+  here and absent there, or the reverse, is a defect of this page.
+- The set-equality assertion "the map's keys equal the key set of Part B section
+  7" is therefore live: `tests/test_design_checklist.py` evaluates it in both
+  directions, and the skip that named `T1b-1a` is retired.
+- No row above binds a shortcut to a single printable character: the prompt's
+  first row is text entry into a focused field, and the other five are
+  `Backspace`, `Up`, `Down`, `Tab`, `Enter` and `Esc`. Section 2.1.4 of WCAG 2.2
+  (character key shortcuts) therefore has nothing to constrain today, and
+  `T10b`'s hands-on record observes the prompt itself, not this page.
 
 ## 2. Keyboard-only operation and focus order
 
@@ -156,11 +158,11 @@ easing curve, and the ESC grep stops being the evidence.
 
 - Checked by machine: every template of section 3.3 is present verbatim, so an
   emitted refusal that the guide does not quote reddens
-  `tests/test_design_checklist.py`; and the `surface:` and `Derived from:`
-  checks of this page.
-- Skipped, deliberately: the equality between section 1's key set and the key
-  set of Part B section 7, with a skip reason naming `T1b-1a`.
+  `tests/test_design_checklist.py`; the `surface:` and `Derived from:` checks of
+  this page; and the equality between section 1's key set and the key set of
+  Part B section 7, which that module evaluates in both directions.
 - Not checked by machine: whether the tone is good. T1 to T8 are review
   criteria, bounded by the verbatim-template check above.
-- Not claimed: that the prompt's keys, labels and empty sentences are decided.
-  They are not; `T1b-1a` writes them.
+- Not claimed: that the prompt's labels and empty sentences are decided on this
+  page. They are not; the authority's section 7 states them and `T6` implements
+  them.

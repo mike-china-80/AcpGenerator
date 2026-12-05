@@ -26,10 +26,11 @@ What is asserted here, and what a planted violation proves:
   a line carrying a blocked token; and every ``measured`` row names a
   measurement id declared on the page.
 
-One assertion is **skipped on purpose**: the equality between the keyboard map
-and the key set of Part B section 7 is not reachable until ``T1b-1a`` writes
-that section. The skip reason names it, so the suite stays green and the handover
-is explicit.
+* **key map** - the shortcut map's keys for the ``select`` prompt equal the key
+  set Part B section 7 freezes. That equality was skipped while ``T1b-1a`` had
+  not written the section; it is evaluated now, in both directions, so a key the
+  guide binds and the authority omits reddens, and a key the authority freezes
+  and the guide drops reddens as well.
 
 Every control below works on a temporary copy of ``docs/design/`` (and, for the
 heading resolution, of the authority): the repository tree is never modified.
@@ -154,12 +155,13 @@ ERROR_CALL_RE = re.compile(
 SURFACE_ERROR_CODE_RE = re.compile(r"^(?:SELECTION_|INTERACTIVE_|GENERATE_)")
 TEMPLATE_QUOTE_FLOOR = 10
 
-KEY_MAP_SKIP_REASON = (
-    "the key map of Part B section 7 is written by T1b-1a, which runs in "
-    "parallel with T10a; until that section lands there is no frozen key set "
-    "for the shortcut map to be equal to, so the equality assertion is handed "
-    "to T1b-1a instead of being evaluated against a section it does not own"
-)
+# The key map of Part B section 7, as the checklist reads it: the heading that
+# opens the block, the header of its key table, and the backticked key tokens.
+SECTION_7_HEADING = "## 7. Table selection"
+KEY_MAP_HEADER = ("key", "effect in the prompt")
+SHORTCUT_HEADER = ("key or gesture", "surface", "effect", "status")
+PROMPT_SURFACE = "the `select` prompt"
+KEY_TOKEN_RE = re.compile(r"`([^`]+)`")
 
 
 def read_text(path):
@@ -261,6 +263,58 @@ def table_rows(text, header):
             body.append(cells)
         return body
     return []
+
+
+def section(text, startswith):
+    """The lines of the section opened by the heading that starts with ``startswith``.
+
+    The section ends at the next heading of the same or a higher level, so the
+    key map of Part B section 7 is read without the sections around it.
+    """
+
+    lines = text.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if line.startswith(startswith):
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"no heading starts with {startswith!r}")
+    level = len(lines[start]) - len(lines[start].lstrip("#"))
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if not lines[index].startswith("#"):
+            continue
+        if len(lines[index]) - len(lines[index].lstrip("#")) <= level:
+            end = index
+            break
+    return "\n".join(lines[start:end])
+
+
+def key_map_keys(text):
+    """The keys the authority's Part B section 7 freezes, as a set."""
+
+    rows = table_rows(section(text, SECTION_7_HEADING), KEY_MAP_HEADER)
+    if not rows:
+        raise AssertionError("the key map of section 7 must be found")
+    keys = set()
+    for row in rows:
+        keys.update(KEY_TOKEN_RE.findall(row[0]))
+    return keys
+
+
+def shortcut_map_keys(text, surface=PROMPT_SURFACE):
+    """The keys the interaction guidelines bind on one surface, as a set."""
+
+    rows = table_rows(text, SHORTCUT_HEADER)
+    if not rows:
+        raise AssertionError("the shortcut map must be found")
+    keys = set()
+    for row in rows:
+        if row[1] != surface:
+            continue
+        keys.update(KEY_TOKEN_RE.findall(row[0]))
+    return keys
 
 
 def conformance_conflicts(text):
@@ -702,8 +756,61 @@ class ChecklistTests(unittest.TestCase):
 
 
 class KeyMapEqualityTests(unittest.TestCase):
+    """C13: the shortcut map's key set equals the key map of Part B section 7.
+
+    The handover of ``T10a`` is discharged here. The row was skipped while
+    ``T1b-1a`` had not frozen section 7, because there was no set to compare
+    against; now both sides exist and the comparison runs in both directions.
+    """
+
+    def setUp(self):
+        self.authority = read_text(AUTHORITY)
+        self.guide = read_text(DESIGN_ROOT / GUIDELINE_PAGE)
+
     def test_the_shortcut_map_equals_the_key_set_of_part_b_section_7(self):
-        self.skipTest(KEY_MAP_SKIP_REASON)
+        keys = key_map_keys(self.authority)
+        self.assertEqual(
+            len(keys), 7, f"section 7 freezes seven keys, not {sorted(keys)}"
+        )
+        self.assertTrue(shortcut_map_keys(self.guide), "the guide binds the prompt")
+        self.assertEqual(shortcut_map_keys(self.guide), keys)
+
+    def test_the_guide_binds_every_frozen_key_and_no_other(self):
+        rows = [
+            row
+            for row in table_rows(self.guide, SHORTCUT_HEADER)
+            if row[1] == PROMPT_SURFACE
+        ]
+        self.assertEqual(len(rows), 6, "six prompt rows, one per named gesture")
+        covered = set()
+        for row in rows:
+            covered.update(KEY_TOKEN_RE.findall(row[0]))
+        self.assertEqual(covered, key_map_keys(self.authority))
+
+    def test_a_planted_eighth_key_in_the_authority_reddens(self):
+        planted = self.authority.replace(
+            "| `Esc` | returns without writing `acp_model.yaml` |",
+            "| `Esc` | returns without writing `acp_model.yaml` |\n"
+            "| `F1` | prints the key hints again |",
+            1,
+        )
+        self.assertNotEqual(planted, self.authority, "the planting must change the text")
+        self.assertEqual(key_map_keys(planted) - key_map_keys(self.authority), {"F1"})
+        self.assertNotEqual(shortcut_map_keys(self.guide), key_map_keys(planted))
+
+    def test_a_key_the_guide_drops_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / GUIDELINE_PAGE
+            rewrite(page, "| `Down` |", "| `PgDn` |")
+            guide = read_text(page)
+            self.assertEqual(shortcut_map_keys(guide) - key_map_keys(self.authority), {"PgDn"})
+            self.assertNotEqual(shortcut_map_keys(guide), key_map_keys(self.authority))
+
+    def test_a_missing_key_table_reddens_instead_of_passing_over_nothing(self):
+        planted = self.authority.replace(SECTION_7_HEADING, "## 7. Renamed section", 1)
+        with self.assertRaises(AssertionError):
+            key_map_keys(planted)
 
 
 if __name__ == "__main__":
