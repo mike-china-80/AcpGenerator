@@ -1,0 +1,4 @@
+tables[].selected: CUSTOMER_V = false
+tables[].selected: ORDER_LINE_V = true
+tables[].selected: PRODUCT = true
+tables[] entries: 3

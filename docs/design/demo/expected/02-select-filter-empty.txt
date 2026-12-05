@@ -1,0 +1,32 @@
+pattern:
+3 of 3 rows match; row 1 is PRODUCT.
+
+name                        columns  rows      status
+PRODUCT                     5        -         new
+CUSTOMER_V                  7        1200      changed
+ORDER_LINE_V                8        48321     already-modelled
+
+selected (2): CUSTOMER_V, ORDER_LINE_V
+keys: text narrows, Backspace deletes, Up and Down move
+Tab selects or deselects the row under the cursor
+Enter writes acp_model.yaml, Esc cancels.
+pattern: Z
+0 of 3 rows match.
+
+No object matches this pattern.
+
+selected (2): CUSTOMER_V, ORDER_LINE_V
+keys: text narrows, Backspace deletes, Up and Down move
+Tab selects or deselects the row under the cursor
+Enter writes acp_model.yaml, Esc cancels.
+pattern: ZZ
+0 of 3 rows match.
+
+No object matches this pattern.
+
+selected (2): CUSTOMER_V, ORDER_LINE_V
+keys: text narrows, Backspace deletes, Up and Down move
+Tab selects or deselects the row under the cursor
+Enter writes acp_model.yaml, Esc cancels.
+No selection written.
+3 object listed, 2 selected, 1 new, 1 changed.
