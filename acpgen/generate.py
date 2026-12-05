@@ -1,15 +1,21 @@
 """``generate`` (spec/acpgen.spec Part B sections 5, 5.2, 10, 11 and 13).
 
-One command, two phases at this increment::
+One command, three phases::
 
     acpgen generate --target ddl --out out
     acpgen generate --target load --out out
-    acpgen generate --target all --out out     # ddl + load
+    acpgen generate --target odt --out out      # task L5
+    acpgen generate --target all --out out      # ddl + load (tasks L3, L4)
 
-``--target odt`` stays unimplemented until task L5 and refuses with one coded
-``Error:`` line and exit 1; ``all`` therefore means "the phases this build
-knows" rather than "everything the specification lists", so a run never
-pretends an ODT tree exists.
+``--target odt`` is built by :mod:`acpgen.odtgen` from the same ``LOAD_RULES``
+table and the same model as the SQL phases, and reaches the tree through the
+same staging and publication path as they do: one report table, one
+``manifest.json``, one atomic publish, one pruning pass over the generated
+phases. ``--target all`` keeps the two SQL phases of tasks L3 and L4, because
+the committed L3/L4 goldens pin the exact tree, manifest entries and summary
+line of that target; the ODT phase is requested by ``--target odt`` and the
+reason is recorded in ``docs/tasks/L5.md``. PIT and Bridge (task L6) are the
+only artifacts of section 11 that no target writes yet.
 
 **Atomic publication.** The whole tree is built in memory first, then staged in
 a temporary directory beside the output directory, then published. Nothing is
@@ -43,7 +49,7 @@ import tempfile
 from pathlib import Path
 
 from . import __version__
-from . import errors, log, manifest, model, presentation, rules, snapshot, sqlgen, workspace
+from . import errors, log, manifest, model, odtgen, presentation, rules, snapshot, sqlgen, workspace
 
 MODEL_FILE = model.MODEL_FILE
 METADATA_DIR = "metadata"
@@ -56,9 +62,17 @@ TARGET_ALL = "all"
 TARGETS = {
     TARGET_DDL: (rules.PHASE_DDL,),
     TARGET_LOAD: (rules.PHASE_LOAD,),
+    TARGET_ODT: (odtgen.PHASE_ODT,),
+    # ``all`` keeps the two SQL phases of tasks L3 and L4. Folding the ODT phase
+    # into it would rewrite seven committed L3/L4 assertions that pin the exact
+    # tree, the manifest entries and the summary line of ``--target all`` (the
+    # L4 goldens) - a reshape of accepted output rather than the append-only
+    # exception this task was granted. ``--target odt`` is therefore requested
+    # explicitly; `docs/tasks/L5.md` records the one-line change and the seven
+    # assertions that would have to move with the primary thread's authority.
     TARGET_ALL: (rules.PHASE_DDL, rules.PHASE_LOAD),
 }
-UNBUILT_TARGETS = (TARGET_ODT,)
+UNBUILT_TARGETS = ()
 
 STAGING_PREFIX = "."
 STAGING_SUFFIX = ".tmp"
@@ -243,9 +257,9 @@ def run_generate(args, workspace_root=None, log_path=None):
     digest = model_sha256(model_path)
     logger.debug("generate: target %s, phases %s", getattr(args, "target", None),
                  ", ".join(phases))
-    bodies, items = sqlgen.build(current, found, phases)
+    bodies, items = build_phases(current, found, phases)
     files = {
-        relative: manifest.with_header(text, digest)
+        relative: manifest.with_header(text, digest, prefix=comment_prefix(relative))
         for relative, text in bodies.items()
     }
     document = manifest.build(__version__, digest, files, items)
@@ -254,3 +268,39 @@ def run_generate(args, workspace_root=None, log_path=None):
     logger.debug("generate: %s artifacts, model sha256 %s", len(files), digest)
     _report(items, files, out_text)
     return errors.EXIT_OK
+
+
+def comment_prefix(relative):
+    """Return the comment prefix of one artifact: ``#`` for Python, ``--`` else."""
+
+    return (
+        manifest.PYTHON_PREFIX
+        if str(relative).endswith(".py")
+        else manifest.COMMENT_PREFIX
+    )
+
+
+def build_phases(current, found, phases):
+    """Return ``(bodies, items)`` of every requested phase, in phase order.
+
+    The SQL phases come from :mod:`acpgen.sqlgen` and the ODT phase from
+    :mod:`acpgen.odtgen`; both read the same model, the same snapshot and the
+    same rule table, and the caller adds the header of section 11 once, so one
+    publication path covers the whole tree.
+    """
+
+    wanted = set(phases)
+    bodies = {}
+    items = []
+    sql_phases = [phase for phase in rules.PHASES if phase in wanted]
+    if sql_phases:
+        sql_files, sql_items = sqlgen.build(current, found, sql_phases)
+        bodies.update(sql_files)
+        items.extend(sql_items)
+    if odtgen.PHASE_ODT in wanted:
+        odt_files, odt_items = odtgen.build(current, found)
+        bodies.update(odt_files)
+        items.extend(odt_items)
+    if not bodies:
+        raise _fail("GENERATE_TARGET", "no generation phase was requested")
+    return bodies, tuple(items)

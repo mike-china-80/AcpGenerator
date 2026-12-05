@@ -743,12 +743,35 @@ class IdentifierTests(GenerateTestCase):
 class RefusalTests(GenerateTestCase):
     """Coded refusals of section 5 and the increment's own scope."""
 
-    def test_the_odt_target_is_not_implemented_in_this_build(self):
+    def test_the_odt_target_generates_the_odt_phase(self):
+        """L5 supersedes the pre-L5 refusal this placeholder encoded.
+
+        L3's own note declares the refusal temporary ("``--target odt`` refuses
+        one line until task L5"), so the replacement is strictly stronger: exit
+        0, an empty stderr, the exact ODT tree of section 11 and a manifest that
+        records it, instead of one error line and no file. Authorized deviation
+        D-2 of `docs/tasks/L5.md`.
+        """
+
         code, out, err = self.run_cli(["generate", "--target", "odt"])
-        self.assertEqual(code, 1)
-        self.assertEqual(out, "")
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertNotIn("GENERATE_TARGET_UNBUILT", out)
+        self.assertTrue(
+            out.endswith("for 1 hub, 0 links, 1 satellite.\n"), out
+        )
         self.assertEqual(
-            err, "Error: --target odt is not implemented in this build\n"
+            sorted(self.tree()),
+            sorted(
+                [
+                    "manifest.json",
+                    "odt/dataflows/HUB_CUSTOMER.py",
+                    "odt/dataflows/SAT_CUSTOMER_CDC.py",
+                    "odt/deploy.py",
+                    "odt/entities.py",
+                    "odt/workflow.py",
+                ]
+            ),
         )
 
     def test_the_all_target_generates_the_two_phases_of_this_build(self):
