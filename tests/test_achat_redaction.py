@@ -278,6 +278,21 @@ class CredentialHeaderRedactionTests(unittest.TestCase):
                 self.assertNotIn(fragment, masked)
         self.assertIn("next line stays", masked, "only the credential line is masked")
 
+    def test_a_bare_scheme_word_still_masks_a_credential_shaped_value(self):
+        """Narrowing the prose false positive must not reopen a bare header form."""
+
+        forms = (
+            f"Basic {self.VALUE}",
+            f"curl -H 'Basic {self.VALUE}' https://example.invalid",
+            f"Digest username=operator, response={self.VALUE}",
+            f"curl -H 'Digest username=operator, response={self.VALUE}'",
+        )
+        for text in forms:
+            with self.subTest(text=text):
+                masked = redact.redact_text(text)
+                self.assertNotIn(self.VALUE, masked)
+                self.assertIn(redact.REDACTED, masked)
+
     def test_a_scheme_word_alone_is_ordinary_prose(self):
         for prose in (
             "Basic authentication is required",

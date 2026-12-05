@@ -106,13 +106,13 @@ class Store:
         try:
             if existed:
                 state.check_identity(self.db)
-                self._ensure_append_only()
             else:
                 self.db.execute("PRAGMA application_id = %d" % state.APPLICATION_ID)
                 self.db.execute("PRAGMA user_version = %d" % state.USER_VERSION)
                 self.db.executescript(state.SCHEMA)
                 self.db.commit()
                 _chmod(self.path, 0o600)
+            self._ensure_append_only()
         except BaseException:
             self.db.close()  # a refused open must not leak its handle
             raise
@@ -218,14 +218,14 @@ class Store:
         return attempt_id, ordinal
 
     def _ensure_append_only(self):
-        """Re-assert the append-only trigger on a store created before it existed.
+        """Install the append-only trigger on every store the writer opens.
 
-        Creation installs the object, because it is part of ``state.SCHEMA``; a
-        store written by an earlier build has the table but not the trigger, and
-        the identity gate refuses migration rather than repairing. Asserting one
-        object the schema already declares is idempotent, adds no column and
-        leaves ``user_version`` alone, so ``R26`` holds on every store the writer
-        opens instead of only on the ones created from now on.
+        A store created by an earlier build has the ``attempts`` table but not the
+        trigger, and the identity gate refuses migration rather than repairing.
+        Asserting the one object the schema declares is idempotent, adds no column
+        and leaves ``user_version`` alone, so ``R26`` holds on a store created now
+        and on one created before the trigger existed. A reader never calls this,
+        so a read-only open still creates nothing.
         """
 
         present = self.db.execute(

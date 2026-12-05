@@ -47,11 +47,20 @@ def issue(store, run_id, action, step=None, ttl=DEFAULT_TTL_SECONDS):
     """
 
     validate_scope(action, step)
-    token = secrets.token_urlsafe(32)
-    while token.startswith("-"):
-        token = secrets.token_urlsafe(32)
+    token = _usable_token()
     store.issue_token(digest(token), run_id, action, step=step, ttl=ttl)
     return token
+
+
+def _usable_token(attempts=16):
+    """A value ``--token <value>`` can carry: no leading dash, bounded retries."""
+
+    token = secrets.token_urlsafe(32)
+    for _attempt in range(attempts):
+        if not token.startswith("-"):
+            return token
+        token = secrets.token_urlsafe(32)
+    return token.lstrip("-") or secrets.token_urlsafe(32)
 
 
 def validate_scope(action, step):

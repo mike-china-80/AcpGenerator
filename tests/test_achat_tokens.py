@@ -147,6 +147,17 @@ class IssueTokenTests(unittest.TestCase):
         self.assertEqual(token, "plain-value")
         self.assertEqual(read_tokens(self.root, self.run)[0]["id"], tokens.digest(token))
 
+    def test_the_regeneration_is_bounded_and_still_dash_free(self):
+        """A generator that always returns a dash must terminate, not spin."""
+
+        with mock.patch.object(tokens.secrets, "token_urlsafe", return_value="-always-dash"):
+            code, out, err = invoke(("issue-token", self.run, "stop"), self.root)
+        self.assertEqual(code, errors.EXIT_OK)
+        self.assertEqual(dismissed(err), [])
+        token = out.splitlines()[0][len(TOKEN_PREFIX):]
+        self.assertFalse(token.startswith("-"))
+        self.assertTrue(token)
+
     def test_retry_without_etape_is_misuse(self):
         code, out, err = invoke(("issue-token", self.run, "retry"), self.root)
         self.assertEqual(code, errors.EXIT_USAGE)
