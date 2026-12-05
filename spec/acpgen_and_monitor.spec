@@ -1688,7 +1688,7 @@ branches) run side by side without touching the main workspace.
 ```
 python -m orchestration sandbox create NAME [--base REF]   # git worktree add build/worktrees/NAME REF (default: current HEAD)
 python -m orchestration sandbox list [--json]              # sandboxes + managed agent row + linked run
-python -m orchestration sandbox run NAME "REQUEST"          # spawn the configured ACP server in the sandbox, register the managed row, start a run
+python -m orchestration sandbox run NAME "REQUEST" [--display]  # start the run; --display adds this run's display grant
 python -m orchestration sandbox stop NAME                   # = agents interrupt on the sandbox's managed row (separate invocation, §9.3)
 python -m orchestration sandbox remove NAME [--force]       # interrupt first if needed, then git worktree remove
 ```
@@ -1699,23 +1699,55 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
   of the workspace the console runs in — never the sandbox's)
   (`name` PK, `path`, `base`, `created`, `agent_id`, `run_id`). The resolved
   path is containment-checked under `build/worktrees/`.
-- `sandbox run` spawns the ACP server (default: the seeded `codex app-server
-  --stdio` of §9.2) with cwd = the sandbox path and a **minimal allowlisted
-  environment** — the child must not inherit the console's full `os.environ`,
-  which can carry the credential env var named in `conn.yaml` (ITSO OBS-1).
-  The normative allowlist (`sandbox.ENV_ALLOWLIST`) is exactly:
+- `sandbox run` starts the run of the ACP server (default: the seeded `codex
+  app-server --stdio` of §9.2) with cwd = the sandbox path and a **minimal
+  allowlisted environment** — the child must not inherit the console's full
+  `os.environ`, which can carry the credential env var named in `conn.yaml`
+  (ITSO OBS-1). The normative allowlist (`sandbox.ENV_ALLOWLIST`) is exactly:
   `PATH`, `HOME`, `SYSTEMROOT`, `SYSTEMDRIVE`, `TEMP`, `TMP`, `USERPROFILE`,
-  `APPDATA`, `LOCALAPPDATA`, `COMSPEC`, `PATHEXT` (Windows system vars),
-  plus `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` so that a GUI client
-  (monitoring GUI §16, or the achat monitoring client of Part C §6) can still
-  render under **WSL/WSLg** or **SSH X11 forwarding** (`ssh -X`/`-Y`) from a
-  sandboxed run; on native Windows no `DISPLAY` is needed. Adding any other
-  variable to the allowlist is a defect. The agent row is
-  written to the **console's own registry** with `workspace` = the sandbox
+  `APPDATA`, `LOCALAPPDATA`, `COMSPEC`, `PATHEXT` (Windows system vars); adding
+  any other variable to it is a defect. The allowlist is **handed to the
+  spawn**, not reported: `sandbox.spawn_env` builds the child's environment from
+  it and the transport passes that mapping to the process, so the evidence is
+  the child's own environment and never a list this console prints. The agent
+  row is written to the **console's own registry** with `workspace` = the sandbox
   path, `managed = 1`, `source = 'console-run'`, plus `run_id`/`attempt_id` —
   one row per sandbox agent. Transcript capture (§5.1) is unchanged and stays
   under the console workspace's `.acp-orchestrator/transcripts/<run>/...`;
   the sandbox's own `.acp-orchestrator/` (it has `AGENTS.md`) is not used.
+- **The display grant is run-scoped, never an allowlist entry** (`OD-17`,
+  `sandbox.display_grant`). The three display variables — `DISPLAY`,
+  `WAYLAND_DISPLAY`, `XAUTHORITY` — are absent from the allowlist on purpose:
+  the console environment can carry a display this run did not ask for, and a
+  static entry would hand every sandboxed agent synthetic input, clipboard and
+  screen capture, while a GUI client (monitoring GUI §16, or the achat
+  monitoring client of Part C §6) only needs one when the operator wants it to
+  render under **WSL/WSLg** or **SSH X11 forwarding**. A run asks for the grant
+  with `sandbox run NAME "REQUEST" --display`, or with `"display": true` on
+  `orchestration_sandbox_run` of §7; the console then records the grant against
+  the run id in its own `Store` (`run_env`: `run_id`, `name`, `value`), hands it
+  to that run's child at the spawn, and **deletes it when the run ends** — when
+  its last step finishes and when it is dropped. A run without the request gets
+  no display variable and has no fallback; on native Windows no `DISPLAY` is
+  needed. `XAUTHORITY` is granted only together with an explicit display grant,
+  and a grant carries no variable outside those three: `spawn_env` refuses one
+  rather than dropping it, so a tampered grant row cannot become an inherited
+  credential.
+- **The display refusal is defined, not assumed.** A `:N` value is a local unix
+  socket; `localhost:N`, `127.0.0.1:N` and `[::1]:N` are **forwarded displays**,
+  which the grant carries because `ssh -X`/`-Y` is a supported path and refusing
+  loopback TCP would close it; any other host is refused, and so is a value that
+  is not `host:N` with a display number `N` or `N.M` (forwarding sets
+  `localhost:10.0`). A refused display creates no run. The
+  refusal is one `Error: ` line naming cause and remedy, exits `1` as §5.2 item
+  16 requires, and **never repeats the value**: a `DISPLAY` can carry a host
+  name, and a refusal that echoed it would write that name into a log.
+- **Named residue: `WAYLAND_DISPLAY` without `XDG_RUNTIME_DIR`.** The grant
+  carries `WAYLAND_DISPLAY` when the console has one, but `XDG_RUNTIME_DIR` is
+  neither allowlisted nor granted, so a Wayland client cannot locate its socket
+  from a sandboxed run. The variable is granted anyway so that the residue sits
+  in one named place instead of appearing as a silent absence; a GUI client
+  under WSLg is expected to use `DISPLAY` until that variable is decided.
 - Identity note (ITSO OBS-4): a sandbox agent runs as the **same OS user** as
   the operator and shares `~/.gitconfig`, home-dir files and the environment
   allowlist above — worktree isolation is **code-tree isolation, not
@@ -1778,9 +1810,18 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
   `--force` still refuses a running turn; a removed sandbox's row is pruned
   by §6.5; a symlink planted at the registered path makes removal refuse
   (ITSO OBS-2).
-- `sandbox run` spawns the fake ACP server with a sentinel env var set in the
-  parent; the fixture records the child's environment and the test asserts it
-  contains only the allowlisted minimal env (ITSO OBS-1).
+- `sandbox run` starts a **real child** through the console's own transport with
+  a sentinel variable set in the parent, and the fixture is the child's own
+  record of its environment: the test asserts **set equality** — the child's
+  keys are exactly the allowlisted minimal environment (ITSO OBS-1) union the
+  run's display grant — in the two cases, granted and not granted, with `PATH`
+  present, the sentinel absent without a grant and present with it, and
+  `XAUTHORITY` absent when no display was granted. The grant is asserted to
+  survive a step boundary and to be gone when the run ends and when the run is
+  dropped. A planted grant carrying a fourth variable makes `spawn_env` refuse,
+  and the display matrix above is a table: `:N` and the three loopback forms
+  accepted, any other host and a malformed value refused with one `Error: `
+  line, exit `1`, that repeats no character of the value.
 - `git` is invoked through a thin injectable seam (like the process scan), so
   tests never run real `git worktree` commands.
 

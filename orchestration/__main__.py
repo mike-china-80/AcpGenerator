@@ -11,6 +11,7 @@ from . import __version__
 from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
+from . import sandbox as sandbox_module
 from . import views
 from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp
 from .mcp import serve
@@ -128,6 +129,11 @@ def parser():
     sb_run = sandbox_sub.add_parser("run", help="Spawn the ACP agent in the sandbox and start a run.")
     sb_run.add_argument("name")
     sb_run.add_argument("request")
+    sb_run.add_argument("--display", action="store_true",
+                        help="Grant this one run the console's display variables "
+                             "(DISPLAY, WAYLAND_DISPLAY, XAUTHORITY) so a forwarded GUI "
+                             "under ssh -X/-Y or WSLg can render. The grant dies with the "
+                             "run; without it the child gets the static allowlist only.")
     sb_stop = sandbox_sub.add_parser("stop", help="Interrupt the sandbox's managed agent (§9.3).")
     sb_stop.add_argument("name")
     sb_remove = sandbox_sub.add_parser("remove", help="Remove the sandbox worktree (destructive; containment re-checked).")
@@ -195,7 +201,13 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         backend = VibeAcp if kind == "vibe" else Codex
-        with backend(workspace, transcript=transcript) as agent:
+        # OD-17 (spec section 19.1): a sandbox run's child gets the default-deny
+        # allowlist plus this run's display grant, handed here and then to
+        # Popen; any other run keeps inheriting the console's environment.
+        child_env = None
+        if store.sandbox_for_run(run_id) is not None:
+            child_env = sandbox_module.spawn_env(store.run_env(run_id))
+        with backend(workspace, transcript=transcript, env=child_env) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),
@@ -518,7 +530,6 @@ def main(argv=None, workspace=None):
                 else:
                     print(control.kill(store, args.agent))
             elif args.action == "sandbox":
-                from . import sandbox as sandbox_module
                 if args.sandbox_action == "create":
                     row = sandbox_module.sandbox_create(store, workspace, args.name, base=args.base)
                     print(f"Created sandbox {row['name']} at {row['path']} (base {row['base']}).")
@@ -528,8 +539,11 @@ def main(argv=None, workspace=None):
                     else:
                         print(sandbox_module.sandbox_text(store))
                 elif args.sandbox_action == "run":
-                    result = sandbox_module.sandbox_run(store, workspace, args.name, args.request)
-                    print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}")
+                    result = sandbox_module.sandbox_run(
+                        store, workspace, args.name, args.request, display=args.display)
+                    granted = ", ".join(result["granted"]) or "none"
+                    print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}"
+                          f"  display grant {granted}")
                 elif args.sandbox_action == "stop":
                     print(sandbox_module.sandbox_stop(store, workspace, args.name))
                 elif args.sandbox_action == "remove":

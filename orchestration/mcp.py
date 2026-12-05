@@ -61,8 +61,10 @@ TOOLS = [
     _tool("orchestration_sandbox_run",
           "Refused without a valid one-time token; otherwise run 'python -m orchestration sandbox "
           "run NAME REQUEST' in a separate operator invocation. With a token issued by "
-          "'issue-token --sandbox NAME sandbox_run': spawn the managed agent and start a run.",
-          {"name": {"type": "string"}, "request": {"type": "string"}, "token": {"type": "string"}},
+          "'issue-token --sandbox NAME sandbox_run': start the run and hand its child the "
+          "allowlisted environment, plus the run-scoped display grant when display is true.",
+          {"name": {"type": "string"}, "request": {"type": "string"},
+           "display": {"type": "boolean"}, "token": {"type": "string"}},
           ["name", "request"]),
     _tool("orchestration_sandbox_stop",
           "Refused without a valid one-time token; otherwise run 'python -m orchestration sandbox "
@@ -196,9 +198,11 @@ def _apply_sandbox_mutating(workspace, name, arguments):
         elif action == "sandbox_run":
             result = sandbox_module.sandbox_run(
                 store, workspace, arguments["name"], arguments["request"],
+                display=bool(arguments.get("display")),
                 git=sandbox_module.default_git)
+            granted = ", ".join(result["granted"]) or "none"
             text = (f"Sandbox {arguments['name']} run {result['run_id']} "
-                    f"(agent {result['agent_id']}).")
+                    f"(agent {result['agent_id']}; display grant {granted}).")
         elif action == "sandbox_stop":
             text = sandbox_module.sandbox_stop(store, workspace, arguments["name"])
         else:

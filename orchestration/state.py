@@ -92,6 +92,13 @@ class Store:
                 name TEXT PRIMARY KEY, path TEXT NOT NULL, base TEXT,
                 created TEXT NOT NULL, agent_id TEXT, run_id TEXT
             );
+            -- OD-17 (spec section 19.1): the run-scoped environment grant. One
+            -- row per granted variable, deleted when the run ends, so the grant
+            -- cannot outlive the process it was given to.
+            CREATE TABLE IF NOT EXISTS run_env (
+                run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
+                value TEXT NOT NULL, PRIMARY KEY (run_id, name)
+            );
         """)
         # v1.6 (§18): request identity key for resume-not-duplicate; added
         # idempotently because CREATE TABLE IF NOT EXISTS never alters a table.
@@ -145,6 +152,7 @@ class Store:
                 raise WorkflowError(f"Run {run_id} has a running attempt; stop it before dropping.")
             self.db.execute("UPDATE agents SET run_id = NULL, attempt_id = NULL WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM tokens WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
             # steps.current_attempt REFERENCES attempts(id): break the circular
             # reference before deleting attempts, or the FK check fails.
             self.db.execute("UPDATE steps SET current_attempt = NULL WHERE run_id = ?", (run_id,))
@@ -210,6 +218,52 @@ class Store:
     def delete_sandbox(self, name):
         with self.write():
             self.db.execute("DELETE FROM sandboxes WHERE name = ?", (name,))
+
+    def sandbox_for_run(self, run_id):
+        """The sandbox a run belongs to, or None: the console's own sandbox rows.
+
+        A run started outside `sandbox run` has no row here, which is how the
+        start call site tells a sandbox spawn from the console's own.
+        """
+        row = self.db.execute(
+            "SELECT * FROM sandboxes WHERE run_id = ? ORDER BY created DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def grant_run_env(self, run_id, values):
+        """Record the run-scoped environment grant for one run (OD-17).
+
+        The mapping is replaced, not merged, so a re-grant cannot leave an older
+        variable behind; an empty mapping clears the grant. This module keeps no
+        policy about *which* variables may be granted - the spawn side refuses a
+        name outside the display variable set - so the grant and the policy
+        cannot drift into two copies of one concept.
+        """
+        self.run(run_id)  # unknown run -> WorkflowError
+        for name, value in values.items():
+            if not isinstance(name, str) or not name or not isinstance(value, str):
+                raise WorkflowError("A run environment grant takes string names and values.")
+        with self.write():
+            self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
+            self.db.executemany(
+                "INSERT INTO run_env (run_id, name, value) VALUES (?, ?, ?)",
+                [(run_id, name, value) for name, value in sorted(values.items())],
+            )
+
+    def run_env(self, run_id):
+        """The run-scoped environment grant of one run, as a name -> value dict."""
+        return {
+            row["name"]: row["value"]
+            for row in self.db.execute(
+                "SELECT name, value FROM run_env WHERE run_id = ? ORDER BY name", (run_id,)
+            ).fetchall()
+        }
+
+    def clear_run_env(self, run_id):
+        """Delete the run-scoped grant. Returns the number of variables removed."""
+        with self.write():
+            return self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,)).rowcount
 
     def lock(self, run_id):
         self.run(run_id)
@@ -299,6 +353,10 @@ class Store:
         )
         if status in ("stopped", "uncertain"):
             self.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (run_id,))
+        if self.current(run_id) is None:
+            # The run has ended, so its run-scoped environment grant ends with
+            # it: nothing is left for a later attempt or a later worker to read.
+            self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
 
     def finish(self, run_id, attempt_id, status, result):
         with self.write():
