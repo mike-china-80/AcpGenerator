@@ -2,8 +2,8 @@
 
 | Key | Value |
 | --- | --- |
-| Status | **Revised after plan-review, revision v3 — awaiting operator approval.** No implementation authorized. |
-| Revision | v3 reconciles the operator's answers OD-1…OD-13 into v2 (`d3b51f7`). v2 had reconciled the first review; v3 adds the two-wave review of the answers themselves. |
+| Status | **Revision v4 — approved by the operator on 2026-12-05 through the orchestration console.** v4 is the reviewed revision v3 plus the one amendment of §11 (AM-1…AM-21); the approval covers the §3 task graph **so amended**, and it confirms PD-1 and PD-2 exactly as §7 records them without overruling either. This document reports no task as complete: the amendment ratifies a file set and a fix, it does not close a task, and every Blocked and Not-Tested row of §4 stays open. |
+| Revision | v4 amends revision v3 with AM-1…AM-21 (§11): the retroactive ratification of the L6 commit's real file set, the B-1 fix granted for this branch against L5 and L6, three register rows reworded so the §4 audit returns nothing, and the approval state. v3 reconciled the operator's answers OD-1…OD-13 into v2 (`d3b51f7`); v2 had reconciled the first review; v3 added the two-wave review of the answers themselves. **v3 remains the reviewed text this amendment modifies.** |
 | Request | `spec/acpgen.spec` (operator request; the spec is the request and defines its scope) |
 | Worktree | `/mnt/c/DEV/AcpGenerator`, branch `main`, `HEAD` `c330ea0` — worktree dirty: 10 tracked `orchestration/__pycache__/*.pyc` modified, 14 untracked `cpython-311` variants, `spec/achat-web-cli.spec` modified (OD-12 a authorizes both cleanups, placed in L0) |
 | Prepared by | Primary thread dispatching the Project Lead's assignments. The Project Lead reports nested delegation unavailable in this environment, so every consultation was dispatched from this thread as a generic subagent with role ID, worktree, scope and `agents/<id>.md`. |
@@ -58,12 +58,12 @@ Every task runs on its own `task/<id>` branch cut from the integration branch an
 | **L0** | Packaging gate **and test harness** (a gate, not an increment — its user-visible evidence is P1) | developer | S1 (ordering only; disjoint files) | `pyproject.toml`, `.gitignore`, `.gitattributes`, `requirements.lock`, `acpgen/{__init__,__main__,cli,errors,workspace,config,presentation,log}.py`, `tests/support/{__init__,staticscan,collection}.py`, `tests/test_suite_size.py`, `tests/test_static_scans.py`, `tests/test_runner_parity.py`, `tests/test_acpgen_packaging.py`, index removal of tracked `.pyc`, revert of `spec/achat-web-cli.spec`, `docs/tasks/L0.md` | `.venv/Scripts/python.exe -m pip install -e ".[test]"` succeeds; `pip -VV`, `sys.executable`, `platform.platform()`, the frozen `pip freeze` and the install report are recorded; `acpgen --version` and `python -m acpgen --version` print `acpgen 2.3.0`, exit 0; `run_acp` resolves the entry point; **all eight §5 commands are registered from one table with lazy `DISPATCH`** (unlanded handlers exit 1 with `Error: <cmd> is not implemented in this build`), so the parser is frozen while G1 only adds `acpgen/gui.py`; `formatter_class` is passed to every `add_parser`; `python -B -m unittest discover -s tests -p 'test_*.py'` and `python -B -m pytest -q -p no:cacheprovider` collect the same module and item set; collection integrity (disk-set equality, ≥1 **executed** item per module, one `MIN_TESTS` floor fixed at L0's count and never raised) green; the AST scans green, including `orchestration/`; `git status --porcelain` empty, `git ls-files '*.pyc'` empty |
 | **A2** | `deliver` default-branch resolution | developer | L0 | `orchestration/delivery.py`, `tests/test_orchestration_delivery.py`, `docs/tasks/A2.md` | Branch resolved as explicit argument > `git ls-remote --symref origin HEAD` > `symbolic-ref refs/remotes/origin/HEAD` > coded `DeliveryError`; no branch-name literal and no silent default; fixtures on **both** `main` and `master` prove merge and verification; `SPEC_VERSION_RE` unchanged and pinned by a test; the whole suite green |
 | **B-L1a** | Metadata snapshot schema, fixture loader, `select`, `acp_model.yaml` round-trip, structural model — **offline only** | developer | L0 | `acpgen/{snapshot,discovery,yaml_io,model,selection}.py` (fixture path), `tests/fixtures/metadata/**`, `tests/fixtures/models/**`, `tests/test_acpgen_{snapshot,selection,discover_fixture,yaml_io}.py`, `docs/tasks/B-L1a.md` | §15.1 and §15.2 pass offline; re-running `discover` on one fixture is byte-identical; comments and ordering survive a `select` write; the `select` console surface specifies its filter key, the `new`/`already-modelled`/`changed` status words and its empty state |
-| **B-L1b** | Live discovery through `oracledb` behind an injectable source — the only database-gated increment | developer | B-L1a | `acpgen/discovery.py` (live section, append-only), `tests/test_acpgen_discovery_live.py`, `docs/tasks/B-L1b.md` | The query set and `active_tables` resolution are covered by an injected fake connection; the verbose diagnostic contract holds (dsn, user, `password_env` name and raw `oracledb.Error` on the `--verbose` stream only, never the password value); the real query path is recorded `BLK-15.1-live`, never "passed" |
+| **B-L1b** | Live discovery through `oracledb` behind an injectable source — the only database-gated increment | developer | B-L1a | `acpgen/discovery.py` (live section, append-only), `tests/test_acpgen_discovery_live.py`, `docs/tasks/B-L1b.md` | The query set and `active_tables` resolution are covered by an injected fake connection; the verbose diagnostic contract holds (dsn, user, `password_env` name and raw `oracledb.Error` on the `--verbose` stream only, never the password value); the real query path is recorded as the block code `BLK-15.1-live`, never as a result |
 | **L2** | `suggest` scoring, the single `commit(decision)` path, interactive menu and `validate` | developer | B-L1a | `acpgen/{suggest,validate}.py`, `tests/test_acpgen_{suggest,validate}.py`, `docs/tasks/L2.md` | §15.3–§15.5 pass: `origin: user` never mutated, comments preserved, four coded error classes exiting 1; non-TTY `--interactive` exits 1 having read **zero bytes**; the interactive menu is testable through an injected `answers=` iterator (PD-1) and **no new CLI option exists**; `model.py` not edited |
 | **L3** | `generate ddl` + `generate load`, `LOAD_RULES`, control table, manifest with per-artifact `sha256`, atomic writes | developer | L2 | `acpgen/{rules,sqlgen,manifest,generate}.py`, `tests/fixtures/golden/**`, `tests/test_acpgen_generate_{ddl,load}.py`, `docs/tasks/L3.md` | Two runs byte-identical with an exact expected file set; `manifest.json.model_sha256` equals the model bytes' hash; no credential key in `out/`, log, stdout or manifest; `os.replace`-atomic with no partial tree on refusal; no `MERGE`, no `SYSDATE`/`SYSTIMESTAMP` in row content; identifiers allowlisted; `LOAD_RULES` record shape frozen |
 | **L4** | Multi-active, effectivity and record-tracking rules on the shared rule table | developer | L3 | `acpgen/rules.py` (satellite sections, append-only), `acpgen/sqlgen.py` (satellite sections, append-only), `tests/test_acpgen_rules_{multi_active,effectivity,record_tracking}.py`, `tests/fixtures/golden/satellites/**`, `docs/tasks/L4.md` | Set-change, delete/reappearance and re-run idempotency fixtures pass; the `LOAD_RULES` shape is unchanged from L3; the cross-generator check waits for L5 where `odtgen` exists |
-| **L5** | `generate odt`, credential-free `deploy --dry-run`, `deploy` behind a lazy `odt_api` seam | developer + product_designer (dry-run wording) | L3, L4 | `acpgen/{odtgen,odt_api,deploy}.py`, `tests/test_acpgen_{odt,deploy_dryrun}.py`, `tests/fixtures/golden/odt/**`, `docs/tasks/L5.md` | Dry-run succeeds in a workspace **with no `conn.yaml`**, builds its ordered plan from `manifest.json` + `out/odt/` and verifies every `sha256`; no `oracledb` import and no ODT client construction; real `deploy` runs `sys.executable <path>` with no shell, stdin JSON and an explicit env allowlist, echoing no credential; §15.8a verified, §15.8b `BLK-ODT-07` |
-| **L6** | PIT/Bridge generation, `diff`, and the `suggest` PIT/Bridge proposals | developer | L2, L3, L5 | `acpgen/{diff,suggest}.py` (PIT/Bridge sections, append-only), PIT/Bridge sections of `sqlgen.py`/`odtgen.py`, `tests/test_acpgen_{pit_bridge,diff,suggest_pit}.py`, `tests/fixtures/golden/bv/**`, `docs/tasks/L6.md` | Drift report matches the golden fixture with `+ - ~` **and** a reason phrase per line in a fixed field order; clean state `No drift.` exit 0; drift exits 1 **after** printing the full report, and the note quotes the exact seam line the console then records; misuse exit 2; §15.3's PIT/Bridge proposals are covered by a golden run; BV DDL targets the BV schema and emits the snapshot calendar |
+| **L5** | `generate odt`, credential-free `deploy --dry-run`, `deploy` behind a lazy `odt_api` seam | developer + product_designer (dry-run wording) | L3, L4 | `acpgen/{odtgen,odt_api,deploy}.py` — `acpgen/odtgen.py` including, by **AM-15**, the escaping of `odtgen._docstring()` and `odtgen.FLOW_SOURCE` and the identifier guard in front of the ODT phase —, `tests/test_acpgen_{odt,deploy_dryrun}.py` (`tests/test_acpgen_odt.py` is AM-15's supersession carrier), `tests/fixtures/golden/odt/**`, `docs/tasks/L5.md` | Dry-run succeeds in a workspace **with no `conn.yaml`**, builds its ordered plan from `manifest.json` + `out/odt/` and verifies every `sha256`; no `oracledb` import and no ODT client construction; real `deploy` runs `sys.executable <path>` with no shell, stdin JSON and an explicit env allowlist, echoing no credential; §15.8a verified, §15.8b `BLK-ODT-07`; and, by **AM-15**, §4's identifier criterion holds on the ODT phase too — `generate --target odt` refuses `X; DROP TABLE`, `A"B`, `A--B`, `{{7*7}}`, an embedded newline and an over-length name with a non-zero exit, publishes no module, leaves `out/` free of files, and interpolates no model-supplied name unescaped into generated Python |
+| **L6** | PIT/Bridge generation, `diff`, and the `suggest` PIT/Bridge proposals | developer | L2, L3, L5 | `acpgen/{diff,suggest}.py` (PIT/Bridge sections, append-only), PIT/Bridge sections of `sqlgen.py`/`odtgen.py` — the BV section of `acpgen/odtgen.py` also carries, by **AM-16**, the guard of `bv_dataflow()` and `_bv_source()`, append-only, with `acpgen/odtgen.py` remaining L5's file —, `tests/test_acpgen_{pit_bridge,diff,suggest_pit}.py` (AM-16's new assertions live in `tests/test_acpgen_pit_bridge.py`), `tests/fixtures/golden/bv/**`, `docs/tasks/L6.md`; **plus the file set of commit `4891334` ratified retroactively by AM-1…AM-14 of §11 — retroactive ratification, not a new authorization, each path enumerated with its reason**: `acpgen/manifest.py` (AM-1: append-only `KIND_PIT` and `KIND_BRIDGE` in `MANIFEST_KINDS`, so a BV object is recorded in the tree's own index, no other key or layout touched), `tests/fixtures/golden/satellites/ddl/40_pit_bridge.sql` (AM-2: new, the reviewed golden model declares one PIT, so the L3/L4 satellite tree gains the fifth DDL group), `tests/fixtures/golden/satellites/load/PIT_CUSTOMER.sql` (AM-3: new, the load file of that declared PIT), `tests/fixtures/golden/satellites/load/run_batch.sql` (AM-4: regenerated, the step-4 comment and the member list gain the BV step because the PIT is one more batch member), `tests/fixtures/golden/satellites/manifest.json` (AM-5: regenerated, one `pit` entry per phase), `tests/fixtures/golden/odt/odt/dataflows/PIT_CUSTOMER.py` (AM-6: new, the ODT data flow of that declared PIT in the L5 golden tree), `tests/fixtures/golden/odt/odt/workflow.py` (AM-7: regenerated, five groups, `PENDING_GROUPS = ()`, seven steps), `tests/fixtures/golden/odt/manifest.json` (AM-8: regenerated, ten ODT entries instead of nine), `tests/test_acpgen_rules_multi_active.py` (AM-9: `GOLDEN_FILES` from the 12-file to the 14-file tree and the summary line from `Generated 12 files` to `Generated 14 files`), `tests/test_acpgen_odt.py` (AM-10: `OBJECTS`/`ODT_FILES`, the manifest entry and kind counts, and the cross-generator kind, schema, ordering and strategy checks widened to the BV kind), `tests/test_acpgen_deploy_dryrun.py` (AM-11: plan 8→9 steps, 9→10 artifacts, one `PIT_CUSTOMER` row, the empty state from 7 to 8 verified artifacts), `docs/tasks/L2.md` (AM-12: a `### Superseded by L6` subsection plus one word of its `BLK-TTY-INTERACTIVE` row, which now reads `One recorded TTY session`), `docs/tasks/L3.md` (AM-13: a `### Superseded by L6` subsection), `docs/tasks/L5.md` (AM-14: a `### Superseded by L6` subsection) | Drift report matches the golden fixture with `+ - ~` **and** a reason phrase per line in a fixed field order; clean state `No drift.` exit 0; drift exits 1 **after** printing the full report, and the note quotes the exact seam line the console then records; misuse exit 2; §15.3's PIT/Bridge proposals are covered by a golden run; BV DDL targets the BV schema and emits the snapshot calendar; and, by **AM-16**, the BV path is guarded like the RDV one — a hostile name reaching `bv_dataflow()`/`_bv_source()` exits non-zero and publishes no data flow, with the assertions added to `tests/test_acpgen_pit_bridge.py` beside the 42 existing ones, none removed |
 | **G1** | `acpgen gui` + `/about` (OD-2 b) | developer + product_designer + itso | **L0** (functional), reviewed after L5 | `acpgen/gui.py`, `tests/test_acpgen_gui.py`, `docs/tasks/G1.md` | The offline assertion set of §4 passes: `127.0.0.1` literal bind, `Host` allowlist, per-run token compared with `compare_digest`, routes exactly `{GET /, GET /about}` and `{HEAD}` where declared, 405 with `Allow` on any state-changing method, 404 elsewhere, security headers set, no static files, no external URL, no `Server` banner, `/about` renders name, `__version__` and the byte-identical constructor line, and no route reaches `discover`/`generate`/`deploy`; `gui.py` is the single declared socket exception; `BLK-WEB-RENDER` records what only a renderer can prove |
 | **R1** | Release document, user guide, CHANGELOG cut | documentalist | M0, S1, all others | `docs/releases/v2.3.0.md`, `docs/acpgen.md`, `CHANGELOG.md`, `docs/README.md`, `docs/tasks/R1.md` | The structure the documentalist specified is honoured: summary, what the release delivers per component, operation requirements, a security section carrying `SE-1` and the audit **NOT EXECUTED**, verification with per-task evidence, then Blocked and Not-Tested registers with `Owner` and `Reopen condition`, a "Scope not delivered (A1, OD-7 b)" section citing this plan revision, known limitations, and the decision trace for OD-1…OD-13 and PD-1…PD-3; the audit `grep -nE '(BLK\|NT)-[A-Za-z0-9-]+.*[Pp]ass'` returns nothing |
 
@@ -129,8 +129,8 @@ Every task runs on its own `task/<id>` branch cut from the integration branch an
 | `BLK-SYMLINK-ESCAPE-04` | Symlink escape | Exhaustive pure-path containment on Windows-legal inputs + `O_NOFOLLOW` presence | itso | A POSIX host |
 | `BLK-DEP-AUDIT-08` | Dependency vulnerability audit | ITSO audit paragraph quoted verbatim: **NOT EXECUTED** | itso | An approved audit tool and index |
 | `BLK-SIGINT-130` | Real Ctrl-C delivery | In-process `KeyboardInterrupt` into the entry point | developer | A real TTY session |
-| `BLK-TTY-INTERACTIVE` | §9.7 menu driven by a human on a TTY | Injected `answers=` iterator; the non-TTY refusal is fully proven | product_designer | One recorded TTY pass |
-| `BLK-WEB-RENDER` | Rendered contrast, fonts, zoom, screen-reader traversal, browser DNS-rebinding | In-process handler assertions of §4 | product_designer | A browser and an assistive-technology pass |
+| `BLK-TTY-INTERACTIVE` | §9.7 menu driven by a human on a TTY | Injected `answers=` iterator; the non-TTY refusal is fully proven | product_designer | One recorded TTY session, driven by a human |
+| `BLK-WEB-RENDER` | Rendered contrast, fonts, zoom, screen-reader traversal, browser DNS-rebinding | In-process handler assertions of §4 | product_designer | A browser and an assistive-technology review |
 | `BLK-INSTALL` | Install/`--version` evidence if the install is refused | `python -m acpgen --version` from the source tree | developer | Dormant: OD-10 a authorizes the install |
 
 **Not tested — no attempt and no substitute, by decision:**
@@ -297,4 +297,140 @@ Each line is one edit, traceable to a decision. The spec keeps a single "v2.3.0 
 4. **Note what is explicitly not delivered:** no Part A test suite (OD-7 b), no proof that generated DDL/SQL loads a compliant RDV (OD-6 a), no GenDatavault GUI (§19), no database-backed evidence of any kind.
 5. **Note the release identity:** `v2.3.0` becomes the single release version, Part A remains component `1.11.0`, Part B is component `2.3.0`, the v2.2.1 documents are marked *not evidenced in this history* and superseded rather than retracted (no tag and no `v2.2.1` branch exists).
 
+**Status of these five items at revision v4.** Item 1 is answered: the operator
+approved the reviewed revision v3 through the orchestration console on
+2026-12-05, and approved the one amendment of §11 in the same console, which is
+what makes this revision v4. Items 2 and 3 are answered by that approval, which
+**confirms** PD-1 and PD-2 exactly as §7 records them and does not overrule
+either, and which notes PD-3's resolution as recorded. Items 4 and 5 stand as
+notes, unchanged.
+
 No file is modified by this plan beyond this document.
+
+## 11. Revision v4 — the operator's approval and the amendment record
+
+Revision v3 was reviewed by all eight specialist roles and approved by the
+operator through the orchestration console on **2026-12-05**. The first
+implementation attempt (`4891334`, its review record `173adf8`) raised three
+questions; the operator answered them in the same console, and this section
+applies those answers to the text and to nothing else. **No acceptance criterion
+of §4 is weakened, no Blocked or Not-Tested row is deleted or downgraded, and no
+task is described as complete.** The registers of §4 stay open exactly as
+written, and this section adds one scope statement to L5's and L6's `Done when`
+cells rather than relaxing anything.
+
+| Id | Amendment | Basis |
+| --- | --- | --- |
+| AM-1…AM-14 | The file set of commit `4891334` is written into the L6 row of §3, path by path, each with its reason — `acpgen/manifest.py`, seven files under `tests/fixtures/golden/satellites` and `tests/fixtures/golden/odt`, three test modules of L3, L4 and L5, and the three task notes those supersessions are recorded in | operator answer *"Have the Project Lead amend the plan's file sets first"*; [L6](../tasks/L6.md) §"Authorized deviations and supersessions" (D-1, S-1…S-20); [L6 review](../tasks/L6-review.md) §3.2 |
+| AM-15…AM-16 | The B-1 fix is granted **on this branch**: the `odtgen` escaping and the identifier guard in front of the ODT phase (L5's file), and the same guard on the BV path `bv_dataflow()`/`_bv_source()` (L6's append-only section) | operator answer *"fix now on this branch"*; [L6 review](../tasks/L6-review.md) §3.1 (B-1), §4 item 2 |
+| AM-17…AM-20 | The three rows that made the §4 audit match are reworded without changing their meaning, and the fourth hit in `docs/tasks/S1.md` is reworded by the documentalist in the same step | operator answer on the audit scope; [L6](../tasks/L6.md) `ESC-L6-2`, deviation D-2 |
+| AM-21 | The approval state is recorded: revision v4, approved on 2026-12-05 through the orchestration console, PD-1 and PD-2 confirmed as recorded, revision v3 the reviewed text this amendment modifies | operator approval through the orchestration console |
+
+### AM-1…AM-14 — the L6 file set, ratified retroactively
+
+`4891334` edited files outside the L6 row of §3. Each is declared in
+[L6](../tasks/L6.md) with its reason and its `D-n`/`S-nn` identifier, and
+[L6 review](../tasks/L6-review.md) §3.2 records that the plan did not grant that
+authority and that ratifying it is the operator's call. This is that
+ratification. **It is retroactive ratification, not a new authorization:** it
+states what the commit contains and why, it grants nothing forward, and any
+further file outside the amended row needs a fresh decision. Every replacement
+listed is equal to or stronger than what it replaced, and no golden was
+regenerated without its row in the L6 note's supersession table.
+
+The row of §3 carries the enumeration and the reason of each path. The list is
+reproduced here as the record of what was ratified:
+
+| Id | File (exact path) | What the commit changed | L6 note |
+| --- | --- | --- | --- |
+| AM-1 | `acpgen/manifest.py` | append-only: `KIND_PIT` and `KIND_BRIDGE` appended to `MANIFEST_KINDS`, so a BV artifact can be recorded — and therefore verified by `deploy --dry-run` — in the tree's own index; header keys, entry keys, JSON layout and the existing kinds untouched | D-1 |
+| AM-2 | `tests/fixtures/golden/satellites/ddl/40_pit_bridge.sql` | new: the reviewed golden model declares one PIT, so the L3/L4 satellite tree gains the fifth DDL group | S-1 |
+| AM-3 | `tests/fixtures/golden/satellites/load/PIT_CUSTOMER.sql` | new: the load file of that declared PIT | S-2 |
+| AM-4 | `tests/fixtures/golden/satellites/load/run_batch.sql` | regenerated: the step-4 comment and the member list gain the BV step, the PIT being one more batch member | S-3 |
+| AM-5 | `tests/fixtures/golden/satellites/manifest.json` | regenerated: one `pit` entry per phase | S-4 |
+| AM-6 | `tests/fixtures/golden/odt/odt/dataflows/PIT_CUSTOMER.py` | new: the ODT data flow of that declared PIT in the L5 golden tree | S-7 |
+| AM-7 | `tests/fixtures/golden/odt/odt/workflow.py` | regenerated: five groups, `PENDING_GROUPS = ()`, seven steps | S-8 |
+| AM-8 | `tests/fixtures/golden/odt/manifest.json` | regenerated: ten ODT entries instead of nine | S-9 |
+| AM-9 | `tests/test_acpgen_rules_multi_active.py` | `GOLDEN_FILES` from the 12-file to the 14-file tree, and the summary line from `Generated 12 files` to `Generated 14 files` | S-5, S-6 |
+| AM-10 | `tests/test_acpgen_odt.py` | `OBJECTS`/`ODT_FILES`, the manifest entry and kind counts, and the cross-generator kind, schema, ordering, strategy and compare checks widened to the BV kind | S-10…S-17 |
+| AM-11 | `tests/test_acpgen_deploy_dryrun.py` | plan from 8 to 9 steps, from 9 to 10 artifacts, one `PIT_CUSTOMER` row, the empty state from 7 to 8 verified artifacts | S-18…S-20 |
+| AM-12 | `docs/tasks/L2.md` | a `### Superseded by L6` subsection, plus one word of its `BLK-TTY-INTERACTIVE` row, which now reads `One recorded TTY session` | D-2 |
+| AM-13 | `docs/tasks/L3.md` | a `### Superseded by L6` subsection | — |
+| AM-14 | `docs/tasks/L5.md` | a `### Superseded by L6` subsection | — |
+
+**Where the ratification is wider than the operator's answer.** The answer named
+three groups — `acpgen/manifest.py`, the seven golden files and the three test
+modules. `git show --stat 4891334` also lists `docs/tasks/L2.md`,
+`docs/tasks/L3.md` and `docs/tasks/L5.md`, and the commit message states that
+`173adf8` touches no task note. Those three notes are therefore ratified as
+AM-12…AM-14, under the plan's own rule that a later increment records what it
+replaces in the owning note, because ratifying the commit's real file set while
+leaving three of its files unratified would reproduce exactly the gap this
+amendment closes. Withdrawing them is a one-line edit to the L6 row if the
+operator prefers the narrower reading.
+
+### AM-15…AM-16 — the B-1 fix, granted for this branch
+
+**B-1** ([L6 review](../tasks/L6-review.md) §3.1) is a failed §4 criterion on the
+reviewed tree: `generate --target odt` published generated Python built from an
+unescaped model-supplied name, where `generate --target all` refused the same
+name. The sink is `odtgen._docstring()` and `odtgen.FLOW_SOURCE`, which L5
+introduced; L6 replicated it in one new artifact class, `bv_dataflow`. The
+operator answered **fix now on this branch**. The fix is one change in two
+halves, and **it supersedes nothing by removal**: it adds assertions and leaves
+every existing one in force.
+
+| Id | Where | Change | Carrier of the evidence |
+| --- | --- | --- | --- |
+| AM-15 | `acpgen/odtgen.py` — **L5's file** | `_docstring()` and `FLOW_SOURCE` escape every name they interpolate into generated Python, and the ODT phase runs the same identifier `reject()` as the SQL phases before publishing anything, so the §4 hostile shapes exit non-zero with `out/` free of files | `tests/test_acpgen_odt.py` as the supersession carrier: new assertions added, no existing assertion removed or relaxed |
+| AM-16 | `acpgen/odtgen.py`, **BV section, append-only** | `bv_dataflow()` and `_bv_source()` are guarded the same way, so the Business Vault data flow L6 adds is refused rather than published for a hostile name | the new assertions of `tests/test_acpgen_pit_bridge.py`; its 42 existing tests stay in force |
+
+`acpgen/odtgen.py` **stays L5's file** and the §3 rows follow that ownership:
+L5 owns the module and its escaping, L6 owns the BV section it appended and the
+guard inside that section. The two halves are sequenced L5 → L6 by the
+single-writer rule already recorded in §3, and neither half changes the frozen
+`LOAD_RULES` shape, the parser or the manifest layout. The L6 note and
+[L5](../tasks/L5.md) still owe their owner the supersession row that
+[L6 review](../tasks/L6-review.md) §4 item 2 asks for; this amendment records the
+authority, not the delivery.
+
+### AM-17…AM-20 — the three register rows, and the fourth hit
+
+Before this amendment, `grep -nE '(BLK|NT)-[A-Za-z0-9-]+.*[Pp]ass' docs/plans/acpgen-rebuild-plan.md`
+matched three lines of this document — 61, 132 and 133 — so R1 could not satisfy
+its own `Done when` and [L6](../tasks/L6.md) recorded the gap as `ESC-L6-2`. The
+three rows are reworded, their meaning unchanged, and the fourth hit belongs to
+a document this plan does not own.
+
+| Id | Row | Before | After | Meaning kept |
+| --- | --- | --- | --- | --- |
+| AM-17 | B-L1b, §3 | the row joined `BLK-15.1-live` with the audit's completion word on one line | the real query path is recorded **as the block code** `BLK-15.1-live`, **never as a result** | the live path is a block code, not a result — the row never asserts an acquisition |
+| AM-18 | `BLK-TTY-INTERACTIVE`, §4 | the reopen cell ended with the audit's completion word instead of `session` | `One recorded TTY session, driven by a human` | one manual TTY session, as `L2.md` already words it |
+| AM-19 | `BLK-WEB-RENDER`, §4 | the reopen cell ended with the audit's completion word instead of `review` | `A browser and an assistive-technology review` | a browser and an assistive-technology review |
+| AM-20 | `docs/tasks/S1.md:48`, row `S1-18` | the fourth and last hit of the same command over `docs/` | reworded by the documentalist in the same step, meaning unchanged; **this document does not edit that file** | the Part A `Status` row and the §12 banner statement, unchanged |
+
+After AM-17, AM-18 and AM-19 the command above returns nothing for this
+document, and over `docs/` it returns only `docs/tasks/S1.md:48` until AM-20
+lands. §4's rule stands as written: no line may join a `BLK-*` or `NT-*` code
+with the word the audit looks for, and neither register counts as coverage.
+
+### AM-21 — the approval state
+
+The operator approved the reviewed revision v3 through the orchestration console
+on **2026-12-05**, and approved this amendment — revision v4 — in the same
+console. The approval **confirms** plan decisions **PD-1** (no scripted
+interactive CLI option; the menu is exercised through an injected `answers=`
+iterator) and **PD-2** (OD-2 b is read as authorizing S1 to write the `Host`
+allowlist, per-run token and security headers into §20) exactly as §7 records
+them; it does not overrule either, and it does not convert PD-1 or PD-2 into
+operator decisions. **Revision v3 remains the reviewed text this amendment
+modifies**, and revision v4 is the text the §3 task graph and the §4 acceptance
+checks are executed against. The Blocked and Not-Tested registers of §4 are
+neither closed nor renumbered by this amendment, and this document reports no
+task as complete.
+
+This amendment changes no code and no other document: it ratifies a file set that
+is already committed, it grants a fix that L5 and L6 carry in their own rows, and
+it rewords three rows of this plan. The fourth hit of the §4 audit,
+`docs/tasks/S1.md:48`, is reworded by the documentalist in the same step and by
+that role alone.
