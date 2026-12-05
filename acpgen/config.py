@@ -14,12 +14,24 @@ The rules it encodes:
 - file permissions are reported as an enum (``OK``,
   ``REFUSED_WORLD_READABLE``, ``UNSUPPORTED_PLATFORM``) so a POSIX-only check is
   never assumed on another platform (``BLK-POSIX-MODE-01/02``).
+
+Why ``source.active_tables`` lives here (task B-L1b)
+===================================================
+
+Section 6.1 makes ``source.active_tables`` part of ``conn.yaml`` and section 7 of
+the README documents it, but a strict reader that refuses unknown keys would
+reject every such file. Task B-L1b therefore adds the one capability the live
+``discover`` path needs - an **optional** ``source.active_tables`` mapping of
+``object -> active table`` - with the same strict validation as every other
+key. It holds identifiers only, never a credential, and it is normalised to a
+sorted plain ``dict`` so two reads of one file compare equal.
 """
 
 import os
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Mapping, Optional
+from typing import Optional
 
 from . import errors
 
@@ -27,14 +39,89 @@ CONFIG_NAME = "conn.yaml"
 
 TOP_LEVEL_KEYS = ("source", "odt")
 SOURCE_KEYS = ("dsn", "user", "password_env")
+SOURCE_OPTIONAL_KEYS = ("active_tables",)
 ODT_KEYS = ("url", "user", "password_env")
+QUALIFIER = "."
+
+
+def _fail(code, message):
+    """Return the coded config error of one malformed value."""
+
+    return errors.ConfigError(code, message)
+
+
+def _active_table_value(key, item):
+    """Return the bare table name of one ``active_tables`` entry.
+
+    An entry is either ``TABLE``, ``OWNER.TABLE`` or ``[OWNER, TABLE]``: the
+    snapshot names base tables without their owner (``ALL_DEPENDENCIES`` gives
+    ``REFERENCED_NAME``), so the qualified forms are reduced to the table part
+    and a quoted identifier loses its quotes.
+    """
+
+    if isinstance(item, str):
+        text = item.strip()
+    elif isinstance(item, (list, tuple)) and len(item) == 2:
+        if not all(isinstance(part, str) for part in item):
+            raise _fail(
+                "CONFIG_INVALID_TYPE",
+                f"{CONFIG_NAME} key source.active_tables.{key} must name a table",
+            )
+        text = str(item[1]).strip()
+    else:
+        raise _fail(
+            "CONFIG_INVALID_TYPE",
+            f"{CONFIG_NAME} key source.active_tables.{key} must be a string",
+        )
+    if not text:
+        raise _fail(
+            "CONFIG_EMPTY_VALUE",
+            f"{CONFIG_NAME} key source.active_tables.{key} is empty",
+        )
+    if QUALIFIER in text:
+        text = text.rsplit(QUALIFIER, 1)[1].strip()
+    text = text.strip('"').strip()
+    if not text:
+        raise _fail(
+            "CONFIG_EMPTY_VALUE",
+            f"{CONFIG_NAME} key source.active_tables.{key} is empty",
+        )
+    return text
+
+
+def _active_tables(value):
+    """Validate the optional ``source.active_tables`` mapping and sort it."""
+
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise _fail(
+            "CONFIG_INVALID_TYPE",
+            f"{CONFIG_NAME} key source.active_tables must be a mapping",
+        )
+    entries = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not key.strip():
+            raise _fail(
+                "CONFIG_INVALID_TYPE",
+                f"{CONFIG_NAME} key source.active_tables has an empty key",
+            )
+        name = key.strip()
+        entries[name] = _active_table_value(name, item)
+    return dict(sorted(entries.items()))
+
+
 @dataclass(frozen=True)
 class ConnSource:
-    """The read-only source connection: values plus the password variable name."""
+    """The read-only source connection: values, the variable name, active tables."""
 
     dsn: str
     user: str
     password_env: str
+    active_tables: Mapping = field(default_factory=dict)
+
+    def __post_init__(self):
+        object.__setattr__(self, "active_tables", _active_tables(self.active_tables))
 
 
 @dataclass(frozen=True)
@@ -71,7 +158,14 @@ class ConnConfig:
             raise errors.ConfigError(
                 "CONFIG_MISSING_KEY", f"{CONFIG_NAME} has no source section"
             )
-        source = ConnSource(**_section(mapping["source"], "source", SOURCE_KEYS))
+        source = ConnSource(
+            **_section(
+                mapping["source"],
+                "source",
+                SOURCE_KEYS,
+                optional={name: _active_tables for name in SOURCE_OPTIONAL_KEYS},
+            )
+        )
         odt = None
         if "odt" in mapping and mapping["odt"] is not None:
             odt = ConnOdt(**_section(mapping["odt"], "odt", ODT_KEYS))
@@ -86,12 +180,13 @@ class ConnConfig:
         return tuple(pairs)
 
 
-def _section(value, name, keys):
+def _section(value, name, keys, optional=None):
+    optional = {} if optional is None else dict(optional)
     if not isinstance(value, Mapping):
         raise errors.ConfigError(
             "CONFIG_INVALID_TYPE", f"{CONFIG_NAME} section {name} must be a mapping"
         )
-    unknown = [str(key) for key in value if key not in keys]
+    unknown = [str(key) for key in value if key not in keys and key not in optional]
     if unknown:
         raise errors.ConfigError(
             "CONFIG_UNKNOWN_KEY",
@@ -114,6 +209,9 @@ def _section(value, name, keys):
                 "CONFIG_EMPTY_VALUE", f"{CONFIG_NAME} key {name}.{key} is empty"
             )
         fields[key] = item
+    for key, normalizer in optional.items():
+        if key in value:
+            fields[key] = normalizer(value[key])
     return fields
 
 
