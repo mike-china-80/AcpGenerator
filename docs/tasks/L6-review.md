@@ -197,3 +197,156 @@ and the grants half should join `ESC-L6-1` as another S1-scope traceability gap.
    than the generator's.
 6. **F-1, F-4, F-6, F-7, F-8, ITSO F2/F3/F4/F6** as recorded observations; none
    blocks.
+
+## 5. Re-review after the operator's three answers — `b3b0799`
+
+The operator answered the three questions of §4 on 2026-12-05: fix **B-1** now on
+this branch; have the Project Lead amend the plan's file sets before anything is
+ratified; reword the three plan rows and [`S1.md`](./S1.md):48 rather than
+rescope or tighten the audit. The work that followed is three commits on
+`task/acpgen-v2.3.0`:
+
+| Commit | Content |
+| --- | --- |
+| `86188c5` | plan revision v4: `AM-1`…`AM-21`, the approval state, the retroactive ratification of the L6 file set, `AM-15`/`AM-16` for the fix, `AM-17`…`AM-20` for the three reworded rows |
+| `b3b0799` | `acpgen/odtgen.py` — `_docstring()` escapes its content and every source view passes `rules.reject` before rendering, on the RDV path, in `SOURCE_ENTITIES` and on the BV path — plus thirteen new test methods in `tests/test_acpgen_odt.py` (50 → 57 items) and `tests/test_acpgen_pit_bridge.py` (42 → 48 items) |
+| this documentation commit | the `D-4` row of [L5](./L5.md), the `D-3` row and the R1 inputs of [L6](./L6.md), the `S1-18` reword and its provenance note in [S1](./S1.md), and this section |
+
+Both reviewers worked read-only and independently, from their own checkouts and
+their own scratch trees outside the repository.
+
+### 5.1 Tester — verdict `approve-with-changes`
+
+All seven criteria reproduce from the reviewer's own runs: 112 CLI runs over 2
+fixtures × 2 views × 2 targets × 14 hostile shapes, every one exit 1 with one
+`Error:` line and no published file; the pre-fix tree's real code-execution path
+reproduced and closed; escaping alone silently rewrites an identifier while
+guards alone leave the docstring open, so both layers are proven necessary; the
+54 files of the six golden trees unchanged with 46 generated artifacts compared
+byte-for-byte and two runs byte-identical; `Ran 917 tests … OK (skipped=12)` and
+`905 passed, 12 skipped` on a quiet worktree, and the same 917 items under both
+runners in a pristine `b3b0799` checkout; `tests/test_suite_size.py`'s floor and
+disk-set equality green; the new tests non-vacuous (8 distinct items fail on the
+pre-fix code, 2 under the escape-only mutation, 6 under the guard-only
+mutation); `git diff --stat 8a339f4..b3b0799 -- tests/fixtures/golden` empty; the
+plan amendment **set-equal** to the files `4891334` touched outside L6's row
+(14 paths, nothing missing, nothing invented); the audit grep returning nothing
+over the plan; and `BLK-ODT-07`/`BLK-PIT-BRIDGE` byte-identical before and after.
+
+One blocking finding — **F1**: the operator's answer also says *supersede in
+`L5.md` and `L6.md`*, and at `b3b0799` those rows were only in the working tree.
+It is closed by the documentation commit above; the notes are in a commit before
+this record claims them. Non-blocking: **F2**/**F3** the commit message's counts
+(twelve tests, nine failing — measured 13 items and 8 distinct failing items);
+**F4** the "46 goldens" figure (56 files on disk, 54 in the six trees, 46
+generated artifacts); **F5** the newline and backslash shapes are expressible in
+the fixture and are refused by the identifier guard, so the test's rationale
+needs correcting and its shape list widening; **F6** the two `--target all`
+tests cannot discriminate the fix because the SQL phase refuses first; **F7**
+`AM-11`'s "L3, L4 and L5" is really L4 and L5; **F8** `AM-20`'s "in the same
+step" — now true; **F9** the effective identifier ceiling for a view is about 68
+characters because a longer allowed name is refused by `GENERATE_LINE_WIDTH`;
+**F10** a rerun over an existing tree leaves the previous files; **F11** one
+`pytest` run in the shared worktree reported a failure that neither the pristine
+checkout nor the next run reproduced (concurrent writers in `achat/**`).
+
+### 5.2 ITSO — verdict `reject`, withholding approval
+
+Every control on the reviewed change is proven: the docstring sink is closed
+against 20 hostile shapes including a backslash before a quote, a quote at end of
+line, a lone trailing backslash, control characters, non-ASCII and the 80/81
+column boundary; the three identifier sinks refuse before rendering; the refusal
+is sound (exit 1, one line, no traceback, no tree, only the sanitized 24-character
+preview, nothing logged); no surface widened and no assertion weakened; the scan
+over the committed `odtgen.py` finds no new import and no denied call.
+
+The rejection rests on a **sibling defect in the same file, not on the reviewed
+change**:
+
+> **`F-ITSO-B2` — High, blocking.** `acpgen.odtgen._tuple_constant` emits a
+> model string that starts with `"` verbatim (the "already quoted" branch,
+> reached from `cdc.delete_values`). On `b3b0799`, with the committed fixture's
+> model carrying `delete_values: ['"a"), __import__("os").system("echo
+> PWNED-INJECT"), ("a"']`, `generate --target odt` exits **0**, publishes 11
+> files, three of them carrying the payload raw, and importing one prints
+> `PWNED-INJECT` and yields `DELETE_VALUES = ('a', 0, ('a',))`. Same failure
+> mode, same trust boundary and the same import-time reachability through
+> `out/odt/deploy.py` as `B-1`.
+
+The ITSO's unblock condition is one change and two tests: route every `str` of
+`_tuple_constant` through `_py` (dropping the already-quoted branch, which has no
+legitimate caller and is byte-neutral for the committed tree), and add a hostile
+delete value that renders, compiles and reads back as text plus an AST assertion
+that no published module holds a module-level `Call`. Three low findings
+accompany it: `F-ITSO-L1` the allowlist accepts a trailing newline
+(`rules.reject("CUSTOMER_V\n")` returns the value, because the pattern is used
+with `.match` and ends in `$`; not exploitable today because the artifact guards
+refuse a control character — reproduced here); `F-ITSO-L2` two sentences
+overstate the control (`_docstring` escapes the backslash and the quote only —
+control characters and non-ASCII are *refused* by `_py`/`_checked` — and
+`FLOW_SOURCE` escapes nothing, the name is refused before it; the plan's `AM-15`
+carries the same error and is corrected in this documentation commit); and
+`F-ITSO-L3` the generated `out/odt/deploy.py` puts `ROOT / relative` into
+`exec_module` with no containment check, which the ITSO proposes recording as a
+limitation owned by the developer with the reopen condition "any change to
+`odtgen.deploy_script` or `odt_api.run`, or the first non-generated writer of
+`out/odt/**`, and in any case before `BLK-ODT-07` is reopened". `BLK-DEP-AUDIT-08`
+stays **NOT EXECUTED**; this commit adds no dependency.
+
+### 5.3 Reconciling verification (primary thread)
+
+Reproduced here on the same commits: `Ran 917 tests … OK (skipped=12)` and
+`905 passed, 12 skipped, 26335 subtests passed`; the audit grep over the plan
+empty and over `docs/` empty once [`S1.md`](./S1.md):48 is reworded; the
+`--target odt` refusal on the reproduction workspace (exit 1, `Error: a source
+view name is not an allowlisted Oracle identifier: A"B`, zero files) where the
+pre-fix tree exited 0 with 13 files and nine raw names; and **`F-ITSO-B2`
+independently, exactly as the ITSO reports it** (exit 0, 11 files, the payload
+raw in three modules, `PWNED-INJECT` printed on import). `F-ITSO-L1` reproduced
+directly (`rules.reject("CUSTOMER_V\n")` returns the value). The tester's F1 is
+true of `b3b0799` and false of the documentation commit that carries this record.
+
+### 5.4 Status, and what is not approved
+
+**The ODT phase is not approved as injection-free, and this record does not
+claim it is.** `B-1` is fixed, tested and proven closed at the docstring sink and
+at the identifier sinks. `F-ITSO-B2` is open, blocking, in the same file and the
+same phase, and whether it is fixed on this branch or risk-accepted is the
+operator's decision, because it falls outside the `B-1` answer's wording. Until
+that decision, [L5](./L5.md) and [L6](./L6.md) carry it as an open blocking
+observation with its reproduction and its owner, and the release document must
+not describe the ODT phase as injection-free.
+
+The release document must carry, verbatim from the ITSO: the proven claim of
+§5.2's first paragraph, the `F-ITSO-B2` block quote with the word *open*, the
+`LIM-ODT-1` wording of `F-ITSO-L3`, `BLK-ODT-07` still Blocked with owner `itso`
+and its reopen condition unchanged, and `BLK-DEP-AUDIT-08` **NOT EXECUTED**.
+
+### 5.5 Recorded, not closed
+
+Carried to the next attempt, none of them a reason to reopen what §5.1 proves:
+
+- **`F-ITSO-B2`** — the operator's decision, and the only blocking item: fix on
+  this branch, or accept it as a recorded risk with an owner and a reopen
+  condition. [L5](./L5.md) and [L6](./L6.md) carry it as an open blocking
+  observation until then.
+- **`F-ITSO-L1`** (`acpgen/rules.py`, `fullmatch`), **`F-ITSO-L3`** (the
+  `out/odt/deploy.py` containment, to be recorded where the release's limitations
+  are cut), **`F-ITSO-L2`**'s two code-level sentences — the plan's are corrected
+  in `86188c5`'s successor, but `odtgen._docstring`'s own docstring still says
+  "every line is escaped as the content of a Python string literal" when it
+  escapes the backslash and the quote only.
+- **Tester F5** (the newline and backslash shapes are expressible; the test's
+  rationale and its shape list need widening) and **F6** (two `--target all`
+  tests cannot discriminate the fix and should say so in their docstrings).
+- **Tester F2/F3** — the commit message of `b3b0799` undercounts: thirteen new
+  test methods, eight of them failing on the pre-fix code. The message is not
+  amended, because the SHA is the reviewed artifact; the notes carry the measured
+  figures and `R1` re-reads every count on the release commit.
+- **A governance gap the amendment exposed:** `4891334` added a
+  `### Superseded by L6` subsection to [L2](./L2.md), [L3](./L3.md) and
+  [L5](./L5.md), but not to [L4](./L4.md), although `tests/test_acpgen_rules_multi_active.py`
+  (`S-5`, `S-6`) and `tests/fixtures/golden/satellites/**` (`S-1`…`S-4`) are L4's
+  files under plan §3. The plan's own rule — a later increment records what it
+  replaces in the owning note — is therefore unmet for L4. Recorded here rather
+  than fixed, because another task's note is not this step's file set.
