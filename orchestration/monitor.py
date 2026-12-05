@@ -14,11 +14,11 @@ import threading
 from pathlib import Path
 
 from . import agents, control, views
-from .external import READERS
+from .external import READERS, render_external, render_external_text
 from .state import Store, WorkflowError, now  # WorkflowError re-exported for gui.py
 from .transcripts import (
     backing_file, check_transcript_path, read_transcript, read_transcript_from,
-    redact, redact_text, transcript_path,
+    redact, redact_text, render, render_text_line, transcript_path,
 )
 
 DIAGNOSTICS_CAP = 50
@@ -177,8 +177,16 @@ class MonitorModel:
             with self._lock:
                 self._snapshot["prune"] = result
         elif kind == "select_agent":
+            agent_id = task[1]
             with self._lock:
-                self._snapshot["selected_agent"] = task[1]
+                self._snapshot["selected_agent"] = agent_id
+                rows = list(self._snapshot.get("agents") or [])
+            # v1.13: a selected console-run agent also drives the Runs tab and
+            # the Transcript selectors (and through them the live tail).
+            try:
+                self._follow_selected_agent(self._get_store(), rows, agent_id, force=True)
+            except Exception:
+                pass  # follow is best-effort; selection itself never fails
         elif kind == "select_run":
             with self._lock:
                 self._snapshot["selected_run"] = task[1]
@@ -291,6 +299,13 @@ class MonitorModel:
                             self._snapshot["agent_detail"] = detail
                     except Exception as exc:
                         errors.append(f"agent_detail: {exc}")
+                    # v1.13: re-follow when the linked attempt advanced (new
+                    # step); never overrides a manual transcript choice made
+                    # within the same attempt.
+                    try:
+                        self._follow_selected_agent(store, rows, selected_agent)
+                    except Exception as exc:
+                        errors.append(f"agent_follow: {exc}")
             except Exception as exc:
                 errors.append(f"agents: {exc}")
             try:
@@ -354,25 +369,34 @@ class MonitorModel:
             "error": self._snapshot.get("tail_error"),
         }
 
-    def _tail_reset(self, key, lines, offset, stat):
+    def _tail_reset(self, key, lines, offset, stat, raw_lines=None):
+        # v1.12: `lines` are human-readable rendered lines (spec §5.2 renderer);
+        # `raw_lines` (the stored JSONL) is only used for stderr diagnostics.
         self._tail.update(key=key, gen=self._tail["gen"] + 1, elided=0,
                           line_count=len(lines), offset=offset,
                           ino=(stat.st_dev, stat.st_ino) if stat is not None else None)
         shown = [line[:TRANSCRIPT_CAP] for line in lines]
         self._tail_out.put({"gen": self._tail["gen"], "key": key, "kind": "reset",
                             "lines": shown})
-        self._diagnostics = self._stderr_entries(shown)[-DIAGNOSTICS_CAP:]
+        self._diagnostics = self._stderr_entries(raw_lines if raw_lines is not None else shown)[-DIAGNOSTICS_CAP:]
         with self._lock:
             self._snapshot["tail_error"] = None
             self._snapshot["tail_status"] = self._tail_status()
             self._snapshot["diagnostics"] = list(self._diagnostics)
 
-    def _tail_append(self, key, text, new_offset, stat):
+    def _tail_append(self, key, text, new_offset, stat, external_source=None):
+        # v1.12: the pane receives human-readable rendered lines; the raw JSONL
+        # delta is kept only for stderr diagnostics (§16.10).
         self._tail["key"] = key
         self._tail["offset"] = new_offset
         if stat is not None:
             self._tail["ino"] = (stat.st_dev, stat.st_ino)
-        new_lines = [line[:TRANSCRIPT_CAP] for line in text.splitlines() if line.strip()]
+        raw_lines = [line for line in text.splitlines() if line.strip()]
+        if external_source:
+            new_lines = render_external_text(external_source, text)
+        else:
+            new_lines = [render_text_line(line) for line in raw_lines]
+        new_lines = [line[:TRANSCRIPT_CAP] for line in new_lines]
         kept, dropped = tail_append(self._tail["line_count"], new_lines)
         if dropped:
             self._tail["elided"] += dropped
@@ -381,7 +405,7 @@ class MonitorModel:
         if kept:
             self._tail_out.put({"gen": self._tail["gen"], "key": key, "kind": "append", "lines": kept})
         self._tail["line_count"] += len(kept)
-        entries = self._stderr_entries(kept)
+        entries = self._stderr_entries(raw_lines[dropped:] if dropped else raw_lines)
         if entries:
             self._diagnostics = (self._diagnostics + entries)[-DIAGNOSTICS_CAP:]
         with self._lock:
@@ -410,8 +434,9 @@ class MonitorModel:
                     text, new_offset, truncated = "", 0, True
                 if truncated:
                     records = read_transcript(path)
-                    lines = [json.dumps(redact(record)) for record in records[-TAIL_INITIAL_LINES:]]
-                    self._tail_reset(key, lines, stat.st_size, stat)
+                    recent = records[-TAIL_INITIAL_LINES:]
+                    raw = [json.dumps(redact(record)) for record in recent]
+                    self._tail_reset(key, render(recent), stat.st_size, stat, raw_lines=raw)
                 else:
                     self._tail_append(key, text, new_offset, stat)
             else:
@@ -432,10 +457,12 @@ class MonitorModel:
                     text, new_offset, truncated = "", 0, True
                 if truncated:
                     records = READERS[source]["read"](home, thread)
-                    lines = [record["raw"] for record in records[-TAIL_INITIAL_LINES:]]
-                    self._tail_reset(key, lines, READERS[source]["size"](home, thread), None)
+                    recent = records[-TAIL_INITIAL_LINES:]
+                    raw = [record["raw"] for record in recent]
+                    self._tail_reset(key, render_external(source, recent),
+                                     READERS[source]["size"](home, thread), None, raw_lines=raw)
                 else:
-                    self._tail_append(key, text, new_offset, None)
+                    self._tail_append(key, text, new_offset, None, external_source=source)
         except Exception as exc:
             # Tail error contract: tail_error + one errors entry; offset and
             # queued content are left unchanged, the next tick retries.
@@ -443,6 +470,48 @@ class MonitorModel:
                 self._snapshot["tail_error"] = str(exc)
                 self._snapshot["tail_status"] = self._tail_status()
             errors.append(f"tail: {exc}")
+
+    def _follow_selected_agent(self, store, rows, agent_id, force=False):
+        """v1.13: selecting a console-run agent selects its run in the Runs tab
+        and drives the Transcript tab selectors — mode "run", run, the step of
+        the linked attempt, and the attempt id — so the transcript pane and the
+        live tail (§16.8) follow the selected process. External/unmanaged rows
+        change nothing. With force=False an already-following selection is left
+        alone (a manual step change within the same attempt is kept).
+        """
+        row = next((r for r in rows if r.get("id") == agent_id), None)
+        if row is None or not row.get("managed") or row.get("source") != "console-run":
+            return
+        run_id = row.get("run_id")
+        if not run_id:
+            return
+        attempt_id = row.get("attempt_id")
+        current_attempt = int(attempt_id) if attempt_id is not None else None
+        with self._lock:
+            current = dict(self._snapshot.get("transcript_request") or {})
+        if not force and current.get("run") == run_id and current.get("attempt") == current_attempt:
+            return
+        step = None
+        if attempt_id is not None:
+            try:
+                attempt = store.attempt(attempt_id)
+                step = attempt.get("step") if attempt else None
+            except Exception:
+                step = None
+        if step is None:
+            try:
+                steps = store.steps(run_id)
+                step = next((s["name"] for s in steps if s.get("current_attempt")), None)
+                if step is None and steps:
+                    step = steps[0]["name"]
+            except Exception:
+                step = None
+        with self._lock:
+            self._snapshot["selected_run"] = run_id
+            if step:
+                self._snapshot["transcript_request"] = {
+                    "mode": "run", "run": run_id, "step": step, "attempt": current_attempt,
+                }
 
     def _agent_detail(self, store, rows, agent_id):
         """§16.9.1 agent detail: selected process, parent chain, subtree.

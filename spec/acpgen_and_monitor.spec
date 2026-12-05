@@ -57,7 +57,7 @@ role profiles, the `docs/` tree, and the test suite — all from this single spe
 |-------------------|----------------------------------------------------|
 | Component version | 1.11.0 (Part A; independent)                       |
 | Date              | 2026-12-04                                         |
-| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 amendment normative. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`). |
+| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 amendment normative; v1.12 and v1.13 amendments normative (next version). The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`). |
 | Deliverable       | Extensions to the `orchestration` console package  |
 
 Note - Part A version history. The component version is `1.11.0`, independent of
@@ -153,6 +153,22 @@ attempt"). If a worker is active, only the pause flag is set and the worker
 finishes the attempt itself at the next boundary. (3) **sandbox spawn env**:
 `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` added to `ENV_ALLOWLIST` (§19) so
 GUI clients work under WSL/WSLg and SSH X11 forwarding.
+
+v1.12 amendment (next version, normative): **human-readable transcript
+rendering** — `session/update` payloads (tool calls, tool-call updates, agent
+thoughts, agent messages, usage), `session/request_permission` and its
+`outcome.optionId` result, and §16.10 backend stderr records render as labeled
+one-liners in the shared pretty renderer, so `transcript` pretty mode,
+`transcript --follow`, the MCP `orchestration_transcript` tool and the GUI
+live tail all show the same readable lines instead of raw JSON (§5.2, §16.8).
+
+v1.13 amendment (next version, normative): **selecting a `console-run` agent
+drives the dependent run and transcript** — the linked run is selected in the
+Runs tab, and the Transcript tab selectors follow automatically (mode `run`,
+run, the step of the linked attempt, the attempt id), so the transcript pane
+and the live tail track the selected process without a manual step choice; the
+follow re-applies when the linked attempt advances, while a manual transcript
+choice within the same attempt is kept (§16.9.1, §16.9.4).
 
 ---
 
@@ -361,6 +377,27 @@ python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]
   `->`/`<-` direction markers, truncation with ASCII `...` for long texts,
   tolerance for unknown item shapes. The final structured `{ok, summary}`
   agent message renders as `STATUS ok=true` plus the summary.
+- v1.12 (next version): opaque records render as labeled one-liners through the
+  same shared renderer — `session/update` appends `TOOL [<status>] <kind>
+  <title>` (tool call), `TOOL [<status>] <title> -- <first content text>`
+  (tool-call update; with neither title nor content text it falls back to
+  `id=<toolCallId>`), `THOUGHT <text>`, `AGENT <text>` (chunk text read from
+  `text` or from the ACP `content` shape — dict `{"type":"text","text":…}` or
+  list of such — so real vibe-acp chunks never render empty), or
+  `USAGE used=U/S prompt=P completion=C cached=CA total=T` (usage update);
+  `session/request_permission` appends `PERMISSION id=N <title> options: <names>`
+  with the title resolved by fallback chain `toolCall.title` → `params.title`/
+  `params.label` → first `toolCall.locations[].path` → `toolCall.kind` →
+  `id=<toolCallId>`;
+  a result whose `outcome` carries an `optionId` appends it after
+  `result id=N`; a §16.10 stderr record renders as `HH:MM:SS <- [ERROR |WARN
+  ]<payload>`. Unknown `sessionUpdate` shapes fall back to
+  `UPDATE <kind> <clipped JSON>`. All details pass through `clip()` (ASCII
+  `...` truncation) and redaction still applies at write/read time; the
+  renderer itself never un-redacts. The helpers `render_text_line` /
+  `render_text_lines` render raw JSONL text (tail deltas), and
+  `external.render_external_text` does the same for external journals, routing
+  console-envelope lines through the shared renderer.
 - `--raw` prints the stored JSONL lines unchanged (i.e. the redacted capture).
 - `--last N` limits pretty output to the last N records.
 - `--follow` (v1.6) is the terminal `tail -f` equivalent: after
@@ -879,6 +916,8 @@ Run the suite, once it exists, with the project venv: `.\.venv\Scripts\python.ex
 | v1.7 | Dev sandboxes over ACP — console-created git worktrees under `build/worktrees/`, one managed ACP agent each, full guardrails/transcripts/UX reuse (§19) | implemented (v1.7.0) |
 | v1.8 | `agents kill AGENT_ID` terminating any registered agent process tree behind the pid-reuse guard (§6.6, §9.3a), plus a GUI Kill button next to Interrupt/Prune (§16.9.3); `agents.py` stays read-only | implemented |
 | v1.9 | GUI live-tail/transcript amendments: no horizontal overflow in text panes (`wrap="word"`, vertical scrollbar only), Transcript tab pretty pane auto-scrolls with new entries (same `following` semantics as the live tail), Kill button of §16.9.3 required in the action strip | normative (this amendment) |
+| v1.12 | Human-readable transcript rendering in the shared renderer (`transcripts.render` + `render_text_line`/`render_text_lines`, `external.render_external_text`): `session/update`, `session/request_permission`, permission outcomes and §16.10 stderr records become labeled one-liners in pretty mode, `--follow`, MCP and the GUI live tail (§5.2, §16.8) | normative (next version) |
+| v1.13 | Selecting a `console-run` agent in the GUI drives the dependent run (Runs tab) and the Transcript selectors (run/step/attempt), so the transcript pane and live tail follow the selected process; re-applies on attempt advance, keeps manual choices within the same attempt (§16.9.1, §16.9.4) | normative (next version) |
 
 ## 14. Documentation and changelog
 
@@ -1165,10 +1204,15 @@ implemented (v1.1.0); the user-facing docs present `gui` as available.
 
 The left pane's bottom sash is the **live tail** of the transcript currently
 selected in the Transcript tab — the GUI equivalent of `tail -f` on that
-transcript. Tailed lines are redacted raw JSONL lines (the Transcript tab keeps
-the pretty rendering; the two panes intentionally differ in fidelity). Constants
-`TAIL_INITIAL_LINES = 200` and `TAIL_MAX_LINES = 1000` are module-level, not CLI
-flags.
+transcript. v1.12 (next version): tailed lines are the **same human-readable
+rendered lines as the CLI pretty mode** (§5.2 v1.12 renderer) — the pane no
+longer shows raw JSONL; run-mode lines go through `transcripts.render` /
+`render_text_line`, external-mode lines through
+`external.render_external_text` (console-envelope lines inside external
+journals included). Redaction is unchanged (applied at write/read time; the raw
+JSONL is still kept model-side only for the §16.10 stderr diagnostics).
+Constants `TAIL_INITIAL_LINES = 200` and `TAIL_MAX_LINES = 1000` are
+module-level, not CLI flags.
 
 - **Selection drives the tail.** Exactly **one** tail state exists:
   `{key, offset, line_count}`, replaced on every selection change (no per-key
@@ -1183,7 +1227,8 @@ flags.
   horizontal overflow** (v1.9): `wrap="word"`, no `xscrollcommand`, no
   horizontal scrollbar; long lines wrap and stay fully visible. `TkFixedFont`
   clamped to >= 9 pt,
-  headed by a `Label` `Live tail (raw) — <run/step/attempt | source/thread>` plus
+  headed by a `Label` `Live tail — <run/step/attempt | source/thread>` (v1.12;
+  previously `Live tail (raw)`) plus
   a text indicator `following` / `paused — scrolled up (scroll to bottom to
   resume)`. `tk.Text` is the single permitted non-ttk widget (§16.4 carve-out).
   Tk ignores `insert`/`delete` on a disabled Text: every mutation toggles
@@ -1274,6 +1319,20 @@ interaction rules.
   cycle-safe, rendered as an indented ASCII tree with masked commands.
 - For `console-run` rows the detail also shows the linked run/step/attempt
   and the live `thread_id`/`turn_id` when the run is active.
+- v1.13 (next version): selecting a `console-run` row **also drives the other
+  panes** — `MonitorModel._follow_selected_agent` selects the linked run in
+  the Runs tab (`selected_run`) and sets the transcript request to
+  `{mode: "run", run, step of the linked attempt, attempt}` (the step comes
+  from `store.attempt(attempt_id).step`, falling back to the run's
+  `current_attempt` step when the attempt is unknown). The GUI echoes that
+  request into the Transcript comboboxes on the next tick, so the transcript
+  pane and the live tail (§16.8) follow the selected process automatically.
+  The follow fires on selection change and re-applies when the linked
+  `attempt_id` advances (new step); it does **not** override a manual
+  transcript choice made within the same attempt (idempotent no-op when
+  run+attempt already match). External/unmanaged rows and rows without
+  `run_id` change nothing. Best-effort: a follow failure never breaks the
+  selection itself.
 - The data comes from the same pure in-memory live scan as the list
   (`list_agents(store, scan)`); the subtree is computed from the scan, with
   **zero registry writes**. The poll stays pure (§16.2); masked commands
@@ -1314,7 +1373,9 @@ interaction rules.
 #### 16.9.4 Simplicity rules
 
 - One selection drives all panes: the selected agent drives its detail
-  (§16.9.1); the selected transcript drives the live tail (§16.8).
+  (§16.9.1) and, for `console-run` rows, the Runs tab run and the Transcript
+  selectors (v1.13, §16.9.1); the selected transcript drives the live tail
+  (§16.8).
 - Minimal chrome: the action strip holds only Interrupt, Kill and Prune;
   run-level stop/resume/retry stay on the CLI/MCP token path with the existing
   pointer.

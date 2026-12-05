@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .agents import default_home
 from .state import WorkflowError
-from .transcripts import SAFE_COMPONENT, clip, read_lines_from, redact
+from .transcripts import SAFE_COMPONENT, clip, read_lines_from, redact, render_text_line
 
 READER_NAMES = ("codex", "vibe")
 
@@ -229,6 +229,29 @@ def render_external(source, records):
         payload = data.get("payload", data)
         lines.append(f"{stamp} {label} {clip(json.dumps(payload, ensure_ascii=True))}")
     return lines
+
+
+def render_external_text(source, text, last=None):
+    """Human-readable lines for a raw external JSONL delta (v1.12).
+
+    Lines carrying the console capture envelope (dir/seq/method) render
+    through the shared `transcripts.render_text_line`; every other line goes
+    through `render_external` as a single record.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    if last is not None:
+        lines = lines[-last:]
+    out = []
+    for line in lines:
+        try:
+            data = json.loads(line)
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and ("method" in data or "dir" in data):
+            out.append(render_text_line(line))
+        else:
+            out.append(render_external(source, [{"raw": line, "data": data}])[0])
+    return out
 
 
 def _format_session(source, session):

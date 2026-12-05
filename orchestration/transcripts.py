@@ -317,23 +317,155 @@ def _render_item(item) -> str:
     return f"{str(kind).upper()} {clip(json.dumps(item))}"
 
 
+def _chunk_text(update) -> str:
+    """Text of an agent chunk: v1.12 accepts `text` and the ACP `content`
+    shapes (`{"type": "text", "text": ...}` dict or list of such)."""
+    if update.get("text"):
+        return str(update["text"])
+    content = update.get("content")
+    if isinstance(content, dict):
+        return str(content.get("text", ""))
+    if isinstance(content, list):
+        for item in content:
+            if isinstance(item, dict) and item.get("text"):
+                return str(item["text"])
+    return ""
+
+
+def _render_update(update) -> str:
+    """Human-readable one-liner for one `session/update` payload (v1.12)."""
+    if not isinstance(update, dict):
+        return clip(update)
+    kind = update.get("sessionUpdate", "update")
+    if kind in ("tool_call", "tool_call_update"):
+        tool = update.get("toolCall") if isinstance(update.get("toolCall"), dict) else {}
+        status = tool.get("status") or update.get("status") or ""
+        title = tool.get("title") or ""
+        tool_id = tool.get("toolCallId") or update.get("toolCallId") or ""
+        content = update.get("content")
+        text = ""
+        if kind == "tool_call_update" and isinstance(content, list) and content:
+            first = content[0]
+            ctool = first.get("toolCall") if isinstance(first, dict) else None
+            if isinstance(ctool, dict):
+                title = title or ctool.get("title") or ""
+                status = status or ctool.get("status") or ""
+            texts = [str(c.get("text", "")) for c in content if isinstance(c, dict) and c.get("text")]
+            text = texts[0] if texts else ""
+        line = f"TOOL [{status}]"
+        if tool.get("kind"):
+            line += f" {tool['kind']}"
+        if title:
+            line += f" {clip(title)}"
+        if text:
+            line += f" -- {clip(text)}"
+        if not title and not text and tool_id:
+            line += f" id={tool_id}"
+        return line
+    if kind == "agent_thought_chunk":
+        return f"THOUGHT {clip(_chunk_text(update))}"
+    if kind == "agent_message_chunk":
+        return f"AGENT {clip(_chunk_text(update))}"
+    if kind == "usage_update":
+        meta = update.get("_meta") if isinstance(update.get("_meta"), dict) else {}
+        return (
+            f"USAGE used={update.get('used', '?')}/{update.get('size', '?')}"
+            f" prompt={meta.get('promptTokens', '?')} completion={meta.get('completionTokens', '?')}"
+            f" cached={meta.get('cachedTokens', '?')} total={meta.get('totalTokens', '?')}"
+        )
+    return f"UPDATE {kind} {clip(json.dumps(update, ensure_ascii=True))}"
+
+
+def _permission_title(params, tool) -> str:
+    """Best-effort title for a permission request (v1.12): toolCall.title, then
+    params title/label, then the first location path, then toolCall.kind, then
+    the toolCallId — real vibe-acp shapes vary and must not render empty."""
+    for candidate in (tool.get("title"), params.get("title"), params.get("label")):
+        if candidate:
+            return str(candidate)
+    locations = tool.get("locations")
+    if isinstance(locations, list):
+        for loc in locations:
+            if isinstance(loc, dict) and loc.get("path"):
+                return str(loc["path"])
+    if tool.get("kind"):
+        return str(tool["kind"])
+    if tool.get("toolCallId"):
+        return f"id={tool['toolCallId']}"
+    return ""
+
+
+def _render_permission(record, params) -> str:
+    """Human-readable one-liner for a `session/request_permission` (v1.12)."""
+    tool = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
+    options = params.get("options")
+    names = ""
+    if isinstance(options, list):
+        names = ", ".join(
+            str(o.get("name", o.get("optionId", "?"))) for o in options if isinstance(o, dict)
+        )
+    line = f"PERMISSION id={record.get('id')}"
+    title = _permission_title(params, tool)
+    if title:
+        line += f" {clip(title)}"
+    if names:
+        line += f" options: {names}"
+    return line
+
+
 def render(records, last=None):
-    """Render transcript records as a plain-text timeline."""
+    """Render transcript records as a plain-text timeline (v1.12 human-readable)."""
     if last is not None:
         records = records[-last:]
     lines = []
     for record in records:
         stamp = record.get("ts", "")[11:19]
         arrow = "->" if record.get("dir") == "out" else "<-"
+        if record.get("dir") == "stderr":
+            # §16.10 backend stderr record: same display format as the GUI pane.
+            level = record.get("level", "info")
+            prefix = {"error": "ERROR ", "warn": "WARN "}.get(level, "")
+            lines.append(f"{stamp} <- {prefix}{record.get('payload', '')}")
+            continue
         method = record.get("method")
         if method:
             line = f"{stamp} {arrow} {method}"
-            item = (record.get("params") or {}).get("item") if isinstance(record.get("params"), dict) else None
+            params = record.get("params") if isinstance(record.get("params"), dict) else {}
+            item = params.get("item")
             if method == "item/completed" and item is not None:
                 line += f"  {_render_item(item)}"
+            elif method == "session/update" and isinstance(params.get("update"), dict):
+                line += f"  {_render_update(params['update'])}"
+            elif method == "session/request_permission":
+                line += f"  {_render_permission(record, params)}"
             lines.append(line)
         elif "error" in record:
             lines.append(f"{stamp} {arrow} error id={record.get('id')} {clip(json.dumps(record['error']))}")
         else:
-            lines.append(f"{stamp} {arrow} result id={record.get('id')}")
+            line = f"{stamp} {arrow} result id={record.get('id')}"
+            result = record.get("result")
+            if isinstance(result, dict):
+                outcome = result.get("outcome")
+                if isinstance(outcome, dict) and outcome.get("optionId"):
+                    line += f"  {clip(str(outcome['optionId']))}"
+            lines.append(line)
     return lines
+
+
+def render_text_line(line: str) -> str:
+    """Render one stored JSONL line; a non-JSON line passes through clipped (v1.12)."""
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return clip(line)
+    if not isinstance(record, dict):
+        return clip(line)
+    return render([record])[0]
+
+
+def render_text_lines(text: str, last=None):
+    """Render a JSONL text blob (e.g. a live-tail delta) as readable lines (v1.12)."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if last is not None:
+        lines = lines[-last:]
+    return [render_text_line(line) for line in lines]

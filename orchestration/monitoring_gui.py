@@ -110,7 +110,7 @@ def run(workspace, interval=2.0) -> int:
     detail_scroll.pack(side="right", fill="y")
     left_paned.add(detail_frame, weight=1)
     tail_frame = ttk.Frame(left_paned)
-    tail_header = ttk.Label(tail_frame, text="Live tail (raw) — No transcript selected.")
+    tail_header = ttk.Label(tail_frame, text="Live tail — No transcript selected.")
     tail_header.pack(side="top", fill="x")
     tail_indicator = ttk.Label(tail_frame, text="following")
     tail_indicator.pack(side="top", fill="x")
@@ -311,9 +311,9 @@ def run(workspace, interval=2.0) -> int:
             if tail_state["key"] is not None:
                 tail_state.update(gen=0, key=None, elided=0)
                 tail_mutate(lambda: tail.delete("1.0", "end"))
-                tail_header.configure(text="Live tail (raw) — No transcript selected.")
+                tail_header.configure(text="Live tail — No transcript selected.")
             return
-        tail_header.configure(text="Live tail (raw) — " + format_tail_key(status["key"]))
+        tail_header.configure(text="Live tail — " + format_tail_key(status["key"]))
         # Sample following BEFORE this tick's inserts (yview()[1] == 1.0 = at end).
         following = tail.yview()[1] == 1.0
         if following != tail_state["following"]:
@@ -408,6 +408,29 @@ def run(workspace, interval=2.0) -> int:
         step_box.configure(values=snap.get("steps") or [])
         attempt_box.configure(values=[str(a) for a in snap.get("attempts") or []])
         thread_box.configure(values=snap.get("sessions") or [])
+        # v1.13: the selected console-run agent drives the Runs tab selection
+        # and the Transcript selectors — echo the model state into the widgets
+        # (user edits are pushed to the model first, so this echo is a no-op
+        # for them and only materializes the agent-driven follow).
+        selected_run = snap.get("selected_run")
+        if selected_run and runs_tree.selection() != (selected_run,):
+            runs_tree.selection_set(selected_run)
+        request = snap.get("transcript_request") or {}
+        if request.get("mode") == "run":
+            want = ("run", request.get("run") or "", request.get("step") or "",
+                    str(request["attempt"]) if request.get("attempt") is not None else "")
+            if (mode_var.get(), run_var.get(), step_var.get(), attempt_var.get()) != want:
+                mode_var.set(want[0])
+                run_var.set(want[1])
+                step_var.set(want[2])
+                attempt_var.set(want[3])
+        elif request.get("mode") == "external":
+            if mode_var.get() != "external":
+                mode_var.set("external")
+            if source_var.get() != request.get("source", "vibe"):
+                source_var.set(request.get("source", "vibe"))
+            if thread_var.get() != (request.get("thread") or ""):
+                thread_var.set(request.get("thread") or "")
         if snap.get("status"):
             set_text(status_text, snap["status"])
         if snap.get("transcript"):

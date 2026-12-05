@@ -19,7 +19,7 @@ All console state lives in the git-ignored `.acp-orchestrator/` directory
 | `python -m orchestration status RUN_ID` | One-shot state: run state plus every step with status, attempt, start time, ACP session/turn ID (`awaiting approval`, `stopped`, `needs inspection`, …). |
 | `python -m orchestration status RUN_ID --watch` | Same output refreshed every second; use in a second terminal during a run. |
 | `python -m orchestration show RUN_ID STEP` | Attempt history of one step: status, timestamps, thread ID, full result text. |
-| `python -m orchestration stop RUN_ID` | Requests a stop at the next step boundary (active turn interrupted via ACP: `session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server; an ACP step finishes first). |
+| `python -m orchestration stop RUN_ID` | Requests a stop at the next step boundary (active turn interrupted via ACP: `session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server; an ACP step finishes first). If no active worker holds the run's lock (orphaned run), the currently running attempt is finished as `stopped` immediately, so a subsequent `drop RUN_ID` is not blocked. |
 | `python -m orchestration resume RUN_ID` | Continues a stopped run from the first unfinished step, same thread. |
 | `python -m orchestration retry RUN_ID STEP [--acknowledge-uncertain]` | Reruns one step in a fresh attempt, invalidates downstream results; the STEP name is required. `start RUN_ID` refuses to run while a step is `failed`/`uncertain` — recover with `show RUN_ID STEP` → `retry RUN_ID STEP` → `start RUN_ID`. `--acknowledge-uncertain` is only for `uncertain` steps. |
 | `python -m orchestration approve RUN_ID` | Approves the reviewed plan at the `approval` step. |
