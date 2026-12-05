@@ -233,6 +233,63 @@ class RefusalShapeTests(unittest.TestCase):
         )
 
 
+class TokenScopeBindingTests(unittest.TestCase):
+    """A token is bound to the run, the verb and the step it was issued for.
+
+    The review found a token issued for one run applying to another: the run was
+    not part of the scope the writer checked. These rows pin the binding, and pin
+    that the cross-run refusal is the same single line as every other refusal.
+    """
+
+    def setUp(self):
+        self.root = seed.new_root()
+        self.first = seed.seed_run(self.root)
+        self.second = seed.seed_run(self.root)
+        with record.store_factory(self.root) as store:
+            self.value = tokens.issue(store, self.first, "stop")
+
+    def test_a_token_issued_for_one_run_is_refused_for_another(self):
+        code, out, err = invoke(("stop", self.second, "--token", self.value), self.root)
+        self.assertEqual(code, errors.EXIT_FAILURE)
+        self.assertEqual(out, "")
+        self.assertEqual(dismissed(err), [REFUSAL])
+        with state.ReadStore(state.database_path(self.root)) as store:
+            self.assertEqual(int(store.run(self.second)["stopped"]), 0)
+            self.assertEqual(int(store.run(self.first)["stopped"]), 0)
+        self.assertEqual([row["used"] for row in read_tokens(self.root, self.first)], [0])
+
+    def test_the_same_token_still_applies_to_its_own_run_once(self):
+        code, out, _err = invoke(("stop", self.first, "--token", self.value), self.root)
+        self.assertEqual(code, errors.EXIT_OK)
+        self.assertEqual(out.splitlines()[-1], "Stop requested.")
+        with state.ReadStore(state.database_path(self.root)) as store:
+            self.assertEqual(int(store.run(self.first)["stopped"]), 1)
+        code, _out, err = invoke(("stop", self.first, "--token", self.value), self.root)
+        self.assertEqual(code, errors.EXIT_FAILURE)
+        self.assertEqual(dismissed(err), [REFUSAL])
+
+    def test_the_cross_run_refusal_is_byte_identical_to_an_unknown_token(self):
+        _code, _out, cross_run = invoke(("stop", self.second, "--token", self.value), self.root)
+        _code, _out, unknown = invoke(("stop", self.second, "--token", "not-a-token"), self.root)
+        self.assertEqual(dismissed(cross_run), dismissed(unknown))
+
+    def test_a_retry_token_is_bound_to_its_run_and_its_step(self):
+        with record.store_factory(self.root) as store:
+            scoped = tokens.issue(store, self.first, "retry", step="Parse")
+        for argv in (
+            ("retry", self.second, "Parse", "--token", scoped),
+            ("retry", self.first, "Checkout", "--token", scoped),
+        ):
+            with self.subTest(argv=argv[:3]):
+                code, out, err = invoke(argv, self.root)
+                self.assertEqual(code, errors.EXIT_FAILURE)
+                self.assertEqual(out, "")
+                self.assertEqual(
+                    dismissed(err),
+                    ["ERROR: retry not applied: no valid, unused, unexpired operator token."],
+                )
+
+
 class ChannelMisuseTests(unittest.TestCase):
     """The two channels are exclusive; mixing them is misuse, not a refusal."""
 

@@ -272,6 +272,165 @@ def module_references(root, names):
     return found
 
 
+class BoundaryFinding(NamedTuple):
+    """One reader-boundary hit: a repo-relative path, a line and the clause."""
+
+    path: str
+    line: int
+    clause: str
+
+    def __str__(self):
+        return f"{self.path}:{self.line}: {self.clause}"
+
+
+RECOVERY_NAMES = ("recover", "recover_hot_journal")
+LOCK_NAMES = ("try_run_lock", "flock", "lockf", "locking")
+LOCK_MODULES = ("fcntl", "msvcrt")
+READ_WRITE_FRAGMENTS = ("mode=rw", "rwc")
+CONNECTION_ROOT_NAMES = ("db", "conn", "connection")
+CONNECTION_ATTRIBUTES = (
+    "isolation_level",
+    "row_factory",
+    "text_factory",
+    "in_transaction",
+    "autocommit",
+    "execute",
+    "executemany",
+    "executescript",
+    "commit",
+    "rollback",
+    "cursor",
+)
+
+READER_VIOLATION_FIXTURES = {
+    "recover": '''def planted(store):
+    """Planted: a reader that recovers the store."""
+
+    return store.recover()
+''',
+    "run-lock": '''from . import record
+
+
+def planted(root, run_id):
+    """Planted: a reader that takes the run lock."""
+
+    return record.try_run_lock(root, run_id)
+''',
+    "mode=rw": '''def planted(path):
+    """Planted: a reader that opens the database read-write."""
+
+    return str(path) + "?mode=rw"
+''',
+    "connection-write": '''def planted(connection):
+    """Planted: a reader that assigns to a connection attribute."""
+
+    connection.isolation_level = None
+''',
+}
+
+READER_DOCSTRING_FIXTURE = '''"""Fixture: a reader that only *mentions* the four boundary clauses.
+
+store.recover() and recover_hot_journal(store), record.try_run_lock(root, run_id)
+and fcntl.flock(handle, fcntl.LOCK_EX), sqlite3.connect("file:state.sqlite3?mode=rw")
+and connection.isolation_level = None all appear in this docstring and nowhere
+else, so a scan that finds anything here is a text grep in disguise.
+"""
+'''
+
+
+def _docstring_values(tree):
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            text = ast.get_docstring(node, clean=False)
+            if text:
+                found.add(text)
+    return found
+
+
+def _call_names(function):
+    if isinstance(function, ast.Name):
+        return [function.id]
+    if isinstance(function, ast.Attribute):
+        return [function.attr]
+    return []
+
+
+def _assigned_attributes(node):
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    else:
+        targets = [node.target]
+    return [target for target in targets if isinstance(target, ast.Attribute)]
+
+
+def _attribute_root(attribute):
+    value = attribute.value
+    while isinstance(value, ast.Attribute):
+        value = value.value
+    return value.id if isinstance(value, ast.Name) else ""
+
+
+def _import_roots(node):
+    if isinstance(node, ast.Import):
+        return [alias.name.split(".")[0] for alias in node.names]
+    if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+        return [node.module.split(".")[0]]
+    return []
+
+
+def reader_boundary_findings(path):
+    """The four reader-boundary clauses of ``G52``, decided from the AST.
+
+    A reader module must not recover the store, take the run lock, open the
+    database read-write or assign to a connection attribute. Each clause is an
+    equality against the empty set over the syntax tree, never a grep: a
+    docstring that merely names one of them yields no finding
+    (:data:`READER_DOCSTRING_FIXTURE`), and each planted violation yields one
+    (:data:`READER_VIOLATION_FIXTURES`).
+    """
+
+    tree = parse(path)
+    docstrings = _docstring_values(tree)
+    found = {}
+
+    def record(line, clause):
+        found.setdefault((line, clause), clause)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            for name in _call_names(node.func):
+                if name in RECOVERY_NAMES:
+                    record(node.lineno, "recover")
+                elif name in LOCK_NAMES:
+                    record(node.lineno, "run-lock")
+        if isinstance(node, ast.Attribute) and node.attr in RECOVERY_NAMES:
+            record(node.lineno, "recover")
+        for module in _import_roots(node):
+            if module in RECOVERY_NAMES:
+                record(node.lineno, "recover")
+            elif module in LOCK_MODULES:
+                record(node.lineno, "run-lock")
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node.value not in docstrings:
+                lowered = node.value.lower()
+                for fragment in READ_WRITE_FRAGMENTS:
+                    if fragment in lowered:
+                        record(node.lineno, "mode=rw")
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            for attribute in _assigned_attributes(node):
+                if (
+                    attribute.attr in CONNECTION_ATTRIBUTES
+                    or _attribute_root(attribute) in CONNECTION_ROOT_NAMES
+                ):
+                    record(node.lineno, "connection-write")
+
+    return [
+        BoundaryFinding(str(path), line, clause)
+        for (line, clause) in sorted(found)
+    ]
+
+
 def fixture_modules(directory):
     """Write the two meta-test fixtures into ``directory`` and return their paths.
 

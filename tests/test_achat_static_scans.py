@@ -6,11 +6,14 @@ Four families, each an equality against the empty set:
 - no third-party import at all, because the package ships with the standard
   library only;
 - no reader module - ``views``, ``monitor``, ``mcp``, ``gui`` - imports
-  ``sqlite3``, calls ``recover``, takes the run lock, opens ``mode=rw`` or names
-  a write statement, which is the shape ``status_lines(recover=True)`` had in the
-  precedent and the defect this task copies proof against;
+  ``sqlite3``, names a write statement or a read-write open, and no reader
+  violates one of the four boundary clauses: it never recovers the store, takes
+  the run lock, opens ``mode=rw``, or assigns to a connection attribute. That is
+  the shape ``status_lines(recover=True)`` had in the precedent and the defect
+  this task copies proof against;
 - and the meta-test fixtures, so a docstring that merely *mentions* ``socket``
-  or ``os.kill`` never produces a finding.
+  or ``os.kill`` never produces a finding, and a planted violation of each
+  boundary clause always does.
 """
 
 import ast
@@ -32,9 +35,8 @@ READER_MODULES = (
     "achat/monitoring/mcp.py",
     "achat/monitoring/gui.py",
 )
-READER_BANNED_CALLS = ("recover", "recover_hot_journal", "try_run_lock", "commit", "executescript")
-READER_BANNED_NAMES = ("recover", "recover_hot_journal", "mode=rw", "rwc")
 WRITE_STATEMENTS = ("insert ", "update ", "delete from", "create table", "drop table", "alter table")
+WRITE_NAMES = ("mode=rw", "mode=rwc", "rwc")
 
 
 def _files():
@@ -71,16 +73,6 @@ def _string_constants(path):
         and isinstance(node.value, str)
         and node.value not in docstrings
     }
-
-
-def _names(tree):
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name):
-            found.add(node.id)
-        elif isinstance(node, ast.Attribute):
-            found.add(node.attr)
-    return found
 
 
 class NetworkAndProcessTests(unittest.TestCase):
@@ -141,20 +133,31 @@ class ReaderBoundaryTests(unittest.TestCase):
             with self.subTest(path=_relative(path)):
                 self.assertNotIn("sqlite3", staticscan.absolute_modules(path))
 
-    def test_no_reader_module_calls_recovery_lock_or_a_write(self):
+    def test_no_reader_module_violates_a_boundary_clause(self):
         for path in _reader_paths():
-            tree = staticscan.parse(path)
             with self.subTest(path=_relative(path)):
-                for name in READER_BANNED_CALLS:
-                    self.assertEqual(
-                        staticscan.calls(path, name),
-                        [],
-                        f"{_relative(path)} must not call {name}",
-                    )
-                self.assertFalse(
-                    {name for name in _names(tree) if name in ("recover", "recover_hot_journal")},
-                    "a reader never recovers the store",
+                self.assertEqual(
+                    staticscan.reader_boundary_findings(path),
+                    [],
+                    "a reader never recovers, locks, opens read-write or writes",
                 )
+
+    def test_the_scan_detects_each_of_the_four_clauses(self):
+        """A planted violation per clause: a scan that cannot fail proves nothing (G52)."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            for clause, source in staticscan.READER_VIOLATION_FIXTURES.items():
+                path = Path(directory) / f"{clause.replace('=', '_')}.py"
+                path.write_text(source, encoding="utf-8")
+                with self.subTest(clause=clause):
+                    found = {finding.clause for finding in staticscan.reader_boundary_findings(path)}
+                    self.assertEqual(found, {clause}, "each clause must be decidable alone")
+
+    def test_a_docstring_mention_is_not_a_reader_finding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "docstring_only.py"
+            path.write_text(staticscan.READER_DOCSTRING_FIXTURE, encoding="utf-8")
+            self.assertEqual(staticscan.reader_boundary_findings(path), [])
 
     def test_no_reader_module_names_a_write_statement(self):
         for path in _reader_paths():
@@ -163,8 +166,9 @@ class ReaderBoundaryTests(unittest.TestCase):
                 for statement in WRITE_STATEMENTS:
                     offenders = {text for text in constants if statement in text}
                     self.assertEqual(offenders, set(), f"{_relative(path)} names {statement.strip()}")
-                for banned in READER_BANNED_NAMES:
-                    self.assertNotIn(banned, constants)
+                for banned in WRITE_NAMES:
+                    offenders = {text for text in constants if banned in text}
+                    self.assertEqual(offenders, set(), f"{_relative(path)} names {banned}")
 
     def test_redaction_literal_lives_in_one_module(self):
         offenders = set()

@@ -242,6 +242,69 @@ class ResultRedactionTests(unittest.TestCase):
         )
 
 
+class CredentialHeaderRedactionTests(unittest.TestCase):
+    """``Authorization: Bearer <credential>`` is masked as a whole (review finding).
+
+    An assignment pattern applied alone consumed only the scheme word and left the
+    credential in place, and the value was then persisted in ``attempts.result``.
+    """
+
+    VALUE = "s3cr3tHeaderValue0123456789"
+
+    def test_every_header_form_masks_the_credential(self):
+        forms = (
+            f"Authorization: Bearer {self.VALUE}",
+            f"authorization={self.VALUE}",
+            f"Authorization: Basic {self.VALUE}",
+            f"Authorization: Digest {self.VALUE}",
+            f"Bearer {self.VALUE}",
+            f"curl -H 'Authorization: Bearer {self.VALUE}' https://example.invalid",
+            f"token=Bearer {self.VALUE}",
+            f"x-api-key: {self.VALUE}",
+        )
+        for text in forms:
+            with self.subTest(text=text):
+                masked = redact.redact_text(text)
+                self.assertNotIn(self.VALUE, masked)
+                self.assertIn(redact.REDACTED, masked)
+
+    def test_a_short_credential_is_masked_after_a_scheme_word(self):
+        self.assertEqual(
+            redact.redact_text("Authorization: Bearer abc"),
+            f"Authorization: Bearer {redact.REDACTED}",
+        )
+
+    def test_a_result_carrying_a_header_is_not_persisted(self):
+        root = temporary_root(self)
+        run_id = seed.seed_run(root)
+        seed.seed_attempt(
+            root, run_id, "Fetch", status="passed", result=f"Authorization: Bearer {self.VALUE}"
+        )
+        self.assertEqual(
+            state.database_path(root).read_bytes().count(self.VALUE.encode("utf-8")),
+            0,
+            "the credential reached the database unredacted",
+        )
+
+    def test_a_transcript_record_carrying_a_header_is_not_persisted(self):
+        root = temporary_root(self)
+        run_id = seed.seed_run(root)
+        _, ordinal = seed.seed_attempt(
+            root,
+            run_id,
+            "Fetch",
+            status="running",
+            transcript=[
+                {"dir": "in", "text": f"Authorization: Bearer {self.VALUE}"},
+                {"headers": {"authorization": f"Bearer {self.VALUE}"}},
+            ],
+        )
+        path = transcripts.transcript_path(root, run_id, "Fetch", ordinal)
+        stored = path.read_text(encoding="utf-8")
+        self.assertNotIn(self.VALUE, stored)
+        self.assertIn(redact.REDACTED, stored)
+
+
 class ArchiveNumberingTests(unittest.TestCase):
     def test_two_rotations_number_one_and_two(self):
         root = temporary_root(self)

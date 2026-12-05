@@ -38,23 +38,36 @@ SECRET_KEYS = frozenset(
     }
 )
 
+_BEARER = re.compile(r"(?i)\b(bearer|basic|digest)\s+[A-Za-z0-9._\-+/=]{8,}")
 _ASSIGNMENT = re.compile(
     r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|auth)\b"
-    r"(\s*[:=]\s*)(\S+)"
+    r"(\s*[:=]\s*)((?:bearer|basic|digest|token)\s+)?(\S+)"
 )
-_BEARER = re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-+/=]{8,}")
 _JWT = re.compile(r"\beyJ[A-Za-z0-9._\-]{8,}")
 _URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@")
 _PREFIXED = re.compile(r"\b(?:sk-[A-Za-z0-9_\-]{8,}|(?:ghp_|github_pat_)[A-Za-z0-9_]{8,})")
 
 
 def redact_text(text):
-    """Mask secret-looking assignments and tokens in one free-text value."""
+    """Mask secret-looking assignments and tokens in one free-text value.
+
+    The scheme-then-credential prose form comes first: ``Authorization: Bearer
+    <credential>`` is masked as a whole, because an assignment pattern applied
+    alone would consume only the word ``Bearer`` and leave the credential in
+    place. The assignment pattern then also tolerates a scheme word, so
+    ``token=Bearer …`` and ``Authorization: Basic …`` are covered as well.
+    """
 
     if not isinstance(text, str):
         return text
-    masked = _ASSIGNMENT.sub(lambda match: match.group(1) + match.group(2) + REDACTED, text)
-    masked = _BEARER.sub(lambda match: match.group(1) + " " + REDACTED, masked)
+    masked = _BEARER.sub(lambda match: match.group(1) + " " + REDACTED, text)
+    masked = _ASSIGNMENT.sub(
+        lambda match: match.group(1)
+        + match.group(2)
+        + (match.group(3) or "")
+        + REDACTED,
+        masked,
+    )
     masked = _JWT.sub(REDACTED, masked)
     masked = _URL_USERINFO.sub(lambda match: match.group(1) + REDACTED + "@", masked)
     masked = _PREFIXED.sub(REDACTED, masked)

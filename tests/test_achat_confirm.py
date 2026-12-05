@@ -24,6 +24,7 @@ repository.
 
 import contextlib
 import io
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -33,8 +34,8 @@ import unittest
 
 import support.seed as seed
 import support.tty_confirm as tty_confirm
-from achat import cli, errors
-from achat.monitoring import record, state
+from achat import LOGGER_NAME, cli, errors
+from achat.monitoring import record, state, tokens
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PTY_SKIP = tty_confirm.unavailable_reason()
@@ -243,6 +244,37 @@ class ConfirmationOnATerminalTests(unittest.TestCase):
         )
 
     @unittest.skipIf(PTY_SKIP is not None, PTY_SKIP or "")
+    def test_yes_applies_a_retry_and_audits_the_ordinal_it_created(self):
+        """The review found this path committing the retry and then dying."""
+
+        root = seed.new_root()
+        run_id = seed.seed_run(root)
+        seed.seed_attempt(root, run_id, "Parse", status="passed", result="done")
+        before = observed(root, run_id)
+
+        session = tty_confirm.run(
+            ["retry", run_id, "Parse", "--confirm"],
+            env=terminal_env(root),
+            answer=CONFIRM,
+            on_prompt=snapshotter(root, run_id),
+        )
+
+        self.assertEqual(session.exit_code, errors.EXIT_OK, session.output)
+        self.assertIn(f"Scope: retry {run_id} Parse", session.before_answer)
+        self.assertEqual(session.snapshot, before, "nothing is applied before the answer")
+        self.assertEqual(lines_starting(session.output, "ERROR: "), [])
+        self.assertIn("Retry scheduled.", session.output)
+        audit = lines_starting(session.output, "WARNING: confirm")
+        self.assertEqual(len(audit), 1, session.output)
+        self.assertEqual(audit[0], f"WARNING: confirm retry {run_id} Parse 2")
+        with state.ReadStore(state.database_path(root)) as store:
+            self.assertEqual(
+                [row["status"] for row in store.attempts(run_id, "Parse")],
+                ["passed", "pending"],
+                "the retry row is durable and no third attempt was created",
+            )
+
+    @unittest.skipIf(PTY_SKIP is not None, PTY_SKIP or "")
     def test_a_negative_or_empty_answer_cancels_identically_for_every_verb(self):
         refusals = set()
         for verb in ("stop", "resume", "retry"):
@@ -353,6 +385,55 @@ class InteractiveGateTests(unittest.TestCase):
         self.assertEqual(lines_starting(session.output, "ERROR: "), [ROTATION_REFUSES])
         self.assertEqual(content_pin(root), before)
         self.assertEqual([path.name for path in root.rglob("*.gz")], [])
+
+
+class AuditLineTests(unittest.TestCase):
+    """The audit ordinal comes from the writer, on every interpreter.
+
+    The terminal rows above skip where no pty exists; this one pins the same
+    seam directly, because the defect was an attribute the writer never had.
+    """
+
+    def setUp(self):
+        self.root = seed.new_root()
+        self.run = seed.seed_run(self.root)
+        seed.seed_attempt(self.root, self.run, "Parse", status="passed", result="done")
+
+    def test_the_audit_ordinal_is_the_newest_rank_of_the_step(self):
+        with record.store_factory(self.root) as store:
+            self.assertEqual(tokens.ordinal_of(store, self.run, "Parse"), 1)
+            store.retry(self.run, "Parse")
+            self.assertEqual(
+                tokens.ordinal_of(store, self.run, "Parse"), 2, "a retry increments the ordinal"
+            )
+
+    def test_a_stepless_verb_audits_no_ordinal(self):
+        with record.store_factory(self.root) as store:
+            self.assertIsNone(tokens.ordinal_of(store, self.run, None))
+
+    def test_every_applied_confirm_writes_exactly_one_audit_line(self):
+        handler = logging.Handler()
+        self.messages = []
+        handler.emit = lambda item: self.messages.append(item.getMessage())
+        logger = logging.getLogger(LOGGER_NAME)
+        logger.addHandler(handler)
+        logger.setLevel(logging.DEBUG)
+        self.addCleanup(logger.removeHandler, handler)
+
+        with record.store_factory(self.root) as store:
+            tokens.audit("stop", self.run, "Parse", tokens.ordinal_of(store, self.run, "Parse"))
+            tokens.audit("resume", self.run)
+            store.retry(self.run, "Parse")
+            tokens.audit("retry", self.run, "Parse", tokens.ordinal_of(store, self.run, "Parse"))
+
+        self.assertEqual(
+            self.messages,
+            [
+                f"confirm stop {self.run} Parse 1",
+                f"confirm resume {self.run} - -",
+                f"confirm retry {self.run} Parse 2",
+            ],
+        )
 
 
 class TokenChannelTests(unittest.TestCase):

@@ -7,8 +7,9 @@ Proved directly against the modules and without a subprocess:
 - the identity is ``application_id = 0x41434854`` with ``user_version = 1``, and a
   foreign, versionless or WAL-converted database is refused rather than migrated;
 - the per-step ordinal is the ``ROW_NUMBER`` rank over the surviving attempts, the
-  writer hands that same rank back so the transcript stem names the row, and
-  deleting a middle attempt frees no ordinal slot (R26);
+  writer hands that same rank back so the transcript stem names the row, and a
+  middle delete is refused by the schema's ``attempts_append_only`` trigger so no
+  rank, and no stem, can ever be re-attributed (R26);
 - step names that differ only by case are refused at ``create()`` with a coded
   error (R25), and every unsafe path component is refused before a file exists
   (R13);
@@ -25,7 +26,7 @@ Every state root is a temporary directory and nothing is written into the
 repository. The permission verdict is ``DEGRADED`` by definition on ``win32``
 (plan section 5), so the ``ENFORCED`` and ``UNMEASURED`` rows are skipped there
 rather than asserted. Raw SQL appears only to inspect the schema, to write the
-identity pragmas, to delete the middle attempt of R26 and to prove the reader's
+identity pragmas, to attempt the middle delete of R26 and to prove the reader's
 ``query_only``; every fixture is seeded through the product writer.
 """
 
@@ -197,27 +198,63 @@ class RankingTests(unittest.TestCase):
             for text in ("first", "second", "third")
         ]
         transcripts.capture(self.root, self.run_id, "Fetch", 1, {"text": "first"})
+        transcripts.capture(self.root, self.run_id, "Fetch", 2, {"text": "second"})
+        transcripts.capture(self.root, self.run_id, "Fetch", 3, {"text": "third"})
 
     def test_the_reader_ranks_the_attempts_in_id_order(self):
         self.assertEqual(ranks(self.root, self.run_id, "Fetch"), [(1, 1), (2, 2), (3, 3)])
 
-    def test_deleting_a_middle_attempt_frees_no_ordinal_slot(self):
+    def test_a_middle_attempt_cannot_be_deleted_from_the_schema(self):
+        """R26: the rank that names a transcript is stable, so attempts are append-only."""
+
         middle = self.attempts[1]
         with closing(connect(self.root)) as connection:
-            connection.execute("DELETE FROM attempts WHERE id = ?", (middle,))
-            connection.commit()
-        survivors = ranks(self.root, self.run_id, "Fetch")
-        self.assertEqual(survivors, [(1, 1), (3, 2)], "the ranking closes the gap")
-        with record.store_factory(self.root) as store:
-            new_id, _ordinal = store.start_attempt(self.run_id, "Fetch")
-        self.assertGreater(
-            new_id, max(self.attempts), "the writer never reuses a deleted attempt id"
-        )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("DELETE FROM attempts WHERE id = ?", (middle,))
         self.assertEqual(
             ranks(self.root, self.run_id, "Fetch"),
-            [(1, 1), (3, 2), (new_id, 3)],
-            "the new attempt takes the next rank, never the freed middle one",
+            [(1, 1), (2, 2), (3, 3)],
+            "a refused delete leaves every rank, and so every transcript stem, in place",
         )
+        self.assertTrue(
+            transcripts.transcript_path(self.root, self.run_id, "Fetch", 3).exists(),
+            "the third attempt keeps the file named after its own rank",
+        )
+
+    def test_a_retry_after_a_refused_delete_takes_a_fresh_stem(self):
+        survivor = transcripts.transcript_path(self.root, self.run_id, "Fetch", 3)
+        before = survivor.read_bytes()
+        with closing(connect(self.root)) as connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("DELETE FROM attempts WHERE id = ?", (self.attempts[1],))
+        with record.store_factory(self.root) as store:
+            _attempt_id, ordinal = store.start_attempt(self.run_id, "Fetch")
+        self.assertEqual(ordinal, 4, "the new attempt never re-uses a surviving rank")
+        transcripts.capture(self.root, self.run_id, "Fetch", ordinal, {"text": "fourth"})
+        self.assertEqual(survivor.read_bytes(), before, "the survivor keeps its own file")
+        self.assertNotEqual(
+            transcripts.transcript_path(self.root, self.run_id, "Fetch", ordinal),
+            survivor,
+            "a later attempt never appends to a re-attributed stem",
+        )
+
+    def test_the_writer_refuses_an_occupied_stem_it_did_not_create(self):
+        """A store perturbed by a tool that drops the trigger is still contained."""
+
+        with closing(connect(self.root)) as connection:
+            connection.execute("DROP TRIGGER attempts_append_only")
+            connection.execute(
+                "DELETE FROM attempts WHERE id = (SELECT MIN(id) FROM attempts)"
+            )
+            connection.commit()
+        orphan = transcripts.transcript_path(self.root, self.run_id, "Fetch", 2)
+        before = orphan.read_bytes()
+        with record.store_factory(self.root) as store:
+            with self.assertRaises(errors.StoreError):
+                store.start_attempt(self.run_id, "Fetch")
+            rows = store.db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+        self.assertEqual(rows, 2, "the refused insert wrote no row")
+        self.assertEqual(orphan.read_bytes(), before, "the orphan is never appended to")
 
     def test_the_writer_hands_back_the_rank_that_names_the_transcript(self):
         with record.store_factory(self.root) as store:

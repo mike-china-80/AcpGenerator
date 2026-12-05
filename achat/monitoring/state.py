@@ -9,6 +9,10 @@ The rules here are the ones that keep readers readers:
 - the schema is created once, by the writer, with a fixed ``application_id``
   and ``user_version``; every reader re-reads both and refuses a foreign or
   migrated file rather than migrating it;
+- ``attempts`` is append-only in the schema itself, by a ``BEFORE DELETE``
+  trigger: the transcript stem is the attempt's rank among its step's rows, so a
+  middle delete would re-attribute a survivor's file and hand an orphaned stem
+  to the next attempt (``R26``);
 - ``journal_mode`` must be ``delete``: WAL is sticky, and one stray conversion
   would break every ``mode=ro`` reader;
 - :class:`ReadStore` opens ``mode=ro`` with ``query_only``, materializes and
@@ -93,6 +97,11 @@ CREATE TABLE IF NOT EXISTS tokens (
     used INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS attempts_step ON attempts(run_id, step, id);
+CREATE TRIGGER IF NOT EXISTS attempts_append_only
+BEFORE DELETE ON attempts
+BEGIN
+    SELECT RAISE(ABORT, 'attempts are append-only: a deleted attempt re-attributes its transcript');
+END;
 """
 
 STATUS_STEPS_QUERY = "SELECT name, ordinal, status FROM steps WHERE run_id = ?"

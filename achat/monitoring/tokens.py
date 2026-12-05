@@ -137,8 +137,7 @@ def ordinal_of(store, run_id, step):
 
     if step is None:
         return None
-    history = store.attempts(run_id, step)
-    return int(history[-1]["ordinal"]) if history else None
+    return store.latest_ordinal(run_id, step)
 
 
 def require_rotation(store, token=None):

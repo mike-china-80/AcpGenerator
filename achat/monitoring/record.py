@@ -28,7 +28,7 @@ import stat as stat_module
 import uuid
 
 from .. import LOGGER_NAME, errors
-from . import redact, state
+from . import redact, state, transcripts
 
 WRITE_BUSY_TIMEOUT_MS = state.WRITE_BUSY_TIMEOUT_MS
 RECOVERY_STATEMENT = "PRAGMA journal_mode = DELETE"
@@ -197,6 +197,7 @@ class Store:
 
         self._require_run(run_id)
         with self.write():
+            self._refuse_occupied_stem(run_id, step)
             self.db.execute(
                 "INSERT INTO attempts (run_id, step, status, started) VALUES (?, ?, 'running', ?)",
                 (str(run_id), str(step), started or state.now()),
@@ -288,6 +289,7 @@ class Store:
             ).fetchone()
             if position is None:
                 raise errors.StoreError("unknown step for this run")
+            self._refuse_occupied_stem(run_id, step)
             self.db.execute(
                 "INSERT INTO attempts (run_id, step, status, started) VALUES (?, ?, 'pending', ?)",
                 (str(run_id), str(step), state.now()),
@@ -341,12 +343,14 @@ class Store:
         self._require_run(run_id)
         with self.write():
             row = self.db.execute(
-                "SELECT id, action, step, expires, used FROM tokens WHERE id = ?",
+                "SELECT id, run_id, action, step, expires, used FROM tokens WHERE id = ?",
                 (str(digest),),
             ).fetchone()
             if row is None:
                 raise errors.refusal(action)
             if int(row["used"]) or row["action"] != str(action):
+                raise errors.refusal(action)
+            if str(row["run_id"]) != str(run_id):
                 raise errors.refusal(action)
             if (row["step"] or None) != (None if step is None else str(step)):
                 raise errors.refusal(action)
@@ -366,6 +370,41 @@ class Store:
             if row["action"] != "rotate-transcripts":
                 raise errors.refusal("rotate-transcripts")
             self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (str(digest),))
+
+    def attempt_count(self, run_id, step):
+        """How many attempts a step has recorded, which is the rank of its newest."""
+
+        row = self.db.execute(
+            "SELECT COUNT(*) AS total FROM attempts WHERE run_id = ? AND step = ?",
+            (str(run_id), str(step)),
+        ).fetchone()
+        return int(row["total"]) if row else 0
+
+    def latest_ordinal(self, run_id, step):
+        """The rank of a step's newest attempt, for the audit line only."""
+
+        self._require_run(run_id)
+        return self.attempt_count(run_id, step) or None
+
+    def _refuse_occupied_stem(self, run_id, step):
+        """Refuse an insert whose transcript stem another attempt already owns.
+
+        The stem is the rank the new row is about to take, so the rank's file can
+        exist only when the step's attempt history was perturbed from outside the
+        writer: the schema's ``attempts_append_only`` trigger forbids the delete
+        that would shift a survivor's stem (``R26``). Appending into that file
+        would mix two attempts in one transcript, so the insert is refused and
+        the transaction rolls back.
+        """
+
+        path = transcripts.transcript_path(
+            self.root, run_id, step, self.attempt_count(run_id, step) + 1
+        )
+        if path.exists():
+            raise errors.StoreError(
+                "the attempt history of this step was perturbed; refusing to append "
+                "into a transcript another attempt owns"
+            )
 
     def _require_run(self, run_id):
         row = self.db.execute("SELECT id FROM runs WHERE id = ?", (str(run_id),)).fetchone()
