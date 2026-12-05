@@ -17,6 +17,16 @@ findings on stdout::
   table, so that case is never a second wording here);
 - ``OBJECT_DUPLICATE`` - one name declared for two object kinds.
 
+**Two shapes the generator cannot build are refused, not reported** (defects
+``DB-20`` and ``DB-23``): a standard satellite with no attribute column, and a
+PIT over a multi-active satellite. Both come from
+:func:`acpgen.sqlgen.refusals`, and both surfaces refuse with the same code, the
+same message and the same ``Error: `` line - ``validate`` here and ``generate``
+in :func:`acpgen.generate.refuse_unbuildable` - so a model that validates cannot
+later generate a wrong artifact, and a model that generates never validated
+clean. A refusal is a coded error of the ``Error: `` stream, not a finding row,
+because the command has nothing to report beyond the refusal itself.
+
 What this module deliberately does **not** re-check: the structural rules
 :mod:`acpgen.model` already refuses at load time (unknown satellite type, an
 unknown version, a satellite naming no parent of its own table, a duplicated
@@ -37,7 +47,17 @@ model prints one explicit sentence and exits 0; findings exit 1.
 
 import os
 
-from . import errors, log, model, presentation, selection, snapshot, workspace, yaml_io
+from . import (
+    errors,
+    log,
+    model,
+    presentation,
+    selection,
+    snapshot,
+    sqlgen,
+    workspace,
+    yaml_io,
+)
 
 MODEL_FILE = model.MODEL_FILE
 
@@ -280,6 +300,10 @@ def run_validate(args, workspace_root=None, log_path=None):
         raise _fail("VALIDATE_MODEL_MISSING", f"{MODEL_FILE} is missing.")
     document = yaml_io.load(base.resolve(MODEL_FILE))
     current = model.Model.from_mapping(document)
+    refused = sqlgen.refusals(current)
+    if refused:
+        code, message = refused[0]
+        raise _fail(code, message)
     found = None
     try:
         found = snapshot.Snapshot.load(

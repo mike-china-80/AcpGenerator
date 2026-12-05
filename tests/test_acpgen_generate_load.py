@@ -251,26 +251,63 @@ class InsertMissingTests(LoadTestCase):
     def test_a_hub_keeps_one_row_per_hash_key_of_the_batch(self):
         self.run_generate()
         text = self.text("load/HUB_CUSTOMER.sql")
+        # DB-3 re-pin: the key is grouped by the hash key alone and the business
+        # key comes from the first appearance through KEEP (DENSE_RANK FIRST),
+        # so a second business-key spelling of one hash key cannot add a row.
+        self.assertIn("GROUP BY s.HK_CUSTOMER", text)
+        self.assertNotIn("GROUP BY s.HK_CUSTOMER, s.CUSTOMER_NO", text)
+        self.assertIn(
+            "MIN(s.CUSTOMER_NO) KEEP (DENSE_RANK FIRST ORDER BY s.LOAD_DTS,\n"
+            "      s.CDC_SCN) AS CUSTOMER_NO",
+            text,
+        )
         self.assertIn("MIN(s.LOAD_DTS) AS LOAD_DTS", text)
-        self.assertIn("GROUP BY", text)
         self.assertIn("WHERE t.HK_CUSTOMER = f.HK_CUSTOMER", text)
+        # Both failure branches of a second grouping column are stated.
+        self.assertIn("ORA-00001", text)
+        self.assertIn("accepts a duplicate\n-- hash key when they differ", text)
+
+    def test_a_link_projects_the_hub_keys_of_the_first_appearance(self):
+        shutil.copyfile(LINK_MODEL, self.root / "acp_model.yaml")
+        code, _ = self.run_generate()
+        self.assertEqual(code, 0)
+        text = self.text("load/LNK_ORDER_PRODUCT.sql")
+        # DB-1 and DB-3 together: no tuple repr of the link's owner list, and
+        # one GROUP BY column, so the statement is parseable and single-valued.
+        self.assertNotIn("s.(", text)
+        self.assertNotIn("[", text)
+        self.assertIn("GROUP BY s.HK_ORDER_PRODUCT", text)
+        for name in ("HK_ORDER", "HK_PRODUCT"):
+            with self.subTest(name=name):
+                self.assertIn(
+                    f"MIN(s.{name}) KEEP (DENSE_RANK FIRST ORDER BY"
+                    " s.LOAD_DTS,",
+                    text,
+                )
 
     def test_a_satellite_compares_the_hashdiff_with_the_latest_known_value(self):
         self.run_generate()
         text = self.text("load/SAT_CUSTOMER_CDC.sql")
         self.assertIn("LEFT JOIN known k", text)
-        self.assertIn("WHERE k.HK_CUSTOMER IS NULL", text)
-        self.assertIn("OR k.HASHDIFF <> l.HASHDIFF;", text)
+        self.assertIn("AND (k.HK_CUSTOMER IS NULL", text)
+        self.assertIn("OR k.HASHDIFF <> l.HASHDIFF", text)
 
-    def test_a_satellite_keeps_the_latest_state_of_each_hash_key(self):
+    def test_a_satellite_keeps_every_changed_version_of_the_batch(self):
         self.run_generate()
         text = self.text("load/SAT_CUSTOMER_CDC.sql")
+        # DB-19 re-pin: one representative per (hash key, LOAD_DTS) - not one
+        # row per hash key - and a LAG chain in (CDC_TS, CDC_SCN) order, so two
+        # updates of one key inside one batch keep both versions.
         self.assertIn("ROW_NUMBER() OVER (", text)
-        self.assertIn("PARTITION BY s.HK_CUSTOMER", text)
-        self.assertIn(
-            "ORDER BY s.CDC_TS DESC, s.CDC_SCN DESC, s.HASHDIFF DESC) AS RN", text
-        )
-        self.assertIn("WHERE r.RN = 1", text)
+        self.assertIn("PARTITION BY s.HK_CUSTOMER, s.LOAD_DTS", text)
+        self.assertIn("ORDER BY s.CDC_TS, s.CDC_SCN) AS RN", text)
+        self.assertIn("WHERE v.RN = 1", text)
+        self.assertIn("LAG(v.HASHDIFF) OVER (", text)
+        self.assertIn("PARTITION BY v.HK_CUSTOMER", text)
+        self.assertIn("ORDER BY v.LOAD_DTS, v.CDC_SCN)", text)
+        self.assertIn(") AS PREV_HASHDIFF", text)
+        self.assertIn("OR (l.PREV_HASHDIFF IS NOT NULL", text)
+        self.assertIn("AND l.PREV_HASHDIFF <> l.HASHDIFF);", text)
 
     def test_the_known_hashdiff_is_the_latest_stored_row(self):
         self.run_generate()

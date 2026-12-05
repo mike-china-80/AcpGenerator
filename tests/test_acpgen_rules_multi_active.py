@@ -81,6 +81,24 @@ GOLDEN_FILES = (
     MANIFEST,
 )
 
+# T7 re-pin: the default target is ``all`` and ``all`` is the three phases of
+# section 11, so one run of this model now writes the ODT artifacts of every
+# object as well. The golden directory still keeps the SQL slice; the ODT slice
+# has its own goldens under ``fixtures/golden/odt/``.
+ODT_FILES = (
+    "odt/dataflows/ESAT_ORDER_PRODUCT.py",
+    "odt/dataflows/HUB_CUSTOMER.py",
+    "odt/dataflows/LNK_ORDER_PRODUCT.py",
+    "odt/dataflows/MSAT_ORDER_PRODUCT_LINE.py",
+    "odt/dataflows/PIT_CUSTOMER.py",
+    "odt/dataflows/RTS_CUSTOMER.py",
+    "odt/dataflows/SAT_CUSTOMER_CDC.py",
+    "odt/deploy.py",
+    "odt/entities.py",
+    "odt/workflow.py",
+)
+TREE_FILES = tuple(sorted(GOLDEN_FILES + ODT_FILES))
+
 DELETE_VALUE = "'D'"
 
 
@@ -293,9 +311,7 @@ class GenerateCommittedModelTests(SatelliteTestCase):
         self.assertEqual(code, 0)
         self.assertIn("for 1 hub, 1 link, 4 satellites.", out)
         self.assertNotIn("GENERATE_RULE_MISSING", out)
-        self.assertEqual(
-            sorted(self.tree()), sorted(GOLDEN_FILES)
-        )
+        self.assertEqual(sorted(self.tree()), sorted(TREE_FILES))
 
     def test_the_command_line_generates_the_three_patterns(self):
         code, out, err = self.run_cli(["generate", "--target", "all"])
@@ -310,14 +326,41 @@ class GenerateCommittedModelTests(SatelliteTestCase):
         self.run_generate()
         manifest = json.loads(self.text(MANIFEST))
         satellites = [entry for entry in manifest["objects"] if entry["kind"] == "satellite"]
+        # T7 re-pin: one run writes three phases, so every satellite reaches the
+        # DDL group file, its own load file and its own data flow.
         self.assertEqual(
             [entry["name"] for entry in satellites],
-            [SAT, MSAT, ESAT, RTS, SAT, MSAT, ESAT, RTS],
+            [SAT, MSAT, ESAT, RTS, SAT, MSAT, ESAT, RTS, SAT, MSAT, ESAT, RTS],
         )
         self.assertEqual(
-            {entry["artifact"] for entry in satellites},
-            {DDL_SATELLITES, f"load/{SAT}.sql", MSAT_LOAD, f"load/{ESAT}.sql",
-             f"load/{RTS}.sql"},
+            [entry["phase"] for entry in satellites],
+            ["ddl"] * 4 + ["load"] * 4 + ["odt"] * 4,
+        )
+        self.assertEqual(
+            {entry["artifact"] for entry in satellites if entry["phase"] == "ddl"},
+            {DDL_SATELLITES},
+        )
+        self.assertEqual(
+            {
+                entry["artifact"]
+                for entry in satellites
+                if entry["phase"] == "load"
+            },
+            {
+                f"load/{SAT}.sql",
+                MSAT_LOAD,
+                f"load/{ESAT}.sql",
+                f"load/{RTS}.sql",
+            },
+        )
+        self.assertEqual(
+            {entry["artifact"] for entry in satellites if entry["phase"] == "odt"},
+            {
+                f"odt/dataflows/{SAT}.py",
+                f"odt/dataflows/{MSAT}.py",
+                f"odt/dataflows/{ESAT}.py",
+                f"odt/dataflows/{RTS}.py",
+            },
         )
 
 
@@ -327,7 +370,7 @@ class GoldenTreeTests(SatelliteTestCase):
     def test_the_generated_tree_equals_the_golden_tree(self):
         self.run_generate()
         produced = self.tree()
-        self.assertEqual(sorted(produced), sorted(GOLDEN_FILES))
+        self.assertEqual(sorted(produced), sorted(TREE_FILES))
         for relative in GOLDEN_FILES:
             with self.subTest(relative=relative):
                 expected = (GOLDEN / relative).read_bytes()
@@ -598,9 +641,12 @@ class PresentationTests(SatelliteTestCase):
 
     def test_the_summary_line_counts_the_four_satellites(self):
         _, out = self.run_generate(out="third")
+        # T7 re-pin: the count is the number of files the tree holds, asserted
+        # against the tree rather than pinned as a numeral.
         self.assertEqual(
             out.splitlines()[-1],
-            "Generated 14 files in third for 1 hub, 1 link, 4 satellites.",
+            f"Generated {len(self.tree('third'))} files in third"
+            " for 1 hub, 1 link, 4 satellites.",
         )
 
 

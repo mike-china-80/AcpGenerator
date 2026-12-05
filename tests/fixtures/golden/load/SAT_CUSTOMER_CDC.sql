@@ -10,8 +10,10 @@
 --   :overlap_seconds NUMBER(10), 60 by default;
 --   :record_source VARCHAR2(100), bound to CDC_VIEW.CUSTOMER_V.
 -- Rows are ordered by CDC_TS, then CDC_SCN.
--- The batch keeps the latest state per hash key, deduped on the
--- hash key, the timestamp and the SCN.
+-- Every changed version of a hash key in the batch is inserted: one
+-- row per (hash key, LOAD_DTS), kept when its HASHDIFF differs from
+-- the version before it in (CDC_TS, CDC_SCN) order or from the
+-- latest value already stored.
 
 -- statement 1 of 2: initial load, the whole view, history included.
 INSERT INTO RDV.SAT_CUSTOMER_CDC (
@@ -41,19 +43,22 @@ WITH src AS (
 ),
 candidates AS (
   SELECT
-    s.HK_CUSTOMER, s.LOAD_DTS, s.HASHDIFF, s.FIRST_NAME, s.LAST_NAME,
-    s.BIRTH_DATE, s.EMAIL,
+    s.HK_CUSTOMER, s.LOAD_DTS, s.CDC_SCN, s.HASHDIFF, s.FIRST_NAME,
+    s.LAST_NAME, s.BIRTH_DATE, s.EMAIL,
     ROW_NUMBER() OVER (
-      PARTITION BY s.HK_CUSTOMER
-      ORDER BY s.CDC_TS DESC, s.CDC_SCN DESC, s.HASHDIFF DESC) AS RN
+      PARTITION BY s.HK_CUSTOMER, s.LOAD_DTS
+      ORDER BY s.CDC_TS, s.CDC_SCN) AS RN
   FROM src s
 ),
-latest AS (
+versions AS (
   SELECT
-    r.HK_CUSTOMER, r.LOAD_DTS, r.HASHDIFF, r.FIRST_NAME, r.LAST_NAME,
-    r.BIRTH_DATE, r.EMAIL
-  FROM candidates r
-  WHERE r.RN = 1
+    v.HK_CUSTOMER, v.LOAD_DTS, v.CDC_SCN, v.HASHDIFF, v.FIRST_NAME,
+    v.LAST_NAME, v.BIRTH_DATE, v.EMAIL,
+    LAG(v.HASHDIFF) OVER (
+      PARTITION BY v.HK_CUSTOMER
+      ORDER BY v.LOAD_DTS, v.CDC_SCN) AS PREV_HASHDIFF
+  FROM candidates v
+  WHERE v.RN = 1
 ),
 known AS (
   SELECT k.HK_CUSTOMER, k.HASHDIFF
@@ -69,11 +74,15 @@ known AS (
 SELECT
   l.HK_CUSTOMER, l.LOAD_DTS, l.HASHDIFF, l.FIRST_NAME, l.LAST_NAME,
   l.BIRTH_DATE, l.EMAIL, :record_source
-FROM latest l
+FROM versions l
 LEFT JOIN known k
   ON k.HK_CUSTOMER = l.HK_CUSTOMER
-WHERE k.HK_CUSTOMER IS NULL
-  OR k.HASHDIFF <> l.HASHDIFF;
+WHERE (
+  l.PREV_HASHDIFF IS NULL
+  AND (k.HK_CUSTOMER IS NULL
+    OR k.HASHDIFF <> l.HASHDIFF))
+  OR (l.PREV_HASHDIFF IS NOT NULL
+    AND l.PREV_HASHDIFF <> l.HASHDIFF);
 
 -- statement 2 of 2: micro-batch delta, watermark minus the overlap.
 INSERT INTO RDV.SAT_CUSTOMER_CDC (
@@ -106,19 +115,22 @@ WITH src AS (
 ),
 candidates AS (
   SELECT
-    s.HK_CUSTOMER, s.LOAD_DTS, s.HASHDIFF, s.FIRST_NAME, s.LAST_NAME,
-    s.BIRTH_DATE, s.EMAIL,
+    s.HK_CUSTOMER, s.LOAD_DTS, s.CDC_SCN, s.HASHDIFF, s.FIRST_NAME,
+    s.LAST_NAME, s.BIRTH_DATE, s.EMAIL,
     ROW_NUMBER() OVER (
-      PARTITION BY s.HK_CUSTOMER
-      ORDER BY s.CDC_TS DESC, s.CDC_SCN DESC, s.HASHDIFF DESC) AS RN
+      PARTITION BY s.HK_CUSTOMER, s.LOAD_DTS
+      ORDER BY s.CDC_TS, s.CDC_SCN) AS RN
   FROM src s
 ),
-latest AS (
+versions AS (
   SELECT
-    r.HK_CUSTOMER, r.LOAD_DTS, r.HASHDIFF, r.FIRST_NAME, r.LAST_NAME,
-    r.BIRTH_DATE, r.EMAIL
-  FROM candidates r
-  WHERE r.RN = 1
+    v.HK_CUSTOMER, v.LOAD_DTS, v.CDC_SCN, v.HASHDIFF, v.FIRST_NAME,
+    v.LAST_NAME, v.BIRTH_DATE, v.EMAIL,
+    LAG(v.HASHDIFF) OVER (
+      PARTITION BY v.HK_CUSTOMER
+      ORDER BY v.LOAD_DTS, v.CDC_SCN) AS PREV_HASHDIFF
+  FROM candidates v
+  WHERE v.RN = 1
 ),
 known AS (
   SELECT k.HK_CUSTOMER, k.HASHDIFF
@@ -134,8 +146,12 @@ known AS (
 SELECT
   l.HK_CUSTOMER, l.LOAD_DTS, l.HASHDIFF, l.FIRST_NAME, l.LAST_NAME,
   l.BIRTH_DATE, l.EMAIL, :record_source
-FROM latest l
+FROM versions l
 LEFT JOIN known k
   ON k.HK_CUSTOMER = l.HK_CUSTOMER
-WHERE k.HK_CUSTOMER IS NULL
-  OR k.HASHDIFF <> l.HASHDIFF;
+WHERE (
+  l.PREV_HASHDIFF IS NULL
+  AND (k.HK_CUSTOMER IS NULL
+    OR k.HASHDIFF <> l.HASHDIFF))
+  OR (l.PREV_HASHDIFF IS NOT NULL
+    AND l.PREV_HASHDIFF <> l.HASHDIFF);

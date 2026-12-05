@@ -175,9 +175,20 @@ class TreeTests(BvTestCase):
         document = json.loads(self.text(MANIFEST))
         objects = document["objects"]
         kinds = [entry["kind"] for entry in objects]
-        self.assertEqual(kinds[-3:], ["pit", "bridge", "batch"])
-        self.assertEqual(kinds.count(sqlgen.KIND_PIT), 2)
-        self.assertEqual(kinds.count(sqlgen.KIND_BRIDGE), 2)
+        # T7 re-pin: one run writes the three phases, so the last three entries
+        # of the whole manifest are the ODT artifacts that are not one RDV
+        # object. The order of the two SQL phases is untouched.
+        sql = [entry for entry in objects if entry["phase"] != "odt"]
+        odt = [entry for entry in objects if entry["phase"] == "odt"]
+        self.assertEqual(
+            [entry["kind"] for entry in sql][-3:], ["pit", "bridge", "batch"]
+        )
+        self.assertEqual(odt[0]["kind"], "entities")
+        self.assertEqual(
+            [entry["kind"] for entry in odt][-2:], ["workflow", "deploy"]
+        )
+        self.assertEqual(kinds.count(sqlgen.KIND_PIT), 3)
+        self.assertEqual(kinds.count(sqlgen.KIND_BRIDGE), 3)
         for phase in (rules.PHASE_DDL, rules.PHASE_LOAD):
             with self.subTest(phase=phase):
                 phase_kinds = [

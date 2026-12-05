@@ -1,4 +1,5 @@
-# acp_model.yaml - synthetic example model (spec/acpgen.spec Part B section 8).
+# acp_model.yaml - synthetic example model
+# (spec/acpgen_and_monitor.spec Part B section 8).
 # Hand-editable: acpgen select and acpgen suggest preserve every comment and the
 # order of this file. Table order here is deliberately not alphabetical.
 version: 1

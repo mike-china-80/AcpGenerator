@@ -9,7 +9,7 @@
 --   :overlap_seconds NUMBER(10), 60 by default;
 --   :record_source VARCHAR2(100), bound to CDC_VIEW.CUSTOMER_V.
 -- Rows are ordered by CDC_TS, then CDC_SCN.
--- The batch keeps one row per hash key, first appearance first.
+-- The batch keeps one row per hash key, the first appearance first.
 
 -- statement 1 of 2: initial load, the whole view, history included.
 INSERT INTO RDV.HUB_CUSTOMER (
@@ -25,12 +25,21 @@ WITH src AS (
   FROM CDC_VIEW.CUSTOMER_V c
   WHERE c.CDC_SCN <= :batch_scn
 ),
+-- one row per hash key: the business key of that row is the value of the
+-- key's first appearance, ordered by LOAD_DTS and then by the SCN.
+-- Grouping by the business key as well would give one hash key two rows:
+-- the target's (hash key, LOAD_DTS) key then refuses the second row with
+-- ORA-00001 when the two timestamps are equal, and accepts a duplicate
+-- hash key when they differ. KEEP (DENSE_RANK FIRST) is what keeps the
+-- projection single-valued without that second grouping column.
 first_seen AS (
   SELECT
-    s.HK_CUSTOMER, s.CUSTOMER_NO, MIN(s.LOAD_DTS) AS LOAD_DTS
+    s.HK_CUSTOMER,
+    MIN(s.CUSTOMER_NO) KEEP (DENSE_RANK FIRST ORDER BY s.LOAD_DTS,
+      s.CDC_SCN) AS CUSTOMER_NO,
+    MIN(s.LOAD_DTS) AS LOAD_DTS
   FROM src s
-  GROUP BY
-    s.HK_CUSTOMER, s.CUSTOMER_NO
+  GROUP BY s.HK_CUSTOMER
 )
 SELECT
   f.HK_CUSTOMER, f.CUSTOMER_NO, f.LOAD_DTS, :record_source
@@ -57,12 +66,21 @@ WITH src AS (
       - NUMTODSINTERVAL(:overlap_seconds, 'SECOND')
       OR c.CDC_SCN > :watermark_scn)
 ),
+-- one row per hash key: the business key of that row is the value of the
+-- key's first appearance, ordered by LOAD_DTS and then by the SCN.
+-- Grouping by the business key as well would give one hash key two rows:
+-- the target's (hash key, LOAD_DTS) key then refuses the second row with
+-- ORA-00001 when the two timestamps are equal, and accepts a duplicate
+-- hash key when they differ. KEEP (DENSE_RANK FIRST) is what keeps the
+-- projection single-valued without that second grouping column.
 first_seen AS (
   SELECT
-    s.HK_CUSTOMER, s.CUSTOMER_NO, MIN(s.LOAD_DTS) AS LOAD_DTS
+    s.HK_CUSTOMER,
+    MIN(s.CUSTOMER_NO) KEEP (DENSE_RANK FIRST ORDER BY s.LOAD_DTS,
+      s.CDC_SCN) AS CUSTOMER_NO,
+    MIN(s.LOAD_DTS) AS LOAD_DTS
   FROM src s
-  GROUP BY
-    s.HK_CUSTOMER, s.CUSTOMER_NO
+  GROUP BY s.HK_CUSTOMER
 )
 SELECT
   f.HK_CUSTOMER, f.CUSTOMER_NO, f.LOAD_DTS, :record_source

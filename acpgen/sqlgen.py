@@ -1,4 +1,5 @@
-"""DDL and load SQL generation (spec/acpgen.spec Part B sections 10.1-10.4, 11).
+"""DDL and load SQL generation (spec/acpgen_and_monitor.spec Part B sections
+10.1-10.4 and 11).
 
 Two phases, one DDL group file per non-empty object kind, one load file per
 object and a batch reference::
@@ -43,9 +44,15 @@ Every rule of section 10 has exactly one place in this module:
   value - and are therefore declared nullable.
 - **load patterns (10.3).** INSERT-missing only, no ``MERGE`` anywhere. A hub
   and a link insert the hash keys the target does not hold yet, one row per
-  key and per batch. A standard satellite keeps the latest state of each hash
-  key in the batch and inserts it only when its ``HASHDIFF`` differs from the
-  latest value already stored.
+  key and per batch: ``first_seen`` groups by the hash key **alone** and
+  projects the business key of that key's first appearance through ``KEEP
+  (DENSE_RANK FIRST ORDER BY LOAD_DTS, CDC_SCN)``, so two source rows that
+  normalize to one hash key can never become two inserted rows. A standard
+  satellite inserts **every** changed version of a hash key in the batch: one
+  representative per ``(hash key, LOAD_DTS)`` pair, kept when its ``HASHDIFF``
+  differs from the version before it in ``(CDC_TS, CDC_SCN)`` order or from
+  the latest value already stored, so a batch that updates one key twice keeps
+  both versions instead of collapsing them to the last one.
 - **initial load and micro-batch (10.4).** one file carries both: statement 1
   is the initial load (the whole view, history included) and statement 2 is
   the delta: rows at or after ``watermark_ts`` minus the overlap **or** rows
@@ -190,8 +197,10 @@ SATELLITE_WORDS = {
 #: The state note of one load pattern, above the binds of its load file.
 SATELLITE_STATE_NOTES = {
     model.SATELLITE_STANDARD: (
-        "The batch keeps the latest state per hash key, deduped on the",
-        "hash key, the timestamp and the SCN.",
+        "Every changed version of a hash key in the batch is inserted: one",
+        "row per (hash key, LOAD_DTS), kept when its HASHDIFF differs from",
+        "the version before it in (CDC_TS, CDC_SCN) order or from the",
+        "latest value already stored.",
     ),
     model.SATELLITE_MULTI_ACTIVE: (
         "The whole set of a hash key at this batch timestamp is inserted, and",
@@ -224,6 +233,92 @@ SATELLITE_GROUP_NOTES = (
     "END_DTS; no update and no physical END_DTS on an open row.",
     "Record-tracking: IS_DELETED is Y on a CDC delete, N on reappearance.",
 )
+
+#: The state note of a hub or a link load file, above its binds (defect DB-3).
+KEY_STATE_NOTES = (
+    "The batch keeps one row per hash key, the first appearance first.",
+)
+
+#: Defect DB-3: the arbitration note that precedes ``first_seen`` inside the
+#: statement of a hub or a link. Both failure branches of grouping by the
+#: business key are named, because that is what makes the hash-key-only
+#: grouping a rule rather than a style.
+FIRST_SEEN_NOTES = (
+    "-- one row per hash key: the business key of that row is the value of the",
+    "-- key's first appearance, ordered by LOAD_DTS and then by the SCN.",
+    "-- Grouping by the business key as well would give one hash key two rows:",
+    "-- the target's (hash key, LOAD_DTS) key then refuses the second row with",
+    "-- ORA-00001 when the two timestamps are equal, and accepts a duplicate",
+    "-- hash key when they differ. KEEP (DENSE_RANK FIRST) is what keeps the",
+    "-- projection single-valued without that second grouping column.",
+)
+
+#: Defect DB-19: the column that carries the HASHDIFF of the version before the
+#: current one inside one batch, so a repeated value is not inserted twice.
+PREVIOUS_HASHDIFF = "PREV_HASHDIFF"
+
+#: Defect DB-20: a standard satellite stores ``HK, LOAD_DTS, HASHDIFF,
+#: attributes..., RECORD_SOURCE``, and a ``HASHDIFF`` over no attribute is a
+#: constant. The refusal names the object, so the model can be corrected.
+SATELLITE_NO_ATTRIBUTE = "SATELLITE_NO_ATTRIBUTE"
+SATELLITE_NO_ATTRIBUTE_TEXT = (
+    "acp_model.yaml: satellite {name} has no attribute column"
+)
+
+#: Defect DB-23: a PIT carries one ``(HK_<sat>, LOAD_DTS_<sat>)`` pair per
+#: satellite, which cannot address the several rows one hash key holds in a
+#: multi-active satellite. The refusal names both objects.
+PIT_MULTI_ACTIVE = "PIT_MULTI_ACTIVE"
+PIT_MULTI_ACTIVE_TEXT = "acp_model.yaml: multi-active {satellite} in pit {pit}"
+
+
+def refusals(current):
+    """Return the coded refusals of one model as ``(code, message)`` pairs.
+
+    One list, two surfaces: :mod:`acpgen.validate` reports the first pair as its
+    own coded ``Error: `` line and :mod:`acpgen.generate` raises it, so a model
+    the generator cannot build fails identically on both commands instead of
+    validating clean and generating a wrong artifact.
+
+    Args:
+        current: the loaded :class:`acpgen.model.Model`.
+
+    Returns:
+        A list of ``(code, message)`` pairs in model order; empty when the
+        generator can build every selected object.
+    """
+
+    found = []
+    for table in current.tables:
+        if not table.selected:
+            continue
+        for satellite in table.satellites:
+            if (
+                str(satellite.type) == model.SATELLITE_STANDARD
+                and not list(satellite.columns)
+            ):
+                found.append(
+                    (
+                        SATELLITE_NO_ATTRIBUTE,
+                        SATELLITE_NO_ATTRIBUTE_TEXT.format(name=satellite.name),
+                    )
+                )
+    multi_active = {
+        str(satellite.name)
+        for table in current.tables
+        for satellite in table.satellites
+        if str(satellite.type) == model.SATELLITE_MULTI_ACTIVE
+    }
+    for pit in current.pits:
+        for name in pit.satellites:
+            if str(name) in multi_active:
+                found.append(
+                    (
+                        PIT_MULTI_ACTIVE,
+                        PIT_MULTI_ACTIVE_TEXT.format(satellite=name, pit=pit.name),
+                    )
+                )
+    return found
 
 
 def _fail(code, message):
@@ -494,6 +589,24 @@ def _select_list(items):
             current[-1] = current[-1] + ","
         lines.extend(current)
     return lines
+
+
+def _keep_first(alias, column, scn):
+    """Return the lines that project one column of the first row of a key.
+
+    ``KEEP (DENSE_RANK FIRST ORDER BY LOAD_DTS, CDC_SCN)`` is the aggregate
+    suffix of section 10.3: the column comes from the single row that ranks
+    first, so the projection stays single-valued while the key is grouped on its
+    hash key alone (defect DB-3). ``MIN`` is only the aggregate the syntax
+    demands: it applies to the rows already tied on both tie-break columns of
+    one hash key, so what it returns is that key's first-appearance value.
+    """
+
+    return [
+        f"{SELECT_INDENT}MIN({alias}.{column}) KEEP (DENSE_RANK FIRST ORDER BY"
+        f" {alias}.{rules.LOAD_DTS_COLUMN},",
+        f"{CASE_INDENT}{alias}.{scn}) AS {column}",
+    ]
 
 
 def _normalized(alias, column, data_type, null_literal):
@@ -1040,18 +1153,25 @@ def _hub_statement(current, item, found, delta):
     lines.append(_source_from(current, item.table.name))
     lines.extend(_window(current, delta))
     lines.append("),")
+    lines.extend(FIRST_SEEN_NOTES)
     lines.append("first_seen AS (")
     lines.append("  SELECT")
-    grouped = [hk] + list(business) + list(owners)
-    parts = [f"{ROW_ALIAS}.{name}" for name in grouped]
-    parts.append(f"MIN({ROW_ALIAS}.{rules.LOAD_DTS_COLUMN}) AS {rules.LOAD_DTS_COLUMN}")
-    lines.extend(_wrapped(parts, SELECT_INDENT))
+    # Defect DB-1: the projected columns are names, never the ``(key, columns)``
+    # pair the owner list carries, so no tuple repr reaches the statement.
+    projected = list(business) + [owner_key for owner_key, _ in owners]
+    parts = [[f"{SELECT_INDENT}{ROW_ALIAS}.{hk}"]]
+    for name in projected:
+        parts.append(_keep_first(ROW_ALIAS, name, scn_column(current)))
+    parts.append(
+        [f"{SELECT_INDENT}MIN({ROW_ALIAS}.{rules.LOAD_DTS_COLUMN})"
+         f" AS {rules.LOAD_DTS_COLUMN}"]
+    )
+    lines.extend(_select_list(parts))
     lines.append(f"  FROM src {ROW_ALIAS}")
-    lines.append("  GROUP BY")
-    lines.extend(_wrapped([f"{ROW_ALIAS}.{name}" for name in grouped], SELECT_INDENT))
+    lines.append(f"  GROUP BY {ROW_ALIAS}.{hk}")
     lines.append(")")
     lines.append("SELECT")
-    output = [f"f.{name}" for name in grouped]
+    output = [f"f.{name}" for name in [hk] + projected]
     output.append(f"f.{rules.LOAD_DTS_COLUMN}")
     output.append(":record_source")
     lines.extend(_wrapped(output, TOP_INDENT))
@@ -1105,25 +1225,45 @@ def _satellite_statement(current, item, found, delta):
     lines.append(_source_from(current, item.table.name))
     lines.extend(_window(current, delta))
     lines.append("),")
+    carried = [hk, rules.LOAD_DTS_COLUMN, rules.HASHDIFF_COLUMN] + attributes
+    ranked = [hk, rules.LOAD_DTS_COLUMN, scn, rules.HASHDIFF_COLUMN] + attributes
     lines.append("candidates AS (")
     lines.append("  SELECT")
-    carried = [hk, rules.LOAD_DTS_COLUMN, rules.HASHDIFF_COLUMN] + attributes
-    lines.extend(_wrapped([f"{ROW_ALIAS}.{name}" for name in carried], SELECT_INDENT))
-    lines[-1] = lines[-1] + ","
-    rule = rules.rule_for(rules.KIND_SATELLITE)
-    ordering = {"change_ts": change_ts, "scn": scn}
-    keys = [f"{ROW_ALIAS}.{ordering[key]} DESC" for key in rule.ordering]
-    keys.append(f"{ROW_ALIAS}.{rules.HASHDIFF_COLUMN} DESC")
+    lines.extend(
+        _wrapped(
+            [f"{ROW_ALIAS}.{name}" for name in ranked],
+            SELECT_INDENT,
+            suffix=",",
+            limit=MAX_LINE - 1,
+        )
+    )
+    # Defect DB-19: one representative per (hash key, LOAD_DTS) pair, so a hash
+    # key that changed several times inside one batch keeps every version
+    # instead of collapsing to the last one.
     lines.append("    ROW_NUMBER() OVER (")
-    lines.append(f"      PARTITION BY {ROW_ALIAS}.{hk}")
-    lines.append(f"      ORDER BY {', '.join(keys)}) AS RN")
+    lines.append(
+        f"      PARTITION BY {ROW_ALIAS}.{hk},"
+        f" {ROW_ALIAS}.{rules.LOAD_DTS_COLUMN}"
+    )
+    lines.append(f"      ORDER BY {ROW_ALIAS}.{change_ts}, {ROW_ALIAS}.{scn}) AS RN")
     lines.append(f"  FROM src {ROW_ALIAS}")
     lines.append("),")
-    lines.append("latest AS (")
+    lines.append("versions AS (")
     lines.append("  SELECT")
-    lines.extend(_wrapped([f"r.{name}" for name in carried], SELECT_INDENT))
-    lines.append("  FROM candidates r")
-    lines.append("  WHERE r.RN = 1")
+    lines.extend(
+        _wrapped(
+            [f"v.{name}" for name in ranked],
+            SELECT_INDENT,
+            suffix=",",
+            limit=MAX_LINE - 1,
+        )
+    )
+    lines.append(f"    LAG(v.{rules.HASHDIFF_COLUMN}) OVER (")
+    lines.append(f"      PARTITION BY v.{hk}")
+    lines.append(f"      ORDER BY v.{rules.LOAD_DTS_COLUMN}, v.{scn})"
+                 f" AS {PREVIOUS_HASHDIFF}")
+    lines.append("  FROM candidates v")
+    lines.append("  WHERE v.RN = 1")
     lines.append("),")
     lines.append("known AS (")
     lines.append(f"  SELECT {KNOWN_ALIAS}.{hk}, {KNOWN_ALIAS}.{rules.HASHDIFF_COLUMN}")
@@ -1145,13 +1285,20 @@ def _satellite_statement(current, item, found, delta):
     output = [f"{LATEST_ALIAS}.{name}" for name in carried]
     output.append(":record_source")
     lines.extend(_wrapped(output, TOP_INDENT))
-    lines.append(f"FROM latest {LATEST_ALIAS}")
+    lines.append(f"FROM versions {LATEST_ALIAS}")
     lines.append(f"LEFT JOIN known {KNOWN_ALIAS}")
     lines.append(f"  ON {KNOWN_ALIAS}.{hk} = {LATEST_ALIAS}.{hk}")
-    lines.append(f"WHERE {KNOWN_ALIAS}.{hk} IS NULL")
+    lines.append("WHERE (")
+    lines.append(f"  {LATEST_ALIAS}.{PREVIOUS_HASHDIFF} IS NULL")
+    lines.append(f"  AND ({KNOWN_ALIAS}.{hk} IS NULL")
     lines.append(
-        f"  OR {KNOWN_ALIAS}.{rules.HASHDIFF_COLUMN}"
-        f" <> {LATEST_ALIAS}.{rules.HASHDIFF_COLUMN};"
+        f"    OR {KNOWN_ALIAS}.{rules.HASHDIFF_COLUMN}"
+        f" <> {LATEST_ALIAS}.{rules.HASHDIFF_COLUMN}))"
+    )
+    lines.append(f"  OR ({LATEST_ALIAS}.{PREVIOUS_HASHDIFF} IS NOT NULL")
+    lines.append(
+        f"    AND {LATEST_ALIAS}.{PREVIOUS_HASHDIFF}"
+        f" <> {LATEST_ALIAS}.{rules.HASHDIFF_COLUMN});"
     )
     return lines
 
@@ -1550,7 +1697,7 @@ def load_file(current, found, item):
         kind_word = SATELLITE_WORDS[satellite_type(item)]
         state = SATELLITE_STATE_NOTES[satellite_type(item)]
     else:
-        state = "The batch keeps one row per hash key, first appearance first."
+        state = KEY_STATE_NOTES
     notes = _bind_notes(current, item, state)
     if item.kind == rules.KIND_SATELLITE:
         notes = [f"Parent hash key of {item.body.parent}."] + notes

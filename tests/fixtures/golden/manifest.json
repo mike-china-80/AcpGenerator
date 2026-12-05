@@ -33,7 +33,7 @@
       "artifact": "load/HUB_CUSTOMER.sql",
       "phase": "load",
       "order": 3,
-      "sha256": "311dbdd91f40ec8a5d4fb9e485577f39adbfca81127a775044ace7ec198e9d16"
+      "sha256": "bccf0cd6fff9405d5f4cda647a444f3e6111574500227acaf548e257c3d9391b"
     },
     {
       "kind": "satellite",
@@ -41,7 +41,7 @@
       "artifact": "load/SAT_CUSTOMER_CDC.sql",
       "phase": "load",
       "order": 4,
-      "sha256": "3260856c6723b81370a4c3ad25a9ea120dd30d99a47a30df1e98504a50597a25"
+      "sha256": "a111a7419280f969d15f4be8f04dad39e93570525e54a85fa7a330e8219cd475"
     },
     {
       "kind": "batch",
@@ -50,6 +50,46 @@
       "phase": "load",
       "order": 5,
       "sha256": "825f110346504fa1c70d27446671ffff52a44375549445d22b8b51fe34da6e37"
+    },
+    {
+      "kind": "entities",
+      "name": "ENTITIES",
+      "artifact": "odt/entities.py",
+      "phase": "odt",
+      "order": 6,
+      "sha256": "a977bc1d6868cfe1ebb756e634d11bf7e833aa07821df1b9c1fa1bd9c9dd9f4b"
+    },
+    {
+      "kind": "hub",
+      "name": "HUB_CUSTOMER",
+      "artifact": "odt/dataflows/HUB_CUSTOMER.py",
+      "phase": "odt",
+      "order": 7,
+      "sha256": "3ca02c234fb5566237ce9e845051f25220fc514f4526ab532b535b680931ee27"
+    },
+    {
+      "kind": "satellite",
+      "name": "SAT_CUSTOMER_CDC",
+      "artifact": "odt/dataflows/SAT_CUSTOMER_CDC.py",
+      "phase": "odt",
+      "order": 8,
+      "sha256": "4446cd40b7570d2621928128a6e99e007e6fb8e8d0d2ecf1af3eb8b3815b5ab1"
+    },
+    {
+      "kind": "workflow",
+      "name": "WORKFLOW",
+      "artifact": "odt/workflow.py",
+      "phase": "odt",
+      "order": 9,
+      "sha256": "519eded9bdeebc06fa273a84f7659fe1e1f821f8ad53aad5a80762b735c9fa05"
+    },
+    {
+      "kind": "deploy",
+      "name": "DEPLOY",
+      "artifact": "odt/deploy.py",
+      "phase": "odt",
+      "order": 10,
+      "sha256": "f162e7ba1634498889eeac58efd139757e818d680dd3453da919e152ef2f3e7e"
     }
   ]
 }

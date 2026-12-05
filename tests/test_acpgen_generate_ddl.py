@@ -774,10 +774,12 @@ class RefusalTests(GenerateTestCase):
             ),
         )
 
-    def test_the_all_target_generates_the_two_phases_of_this_build(self):
+    def test_the_all_target_generates_the_three_phases_of_this_build(self):
         code, out, _ = self.run_cli(["generate", "--target", "all"])
         self.assertEqual(code, 0)
         self.assertTrue(out.endswith("for 1 hub, 0 links, 1 satellite.\n"))
+        # T7 re-pin: the default target writes out/ddl, out/load and out/odt,
+        # and the summary count is the number of files the tree holds.
         self.assertEqual(
             sorted(self.tree()),
             sorted(
@@ -786,8 +788,16 @@ class RefusalTests(GenerateTestCase):
                     "load/HUB_CUSTOMER.sql",
                     "load/SAT_CUSTOMER_CDC.sql",
                     "load/run_batch.sql",
+                    "odt/dataflows/HUB_CUSTOMER.py",
+                    "odt/dataflows/SAT_CUSTOMER_CDC.py",
+                    "odt/deploy.py",
+                    "odt/entities.py",
+                    "odt/workflow.py",
                 )
             ),
+        )
+        self.assertIn(
+            f"Generated {len(self.tree())} files in out", out.splitlines()[-1]
         )
 
     def test_a_missing_model_is_one_error_line(self):
@@ -975,7 +985,12 @@ class ModuleApiTests(GenerateTestCase):
             generate.phases_of("load"), (rules.PHASE_LOAD,)
         )
         self.assertEqual(
-            generate.phases_of("all"), (rules.PHASE_DDL, rules.PHASE_LOAD)
+            generate.phases_of("odt"), (generate.odtgen.PHASE_ODT,)
+        )
+        # T7 re-pin: ``all`` is the three phases of section 11.
+        self.assertEqual(
+            generate.phases_of("all"),
+            (rules.PHASE_DDL, rules.PHASE_LOAD, generate.odtgen.PHASE_ODT),
         )
 
     def test_the_workspace_helper_accepts_a_workspace_instance(self):

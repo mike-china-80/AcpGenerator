@@ -195,11 +195,16 @@ class GenerateTests(SatelliteTestCase):
         self.run_generate()
         manifest = json.loads(self.text(MANIFEST))
         entries = [item for item in manifest["objects"] if item["name"] == ESAT]
+        # T7 re-pin: one run writes the three phases, so the object is named by
+        # its DDL group file, its own load file and its own data flow.
         self.assertEqual(
             sorted(entry["artifact"] for entry in entries),
-            sorted([DDL_SATELLITES, ESAT_LOAD]),
+            sorted([DDL_SATELLITES, ESAT_LOAD, f"odt/dataflows/{ESAT}.py"]),
         )
         self.assertEqual({entry["kind"] for entry in entries}, {"satellite"})
+        self.assertEqual(
+            [entry["phase"] for entry in entries], ["ddl", "load", "odt"]
+        )
 
     def test_the_golden_block_is_reproduced(self):
         self.run_generate()

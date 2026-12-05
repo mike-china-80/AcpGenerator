@@ -1,21 +1,22 @@
-"""``generate`` (spec/acpgen.spec Part B sections 5, 5.2, 10, 11 and 13).
+"""``generate`` (spec/acpgen_and_monitor.spec Part B sections 5, 5.2, 10, 11
+and 13).
 
-One command, three phases::
+One command, three phases, and every ``--target`` that asks for more than one::
 
     acpgen generate --target ddl --out out
     acpgen generate --target load --out out
     acpgen generate --target odt --out out      # task L5
-    acpgen generate --target all --out out      # ddl + load (tasks L3, L4)
+    acpgen generate --target all --out out      # ddl + load + odt (T7)
 
-``--target odt`` is built by :mod:`acpgen.odtgen` from the same ``LOAD_RULES``
-table and the same model as the SQL phases, and reaches the tree through the
-same staging and publication path as they do: one report table, one
-``manifest.json``, one atomic publish, one pruning pass over the generated
-phases. ``--target all`` keeps the two SQL phases of tasks L3 and L4, because
-the committed L3/L4 goldens pin the exact tree, manifest entries and summary
-line of that target; the ODT phase is requested by ``--target odt`` and the
-reason is recorded in ``docs/tasks/L5.md``. PIT and Bridge (task L6) are the
-only artifacts of section 11 that no target writes yet.
+``--target all`` writes the three phases of section 11 into one tree - ``out/ddl``,
+``out/load`` and ``out/odt`` - through one report table, one ``manifest.json``
+and one atomic publish. The manifest names the phases it holds, so a tree built
+by ``--target all`` names ``ddl``, ``load`` and ``odt`` in its entries, and the
+same three phases appear in the summary line and in the ``out/`` tree a reader
+can list. The ODT phase is built by :mod:`acpgen.odtgen` from the same
+``LOAD_RULES`` table and the same model as the SQL phases, so the SQL text and
+the data flows implement one rule set (section 11). PIT and Bridge (task L6)
+are the only artifacts of section 11 that no target writes yet.
 
 **Atomic publication.** The whole tree is built in memory first, then staged in
 a temporary directory beside the output directory, then published. Nothing is
@@ -30,13 +31,15 @@ never touched.
 
 **Determinism.** The output depends on ``acp_model.yaml`` bytes, the metadata
 snapshot, the model version and the pinned templates of :mod:`acpgen.sqlgen` and
-nothing else: no clock, no host name, no locale, no environment lookup. Two runs
-into separate roots are byte-identical and the tree holds exactly the file set
-``manifest.json`` names.
+:mod:`acpgen.odtgen` and nothing else: no clock, no host name, no locale, no
+environment lookup. Two runs into separate roots are byte-identical and the tree
+holds exactly the file set ``manifest.json`` names.
 
 **Presentation (section 5.2).** One fixed-width table on stdout, the ``ERROR``
 token column reserved for findings (this command prints none), no line over 80
 display columns, plain ASCII, and exactly one deterministic summary line last.
+The count in that summary line is the number of files the command wrote, which
+is the number of files the tree holds - it is derived, never a pinned numeral.
 
 No credential is read here and none can be written: this module never opens
 ``conn.yaml``.
@@ -63,14 +66,14 @@ TARGETS = {
     TARGET_DDL: (rules.PHASE_DDL,),
     TARGET_LOAD: (rules.PHASE_LOAD,),
     TARGET_ODT: (odtgen.PHASE_ODT,),
-    # ``all`` keeps the two SQL phases of tasks L3 and L4. Folding the ODT phase
-    # into it would rewrite seven committed L3/L4 assertions that pin the exact
-    # tree, the manifest entries and the summary line of ``--target all`` (the
-    # L4 goldens) - a reshape of accepted output rather than the append-only
-    # exception this task was granted. ``--target odt`` is therefore requested
-    # explicitly; `docs/tasks/L5.md` records the one-line change and the seven
-    # assertions that would have to move with the primary thread's authority.
-    TARGET_ALL: (rules.PHASE_DDL, rules.PHASE_LOAD),
+    # T7: ``all`` is the whole tree of section 11 - the two SQL phases and the
+    # ODT phase. A generate of the default target therefore produces
+    # ``out/ddl``, ``out/load`` and ``out/odt``, the manifest names all three
+    # phases, and ``deploy --dry-run`` over that tree finds ODT steps. The seven
+    # committed L3/L4 assertions that pinned the two-phase ``all`` were
+    # re-pinned in the same commit; `docs/tasks/generate-target-all.md` records
+    # each one.
+    TARGET_ALL: (rules.PHASE_DDL, rules.PHASE_LOAD, odtgen.PHASE_ODT),
 }
 UNBUILT_TARGETS = ()
 
@@ -126,6 +129,29 @@ def model_sha256(path):
     """Return the SHA-256 of the bytes of ``acp_model.yaml``."""
 
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def refuse_unbuildable(current):
+    """Raise the first coded refusal of a model the generator cannot build.
+
+    The list comes from :func:`acpgen.sqlgen.refusals` and is the same one
+    :mod:`acpgen.validate` reports, so ``validate`` and ``generate`` refuse with
+    one code and one message for the same model (defects ``DB-20`` and
+    ``DB-23``).
+
+    Args:
+        current: the loaded :class:`acpgen.model.Model`.
+
+    Raises:
+        acpgen.errors.GenerationError: the model holds a standard satellite
+            without an attribute column, or a PIT over a multi-active
+            satellite.
+    """
+
+    found = sqlgen.refusals(current)
+    if found:
+        code, message = found[0]
+        raise _fail(code, message)
 
 
 def _snapshot(base, current):
@@ -253,6 +279,7 @@ def run_generate(args, workspace_root=None, log_path=None):
     if not model_path.is_file():
         raise _fail("GENERATE_MODEL_MISSING", f"{MODEL_FILE} is missing.")
     current = model.load_model(model_path)
+    refuse_unbuildable(current)
     found = _snapshot(base, current)
     digest = model_sha256(model_path)
     logger.debug("generate: target %s, phases %s", getattr(args, "target", None),
