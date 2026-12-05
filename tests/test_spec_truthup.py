@@ -493,7 +493,7 @@ class RedactionInvariantTests(unittest.TestCase):
 
     def test_the_key_set_is_the_code_constant(self):
         listed = held_key_names(self.text)
-        self.assertEqual(len(listed), 8, listed)
+        self.assertEqual(len(listed), 9, listed)
         self.assertEqual(listed, tuple(transcripts.SECRET_KEYS))
 
     def test_the_shape_set_is_eight_shapes(self):
@@ -512,10 +512,10 @@ class RedactionInvariantTests(unittest.TestCase):
         self.assertIn("`key: ***REDACTED***`", body)
 
     def test_a_missing_key_reddens_the_comparison(self):
-        planted = self.text.replace("`authorization`, `auth`.", "`authorization`.", 1)
+        planted = self.text.replace(", `cookie`", "", 1)
         self.assertNotEqual(planted, self.text, "the planting must change the text")
         listed = held_key_names(planted)
-        self.assertEqual(len(listed), 7, listed)
+        self.assertEqual(len(listed), 8, listed)
         self.assertNotEqual(listed, tuple(transcripts.SECRET_KEYS))
 
 

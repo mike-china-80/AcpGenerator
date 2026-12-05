@@ -20,6 +20,10 @@ it is written so that drift reddens it:
   points' own output, never by importing the module's constant; a stored
   ``command`` keeps the argv form ``***``; a temp copy that sets the placeholder
   to ``***`` and drops the separator reddens both assertions.
+- an argv is asserted by position as well as by shape: every flag spelling of the
+  closed key set masks its immediate successor, one prose negative keeps its own
+  successor readable, and the record the writer stores for the same argv is
+  measured on its own file.
 - the differential against ``achat/monitoring/redact.py`` is one class of bonus
   evidence, never the proof: every property above is asserted without it.
 - the two admissible residues carry ``BLK-`` codes: ``BLK-REDACT-PROSE-VALUE`` (a
@@ -277,7 +281,7 @@ class ClosedSetsReadFromTheAuthorityTest(unittest.TestCase):
     """The two closed sets come out of the norm text, not out of a typed list."""
 
     def test_the_key_set_is_the_authority_list_in_order(self):
-        self.assertEqual(len(KEY_NAMES), 8, "the invariant lists eight names")
+        self.assertEqual(len(KEY_NAMES), 9, "the invariant lists nine names")
         self.assertEqual(tuple(transcripts.SECRET_KEYS), KEY_NAMES,
                          "the closed key set must be read from `R-A-03`, in its order")
 
@@ -298,7 +302,7 @@ class ClosedSetsReadFromTheAuthorityTest(unittest.TestCase):
         self.assertEqual(len(claims(reworded, "bearer token")), 0)
 
     def test_a_name_removed_from_the_authority_reddens_the_comparison(self):
-        planted = authority_text().replace("`authorization`, `auth`.", "`authorization`.", 1)
+        planted = authority_text().replace(", `cookie`", "", 1)
         self.assertNotEqual(planted, authority_text(), "the planting must change the text")
         planted_names = authority_key_names(planted)
         self.assertEqual(len(planted_names), len(KEY_NAMES) - 1)
@@ -308,17 +312,17 @@ class ClosedSetsReadFromTheAuthorityTest(unittest.TestCase):
         self.assertEqual(tuple(transcripts.secret_keys_from(planted)), planted_names)
 
     def test_a_name_added_to_the_authority_reaches_the_detector(self):
-        planted = authority_text().replace("`authorization`, `auth`.",
-                                           "`authorization`, `auth`, `cookie`.", 1)
+        planted = authority_text().replace("`, `cookie`.", "`, `cookie`, `passphrase`.", 1)
         planted_names = transcripts.secret_keys_from(planted)
         self.assertEqual(len(planted_names), len(KEY_NAMES) + 1)
         self.assertNotEqual(tuple(planted_names), tuple(transcripts.SECRET_KEYS))
         # Propagation, measured: the alternation built from the planted list covers
         # the new name, so a widened authority widens the detector at the next
-        # import. This is also why `set-cookie` is not masked today: `cookie` is not
-        # in the closed set (`BLK-REDACT-OPEN-KEYS`).
+        # import. This is also how `cookie` reached the closed set: the widening the
+        # operator ordered for `set-cookie` is one name in the norm, and the
+        # detector followed it without a second literal.
         alternation = transcripts.key_alternation(planted_names)
-        self.assertTrue(re.search(rf"(?i)(?:{alternation})=", "set-cookie=opaque-value"))
+        self.assertTrue(re.search(rf"(?i)(?:{alternation})=", "passphrase=opaque-value"))
 
     def test_a_reworded_shape_reddens_the_shape_read(self):
         planted = authority_text().replace("3. a `bearer` token;", "3. a `bearer` credential;", 1)
@@ -489,6 +493,93 @@ class PatternStageTest(unittest.TestCase):
         # Control: the same header name in prose carries no separator, so it stays.
         self.assertEqual(transcripts.redact_text("the Authorization header is documented"),
                          "the Authorization header is documented")
+
+
+class ArgvArrayTest(_WorkspaceCase):
+    """An argv arrives one element per token: a secret flag masks its successor.
+
+    The shape rules see one string at a time, so `["deploy", "--password",
+    "hunter2"]` carries no shape on either of its last two leaves: the flag element
+    has no value after it to mask and the value element has no key before it. The
+    norm's positional rule is what closes the pair, and these fixtures are the
+    spellings it must cover.
+    """
+
+    # One fixture per flag spelling the closed key set admits: the long form, the
+    # single-dash form, the attached separator, and two prefixed family names.
+    ARGV_CASES = (
+        ("long flag", ["deploy", "--password", "hunter2"]),
+        ("single-dash flag", ["deploy", "-password", "hunter2"]),
+        ("attached separator", ["deploy", "--password=", "hunter2"]),
+        ("prefixed family name", ["deploy", "--db-password", "hunter2"]),
+        ("hyphenated closed name", ["deploy", "--api-key", "hunter2"]),
+    )
+
+    # A stored message whose tool call carries an argv: the shape the capture path
+    # sees, and the one `S-12` measured as absent from this suite.
+    entries = [fixtures.record(seq=1, method="session/request_permission",
+                               params={"toolCall": {"rawInput": {
+                                   "command": ["deploy", "--password", "hunter2"]}}})]
+
+    def test_every_flag_spelling_masks_its_successor(self):
+        secret = "hunter2"
+        for label, argv in self.ARGV_CASES:
+            with self.subTest(spelling=label):
+                masked = transcripts.redact(argv)
+                self.assertEqual(len(masked), len(argv), "the argv keeps its shape")
+                self.assertEqual(masked[:-1], argv[:-1], "the flag itself stays readable")
+                self.assertEqual(masked[-1], MASKED, "the successor is the secret")
+                self.assertNotIn(secret, json.dumps(masked))
+        # Planted violation: the detector as it stood before this rule masks no
+        # element of any fixture, so not one row above can pass on it.
+        for label, argv in self.ARGV_CASES:
+            with self.subTest(spelling=label):
+                self.assertEqual(withdrawn_redact(argv), argv,
+                                 "the pre-rule detector leaves the pair in the clear")
+
+    def test_a_pair_inside_one_element_is_masked_by_the_text_stage(self):
+        self.assertEqual(transcripts.redact(["--password=hunter2"]),
+                         [f"--password={MASKED}"])
+        self.assertEqual(transcripts.redact_text("deploy --password hunter2"),
+                         f"deploy --password {MASKED}")
+
+    def test_a_prose_negative_keeps_its_successor_readable(self):
+        # A closed key name in prose is not a flag: no leading dash, no separator,
+        # so the positional rule does not fire and the next element is prose too.
+        prose = ["the password field is empty", "rotated quarterly"]
+        self.assertEqual(transcripts.redact(prose), prose)
+        # And a flag of another name is not a secret flag, so its value stays.
+        self.assertEqual(transcripts.redact(["--help", "hunter2"]), ["--help", "hunter2"])
+        # Control: the same two lists with a secret flag in front do mask.
+        self.assertEqual(transcripts.redact(["--password", "rotated quarterly"])[1], MASKED)
+
+    def test_the_writer_masks_the_array_in_the_durable_artifact(self):
+        # The durable artifact: what the writer stores, measured on its own file.
+        # `--raw` is byte-identical to that artifact by norm, so this one file is
+        # the evidence for both claims: no argv secret is stored, and none is read.
+        captured = fixtures.seeded_run(fixtures.scratch_directory(self, "redaction-argv-"), [])
+        writer = transcripts.TranscriptWriter(captured["path"])
+        for entry in self.entries:
+            writer.capture("in", json.dumps(entry))
+        stored = captured["path"].read_text(encoding="utf-8")
+        self.assertNotIn("hunter2", stored, "the durable artifact must not carry it")
+        self.assertIn(MASKED, stored)
+        captured_store = Store(captured["directory"])
+        self.addCleanup(captured_store.close)
+        raw = views.transcript_text(captured_store, captured["run"], captured["step"],
+                                    None, True, None, width=WIDTH)
+        self.assertNotIn("hunter2", raw, "`--raw` prints the stored redacted JSONL")
+
+    def test_the_read_gate_masks_the_array_on_every_surface(self):
+        # A stored record that still carries the secret - the read gate's own
+        # input, so a surface that un-masks has nowhere to hide.
+        self.assertIn("hunter2", self.stored["path"].read_text(encoding="utf-8"))
+        pretty = views.transcript_text(self.store(), self.stored["run"], self.stored["step"],
+                                      None, False, None, width=WIDTH)
+        self.assertNotIn("hunter2", pretty, "the UPDATE render must not carry it")
+        for surface, lines in self.surface_lines().items():
+            with self.subTest(surface=surface):
+                self.assertNotIn("hunter2", "\n".join(lines))
 
 
 class MaskedFormAtTheEntryPointsTest(_WorkspaceCase):
@@ -684,11 +775,12 @@ class ResidueTest(unittest.TestCase):
                          f"Basic {MASKED}")
 
     def test_blk_redact_open_keys_records_what_the_closed_key_set_leaves(self):
-        # `R-A-03` closes the key set at eight names. A *key* outside it is masked
-        # only when its value carries a shape - including `set-cookie`, which is a
-        # key of `achat`'s wider set and of none of this norm's.
+        # `R-A-03` closes the key set at nine names. A *key* outside it is masked
+        # only when its value carries a shape - and the hyphen family is the case
+        # the widening does not reach, because the key stage is exact membership:
+        # `cookie` is closed, `set-cookie` is not.
         open_keys = {name: expr for name, expr in
-                     (("set-cookie", "session=opaque-value"),
+                     (("set-cookie", "opaque-value"),
                       ("client_secret", "opaque-value"),
                       ("private_key", "opaque-value"))}
         masked = transcripts.redact(open_keys)
@@ -696,11 +788,15 @@ class ResidueTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(masked[name], value,
                                  "an open key must not be claimed as masked")
+        # The text form is masked: the name is closed and the assignment carries a
+        # shape, so the hyphen prefix stays readable and the value does not.
         self.assertEqual(transcripts.redact_text("set-cookie: session=opaque-value"),
-                         "set-cookie: session=opaque-value")
-        # Controls: a closed name masks the same value, and a value carrying an
-        # inner assignment on a closed name is masked inside an open key too.
+                         f"set-cookie: {MASKED}")
+        # Controls: a closed name masks the same value - including `cookie`, the
+        # name the widening added - and a value carrying an inner assignment on a
+        # closed name is masked inside an open key too.
         self.assertEqual(transcripts.redact({"auth": "opaque-value"}), {"auth": MASKED})
+        self.assertEqual(transcripts.redact({"cookie": "opaque-value"}), {"cookie": MASKED})
         self.assertEqual(transcripts.redact({"set-cookie": "token=opaque-value"}),
                          {"set-cookie": f"token={MASKED}"})
 

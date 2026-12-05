@@ -197,6 +197,14 @@ _SECRET_NAMES = key_alternation(SECRET_KEYS)
 _SECRET_KEY = f"{KEY_PREFIX}(?:{_SECRET_NAMES})"
 _FLAG_KEY = f"--?{KEY_PREFIX}(?:{_SECRET_NAMES}){KEY_PREFIX}"
 
+# An argv element that is nothing but a secret flag (`--password`, `-password`,
+# `--password=`, `--db-token`). An argv arrives as one element per token, so the
+# flag and its value are two leaves and neither carries a shape on its own: the
+# flag element has no value after it to mask, and the value element has no key
+# before it. The rule below is therefore positional, and it is built from the same
+# derived alternation the text rules use.
+_SECRET_FLAG_ELEMENT = re.compile(rf"(?i)^{_FLAG_KEY}[=:]?$")
+
 # Shape 1: a closed key name, a separator and a scheme word. The whole line is the
 # credential set - a Digest header is one line of `key=value` pairs, so masking
 # only its first token would leave `response=...`, the actual credential, in place.
@@ -318,14 +326,41 @@ def _timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
+def is_secret_flag(element):
+    """True when an argv element is nothing but a closed key name in flag form."""
+    return isinstance(element, str) and bool(_SECRET_FLAG_ELEMENT.match(element))
+
+
+def redact_argv(items):
+    """Mask a list of argv elements: a secret flag masks its immediate successor.
+
+    The list form is not a string, so the shape rules never see the pair: `redact`
+    masks one leaf at a time and `--password` followed by a separate `hunter2`
+    carries no shape on either leaf. `R-A-03` states the positional rule for an
+    argv, and this is it. The successor is masked whatever its type, because a
+    value handed to a secret flag is the secret by position, not by shape.
+    """
+    masked = []
+    mask_next = False
+    for item in items:
+        if mask_next:
+            masked.append(REDACTED)
+            mask_next = False
+            continue
+        masked.append(redact(item))
+        mask_next = is_secret_flag(item)
+    return masked
+
+
 def redact(value):
     """Mask a record: a closed key name's value, and the pattern stage everywhere.
 
     `R-A-03`: "a string value is masked by the shape set as well as by the key
     set", so every string leaf goes through `redact_text()` and not only the leaves
-    of a non-secret key. The key stage is closed - the eight names the authority
-    lists - so a *key* outside that set is masked only when its value carries a
-    shape; `BLK-REDACT-OPEN-KEYS` records that residue.
+    of a non-secret key, and an argv is masked by position (`redact_argv`). The key
+    stage is closed - the nine names the authority lists - so a *key* outside that
+    set is masked only when its value carries a shape; `BLK-REDACT-OPEN-KEYS`
+    records that residue.
     """
     if isinstance(value, dict):
         return {
@@ -333,7 +368,7 @@ def redact(value):
             for key, item in value.items()
         }
     if isinstance(value, list):
-        return [redact(item) for item in value]
+        return redact_argv(value)
     if isinstance(value, str):
         return redact_text(value)
     return value

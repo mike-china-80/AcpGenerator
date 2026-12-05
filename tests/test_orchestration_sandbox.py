@@ -59,6 +59,14 @@ CHILD_SCRIPT = (
     "with open(sys.argv[1], 'w', encoding='utf-8') as handle:\n"
     "    json.dump(dict(os.environ), handle)\n"
 )
+
+# The same child, recording its own working directory: the evidence for §19.1's
+# `cwd` sentence, measured on the child rather than on the value handed to it.
+CWD_CHILD_SCRIPT = (
+    "import os, sys\n"
+    "with open(sys.argv[1], 'w', encoding='utf-8') as handle:\n"
+    "    handle.write(os.getcwd())\n"
+)
 # A distinctive value for the "never echoed" checks: a host, a port and a
 # user-ish prefix, so a refusal that leaked any part of it is visible.
 REMOTE_DISPLAY = "evil.example.invalid:5555"
@@ -448,6 +456,83 @@ class StartCallSiteTests(unittest.TestCase):
         """Only sandbox runs are default-deny; the console's own runs inherit."""
         env = self._execute()
         self.assertIsNone(env)
+
+    def test_a_sandbox_run_hands_the_backend_the_sandbox_worktree(self):
+        """§19.1: the child's `cwd` is the sandbox path, not the console's."""
+        self._execute(sandbox_row="sb")
+        expected = sandbox.resolve_contained(
+            self.workspace, self.workspace / "build" / "worktrees" / "sb")
+        self.assertEqual(self.RecordingBackend.calls[-1].workspace, expected)
+        self.assertNotEqual(self.RecordingBackend.calls[-1].workspace, self.workspace)
+
+    def test_an_ordinary_run_hands_the_backend_the_console_workspace(self):
+        self._execute()
+        self.assertEqual(self.RecordingBackend.calls[-1].workspace, self.workspace)
+
+
+class ChildWorkingDirectoryTests(unittest.TestCase):
+    """The child's own `cwd`, recorded by the child, through `execute_step`.
+
+    The seam above proves which path `execute_step` hands over; this class proves
+    the backend starts the child in it, so the two halves of §19.1's sentence are
+    measured separately and neither can pass on the other's strength alone.
+    """
+
+    class CwdRecordingCodex(Codex):
+        """The real backend and the real transport; only the session layer is stubbed."""
+
+        recorded = None
+        directory = None
+
+        def __init__(self, workspace, command=None, transcript=None, env=None):
+            directory = Path(tempfile.mkdtemp(prefix="child-cwd-"))
+            type(self).directory = directory
+            type(self).recorded = directory / "cwd.txt"
+            super().__init__(workspace, command=[sys.executable, "-c", CWD_CHILD_SCRIPT,
+                                                 str(type(self).recorded)],
+                             transcript=transcript, env=env)
+
+        def start_or_resume(self, previous_session, write):
+            return "session-1"
+
+        def run(self, session_id, prompt, stopped, record_turn):
+            self.process.wait(timeout=60)
+            record_turn("turn-1")
+            return "passed", "done"
+
+    def setUp(self):
+        self.workspace = Path(tempfile.mkdtemp(prefix="child-cwd-workspace-"))
+        self.addCleanup(shutil.rmtree, self.workspace, True)
+        self.store = Store(self.workspace / ".acp-orchestrator")
+        self.addCleanup(self.store.close)
+
+    def _execute(self, sandbox_name=None):
+        run_id = self.store.create("codex", "a request", [(name, []) for name in AGENT_STEPS])
+        if sandbox_name is not None:
+            worktree = self.workspace / "build" / "worktrees" / sandbox_name
+            worktree.mkdir(parents=True, exist_ok=True)  # as `sandbox create` would
+            self.store.add_sandbox(sandbox_name, worktree, "HEAD")
+            self.store.set_sandbox_agent(sandbox_name, None, run_id)
+        step, attempt_id = self.store.claim(run_id)
+        with unittest.mock.patch.object(main_module, "Codex", self.CwdRecordingCodex):
+            status, result, _questions = main_module.execute_step(
+                self.store, self.workspace, self.store.run(run_id), step, attempt_id
+            )
+        self.assertEqual(status, "passed", result)
+        self.addCleanup(shutil.rmtree, self.CwdRecordingCodex.directory, True)
+        return Path(self.CwdRecordingCodex.recorded.read_text(encoding="utf-8").strip())
+
+    def test_a_sandbox_run_starts_the_child_in_the_sandbox_worktree(self):
+        recorded = self._execute(sandbox_name="sb")
+        expected = sandbox.resolve_contained(
+            self.workspace, self.workspace / "build" / "worktrees" / "sb")
+        self.assertEqual(recorded, Path(expected).resolve())
+        self.assertNotEqual(recorded, Path(self.workspace).resolve(),
+                            "the console workspace is what the defect used to hand over")
+
+    def test_an_ordinary_run_starts_the_child_in_the_console_workspace(self):
+        recorded = self._execute()
+        self.assertEqual(recorded, Path(self.workspace).resolve())
 
 
 class ConsoleRefusalTests(unittest.TestCase):

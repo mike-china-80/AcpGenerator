@@ -201,13 +201,17 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         backend = VibeAcp if kind == "vibe" else Codex
-        # OD-17 (spec section 19.1): a sandbox run's child gets the default-deny
-        # allowlist plus this run's display grant, handed here and then to
-        # Popen; any other run keeps inheriting the console's environment.
+        # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
+        # worktree and gets the default-deny allowlist plus this run's display
+        # grant, handed here and then to Popen's cwd and env; any other run keeps
+        # the console's workspace and inherits the console's environment.
         child_env = None
-        if store.sandbox_for_run(run_id) is not None:
+        child_workspace = workspace
+        sandbox_row = store.sandbox_for_run(run_id)
+        if sandbox_row is not None:
             child_env = sandbox_module.spawn_env(store.run_env(run_id))
-        with backend(workspace, transcript=transcript, env=child_env) as agent:
+            child_workspace = sandbox_module.resolve_contained(workspace, sandbox_row["path"])
+        with backend(child_workspace, transcript=transcript, env=child_env) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),

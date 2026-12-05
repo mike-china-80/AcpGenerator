@@ -10,7 +10,7 @@ each of them can redden:
   the component spec must match its own pair, and the pinned commit must carry
   the pinned authority blob, so a declared locator is an anchor rather than a
   decorative string.
-* **the heading set** - the seven security sections are declared as
+* **the heading set** - the eight security sections are declared as
   ``(document, part, section number, stable prefix)`` locators and compared with
   what the two files actually carry by **set equality**. An absent heading
   reddens, a stray heading reddens (a heading carrying a declared prefix at
@@ -90,6 +90,7 @@ DECLARED_HEADINGS = (
     (DOCUMENT_AUTHORITY, "A", "9.4", "Two-phase MCP confirm \u2014 one-time tokens"),
     (DOCUMENT_AUTHORITY, "A", "10", "Guardrails for control actions"),
     (DOCUMENT_AUTHORITY, "A", "16.5", "Guardrails and security"),
+    (DOCUMENT_AUTHORITY, "A", "16.8", "Live tail of the selected transcript"),
     (DOCUMENT_AUTHORITY, "A", "19", "Dev sandboxes over ACP"),
     (DOCUMENT_AUTHORITY, "A", "19.2", "Guardrails"),
     (DOCUMENT_AUTHORITY, "B", "13", "Connections and secrets"),

@@ -1417,10 +1417,10 @@ in the Part A version-history trail, and `S1-20` records the reassignment.
 Redaction SHALL be one invariant: the reset path and the delta path mask the
 same forms, every surface that renders a transcript (the CLI pretty path, the
 MCP tool, the GUI live tail) masks the same forms, and no surface un-masks. The
-masked form is `key: ***REDACTED***`. The key set is closed, eight names, the
+masked form is `key: ***REDACTED***`. The key set is closed, nine names, the
 value of `transcripts.SECRET_KEYS`: `password`, `passwd`, `secret`, `token`,
-`api_key`, `apikey`, `authorization`, `auth`. The shape set is closed, eight
-shapes, taken from `achat/monitoring/redact.py`:
+`api_key`, `apikey`, `authorization`, `auth`, `cookie`. The shape set is closed,
+eight shapes, taken from `achat/monitoring/redact.py`:
 
 1. a `digest` authorization header, masked to the end of its line;
 2. a `digest` credential set, with or without an `authorization` keyword;
@@ -1433,12 +1433,17 @@ shapes, taken from `achat/monitoring/redact.py`:
 8. a prefixed provider key (`sk-…`, `ghp_…`, `github_pat_…`).
 
 A string value is masked by the shape set as well as by the key set, so a secret
-carried inside a non-secret key is masked too. The renderer's conformance is
+carried inside a non-secret key is masked too. A value handed to a secret flag is
+masked by position as well, because an argv arrives as one element per token and
+neither element carries a shape alone: a list element that is nothing but a
+closed key name in flag form (`--password`, `-password`, `--password=`) masks its
+immediate successor, whatever that successor is. The renderer's conformance is
 `T2`'s and its evidence `T3`'s; this file states the norm, and `R-A-03` is the
 sentence `views.transcript_text` and `monitor._tail_reset` must satisfy.
-*Check:* `tests/test_spec_truthup.py` reads the eight key names and the eight
-shapes out of this item, and `T2b`'s differential fixtures assert one masked form
-per shape.
+*Check:* `tests/test_spec_truthup.py` reads the nine key names and the eight
+shapes out of this item, `tests/test_spec_blob_pin.py` holds the same set against
+the detector, and `T2b`'s differential fixtures assert one masked form per shape
+plus one fixture per flag spelling of the positional rule.
 
 - **Selection drives the tail.** Exactly **one** tail state exists:
   `{key, offset, line_count}`, replaced on every selection change (no per-key

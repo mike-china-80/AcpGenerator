@@ -1,1 +1,18 @@
-# The orchestration console and its tests use only the Python standard library.
+# The direct requirements of this repository, as `pyproject.toml` declares them.
+#
+# This file is an input, not a note: `requirements.lock` is generated from it (plus
+# the pins the measured environment carries) and every distribution in that
+# closure is hash-pinned. The procedure, the measured command output and the
+# dependency-advisory consultation are in `docs/tasks/dependency-lock.md`.
+#
+# Install the console and the offline suite with:
+#   python -m pip install --require-hashes -r requirements.lock
+#
+# The live-discovery driver is a separate closure on purpose - see
+# `requirements-db.lock` and the decision in `docs/tasks/dependency-lock.md` §2.
+
+# The generator's only runtime dependency (`[project].dependencies`).
+ruamel.yaml>=0.18,<0.20
+
+# The test runner (`[project.optional-dependencies].test`).
+pytest>=8,<10

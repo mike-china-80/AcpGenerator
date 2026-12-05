@@ -225,15 +225,21 @@ counts `11` keywords — measured identical before and after this write
 - **The console's own runs still inherit.** Only a run with a `sandboxes` row is
   default-deny. Widening the allowlist to every run is a different decision and
   was not taken here.
-- **Observed, not fixed — a sandbox run's `cwd`.** §19.1 says the child runs with
-  `cwd` = the sandbox path, and the managed row records that path; `execute_step`
-  spawns with the console's workspace instead, because `sandbox run` starts no
-  process and the worker is a later `orchestration start` invocation from
-  whatever directory the operator is in. Measured: `orchestration/state.py`'s
-  `runs` table has no workspace column (`grep -n 'CREATE TABLE IF NOT EXISTS
-  runs' -A3 orchestration/state.py`), and `execute_step` passes its own
-  `workspace` argument to the backend. Outside `T2c`'s scope; reported to the
-  Lead rather than fixed, because a `cwd` change alters where an agent writes.
+- **A sandbox run's `cwd` — fixed at the v2.3.0 implement pass, not left as
+  observed.** §19.1 says the child runs with `cwd` = the sandbox path, and the
+  managed row already recorded that path; `execute_step` spawned with the
+  console's workspace instead, because `sandbox run` starts no process and the
+  worker is a later `orchestration start` invocation from whatever directory the
+  operator is in. The fix is at the start call site:
+  `execute_step` resolves `store.sandbox_for_run(run_id)` once and hands the
+  backend `sandbox_module.resolve_contained(workspace, row["path"])`, so a
+  sandbox run's child works in the worktree and an ordinary run keeps the
+  console workspace. No column was added to `runs`, and neither `§19.1` nor any
+  other specification clause moved for it. Evidence: the seam assertion
+  (`StartCallSiteTests`, which records the workspace the backend is constructed
+  with) plus the child's own recorded `cwd` through `execute_step`
+  (`ChildWorkingDirectoryTests`), one for a sandbox run and one for an ordinary
+  run.
 
 ## 8. Verification: the modules I own and the modules that import them
 

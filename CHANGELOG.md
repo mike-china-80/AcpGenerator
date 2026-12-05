@@ -8,8 +8,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A hash-pinned dependency closure (source: the v2.3.0 implement pass, `K-4` of
+  `docs/tasks/acpgen-v2.3.0-review.md` section 7): `requirements.txt` is the real
+  input (the two direct requirements of `pyproject.toml`), `requirements.lock` is
+  the eight-distribution console and test closure with one `--hash=sha256:` pin per
+  distribution, and `requirements-db.lock` is the five-distribution `db` extra
+  (`oracledb` and its four transitive distributions). Both install under
+  `pip install --require-hashes`, and the lock carries no editable VCS requirement.
+  The procedure and every decision are in `docs/tasks/dependency-lock.md`.
+- A committed dependency-advisory record (`docs/dependency-advisories.md`): the
+  OSV, GitHub Advisory Database and CISA KEV consultation of the pinned closure,
+  with source, feed and UTC timestamp per source, one control row per source on a
+  version known to carry advisories, and zero advisories or KEV entries for the
+  thirteen pinned distributions. It closes `IT-11`'s evidence and takes no
+  security verdict.
+
 - Human-readable transcript rendering (source: `spec/acpgen_and_monitor.spec`,
-  Part A v1.12 amendment, next version): `session/update` payloads (tool calls,
+  Part A `v1.15` renderer amendment — reassigned from the duplicate `v1.12` at
+  `T1b-1`; §16.12 keeps `v1.12` for version embedding): `session/update` payloads (tool calls,
   tool-call updates, agent thoughts and messages, usage), `session/request_permission`
   and permission `outcome.optionId` results, and §16.10 backend stderr records
   now render as labeled one-liners in the shared pretty renderer
@@ -176,6 +192,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A sandbox run's child works in the sandbox worktree (source: the v2.3.0
+  implement pass, `K-3`; `spec/acpgen_and_monitor.spec` §19.1): `execute_step`
+  resolved `store.sandbox_for_run(run_id)` for the environment only, so the child
+  inherited the console workspace as its `cwd` while §19.1 says the sandbox path.
+  The start call site now hands the backend
+  `sandbox.resolve_contained(workspace, row["path"])` for a sandbox run and the
+  console workspace for any other run, with no column added and no specification
+  clause amended. Evidence: the seam assertion plus the child's own recorded
+  `cwd` through `execute_step`, one sandbox run and one ordinary run
+  (`tests/test_orchestration_sandbox.py`). `docs/tasks/sandbox-env.md` and
+  `docs/monitoring.md` follow.
+- The per-run `acpgen gui` token is no longer republished in documentation:
+  `docs/tasks/L7.md` printed a run's `secrets.token_hex(16)` value verbatim and
+  now prints `<32 hex characters, redacted>`.
+- The renderer's identifier in this file is `v1.15`, not `v1.12`: the `v1.12`
+  attribution was the duplicate-token reading `T1b-1` repaired, and §16.12 keeps
+  `v1.12` for version embedding.
+- The plan's `v1.12` occurrence numeral is the measured one: 8 occurrences before
+  the rename and **3** after it, not 2 (`docs/plans/acpgen-and-monitor-plan.md`
+  §4.4, both the prose and the table row).
 - Documentation truth-up (task M0, `docs/tasks/M0.md`): the stale references to
   the merged-away `spec/agent-control-plane.spec` and `spec/acp1.spec` now
   point at `spec/acpgen.spec` with the PART qualification (Part A for the
@@ -251,6 +287,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The argv form of a secret is masked by position (source:
+  `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`, widened in the same
+  write as the key set): `transcripts.redact()` masks the element that follows a
+  list element that is nothing but a closed key name in flag form (`--password`,
+  `-password`, `--password=`, `--db-password`), so an argv carried as a JSON array
+  - `{"command": ["deploy", "--password", "hunter2"]}` - is masked in the stored
+  JSONL, on `--raw`, on the MCP tool, on `--follow` and in the GUI live tail.
+  Before this, the pair carried no shape on either leaf and `hunter2` survived
+  every one of those surfaces, with no fixture in `tests/` encoding the shape.
+  Evidence: `tests/test_orchestration_redaction.py::ArgvArrayTest`, one fixture
+  per flag spelling, one prose negative, and a red-before-green control.
+- The closed key set of `R-A-03` is nine names, `cookie` added: `set-cookie: …`
+  is now masked in text form on every surface, as plan §4.8 required and the
+  eight-name set made unsatisfiable. The key stage stays an exact-membership test,
+  so the hyphen-family **dict key** `{"set-cookie": …}` remains the recorded
+  residue `BLK-REDACT-OPEN-KEYS`, which now names it explicitly. The spec write
+  moves the blob: `authority@39d7620b` → `authority@8fc1bd41`, 3074 → 3079 lines,
+  and the pin, its heading set (`### 16.8` enumerated) and the redaction tests
+  move with it. No verdict is carried over to the new blob.
 - Redaction is one invariant across the reset path and the delta path (source:
   `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`): `monitor._tail_reset`
   renders `redact(record)` for every element, `views.transcript_text` redacts
@@ -571,7 +626,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `agents interrupt` sends `session/cancel` to vibe-acp workers (instead of
   `turn/interrupt`). Tests → `tests/test_agent_control_plane_dialect.py`.
 
-
 - `spec/acpgen.spec (Part A)` v1.6 (implemented, released in v1.7.0): UX amendments —
   selecting an ACP agent shows the process subtree running underneath
   (§16.9.1), `transcript --follow` as the CLI `tail -f` equivalent (§5.2/§8),
@@ -620,7 +674,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (Mistral Vibe in ACP mode), authenticated through the launching environment
   (e.g. `MISTRAL_API_KEY`); this removes the 401 on `api.openai.com` when no
   OpenAI credential exists on the machine.
-
 
 - `python -m orchestration agents prune [--json]`: refreshes the agent
   registry against a live process scan, then deletes rows whose pid is gone,

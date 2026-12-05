@@ -72,6 +72,41 @@ def _first_version_row(text):
     raise AssertionError("spec/acpgen_and_monitor.spec has no Version row")
 
 
+REQUIREMENT_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)")
+
+
+def hash_pinned_requirements(text):
+    """``(name, version, hashes)`` per entry of a pip requirements file.
+
+    A line ending with ``\\`` continues, so a requirement and its ``--hash=``
+    options are one entry; comment and blank lines are not entries. A line that
+    is not a ``name==version`` requirement yields ``(None, None, hashes)``, which
+    is what makes an editable or otherwise unfrozen line visible to the test.
+    """
+
+    joined, buffer = [], ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        continued = line.endswith("\\")
+        buffer += (line[:-1] if continued else line).strip() + " "
+        if not continued:
+            joined.append(buffer.strip())
+            buffer = ""
+    if buffer.strip():
+        joined.append(buffer.strip())
+    entries = []
+    for entry in joined:
+        match = REQUIREMENT_RE.match(entry)
+        hashes = tuple(re.findall(r"--hash=sha256:([0-9a-f]{64})", entry))
+        if match:
+            entries.append((match.group(1), match.group(2), hashes))
+        else:
+            entries.append((None, None, hashes))
+    return entries
+
+
 def _run_main(argv):
     """Call ``acpgen.cli.main`` in process and capture both streams."""
 
@@ -186,21 +221,46 @@ class PackagingTests(unittest.TestCase):
         for removed in ("typer", "inquirerpy", "prompt-toolkit", "questionary", "pydantic", "jinja2"):
             self.assertNotIn(removed, text)
 
-    def test_requirements_lock_is_frozen(self):
+    def test_requirements_lock_is_frozen_and_hash_pinned(self):
         self.assertTrue(LOCK_PATH.is_file(), "requirements.lock must exist at L0")
-        lines = [line for line in LOCK_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
-        self.assertTrue(lines, "requirements.lock must not be empty")
-        for line in lines:
-            with self.subTest(line=line):
-                pinned = re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*==", line) is not None
-                editable = line.startswith("-e ")
-                self.assertTrue(pinned or editable, f"not a frozen requirement: {line}")
-                self.assertEqual(line, line.rstrip(), "no trailing whitespace")
-        self.assertIn(
-            "ruamel.yaml==",
-            "\n".join(lines),
-            "the required dependency must be frozen",
-        )
+        text = LOCK_PATH.read_text(encoding="utf-8")
+        entries = hash_pinned_requirements(text)
+        self.assertTrue(entries, "requirements.lock must not be empty")
+        for name, version, hashes in entries:
+            with self.subTest(requirement=name):
+                self.assertIsNotNone(name, f"not a frozen requirement line in: {text!r}")
+                self.assertTrue(version, "a pinned requirement carries an exact version")
+                self.assertTrue(hashes, "every distribution must carry a --hash=sha256: pin")
+                for digest in hashes:
+                    self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        names = {name for name, _, _ in entries}
+        self.assertIn("ruamel.yaml", names, "the required dependency must be frozen")
+        # An editable checkout cannot be hash-pinned, so the lock must not carry one:
+        # `pip install --require-hashes` refuses it, and the enforcement is the point.
+        offenders = [line.strip() for line in text.splitlines()
+                     if line.strip().startswith(("-e ", "--editable", "git+", "-r "))]
+        self.assertEqual(offenders, [], "an editable or VCS requirement belongs outside the lock")
+
+    def test_the_hash_pin_reading_reddens_on_an_unpinned_entry(self):
+        # Planted violation: drop the hash continuation of the first requirement,
+        # so that distribution is pinned but not hash-pinned. The reading must show
+        # it unsupported, which is what makes the assertions above the pins'
+        # property rather than the parser's silence.
+        lines = LOCK_PATH.read_text(encoding="utf-8").splitlines()
+        for index, line in enumerate(lines):
+            if line.strip() and not line.strip().startswith("#") and line.rstrip().endswith("\\"):
+                lines[index] = line.rstrip()[:-1].rstrip()
+                removed = lines.pop(index + 1)
+                self.assertIn("--hash=sha256:", removed, "the planting must remove a pin")
+                break
+        else:  # pragma: no cover - the lock always carries a continuation line
+            self.fail("requirements.lock carries no continuation line to plant against")
+        without_a_pin = hash_pinned_requirements("\n".join(lines))
+        self.assertIn((), [hashes for _name, _version, hashes in without_a_pin],
+                      "one distribution must lose its pin")
+        real = hash_pinned_requirements(LOCK_PATH.read_text(encoding="utf-8"))
+        self.assertNotIn((), [hashes for _name, _version, hashes in real],
+                         "and the real lock must keep every pin")
 
     def test_distribution_version_matches_the_module(self):
         _repo_on_path()
