@@ -37,6 +37,10 @@ RELEASE_RE = re.compile(r"release\s+v(\d+\.\d+\.\d+)", re.IGNORECASE)
 
 SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE | re.MULTILINE)
 
+# The release authority: the one file under `spec/` that carries the `Version`
+# row. Its path is written here once and nowhere else (spec Part A section 20 V4).
+AUTHORITY_SPEC_PATH = Path("spec") / "acpgen_and_monitor.spec"
+
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
 BRANCH_UNRESOLVED = "E-DELIVERY-BRANCH-UNRESOLVED"
@@ -53,12 +57,13 @@ BRANCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+/-]{0,199}$")
 
 
 def spec_release(workspace):
-    """The release version declared in the spec header (`spec/acpgen.spec`).
+    """The release version declared in the authority's header (`spec/acpgen_and_monitor.spec`).
 
-    The spec is the single source of truth for the version: `--release` takes
-    no argument and resolves to this value.
+    The authority is the single source of truth for the version: `--release`
+    takes no argument and resolves to this value. The file is named once, by
+    `AUTHORITY_SPEC_PATH`; the pattern stays frozen (spec Part A section 20 V4).
     """
-    spec = Path(workspace) / "spec" / "acpgen.spec"
+    spec = Path(workspace) / AUTHORITY_SPEC_PATH
     try:
         text = spec.read_text(encoding="utf-8")
     except OSError:

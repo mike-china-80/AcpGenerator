@@ -30,7 +30,7 @@ import support.collection as collection
 import support.staticscan as staticscan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SPEC_PATH = REPO_ROOT / "spec" / "acpgen.spec"
+SPEC_PATH = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
 INIT_PATH = REPO_ROOT / "acpgen" / "__init__.py"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LOCK_PATH = REPO_ROOT / "requirements.lock"
@@ -71,7 +71,7 @@ def _first_version_row(text):
         match = VERSION_ROW_RE.match(line)
         if match:
             return index, match.group(1)
-    raise AssertionError("spec/acpgen.spec has no Version row")
+    raise AssertionError("spec/acpgen_and_monitor.spec has no Version row")
 
 
 def _run_main(argv):

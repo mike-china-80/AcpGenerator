@@ -141,8 +141,8 @@ def parser():
     )
     deliver_cmd.add_argument("--release", action="store_true",
                              help="Also create the release branch and annotated tag at the published "
-                                  "commit; the version is read from the spec header (spec/acpgen.spec), "
-                                  "never passed as an argument.")
+                                  "commit; the version is read from the release authority's Version "
+                                  "row (delivery.spec_release), never passed as an argument.")
     deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
     commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
     gui_cmd = commands.add_parser("agent-monitoring", help="Open the local desktop agent-monitoring GUI (tkinter, stdlib only).")
@@ -425,7 +425,7 @@ def main(argv=None, workspace=None):
         if args.action == "deliver":
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
-                print("delivery: no Version found in spec/acpgen.spec header; skipping release", flush=True)
+                print("delivery: no Version found in the release authority header; skipping release", flush=True)
             delivery_module.deliver(workspace, release=release, push=not args.no_push)
             return 0
         if args.action == "mcp":

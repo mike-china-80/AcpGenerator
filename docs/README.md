@@ -8,7 +8,8 @@ rules that AI agents follow in this repository.
 | --- | --- |
 | [README.md](../README.md) | Project overview, virtual environment, `acpgen` commands, team workflow quick start, workflow console quick reference. |
 | [AGENTS.md](../AGENTS.md) | Agent instructions: autonomy, team workflow policy, language, verification, out-of-scope decisions, task branches and releases, commit and push. |
-| [spec/acpgen.spec (Part B)](../spec/acpgen.spec) | Specification of the `acpgen` console application (CDC_view metadata to Raw Data Vault 2.1 model, generation, ODT deployment). |
+| [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) | **The release authority**: Part A (control plane, `orchestration/`), Part B (the `acpgen` console application: CDC_view metadata to Raw Data Vault 2.1 model, generation, ODT deployment) and the `Version` row every reader resolves. |
+| [spec/monitoring.spec](../spec/monitoring.spec) | The `achat` monitoring component (Part C), a `Component version` file with no `Version` row. |
 | [Team workflow per client](team-workflow.md) | How to use the team workflow from each AI client: Codex, Claude Code, Mistral Vibe, Google Antigravity, generic subagents; role gatekeeping model; model selection per client. |
 | [Git and ACP best practices](git-acp-practices.md) | Git branch/push/merge rules (task branches cut from the default branch, `--no-ff` merge commits into it, persisted `vX.Y.Z` version branches on the remote) and ACP run practices (allowlist, resume, heartbeat, cancellation, capture). |
 | [Orchestration console](orchestration.md) | How to drive the team workflow with the `python -m orchestration` commands and ACP manifests. |
@@ -16,7 +17,54 @@ rules that AI agents follow in this repository.
 | [tasks/](tasks/) | Per-task notes `docs/tasks/<id>.md`: user-visible changes, how to try them, verification evidence, known limitations. |
 | `docs/releases/` | Version documents `docs/releases/vX.Y.Z.md`, written by the Documentalist at each agreed version. |
 
+## Specification authority
+
+- **One authority, one row.** `spec/acpgen_and_monitor.spec` is the **release
+  authority**: its top `Version` row is the release version, and it is the only
+  file under `spec/` that carries a `Version` row. Every other specification file
+  declares a `Component version` row, whose key and cell `SPEC_VERSION_RE`
+  cannot match (spec Part A §20 V1 and V2).
+- **One path constant.** The authority is named once, by the module constant
+  `AUTHORITY_SPEC_PATH` in `orchestration/delivery.py`, and read by
+  `delivery.spec_release()`, which returns `v2.3.0` for this tree. The pattern
+  `SPEC_VERSION_RE` is frozen; the file it opens is not (spec Part A §20 V4). The
+  runnable check is in [tasks/spec-authority.md](tasks/spec-authority.md).
+- **The uniqueness control.** `tests/test_spec_authority.py` asserts that exactly
+  one file under `spec/` carries a `Version` row and that it is the file
+  `spec_release` resolves, and it proves that control fail-able by planting a
+  second row in a temporary copy.
+- **A verdict binds to a blob.** A specification approval or review holds for the
+  sha256 and line count it was taken on, not for a branch. A write that touches
+  the security clause set voids the ITSO verdict until the set is re-reviewed at
+  the new blob. The re-pin procedure is in [AGENTS.md](../AGENTS.md),
+  "Specification custodianship and the blob pin".
+- **The retired file.** `spec/acpgen.spec` was retired at the authority switch
+  (plan [acpgen-and-monitor-plan.md](plans/acpgen-and-monitor-plan.md), task
+  `T1a`). It is not restored and not recreated: the 2489-line merged text stays
+  recoverable from the object store —
+  `git cat-file blob 0a51818ca85c78f0a7f41afb89195d6696494e70` (2489 lines,
+  sha256 `328bd134…`), also reachable as `git show 97924a0:spec/acpgen.spec` —
+  and the 292-line `acpgen2` proposal it briefly held stays at
+  `32a998d:spec/acpgen.spec` (292 lines, sha256 `789baa78…`). The records are
+  [tasks/spec-authority.md](tasks/spec-authority.md) and
+  [tasks/plan-hygiene.md](tasks/plan-hygiene.md).
+
 ## Documentation conventions
+
+### Correction notice for a retired path
+
+A page that cites a retired or superseded specification path is **corrected in
+place**: never deleted, never silently re-pointed. The correction is exactly one
+blockquote line, placed with the page's other banner lines:
+
+> Correction notice: this page cites `spec/acpgen.spec`, retired at the authority switch; read each citation against `spec/acpgen_and_monitor.spec`.
+
+Rules for the notice: keep it on one line so that a single
+`grep "Correction notice"` finds it; do not reword it per page (if the wording
+must change, change this template first); a corrected page keeps its historical
+claims and its historical section numbers, qualified by part; the sweep that
+applies the notice is the documentation task of the plan that retires the file,
+not the code change that retires it.
 
 ### Evidence status banner
 

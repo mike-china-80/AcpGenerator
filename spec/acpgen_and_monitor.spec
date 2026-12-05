@@ -815,11 +815,13 @@ pushes the integration branch, and verifies the published commit with
 `ls-remote`; a mismatch fails the delivery.
 When a run completes on a `task/*` branch, `start` auto-delivers (skip with
 `--no-deliver`), detecting the release version from a `release vX.Y.Z` marker
-in the run request, falling back to the spec header `Version`). `--release`
-takes **no argument**: the version is always read from the `spec/acpgen.spec`
-header (the spec is the judge), and the `vX.Y.Z` branch + annotated tag are
-created at the published commit and pushed; existing refs are never
-overwritten. After a verified push, the
+in the run request, falling back to the release authority's `Version` row).
+`--release` takes **no argument**: the version is always read from the `Version`
+row of the release authority, `spec/acpgen_and_monitor.spec` (§20 V1), through
+`delivery.spec_release()`, which names that file once, by its module constant
+`AUTHORITY_SPEC_PATH`, while `SPEC_VERSION_RE` stays frozen (§20 V4); the
+`vX.Y.Z` branch + annotated tag are created at the published commit and pushed;
+existing refs are never overwritten. After a verified push, the
 local checkout is synced (`checkout <integration branch>` + `merge --ff-only
 origin/<integration branch>`, best-effort). Delivery refuses a dirty worktree
 and a non-`task/*` branch.
@@ -2395,11 +2397,17 @@ that decision authorizes the loopback pages only.
   `[tool.setuptools.dynamic] version = {attr = "acpgen.__version__"}`), so the
   distribution version and the embedded version cannot drift. No second place
   writes the version.
-- **V4 - the seam is frozen.** `orchestration/delivery.py` - `SPEC_VERSION_RE`
-  and `spec_release()` - keeps its behaviour and its pattern: the first matching
-  row wins, a missing spec returns `None`, and a spec without a matching row
-  makes `deliver` refuse. Reading the release version is outside every task's
-  edit scope; changing that module is a separate decision with its own review.
+- **V4 - the seam is frozen, the path is one constant.**
+  `orchestration/delivery.py` freezes the *mechanism*: `SPEC_VERSION_RE` keeps
+  its pattern byte for byte, and `spec_release()` keeps its verdicts - the first
+  matching row wins, a missing file returns `None`, and a file without a
+  matching row makes `deliver` refuse. What is **not** frozen is the file it
+  opens: the release authority is named **once**, by the module constant
+  `AUTHORITY_SPEC_PATH`, whose value is `spec/acpgen_and_monitor.spec` (V1). A
+  change of authority is one edit to that constant - never a second path literal
+  in the module and never a change to the pattern. Reading the release version
+  is outside every task's edit scope; changing that module is a separate
+  decision with its own review.
 - **V5 - what the tests assert.** A test reads the first `Version` row of this
   file at test time and asserts that `acpgen.__version__` equals the cell with
   its leading `v` stripped; another asserts that exactly one row of the whole
