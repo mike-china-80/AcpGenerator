@@ -1,71 +1,127 @@
-# Spécifications — Monitoring et observabilité de la CLI d'achat web
+# Spec monitoring — monitoring and observability of the `achat` web-purchase CLI
 
-Ce document spécifie le programme de monitoring embarqué dans la CLI d'achat web (`achat-web-cli.spec`). Il reprend les patterns du programme de monitoring existant du projet (cf. `docs/monitoring.md`) appliqués aux exécutions de la CLI d'achat.
+| Key               | Value                                                                 |
+|-------------------|-----------------------------------------------------------------------|
+| Component version | v1.16 (Part C; independent of the release version, Part A §20 V1)      |
+| Date              | 2026-12-04                                                            |
+| Deliverable       | Monitoring, control and observability for the `achat` web-purchase CLI |
 
-## 0. Règle de priorité sur les choix techniques et UX
+This document specifies the monitoring programme embedded in the `achat`
+web-purchase CLI (`spec/achat-web-cli.spec`). It reuses the patterns of the
+project's existing monitoring programme (see [docs/monitoring.md](../docs/monitoring.md))
+applied to the executions of the `achat` CLI. It is the single live text of the
+`achat` monitoring component; the release authority
+(`spec/acpgen_and_monitor.spec`) carries the pointer to it and no copy of it.
 
-Pour tout choix de **technologie client** et tout choix **UX** (interface, présentation, accessibilité) couvert par ce document, les propositions du **Product Designer (UX)** et de l'**Architect** ont **priorité sur le texte de cette spec**. Quand une proposition UX ou Architect entre en conflit avec une section de ce document, la proposition du spécialiste l'emporte et la spec est amendée en conséquence (la version amendée devient la plus récente, donc la vérité — cf. règle « la plus récente fait foi » du team_lead). Les choix retenus sont documentés dans la doc par le Documentalist.
+## 0. Priority of technical and UX proposals
+
+This document is normative. A proposal from the **Product Designer (UX)** or
+from the **Architect** on a client technology or on a UX question (interface,
+presentation, accessibility) covered by this document SHALL NOT override a
+clause of this document by itself. A proposal enters this text only through the
+approval gate of this repository: the specialist states it, the `spec_specialist`
+gate reviews the amended blob, and the primary thread approves the change; the
+approved wording is then written here, in this file, in the landing that carries
+the approval. The amended text becomes the most recent text and therefore the
+truth (`AGENTS.md`, "Specification custodianship and the blob pin";
+`agents/team_lead.md`, Strict Decision Rules rule 4).
+
+This file holds one live statement of each rule. A proposal that was not
+approved changes nothing here, and the retained choices are recorded in the
+documentation by the Documentalist.
 
 ## 1. Vision
 
-Chaque exécution de la CLI d'achat est un *run* traçable : état persisté, transcripts des échanges avec le modèle, logs, et commandes d'inspection/contrôle. Le monitoring est read-only par défaut ; toute action mutante exige une confirmation opérateur séparée.
+Each execution of the `achat` CLI is a traceable *run*: persisted state,
+transcripts of the exchanges with the model, logs, and inspection/control
+commands. Monitoring is read-only by default; every mutating action requires a
+separate operator confirmation.
 
-## 2. État et stockage
+## 2. State and storage
 
-- Tout l'état console vit dans un répertoire git-ignoré `.achat-cli/` à la racine du projet : état SQLite des runs, transcripts JSONL, rapports générés.
-- Transcripts stockés sous `.achat-cli/transcripts/<run>/<etape>/<tentative>.jsonl`.
-- Écriture des transcripts en best-effort : un échec de capture ne fait jamais échouer l'exécution.
-- Redaction par pattern à l'écriture : `password|token|secret|…` → `***REDACTED***`.
-- Permissions `0600` sur les fichiers de transcripts.
+- All console state lives in a git-ignored `.achat-cli/` directory at the
+  project root: SQLite run state, JSONL transcripts, generated reports.
+- Transcripts are stored under `.achat-cli/transcripts/<run>/<step>/<attempt>.jsonl`.
+- Transcript writes are best-effort: a capture failure never fails the
+  execution.
+- Redaction by pattern at write time: `password|token|secret|…` → `***REDACTED***`.
+- Permissions `0600` on the transcript files.
 
-## 3. Sous-commandes de monitoring
+## 3. Monitoring subcommands
 
-| Commande | Rôle |
+| Command | Role |
 | --- | --- |
-| `achat runs list` | Liste tous les run IDs avec type, intention et date de création. |
-| `achat status RUN_ID` | État one-shot du run et de chaque étape (statut, tentative, horodatage). |
-| `achat status RUN_ID --watch` | Rafraîchi chaque seconde ; à utiliser dans un second terminal pendant un run. |
-| `achat show RUN_ID ETAPE` | Historique des tentatives d'une étape : statut, horodatages, résultat complet. |
-| `achat transcript RUN_ID [--raw] [--last N]` | Timeline de la capture du run ; `--raw` imprime le JSONL redacté stocké ; `--last N` limite la sortie. |
-| `achat stop RUN_ID` | Demande l'arrêt au prochain jalon (interruption propre de l'agent LLM). |
-| `achat resume RUN_ID` | Reprend un run arrêté depuis la première étape inachevée. |
-| `achat retry RUN_ID ETAPE` | Relance une étape en nouvelle tentative, invalide les résultats aval. |
-| `achat rotate-transcripts [--max-bytes N] [--dry-run]` | Gzip les transcripts dépassant la limite (10 MiB par défaut) en `.jsonl.N.gz` et tronque le fichier live ; `--dry-run` ne fait que rapporter. |
+| `achat runs list` | Lists every run id with its type, its intention and its creation date. |
+| `achat status RUN_ID` | One-shot state of the run and of each step (status, attempt, timestamp). |
+| `achat status RUN_ID --watch` | Refreshed every second; use it in a second terminal during a run. |
+| `achat show RUN_ID STEP` | History of the attempts of one step: status, timestamps, complete result. |
+| `achat transcript RUN_ID [--raw] [--last N]` | Timeline of the run's capture; `--raw` prints the stored redacted JSONL; `--last N` limits the output. |
+| `achat stop RUN_ID` | Requests the stop at the next milestone (clean interruption of the LLM agent). |
+| `achat resume RUN_ID` | Resumes a stopped run from the first unfinished step. |
+| `achat retry RUN_ID STEP` | Runs one step again as a new attempt and invalidates the downstream results. |
+| `achat rotate-transcripts [--max-bytes N] [--dry-run]` | Gzips the transcripts that exceed the limit (10 MiB by default) into `.jsonl.N.gz` and truncates the live file; `--dry-run` only reports. |
 
-## 4. Tokens de contrôle à deux phases
+## 4. Two-phase control tokens
 
-- `achat issue-token RUN_ID {stop,resume,retry} [--etape ETAPE] [--ttl 300]` : phase 1, imprime un token à usage unique dont le sha256 est stocké.
-- Les actions mutantes (`stop`/`resume`/`retry`) n'acceptent le token que s'il est valide, inutilisé et non expiré.
-- Sans token, les actions mutantes sont refusées et renvoient vers la CLI : aucune action mutante n'est déclenchée sans confirmation opérateur séparée.
+- `achat issue-token RUN_ID {stop,resume,retry} [--etape STEP] [--ttl 300]`
+  (the flag keeps its literal spelling): phase 1, prints a single-use token
+  whose sha256 is stored.
+- The mutating actions (`stop`, `resume`, `retry`) accept the token only if it
+  is valid, unused and unexpired.
+- Without a token, the mutating actions are refused and point back to the CLI:
+  no mutating action is triggered without a separate operator confirmation.
 
-## 5. Logs et codes de sortie
+## 5. Logs and exit codes
 
-- Fichier `achat.log` dans le répertoire de travail (niveau INFO, DEBUG avec `--verbose`) ; la console affiche WARNING+ sauf en `--verbose`. Git-ignoré.
-- Code de sortie `0` en cas de succès (effets durables), `1` avec un message `ERROR: …` sanitizé en cas d'échec.
-- Les messages d'erreur ne contiennent jamais de chemins locaux ni de credentials.
+- `achat.log` file in the working directory (level INFO, DEBUG with
+  `--verbose`); the console shows WARNING and above unless `--verbose` is
+  given. Git-ignored.
+- Exit code `0` on success (durable effects), `1` with a sanitized `ERROR: …`
+  message on failure.
+- Error messages never contain local paths or credentials.
 
-## 6. GUI de monitoring locale (optionnel)
+## 6. Local monitoring GUI (optional)
 
-- `achat monitor [--interval SECONDES]` : fenêtre tkinter locale (stdlib uniquement).
-- Liste live des runs, statut par run, visionneuse de transcript avec tail live (équivalent `tail -f`, plafond 1000 lignes, réinitialisé à la rotation, redaction à la lecture).
-- Polling read-only, aucun listener réseau, aucune interface web.
-- La seule action mutante (interruption d'un run géré par la console) passe derrière une boîte de confirmation modale (`default="no"`).
-- Cible accessibilité WCAG 2.2 AA : utilisable au clavier (F5 rafraîchir, Ctrl+I interrompre).
-- **Exécution distante obligatoire** : le client GUI doit pouvoir tourner (a) sous **WSL** (WSLg, DISPLAY fourni par Windows) et (b) en **SSH avec X11 forwarding** (`ssh -X` / `ssh -Y`, `DISPLAY=localhost:10.0` typique). Le client utilise simplement la variable `DISPLAY` de l'environnement ; aucune hypothèse d'affichage local n'est faite. Aucun serveur X embarqué, aucune interface web.
-- **Windows natif obligatoire** : le client GUI doit aussi tourner en natif sur Windows (tkinter utilise l'affichage Windows natif, aucune variable `DISPLAY` requise ; `SYSTEMROOT`/`SYSTEMDRIVE`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA`/`COMSPEC`/`PATHEXT` sont dans l'env allowlist de la sandbox).
-- Sortie `1` avec `Error: …` si tkinter ou l'affichage est indisponible (DISPLAY absent ou injoignable sous Linux/WSL/SSH, session Windows sans bureau), sans tentative de fallback réseau.
+- `achat monitor [--interval SECONDS]`: local tkinter window (standard library
+  only).
+- Live list of the runs, status per run, transcript viewer with a live tail
+  (`tail -f` equivalent, 1000-line cap, reset on rotation, redaction at read
+  time).
+- Read-only polling, no network listener, no web interface.
+- The only mutating action (interrupting a run managed by the console) sits
+  behind a modal confirmation box (`default="no"`).
+- WCAG 2.2 AA accessibility target: usable with the keyboard (F5 refreshes,
+  Ctrl+I interrupts).
+- **Remote execution is mandatory**: the GUI client must be able to run (a)
+  under **WSL** (WSLg, `DISPLAY` provided by Windows) and (b) over **SSH with
+  X11 forwarding** (`ssh -X` / `ssh -Y`, typically `DISPLAY=localhost:10.0`).
+  The client simply uses the `DISPLAY` variable of the environment; it makes no
+  assumption of a local display. No embedded X server, no web interface.
+- **Native Windows is mandatory**: the GUI client must also run natively on
+  Windows (tkinter uses the native Windows display, no `DISPLAY` variable
+  required; `SYSTEMROOT`/`SYSTEMDRIVE`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA`/`COMSPEC`/`PATHEXT`
+  are in the sandbox environment allowlist).
+- Exit `1` with `Error: …` when tkinter or the display is unavailable
+  (`DISPLAY` absent or unreachable under Linux/WSL/SSH, a Windows session with
+  no desktop), with no attempt at a network fallback.
 
-## 7. Serveur MCP (optionnel)
+## 7. MCP server (optional)
 
-- `achat mcp` : serveur MCP stdio (JSON-RPC 2.0 newline-delimited, stdlib uniquement).
-- Outils read-only exposés : `runs_list`, `status`, `show`, `transcript`.
-- Les outils mutants (`stop`/`resume`/`retry`) exigent un token deux phases valide (cf. §4) ; sans token ils sont refusés avec `isError: true` et un renvoi vers la CLI.
+- `achat mcp`: MCP stdio server (JSON-RPC 2.0 newline-delimited, standard
+  library only).
+- Read-only tools exposed: `runs_list`, `status`, `show`, `transcript`.
+- The mutating tools (`stop`/`resume`/`retry`) require a valid two-phase token
+  (§4); without a token they are refused with `isError: true` and a pointer back
+  to the CLI.
 
-## 8. Tests (sans auth, sans réseau)
+## 8. Tests (no auth, no network)
 
-- Redaction des transcripts : patterns sensibles remplacés par `***REDACTED***`, y compris en `--raw`.
-- Permissions `0600` sur les fichiers de transcripts.
-- Rotation des transcripts (gzip + troncature, `--dry-run`).
-- Refus des actions mutantes sans token valide / avec token expiré ou déjà utilisé.
-- Codes de sortie `0`/`1` et messages d'erreur sanitizés (aucun chemin local, aucun credential).
-- Rendu du tail live du monitoring (plafond 1000 lignes, réinitialisation à la rotation).
+- Transcript redaction: sensitive patterns replaced by `***REDACTED***`,
+  including under `--raw`.
+- Permissions `0600` on the transcript files.
+- Transcript rotation (gzip plus truncation, `--dry-run`).
+- Refusal of the mutating actions without a valid token, and with an expired or
+  already-used token.
+- Exit codes `0`/`1` and sanitized error messages (no local path, no
+  credential).
+- Rendering of the monitoring live tail (1000-line cap, reset on rotation).

@@ -1,0 +1,685 @@
+"""The release authority's content and identifier assignment: one closed label set.
+
+``T1b-1`` is the landing that makes the authority's text true where it was
+measurable instead of merely asserted. It does four kinds of work, and each has
+its own check below:
+
+* **one closed label set** (``C1``): the eleven labels of section 5.2, exactly one
+  shape per label, the malformed stderr token reconciled with section 16.10, the
+  ``-`` rule for an absent field, the ``--:--:--`` rule for a missing timestamp,
+  the ``RAW`` label defined, and the superseded two-argument tool shape quoted
+  exactly once in the whole file - in the clause that withdraws it;
+* **one identifier per normative block** (``C2``): the renderer is ``v1.15`` and
+  section 16.12 keeps its own token, so the token that names the renderer before
+  this landing survives on a declared set of lines and no others;
+* **requirement IDs, one RFC 2119 keyword and one acceptance check inside every
+  amended block** (``C3``, ``C10``), with the document-wide retrofit recorded out
+  of scope in Part A section 2;
+* **the redaction invariant and its two closed sets** (``C4``), stated once so
+  this module can read the eight key names out of the authority and compare them
+  with the code's own constant;
+* **the Part C pointer and the translated component spec** (``C6``), the
+  citation sweep (``C7``), and the increment register with the corrected
+  ``tests/`` sentence (``C8``).
+
+Every check is a predicate over a file's text, so a planted-violation control can
+mutate a temporary copy and require the same predicate to turn red. A check that
+cannot redden is not a check.
+"""
+
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+from orchestration import delivery, transcripts  # noqa: E402
+
+SPEC_DIR = REPO_ROOT / "spec"
+AUTHORITY = SPEC_DIR / "acpgen_and_monitor.spec"
+MONITORING = SPEC_DIR / "monitoring.spec"
+
+# The commit the byte-identity record and the tracked-tree numeral are pinned to:
+# the parent of the commit that carries the record (spec Part A, `S1-20`).
+PINNED_COMMIT = "fed055d"
+
+# RFC 2119 keywords, longest alternative first so "SHALL NOT" counts once.
+KEYWORD_RE = re.compile(r"MUST NOT|SHALL NOT|SHOULD NOT|MUST|SHALL|SHOULD|MAY\b")
+REQUIREMENT_RE = re.compile(r"^\*\*(R-A-\d\d) \(", re.MULTILINE)
+CHECK_MARKER = "*Check:*"
+
+# The closed label set of section 5.2 `R-A-01`, extracted from the table's first
+# column. Written here as the expectation, never as a second live statement: the
+# comparison is what makes the authority's list the norm.
+EXPECTED_LABELS = (
+    "PROMPT",
+    "AGENT",
+    "THOUGHT",
+    "TOOL",
+    "PERMISSION",
+    "USAGE",
+    "STATUS",
+    "UPDATE",
+    "ERROR",
+    "WARN",
+    "RAW",
+)
+
+# The four words the Part C pointer must not use (plan C6).
+PART_C_FORBIDDEN = ("removed", "legacy", "superseded", "informational")
+
+# The blocks this landing amends, each anchored by the heading that opens it, and
+# the number of requirements it must carry. `T1b-1` writes the requirements; the
+# ownership table of the plan is what fixes the list.
+AMENDED_BLOCKS = (
+    ("### 5.2 Explorer command", 1),
+    ("### 16.8 Live tail of the selected transcript", 2),
+    ("### 16.12 Version embedding", 1),
+    ("## 13. Increments", 1),
+    ("## 12. Tests (offline, synthetic fixtures only)", 1),
+    ("## 15. References", 1),
+    ("## Part C — Programme monitoring", 1),
+    ("## v2.3.0 amendments (S1)", 1),
+)
+
+# The Part A version-history trail, which is not a numbered section: R-A-06 lives
+# inside it, next to the v1.14 governance amendment it repairs.
+TRAIL_START = "Note - Part A version history."
+TRAIL_END = "## 1. Goal"
+
+# The eleven `achat` verbs of the translated component spec (plan section 4.4).
+ACHAT_VERBS = (
+    "achat runs list",
+    "achat status RUN_ID",
+    "achat show RUN_ID STEP",
+    "achat transcript RUN_ID",
+    "achat stop RUN_ID",
+    "achat resume RUN_ID",
+    "achat retry RUN_ID STEP",
+    "achat rotate-transcripts",
+    "achat issue-token",
+    "achat monitor",
+    "achat mcp",
+)
+
+# Characters that only a French sentence carries here; the translation must not
+# keep one, and a stray accent is the cheapest way to notice that a clause was
+# left untranslated.
+FRENCH_CHARS = "àâçéèêëîïôùûüœÀÂÇÉÈÊËÎÏÔÙÛÜŒ"
+FRENCH_WORDS = (" le ", " les ", " des ", " est ", " pour ", " sans ", " aucun ")
+
+
+def _text(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def _lines(text):
+    return text.splitlines()
+
+
+def _heading_level(line):
+    if not line.startswith("#"):
+        return None
+    return len(line) - len(line.lstrip("#"))
+
+
+def _section(text, startswith):
+    """The lines of the section opened by the heading that starts with ``startswith``.
+
+    The section ends at the next heading of the same or a higher level, so a
+    level-3 section never swallows the level-2 section that follows it.
+    """
+
+    lines = _lines(text)
+    start = None
+    for index, line in enumerate(lines):
+        if line.startswith(startswith):
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"no heading starts with {startswith!r}")
+    level = _heading_level(lines[start])
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        other = _heading_level(lines[index])
+        if other is not None and other <= level:
+            end = index
+            break
+    return lines[start:end]
+
+
+def _block(text, startswith):
+    return "\n".join(_section(text, startswith))
+
+
+def _region(text, startswith, endswith):
+    """The lines from ``startswith`` (inclusive) to ``endswith`` (exclusive)."""
+
+    lines = _lines(text)
+    try:
+        start = next(i for i, line in enumerate(lines) if line.startswith(startswith))
+        end = next(i for i, line in enumerate(lines) if i > start and line.startswith(endswith))
+    except StopIteration as error:  # pragma: no cover - a broken anchor is a red test
+        raise AssertionError(f"region {startswith!r} .. {endswith!r} not found") from error
+    return "\n".join(lines[start:end])
+
+
+def label_set(text):
+    """The labels of the section 5.2 table, in the order the table lists them."""
+
+    body = _section(text, "### 5.2 Explorer command")
+    labels = []
+    inside = False
+    for line in body:
+        if line.startswith("| Label | Shape |"):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if line.startswith("| ---"):
+            continue
+        if not line.startswith("| `"):
+            break
+        labels.append(line.split("|")[1].strip().strip("`"))
+    return tuple(labels)
+
+
+def tool_shape_occurrences(text):
+    """``(line number, line)`` for every line carrying the withdrawn tool shape."""
+
+    return [
+        (number, line)
+        for number, line in enumerate(_lines(text), start=1)
+        if "TOOL <" in line
+    ]
+
+
+def requirement_ids(text):
+    """``(id, block heading, keyword count, check count)`` per amended block."""
+
+    report = []
+    for heading, declared in AMENDED_BLOCKS:
+        body = _block(text, heading)
+        found = REQUIREMENT_RE.findall(body)
+        report.append(
+            (
+                heading,
+                tuple(found),
+                declared,
+                len(KEYWORD_RE.findall(body)),
+                body.count(CHECK_MARKER),
+            )
+        )
+    return report
+
+
+def v112_carriers(text):
+    """The lines that still name ``v1.12``, classified by their declared carrier."""
+
+    carriers = []
+    trail = _region(text, TRAIL_START, TRAIL_END)
+    for number, line in enumerate(_lines(text), start=1):
+        if "v1.12" not in line:
+            continue
+        if line.startswith("### 16.12 "):
+            carriers.append((number, "section-16.12-heading"))
+        elif line.startswith("| v1.12 |"):
+            carriers.append((number, "section-13-row"))
+        elif line in _lines(trail):
+            carriers.append((number, "trail-rename-record"))
+        else:
+            carriers.append((number, "undeclared"))
+    return carriers
+
+
+def held_key_names(text):
+    """The key names the authority's redaction invariant lists, in order."""
+
+    body = _block(text, "### 16.8 Live tail of the selected transcript")
+    match = re.search(r"`transcripts\.SECRET_KEYS`:(.+?)\.", body, re.S)
+    if match is None:
+        raise AssertionError("the invariant names transcripts.SECRET_KEYS and its list")
+    return tuple(re.findall(r"`([a-z_]+)`", match.group(1)))
+
+
+def forbidden_words_in_part_c(text):
+    """The forbidden words present in the Part C section, with their counts."""
+
+    body = _block(text, "## Part C — Programme monitoring").lower()
+    return {word: body.count(word) for word in PART_C_FORBIDDEN if word in body}
+
+
+def tracked_test_paths(commit=PINNED_COMMIT):
+    """The tracked paths under ``tests/`` at ``commit``, or ``None`` without git."""
+
+    try:
+        completed = subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", commit, "--", "tests"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    return [line for line in completed.stdout.splitlines() if line.strip()]
+
+
+class ClosedLabelSetTests(unittest.TestCase):
+    """C1: one closed label set, one shape per label, one withdrawn shape."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_the_label_set_is_the_eleven_declared_labels(self):
+        self.assertEqual(label_set(self.text), EXPECTED_LABELS)
+
+    def test_every_label_carries_one_shape(self):
+        body = _section(self.text, "### 5.2 Explorer command")
+        rows = [line for line in body if line.startswith("| `")]
+        self.assertEqual(len(rows), len(EXPECTED_LABELS))
+        for row in rows:
+            # A cell may carry an escaped pipe (`ok=<true\|false>`), so split on
+            # the unescaped separators only.
+            cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", row)]
+            self.assertEqual(len(cells), 5, f"a three-column row: {row}")
+            self.assertTrue(cells[2], f"the label {cells[1]} carries no shape")
+            self.assertTrue(cells[3], f"the label {cells[1]} names no producer")
+
+    def test_the_withdrawn_tool_shape_occurs_once_inside_its_own_clause(self):
+        occurrences = tool_shape_occurrences(self.text)
+        self.assertEqual(
+            len(occurrences), 1, f"the withdrawn shape occurs on {occurrences}"
+        )
+        number, line = occurrences[0]
+        body = _section(self.text, "### 5.2 Explorer command")
+        self.assertIn(line, body, "the single quotation sits in section 5.2")
+        following = "\n".join(_lines(self.text)[number - 1 : number + 3])
+        self.assertIn("superseded", following, "the clause withdraws the shape")
+
+    def test_the_malformed_stderr_token_is_gone_and_section_16_10_is_cited(self):
+        self.assertNotIn("[ERROR |WARN", self.text)
+        body = _block(self.text, "### 5.2 Explorer command")
+        self.assertIn("`ERROR ` for `error`", body)
+        self.assertIn("`WARN ` for `warn`", body)
+        self.assertIn("§16.10", body)
+
+    def test_deleting_the_supersession_clause_reddens_the_single_quotation(self):
+        clause = (
+            "The two-argument tool shape of earlier revisions, `TOOL <name>\n"
+            "  <args>`, is superseded: this item quotes it once, here, and no render path\n"
+            "  emits it - the item path emits the `TOOL` shape above."
+        )
+        self.assertIn(clause, self.text, "the anchor is the supersession clause")
+        planted = self.text.replace(clause, "No older shape is quoted here.", 1)
+        self.assertEqual(len(tool_shape_occurrences(self.text)), 1)
+        self.assertEqual(len(tool_shape_occurrences(planted)), 0)
+
+    def test_absent_field_and_missing_timestamp_rules_are_stated(self):
+        body = _block(self.text, "### 5.2 Explorer command")
+        self.assertIn("print `-` for an absent field", body)
+        self.assertIn("`--:--:--`", body)
+
+    def test_raw_is_a_defined_label(self):
+        body = _block(self.text, "### 5.2 Explorer command")
+        self.assertIn("`RAW <clipped text>`", body)
+        self.assertIn("cannot parse as JSON", body)
+
+    def test_a_twelfth_label_reddens_the_set_equality(self):
+        planted = self.text.replace(
+            "| `RAW` | `RAW <clipped text>` | a stored line that is not JSON |",
+            "| `RAW` | `RAW <clipped text>` | a stored line that is not JSON |\n"
+            "| `NOTE` | `NOTE <text>` | nothing |",
+            1,
+        )
+        self.assertNotEqual(planted, self.text, "the planting must change the text")
+        self.assertNotEqual(label_set(planted), EXPECTED_LABELS)
+
+    def test_a_second_quotation_of_the_withdrawn_shape_reddens_the_count(self):
+        planted = self.text + "\nA renderer emits `TOOL <name> <args>` today.\n"
+        self.assertEqual(len(tool_shape_occurrences(planted)), 2)
+
+
+class IdentifierAssignmentTests(unittest.TestCase):
+    """C2: one identifier per normative block, measured as an occurrence set."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_the_renderer_is_v115_and_section_16_12_keeps_its_token(self):
+        self.assertTrue(_section(self.text, "### 16.12 Version embedding")[0].endswith("— normative)"))
+        self.assertIn("v1.12", _section(self.text, "### 16.12 Version embedding")[0])
+        rows = [
+            line
+            for line in _section(self.text, "## 13. Increments")
+            if line.startswith("| v1.15 |")
+        ]
+        self.assertEqual(len(rows), 1, "exactly one v1.15 row")
+        self.assertIn("session/update", rows[0], "the v1.15 row quotes the renderer block")
+        self.assertIn("§5.2", rows[0])
+        self.assertIn("§16.8", rows[0])
+
+    def test_the_token_that_named_the_renderer_survives_on_its_declared_lines_only(self):
+        carriers = v112_carriers(self.text)
+        self.assertEqual(
+            sorted(kind for _number, kind in carriers),
+            ["section-13-row", "section-16.12-heading", "trail-rename-record"],
+            f"undeclared carriers: {carriers}",
+        )
+
+    def test_a_stray_token_reddens_the_occurrence_set(self):
+        planted = self.text.replace(
+            "### 5.2 Explorer command",
+            "### 5.2 Explorer command (v1.12)",
+            1,
+        )
+        self.assertEqual(len(v112_carriers(self.text)), 3)
+        kinds = [kind for _number, kind in v112_carriers(planted)]
+        self.assertIn("undeclared", kinds)
+
+    def test_the_status_row_names_both_namespaces(self):
+        row = next(
+            line for line in _lines(self.text) if line.startswith("| Status")
+        )
+        self.assertIn("S1", row, "the S1 item namespace is named")
+        self.assertIn("v1.15", row, "the v1.x namespace is named")
+        self.assertIn("v1.14", row, "the governance amendment is named")
+
+    def test_the_register_carries_one_row_per_delivered_identifier(self):
+        rows = [
+            line.split("|")[1].strip()
+            for line in _section(self.text, "## 13. Increments")
+            if line.startswith("| ")
+        ]
+        identifiers = [row for row in rows if row and row not in ("Increment", "---")]
+        self.assertEqual(
+            identifiers,
+            [
+                "L1a",
+                "L1b",
+                "L2",
+                "L3",
+                "L4",
+                "L5",
+                "v1.6",
+                "v1.7",
+                "v1.8",
+                "v1.9",
+                "v1.10",
+                "v1.11",
+                "v1.12",
+                "v1.13",
+                "v1.14",
+                "v1.15",
+            ],
+        )
+
+
+class RequirementDisciplineTests(unittest.TestCase):
+    """C3 and C10: an ID, one RFC 2119 keyword and one check per amended block."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_each_amended_block_carries_its_declared_requirements(self):
+        for heading, found, declared, _keywords, _checks in requirement_ids(self.text):
+            self.assertEqual(
+                len(found), declared, f"{heading} carries {found} requirements"
+            )
+            self.assertEqual(
+                len(set(found)), len(found), f"{heading} repeats a requirement id"
+            )
+
+    def test_one_keyword_and_one_check_per_requirement(self):
+        for heading, found, _declared, keywords, checks in requirement_ids(self.text):
+            self.assertEqual(
+                keywords, len(found), f"{heading} has {keywords} keywords for {found}"
+            )
+            self.assertEqual(
+                checks, len(found), f"{heading} has {checks} checks for {found}"
+            )
+
+    def test_the_requirement_ids_are_the_ten_this_landing_writes(self):
+        ids = sorted(REQUIREMENT_RE.findall(self.text))
+        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 11)])
+
+    def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
+        keywords = len(KEYWORD_RE.findall(self.text))
+        items = len(REQUIREMENT_RE.findall(self.text))
+        self.assertEqual(
+            keywords,
+            items,
+            "every uppercase RFC 2119 keyword belongs to exactly one requirement item",
+        )
+
+    def test_the_trail_repairs_the_governance_amendment(self):
+        trail = _region(self.text, TRAIL_START, TRAIL_END)
+        self.assertIn("**R-A-06", trail)
+        self.assertIn("no component capability", trail)
+        self.assertIn("v1.14", trail)
+
+    def test_the_retrofit_is_recorded_out_of_scope(self):
+        body = _block(self.text, "### Out of scope")
+        self.assertIn("out", body)
+        self.assertIn("of scope for this revision", body)
+        self.assertIn("retrofit", body)
+
+    def test_a_removed_check_marker_reddens_the_parity(self):
+        marker = "*Check:* the first column above carries one row per `L1a` to `L5`"
+        self.assertIn(marker, self.text, "the anchor is the register's own check")
+        planted = self.text.replace(marker, "The register carries", 1)
+        before = sum(entry[4] for entry in requirement_ids(self.text))
+        after = sum(entry[4] for entry in requirement_ids(planted))
+        self.assertGreater(before, after)
+
+
+class RedactionInvariantTests(unittest.TestCase):
+    """C4: one invariant, one masked form, two closed sets read out of the text."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_the_key_set_is_the_code_constant(self):
+        listed = held_key_names(self.text)
+        self.assertEqual(len(listed), 8, listed)
+        self.assertEqual(listed, tuple(transcripts.SECRET_KEYS))
+
+    def test_the_shape_set_is_eight_shapes(self):
+        body = _block(self.text, "### 16.8 Live tail of the selected transcript")
+        shapes = [
+            line for line in body.splitlines() if re.match(r"^\d+\. ", line)
+        ]
+        self.assertEqual(len(shapes), 8, shapes)
+        self.assertIn("achat/monitoring/redact.py", body)
+
+    def test_the_invariant_spans_the_reset_and_the_delta_paths(self):
+        body = _block(self.text, "### 16.8 Live tail of the selected transcript")
+        self.assertIn("`R-A-03`", body)
+        self.assertIn("reset", body)
+        self.assertIn("delta", body)
+        self.assertIn("`key: ***REDACTED***`", body)
+
+    def test_a_missing_key_reddens_the_comparison(self):
+        planted = self.text.replace("`authorization`, `auth`.", "`authorization`.", 1)
+        self.assertNotEqual(planted, self.text, "the planting must change the text")
+        listed = held_key_names(planted)
+        self.assertEqual(len(listed), 7, listed)
+        self.assertNotEqual(listed, tuple(transcripts.SECRET_KEYS))
+
+
+class PartCPointerTests(unittest.TestCase):
+    """C6: an imperative pointer, one heading, four words kept out."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_exactly_one_part_c_heading(self):
+        headings = [
+            line for line in _lines(self.text) if line.startswith("## Part C — ")
+        ]
+        self.assertEqual(len(headings), 1, headings)
+
+    def test_the_pointer_is_imperative_and_keeps_the_forbidden_words_out(self):
+        body = _block(self.text, "## Part C — Programme monitoring")
+        self.assertEqual(forbidden_words_in_part_c(self.text), {})
+        first = next(
+            line
+            for line in body.splitlines()[1:]
+            if line.strip()
+        )
+        self.assertTrue(
+            first.startswith("Read ") or first.startswith("Read the"),
+            f"the pointer opens with an imperative: {first!r}",
+        )
+        self.assertIn("spec/monitoring.spec", body)
+
+    def test_a_forbidden_word_reddens_the_pointer_check(self):
+        planted = self.text + "\nThe legacy copy is kept for reference.\n"
+        self.assertEqual(forbidden_words_in_part_c(planted), {"legacy": 1})
+
+    def test_the_component_text_left_this_file(self):
+        self.assertNotIn("Règle de priorité", self.text)
+        self.assertNotIn("achat issue-token", self.text)
+        self.assertNotIn("acheter", self.text)
+
+    def test_the_s1_record_carries_its_five_elements(self):
+        body = _block(self.text, "## v2.3.0 amendments (S1)")
+        record = body[body.index("**S1-20") :]
+        record = record[: record.index("Two consequences worth stating once")]
+        self.assertIn("S1-20", record, "the id")
+        self.assertIn("Q1 = A", record, "the answer")
+        self.assertIn(PINNED_COMMIT, record, "the commit")
+        self.assertIn("byte-identical at", record, "the byte-identity claim")
+        self.assertIn("Expiry", record, "the expiry")
+        self.assertIn("v1.16", record, "the identifier the extraction carries")
+        self.assertIn("7cd2307b998067815fc87375fbfa96252416363891ff12151d0360f933cfe576", record)
+
+
+class TranslatedComponentSpecTests(unittest.TestCase):
+    """C6: the component spec is English, keeps every rule, and stays out of the seam."""
+
+    def setUp(self):
+        self.text = _text(MONITORING)
+
+    def test_the_header_names_a_component_version_and_no_version_row(self):
+        rows = [
+            line for line in _lines(self.text) if re.match(r"^\| *Version", line)
+        ]
+        self.assertEqual(rows, [], "a Component version row never matches the pattern")
+        self.assertIn("| Component version |", self.text)
+
+    def test_exactly_one_row_under_spec_matches_the_release_pattern(self):
+        matches = []
+        for path in sorted(SPEC_DIR.rglob("*")):
+            if not path.is_file():
+                continue
+            for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
+                matches.append((path.name, found.group(1)))
+        self.assertEqual(matches, [(AUTHORITY.name, "2.3.0")])
+
+    def test_a_planted_version_row_reddens_the_uniqueness(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary)
+            copy = workspace / "monitoring.spec"
+            copy.write_text(self.text + "\n| Version | v9.9.9 |\n", encoding="utf-8")
+            text = _text(copy)
+            self.assertEqual(
+                [found.group(1) for found in delivery.SPEC_VERSION_RE.finditer(text)],
+                ["9.9.9"],
+            )
+
+    def test_every_rule_of_the_component_survives_in_english(self):
+        for verb in ACHAT_VERBS:
+            self.assertIn(verb, self.text, f"the {verb!r} verb is missing")
+        self.assertIn("`achat status RUN_ID --watch`", self.text)
+        self.assertIn("Permissions `0600` on the transcript files", self.text)
+        self.assertIn("Exit code `0` on success", self.text)
+        self.assertIn("`ERROR: …`", self.text)
+        self.assertIn("`isError: true`", self.text)
+        self.assertIn("`***REDACTED***`", self.text)
+        self.assertIn("`default=\"no\"`", self.text)
+        self.assertIn("two-phase token", self.text)
+
+    def test_section_zero_inverts_the_proposal_rule(self):
+        body = _block(self.text, "## 0. ")
+        self.assertIn("SHALL NOT override", body)
+        self.assertIn("approval gate", body)
+        self.assertNotIn("priorité", body)
+
+    def test_no_french_sentence_survives(self):
+        for character in FRENCH_CHARS:
+            self.assertNotIn(character, self.text, f"{character!r} is not English")
+        lowered = self.text.lower()
+        for word in FRENCH_WORDS:
+            self.assertNotIn(word, lowered, f"{word!r} is not English")
+
+    def test_the_two_phase_token_rules_and_the_refusal_are_stated(self):
+        self.assertIn("single-use token", self.text)
+        self.assertIn("valid, unused and unexpired", self.text)
+        self.assertIn("refused and point back to the CLI", self.text)
+
+
+class CitationSweepTests(unittest.TestCase):
+    """C7 and C8: no former-file path, no self-link, no dead link, one measured numeral."""
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def test_the_former_file_path_survives_in_the_record_only(self):
+        lines = _lines(self.text)
+        carriers = [
+            (number, line)
+            for number, line in enumerate(lines, start=1)
+            if "spec/acpgen.spec" in line
+        ]
+        self.assertEqual(len(carriers), 1, carriers)
+        number, _line = carriers[0]
+        record = "\n".join(lines[number - 3 : number + 4])
+        self.assertIn("S1-19", record, "the only carrier is the rename record")
+
+    def test_the_false_self_identification_and_the_dead_link_are_gone(self):
+        self.assertNotIn("[spec/acpgen.spec](acpgen.spec)", self.text)
+        self.assertNotIn("](acpgen.spec)", self.text)
+        self.assertNotIn("(../tests/test_orchestration.py)", self.text)
+        self.assertIn("The former link to that path is retired", self.text)
+
+    def test_every_link_target_in_the_references_resolves(self):
+        body = _block(self.text, "## 15. References")
+        targets = re.findall(r"\]\(([^)]+)\)", body)
+        self.assertTrue(targets, "the section carries at least one link")
+        for target in targets:
+            path = (AUTHORITY.parent / target.split("#")[0]).resolve()
+            self.assertTrue(path.exists(), f"{target} does not resolve to a file")
+        retired = [
+            line
+            for line in body.splitlines()
+            if line.startswith("- `tests/test_orchestration.py`")
+        ]
+        self.assertEqual(len(retired), 1, "the retired path is named once")
+        self.assertNotIn("](", retired[0], "a retired path carries no link")
+
+    def test_the_section_12_numeral_matches_the_tracked_tree(self):
+        body = _block(self.text, "## 12. Tests (offline, synthetic fixtures only)")
+        found = re.search(r"→ (\d+) paths at", body)
+        self.assertIsNotNone(found, "the sentence carries its measured numeral")
+        tracked = tracked_test_paths()
+        if tracked is None:
+            self.skipTest("git is not reachable from this interpreter")
+        self.assertEqual(int(found.group(1)), len(tracked))
+        self.assertIn(PINNED_COMMIT, body)
+
+    def test_the_false_no_tests_tree_sentence_is_gone(self):
+        self.assertNotIn("No `tests/` tree is tracked", self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
