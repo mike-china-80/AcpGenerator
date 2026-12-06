@@ -23,7 +23,10 @@ it is written so that drift reddens it:
 - an argv is asserted by position as well as by shape: every flag spelling of the
   closed key set masks its immediate successor, one prose negative keeps its own
   successor readable, and the record the writer stores for the same argv is
-  measured on its own file.
+  measured on its own file. The pre-rule detector is not the only control: a temp
+  copy of the package with the `redact_argv` call removed leaves the same pair
+  readable, so the gate reddens on a **production** regression rather than on a
+  test-local copy of the detector.
 - the differential against ``achat/monitoring/redact.py`` is one class of bonus
   evidence, never the proof: every property above is asserted without it.
 - the two residues of the previous pass are **closed** here, each with the
@@ -748,6 +751,38 @@ class ArgvArrayTest(_WorkspaceCase):
                 self.assertEqual(withdrawn_redact(argv), argv,
                                  "the pre-rule detector leaves the pair in the clear")
 
+    def test_a_production_copy_without_the_positional_call_leaves_the_pair_clear(self):
+        """`N-4`: the control that can redden on a regression is production code.
+
+        `withdrawn_redact` above is this module's own copy of the pre-rule
+        detector: it reddens when *this module* drifts, never when
+        `transcripts.redact` loses its positional stage. The mutant is the same
+        file with the `redact_argv` call removed, so the gate below reddens on
+        exactly that regression.
+        """
+        mutant = mutant_transcripts_without_the_argv_rule(self)
+        # The mutation is surgical, measured first: the key stage and the shape
+        # stage still run in the copy, so a single missing stage is what the rows
+        # below detect rather than a copy that trails production wholesale.
+        self.assertEqual(mutant.redact({"password": "hunter2"}), {"password": MASKED})
+        self.assertEqual(mutant.redact_text("--password=hunter2"), f"--password={MASKED}")
+        for label, argv in self.ARGV_CASES:
+            with self.subTest(spelling=label):
+                left_clear = mutant.redact(argv)
+                self.assertEqual(len(left_clear), len(argv), "the argv keeps its shape")
+                self.assertEqual(left_clear[:-1], argv[:-1], "the flag stays readable")
+                self.assertEqual(left_clear[-1], "hunter2",
+                                 "the copy without the call leaves the successor readable")
+                self.assertEqual(transcripts.redact(argv)[-1], MASKED,
+                                 "the module under test masks the same successor")
+        # A record, because that is the shape the capture and read paths hand over:
+        # the mutation survives the recursion a real transcript goes through.
+        record = {"command": ["deploy", "--password", "hunter2"]}
+        self.assertIn("hunter2", json.dumps(mutant.redact(record)),
+                      "the mutated copy would store and print the secret")
+        self.assertNotIn("hunter2", json.dumps(transcripts.redact(record)),
+                         "the module under test stores none of it")
+
     def test_a_pair_inside_one_element_is_masked_by_the_text_stage(self):
         self.assertEqual(transcripts.redact(["--password=hunter2"]),
                          [f"--password={MASKED}"])
@@ -864,13 +899,14 @@ def module_constant_reads(source):
     return found
 
 
-def mutant_transcripts(testcase):
-    """A temp copy of the package whose masked form is `***` with no separator.
+def mutant_package(testcase):
+    """A temp copy of the package and its authority, ready to be mutated in place.
 
-    The plan's contortion (section 4.8): the placeholder becomes the argv form and
-    the separator is dropped, so both masked-form assertions must redden. The copy
-    carries its own `spec/` because the detector resolves the authority from the
-    package's parent directory - the same rule that makes the copy importable.
+    The copy carries its own `spec/` because the detector resolves the authority
+    from the package's parent directory - the same rule that makes the copy
+    importable. Mutants are file edits of this copy and nothing else: the module
+    under test is never patched, so an assertion measured against a mutant is an
+    assertion measured against production code that would regress.
     """
 
     root = Path(tempfile.mkdtemp(prefix="redaction-mutant-"))
@@ -879,6 +915,40 @@ def mutant_transcripts(testcase):
     shutil.copytree(REPO_ROOT / "orchestration", package)
     (root / "spec").mkdir()
     shutil.copy(AUTHORITY, root / "spec" / AUTHORITY.name)
+    return root, package
+
+
+# The one line `redact()` runs to mask an argv by position. The mutant below
+# removes the call and leaves the definition, so the copy still imports.
+ARGV_RULE_CALL = "        return redact_argv(value)"
+
+
+def mutant_transcripts_without_the_argv_rule(testcase):
+    """A temp copy whose `redact()` no longer masks an argv by position.
+
+    The control `N-4` asks for: `withdrawn_redact` is a test-local copy of the
+    pre-rule detector, so it cannot redden when the production rule regresses,
+    while this copy *is* production code with one call removed. The replacement
+    recurses into the elements, so the key stage and the shape stage still run on
+    every leaf and the only stage missing is the positional one.
+    """
+
+    root, package = mutant_package(testcase)
+    source = (package / "transcripts.py").read_text(encoding="utf-8")
+    testcase.assertIn(ARGV_RULE_CALL, source, "the argv masking call moved")
+    planted = source.replace(ARGV_RULE_CALL, "        return [redact(item) for item in value]", 1)
+    (package / "transcripts.py").write_text(planted, encoding="utf-8", newline="\n")
+    return load_module(root, "transcripts")
+
+
+def mutant_transcripts(testcase):
+    """A temp copy of the package whose masked form is `***` with no separator.
+
+    The plan's contortion (section 4.8): the placeholder becomes the argv form and
+    the separator is dropped, so both masked-form assertions must redden.
+    """
+
+    root, package = mutant_package(testcase)
     source = (package / "transcripts.py").read_text(encoding="utf-8")
     planted = source.replace(f'REDACTED = "{MASKED}"', f'REDACTED = "{ARGV_MASKED}"', 1)
     testcase.assertNotEqual(planted, source, "the placeholder line moved")

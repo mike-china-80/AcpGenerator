@@ -15,7 +15,7 @@ from .monitor import MonitorModel, WorkflowError
 
 AGENT_COLUMNS = ("id", "tag", "kind", "pid", "source", "last_seen", "running", "command")
 
-CONSTRUCTOR = "MC config"
+CONSTRUCTOR = "FPS Mobility and Transports - DBBI"
 
 # §16.8 (v1.15): the floor of the pane's column count, so a narrow window still
 # renders a readable line instead of clipping the preserved head away.

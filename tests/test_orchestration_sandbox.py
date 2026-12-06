@@ -1,6 +1,7 @@
 """The sandbox spawn environment: default-deny allowlist, run-scoped display grant.
 
-`T2c` (plan §3, §4.8) closes three things that were prose before it:
+`T2c` (plan §3, §4.8) closes three things that were prose before it, and the
+containment guard those three route through carries its own refusals:
 
 * **the allowlist is handed to the spawn, not reported.** The evidence is the
   child's own environment: a real child is started through the console's own
@@ -19,7 +20,13 @@
   socket, the three loopback forms are forwarded displays the grant carries,
   any other host is refused, a malformed value is refused, the refusal never
   repeats the value, and it reaches the console as one `Error: ` line with exit
-  `1` (spec §5.2 item 16).
+  `1` (spec §5.2 item 16);
+* **the containment guard refuses** (`OBS-2`, spec §19.1): `resolve_contained`
+  rejects a path outside `build/worktrees/` and a path that resolves elsewhere,
+  and an escaping managed sandbox row fails the step at `execute_step`'s start
+  call site before any backend is constructed. The symlink branch is reached by
+  patching `os.path.realpath` in the sandbox module's namespace: this host grants
+  no symlink privilege, and the branch is one comparison of two strings.
 
 Honest limits, stated where the checks are: the child is a Python fixture, not
 `vibe-acp` or `codex app-server`; no real X server, no real `ssh -X` session and
@@ -70,6 +77,11 @@ CWD_CHILD_SCRIPT = (
 # A distinctive value for the "never echoed" checks: a host, a port and a
 # user-ish prefix, so a refusal that leaked any part of it is visible.
 REMOTE_DISPLAY = "evil.example.invalid:5555"
+# The two refusals `sandbox.resolve_contained` raises (spec §19.1, OBS-2). Written
+# here as the operator-facing sentences rather than read back out of the module:
+# the guard's own wording is part of what the checks below measure.
+SYMLINK_REFUSAL = "The sandbox path involves a symlink."
+ESCAPE_REFUSAL = "The sandbox path escapes build/worktrees/."
 
 
 def parent_environment(**overrides):
@@ -533,6 +545,101 @@ class ChildWorkingDirectoryTests(unittest.TestCase):
     def test_an_ordinary_run_starts_the_child_in_the_console_workspace(self):
         recorded = self._execute()
         self.assertEqual(recorded, Path(self.workspace).resolve())
+
+
+class ResolveContainedRefusalTests(unittest.TestCase):
+    """The two refusals of `resolve_contained`, the guard the `cwd` fix routes through.
+
+    `ChildWorkingDirectoryTests` proves *which* path the start call site hands the
+    child; this class proves the guard that path passes through refuses. The
+    symlink branch is reached by patching `os.path.realpath` **inside the sandbox
+    module's namespace** instead of creating a symlink: this host grants no
+    symlink privilege, and the branch itself is one comparison of two strings, so
+    the patch is the deterministic way to reach it.
+    """
+
+    def setUp(self):
+        self.workspace = Path(tempfile.mkdtemp(prefix="contained-workspace-"))
+        self.addCleanup(shutil.rmtree, self.workspace, True)
+        self.contained = self.workspace / "build" / "worktrees" / "sb"
+        self.contained.mkdir(parents=True)
+        self.elsewhere = self.workspace / "elsewhere"
+        self.elsewhere.mkdir()
+
+    def test_a_contained_path_is_returned_resolved(self):
+        """Positive control: the two refusals below are selective, not a blanket refusal."""
+        resolved = sandbox.resolve_contained(self.workspace, self.contained)
+        self.assertEqual(resolved, Path(os.path.realpath(self.contained)))
+        self.assertEqual(resolved.name, "sb")
+
+    def test_a_path_outside_build_worktrees_is_refused(self):
+        cases = {
+            "the worktrees parent": self.workspace / "build",
+            "a sibling of build/": self.elsewhere,
+            "the console workspace": self.workspace,
+        }
+        for label, path in cases.items():
+            with self.subTest(path=label):
+                with self.assertRaises(WorkflowError) as caught:
+                    sandbox.resolve_contained(self.workspace, path)
+                self.assertEqual(str(caught.exception), ESCAPE_REFUSAL)
+
+    def test_a_path_that_resolves_elsewhere_is_refused(self):
+        real_realpath = os.path.realpath
+        target = str(self.contained)
+
+        def diverted(path, *args, **kwargs):
+            """Honest for every path but the sandbox's, which it reports resolved."""
+            if str(path) == target:
+                return str(self.elsewhere)
+            return real_realpath(path, *args, **kwargs)
+
+        with unittest.mock.patch.object(sandbox.os.path, "realpath", diverted):
+            with self.assertRaises(WorkflowError) as caught:
+                sandbox.resolve_contained(self.workspace, self.contained)
+        self.assertEqual(str(caught.exception), SYMLINK_REFUSAL)
+        # The patch is what diverted, not a broken fixture: the same call is served
+        # once the patch is gone, so the branch above is the symlink comparison.
+        self.assertEqual(sandbox.resolve_contained(self.workspace, self.contained),
+                         Path(real_realpath(self.contained)))
+
+
+class StartCallSiteContainmentTests(unittest.TestCase):
+    """The refusal leaves `execute_step`'s start call site for a managed sandbox row.
+
+    Reachable without a live agent, a network or a database: the sandbox row is a
+    registry row, and the guard runs before the backend is constructed - so a
+    `NeverConstructedBackend` is the assertion that nothing was started.
+    """
+
+    class NeverConstructedBackend:
+        """No backend for a refused sandbox path: constructing one fails the test."""
+
+        def __init__(self, *_args, **_kwargs):
+            raise AssertionError("the backend was constructed before the guard refused")
+
+    def setUp(self):
+        self.workspace = Path(tempfile.mkdtemp(prefix="contained-start-"))
+        self.addCleanup(shutil.rmtree, self.workspace, True)
+        self.elsewhere = self.workspace / "elsewhere"
+        self.elsewhere.mkdir()
+        self.store = Store(self.workspace / ".acp-orchestrator")
+        self.addCleanup(self.store.close)
+
+    def _execute(self, sandbox_path):
+        run_id = self.store.create("codex", "a request", [(name, []) for name in AGENT_STEPS])
+        self.store.add_sandbox("sb", sandbox_path, "HEAD")
+        self.store.set_sandbox_agent("sb", None, run_id)
+        step, attempt_id = self.store.claim(run_id)
+        with unittest.mock.patch.object(main_module, "Codex", self.NeverConstructedBackend):
+            return main_module.execute_step(self.store, self.workspace,
+                                            self.store.run(run_id), step, attempt_id)
+
+    def test_an_escaping_sandbox_row_fails_the_step_with_the_refusal(self):
+        status, result, questions = self._execute(self.elsewhere)
+        self.assertEqual(status, "failed")
+        self.assertEqual(result, ESCAPE_REFUSAL)
+        self.assertEqual(questions, [])
 
 
 class ConsoleRefusalTests(unittest.TestCase):
