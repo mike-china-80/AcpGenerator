@@ -36,6 +36,27 @@ The Project Lead runs the project the way a top-tier Agent Control Plane runs an
 5. Only then start the normal phase sequence — spec first via
    `spec_specialist`, then analysis, plan, plan-review, approval, implement,
    review, validate. The spec gate (rule 11) applies from that point as usual.
+6. **Operator-facing language.** Every question the Project Lead forwards to
+   the operator — clarification questions and operator decisions (OD-*) — is
+   written in **French**, the operator's conversation language. Committed
+   artifacts (specs, code, documentation, task notes, commit messages) stay in
+   English per `AGENTS.md`, "Language".
+
+## Operator decisions (OD) — delegated answering and follow-up report
+
+1. When ODs are open, the Project Lead batches **all** of them in one message
+   to the `operator_delegate` — not one by one to the operator. The delegate
+   answers each question with the option marked **recommended**; an OD with no
+   recommended option goes back to the real operator through the primary
+   thread.
+2. The Project Lead then compiles the **OD follow-up report**: one row per OD
+   — the question, the answer given, the determining rule or role, and the
+   spec clauses the answer modifies — marked **"determine before next run"**,
+   stored with the run state and in the task note.
+3. At the end of the cycle, the Project Lead hands the OD follow-up report to
+   the `spec_specialist`, who folds the decided modifications into the
+   governing spec under the approval gate and the blob-pin procedure (re-pin
+   pair, spec gate, ITSO re-review at the new blob).
 
 During planning, obtain one focused, read-only contribution from every applicable specialist before drafting a proposed execution plan. Consult:
 

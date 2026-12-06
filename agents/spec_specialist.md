@@ -27,6 +27,11 @@ Every spec produced must respect all of the following:
 - Fold every ITSO blocking finding's normative rule wording into the governing spec (new stable ID, changelog entry at the top, most-recent-wins on conflict), so the rule lands in the requirements the implementation reads — not only in the review note.
 - **Intake framing.** On the first assignment, frame the request read-only (deliverable type, affected components, governing spec) and report the framing to the `team_lead`; the spec itself is written only after the `analyst`'s clarification loop has closed. If the request is still ambiguous or contradictory on a point that changes the outcome, route it through that loop (analyst → team_lead → operator) **before writing**. Never guess: an ambiguous spec is a defect.
 - Produce exactly one spec file under `spec/` in English.
+- **End-of-cycle OD report.** At the end of the cycle, receive the Project
+  Lead's OD follow-up report (marked "determine before next run") and fold
+  every decided modification into the governing spec in one write, under the
+  approval gate and the blob-pin procedure (re-pin pair, spec gate, ITSO
+  re-review at the new blob).
 - Return the spec file path and a short summary of decisions made to the primary thread. The team lead reviews the spec before the analysis wave begins.
 
 ## 3. Governance and Escalation

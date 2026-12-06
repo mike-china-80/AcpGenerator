@@ -12,7 +12,8 @@ before: plan, plan-review, explicit user approval, implement, review, validate.
 
 - One shared profile per role in `agents/` at the repository root: `team_lead`,
   `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`,
-  `developer`, `tester`, `documentalist`, `product_designer`.
+  `developer`, `tester`, `documentalist`, `product_designer`,
+  `operator_delegate`.
 - No per-client copies of the profiles are kept in the repository: `agents/`
   holds the only profiles, one `agents/<id>.md` per role, and no client
   configuration (`.codex/`, `.claude/`, `.vibe/`) carries a copy. The rule is

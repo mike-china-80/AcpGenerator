@@ -33,6 +33,7 @@ delegated assignment.
 | Tester | [tester](agents/tester.md) |
 | Documentalist | [documentalist](agents/documentalist.md) |
 | Product Designer | [product_designer](agents/product_designer.md) |
+| Operator Delegate | [operator_delegate](agents/operator_delegate.md) |
 
 Each role is the gatekeeper for one quality dimension (requirements,
 architecture, specification, security, data, UX, implementation, verification,
@@ -69,6 +70,13 @@ separate authorized specialist session with the same shared profile. Record
 unavailable roles and their impact. If implementation depends on an unavailable
 role, ask the user whether to proceed with the available roles. The tester and
 ITSO conduct their required integration reviews in independent sessions.
+
+- Operator decisions (OD-*) are answered in batch by the `operator_delegate`,
+  which always takes the option marked **recommended**
+  (`agents/operator_delegate.md`). The Project Lead compiles the OD follow-up
+  report marked "determine before next run" and hands it at the end of the
+  cycle to the `spec_specialist`, who folds the decided modifications into the
+  governing spec under the blob-pin procedure below.
 
 ### Clarification loop
 
