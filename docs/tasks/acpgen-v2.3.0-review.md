@@ -1126,3 +1126,117 @@ discriminate; the second pass's does).
   diff against plan v7; it does not reopen the plan.
 - **No claim that the numerals not re-run are wrong.** Anything not listed in §3 or
   5.3 is "claimed by" the role that measured it, or not measured at all.
+
+## 9. Review step 3 — the implement pass (`1fae4ea..HEAD`), decision `NOT ACCEPTED`
+
+This section is the third review pass, run after the implement step that closed
+`K-1`, `K-2`, `K-3`, `K-4`, `K-5`, `K-7` and the non-blocking rows. It is the
+raw contribution of three readers for the task-note owner: an independent
+`tester` session (verdict **PARTIAL**), an independent `itso` session (verdict
+**WITHHELD**) and the primary thread's own measurements. Where the three agree
+the row says so; where one reader measured something the others did not, it is
+attributed.
+
+### 9.0 The decision, and what it rests on
+
+**`NOT ACCEPTED`. Three blocking findings, none of them a rejection of the
+work's substance.** Five of the six implement rows are closed with evidence,
+the suite is green on the acceptance host, and every numeral this pass claims
+for the blob and the locks reproduces. What blocks is one **incomplete
+deliverable** (`B-1`: the advisory record consults three of the six sources its
+own role profile requires, and its headline claim is falsified by a source it
+did not consult), one **missing governance sentence** (`B-2`: the two
+redaction residues carry no time-bound acceptance, unlike `BLK-POSIX-FIXTURE`),
+and `K-6`, which no implement pass can close: the security verdict at
+`authority@8fc1bd41` is **withheld**, so `C9`, `C12`/`IT-10` and `IT-11` stay
+open.
+
+### 9.1 Base of measurement
+
+| Key | Value | Command |
+| --- | --- | --- |
+| Reviewed commit | `5f6e1cb2058f32083cf2bd1814de83e3e440840e`, `task/acpgen-v2.3.0` | `git rev-parse HEAD` |
+| Range | `1fae4ea..HEAD` = `d876aec`, `135cc4b`, `5f6e1cb`, plus the two governance landings `4621a3f`, `b593ac1` that fall inside the same window | `git log --oneline 1fae4ea..HEAD` |
+| Authority blob | `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, **3079** lines, identical on disk, at `d876aec` and at `135cc4b` | `sha256sum`, `wc -l`, `git show <rev>:spec/acpgen_and_monitor.spec \| sha256sum` |
+| Previous pin | `39d7620b…`, 3074 lines at `1fae4ea`; the write is `1 file changed, 12 insertions(+), 7 deletions(-)` | `git diff --stat 1fae4ea..HEAD -- spec/` |
+| Component spec | `8140ed22…`, 127 lines, unchanged | same |
+| Host | win64 CPython **3.14.7** (`.venv/Scripts/python.exe`, `MSC v.1944 64-bit`, `Windows-11-10.0.26300`), WSL2 driver, `os.name=nt` | `-V`, `platform.platform()` |
+| Tree state | `git status --porcelain` empty before and after every run; all mutant work in `/tmp` and the Windows temp tree | same |
+
+### 9.2 The blocking set of §7, re-measured
+
+| Row | Claimed | Measured state | Deciding evidence |
+| --- | --- | --- | --- |
+| `K-1` argv secret | closed | **CLOSED** | `redact({"command": ["deploy","--password","hunter2"]})` → `['deploy','--password','***REDACTED***']`; five flag spellings masked, the inline `--password=hunter2` form masked by the pattern stage with the flag left visible, one prose negative and one `--help` negative stay readable; capture (`transcripts.py:408/410`), the read gate (`views._redacted`), the GUI reset (`monitor.py:396`) and the `UPDATE` render all mask. Against the real parent (`git show 1fae4ea:orchestration/transcripts.py` in `/tmp`), all five spellings stay clear: red-before-green **measured on production code**, not only on a test-local copy |
+| `K-2` one spec write | closed | **CLOSED** | one commit touches `spec/` (`d876aec`); `cookie` added, names word `eight`→`nine`, shapes word unchanged at eight, the argv sentence stated, `### 16.8` now the eighth declared locator; `SECRET_KEYS` still derived from `R-A-03` with `WorkflowError` on an unreadable or duplicated item; the pin reddens on a perturbed blob, a perturbed constant, a declared-prefix stray and a renamed key (five mutations, `/tmp` clone) |
+| `K-3` sandbox `cwd` | closed | **CLOSED** | `__main__.py` resolves the row once and hands `resolve_contained(workspace, row["path"])`; the child's **own** `os.getcwd()` recorded through the real transport for a sandbox run and an ordinary run; the containment refusal executed by hand (`/tmp/elsewhere` → `The sandbox path escapes build/worktrees/.`); narrower, never wider |
+| `K-4` lock and advisories | closed | **PARTLY — see `B-1`** | pins: 8/8 and 5/5, no editable or VCS line; all **13** declared digests equal the PyPI file digests of the declared versions (independent check); both locks resolve and install under `--require-hashes` with `--ignore-installed`; a tampered `colorama` hash is refused with `THESE PACKAGES DO NOT MATCH THE HASHES`. The **record** is what fails: three of six sources |
+| `K-5` `BLK-POSIX-FIXTURE` | closed | **CLOSED** | both live sites moved (`docs/tasks/acpgen-v2.3.0.md`, `docs/releases/v2.3.0.md` §7), expiry moved to `v2.3.0`, trigger verbatim, both subjects kept distinct, `S-6`'s vacuous win64 assertion recorded as absorbed and not relied on |
+| `K-6` granted verdict | not claimed | **OPEN** | `B-3` |
+| `K-7` landings and numeral | closed | **CLOSED** with a stale total | `2c957dd` and `3a9a07f` named in both documents; `git rev-list --count e26062a..2c957dd` → 20 and `grep -c ' docs(review)'` → 2 reproduce; the total is stale at HEAD (`N-7`) |
+| `V-6`, `V-7`, `V-8`, `V-11`, `V-13`, `V-14`, `S-7`, `S-12` | closed | **CLOSED** | plan numeral 8/3 at two sites; the refusal citation now quotes `SAT_ORDER_PRODUCT_LINE`; "atomic on a first publication only"; the changelog's `v1.15` attribution; the model named; the grep count at 9; the token replaced by `<32 hex characters, redacted>` with `git grep` → 0; `ArgvArrayTest`, 5 ids / 16 tests |
+| `V-9`, `V-10`/`S-11`, `V-12`, `S-9` | closed | **CLOSED AS A RECORD, NOT FIXED** | the note discloses each limit and the measurement behind it: a body-level `self.skipTest` moves `skipped=` without reddening the marker pin (measured: `OK (skipped=1)` with the gate green); a novel-title security heading is invisible to the locator set and moves only the sha256; the six files outside their declared owned sets reproduce; the dict-key hyphen family stays unmasked by design and is named in the `BLK-REDACT-OPEN-KEYS` row |
+
+### 9.3 Blocking findings
+
+| # | Severity | Finding | Evidence | Owner / what closes it |
+| --- | --- | --- | --- | --- |
+| **B-1** | **blocking** | **The committed advisory record consults three of the six sources `agents/itso.md` §1 makes mandatory, and its headline claim is falsified by one of the three it omits.** Plan §5.2 `CAR-2` names the required set as "OSV/NVD/GHSA/KEV, with source, feed and timestamp"; `docs/dependency-advisories.md` carries OSV, GHSA and KEV, and **`grep -c 'NVD\|EPSS' docs/dependency-advisories.md` → 0**. NVD answers **1** for a distribution in the lock: `cpe:2.3:a:pypa:pip:26.2.1` → `totalResults: 1`, `CVE-2018-20225`, `vulnStatus: Modified`, CVSS v3.1 **7.8** `AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H`, tagged `disputed`, NVD's range `pypa:pip:*` with no fix version. EPSS `0.0178`, percentile `0.790130`, `2026-12-04`. KEV: not listed | measured this pass: `curl` to `services.nvd.nist.gov/rest/json/cves/2.0?cpeName=…pip:26.2.1` (2026-12-06T00:46:20Z), the CVE record itself, `api.first.org/data/v1/epss`, the KEV catalog (`grep -c CVE-2018-20225` → 0). The `itso` session reproduced the three zeros the record does carry and reached the same conclusion | `developer` (record) + `itso` (verdict). Closes with NVD/CVE and EPSS rows carrying feed and UTC stamp, a `CVE-2018-20225` row stating its disputed status, its `--extra-index-url` precondition and the mitigation that a substituted wheel fails the hash gate, and the vendor-channel gap stated as a gap. **The claim "zero advisories … for all 13 pinned distributions" cannot stand** |
+| **B-2** | **blocking (governance)** | **The two redaction residues are registered but not accepted in the ITSO's terms.** `BLK-REDACT-OPEN-KEYS` and `BLK-REDACT-PROSE-VALUE` carry a description and a reopen *condition*, with **no expiry and no operator acceptance text** — unlike `BLK-POSIX-FIXTURE`, which the operator re-accepted for `v2.3.0` with a trigger. `agents/itso.md` §3 admits no "approved with open findings" state, so a residue that blocks nothing today blocks the verdict | `docs/tasks/acpgen-v2.3.0.md:612-613`; `docs/releases/v2.3.0.md:349-355`; plan §4.8 `T2b`. Contrast the `BLK-POSIX-FIXTURE` row, which reads "re-accepted for `v2.3.0` … expires with `v2.3.0`" | operator writes one sentence per residue (scope, expiry, reopen trigger) or `developer` closes it by code (key stage normalising `-` to `_`; an entropy rule that separates a base64 credential from a prose word). Then `itso` |
+| **B-3** | **blocking** | **`K-6` is open: no security verdict is granted at `authority@8fc1bd41`.** The write that closed `K-2` moved the blob, so the standing blob rule voids every earlier verdict and the set stays withheld at the new blob. `C9` is not discharged by an adverse verdict, and `C12`/`IT-10` and `IT-11` stay open with it | the `itso` session's verdict in this pass: **WITHHELD**; `docs/tasks/acpgen-v2.3.0.md` rows `C9`, `C12`, `IT-11`; `docs/releases/v2.3.0.md:12-13` | a **granted** verdict, issued at `8fc1bd41` after `B-1` and `B-2` close. No implement pass can manufacture it |
+
+### 9.4 Non-blocking findings
+
+| # | Severity | Finding | Evidence |
+| --- | --- | --- | --- |
+| **N-1** | minor (documentation) | **`docs/tasks/spec-blob-pin.md` §6 contradicts its own §5.** §5 records the widening to nine names and the eighth locator; §6 still reads "masks exactly the **eight** names" and "It proves the **seven** sections are present" | `sed -n 325,340p docs/tasks/spec-blob-pin.md` |
+| **N-2** | minor (documentation) | The module docstring of `tests/test_orchestration_redaction.py` still describes `BLK-REDACT-OPEN-KEYS` as "a secret under a key outside the closed **eight**", in the same file that now asserts nine | `:29-31` |
+| **N-3** | minor, security-adjacent | **`--raw` does not re-redact.** It prints `json.dumps(entry["record"])`, so a transcript written **before** `d876aec` still shows the argv secret under `--raw` while the pretty path masks it. `CHANGELOG.md` and the note's `IT-9` row say "masked … on `--raw`" without that qualifier | `orchestration/views.py:131-136`; stored-line probe: `--raw carries secret: True`, pretty `False`. Either qualify the two sentences or add the new redaction rule to the "pre-existing artifacts" line |
+| **N-4** | minor | The `ArgvArrayTest` red-before-green control asserts against `withdrawn_redact`, a **test-local** copy of the pre-rule detector. The module already owns `mutant_transcripts`; a mutant that deletes the `redact_argv` call from a copy would make the gate redden on a production regression. The fixtures do discriminate against a real mutation (measured), so the exposure is the in-suite control, not the coverage | `tests/test_orchestration_redaction.py:163-171`, `:656-695` |
+| **N-5** | minor | Flag spellings outside the closed nine are unmasked and **no residue row names them**: `["deploy","--pwd","hunter2"]`, `["deploy","-P","hunter2"]`, `["x","/password","hunter2"]` all keep the value. `pwd` is in `achat`'s wider set, not in this norm's | probe, win64 3.14.7 |
+| **N-6** | informational | The positional rule is **wider than the norm's exemplars and fails closed**: `["curl","--cookie-jar","cookies.txt"]` → `cookies.txt` masked, `["deploy","--token","out/"]` → masked, `["deploy","--password","--verbose"]` → the flag masked. The spec sentence says "whatever that successor is", so this is sanctioned; the note should state that a transcript may no longer prove what ran | probe; spec `R-A-03` at `8fc1bd41` |
+| **N-7** | minor | **A derived total is stale at the commit it ships in**: note §2 and `docs/releases/v2.3.0.md` say `git rev-list --count e26062a..HEAD` → **26**, "measured at `135cc4b`", while HEAD is `5f6e1cb` and the count is **27**; the note's implement row counts **2** landings for a pass with **3** commits | `git rev-list --count e26062a..HEAD` → 27; `…e26062a..135cc4b` → 26 |
+| **N-8** | minor | **`d876aec` alone is red**: the spec write and the pin move are two landings by design (`PINNED_COMMIT` must name a commit that already carries the blob), so a per-commit run at `d876aec` fails `test_spec_blob_pin`. The ordering is declared in the commit message and in `spec-blob-pin.md` §5, and the note says a dirty `spec/` is "red by design" — but the note never says the **commit** is red | `git show d876aec:tests/test_spec_blob_pin.py` still carries `39d7620b…`/3074 |
+| **N-9** | minor | **The refusal branch `K-3` depends on is untested.** `resolve_contained` raises on a symlink and on a path outside `build/worktrees/`; no test exercises either for the sandbox-run path, although the `cwd` fix now routes through it | `grep -n 'symlink\|escape' tests/test_orchestration_sandbox.py` → 0 |
+| **N-10** | informational | `PINNED_COMMIT` names `d876aec` (the write) while the re-pin landed at `135cc4b`. The anchor property holds and both facts are documented; the constant simply does not name its own landing | constants and `spec-blob-pin.md` §5 |
+| **N-11** | informational, operator's call | **Two commits inside this window change the Project Lead's decision rules outside the approved plan's file ownership**: `agents/team_lead.md` rule 7 (delivery-first, 6 h dev / 24 h prod, "ship an intermediate version carrying the finding as an explicit reservation"). It is disclosed as a `record` row in the note and as a `Changed` entry in `CHANGELOG.md`, but no plan §3 row owns the file, and the rule permits shipping with a blocking finding open — which is the state `B-3` describes | `git show 4621a3f b593ac1 --stat` |
+
+### 9.5 What this pass measured itself, beyond both delegated readers
+
+| Check | Result | Command |
+| --- | --- | --- |
+| Acceptance suite | `Ran 1325 tests in 51.265s`, `OK (skipped=11)`, exit 0, clean tree both sides | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` |
+| Authority pin | `8fc1bd41…` / 3079 at HEAD, `d876aec` and `135cc4b`; `### 16.8 Live tail of the selected transcript` present at `:1391` | `sha256sum`, `wc -l`, `git show <rev>:…` |
+| Lock digests against PyPI | **13/13** declared digests equal a file digest of the declared version on `pypi.org` | one `GET pypi.org/pypi/<name>/<version>/json` per entry |
+| Hash-pinned install | both closures resolve and install under `--require-hashes --ignore-installed`: 8 distributions, then 5 | `pip install --dry-run --ignore-installed --require-hashes -r <lock>` |
+| Tampered pin | refused: `THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE`, expected `0000…`, got `4f1d9991…` | same, with one digest zeroed in a `/tmp` copy |
+| Demo | `demo_exit=0`, 17 files, "four renderer surfaces at width 80: byte-identical", `diff against docs/design/demo/expected: empty` | `.venv/Scripts/python.exe docs/design/demo/demo.py` |
+| Advisory gap | NVD `1` hit for `pip 26.2.1` (`CVE-2018-20225`, 7.8, disputed); EPSS `0.0178`; KEV absent | `curl` to NVD, EPSS and the KEV catalog, 2026-12-06T00:46Z |
+| Serialised counts | `grep -c 'v1\.12' spec/acpgen_and_monitor.spec` → **3**; `grep -c 'NVD\|EPSS' docs/dependency-advisories.md` → **0** | as written |
+
+### 9.6 Not verified by this pass
+
+- **No POSIX run.** The POSIX interpreter (3.14.4) has no `yaml`; every numeral
+  here is **win64 only**, and no check may read "suite green" without it.
+- **No Oracle, ODT, browser, real-TTY or live-agent run.** The sandbox and
+  renderer evidence is the suite's real transport with a synthetic child.
+- **No re-query of the GHSA feed at rate-limit headroom**, and the
+  `cryptography` CPE name is unvalidated; those two rows rest on keyword
+  channels and are labelled as such by the `itso` session.
+- **No security verdict.** This record is not an approval and grants nothing at
+  any blob.
+- **The two governance commits are reported, not judged.** Whether a new
+  decision rule belongs on this task branch is the operator's call (`N-11`).
+
+### 9.7 What closes this row
+
+1. `B-1`: the advisory record gains its missing sources and states
+   `CVE-2018-20225` with its mitigation and the vendor gap.
+2. `B-2`: one time-bound operator sentence per redaction residue, or the code
+   change that closes it.
+3. `B-3`: a **granted** `itso` verdict at `authority@8fc1bd41` once 1 and 2 are
+   in.
+4. Worth taking with it: `N-1`, `N-2`, `N-3`, `N-5` (four sentence-level
+   corrections) and `N-7` (re-derive the total at the landing that carries it).
+
+Nothing in this section authorises a merge, a version branch or a tag.
