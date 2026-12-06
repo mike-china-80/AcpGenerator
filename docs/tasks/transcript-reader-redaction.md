@@ -8,6 +8,20 @@
 > `orchestration/transcripts.py::redact_argv` implements it, and the detector's
 > tests were extended rather than replaced. Read every quotation here against
 > `R-A-03` at the current blob (`8fc1bd41…`, 3079 lines).
+>
+> Correction notice (v2.3.0 closure pass, at `406c238`): **both residues of §4 are
+> closed by code**, not registered. `BLK-REDACT-OPEN-KEYS` closes with
+> `transcripts.is_secret_key()`, a full match of the same derived alternation the
+> text stage builds from the authority's nine names, so a hyphenated or prefixed
+> **dict key** masks its value; `BLK-REDACT-PROSE-VALUE` closes with the
+> letters-only rule of `looks_like_credential()`, which masks a letters-only token
+> of eight characters or more carrying a case change after position 0 or a run of
+> four consecutive consonants — structurally, never by an entropy threshold. The
+> `set-cookie` disagreement this note reported to the project lead is settled the
+> other way round from the code: the authority now carries `cookie`, so the item
+> itself asks for that mask. The authority and its blob are **unchanged by the
+> closure pass**, and §5's counts are re-measured there; the closure record with
+> the measured evidence is [acpgen-v2.3.0.md](acpgen-v2.3.0.md) §4.7 and §5.
 
 Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md)
 revision v7, task `T2b` (plan §3 row `T2b`, acceptance checks §4.8, condition
@@ -88,8 +102,11 @@ here depends on one.
    `orchestration_transcript` tool, the GUI live tail's reset path, its delta
    path, and the delta read helper — the same assertions on the same stored
    fixture (§5).
-8. **Best-effort, as the norm says.** Two residues are registered with `BLK-`
-   codes (§4) rather than papered over.
+8. **Best-effort, as the norm says — and both former residues are now closed.**
+   The two entries this note registered with `BLK-` codes (§4) are closed by code
+   in the v2.3.0 closure pass: a dict key spelled as any member of the closed key
+   set's name family masks its value, and a letters-only base64 value after a bare
+   scheme word masks while prose does not.
 
 ## 3. How a change in the authority propagates
 
@@ -114,15 +131,18 @@ Two consequences the reviewers should know:
   until the detector is aligned. That is deliberate (fail-closed) and it is
   cheap: re-running `tests/test_orchestration_redaction.py` names the label.
 - **A key name removed from the list is not caught here by design**, because
-  code and test read one source. Closure of the eight names is `T11`'s check
+  code and test read one source. Closure of the nine names — and of their
+  hyphenated and prefixed spellings — is `T11`'s check
   against the frozen record (plan §4.3 `C4`), and the list this note's §2 quotes
   is the record `T2b` measured: `password`, `passwd`, `secret`, `token`,
-  `api_key`, `apikey`, `authorization`, `auth`.
+  `api_key`, `apikey`, `authorization`, `auth` — **eight at that landing, nine at
+  the current blob** (`cookie` added by `K-2`, whose closure of the dict key is
+  §4's second entry).
 - **`orchestration` is not a distributed package** (`pyproject.toml` sets
   `include = ["acpgen*", "achat*"]`), so the import-time read of `spec/` affects
   this repository's console only, never an installed `acpgen` wheel.
 
-## 4. The eight shapes, and the two residues
+## 4. The eight shapes, and the two residues — both closed
 
 | # | Shape (authority label) | Masks | Positive fixture | Prose negative |
 | --- | --- | --- | --- | --- |
@@ -139,38 +159,51 @@ Sixteen positive rows and eight prose negatives, both tables covering all eight
 labels; the coverage is asserted against the shape set read from the authority,
 not against a second list.
 
-**`BLK-REDACT-PROSE-VALUE` — a letters-only value after a bare scheme word stays
-readable.** `Basic dXNlcjpwYXNz` and `Basic authentication is required` are the
-same shape to any pattern: letters only, no digit, no padding. The guard that
-keeps English prose readable therefore keeps that credential too. Measured:
-`Basic dXNlcjpwYXNz` → unchanged; `Basic dXNlcjpwYXNzMQ==` → masked. Reopen when
-a shape can tell a base64 credential from a word (a dictionary, an entropy
-threshold); nothing in the current norm asks for one.
+**`BLK-REDACT-PROSE-VALUE` — CLOSED by the letters-only rule (v2.3.0 closure
+pass).** What was registered: a letters-only value after a bare scheme word stayed
+readable, because `Basic dXNlcjpwYXNz` and `Basic authentication is required` were
+the same shape to any pattern — letters only, no digit, no padding — so the guard
+that kept English prose readable kept that credential too. What closes it:
+`looks_like_credential()` masks a letters-only token of **8** characters or more
+that carries an uppercase letter after position 0 **or** a run of **4+**
+consecutive consonants. Measured at `406c238`: `Basic dXNlcjpwYXNz` →
+`Basic ***REDACTED***`, `Basic dXNlcjpwYXNzMQ==` unchanged as masked, and
+`Basic authentication`, `Digest algorithm` and `Basic auth` stay readable. The
+rule is **structural, not a scalar Shannon-entropy threshold**, and the reason is
+measured: over the same two classes English words land at **2.25–3.57 bits** and
+base64 reads at **2.66–3.91**, so a threshold masks prose and keeps values at
+random. Reopen only if the rule stops separating a base64 read from a word. Tests:
+`BareSchemeLettersOnlyTest` (4, one of them the withdrawn guard as control) and
+`ClosedResidueTest` (2).
 
-**`BLK-REDACT-OPEN-KEYS` — a secret under a key outside the closed eight is
-masked only when its value carries a shape.** `R-A-03` closes the key set at
-eight names, so `{"client_secret": "opaque"}`, `{"private_key": "opaque"}` and
-`{"set-cookie": "session=opaque"}` keep their value; the same value under a
-closed name is masked, and the same *key* masks as soon as its value carries a
-shape (measured: `{"set-cookie": "token=opaque"}` → `token=***REDACTED***`).
+**`BLK-REDACT-OPEN-KEYS` — CLOSED by the name-family test (v2.3.0 closure
+pass).** What was registered: the dict-key stage was an exact-membership test —
+`str(key).lower() in SECRET_KEYS` — so `{"client_secret": "opaque"}`,
+`{"private_key": "opaque"}` and `{"set-cookie": "session=opaque"}` kept their
+value while the same names in a text line were masked. What closes it:
+`transcripts.is_secret_key(name)`, a **full match** of the **same** derived
+alternation the text stage builds from the authority's nine names
+(`_SECRET_KEY = KEY_PREFIX + [_-]? + names`), so `-` normalises to `_` and a
+prefix is reached. The key names still come from the authority, not from a
+literal, and the authority is unchanged. Measured at `406c238`:
+`{"client-secret", "set-cookie", "X-Api-Key", "client_secret",
+"my_client_secret", "proxy-authorization"}` all mask; `{"session", "tableName",
+"private_key"}` all stay readable (no closed name, no shape). Tests:
+`DictKeyFamilyTest` (4, one of them the withdrawn exact-membership stage as
+control) and `ClosedResidueTest` (2).
 
-**This second residue contains a disagreement with the plan, and it is reported,
-not fixed.** Plan §4.8 (`T2b`) names `set-cookie: …` among the forms that
-`redact()` must mask. The authority's closed key set does not carry `cookie` or
-`set-cookie` — they belong to `achat/monitoring/redact.py`'s **wider nineteen-name
-set**, which is not this component's norm — and none of the eight shapes covers a
-header with an opaque cookie value. Measured today:
-`transcripts.redact_text("set-cookie: session=opaque-value")` → unchanged, and
-`achat.monitoring.redact.redact_text` on the same text → unchanged too. Masking
-it would need either a ninth key name (which
-`tests/test_spec_truthup.py::RedactionInvariantTests.test_the_key_set_is_the_code_constant`
-and this task's own equality refuse: the set is the authority's, not the code's)
-or a ninth shape (which the closed shape set refuses at import). The measured
-propagation is recorded in
+**The `set-cookie` disagreement with the plan is settled, and not by this
+note.** Plan §4.8 (`T2b`) names `set-cookie: …` among the forms that `redact()`
+must mask; at `T2b` the authority's closed key set carried neither `cookie` nor
+`set-cookie`, and the item, not the code, was the place to change it. `K-2`'s
+write added `cookie` to the item and moved its cardinality word with the list, so
+the norm itself now asks for that mask, the detector follows at import, and the
+dict key closes with it. The propagation this note predicted is the one that
+happened, and it is asserted in
 `tests/test_orchestration_redaction.py::test_a_name_added_to_the_authority_reaches_the_detector`:
-listing `cookie` in the item makes the same detector mask `set-cookie=` at the
-next import, with no code change. Closing it is a `spec/` decision (`T1b-2`'s or
-a later writer's) and is **reported to the project lead** with this note.
+listing a name in the item makes the same detector mask it at the next import,
+with no code change. The authority blob is `8fc1bd41…`, 3079 lines, and the
+closure pass did not move it.
 
 ## 5. Evidence — commands and results
 
@@ -179,11 +212,12 @@ All commands run from `/mnt/c/DEV/AcpGenerator/tests` with
 
 | Check | Command | Result |
 | --- | --- | --- |
-| This task's module | `../.venv/Scripts/python.exe -m unittest test_orchestration_redaction` | **28 tests, OK** — 9 authority-read, 3 capture/surfaces, 5 pattern-stage, 4 entry-point forms, 1 discipline, 4 differential (bonus), 2 residues |
-| The renderer evidence must not move | `… -m unittest test_orchestration_redaction test_orchestration_transcripts test_achat_redaction` | **103 tests, OK** (28 + 57 + 18) |
-| Neighbouring modules that read `orchestration` | `… -m unittest test_orchestration_monitor_follow test_spec_truthup test_spec_authority test_orchestration_delivery test_acpgen_packaging test_static_scans test_suite_size` | **124 tests, OK** |
+| This task's module | `../.venv/Scripts/python.exe -m unittest test_orchestration_redaction` | **43 tests, OK** — 9 authority-read, 3 capture/surfaces, 5 pattern-stage, 4 dict-key family, 4 letters-only, 2 `--raw`, 5 argv array, 4 entry-point forms, 1 discipline, 4 differential (bonus), 2 closed residues (`28` at the landing, plus the five `ArgvArrayTest` fixtures of the implement pass and the ten of the closure pass) |
+| The renderer evidence must not move | `… -m unittest test_orchestration_redaction test_orchestration_transcripts test_achat_redaction` | **118 tests, OK** (43 + 57 + 18) |
+| Neighbouring modules that read `orchestration` | `PYTHONPATH=.. … -m unittest test_orchestration_monitor_follow test_spec_truthup test_spec_authority test_orchestration_delivery test_acpgen_packaging test_static_scans test_suite_size` | **125 tests, OK** |
 | The skip set is unchanged by the new module | `test_orchestration_transcripts.SkipSetTest` inside the run above | green: the declared 11-id set is still the measured one; this module skips nothing |
-| Red-before-green, measured | scratch copy of `orchestration/ spec/ tests/ achat/`, `git show HEAD:orchestration/transcripts.py` written over the copy, then `… -m unittest test_orchestration_redaction` there | **28 tests, 23 failures + 34 errors over 20 distinct ids**: 8 of 9 authority-read, 5 of 5 pattern-stage, 3 of 4 entry-point forms, 2 of 4 differential, 2 of 2 residues. The 8 that stay green assert properties that already held (`test_the_key_set_is_the_authority_list_in_order`, the capture and every-surface key-stage assertions and their gate-removal control, the CLI literal for a key-stage value, the differential's subset relation and its agreement on the closed names, the discipline scan); every one of them is paired with a control in a class that does redden |
+| Red-before-green, measured | scratch copy of `orchestration/ spec/ tests/ achat/`, `git show HEAD:orchestration/transcripts.py` written over the copy, then `… -m unittest test_orchestration_redaction` there | **28 tests, 23 failures + 34 errors over 20 distinct ids** (the run of the `T2b` landing, kept as its record): 8 of 9 authority-read, 5 of 5 pattern-stage, 3 of 4 entry-point forms, 2 of 4 differential, 2 of 2 residues. The 8 that stay green assert properties that already held (`test_the_key_set_is_the_authority_list_in_order`, the capture and every-surface key-stage assertions and their gate-removal control, the CLI literal for a key-stage value, the differential's subset relation and its agreement on the closed names, the discipline scan); every one of them is paired with a control in a class that does redden |
+| The closure pass's own red-before-green | `test_the_old_exact_membership_test_reddens_on_the_same_fixtures`, `test_the_withdrawn_guard_reddens_on_the_letters_only_positive`, `test_a_pre_fix_record_is_masked_under_raw` | green at `406c238`: each fixture that the closure masks is asserted readable under the **withdrawn** rule it replaced, so the assertion measures the closure and not the fixture |
 
 Planted-violation controls in `tests/test_orchestration_redaction.py` (13
 comment-marked, plus the contorted copy): a key name removed from the authority,
@@ -192,15 +226,23 @@ an unreadable authority, a shortest-first alternation, a reworded shape past its
 label, every redaction gate patched to identity (capture and all six read
 surfaces), the pre-`T2b` detector that touched no string leaf, the credential
 guard removed (prose then masks), and a temp copy whose placeholder is `***` with
-the separator dropped — which reddens both masked-form assertions.
+the separator dropped — which reddens both masked-form assertions. The closure
+pass adds two more withdrawn rules, `withdrawn_key_masked` (exact membership) and
+`withdrawn_looks_like_credential` (the guard before the letters-only rule), each
+used as the control of its own class.
 
 ## 6. Known limitations
 
-1. The two residues of §4, with their `BLK-` codes and reopen conditions.
+1. The two residues of §4 are **closed by code** in the v2.3.0 closure pass, so
+   they are no longer limitations; what remains of them is the record of what was
+   open and the reopen conditions in §4 and in
+   [acpgen-v2.3.0.md](acpgen-v2.3.0.md) §5.
 2. **A secret that carries no shape and no closed key name stays visible**: an
-   opaque value under `pwd`, `cookie`, `private_key`, `client_secret` as a *key*,
-   in prose under a non-secret word, or after a bare scheme word whose value is
-   letters only. The norm states this: "best-effort pattern redaction".
+   opaque value under a key outside the name family (`session`, `private_key`), in
+   prose under a non-secret word, or after a flag spelling the norm does not
+   sanction (`--pwd`, `-P`, `/password`). The norm states this: "best-effort
+   pattern redaction", and the flag spellings are the closed set's own scope
+   rather than a residue.
 3. **The pattern stage over-masks rather than under-masks on a name inside a
    longer token** (`notoken=1` masks as a closed name with a prefix). That is the
    deliberate direction of the tolerance `[_-]?` plus a word-character prefix,
@@ -219,26 +261,33 @@ the separator dropped — which reddens both masked-form assertions.
 From `/mnt/c/DEV/AcpGenerator/tests`:
 
 ```
-../.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'..'); from orchestration import transcripts as t; print(t.SECRET_KEYS); print(t.SECRET_SHAPES[4][1]); print(t.redact_text('Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.x.y'))"
+../.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'..'); from orchestration import transcripts as t; print(t.SECRET_KEYS); print(t.SECRET_SHAPES[4][1]); print(t.redact({'set-cookie': 'opaque'})); print(t.redact_text('Basic dXNlcjpwYXNz')); print(t.redact_text('Basic authentication is required'))"
 ```
 
-Expected: the eight names in the authority's order, the fifth shape's sentence
-read out of the norm, and `Authorization: ***REDACTED***`.
+Expected: the **nine** names in the authority's order (`password`, `passwd`,
+`secret`, `token`, `api_key`, `apikey`, `authorization`, `auth`, `cookie`), the
+fifth shape's sentence read out of the norm, `{'set-cookie': '***REDACTED***'}`,
+`Basic ***REDACTED***` and `Basic authentication is required` unchanged.
 
 ```
 ../.venv/Scripts/python.exe -m unittest test_orchestration_redaction -v
 ```
 
-Expected: 28 tests, OK. The masked form on a real transcript is visible with
+Expected: 43 tests, OK. The masked form on a real transcript is visible with
 `python -m orchestration transcript <run> <step>` (both are positional): the CLI
 pretty path prints `"api_key": "***REDACTED***"` where the stored record carries
-a secret, and `--raw` prints the stored (already redacted) JSONL unchanged.
+a secret, and `--raw` prints the stored (already redacted) JSONL unchanged —
+through `redact()` itself, so a file written before a rule landed prints masked
+instead of in the clear.
 
 ## 8. Signature
 
-`developer`: implemented and measured on the host of §1. The `itso` review of the
-security clauses this note states — the two residues, the `set-cookie`
-disagreement and the fail-closed import — is **pending**, and no sentence here
-claims it. The `tester` review of §5's numbers is **pending** as well: they are
+`developer`: implemented and measured on the host of §1; the two closures and the
+`--raw` gate are the closure pass's, at `406c238`, measured on the same host. The
+`itso` review of the
+security clauses this note states — the two closed residues, the `set-cookie`
+settlement and the fail-closed import — is **pending**, and no sentence here
+claims it: a closure is a code event, not a verdict. The `tester` review of §5's
+numbers is **pending** as well: they are
 one session's measurement on one interpreter, and they are reproducible with the
 commands written beside them.

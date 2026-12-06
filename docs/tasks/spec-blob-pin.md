@@ -124,7 +124,7 @@ plausible drift does.
 Commands, from `/mnt/c/DEV/AcpGenerator/tests`:
 
 ```
-../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin            # 24 tests, OK
+../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin            # 26 tests, OK
 ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin -v         # the same, named
 ```
 
@@ -145,25 +145,43 @@ under `spec/` and owns no byte of it.
 `orchestration/transcripts.py` derives its own set from that item at import
 (`SECRET_KEYS = secret_keys_from(_authority_text())`). The module reads the list
 with **its own** parser, never with `transcripts`'s, because comparing two
-readings that share one implementation proves nothing. Four assertions then hold
+readings that share one implementation proves nothing. Five assertions then hold
 the agreement:
 
 1. the item is stated exactly once, and its own sentence ("closed, nine names")
    agrees with the number of names it lists;
 2. the tuple read out of the authority equals `transcripts.SECRET_KEYS`,
    in the authority's order;
-3. the detector **masks exactly** that set: for every listed name,
+3. the detector **masks every name the authority lists**, and it masks **no name
+   outside the closed set's family**: for every listed name,
    `transcripts.redact({name: "plain"})` returns `***REDACTED***`, and for the
-   three probe names the authority does not list (`passphrase`, `credential`,
-   `auth_token`) it does not;
-4. the derivation is mechanical: `orchestration.transcripts` assigns
+   three probe names that name no closed name at all (`passphrase`,
+   `credential`, `session`) it does not;
+4. a closed name masks in its **hyphenated and prefixed spellings** too
+   (`set-cookie`, `x-api-key`, `my_client_secret`, and the same for each of the
+   nine), because `R-A-03`'s shape 5 masks those names with a prefix and either
+   separator in free text — a dict key is the same secret under another spelling;
+5. the derivation is mechanical: `orchestration.transcripts` assigns
    `SECRET_KEYS` exactly once, to a call of `secret_keys_from`, never to a tuple
    of literals — the one way the two sides could drift while both still "pass".
 
+**This is a deliberate re-scope, not a weakening** (the `v2.3.0` closure pass,
+review finding `B-1`'s sibling work; the file is `T11`'s). The exactness test
+became `test_the_detector_masks_every_authority_name_and_no_decoy`, `DECOY_NAMES`
+lost `auth_token` — a closed name with a prefix, which now masks **by design**
+once the key stage matches the name family — and gained `session`, and a control
+asserts that the **withdrawn** exact-membership stage (`str(key).lower() in
+SECRET_KEYS`) reddens on those spellings (`assertNotIn`). The three properties the
+agreement exists for are untouched: every closed name still masks, a decoy outside
+the name family still does not, and the set is still derived once from the
+authority. The change follows from the operator's decision to close
+`BLK-REDACT-OPEN-KEYS` by code; the residue's closure is recorded in
+[acpgen-v2.3.0.md](acpgen-v2.3.0.md) §5 and §4.7.
+
 A change in either direction reddens: a name the authority lists and the
-detector does not mask reddens item 3; a name the detector masks and the
-authority does not list reddens item 3 from the other side; a set narrowed to a
-literal reddens item 4 even when the literal is currently right.
+detector does not mask reddens item 3; a spelling of a closed name the detector
+lets through reddens item 4; a set narrowed to a
+literal reddens item 5 even when the literal is currently right.
 
 ### The planted-violation evidence
 
@@ -233,8 +251,15 @@ the same two files; this landing adds a file and edits none of them.
 cd /mnt/c/DEV/AcpGenerator/tests
 ../.venv/Scripts/python.exe -B -m unittest test_suite_size test_static_scans \
     test_spec_authority test_spec_truthup test_orchestration_redaction
-→ Ran 94 tests in 26.377 s — OK        [win64, CPython 3.14.7]
+→ Ran 109 tests in 38.911 s — OK       [win64, CPython 3.14.7, 2026-12-06]
 ```
+
+`109` is `94` plus the fifteen tests `tests/test_orchestration_redaction.py` has
+gained since that measurement: five `ArgvArrayTest` fixtures from the earlier
+implement pass, then ten from the closure pass (`DictKeyFamilyTest` 4,
+`BareSchemeLettersOnlyTest` 4, `RawSurfaceRedactsTest` 2). The row is a
+derivation from the module counts, not a typed total, so it is re-derived
+whenever either module moves.
 
 No other module imports `test_spec_blob_pin`, so the module's blast radius is
 `tests/test_suite_size.py`'s collected set, which is derived from disk. `T1b-3`'s
@@ -318,11 +343,13 @@ only that the set is the set that was pinned.
 - **No security verdict is issued by this task.** The ITSO review is owed and no
   ITSO session exists for `fc5fc24`; `IT-10`'s owner is the ITSO. Nothing here
   may be cited as an approval.
-- **The heading set is a set of locators, not a reading.** It proves the seven
+- **The heading set is a set of locators, not a reading.** It proves the eight
   sections are present, once each, in the right Part, at the right number. It
   cannot prove that the sentence under a heading still means what it meant: a
   clause rewritten under an unchanged heading moves the blob, so the pin reddens
-  once, and then the reader has to look.
+  once, and then the reader has to look. (An earlier revision of this section
+  said "the seven sections" while §2 enumerated eight locators; the count is
+  **eight**, and the eighth is `### 16.8`, which carries `R-A-03`.)
 - **A *new* security heading is not noticed by the set.** A section 21 titled
   `Secrets rotation` shares no declared prefix, so it is invisible to the
   enumeration; only the blob pin moves. Closing that would need a semantic rule
@@ -330,12 +357,17 @@ only that the set is the set that was pinned.
   job is movement, and a new clause is a movement the reviewer already has to
   read.
 - **The key-set agreement bounds one detector.** It says
-  `orchestration.transcripts` masks exactly the eight names `R-A-03` closes, and
-  it says nothing about the shape set's coverage (`T2b`'s differential fixtures
-  do), nothing about `achat/monitoring/redact.py`'s own set beyond the subset
-  assertion `tests/test_orchestration_redaction.py` already carries, and nothing
-  about the residue the block codes `BLK-REDACT-PROSE-VALUE` and
-  `BLK-REDACT-OPEN-KEYS` record.
+  `orchestration.transcripts` masks every one of the **nine** names `R-A-03`
+  closes and every hyphenated or prefixed spelling of them, and that it masks no
+  name outside that family; it says nothing about the shape set's coverage
+  (`T2b`'s differential fixtures do), nothing about `achat/monitoring/redact.py`'s
+  own set beyond the subset assertion `tests/test_orchestration_redaction.py`
+  already carries, and nothing about the residue the block codes
+  `BLK-REDACT-PROSE-VALUE` and `BLK-REDACT-OPEN-KEYS` recorded — **both are closed
+  by code in the `v2.3.0` closure pass**, and their closure is recorded in
+  [acpgen-v2.3.0.md](acpgen-v2.3.0.md) §5. What this pin still does not decide is
+  whether either closure is *adequate*: that is the ITSO's judgement at this
+  blob, and it is owed.
 - **Two of the three files under `spec/` are pinned.**
   `spec/achat-web-cli.spec` (186 lines, French, unchanged since the initial
   commit) is not part of `C12`'s enumerated set, carries no `Version` row and no
@@ -358,8 +390,8 @@ only that the set is the set that was pinned.
 
 | File | Change |
 | --- | --- |
-| `tests/test_spec_blob_pin.py` | new — 24 tests: the blob pin, the enumerated heading set with its planted violations, and the key-set agreement |
-| `docs/tasks/spec-blob-pin.md` | new — this note |
+| `tests/test_spec_blob_pin.py` | new — 24 tests at the landing, **26** after the closure pass's re-scope: the blob pin, the enumerated heading set with its planted violations, and the key-set agreement, which now also asserts each closed name's hyphenated and prefixed spellings against the withdrawn exact-membership stage |
+| `docs/tasks/spec-blob-pin.md` | new — this note; §3 and §6 revised by the closure pass (`N-1`) |
 
 Nothing under `spec/`, `orchestration/`, `docs/design/` or another task's file is
 touched. The authority and the component spec are opened read-only.

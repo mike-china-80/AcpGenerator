@@ -111,20 +111,59 @@ a record inside a task note is easy to lose. It holds:
 - **CISA KEV** (`catalogVersion 2026.12.04`, downloaded 2026-12-05T23:41:37Z):
   zero product matches, and the two substring hits (`FatPipe`/`Dirty Pipe` for
   `pip`, "Elliptic Curve Cryptography" for `cryptography`) recorded as **not this
-  product** rather than silently recounted.
+  product** rather than silently recounted;
+- **NVD / CVE** (`services.nvd.nist.gov`, CPE discovery then one
+  `cves/2.0?cpeName=` query per distribution, `2026-12-06T01:15:12Z` to
+  `01:15:43Z`): only **4** of the 13 distributions name a CPE at all — `pip`
+  **240** CPE names (`pypa:pip`, `pip-installer:pip`), `Pygments` **10**,
+  `ruamel.yaml` **211**, `cryptography` **353**; the other nine name none, so the
+  version-scoped channel cannot see them. The four exact-version queries answer
+  **1** for `pip` 26.2.1 and **0** for the other three, with the control
+  `pypa:pip` 19.0 → **6** CVEs at `2026-12-06T01:17:30Z`;
+- **EPSS** (`api.first.org/data/v1/epss`, scores dated `2026-12-04`): read **per
+  identifier**, and the two identifiers answer different scores —
+  `CVE-2018-20225` `0.017800` (percentile `0.790130`) and `CVE-2025-71176`
+  `0.001540` (`0.046730`), which is what makes the feed's answer per-row rather
+  than a page; the scores prioritise and decide nothing;
+- **Vendor channels** (`oracle.com/security-alerts/` at `2026-12-06T01:17:51Z`,
+  the python-oracledb release notes at `01:17:52Z`, the PSF security channel,
+  PyCA and Microsoft MSRC, the last three on 2026-12-06): Oracle names no
+  `oracledb` entry, the driver's release notes carry no CVE id and list newer
+  releases (26.0.0 / 26.0.1, September 2026) as a **currency observation with no
+  verdict**, no PSF advisory names 3.14.7, PyCA publishes through the GitHub
+  Advisory Database already consulted, and MSRC answers while seeing no Microsoft
+  product in either lock — a **scope boundary, not a clean source**. **The gap is
+  a gap:** ten of the thirteen distributions publish no vendor advisory channel
+  this consultation could reach, so GHSA, OSV and NVD are the only channels that
+  exist for them;
+- **The one in-scope finding: `CVE-2018-20225` on `pip` 26.2.1.** `vulnStatus`
+  `Modified` and **tagged disputed** by `cve@mitre.org`; CVSS v3.1 **7.8 HIGH**;
+  the configuration is `pypa:pip:*`, so **every** pip version is affected and
+  **no fix version exists**; it applies only with `--extra-index-url` and only
+  while the requested name is absent from the public index; and the mitigation
+  this repository already holds is the `--require-hashes` gate of both locks,
+  where a substituted wheel fails on its digest rather than on its version. The
+  full row, its references and its EPSS line are §1.3 of
+  [dependency-advisories.md](../dependency-advisories.md). No verdict is written
+  here.
 
 The control rows are the point: the first-pass review recorded an NVD instrument
 that did not discriminate, so a "no advisories" answer from an unverified
 instrument is not evidence. Every source here answers on a version that is known
-to carry advisories in the same session as the clean reads.
+to carry advisories in the same session as the reads it calibrates — which is
+what makes the **one** advisory in scope a measurement rather than a headline,
+and why the first version's "zero advisories for all 13 pinned distributions"
+could not stand.
 
 ## 5. What this correction does not claim
 
 - **No security verdict.** `IT-11` closes on the **evidence**, and the ITSO's
   assessment of it is what closes the condition; this note is the developer's
   measurement.
-- **No claim of a permanent clean set.** An advisory published after
-  2026-12-05 is outside this consultation; it is regenerated when the lock moves.
+- **No claim of a permanent clean result.** An advisory published after
+  2026-12-06 is outside this consultation — and its answer is not "clean" anyway:
+  `CVE-2018-20225` is in scope and undisposed. The consultation is regenerated
+  when the lock moves.
 - **No change to the running environment.** The repository `.venv` was not
   reinstalled; the two locks were proven by installing into a throwaway
   `--target` directory, so no operator environment moved.

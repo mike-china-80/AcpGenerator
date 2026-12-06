@@ -71,7 +71,7 @@ runs as the same OS user as the operator. Spec:
 
 | Command | What it shows / does |
 | --- | --- |
-| `python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]` | Pretty timeline of one attempt's ACP capture (run mode); `--raw` prints the stored redacted JSONL; `--last N` limits pretty output. |
+| `python -m orchestration transcript RUN_ID STEP [--attempt N] [--raw] [--last N]` | Pretty timeline of one attempt's ACP capture (run mode); `--raw` prints the stored redacted JSONL, and passes every record through `redact()` first, so a file written before a rule landed prints masked too (a fresh artifact is byte-identical to the stored JSONL); `--last N` limits pretty output. |
 | `python -m orchestration transcript --external {codex,vibe} [--thread ID] [--raw] [--last N]` | Reads on-disk sessions of agents the console does not drive (Codex rollouts, Vibe journals); without `--thread`, lists sessions. |
 | `python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]` | Gzips transcripts over the size limit (default 10 MiB) to `.jsonl.N.gz` and truncates the live file; `--dry-run` only reports. |
 
@@ -81,10 +81,17 @@ written best-effort (a capture failure never fails the turn), redacted at captur
 (Part A §16.8 `R-A-03`): a closed key set read from the authority plus a shape
 pass on every string leaf, masked as `key: ***REDACTED***`; a stored `command`
 value keeps the argv form `***`. External transcripts are redacted at read time,
-including `--raw`. Two residues are registered rather than closed: a secret under
-a key outside the closed set is masked only when its value carries a shape
-(`BLK-REDACT-OPEN-KEYS`), and a letters-only value after a bare scheme word stays
-readable (`BLK-REDACT-PROSE-VALUE`).
+including `--raw`. The two residues this page used to register are **closed by
+code**: a **dict key** that is a closed key name, in any hyphenated or prefixed
+spelling, masks its value (`BLK-REDACT-OPEN-KEYS`), and a letters-only value after
+a bare scheme word masks when its structure is a base64 read — eight characters or
+more with a case change after position 0 or a run of four consonants — while
+English prose stays readable (`BLK-REDACT-PROSE-VALUE`). What remains is the
+closed set's own scope, stated rather than left to be discovered: the norm closes
+nine **key** names and sanctions the `--`/`-` flag form, so a spelling outside
+that set (`--pwd`, `-P`, `/password`) stays readable, and `--raw` now prints
+through `redact()` as well, so a transcript written before a rule landed is
+masked too while a fresh artifact stays byte-identical to the stored JSONL.
 
 ## MCP server and two-phase control tokens
 

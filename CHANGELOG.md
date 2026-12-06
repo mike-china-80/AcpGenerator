@@ -19,9 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A committed dependency-advisory record (`docs/dependency-advisories.md`): the
   OSV, GitHub Advisory Database and CISA KEV consultation of the pinned closure,
   with source, feed and UTC timestamp per source, one control row per source on a
-  version known to carry advisories, and zero advisories or KEV entries for the
-  thirteen pinned distributions. It closes `IT-11`'s evidence and takes no
-  security verdict.
+  version known to carry advisories, and no advisory for the thirteen pinned
+  distributions in those three sources. It closes `IT-11`'s evidence and takes no
+  security verdict. **Superseded in part by the `Changed` entry above**: the
+  record now covers all six mandatory sources, and NVD answers one advisory
+  (`CVE-2018-20225`) that the three sources could not.
 
 - Human-readable transcript rendering (source: `spec/acpgen_and_monitor.spec`,
   Part A `v1.15` renderer amendment — reassigned from the duplicate `v1.12` at
@@ -70,10 +72,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Authorization: Bearer <token>`, a bare scheme, `scheme://user:pass@`, `sk-`,
   `ghp_`, `github_pat_` and `eyJ...` values. The masked form in transcripts is
   `key: ***REDACTED***`; stored `command` values keep the argv form `***`.
-  Two residues are registered rather than hidden: `BLK-REDACT-OPEN-KEYS` (a
+  Two residues were registered rather than hidden at the landing — `BLK-REDACT-OPEN-KEYS` (a
   secret under a key outside the closed set is masked only when its value
   carries a shape) and `BLK-REDACT-PROSE-VALUE` (a letters-only value after a
-  bare scheme word stays readable). Covered by `tests/test_orchestration_redaction.py`.
+  bare scheme word stays readable) — and **both are closed by code** in the
+  `Fixed` and `Security` entries above. Covered by `tests/test_orchestration_redaction.py`.
 - Two specification controls: `tests/test_orchestration_component_version.py`
   asserts that the Part A component cell, §16.12's embedded literal and
   `orchestration/__init__.py` agree, and `tests/test_spec_blob_pin.py` pins the
@@ -98,8 +101,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The dependency-advisory consultation covers the six sources `agents/itso.md`
+  section 1 makes mandatory, and its zero-advisory headline is withdrawn (source:
+  `spec/acpgen_and_monitor.spec`, plan section 8's `itso` row; review finding
+  `B-1`). `docs/dependency-advisories.md` now carries NVD/CVE (CPE discovery plus
+  one version-scoped query per CPE name), GitHub Security Advisories, OSV, the
+  CISA KEV catalog, vendor advisories (Oracle, python-oracledb, PSF, PyCA,
+  Microsoft MSRC) and EPSS, each with its feed, a UTC timestamp and a control row.
+  The answer for the 13 pinned distributions is **one advisory in scope, not
+  zero**: `CVE-2018-20225` on `pip` 26.2.1, tagged disputed by `cve@mitre.org`,
+  CVSS v3.1 7.8 HIGH, every pip version affected with **no fix version**,
+  exploitable only with `--extra-index-url` and only while the requested name is
+  absent from the public index; the mitigation it carries is the
+  `--require-hashes` gate of both locks, which makes a substituted wheel fail on
+  its digest. The ten distributions with no vendor advisory channel are stated as
+  a gap, and the record still takes no security verdict.
 - Operator decisions (OD) are pre-checked by the Project Lead before being posed to the operator (source: `agents/team_lead.md`, Strict Decision Rules, rule 6): an OD fully determined by an active rule (the precedence list, `agents/` role profiles, `AGENTS.md`, the governing spec) is auto-resolved and recorded in the run state and the spec's OD annotation as `auto` with the determining rule cited, without prompting. An OD carrying a role-endorsed "recommended" option (Architect or ITSO recommendation, or a team_lead / spec_specialist ruling) is also auto-resolved by always following the recommended option, recorded as `auto (recommended, <role>)`; only ODs that neither a rule nor an endorsed recommendation resolves are asked. An OD is never posed with a "recommended" option that violates an active rule (an ITSO zero-tolerance finding is accepted as-is, never informally excepted).
 - The Project Lead is delivery-first (agile) (source: `agents/team_lead.md`, Strict Decision Rules, rule 7): the first pass delivers POC 1 and reviews do not systematically refuse a present, demonstrable POC. An error or blocking finding from any team member is never bypassed (resolved, mitigated with evidence, or formally risk-accepted via the primary thread), but delivery is never held hostage: a blocking finding unresolved past the environment threshold (6 h dev, 24 h prod) triggers an intermediate version carrying the finding as a documented reservation (owner + reopen condition), instead of blocking longer.
+- The Product Designer must design and verify for all screen sizes, not one practical width (source: `agents/product_designer.md`, §1 principle 9): smallest supported viewport (mobile ≥ 320 px, CLI 80 columns) up to large/ultrawide displays (CLI 200+ columns), relative units and breakpoints, no horizontal overflow at any size; review evidence recorded at multiple sizes (§5).
 - Integration policy is default-branch aware. `AGENTS.md` (task branches and
   releases, git hygiene, commit and push) no longer mandates `master`: the
   integration target is the repository's default branch (`main` here), resolved
@@ -192,6 +211,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Redaction closes the two residues the previous build registered as admissible
+  (source: `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`; both closures
+  implement what that item already asks for).
+  `BLK-REDACT-OPEN-KEYS`: the dict-key stage was an exact-membership test
+  (`str(key).lower() in SECRET_KEYS`), so `{"set-cookie": "opaque"}` kept its
+  value while `set-cookie: opaque` in **text** was masked. It is now
+  `transcripts.is_secret_key()`, a full match of the **same** derived alternation
+  the text stage builds from the authority's nine names, so `-` normalises to `_`
+  and a prefix is reached: `{"client-secret", "set-cookie", "X-Api-Key",
+  "client_secret", "my_client_secret", "proxy-authorization"}` all mask, and
+  `{"session", "tableName", "private_key"}` stay readable (no closed name, no
+  shape). `BLK-REDACT-PROSE-VALUE`: a letters-only value after a bare scheme word
+  stayed readable; `looks_like_credential()` now masks a letters-only token of
+  eight characters or more that carries an uppercase letter after position 0 or a
+  run of four consecutive consonants, so `Basic dXNlcjpwYXNz` →
+  `Basic ***REDACTED***` while `Basic authentication`, `Digest algorithm` and
+  `Basic auth` stay readable. The rule is **structural, not a Shannon-entropy
+  threshold**, and that is measured: over the same two classes English words land
+  at 2.25-3.57 bits and base64 reads at 2.66-3.91, so a threshold masks prose and
+  keeps values at random. Evidence:
+  `tests/test_orchestration_redaction.py::DictKeyFamilyTest`,
+  `::BareSchemeLettersOnlyTest` and `::ClosedResidueTest` (each with its
+  withdrawn-rule control), plus the re-scoped key-set agreement in
+  `tests/test_spec_blob_pin.py` (`DECOY_NAMES` lost `auth_token` — a closed name
+  that now masks by design — and gained `session`). No `spec/` byte changed and
+  the reviewed blob did not move; the closure record is
+  `docs/tasks/acpgen-v2.3.0.md` sections 4.7 and 5.
+- `--raw` prints through the redaction gate (source:
+  `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`):
+  `orchestration/views.py`'s raw branch prints
+  `json.dumps(redact(entry["record"]))`, so a transcript written **before** the
+  argv rule landed no longer shows its secret under `--raw`, and no surface prints
+  a line whose fields `redact()` would change. On a file the current writer
+  produced `redact()` is idempotent, so `--raw` stays byte-identical to the stored
+  JSONL (measured: fresh artifact identical, pre-fix artifact masked). Evidence:
+  `tests/test_orchestration_redaction.py::RawSurfaceRedactsTest`.
 - A sandbox run's child works in the sandbox worktree (source: the v2.3.0
   implement pass, `K-3`; `spec/acpgen_and_monitor.spec` §19.1): `execute_step`
   resolved `store.sandbox_for_run(run_id)` for the environment only, so the child
@@ -287,6 +342,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The closed key set of `R-A-03` is matched as a **name family**, never as a list
+  of literals (source: `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`):
+  `transcripts.is_secret_key()` full-matches the same derived alternation the text
+  stage builds from the authority's nine names, so a hyphenated or prefixed
+  spelling of a closed name masks its value wherever it appears — in a dict key
+  exactly as in a line — and a name outside the family masks only when its value
+  carries a shape. This closes `BLK-REDACT-OPEN-KEYS`: `{"set-cookie": "opaque"}`
+  no longer stays in the clear, and no `spec/` write was needed, because the names
+  still come from the item and a widening of the norm still reaches both stages at
+  the next import. The scope of the closed set is stated rather than implied: flag
+  spellings outside it (`--pwd`, `-P`, `/password`) stay readable, because the
+  norm closes nine key names and sanctions only the `--`/`-` form. Evidence:
+  `tests/test_orchestration_redaction.py::DictKeyFamilyTest` (with the withdrawn
+  exact-membership stage as its control) and `tests/test_spec_blob_pin.py`, which
+  now asserts every closed name in its hyphenated and prefixed spellings.
 - The argv form of a secret is masked by position (source:
   `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`, widened in the same
   write as the key set): `transcripts.redact()` masks the element that follows a
@@ -300,9 +370,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   per flag spelling, one prose negative, and a red-before-green control.
 - The closed key set of `R-A-03` is nine names, `cookie` added: `set-cookie: …`
   is now masked in text form on every surface, as plan §4.8 required and the
-  eight-name set made unsatisfiable. The key stage stays an exact-membership test,
-  so the hyphen-family **dict key** `{"set-cookie": …}` remains the recorded
-  residue `BLK-REDACT-OPEN-KEYS`, which now names it explicitly. The spec write
+  eight-name set made unsatisfiable. The key stage was an exact-membership test at
+  that landing, so the hyphen-family **dict key** `{"set-cookie": …}` stood as the
+  residue `BLK-REDACT-OPEN-KEYS`; the closure pass replaced that stage with a
+  name-family full match and the residue is closed (see the `Fixed` and `Security`
+  entries above). The spec write
   moves the blob: `authority@39d7620b` → `authority@8fc1bd41`, 3074 → 3079 lines,
   and the pin, its heading set (`### 16.8` enumerated) and the redaction tests
   move with it. No verdict is carried over to the new blob.
@@ -312,8 +384,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   what it reads, and no surface -- CLI pretty path, `--follow`, MCP tool, GUI
   live tail -- prints a line whose fields `redact()` would change. The masked
   form `key: ***REDACTED***` is norm text and is asserted at the entry points.
-  Two residues are registered with codes instead of being waived:
-  `BLK-REDACT-OPEN-KEYS` and `BLK-REDACT-PROSE-VALUE`.
+  Two residues were registered with codes instead of being waived —
+  `BLK-REDACT-OPEN-KEYS` and `BLK-REDACT-PROSE-VALUE` — and both are closed by
+  code in the `Fixed` entry above.
 - Sandbox spawn environments are default-deny (source:
   `spec/acpgen_and_monitor.spec`, Part A §19): `sandbox.spawn_env` hands the
   child the eleven-name allowlist plus a **run-scoped** display grant, never the

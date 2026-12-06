@@ -141,9 +141,12 @@ NAME_SHAPE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 # stage that can hide it, which is what makes a probe isolate the key set.
 PROBE_VALUE = "plain"
 
-# Names the authority does not list. The key stage is a closed membership test,
-# so none of them may be masked by it.
-DECOY_NAMES = ("passphrase", "credential", "auth_token")
+# Names outside the closed set's *family*: the key stage masks a name when the
+# name, or a prefixed or hyphenated spelling of it, is one of the nine `R-A-03`
+# lists, so a decoy has to name no closed name at all. `auth_token` was a decoy
+# while the stage was an exact string test; `token` is a closed name, so it now
+# masks by design (the closure of `BLK-REDACT-OPEN-KEYS`).
+DECOY_NAMES = ("passphrase", "credential", "session")
 
 # Where the detector's closed key set comes from, and what it must not become:
 # one module-level assignment, and its value a call to the reader, never a tuple
@@ -560,7 +563,9 @@ class SecurityHeadingSetTests(unittest.TestCase):
 
 
 class KeySetAgreementTests(unittest.TestCase):
-    """The closed key set of `R-A-03` and the set the detector masks are one set."""
+    """The closed key set of `R-A-03` and the set the detector masks are one set,
+    and the detector masks that set's name family - a prefixed or hyphenated
+    spelling of a closed name is the same secret under another spelling."""
 
     def setUp(self):
         self.text = AUTHORITY.read_text(encoding="utf-8")
@@ -584,7 +589,7 @@ class KeySetAgreementTests(unittest.TestCase):
     def test_the_authority_set_equals_the_detectors_derived_set(self):
         self.assertEqual(tuple(self.names), tuple(transcripts.SECRET_KEYS))
 
-    def test_the_detector_masks_exactly_the_authority_set(self):
+    def test_the_detector_masks_every_authority_name_and_no_decoy(self):
         names = set(self.names)
         masked = {
             name
@@ -594,15 +599,34 @@ class KeySetAgreementTests(unittest.TestCase):
         self.assertEqual(
             masked,
             names,
-            "the key stage must mask exactly the set `R-A-03` closes: a name it "
-            "drops leaves a secret in the clear, a name it adds masks more than "
-            "the norm allows",
+            "the key stage must mask every name `R-A-03` closes and no name "
+            "outside its family: a name it drops leaves a secret in the clear",
         )
 
-    def test_a_name_outside_the_authority_set_is_not_masked_by_the_key_stage(self):
+    def test_a_name_outside_the_name_family_is_not_masked_by_the_key_stage(self):
         for name in DECOY_NAMES:
             with self.subTest(name=name):
                 self.assertFalse(masked_by_key_stage(name))
+
+    def test_each_authority_name_masks_in_its_hyphenated_and_prefixed_spellings(self):
+        # One name, three spellings: the closed name itself, its hyphenated form
+        # and a prefixed form. Shape 5 of `R-A-03` masks those same names with a
+        # prefix and either separator in free text, so a dict key is the same
+        # secret under another spelling - `set-cookie` must not stay in the clear
+        # while `set-cookie: ...` in a line is masked (`BLK-REDACT-OPEN-KEYS`).
+        for name in self.names:
+            for spelling in (name.replace("_", "-"), f"x-{name.replace('_', '-')}",
+                             f"my_{name}"):
+                with self.subTest(name=name, spelling=spelling):
+                    self.assertTrue(masked_by_key_stage(spelling))
+
+    def test_the_withdrawn_exact_membership_stage_reddens_the_spellings(self):
+        # The control, so the assertion above can fail: the stage as it stood
+        # before the closure was `str(key).lower() in SECRET_KEYS`, an exact
+        # membership test under which every spelling below is in the clear.
+        for spelling in ("set-cookie", "x-api-key", "my_client_secret"):
+            with self.subTest(spelling=spelling):
+                self.assertNotIn(spelling.lower(), transcripts.SECRET_KEYS)
 
     def test_the_detected_key_set_is_derived_and_never_a_second_literal(self):
         source = (REPO_ROOT / "orchestration" / "transcripts.py").read_text(

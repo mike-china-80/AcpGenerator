@@ -358,7 +358,7 @@ deliberately did not disturb.
 | the agreement test, and its four planted violations | `T1b-3` | needs the value this landing sets |
 | the reviewed-blob pin, and the enumerated security headings | `T11` | it must pin the final blob, after `T9` |
 | `docs/monitoring.md`'s `1.11.0`, `docs/orchestration.md`, `README.md`, `CHANGELOG.md`, the two published notes | `T9` | prose surfaces, written once after every code landing |
-| `BLK-REDACT-OPEN-KEYS`, `BLK-REDACT-PROSE-VALUE`, the sandbox `cwd` residue | `T9`'s register | they are blocked items of the release, not clauses of Part A |
+| `BLK-REDACT-OPEN-KEYS`, `BLK-REDACT-PROSE-VALUE`, the sandbox `cwd` residue | `T9`'s register | the two redaction residues were registered as blocked items of the release rather than clauses of Part A, and **both are now closed by code** in the implement pass ([acpgen-v2.3.0.md](acpgen-v2.3.0.md) §4.7 and §5), so the register keeps them and Part A still carries none of them; the sandbox `cwd` residue stays the register's |
 | the §16.10 `... truncated ...` marker sentence | named in §8 | not in this task's block list |
 | the gate re-run at `39d7620b` | the Lead | a verdict binds to a blob, and this write moved it |
 

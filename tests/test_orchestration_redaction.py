@@ -2,7 +2,7 @@
 
 ``orchestration/transcripts.py`` implements Part A section 16.8 ``R-A-03``: one
 redaction invariant, the masked form ``key: ***REDACTED***``, a closed key set of
-eight names and a closed shape set of eight shapes. This module is that item's
+nine names and a closed shape set of eight shapes. This module is that item's
 evidence - ``T2b`` of ``docs/plans/acpgen-and-monitor-plan.md`` section 4.8 - and
 it is written so that drift reddens it:
 
@@ -26,11 +26,15 @@ it is written so that drift reddens it:
   measured on its own file.
 - the differential against ``achat/monitoring/redact.py`` is one class of bonus
   evidence, never the proof: every property above is asserted without it.
-- the two admissible residues carry ``BLK-`` codes: ``BLK-REDACT-PROSE-VALUE`` (a
-  letters-only value after a bare scheme word stays readable) and
-  ``BLK-REDACT-OPEN-KEYS`` (a secret under a key outside the closed eight is
-  masked only when its value carries a shape). ``docs/tasks/
-  transcript-reader-redaction.md`` records both with their reopen condition.
+- the two residues of the previous pass are **closed** here, each with the
+  primitive that closes it: ``BLK-REDACT-OPEN-KEYS`` by the name-family test
+  ``transcripts.is_secret_key``, which full-matches the same derived alternation
+  the text stage uses, so ``{"set-cookie": ...}`` masks exactly as
+  ``set-cookie: ...`` already did; and ``BLK-REDACT-PROSE-VALUE`` by the
+  letters-only rule of ``transcripts.looks_like_credential``, which masks a token
+  of eight characters or more that carries a case change past its first letter or
+  a four-consonant run - structurally, never by an entropy threshold, which
+  measured as unable to separate an English word from a base64 read.
 
 Every asserted property carries a planted-violation control in the same class. The
 fixtures are synthetic and **stored**, never captured from a live agent: no ACP
@@ -169,6 +173,32 @@ def withdrawn_redact(value):
     if isinstance(value, list):
         return [withdrawn_redact(item) for item in value]
     return value
+
+
+def withdrawn_key_masked(name):
+    """The key stage before the family test: exact membership on the nine names.
+
+    The open-key residue in one line: `set-cookie` and `client_secret` are not
+    strings of `SECRET_KEYS`, so this predicate is False for them and their values
+    stayed readable while the same names in a text line were masked.
+    """
+
+    return str(name).lower() in KEY_NAMES
+
+
+def withdrawn_looks_like_credential(token):
+    """The credential guard before the letters-only rule: quoted, digit, punctuation.
+
+    Withdrawn on purpose: it is the guard that leaves a letters-only base64 read
+    readable (`BLK-REDACT-PROSE-VALUE`), so a positive fixture that passes under it
+    proves nothing about the rule this module asserts.
+    """
+
+    text = str(token).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return True
+    return any(character.isdigit() or character in transcripts.CREDENTIAL_PUNCTUATION
+               for character in text)
 
 
 def stop_at_once(_seconds):
@@ -495,6 +525,187 @@ class PatternStageTest(unittest.TestCase):
                          "the Authorization header is documented")
 
 
+class DictKeyFamilyTest(unittest.TestCase):
+    """A dict key is one leaf, so only the key stage can mask it: it knows the family.
+
+    `R-A-03` closes the key set at nine names, and shape 5 masks those same names
+    with a prefix and either separator. The text stage reached `set-cookie: ...`
+    already; the key stage tested exact membership, so the same name as a dict key
+    kept its value. These fixtures are the two sides of that asymmetry.
+    """
+
+    # The names the family test must reach: a hyphen for the separator, an
+    # underscore, a case difference, and three prefixed forms - `proxy-authorization`
+    # is the authority's own example of one.
+    FAMILY_KEYS = ("client-secret", "set-cookie", "X-Api-Key", "client_secret",
+                   "my_client_secret", "proxy-authorization")
+
+    # Prose negatives: a word carrying no closed name at its end is not a secret
+    # key, so its value stays readable.
+    PROSE_KEYS = ("session", "tableName", "method", "update")
+
+    def test_every_name_of_the_family_masks_its_value(self):
+        for name in self.FAMILY_KEYS:
+            with self.subTest(name=name):
+                self.assertEqual(transcripts.redact({name: "opaque"}), {name: MASKED})
+
+    def test_the_key_stage_and_the_text_stage_mask_the_same_family(self):
+        # One invariant, not two: the same name masks alike as a dict key and in a
+        # line. Before the family test the two stages disagreed on every fixture.
+        for name in self.FAMILY_KEYS:
+            with self.subTest(name=name):
+                self.assertEqual(transcripts.redact_text(f"{name}: opaque"),
+                                 f"{name}: {MASKED}")
+
+    def test_a_key_outside_the_family_stays_readable(self):
+        for name in self.PROSE_KEYS:
+            with self.subTest(name=name):
+                self.assertEqual(transcripts.redact({name: "opaque"}), {name: "opaque"})
+        # Control: the predicate is what admits them, so the negative is the
+        # predicate's property and not the fixture's.
+        for name in self.PROSE_KEYS:
+            with self.subTest(name=name):
+                self.assertFalse(transcripts.is_secret_key(name))
+
+    def test_the_old_exact_membership_test_reddens_on_the_same_fixtures(self):
+        for name in self.FAMILY_KEYS:
+            with self.subTest(name=name):
+                self.assertFalse(withdrawn_key_masked(name),
+                                 "the withdrawn rule must not know this name")
+                self.assertEqual(withdrawn_redact({name: "opaque"}), {name: "opaque"},
+                                 "the withdrawn key stage must leave the value readable")
+                self.assertNotEqual(withdrawn_redact({name: "opaque"}), {name: MASKED})
+
+
+class BareSchemeLettersOnlyTest(unittest.TestCase):
+    """Shape 4 on a letters-only value: told apart structurally, never by entropy."""
+
+    # The letters-only read the withdrawn guard left readable, and the padded form
+    # that already carried digits and padding.
+    POSITIVES = ("Basic dXNlcjpwYXNz", "Basic dXNlcjpwYXNzMQ==")
+
+    # Prose: an English word after a bare scheme word capitalises only its first
+    # letter and carries vowel structure, so neither signal fires.
+    NEGATIVES = ("Basic authentication", "Digest algorithm", "Basic auth")
+
+    def test_a_letters_only_value_is_masked(self):
+        for text in self.POSITIVES:
+            with self.subTest(text=text):
+                scheme, value = text.split()
+                masked = transcripts.redact_text(text)
+                self.assertEqual(masked, f"{scheme} {MASKED}")
+                self.assertNotIn(value, masked)
+
+    def test_prose_after_a_bare_scheme_word_stays_readable(self):
+        for text in self.NEGATIVES:
+            with self.subTest(text=text):
+                self.assertEqual(transcripts.redact_text(text), text)
+        # Control: the same prose reddens when the guard is forced, so the negative
+        # is the guard's property rather than the fixture's.
+        with unittest.mock.patch.object(transcripts, "looks_like_credential",
+                                        lambda _token: True):
+            self.assertNotEqual(transcripts.redact_text("Basic authentication"),
+                                "Basic authentication")
+
+    def test_the_withdrawn_guard_reddens_on_the_letters_only_positive(self):
+        with unittest.mock.patch.object(transcripts, "looks_like_credential",
+                                        withdrawn_looks_like_credential):
+            self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNz"),
+                             "Basic dXNlcjpwYXNz",
+                             "the withdrawn guard must leave the value readable")
+            # ...and it still masks the padded form, so the control isolates the
+            # letters-only rule rather than the whole guard.
+            self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNzMQ=="),
+                             f"Basic {MASKED}")
+
+    def test_the_signals_are_structural_and_not_an_entropy_threshold(self):
+        # Case mixing past the first letter is one signal: base64 draws on 26 upper
+        # and 26 lower letters, so an eight-character read is case-uniform with
+        # probability 2**-7, while an English word capitalises only its first
+        # letter.
+        self.assertTrue(transcripts.looks_like_credential("aBcDeFgHiJo"))
+        self.assertFalse(transcripts.looks_like_credential("Adequate"))
+        # A run of four consonants is the other: base64's 6-bit groups are
+        # vowel-poor, an English word is not. `strengths` is the measured cost of
+        # the fail-closed side - eight letters with a five-consonant tail.
+        self.assertTrue(transcripts.looks_like_credential("strengths"))
+        self.assertFalse(transcripts.looks_like_credential("adequate"))
+        # And the value the rule exists for carries both.
+        self.assertTrue(transcripts.looks_like_credential("dXNlcjpwYXNz"))
+        for word in ("authentication", "algorithm", "auth"):
+            with self.subTest(word=word):
+                self.assertFalse(transcripts.looks_like_credential(word))
+
+
+class RawSurfaceRedactsTest(unittest.TestCase):
+    """`--raw` prints the stored record through the gate, not as it found it.
+
+    Two claims on one branch: a transcript written *before* the argv and family
+    rules landed still carries its secret in its stored record, so `--raw` must mask
+    it; and a transcript the current writer produced is already masked, so the same
+    branch must stay byte-identical to the stored text.
+    """
+
+    def store(self, fixture):
+        store = Store(fixture["directory"])
+        self.addCleanup(store.close)
+        return store
+
+    def pre_fix_run(self):
+        """A run whose stored line still carries the secret, written to the file by hand.
+
+        Not through `TranscriptWriter`: the writer masks at capture time, so its
+        artifact could not hold the bytes this test measures. `json.dumps` with the
+        default separators, one line, newline-terminated - a transcript stored
+        before the argv and family rules landed, on disk.
+        """
+
+        fixture = fixtures.seeded_run(fixtures.scratch_directory(self, "redaction-raw-"), [])
+        record = fixtures.record(
+            seq=1, method="session/update",
+            params={"update": {"sessionUpdate": "tool_call", "set-cookie": "hunter2",
+                               "command": ["deploy", "--password", "hunter2"]}})
+        fixture["path"].write_text(json.dumps(record) + "\n", encoding="utf-8", newline="\n")
+        return fixture, record
+
+    def test_a_pre_fix_record_is_masked_under_raw(self):
+        fixture, record = self.pre_fix_run()
+        raw = views.transcript_text(self.store(fixture), fixture["run"], fixture["step"],
+                                    None, True, None, width=WIDTH)
+        self.assertNotIn("hunter2", raw, "`--raw` printed a secret its record still carries")
+        self.assertIn(f'"set-cookie": "{MASKED}"', raw, "the family key's value must mask")
+        self.assertIn(f'"--password", "{MASKED}"', raw, "the argv successor must mask")
+        # Control: the branch as it stood printed `json.dumps(entry["record"])`, so
+        # the same stored record reached stdout with the secret twice and the masked
+        # form nowhere. The artifact is what carries it, not the assertion.
+        self.assertEqual(json.dumps(record).count("hunter2"), 2,
+                         "the pre-fix artifact must carry the secret, or this proves nothing")
+        self.assertNotIn(MASKED, json.dumps(record), "the withdrawn branch masks nothing")
+
+    def test_a_fresh_artifact_is_byte_identical_under_raw(self):
+        fixture = fixtures.seeded_run(
+            fixtures.scratch_directory(self, "redaction-raw-fresh-"), [])
+        writer = transcripts.TranscriptWriter(fixture["path"])
+        for record in (fixtures.record(
+                seq=1, method="session/update",
+                params={"update": {"sessionUpdate": "tool_call", "set-cookie": "hunter2",
+                                   "command": ["deploy", "--password", "hunter2"]}}),
+                fixtures.record(seq=2, dir="stderr", level="warn",
+                                payload="token=hunter2")):
+            writer.capture("in", json.dumps(record))
+        written = fixture["path"].read_text(encoding="utf-8")
+        self.assertIn(MASKED, written, "the writer masks at capture")
+        self.assertNotIn("hunter2", written, "the durable artifact must not carry it")
+        raw = views.transcript_text(self.store(fixture), fixture["run"], fixture["step"],
+                                    None, True, None, width=WIDTH)
+        self.assertEqual(raw + "\n", written,
+                         "`--raw` must stay byte-identical to the stored redacted JSONL")
+        # The identity above is a measured property, not an accident of an empty
+        # file: the masked fields are present on both sides.
+        self.assertIn(f'"set-cookie": "{MASKED}"', raw)
+        self.assertIn(f'"--password", "{MASKED}"', raw)
+
+
 class ArgvArrayTest(_WorkspaceCase):
     """An argv arrives one element per token: a secret flag masks its successor.
 
@@ -760,45 +971,54 @@ ACHAT_DIVERGENCES = (
 )
 
 
-class ResidueTest(unittest.TestCase):
-    """The two admissible residues, each with the `BLK-` code that carries it."""
+class ClosedResidueTest(unittest.TestCase):
+    """The two residues of the previous pass, closed by code and measured closed.
 
-    def test_blk_redact_prose_value_keeps_a_letters_only_value_readable(self):
-        # The prose guard: a word after a bare scheme word is prose, not a value.
+    ``BLK-REDACT-PROSE-VALUE`` and ``BLK-REDACT-OPEN-KEYS`` were registered as
+    admissible. Each test below asserts the closure, keeps the prose negative that
+    made the residue admissible in the first place, and shows the withdrawn rule
+    leaving the same fixture readable - so the closure is what the assertion
+    measures, not the fixture.
+    """
+
+    def test_blk_redact_prose_value_is_closed_for_a_letters_only_read(self):
+        # Closed: a letters-only base64 read is masked by its structure.
+        self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNz"), f"Basic {MASKED}")
+        # The prose that made the residue admissible stays readable.
         self.assertEqual(transcripts.redact_text("Basic authentication is required"),
                          "Basic authentication is required")
-        # The residue itself: a letters-only base64 credential is
-        # indistinguishable from that word, so it stays readable.
-        self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNz"), "Basic dXNlcjpwYXNz")
-        # Control: one digit, and the same scheme masks its value.
-        self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNzMQ=="),
-                         f"Basic {MASKED}")
+        # Control: the withdrawn guard reads the same value and keeps it.
+        with unittest.mock.patch.object(transcripts, "looks_like_credential",
+                                        withdrawn_looks_like_credential):
+            self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNz"),
+                             "Basic dXNlcjpwYXNz",
+                             "the withdrawn guard must leave the value readable")
+            self.assertEqual(transcripts.redact_text("Basic dXNlcjpwYXNzMQ=="),
+                             f"Basic {MASKED}")
 
-    def test_blk_redact_open_keys_records_what_the_closed_key_set_leaves(self):
-        # `R-A-03` closes the key set at nine names. A *key* outside it is masked
-        # only when its value carries a shape - and the hyphen family is the case
-        # the widening does not reach, because the key stage is exact membership:
-        # `cookie` is closed, `set-cookie` is not.
-        open_keys = {name: expr for name, expr in
-                     (("set-cookie", "opaque-value"),
-                      ("client_secret", "opaque-value"),
-                      ("private_key", "opaque-value"))}
-        masked = transcripts.redact(open_keys)
-        for name, value in open_keys.items():
+    def test_blk_redact_open_keys_is_closed_for_the_name_family(self):
+        # Closed: `cookie` is a closed name, so `set-cookie` and the `client_secret`
+        # family mask as dict keys exactly as they already masked in a text line.
+        for name in ("set-cookie", "client_secret"):
             with self.subTest(name=name):
-                self.assertEqual(masked[name], value,
-                                 "an open key must not be claimed as masked")
-        # The text form is masked: the name is closed and the assignment carries a
-        # shape, so the hyphen prefix stays readable and the value does not.
-        self.assertEqual(transcripts.redact_text("set-cookie: session=opaque-value"),
-                         f"set-cookie: {MASKED}")
+                self.assertEqual(transcripts.redact({name: "opaque-value"}),
+                                 {name: MASKED})
+                # Control: exact membership keeps the same value readable, so this
+                # assertion had to redden before the family test.
+                self.assertEqual(withdrawn_redact({name: "opaque-value"}),
+                                 {name: "opaque-value"})
+        # A name the family does not reach is still not a closed key: `private_key`
+        # carries no closed name at its end, so only its value's own shape masks it.
+        self.assertEqual(transcripts.redact({"private_key": "opaque-value"}),
+                         {"private_key": "opaque-value"})
+        self.assertEqual(transcripts.redact({"private_key": "token=opaque-value"}),
+                         {"private_key": f"token={MASKED}"})
         # Controls: a closed name masks the same value - including `cookie`, the
-        # name the widening added - and a value carrying an inner assignment on a
-        # closed name is masked inside an open key too.
+        # name the earlier widening added - and the text form masks alike.
         self.assertEqual(transcripts.redact({"auth": "opaque-value"}), {"auth": MASKED})
         self.assertEqual(transcripts.redact({"cookie": "opaque-value"}), {"cookie": MASKED})
-        self.assertEqual(transcripts.redact({"set-cookie": "token=opaque-value"}),
-                         {"set-cookie": f"token={MASKED}"})
+        self.assertEqual(transcripts.redact_text("set-cookie: opaque-value"),
+                         f"set-cookie: {MASKED}")
 
 
 SHAPE_CASES = (
