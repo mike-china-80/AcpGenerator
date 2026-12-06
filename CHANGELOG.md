@@ -36,12 +36,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the four deviation rows (`DEV-WEB-1`…`DEV-WEB-3` with `Expiry: none`,
   `DEV-WEB-4` with `class: process`) and the analyst's closure. The request
   file is byte-unchanged, no file under `spec/` is touched and no test module
-  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` and
-  every increment after it stay blocked by a landed conflict: another request
-  committed `R-A-15` and `### 11.3` at `7ff8e79` with six register fields that
-  differ from the plan's declared set and with `SE-2` re-issued at
-  `2027-03-06T00:00:00Z`, where the plan requires `2027-02-06T00:00:00Z`. The
-  routing decision belongs to the operator (`REG-14`).
+  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` was
+  blocked at the time of this landing by a landed conflict (`REG-14`); the
+  operator routed it afterwards and `I0b` landed as `C1` + `C2`, recorded in
+  `docs/tasks/achat-web-cli-i0b.md`: the landed `R-A-15` register and its six
+  fields stay, and `SE-2` moves to `2027-02-06T00:00:00Z`.
 
 - Plan-review revision v7 of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` is reconciled
