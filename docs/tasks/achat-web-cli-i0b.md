@@ -1,0 +1,447 @@
+# `I0b` — the one release-authority write
+
+Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
+v7, increment `I0b` of §4 and the rows `AC-21`, `AC-29` and `AC-30` of §8.1.
+Request: [spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), 186 lines,
+French, sha256 `64d175dc17e0266397b5861cb4cd552c791171cd1ce509a6f49679c8411f2229`,
+**GRANTED as request scope only** and byte-unchanged
+(`git diff --quiet 1aaa4e2 -- spec/achat-web-cli.spec` → exit `0`).
+Authoring rules: plan §5, §7.1 and §7.2; ledger
+[docs/plans/achat-web-cli-contributions.md](../plans/achat-web-cli-contributions.md)
+`IS-SEC-10`…`IS-SEC-12`, `SS-16`, `SS-17`, `DOC-26`; intake row `REG-14` of
+[docs/plans/achat-web-cli-intake.md](../plans/achat-web-cli-intake.md).
+
+**Run phase:** `dev`, the declared default of `runs.phase` in
+`orchestration/state.py`, with its provenance in the `runs.phase_source`
+column of the run row. This note does not query that row — the orchestration
+console owns it — so the cell reads the declared default and is not a measured
+value.
+
+Host for every measurement below: **win64, CPython 3.14.7**
+(`3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit
+(AMD64)]`, `Windows-11-10.0.26300-SP0`), repository
+`.venv/Scripts/python.exe`. The landing writes one specification file, two test
+modules (the truth-up assertions in `C1`, the pin in `C2`) and four
+documentation files; no module under `achat_web/` exists at this increment and
+nothing under `achat/` is touched, so nothing in the landing is executable
+code.
+
+## 1. What this landing is
+
+One landing, **two commits**, **six files in `C1`** and one file in `C2`,
+written by **two roles**. `C1` is the write the whole request turns on: the one
+release-authority edit of this work, plus every carrier that must restate it in
+the same commit, because `tests/test_release_docs.py` compares the three
+carriers cell by cell and an authority-only commit leaves a red intermediate
+tree. `C2` exists because a commit cannot carry its own SHA.
+
+| Commit | File | Writer | What the file carries |
+| --- | --- | --- | --- |
+| `C1` | [`spec/acpgen_and_monitor.spec`](../../spec/acpgen_and_monitor.spec) | `spec_specialist` | the `SE-2` re-issue, value for value, in its two expiry cells; and hunk C, the `### 11.4` pointer heading naming `spec/achat-web.spec` as the purchase component's one live text |
+| `C1` | [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py) | `spec_specialist` | the register's landed six-field definition asserted by name, the `### 11.4` heading, and the empty register region `AC-29` reads |
+| `C1` | [docs/releases/v2.3.0.md](../releases/v2.3.0.md) | `documentalist` | the `SE-2` expiry rows, cell for cell; and the `Security status` row's appended void sentence |
+| `C1` | [docs/tasks/acpgen-v2.3.0-closure.md](acpgen-v2.3.0-closure.md) | `documentalist` | section 12.1's `SE-2` expiry rows, cell for cell, as the third carrier |
+| `C1` | [CHANGELOG.md](../../CHANGELOG.md) | `documentalist` | one `Changed` bullet at the top of the first `### Changed` block |
+| `C1` | [docs/tasks/achat-web-cli-i0b.md](achat-web-cli-i0b.md) | `documentalist` | this note |
+| `C2` | [`tests/test_spec_blob_pin.py`](../../tests/test_spec_blob_pin.py) | `spec_specialist` | `PINNED_COMMIT` / `AUTHORITY_SHA256` / `AUTHORITY_LINE_COUNT` re-pointed at `C1`'s blob; `MONITORING_*` unchanged |
+
+No file has two writers (plan §5). The two roles are disjoint by file, not by
+subject: the `spec_specialist` owns every byte under `spec/` and of the two test
+modules, the `documentalist` owns the documentation carriers and this note, and
+the `itso` reviews the redaction only and writes nothing. `C1` writes the
+authority in exactly two places — the two `SE-2` expiry cells of section 11.2
+and the new `### 11.4` heading — and nothing else in the file moves.
+
+## 2. The operator's two answers on the landed collision
+
+The collision was real and is `REG-14`: another request committed `R-A-15` and
+`### 11.3` at `7ff8e79` before this landing could, and the two texts disagreed
+on two values. Both answers below are the operator's, taken on `REG-14`, and
+they are decisions, not proposals.
+
+**(i) Keep the landed register, and amend the acceptance row to it.** The six
+register fields stay `Subject`, `Owner`, `Acceptance check`, `Expiry (UTC)`,
+`Reopen trigger`, `Evidence`. The acceptance row that declared
+`Classification` in that set — plan §7.1 hunk B and `AC-29` — is amended to the
+landed set instead of the landed register being rewritten to the plan's variant.
+The reason is measured, not stylistic: the landed register is committed
+normative text under the one release authority, and rewriting a just-landed
+item would have made this landing the second writer of a region it did not
+open. `AC-29` now measures `Acceptance check` and not `Classification`.
+
+**(ii) Substitute `SE-2`'s expiry to `2027-02-06T00:00:00Z`, as approved.** The
+landed acceptance carried `2027-03-06T00:00:00Z`; this landing re-issues it 28
+days earlier (`2027-02-06T00:00:00Z` to `2027-03-06T00:00:00Z` = 28 days), and
+that is the only date either accepted risk moves: `SE-1` keeps
+`2027-03-06T00:00:00Z` untouched and is re-keyed at `I8` on its `Version`-move
+event only.
+
+**What the shortening costs.** The declared default of `runs.phase` bounds
+unaccepted from `2027-02-06T00:00:00Z`. From the ITSO verdict's own date,
+`2026-12-06`, that leaves **62 days** (`2026-12-06` → `2027-02-06`) to land the
+**twelve remaining increments** of plan §4 — `I1a`, `I1`, `I2a`, `I2b`, `I3`,
+`I3b`, `I4`, `I5`, `I6a`, `I6b`, `I7`, `I8` — before the dev default ships
+without an acceptance behind it. `I0a` is landed and `I0b` is this one, so the
+count is twelve and not fourteen. If they do not land, the cell reads
+`EXPIRED — re-decision required` and the default needs a new operator decision;
+no increment after this one may read the acceptance as open-ended.
+
+## 3. What the collision changed in the plan's own wording
+
+Stated as fact, not as a revision of the plan:
+
+- **The plan's hunk A and hunk B were landed by another request, at `7ff8e79`,
+  in a different shape.** That commit's subject is `spec: pin the mask norm,
+  key the recommendation register, re-issue SE-2 - the single spec/ write`. So
+  this landing creates **no second `R-A-15`** and **no second register**: the
+  item and `### 11.3` exist once each, which is what `AC-21` counts. What `C1`
+  writes under `spec/` is the `SE-2` substitution and hunk C's `### 11.4`
+  heading. Hunk A's retirement of the front-matter paragraph is **not**
+  performed: it is this landing's one unmet acceptance element, returned to the
+  operator with the landing, and section 5 records it in full.
+- **The register stays empty of items.** The region from `### 11.3` to
+  `^## 12\.` carries no `CR-nn` item row, so `AC-29`'s `Evidence` claim is
+  **one definition row and zero cells**: the `| Evidence |` row exists once, as
+  the register's own field definition, and no item row follows it. The
+  acceptance rows that asserted four `Evidence` cells are amended to that
+  shape; nothing is planted to make a count reach four.
+- **One wording departure, and it is deliberate.** `SE-2`'s expiry cell does
+  **not** enumerate the purchase reservations' own bound dates
+  (`2027-01-05`, `2027-01-20`, `2027-02-04` in plan §7.1): they are not in
+  force at this blob, and no identifier of theirs may appear in the release
+  authority before `I8` carries them. Nor does it **quote** the ceiling it
+  precedes — it names it by reference, "strictly earlier than the one ceiling
+  this release delegates to its accepted risks, which `SE-1` keeps" — because a
+  bound cell does not quote a second bound, and because quoting it is what kept
+  the ceiling arithmetic of plan §7.1 out of reach.
+
+## 4. How to inspect it
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+grep -c '2027-02-06T00:00:00Z' spec/acpgen_and_monitor.spec \
+    docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md  # 1 in each
+grep -c '2027-03-06T00:00:00Z' spec/acpgen_and_monitor.spec \
+    docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md  # 1, 4, 5
+sed -n '/^### 11\.3 /,/^## 12\./p' spec/acpgen_and_monitor.spec | \
+    grep -E '^\| (Subject|Owner|Acceptance check|Expiry \(UTC\)|Reopen trigger|Evidence) \|'
+grep -n 'Void at every later blob' docs/releases/v2.3.0.md
+sed -n '306,318p' CHANGELOG.md
+```
+
+Expected: the new instant once in each of the three carriers; the ceiling once
+in the authority and not in the re-issued cells; the six landed field names and
+no seventh; the void sentence inside the `Security status` cell of line 13,
+which stays one physical line; and one `Changed` bullet, lines 306-318, above
+the plan bullet that was there before, in the first `### Changed` block whose
+heading is at line 304.
+
+## 5. Verification evidence
+
+Run from the repository root, on the working tree that carries this note. Each
+line is the invocation plan §7.1 or §8.1 names; the value after `→` is what it
+printed here.
+
+**`AC-21` — the four greps of plan §7.1's `*Check*`:**
+
+```
+grep -cE '^\*\*R-A-15 \(' spec/acpgen_and_monitor.spec                       → 1
+grep -c '^### 11\.3 ' spec/acpgen_and_monitor.spec                           → 1
+sed -n '/^### 11\.3 /,/^## 12\./p' spec/acpgen_and_monitor.spec |
+    grep -c '^| Reopen trigger |'                                            → 1
+grep -c '^\*\*DEV environment' spec/acpgen_and_monitor.spec                  → 1
+```
+
+**The one unmet acceptance element: `AC-21`'s retirement count.** Three of the
+four greps above are met; the fourth is not, and it is returned to the operator
+with this landing.
+
+- `grep -c '^\*\*DEV environment' spec/acpgen_and_monitor.spec` reads **`1`**,
+  where plan §7.1 and row `AC-21` require **`0`**, with `1` at `1aaa4e2` as the
+  positive control. The control and the measurement agree, so the count cannot
+  discriminate and the element is simply not met.
+- **Reason.** Hunk A was specified to replace the front-matter paragraph with
+  the `R-A-15` item. The landed write at `7ff8e79` created `R-A-15` inside
+  section 11.3 instead, and deliberately kept the front-matter paragraph as the
+  pointer to that register — the landed `PostImplementationRegisterTests`
+  asserts that pointer (`post-implementation recommendation register of §11.3`)
+  and the item that keys it (`R-A-15`) in the front matter, so deleting the
+  paragraph would redden a landed test.
+- **Why this landing does not repair it.** The operator's ruling settles the
+  register ("keep the landed six fields, amend `AC-29` to match") and does not
+  settle this paragraph, which is another request's landed governance text with
+  its own active thread on the same file.
+- **Reopen condition.** Any operator or plan decision that retires the
+  front-matter paragraph, or any landing that re-points it — at which point
+  `AC-21`'s retirement count becomes a live discriminator again.
+
+Everything else in `AC-21` is met and measured; the paragraphs below are that
+measurement.
+
+**`AC-21` — the counts and the headings:**
+
+```
+grep -cE '^\*\*R-[A-Z]-[0-9]+ ' spec/acpgen_and_monitor.spec                            → 15
+grep -cE '\b(SHALL|MUST|SHALL NOT|MUST NOT|MAY|SHOULD)\b' spec/acpgen_and_monitor.spec  → 15
+grep -c '^\*Check:\*' spec/acpgen_and_monitor.spec                                      → 15
+grep -c '### 11\.4 ' spec/acpgen_and_monitor.spec                                       → 1
+sed -n '/^### 11\.2 /,/^### 11\.3 /p' spec/acpgen_and_monitor.spec |
+    grep -cE '^\*\*R-[A-Z]-[0-9]+ '                                                      → 3
+sed -n '/^### 11\.2 /,/^### 11\.3 /p' spec/acpgen_and_monitor.spec |
+    grep -cE '\b(SHALL|MUST|MAY|SHOULD)\b'                                               → 3
+sed -n '/^### 11\.2 /,/^### 11\.3 /p' spec/acpgen_and_monitor.spec |
+    grep -c '^\*Check:\*'                                                                → 3
+```
+
+Block 11.2 is still 3/3/3 with the substituted cells in place.
+
+**`AC-21` — plan §7.2's verb control, diff-scoped, plus the whole-file control:**
+
+```
+git diff -U0 -- spec/acpgen_and_monitor.spec |
+    grep -cE '^\+.*(v2\.4\.0|BLK-WEB-|OD-[0-9])'                            → 0
+git diff -U0 -- spec/acpgen_and_monitor.spec |
+    grep -cE '^-.*(v2\.4\.0|BLK-WEB-|OD-[0-9])'                            → 0
+grep -c 'v2\.4\.0\|BLK-WEB-\|OD-[0-9]' spec/acpgen_and_monitor.spec          → 29
+grep -c 'does not block the delivery' spec/acpgen_and_monitor.spec           → 0
+git show 1aaa4e2:spec/acpgen_and_monitor.spec |
+    grep -c 'does not block the delivery'                                    → 1
+```
+
+The diff-scoped pair reads the working tree's diff because `C1` does not exist
+yet when this note is written; `C2` records the same two counts read from
+`git show <C1> --format=`. The `29` is the control that the pattern is live and
+the file is not empty.
+
+One caveat on the last two, recorded because a count is not a reading: the
+phrase is still in the file — the front-matter paragraph says that a
+recommendation "…does not block the delivery of the DEV release" — but it now
+wraps across two lines, so a line-oriented `grep -c` reads `0`. At `1aaa4e2` the
+same sentence fitted one line and the count was `1`. The check therefore
+discriminates on line wrapping as much as on the clause, and the clause's
+substance is argued where `R-A-15` is written, not here.
+
+**The three-carrier equality, cell by cell** — read through the same helpers
+`tests/test_release_docs.py` uses, so the note cannot be greener than the gate:
+
+```
+cd tests && ../.venv/Scripts/python.exe - <<'PY'
+from test_release_docs import field_table, text, AUTHORITY, RELEASE, NOTE
+a = field_table(text(AUTHORITY), "**`SE-2`, six fields.**", "**`SE-1`, six fields.**")
+r = field_table(text(RELEASE), "**6.1 `SE-2`, six fields.**", "**6.2 `SE-1`, six fields")
+n = field_table(text(NOTE), "### 12.1 `SE-2`, six fields", "### 12.2 `SE-1`")
+print(sorted(a))
+print(r == a, n == a)
+print(r['Expiry (UTC)'] == a['Expiry (UTC)'] == n['Expiry (UTC)'])
+print(r['Expiry, earlier event'] == a['Expiry, earlier event'] == n['Expiry, earlier event'])
+print([c['Expiry (UTC)'].count('2027-03-06') for c in (a, r, n)])
+PY
+```
+
+```
+['Expiry (UTC)', 'Expiry, earlier event', 'Owner', 'Reopen trigger', 'Residual scope', 'Subject']
+True True
+True
+True
+[0, 0, 0]
+```
+
+The last line is the property that makes the arithmetic below work: the
+re-issued expiry cell quotes no ceiling occurrence in any of the three carriers.
+
+The re-issued instant itself appears once in each carrier, and the ceiling
+count is measured:
+
+```
+grep -c '2027-02-06T00:00:00Z' spec/acpgen_and_monitor.spec \
+    docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md   → 1, 1, 1
+grep -c '2027-03-06T00:00:00Z' spec/acpgen_and_monitor.spec \
+    docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md   → 1, 4, 5
+```
+
+This is plan §7.1's own arithmetic, and it now holds: the ceiling occurrences
+fall from `2` to `1` in the authority and from `5` to `4` and `6` to `5` in the
+two documents, exactly as §7.1 predicted, because the re-issued cell names the
+ceiling by reference instead of quoting it. Both carriers keep enough
+occurrences for `tests/test_release_docs.py`'s **`>= 2`** assertion, and no
+citation was lost.
+
+**The tests:**
+
+```
+cd tests && ../.venv/Scripts/python.exe -B -m unittest \
+    test_spec_truthup test_release_docs test_spec_authority
+Ran 76 tests in 0.160s
+OK
+
+cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin
+Ran 26 tests in 0.082s
+FAILED (failures=1)
+```
+
+The second run is the expected pre-`C2` state and is `AC-30`'s reason to exist:
+`test_the_authority_blob_is_the_pinned_blob` reads the file on disk, whose
+sha256 has moved off the pinned value, and refuses it —
+
+```
+AssertionError: '2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd'
+             != 'ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00'
+ : the authority's blob moved: re-pin it, or restore it.
+```
+
+`C2` re-points the three constants to `C1`'s blob and that summary line must
+then read exactly `OK` — not `OK (skipped=1)`, which is what an unreachable
+`PINNED_COMMIT` prints.
+
+The whole suite, on the same tree, isolates that one failure:
+
+```
+cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -t .
+Ran 1439 tests in 66.927s
+FAILED (failures=1, skipped=11)
+```
+
+The single failure is `test_spec_blob_pin`'s pin, quoted above; no other module
+reddens, so nothing in `C1`'s six files is refused by a predicate. With `C2`
+landed the same line reads `OK (skipped=11)`.
+
+**The specification gate and the verdict.** The write touches the authority's
+security clause set, so the blob this landing produces is a new blob, and the
+`spec_specialist` re-runs the specification gate there before the next landing.
+The ITSO verdict is **owed** at that blob: no verdict is in force for it, none
+is claimed here, and this document reports no security state of its own. That is
+also why the release document's `Security status` cell is corrected in this
+landing instead of at `I8` (section 8).
+
+## 6. The re-pin record
+
+In the form `AGENTS.md`, "Specification custodianship and the blob pin", asks
+for — before the write, at `git rev-parse HEAD`:
+
+```
+git rev-parse HEAD
+2698d68d6f93334ecd4441d92a1b725dc8b00736
+git show HEAD:spec/acpgen_and_monitor.spec | sha256sum
+ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
+git show HEAD:spec/acpgen_and_monitor.spec | wc -l
+3298
+git show 7ff8e79:spec/acpgen_and_monitor.spec | sha256sum
+ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
+git show 7ff8e79:spec/acpgen_and_monitor.spec | wc -l
+3298
+```
+
+The pre-write pair **equals the blob the pin already names**: `PINNED_COMMIT`
+is `7ff8e799a248667bd0e67948b0a3c57bd7647c7b`, the `L2` landing, with
+`AUTHORITY_SHA256` = `ce646b64…` and `AUTHORITY_LINE_COUNT` = `3298`; the
+authority on disk carried the same bytes, so the tree started green and the
+blob moves only with this write. `MONITORING_SHA256` / `MONITORING_LINE_COUNT`
+are `8140ed22…` / `127` and this landing changes neither file nor constant.
+
+**The tip moved while the landing was in progress, and the pre-write blob did
+not.** The measurement above was taken at `2698d68…`; the branch then advanced to
+`4c5eaf9a7252a2146e8bc50ee91dcb59e26c26dd`, another request's `docs(design)`
+landing, which touches no file under `spec/`:
+
+```
+git show 4c5eaf9:spec/acpgen_and_monitor.spec | sha256sum
+ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
+git show 4c5eaf9:spec/acpgen_and_monitor.spec | wc -l
+3298
+```
+
+So the pin's premise held at either tip and the tree started green. The
+authority blob in the worktree has since moved with this write: the diff is 8
+insertions and 2 deletions against `4c5eaf9`, six net lines from `3298` to
+**3304** — two substituted `SE-2` cells and hunk C's heading with its
+three-line sentence — and the file's sha256 moves with every correction to
+those cells, so it is quoted once and not here. The values `C2` must carry are
+the post-write sha256, the line count and the full `C1` commit hash, read from
+`git show <C1>:spec/acpgen_and_monitor.spec` — **a commit cannot carry its own
+SHA** — so they are measured after `C1` exists and appended in `C2`; none of
+them is typed here ahead of that measurement.
+
+## 7. The `SE` block, limb by limb
+
+**(a) The release version does not move.**
+`delivery.spec_release('.')` → `'v2.3.0'`. `C1` writes no `Version` row, adds
+no `v2.4.0`, and leaves exactly one file under `spec/` able to answer the
+version question.
+
+**(b) `SE-2`'s limb (b) fires at this write, and the `itso` owns that ruling.**
+The nine enumerated security locators of `tests/test_spec_blob_pin.py` are
+unchanged by this write: the module is not in `C1`'s file set (`git diff
+--name-only` does not list it; `C2` re-points constants only and adds no
+locator), and the items the re-keyed limb (b) names are still three —
+
+```
+grep -cE '^\*\*R-A-1[234] \(' spec/acpgen_and_monitor.spec   → 3
+```
+
+The reading applied, stated in writing with the deciding role named: the
+**`itso`** rules that `SE-2`'s earlier-event limb (b) **fires at this write**,
+because the write touches the authority **file**
+`spec/acpgen_and_monitor.spec`'s security clause set, and that the same write
+**consumes** the event it fires — which is why `SE-2` is re-issued *in* the
+landing that fires it rather than after it. A re-issue that arrived one landing
+later would be born expired, and the cell that says so is the one this landing
+writes ("The landing that writes this cell is consumed by it").
+
+**(c) No bypass, and no reservation standing in for an acceptance.** No rule-8
+bypass was taken anywhere in this landing, and no reservation in the run state
+stands in for an acceptance. `SE-1` is untouched here: its two rows in the three
+carriers are byte-unchanged, and it is re-keyed at `I8` on its `Version`-move
+event only, with its instant unchanged at `2027-03-06T00:00:00Z`.
+
+## 8. Known limitations and reopen conditions
+
+- **The release document's security row is corrected here, not at `I8`.** The
+  verdict recorded in `docs/releases/v2.3.0.md` binds the blob it was issued at,
+  and no other; this write changes that blob's security clause set, so leaving
+  the row alone until `I8` would leave a published document certifying a verdict
+  that is no longer in force, and `I8` would be editing unreachable history. The
+  appended sentence says the verdict is void at every later blob and that no
+  security verdict is in force for the text this tree carries until the `itso`
+  re-issues one at that blob.
+- **No test reads that cell.** `tests/test_release_docs.py` asserts the
+  document's accepted risks and its `SE-1` quote, never the `Security status`
+  cell, so its correctness is carried by this note and by review, not by a
+  predicate. It reopens on any test that starts reading the cell, and on any
+  later write to that row — which owes the same review.
+- **The truthup assertions assert text, not meaning.** They pin the heading, the
+  six field names and the emptiness of the register region. A register that
+  says something wrong in the right six fields is green, so `AC-29` is a
+  structural check only.
+- **The register stays empty, so `AC-29`'s `Evidence` claim is one definition
+  row and zero cells.** The `| Evidence |` row exists once as the register's own
+  field definition; the region carries zero `CR-nn` item rows, so zero item
+  `Evidence` cells, and no `Residual scope` and no `Expiry, earlier event` row.
+  A landing that consigns a recommendation writes the first item row, and the
+  cell count moves then.
+- **Hunk A's retirement count is the landing's one unmet acceptance element.**
+  Section 5 states it in full, with its reason and its reopen condition: any
+  operator or plan decision that retires the front-matter paragraph, or any
+  landing that re-points it.
+- **The three carriers are equal only as long as they are edited together.**
+  Two of the three are documentation and one is normative text owned by another
+  role; a later landing that touches one cell and not the other two reddens
+  `tests/test_release_docs.py`, which is the intended behaviour and the reason
+  the landing was never split.
+- **Two lead paragraphs still read "the ceiling is byte-identical".** The 6.1
+  lead paragraph of the release document and the sentence closing 12.1 of the
+  closure note were not in this landing's edited line set, and after the
+  correction the re-issued expiry cell names the ceiling by reference while
+  `SE-1`'s rows carry the literal byte-identically: the sentence now describes
+  `SE-1`'s rows and not `SE-2`'s cell. Reopen on any landing that rewrites
+  either paragraph, which owes the same three-carrier review.
+
+## 9. Register rows this landing closes
+
+| Row | Kind | Closed by | Evidence |
+| --- | --- | --- | --- |
+| `REG-14` of [docs/plans/achat-web-cli-intake.md](../plans/achat-web-cli-intake.md) | bypassed-finding | the operator's two answers in section 2: the landed six-field register stands and the acceptance row is amended to it; `SE-2` is substituted to `2027-02-06T00:00:00Z`, 28 days earlier than the landed instant | sections 2 and 5 of this note; `grep -c '2027-02-06T00:00:00Z'` → `1, 1, 1`; the cell-by-cell equality above |
+
+`REG-14` is the routing decision the collision raised, and this landing is its
+answer and its closure. **No other `REG-nn` row moves**: the register's other
+thirteen rows keep their kind, owner and reopen condition, and none of them
+cites this landing as its carrier.

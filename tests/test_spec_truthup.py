@@ -514,6 +514,16 @@ class PostImplementationRegisterTests(unittest.TestCase):
     and before section 12. The front matter names that register, no longer names
     "the increment register of the part it concerns", and carries no ``*Check:*``
     line of its own.
+
+    Five further claims serve `plan section 8.1 AC-29`, which reads the region
+    between the ``### 11.3`` heading and the first ``## 12.`` line: that region
+    holds no ``CR-nn`` item and therefore no item ``Evidence`` cell, no
+    ``| Residual scope`` row and no ``| Expiry, earlier event`` row, and no
+    ``DEV-WEB-`` identifier. The ``### 11.4`` pointer heading occurs once, names
+    ``spec/achat-web.spec`` and carries no keyword of ``KEYWORD_RE``. Each claim
+    reddens on a planted control: a duplicated heading, an injected ``SHALL`` in
+    the pointer, a planted ``CR-01`` block, the ``Reopen trigger`` row swapped
+    for a ``Residual scope`` row, and a planted ``DEV-WEB-1``.
     """
 
     HEADING = "### 11.3 Post-implementation recommendation register (normative)"
@@ -533,6 +543,20 @@ class PostImplementationRegisterTests(unittest.TestCase):
     FRONT_MATTER_END = "This single spec merges the two former specifications:"
     POINTER = "post-implementation recommendation register of §11.3"
     WITHDRAWN = "in the increment register of the part it concerns"
+    # The `### 11.4` pointer heading and the live text it names: the component
+    # specification the authority delegates to, stated as a heading and a path.
+    HEADING_14 = "### 11.4 Component specification of the purchase component"
+    COMPONENT_TEXT = "spec/achat-web.spec"
+    # The region `AC-29` reads: the §11.3 heading to the first `## 12.` line.
+    REGION_START = "### 11.3 "
+    REGION_END = "## 12."
+    # One consigned item of the register, keyed `CR-nn`. The register opens
+    # empty, so this pattern matches nothing until a landing consigns one.
+    CR_ITEM_RE = re.compile(r"CR-\d\d")
+    # Inside the region, the register's own field definition is the one row whose
+    # first column is `Evidence`; a consigned item would add one row per item.
+    EVIDENCE_ROW = "| Evidence | The path of the review note"
+    REOPEN_ROW = "| Reopen trigger | The event that reopens a closed recommendation"
 
     def setUp(self):
         self.text = _text(AUTHORITY)
@@ -583,6 +607,135 @@ class PostImplementationRegisterTests(unittest.TestCase):
         self.assertIn("`R-A-15`", front, "the front matter names the item that keys it")
         self.assertNotIn(self.WITHDRAWN, front, "the old phrase is gone from the clause")
         self.assertNotIn(CHECK_MARKER, front, "the front matter carries no check line")
+
+    def region(self, text):
+        """The `### 11.3` .. `## 12.` region, which now also holds `### 11.4`."""
+
+        return _region(text, self.REGION_START, self.REGION_END)
+
+    def pointer(self, text):
+        """The `### 11.4` section; a missing heading is a red test."""
+
+        return _block(text, self.HEADING_14)
+
+    def test_the_two_numbered_headings_are_written_once_each(self):
+        rows = _lines(self.text)
+        self.assertEqual(
+            [line for line in rows if line.startswith(self.HEADING_14)],
+            [self.HEADING_14],
+            "`### 11.4` is written once, as a heading and nothing else",
+        )
+        self.assertEqual(self.text.count(self.HEADING_14), 1)
+        self.assertEqual(self.text.count(self.REGION_START), 1)
+        self.assertEqual(
+            len([line for line in rows if re.match(r"^### 11\.", line)]),
+            4,
+            "four numbered headings under section 11",
+        )
+        doubled = self.text.replace(
+            self.HEADING_14, f"{self.HEADING_14}\n\n{self.HEADING_14}", 1
+        )
+        self.assertEqual(doubled.count(self.HEADING_14), 2)
+        repeated = self.text.replace(
+            self.SECTION_NEXT, f"{self.HEADING}\n\n{self.SECTION_NEXT}", 1
+        )
+        self.assertEqual(repeated.count(self.REGION_START), 2)
+
+    def test_the_pointer_names_the_component_text_and_carries_no_keyword(self):
+        block = self.pointer(self.text)
+        self.assertIn(self.COMPONENT_TEXT, block, "the pointer names the live text")
+        self.assertNotIn(
+            "spec/monitoring.spec", block, "the pointer names no second text"
+        )
+        self.assertEqual(
+            KEYWORD_RE.findall(block),
+            [],
+            "the pointer states a destination, never an obligation",
+        )
+        forged = self.text.replace(
+            "stated here.", "stated here and MUST be kept current.", 1
+        )
+        self.assertNotEqual(forged, self.text, "the planting must change the text")
+        self.assertEqual(KEYWORD_RE.findall(self.pointer(forged)), ["MUST"])
+        renamed = self.text.replace(self.COMPONENT_TEXT, "spec/achat-web.md", 1)
+        self.assertNotIn(self.COMPONENT_TEXT, self.pointer(renamed))
+
+    def test_the_register_opens_empty_with_no_item_and_no_evidence_cell(self):
+        region = self.region(self.text)
+        items = self.CR_ITEM_RE.findall(region)
+        self.assertEqual(items, [], "the register opens with no consigned item")
+        evidence = [
+            line for line in _lines(region) if line.startswith(self.EVIDENCE_ROW)
+        ]
+        self.assertEqual(
+            len(evidence),
+            1,
+            "the region carries the register's own field definition and no item cell",
+        )
+        self.assertEqual(
+            len(evidence) - 1,
+            len(items),
+            "one `Evidence` row per consigned item, and the register holds none",
+        )
+        planted = self.text.replace(
+            self.EVIDENCE_ROW,
+            f"{self.EVIDENCE_ROW}\n\nA `CR-01` item is consigned here:\n\n"
+            "| Field | Content |\n| --- | --- |\n"
+            "| Evidence | The path of the review note that closes `CR-01`. |",
+            1,
+        )
+        self.assertNotEqual(planted, self.text, "the planting must change the text")
+        planted_region = self.region(planted)
+        self.assertEqual(set(self.CR_ITEM_RE.findall(planted_region)), {"CR-01"})
+        self.assertNotEqual(
+            len(
+                [
+                    line
+                    for line in _lines(planted_region)
+                    if line.startswith(self.EVIDENCE_ROW)
+                ]
+            ),
+            1,
+            "a consigned item adds an `Evidence` row, so the empty count reddens",
+        )
+
+    def test_the_region_carries_no_risk_register_field_row(self):
+        rows = _lines(self.region(self.text))
+        self.assertEqual(
+            [line for line in rows if line.startswith("| Residual scope")],
+            [],
+            "the consignment copies neither `SE-2` cell",
+        )
+        self.assertEqual(
+            [line for line in rows if line.startswith("| Expiry, earlier event")], []
+        )
+        swapped = self.text.replace(
+            self.REOPEN_ROW,
+            "| Residual scope (2 items)" + self.REOPEN_ROW[len("| Reopen trigger |") :],
+            1,
+        )
+        self.assertNotEqual(swapped, self.text, "the planting must change the text")
+        self.assertEqual(
+            len(
+                [
+                    line
+                    for line in _lines(self.region(swapped))
+                    if line.startswith("| Residual scope")
+                ]
+            ),
+            1,
+            "a swapped field name reddens the shape claim",
+        )
+
+    def test_the_deviation_identifier_appears_nowhere_in_the_region(self):
+        self.assertNotIn("DEV-WEB-", self.region(self.text))
+        planted = self.text.replace(
+            self.EVIDENCE_ROW,
+            f"{self.EVIDENCE_ROW}\n\n`DEV-WEB-1` is named here.",
+            1,
+        )
+        self.assertNotEqual(planted, self.text, "the planting must change the text")
+        self.assertIn("DEV-WEB-", self.region(planted))
 
 
 class RedactionInvariantTests(unittest.TestCase):

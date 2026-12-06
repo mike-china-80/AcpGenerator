@@ -303,6 +303,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Increment `I0b` of the `achat` web-purchase CLI, V1 (source:
+  `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
+  v7): the one release-authority write of this work. Section 11.4 names
+  `spec/achat-web.spec` as the purchase component's single live text; the
+  accepted risk `SE-2` is re-issued to expiry `2027-02-06T00:00:00Z`, earlier
+  than the ceiling this release delegates, with its earlier event re-keyed to
+  the authority file and the issuing landing consumed; and the two restating
+  carriers, `docs/releases/v2.3.0.md` and
+  `docs/tasks/acpgen-v2.3.0-closure.md`, carry the same cells byte for byte.
+  The release document's `Security status` cell stops certifying a verdict this
+  write voids, and `tests/test_spec_truthup.py` pins the landed six-field
+  register, the new heading and the empty register region. Task note:
+  `docs/tasks/achat-web-cli-i0b.md`.
+
 - `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
   revision v6 of `docs/plans/achat-web-cli-plan.md` folds the operator's three
   answers on `OD-9`, `OD-10` and `OD-11` after two read-only consultation waves

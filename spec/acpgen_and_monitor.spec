@@ -1079,8 +1079,8 @@ to stay put.
 | Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
 | Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
 | Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
-| Expiry (UTC) | `2027-03-06T00:00:00Z` - approved at plan revision v12 and not re-derived at the landing; a slip of the landing shortens the window, it never lengthens it. The `L2` landing of the v2.3.0 release cut consumes the earlier event its own write fires, and the acceptance is re-issued at the blob that landing creates, at this same ceiling, so the re-issue is not born expired. |
-| Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) a write under `spec/` touching `R-A-12`, `R-A-13` or `R-A-14`, or the authority's security clause set; (c) the first bypass taken with no recorded reservation. |
+| Expiry (UTC) | `2027-02-06T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
+| Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) the first write under the authority **file** `spec/acpgen_and_monitor.spec` after the landing that writes this cell, touching `R-A-12`, `R-A-13` or `R-A-14`, or that file's security clause set - the landing that carries this re-issue is consumed and does not count; (c) the first bypass taken with no recorded reservation. |
 | Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
 
 **`SE-1`, six fields.** Quoted verbatim in the release document (§14.1), with a
@@ -1128,6 +1128,12 @@ carries exactly one `| Acceptance check |` row and one row per field, so
 | Expiry (UTC) | The calendar instant after which an unclosed recommendation is re-decided rather than carried. |
 | Reopen trigger | The event that reopens a closed recommendation; a re-opened row keeps its identifier and gains a new expiry. |
 | Evidence | The path of the review note or test that records the closing observation, never a credential and never a transcript excerpt. |
+
+### 11.4 Component specification of the purchase component
+
+The `achat` web-purchase component is specified in exactly one live text,
+`spec/achat-web.spec`, reached from this heading; no clause of its behaviour is
+stated here.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
