@@ -116,6 +116,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   orchestrator console, and the monitoring pointer — under the standing
   blob-pin rule (re-pin `tests/test_spec_blob_pin.py`, spec gate, ITSO
   re-review at the new blob).
+- The Documentalist's task notes and release documents now carry a decisions
+  and bypassed-findings register (source: `agents/documentalist.md` "Decisions
+  and bypassed findings register"): every `team_lead` decision under the
+  Strict Decision Rules (auto-resolved ODs with their determining rule,
+  precedence rulings, delivery decisions) and every review finding that was
+  bypassed or risk-accepted (owner, reopen condition or expiry, run-state row)
+  — a mismatch between the register and the run state is a documentation
+  blocking finding.
 - The team workflow starts with a clarification loop (source: `AGENTS.md`
   "Clarification loop", `agents/team_lead.md` "Request intake and
   clarification", `agents/analyst.md` §0): the Project Lead frames the request
