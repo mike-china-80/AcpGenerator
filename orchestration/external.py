@@ -19,7 +19,7 @@ from .agents import default_home
 from .state import WorkflowError
 from .transcripts import (
     MISSING, NO_TIMESTAMP, SAFE_COMPONENT, TRANSCRIPT_WIDTH, clip, fit, raw_line,
-    read_lines_from, redact, render_text_line, update_line,
+    read_lines_from, redact, redact_text, render_text_line, update_line,
 )
 
 READER_NAMES = ("codex", "vibe")
@@ -295,7 +295,12 @@ def external_text(source, thread, raw, last, home=None, width=TRANSCRIPT_WIDTH):
         return "\n".join(_format_session(source, session) for session in sessions)
     records = READERS[source]["read"](home, thread, last)
     if raw:
-        return "\n".join(record["raw"] for record in records)
+        # `--raw` prints the stored line through the same gate as the rendered
+        # path (`R-A-03`): the reader masks what it decodes, and this second pass
+        # is idempotent on a masked line, so a line whose secret survived the
+        # reader - written before a rule landed, or past a shape it did not
+        # implement - cannot print in the clear here either.
+        return "\n".join(redact_text(record["raw"]) for record in records)
     lines = render_external(source, records, width)
     if not lines:
         return f"No records for {source} session {thread}."

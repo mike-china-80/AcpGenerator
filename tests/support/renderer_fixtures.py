@@ -211,6 +211,35 @@ def sentinel_records():
                    params={"sessionId": "fixture-session", "update": update})]
 
 
+# The planted key of the mask-token set: a shape 8 prefixed provider key, written
+# in the clear, as a line stored before the rule that masks it landed.
+MASK_TOKEN = "sk-" + "A" * 20
+
+
+def mask_token_lines():
+    """The mask-token set: stored lines that carry a planted `sk-` key in clear.
+
+    These are the lines a `--raw` surface prints *as stored*, and neither is
+    masked by the capture path of this run: they are what a transcript written
+    before shape 8 lost its left delimiter - or before any rule landed - already
+    holds on disk, which is the residue the two surfaces are gated against. Two
+    lines, one per kind of stored line the surfaces hand out, in this order:
+
+    - a **JSON** line whose `detail` field carries the key: a record, so `views`'
+      `--raw` arm re-serializes it through `redact()` while `external`'s prints
+      the stored line of the record the reader built;
+    - a line that is **not JSON**, so it is not a record at all: the unparsable
+      form, whose only gate is the one the surface applies itself.
+
+    `redact_text` masks both, so a surface that gates its stored line masks the
+    key whatever shape the line has, and a surface that does not prints the key
+    twice. The shared `records()` set is deliberately not touched: the
+    six-producer equality test measures that set and must keep measuring it.
+    """
+    return [json.dumps({"method": "session/update", "detail": MASK_TOKEN}),
+            f"stored line, not JSON: detail={MASK_TOKEN}"]
+
+
 def sentinel_paths(entries, sentinel=SENTINEL):
     """Every path at which `sentinel` occurs in `entries`, as a key tuple."""
     found = []

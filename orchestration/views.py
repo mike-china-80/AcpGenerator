@@ -16,7 +16,7 @@ from . import agents as agents_module
 from .state import PHASES, WorkflowError
 from .transcripts import (
     TRANSCRIPT_WIDTH, backing_file, check_transcript_path, read_transcript_details,
-    read_transcript_from, redact, render_stream, transcript_path,
+    read_transcript_from, redact, redact_text, render_stream, transcript_path,
 )
 
 # v1.17 (§11.2, `R-A-12`): the closed render set of the run entry phase.
@@ -166,10 +166,11 @@ def transcript_text(store, run_id, step_name, attempt, raw, last, width=TRANSCRI
         # masking is already stored and `redact()` is idempotent on it, so this
         # output stays byte-identical to the stored text - dict order and default
         # `json.dumps` separators included. A stored line that is not JSON is not a
-        # record and stays verbatim; a torn trailing line is not a line yet and is
-        # not printed.
+        # record and goes through `redact_text()` for the same reason: an
+        # unparsable line is exactly the shape no capture path vouches for; a torn
+        # trailing line is not a line yet and is not printed.
         return "\n".join(json.dumps(redact(entry["record"])) if "record" in entry
-                         else entry["raw"]
+                         else redact_text(entry["raw"])
                          for entry in details["entries"])
     if details["unparsed"]:
         _warn(f"{details['unparsed']} stored line(s) of this transcript are not JSON; "

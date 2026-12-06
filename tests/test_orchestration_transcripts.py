@@ -855,5 +855,106 @@ class SkipSetTest(unittest.TestCase):
                          "the marker must come back when the patch exits")
 
 
+class MaskTokenCutTest(unittest.TestCase):
+    """The masked form is one token: nothing prints it in the clear or in halves.
+
+    Four defects measured at the base, one per surface: `raw_line` clipped a
+    stored line without masking it, shape 8's left `\\b` anchor kept a key that
+    follows a word character in the clear, `clip()` cut the masked form at 197
+    columns, and `fit()` cut it as well - so the one text every surface prints
+    could read `***REDACT...` or `***REDACTED**`. The two `--raw` arms of `views`
+    and `external` printed a stored line with neither gate. Each test below
+    measures one of those, and each one reddens if the rule it asserts is
+    withdrawn (`R-A-03`, plan section 7).
+    """
+
+    def test_raw_line_masks_its_payload(self):
+        line = transcripts.raw_line("x " + fixtures.MASK_TOKEN)
+        self.assertNotIn("sk-", line, "the RAW shape printed the key in the clear")
+        self.assertEqual(line, "RAW x " + transcripts.REDACTED)
+        # Same payload through the funnel every surface reaches (`render_stream`,
+        # `render_text_line`, `external.render_external`, the monitoring tail): a
+        # stored line that is not JSON is where the leak was widest.
+        self.assertNotIn("sk-", transcripts.render_text_line("x " + fixtures.MASK_TOKEN))
+        self.assertNotIn("sk-", transcripts.render_stream([{"raw": "x " + fixtures.MASK_TOKEN}])[0])
+
+    def test_shape_eight_masks_without_a_left_delimiter(self):
+        # Shape 8 with a left `\b` anchor kept this value in the clear while the
+        # same key after a space was masked, which is the shape of a rule that
+        # masks less than the norm requires.
+        self.assertEqual(transcripts.redact_text("pad" + fixtures.MASK_TOKEN),
+                         "pad" + transcripts.REDACTED)
+
+    def test_the_prose_side_effect_of_shape_eight_is_fail_closed(self):
+        # Without the left anchor the rule also masks a prose word that carries a
+        # provider prefix. That is fail-closed - masking more, never less - and it
+        # is pinned here rather than left implicit. Measured on the plan's own
+        # word: the leftmost match starts at the `sk-` inside `task`, so the
+        # masked form keeps only `ta`; the plan's illustrative
+        # `task-sk***REDACTED***` names no `sk-` position that word carries
+        # (`task-sketchbook` is `task` + `sketchbook`).
+        self.assertEqual(transcripts.redact_text("task-sketchbook"), "ta" + transcripts.REDACTED)
+        # Still a shape, not a catch-all: a bare prefix in prose stays readable.
+        self.assertEqual(transcripts.redact_text("keeps the sk- prefix in prose"),
+                         "keeps the sk- prefix in prose")
+
+    def test_clip_never_splits_the_mask_token_and_the_cap_stays_exact(self):
+        clipped = transcripts.clip(transcripts.redact_text("x" * 187 + " " + fixtures.MASK_TOKEN))
+        self.assertEqual(clipped, "x" * 183 + "..." + transcripts.REDACTED)
+        self.assertEqual(len(clipped), transcripts.MAX_TEXT)
+        # The cap is exact with and without a masked value, and a value that fits
+        # is returned whole rather than shortened.
+        self.assertEqual(len(transcripts.clip("x" * 500)), transcripts.MAX_TEXT)
+        self.assertEqual(transcripts.clip(transcripts.REDACTED), transcripts.REDACTED)
+
+    def test_fit_never_splits_the_mask_token_at_eighty_columns(self):
+        line = transcripts.fit("14:10:43 <- RAW " + "z" * 48 + transcripts.REDACTED + " tail",
+                               transcripts.TRANSCRIPT_WIDTH)
+        self.assertIn(transcripts.REDACTED, line, "fit cut the masked value in half")
+        self.assertNotIn(transcripts.REDACTED[:11] + "...", line)
+        self.assertEqual(len(line), transcripts.TRANSCRIPT_WIDTH)
+
+    def test_fit_never_splits_the_mask_token_at_one_hundred_and_twenty(self):
+        # No declared preserved token, so the head alone fills the budget and the
+        # line is returned whole: the masked value survives because nothing is
+        # cut, and a `fit` that cut at the width regardless would redden here.
+        line = "x" * 120 + " " + transcripts.REDACTED
+        self.assertEqual(transcripts.fit(line, 120), line)
+        # The measured control: a line that *does* carry a clippable detail, at the
+        # same width, takes the straddling path - the token prints whole after the
+        # ellipsis instead of being cut at column 120.
+        detail = transcripts.fit("14:10:43 <- RAW " + "z" * 99 + transcripts.REDACTED + " tail",
+                                 120)
+        self.assertIn(transcripts.REDACTED, detail, "fit cut the masked value in half")
+        self.assertEqual(len(detail), 120)
+
+    def test_each_raw_surface_masks_its_stored_line(self):
+        # One stored file, two `--raw` surfaces, one planted key. `views` prints
+        # the stored line of the unparsable entry as it stands, and `external`
+        # prints the stored line of the record its reader built; the external
+        # read stage's own gate is disabled, so what these two assertions measure
+        # is the gate each surface applies itself.
+        record_line, unparsable_line = fixtures.mask_token_lines()
+        fixture = fixtures.seeded_run(fixtures.scratch_directory(self), None,
+                                      (record_line, unparsable_line))
+        store = Store(fixture["directory"])
+        self.addCleanup(store.close)
+        home = fixtures.scratch_directory(self)
+        journal = home / ".vibe" / "logs" / "session" / "unified" / "mask-token-session" / "journal"
+        journal.mkdir(parents=True)
+        (journal / "0001.jsonl").write_text(record_line + "\n", encoding="utf-8")
+        surfaces = {
+            "views --raw": views.transcript_text(store, fixture["run"], fixture["step"],
+                                                 None, True, None),
+        }
+        with unittest.mock.patch.object(external, "redact", _identity):
+            surfaces["external --raw"] = external.external_text(
+                "vibe", "mask-token-session", True, None, home=home)
+        for name, text in surfaces.items():
+            with self.subTest(surface=name):
+                self.assertNotIn("sk-", text, f"{name} printed the stored key in the clear")
+                self.assertIn(transcripts.REDACTED, text, f"{name} printed nothing masked")
+
+
 if __name__ == "__main__":
     unittest.main()

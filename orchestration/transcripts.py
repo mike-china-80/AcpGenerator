@@ -248,8 +248,14 @@ _ASSIGNMENT = re.compile(
 _JWT = re.compile(r"\beyJ[A-Za-z0-9._\-]{8,}")
 # Shape 7: URL user info, `scheme://user:password@host`.
 _URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@")
-# Shape 8: a prefixed provider key.
-_PREFIXED = re.compile(r"\b(?:sk-[A-Za-z0-9_\-]{8,}|(?:ghp_|github_pat_)[A-Za-z0-9_]{8,})")
+# Shape 8: a prefixed provider key, with no left delimiter. A key pasted against
+# the word character before it (`padsk-...`) is still a key, and the left `\b`
+# anchor this rule used to carry kept exactly those values in the clear. The rule
+# therefore masks without the anchor and fails closed: prose that ends in a
+# provider prefix is masked too, rather than a value being printed. The
+# eight-character quantifier is what keeps the shape from swallowing a bare
+# prefix.
+_PREFIXED = re.compile(r"(?:sk-[A-Za-z0-9_\-]{8,}|(?:ghp_|github_pat_)[A-Za-z0-9_]{8,})")
 
 
 def _mask_key(match):
@@ -684,6 +690,37 @@ def rotate_transcripts(directory: Path, running_attempts=(), max_bytes=10_485_76
     return report
 
 
+# A masked value is one token, and a truncator may not cut through it: a cut
+# inside `***REDACTED***` prints a fragment of the masked form, which reads as a
+# damaged value instead of a masked one. `_mask_safe_ends` below is the one rule
+# both truncators (`clip`, `fit`) follow.
+REDACTED_TOKEN = re.compile(re.escape(REDACTED))
+
+
+def _mask_safe_ends(text: str, cut: int) -> tuple[str, str]:
+    """`(head, tail)` split of `text` at `cut`, with a masked value kept whole.
+
+    `head` is `text` up to the last column that leaves every occurrence of
+    `REDACTED` intact, and `tail` is the ellipsis - followed by the masked value
+    itself when one straddles `cut`, so the token prints whole after the
+    ellipsis rather than truncated before it. The cut walks back by the token's
+    own length while an occurrence straddles it; the walk is bounded because each
+    step moves the cut before the start of the occurrence that triggered it.
+
+    Precondition: `text` is already masked. Masking precedes truncation, because
+    a truncation that ran first could cut a secret in half and leave a prefix the
+    shape rules no longer recognise.
+    """
+    walked = False
+    while True:
+        straddle = next((match for match in REDACTED_TOKEN.finditer(text)
+                         if match.start() < cut < match.end()), None)
+        if straddle is None:
+            return text[:cut], ELLIPSIS + REDACTED if walked else ELLIPSIS
+        cut = max(cut - len(REDACTED), 0)
+        walked = True
+
+
 def clip(text) -> str:
     """Collapse whitespace, drop control bytes, truncate with an ASCII ellipsis.
 
@@ -693,12 +730,17 @@ def clip(text) -> str:
     rule lives here so that every field the renderer prints - content text,
     titles, a section 16.10 stderr payload, an unparsable stored line - obeys
     one clip.
+
+    The cap stays exact at `MAX_TEXT` and a masked value is never split: a cut
+    that lands inside one takes the token's own length back from the head, so
+    the masked form prints whole after the ellipsis (`_mask_safe_ends`).
     """
     without_escapes = ESCAPE_SEQUENCE.sub("", str(text))
     collapsed = " ".join(CONTROL_CHARS.sub(" ", without_escapes).split())
     if len(collapsed) <= MAX_TEXT:
         return collapsed
-    return collapsed[: MAX_TEXT - len(ELLIPSIS)] + ELLIPSIS
+    head, tail = _mask_safe_ends(collapsed, MAX_TEXT - len(ELLIPSIS))
+    return head + tail
 
 
 # Where a rendered line's clippable detail begins. Everything before the match
@@ -738,7 +780,9 @@ def fit(line: str, width=None) -> str:
     The preserved head is never clipped: when the head alone fills the budget,
     the line is returned unchanged, so a line over the budget exists only when
     it carries a declared preserved token. Only the detail tail is shortened,
-    with the same ASCII ellipsis `clip()` uses.
+    with the same ASCII ellipsis `clip()` uses, and the same rule that a masked
+    value is never split: a cut landing inside one prints the token whole after
+    the ellipsis (`_mask_safe_ends`).
     """
     if width is None or width <= MIN_DETAIL_ROOM or len(line) <= width:
         return line
@@ -746,7 +790,8 @@ def fit(line: str, width=None) -> str:
     room = width - start
     if start >= len(line) or room <= MIN_DETAIL_ROOM:
         return line
-    return line[: start + room - len(ELLIPSIS)].rstrip() + ELLIPSIS
+    head, tail = _mask_safe_ends(line, width - len(ELLIPSIS))
+    return head.rstrip() + tail
 
 
 def _value(value) -> str:
@@ -1015,13 +1060,18 @@ def _render_record(record) -> str:
 
 
 def raw_line(text) -> str:
-    """`RAW <clipped text>`: a stored line this renderer cannot parse as JSON.
+    """`RAW <clipped, masked text>`: a stored line this renderer cannot parse.
 
     `RAW` is a label, not an absence (`R-A-01` (d)): its payload is the line
-    through the same `clip()` every other field uses, so even an empty stored
-    line prints `-` rather than a label-only line.
+    through the same gate every other field goes through - `redact_text` first,
+    then `clip()` - so even an empty stored line prints `-` rather than a
+    label-only line. The order is not cosmetic: this is the single funnel of the
+    unparsable shapes, so masking here reaches `render_stream`,
+    `render_text_line`, `external.render_external` and the monitoring tail at
+    once, and a line written before a rule landed cannot print its secret on any
+    of them (`R-A-03`).
     """
-    return f"RAW {clip(text) or MISSING}"
+    return f"RAW {clip(redact_text(text)) or MISSING}"
 
 
 def render(records, last=None, width=None):
