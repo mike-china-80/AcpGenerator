@@ -319,6 +319,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The `v2.3.0` release cut's record at the branch's delivery blob (source:
+  `spec/acpgen_and_monitor.spec`, DEV environment; plan
+  `docs/plans/acpgen-v2.3.0-release-cut-plan.md` revision v2, reconciled at the
+  delivery head): the two authority writes are reconciled rather than re-lit —
+  this cut's single write at `7ff8e79` (`ce646b64…` / 3298) stands, the `achat`
+  web-purchase `I0b` landing's write at `a0354c3` (`2df8299c…` / 3304, its
+  `### 11.4` beside this cut's `### 11.3`) is the blob the branch ships, and the
+  pin names it at `e72aa40`. `docs/releases/v2.3.0.md` stops asserting a granted
+  security verdict "at the blob this version ships": its `Authority` row names
+  the shipped pair, and its `Security status` row and section 6 lead-in state
+  that no verdict is in force at that blob and that the `itso` re-issue is owed.
+  No `spec/` byte moves and no `SE-` cell changes. Task note:
+  `docs/tasks/acpgen-v2.3.0-release-cut.md` section 6.1.
+
 - Increment `I0b` of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
   v7): the one release-authority write of this work. Section 11.4 names
@@ -330,7 +344,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `docs/tasks/acpgen-v2.3.0-closure.md`, carry the same cells byte for byte.
   The release document's `Security status` cell stops certifying a verdict this
   write voids, and `tests/test_spec_truthup.py` pins the landed six-field
-  register, the new heading and the empty register region. Task note:
+  register, the new heading and the empty register region. `AC-21`'s retirement
+  element is carried as an **owed plan revision** and not repaired — the release
+  cut keeps the front-matter clause as the register's pointer, so a count of `0`
+  would revert a landed decision of that plan — its landed shape is pinned
+  instead by one appended test in `tests/test_spec_truthup.py`, and no byte
+  under `spec/` moved in that follow-up. Task note:
   `docs/tasks/achat-web-cli-i0b.md`.
 
 - Bilingual spec-mirror backport (source: `spec/orchestrator_gui.fr.md`,

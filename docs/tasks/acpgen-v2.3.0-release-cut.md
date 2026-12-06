@@ -681,6 +681,74 @@ rules of `agents/itso.md` §3.
   then. The two superseded pins stay named; the shipped pair is `ce646b64` / 3298
   at `7ff8e79`.
 
+### 6.1 The second authority write, reconciled — the state at the delivery head
+
+**What happened, by commit.** This cut wrote the authority once, at `7ff8e79`
+(`L2`), producing the blob `ce646b64…` / 3298 lines, and its verdict was issued
+there (`L4`, `2698d68`). A concurrent approved run — the `achat` web-purchase
+`I0b` landing — then wrote the same file at `a0354c3` (`C1`): `### 11.4`, the
+promotion of this cut's register rather than a second one, and the `SE-2`
+re-issuance to `2027-02-06T00:00:00Z`; its `C2` re-pin at `e72aa40` moved the
+three constants to `a0354c3` / `2df8299c…` / **3304**. Two later landings touched
+`spec/` without moving the authority blob: `bf2a923` (`L6`, the withdrawal of
+`spec/orchestrator_gui.spec`) and `fec84a2` (the bilingual mirrors of that
+withdrawn component). The branch therefore carries **two** `spec/` writes, not
+the one `AC-25` counts for this cut.
+
+**The judgment, and the rules it rests on.** The question went to the operator at
+the previous attempt and came back delegated — *no answer given, use your
+judgment*. The judgment taken, with its reasons:
+
+1. **No revert and no third write.** `AC-25`'s claim is scoped to this cut and
+   holds: `git log --format=%h 54903a7..7ff8e79 -- spec/` is one commit,
+   `7ff8e79`. Rewriting the authority to remove `### 11.4` would itself be a
+   `spec/` write, would fire `SE-2`'s earlier event a third time and would delete
+   a register another plan's approval created; nothing in this cut's record
+   depends on that heading.
+2. **The later landing reconciled its own collision and kept this cut's work.**
+   `a0354c3` promotes `R-A-15` and `### 11.3` instead of duplicating them, adds
+   `### 11.4` beside them, and restates the three `SE-2` carriers cell-identically
+   at one ceiling, which `tests/test_release_docs.py` still measures field-wise.
+   The obligation it acquires is recorded in its own note,
+   [achat-web-cli-i0b.md](achat-web-cli-i0b.md) sections 5 to 7.
+3. **The one thing this cut still owed was a fact, and it is corrected.**
+   [the release document](../releases/v2.3.0.md) asserted a granted verdict "at
+   the blob this version ships" while the shipped blob carried none: the
+   `Authority` row now names `2df8299c…` / **3304** at `a0354c3`, the
+   `Security status` row states that no verdict is in force at that blob and that
+   the re-issue is owed to `itso`, and section 6's lead-in says the same. That is
+   `C-3`'s residue and `DOC-06`'s subject, closed at the delivery head instead of
+   left as a stale claim. No `SE-` cell, no condition and no finding is touched.
+
+**What is owed, and to whom.** The `itso` verdict at the shipped blob
+`2df8299c…` / 3304 — owner `itso`, reopen condition *the re-issued verdict, or
+the next write under `spec/`* — and nothing else. The specification gate at that
+blob is measured mechanically here and is green: `tests/test_spec_truthup.py` and
+`tests/test_spec_blob_pin.py` pass at the delivery head against the committed
+blob. This cut claims no security verdict, no closed advisory and no clean
+dependency consultation for the text the tree now carries, and section 7's
+verdict stays what it says it is: a verdict on `ce646b64`, void at this blob.
+
+**The delivery-head measurement.** Re-taken at the head below and never inherited
+from section 4.6, whose rows are landing-scoped by construction.
+
+| Item | Value at the delivery head | Command |
+| --- | --- | --- |
+| head, dirty set | `fec84a2` at the moment of writing; the tree also carries another run's uncommitted work, in paths this cut does not own (`orchestration/__main__.py`, four `spec/*.md` mirrors, `tests/test_orchestration_no_stdin.py`), which this landing neither stages nor edits | `git log --oneline -1`; `git status --porcelain` |
+| the suite | `Ran 1440 tests`, `OK (skipped=11)` | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` |
+| the pin | `a0354c3` carries `2df8299c…` / **3304**, equal to `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT`; `tests.test_spec_blob_pin` green | `git show a0354c3:spec/acpgen_and_monitor.spec \| sha256sum`, and `… \| wc -l` |
+| the write budget, at `7ff8e79` | `R-A-` **15**, `*Check:*` **15**, `S1` **24**, `## ` **44**, `### 11.` **3**, `\| v1.` **11** | the section 4.6 commands over `git show 7ff8e79:spec/acpgen_and_monitor.spec` |
+| `### 11.` headings at the head | **4**, not 3: `### 11.4` is the later landing's, and this cut adds none | `grep -c '^### 11\.' spec/acpgen_and_monitor.spec` |
+| the `SE-` ceilings | `SE-2` `2027-02-06T00:00:00Z`, re-issued at `a0354c3`; `SE-1` `2027-03-06T00:00:00Z`; one ceiling per carrier, field-wise equal in three | `grep -n '2027-0' spec/acpgen_and_monitor.spec`; `tests.test_release_docs` |
+| the withdrawal | `spec/orchestrator_gui.spec` absent from the worktree and from `a0354c3`'s tree; its two `.md` mirrors stay tracked, as section 2.9 records | `ls spec/orchestrator_gui.spec`; `git ls-files 'spec/orchestrator_gui.*'` |
+| profiles and changelog | `agents/*.md` **11**; `^### Added` **5**, unchanged by this pass, which adds one `### Changed` bullet | `ls agents/*.md \| wc -l`; `grep -c '^### Added' CHANGELOG.md` |
+
+**The sentence section 6 requires every record of this cut to carry applies to
+this subsection too:** measured on win64 CPython 3.14.7 only; POSIX owner-only
+permissions, POSIX pty confirmation, real Tk rendering, a real ACP backend
+process and Oracle/ODT/browser execution are not verified on this host, and
+nothing above asserts them.
+
 ## 7. The security verdict at the shipped blob (L4)
 
 Transcribed from the review that issued it, at the blob and the commit named
