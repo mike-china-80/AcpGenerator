@@ -73,15 +73,14 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `d876aec` / `8fc1bd41…` / 3079 lines. The move is the
-# `v1.17` closure pass's one spec write (`C2a`, measured at `5ce5d71`): Part A
-# section 11.2 declares the run entry phase (`R-A-12`, `R-A-13`, `R-A-14`), the
-# register gains its `v1.17` row, and the component value moves to `1.17.0`.
-# `docs/tasks/spec-blob-pin.md` records the movement row and the gate verdict;
-# no verdict taken at the previous blob carries over to this one.
-PINNED_COMMIT = "5ce5d719807aa8fb9cb6a2a145de10dd456c1135"
-AUTHORITY_SHA256 = "ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f"
-AUTHORITY_LINE_COUNT = 3237
+# The previous pin was `5ce5d71` / `ef668c20…` / 3237 lines. The move is the
+# DEV-environment write landed at `1aaa4e2` (14 added lines: the `Environment`
+# row and the post-implementation recommendation consignment). No verdict taken
+# at the previous blob carries over to this one; the spec gate and the ITSO
+# re-review are owed at the new blob before the next landing.
+PINNED_COMMIT = "1aaa4e2e219a3751e59ec72d6fc6ec8a652bed69"
+AUTHORITY_SHA256 = "5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539"
+AUTHORITY_LINE_COUNT = 3251
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
