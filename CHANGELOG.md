@@ -129,6 +129,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
+  revision v4 of `docs/plans/achat-web-cli-plan.md` folds the operator's five
+  answers into one authority write with its re-pin, the `v2.4.0` release line,
+  four time-bound reservations, the `AGENTS.md` component-spec ownership
+  landing and an operator-recorded fixture corpus; the acceptance set is closed
+  at thirty-two rows, and the nine read-only consultations are recorded in
+  `docs/plans/achat-web-cli-contributions.md`. No `spec/`, code or test byte is
+  written by this change.
 - End-of-run authority documentation (source: `agents/documentalist.md`
   "End-of-run authority documentation", `AGENTS.md` "Documentation"): at the end
   of every run, the Documentalist writes into `spec/acpgen_and_monitor.spec`

@@ -239,3 +239,182 @@ D-ACHAT-16 | MUST NOT | No I5 acceptance check SHALL claim a rendered measuremen
 | Redaction source | `D-11` named `orchestration.transcripts` as the single implementation | `ARCH-11` corrects the fact: two implementations exist and the `achat` one is stronger. `D-11` is amended to `achat.monitoring.redact` |
 | Sequential sources | `DB-WEB-2` recorded sequential querying as debt | Rule 9 and request §7.3: parallel fetch is in V1 scope and the sequential debt is retired |
 | Re-pin ownership | `spec_specialist` owns the constants; the `I0` row named `developer + spec_specialist` | One writer: the re-pin constants are written by `spec_specialist`; `developer` verifies and runs the suite. Recorded in the ownership table |
+
+---
+
+# Revision v4 — the plan step of 2026-12-06
+
+| Key | Value |
+| --- | --- |
+| Purpose | The nine read-only contributions of the **plan step that folds the operator's five answers** into revision v4 of [`achat-web-cli-plan.md`](achat-web-cli-plan.md). Collected in Markdown so the ten task notes of plan §5 can be written from them after approval. |
+| Base of every measurement | `1aaa4e2e219a3751e59ec72d6fc6ec8a652bed69` (= `origin/task/acpgen-v2.3.0`). Tree submitted from `ffcda51…`, 3 commits ahead, docs only, `git status --porcelain` → 0 lines. |
+| Answers folded in | `OD-1`(a) amend the consignment clause; `OD-4`(a) open `v2.4.0`; `OD-6`(a) sign four reservations; `OD-7`(a) `AGENTS.md` ownership landing; `OD-8`(b) operator-recorded corpus. |
+| Method | Project Lead frame (wave 0), then wave 1 `spec_specialist`, `itso`, `architect`, `analyst`; wave 2 `developer`, `tester`, `dba_dwh_specialist`, focused by wave 1; wave 3 `product_designer`, `documentalist`, focused by waves 1-2. Each child received its role ID, its `agents/<id>.md` path and a scoped assignment, and was told to read `AGENTS.md` first. |
+| Conformance | Every seat was read-only: no file written, no branch, no commit, no checkout, no database contact. Only `git` reads, `grep`/`sed`/`awk`/`sha256sum`/`wc`, targeted `unittest` runs and in-memory `sqlite3` scripts. |
+
+## 12. `team_lead` — coordination frame
+
+`TL-01` | MUST | Every measured value SHALL name the commit it was measured at, and SHALL be re-measured when that commit changes; a base SHALL NOT be a commit the plan no longer measures at. *Check:* `echo "head=$(git rev-parse --short HEAD) at1aaa4e2=$(grep -c '1aaa4e2' docs/plans/achat-web-cli-plan.md)"` → measured `at1aaa4e2=33` and `at_head=0` in v3; v4 names `ffcda51…` in its header and in §1 row by row.
+
+`TL-02` | MUST | A plan that amends the authority SHALL enumerate every carrier the amendment moves — the authority text, the `R-A` item set, the `AMENDED_BLOCKS` count and the pin triple — and land them in commits that are green. *Check:* `echo "kw=$(grep -oE 'MUST NOT|SHALL NOT|SHOULD NOT|MUST|SHALL|SHOULD|MAY' spec/acpgen_and_monitor.spec | wc -l) items=$(grep -oE '^\*\*R-A-[0-9][0-9] \(' spec/acpgen_and_monitor.spec | wc -l) range=$(grep -c 'range(1, 15)' tests/test_spec_truthup.py)"` → measured `kw=14 items=14 range=1`.
+
+`TL-03` | MUST NOT | The release `Version` row SHALL NOT move while the preceding line is unaccepted and unpublished, unless the plan records the expiry it triggers and the operator act that replaces it. *Check:* `python -B -c "from orchestration import delivery; print(delivery.spec_release('.'))"` → `v2.3.0`; `git tag | wc -l` → `0`; `git branch --list 'v2*' | wc -l` → `0`. Met by `D-49` + `OD-9`.
+
+`TL-04` | MUST | A reservation identifier SHALL name one subject and one owner across all carriers. *Check:* `grep -n 'BLK-WEB' spec/acpgen_and_monitor.spec` → 3 lines, owner `product_designer` at `:2993`, and `BLK-WEB-RENDER` is a reopen trigger of `SE-1` at `:1097`; `grep -c 'BLK-WEB-RENDER' docs/releases/v2.3.0.md` → 4. Met by `BLK-WEB-RENDER-ACHAT`.
+
+`TL-05` | SHALL | Every file the landing set writes SHALL have exactly one writer, including `AGENTS.md`. *Check:* the v3 ownership table had **0** `AGENTS.md` rows; v4 §5 has one, `developer`, with `documentalist` as prose reviewer.
+
+## 13. `spec_specialist` — the form of the one write
+
+`SS-01` | MUST | A consignment clause MUST carry one stable ID, exactly one RFC 2119 keyword and one acceptance check, and MUST NOT be armed by the `Environment` table row. *Check:* `grep -c 'While the .Environment. row above reads' spec/acpgen_and_monitor.spec` → 0 after hunk A.
+
+`SS-02` | MUST NOT | A counted pattern of an acceptance check MUST NOT appear in the check line that counts it. *Check:* `grep -c 'DEV environment — recommendations after implementation' spec/acpgen_and_monitor.spec` → measured **2** today (the defect `OD-1` names), **1** after hunk A.
+
+`SS-03` | MUST | A release-version move MUST land in its own commit with the accepted risks re-decided at it. *Check:* `grep -c 'Version. row is not .v2.3.0' spec/acpgen_and_monitor.spec` → **2** (`SE-1` at 1097, `SE-2` at 1083) while the `Version` row still reads `v2.3.0`.
+
+`SS-04` | MUST | `PINNED_COMMIT`, `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT` MUST name a commit that carries the new blob. *Check:* `git show <PINNED_COMMIT>:spec/acpgen_and_monitor.spec | sha256sum` equals `AUTHORITY_SHA256`; today `git show 5ce5d71:spec/acpgen_and_monitor.spec | sha256sum` → `ef668c20…` ≠ on-disk `5364a72a…`.
+
+`SS-05` | MUST NOT | The authority MUST NOT record a decision the operator has not made. *Check:* `grep -c 'v2\.4\.0\|BLK-WEB-\|OD-[0-9]' spec/acpgen_and_monitor.spec` → 0 before and after `C1`.
+
+Form dissent recorded: the ITSO proposed four keyword-bearing items (`R-A-15`…`R-A-18`); the seat's reading of `tests/test_spec_truthup.py` is that one item with one keyword and one check keeps 15/15/15 while four items would also move `AMENDED_BLOCKS` and the `*Check:*` count. Rule 11 of `agents/team_lead.md` (the specification custodian decides form) resolves it in favour of one item, and the ITSO's content is carried verbatim by the `### 11.3` field vocabulary.
+
+## 14. `itso` — security position
+
+Verdict at `5364a72a…`/3251: **WITHHELD**. Consignable classes from `agents/itso.md` §3: Low; and Medium only where non-exploitability is proven in the reviewed tree. Critical, KEV, High, and any unresolved finding are not consignable; a risk acceptance is not a consignment. Six fields every row carries: classification, owner, expiry (UTC), reopen, evidence, visibility.
+
+`IS-SEC-01` | MUST | The purchase package MUST NOT reach the network: every fetch passes the fixture seam, and a static scan denies `socket`, `socketserver`, `http`, `ssl`, `urllib`, `webbrowser` and any literal `http://`/`https://` outside test data. *Check:* the body is owed — `grep -rn 'SEC-WEB-1'` → 4 hits, all references, no rule body, until `I1` pins it.
+
+`IS-SEC-02` | BLK-WEB-EGRESS | No document may read the fixture path as evidence of egress conformance while `robots.txt`, per-domain throttling and an identifiable UA are unimplemented. *Check:* `grep -l 'BLK-WEB-EGRESS' spec/achat-web.spec docs/releases/v2.4.0.md | wc -l` → 2 (0 today: both carriers absent).
+
+`IS-SEC-03` | BLK-WEB-LLM | Every provider call MUST fail closed without a key; the `mistral` switch may exist only over a recorded transport, and a live call is refused with rc 1 before any state write. *Check:* same shape on `BLK-WEB-LLM` → 2.
+
+`IS-SEC-04` | BLK-WEB-PAY | No payment rail MUST exist; the only authority to act is the literal `pay` typed on a TTY at gate 2, and any bypass is a Critical finding. *Check:* same shape on `BLK-WEB-PAY` → 2.
+
+`IS-SEC-05` | BLK-WEB-RENDER | A rendered measurement MUST NOT be claimed: contrast, 200 % text, 320 px reflow, text spacing, focus visibility, target size, name/role/value and browser-side resolution stay unmeasured until a human pass exists. *Check:* same shape on `BLK-WEB-RENDER-ACHAT` → 2.
+
+`IS-SEC-06` | MUST | Every operator-recorded file MUST be scrubbed before commit of cookies and `Set-Cookie`, session and CSRF values, bearer/basic/api tokens and `Authorization`, personal data, tracking parameters, absolute local paths, e-mail addresses and order identifiers — including in URLs, where a numeric segment of four or more digits becomes `{id}`. *Check:* `grep -rElz 'set-cookie|sessionid|Bearer |Basic |utm_|gclid=|fbclid=|/mnt/c/|C:\\Users|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' tests/fixtures/web/operator | wc -l` → 0, with a planted fixture reproducing **8/8** families so the check cannot be vacuously green.
+
+`IS-SEC-07` | MUST | Each file MUST carry one `PROVENANCE.md` row (scheme+host, redacted path, UTC retrieval stamp, recording seat, browser+UA, the verbatim authorisation sentence and its commit, the `robots.txt` note at retrieval, sha256 of the scrubbed bytes, scrubber version, reviewer and review commit), within 12 files / 64 KiB each / 512 KiB total, `text/html` UTF-8 only. *Check:* file count = row count, and `sha256sum -c` clean.
+
+`IS-SEC-08` | MUST | The committer of the corpus MUST NOT be its scrub reviewer: the ITSO reviews the redaction and the `spec_specialist` issues the verdict. *Check:* the `PROVENANCE.md` reviewer cell differs from the recording seat in every row.
+
+`IS-SEC-09` | MUST | The corpus MUST live under `tests/fixtures/web/operator/`, never under `spec/`, `docs/`, `achat/` or `build/`, and the package include stays `["acpgen*","achat*"]`. *Check:* `git ls-files tests/fixtures/web/operator | wc -l` ≥ 1 after `I3b`, and `python -B -m unittest test_acpgen_packaging` OK.
+
+Signability: `BLK-WEB-EGRESS`, `BLK-WEB-PAY` and `BLK-WEB-LLM` are rule-7(b) written reservations on an intermediate version plus `agents/itso.md` §5 approval; only `BLK-WEB-RENDER-ACHAT` is a §3-Low consignment. Calling all four "consigned" would be a rule-8 bypass, and is refused.
+
+Advisory record, mine, UTC 2026-12-06 19:11-19:20: NVD `https://nvd.nist.gov` → **403**; OSV `https://osv.dev` → **200**, queried for `ruamel.yaml` 0.19.1 → `{}`; CISA KEV → **200**, 1814 entries, no `ruamel`, `CVE-2019-20478` absent; GitHub advisories API **200** (list only); EPSS → **301**, not followed; PyPI **200**; PSF not probed. Two sources content-consulted, three reachability-only, one gap: no closure can be approved from it.
+
+## 15. `architect` — architecture, final
+
+`AR-01` | MUST | Every purchase increment branch MUST be cut from `1aaa4e2e219a3751e59ec72d6fc6ec8a652bed69`, named by full SHA and never by `HEAD`. *Check:* `git merge-base --is-ancestor 1aaa4e2e219a3751e59ec72d6fc6ec8a652bed69 origin/task/acpgen-v2.3.0 && echo BASE-OK` → `BASE-OK`; the same for `ffcda51` → rc 1.
+
+`AR-02` | MUST | A run MUST perform at most one write to `spec/acpgen_and_monitor.spec`, and the re-pin commit MUST follow it and name the blob it produced. *Check:* `git log --oneline --no-merges 1aaa4e2..HEAD -- spec/acpgen_and_monitor.spec tests/test_spec_blob_pin.py | wc -l` → 0 today; the branch must show exactly 2, write first.
+
+`AR-03` | MUST | The pin pair MUST be recomputed from the merged authority blob on the integration branch; no increment branch MUST carry a pair a concurrent run superseded. *Check:* on the integration tree, `sha256sum spec/acpgen_and_monitor.spec` equals `AUTHORITY_SHA256` in `tests/test_spec_blob_pin.py`.
+
+`AR-04` | MUST NOT | A component specification or request document under `spec/` MUST NOT carry a `Version` row, and its component cell MUST NOT be a bare version token. *Check:* `grep -cE '^\| *Version\b' spec/achat-web.spec` → 0; `… -m unittest test_spec_authority` OK.
+
+`AR-05` | MUST NOT | A deferred capability MUST NOT land as a dormant module, a standby import or a disabled flag; a reservation is text plus an existing seam. *Check:* `git ls-files achat_web | xargs -r grep -lE 'playwright|httpx|selectolax|mistralai' | wc -l` → 0.
+
+`AR-06` | MUST | Operator-recorded fixtures MUST live outside the canonical path and MUST NOT change any acceptance row's expected value. *Check:* `ls tests/fixtures/web` → `golden`, `operator`, `synthetic`; no `AC-` expected value cites `operator/`.
+
+The five prohibitions the `AGENTS.md` section must state: no `Version` row in a component or request document; no second reader of the release version; nobody but `spec_specialist` writes the pin constants; a component owner never edits the authority; a component spec never defines its own redaction key set.
+
+## 16. `developer` — feasibility
+
+`DV-01`/`DV-02` | MUST | `W1` SHALL NOT be one commit: `PINNED_COMMIT` must name a commit that already carries the blob, so the write's commit cannot name itself and the re-pin SHALL be the next commit; `PINNED_COMMIT` SHALL be that commit's full 40-hex SHA. Naming an unreachable commit **skips** the locator tests and prints `OK`. *Check:* `pinned_blob('deadbeef…')` → `None`; `… -m unittest test_spec_blob_pin` → `Ran 26 … OK` with `skipped=0`.
+
+`DV-03` | MUST | Of `tests/test_spec_truthup.py`, only `:464` moves: `range(1, 15)` → `range(1, 16)`. `AMENDED_BLOCKS`, the `S1` list (23) and `EXPECTED_LABELS` SHALL NOT move, because neither hunk lands inside a declared block. *Check:* items 14, keywords 14, `*Check:*` 15, per-block sums 13/13 today; after `C1` 15/15/15, `S1` 23, blocks 13/13.
+
+`DV-04` | MUST | Hunk B SHALL be placed after line 1101 and before `## 12. Tests`; placed earlier, `tests/test_release_docs.py`'s `SE-1` region absorbs the new rows and `assertEqual(release, authority)` fails. *Check:* `grep -c '^### 11\.' spec/acpgen_and_monitor.spec` → 2 today (11.1, 11.2), 3 after.
+
+`DV-05` | MUST NOT | The `R-A-15` item SHALL carry exactly one RFC 2119 keyword and one `*Check:*`; no other preamble line and no `### 11.3` line SHALL carry an uppercase keyword. *Check:* the document-wide keyword count equals the item count (14 = 14 now, 15 = 15 after).
+
+`DV-06` | MUST NOT | The `R-A-15` check SHALL NOT quote the literal it greps; the literal stays exactly once in the item body. *Check:* `grep -c 'DEV environment — recommendations after implementation'` → 1.
+
+`DV-07` | MUST | The write SHALL be LF-only: the pin compares on-disk bytes with the committed blob against one constant. *Check:* `python -c "print(open('spec/acpgen_and_monitor.spec','rb').read().count(b'\r\n'))"` → 0.
+
+`DV-08` | MUST | The `CHANGELOG` bullet SHALL go inside the existing first `### Changed` block and SHALL NOT introduce a heading before `### Security`. *Check:* `grep -n '^### Added\|^### Changed\|^### Security' CHANGELOG.md | head -3` → 9, 130, 413.
+
+`DV-09` | MUST | `I1a` SHALL land before `I1`: the ownership predicate reports any component spec `AGENTS.md` does not name. *Check:* with `achat-web.spec` present and `AGENTS.md` unwritten, the predicate reports 1 unnamed spec.
+
+`DV-10` | MUST NOT | An `operator/` page SHALL NOT be an input to any golden or acceptance expectation; goldens SHALL be regenerated from `synthetic/` only; `operator/` SHALL NOT be packaged or ignored by git. *Check:* `.gitignore` has no `fixtures` rule; `pyproject.toml` include stays `["acpgen*","achat*"]`.
+
+`DV-11` | MUST | `achat-web --help` SHALL NOT be claimed as a preview before a reinstall: the editable finder maps top-level packages statically, so only `python -m achat_web --help` runs from the tree. *Check:* `import achat_web` → `ModuleNotFoundError`; no `achat-web.exe` under `.venv/Scripts/`.
+
+`DV-12` | MUST | `OD-4(a)` SHALL re-check the number: `v2.4.0` is already named by `docs/plans/acpgen2-plan.md`. *Check:* `grep -c 'v2\.4\.0' docs/plans/acpgen2-plan.md` → 2 (`:83`, `:106`), inside a plan withdrawn at its own `OD-15`.
+
+The two proving commands: `… -m unittest test_spec_truthup` → OK, 0 skipped; `… -m unittest test_spec_blob_pin` → `Ran 26 … OK`, **`skipped=0`** (an `OK (skipped=2)` proves nothing).
+
+## 17. `dba_dwh_specialist` — data
+
+`DBA-08` | MUST NOT | `AC-11` MUST NOT require a `phase` column in the `achat` run record; `phase`, `dry_run`, `statut` and `schema_version` live in the terminal attempt's code-only `result` envelope, or the field is dropped. *Check:* `pragma table_info(runs)` → `['id','kind','intention','created','stopped']`; `grep -c 'phase_source' achat/monitoring/state.py` → 0.
+
+`DBA-09` | MUST NOT | The four reservations MUST NOT carry `SE-2`'s "Expiry, earlier event": that event is the first landing whose `Version` row is not `v2.3.0`, so all four would expire in the landing that creates their own version. Each MUST name a distinct executable predicate. *Check:* `python -B -c "from orchestration import delivery; print(delivery.spec_release('.'))"` → `v2.3.0`, the literal that flips.
+
+`DBA-10` | MUST | Every register row MUST carry its run-state cell (`no-run-row (SE-2 residual 3)` until one exists), MUST NOT cite a run row that does not exist, and MUST NOT imply persistence. *Check:* `grep -c 'no-run-row' docs/plans/achat-web-cli-contributions.md` ≥ 1.
+
+`DBA-11` | MUST | The schema fingerprint MUST be asserted, and MUST cover the normalized `sqlite_master` text plus `(application_id, user_version, journal_mode)`; a name-only list cannot detect a moved column, default or CHECK. *Check:* digest `ffe3fd4c5957e410c64089ab42d5ece5452b1953bbed8cdc923142faefe7681e` + `(0x41434854, 1, 'delete')` at `ffcda51`.
+
+`DBA-12` | MUST | A recorded corpus MUST satisfy one `PROVENANCE` row per file, file count = row count ≥ 1, zero cookie/authorization/csrf/clearance/session hits, ≤ 12 files / 64 KiB / 512 KiB, deletion in the commit that deletes the extractor it exercises, exclusion from packaging, and no `AC-*` expectation derived from it. *Check:* `find tests/fixtures/web -type f | wc -l` → **0 today**, and the row must require ≥ 1 so it cannot pass vacuously.
+
+No impact on `OD-7`: an `AGENTS.md` landing touches no schema, no `USER_VERSION`, no state file. `DBA-07` is withdrawn: JSON1 is compiled in and used nowhere, so a `json_valid` guard has no subject and the store has no `ALTER` path.
+
+## 18. `analyst` — requirements
+
+`AW-R-34` | MUST (OD-1) | The consignment clause MUST become a classified, time-bound, owned item with a stable identifier, an RFC 2119 keyword, one owner, one reopen condition, one dated UTC expiry and a check returning its own stated value. *Check:* `grep -c 'DEV environment — recommendations after implementation'` → 1 (measured 2).
+`AW-R-35` | MUST (OD-4) | The work MUST open `v2.4.0`: the release document, the authority `Version` literal, the pinned literal and that document MUST move in one landing, and no `v2.3.0` capability may be added. *Check:* `test -f docs/releases/v2.4.0.md` and `spec_release('.')` → `v2.4.0`.
+`AW-R-36` | MUST (OD-6) | Each reservation MUST be signed with one unique identifier, owner, reopen condition and dated expiry, carried identically in the task note and the version document; an identifier a published carrier already uses MUST NOT be reused. *Check:* four `BLK-WEB-` rows in the version document, `BLK-WEB-RENDER-ACHAT` distinct from `BLK-WEB-RENDER`.
+`AW-R-37` | MUST (OD-7) | `AGENTS.md` MUST give every `spec/*.spec` file carrying a `Component version` row exactly one accountable owner, extending the Part C rule and never replacing it. *Check:* `grep -c 'ownership\.\*\*' AGENTS.md` equals the component-spec count (1 vs 2 today; 3 vs 3 after `I1`).
+`AW-R-38` | MUST (OD-8) | The recorded corpus MUST live in its own subtree, read-only to agents, one provenance row per file, disjoint from the synthetic canon. *Check:* the provenance test: one row per file, `sha256sum -c` clean.
+`AW-R-39` | MUST (OD-8) | Before commit the ITSO MUST review the scrub and record one review identifier; no cookies, order references, e-mail addresses, account names or third-party personal names may land. *Check:* zero hits over the five classes and a resolvable review id.
+`AW-R-40` | MUST (§11) | Documentation MUST state §11 clause by clause and MUST NOT assert a bullet a signed reservation leaves unimplemented; a reservation MUST be cited by identifier wherever its clause is named. *Check:* zero blanket-conformance sentences and four reservation ids in `docs/achat-web-cli.md`.
+
+Trace: `§7.3` (parallel fetch) and `§8` bullet 2 (browser opening) had no acceptance row; `AC-31` and `AC-32` supply them. `§12.3`'s contradiction ("fixtures enregistrées" versus the synthetic-only rule) is removed by `OD-8(b)`. No request clause is left uncovered and no criterion loses its row.
+
+## 19. `tester` — verification
+
+`TST-01` | SHALL | Every row SHALL carry two commit cells, `Cut from` and `Measured at`. *Check:* `git ls-tree -r --name-only 1aaa4e2 | grep -c '^achat_web/'` → 0; after `I2b` ≥ 1.
+`TST-02` | SHALL | No check SHALL count a literal with an unanchored pattern: the pattern MUST start at the line head of its subject, or it matches its own check line. *Check:* `grep -c 'R-A-14'` → 4 against `grep -cE '^\*\*R-A-14 \('` → 1.
+`TST-03` | SHALL | A scan whose subject does not exist at the base SHALL assert a non-empty universe first and read `Not Tested`, never `Pass`, at the base. *Check:* `test -d tests/fixtures/web/operator` → false at `1aaa4e2`; every such row's first assertion is `scanned ≥ 1`.
+`TST-04` | MUST NOT | No row MAY report `Pass` for a measurement needing a browser, a TTY, real network or a live model; it SHALL read `Partial` or `Not Tested` plus its reservation id. *Check:* no row couples `Pass` with `browser|rendered|PTY|live|network`.
+
+Thirteen aimed corrections among `AC-01…AC-20`: `AC-02` tests `D-03`'s integer reading, not request §14.2; `AC-03` said "`★`+`☆` = 5 per cell" where the cell is a row; `AC-05` splits into a pipe half and a TTY half; `AC-06` names `os.walk`, never `git status`; `AC-07` gains the six-column requirement at each width; `AC-08` needs a count equality, not "≥ 1"; `AC-09` adds the base set `{0,1,2,130}`; `AC-10` names the shipped `redact.safe` defect; `AC-11` becomes base-measurable and asserted; `AC-12` needs a non-empty module set; `AC-14` needs a positive control; `AC-16` names each integer; `AC-20` needs the 7-source tree to exist first.
+
+## 20. `documentalist` — documentation and release
+
+`DOC-11` | MUST | The `W2` landing MUST re-anchor the three-carrier `SE` equality in the same commit as the `Version` row. *Check:* `grep -c 'assertEqual(sets\["authority"\], {"SE-1", "SE-2"})' tests/test_release_docs.py` → 1 (line 122).
+`DOC-12` | MUST NOT | A landing MUST NOT prepend a `CHANGELOG` group whose first heading is not `### Added`. *Check:* heading lines → 9, 130, 413.
+`DOC-13` | MUST | The plan MUST carry `D-43` so the release number is derived at `I8`, never read from a withdrawn plan line. *Check:* `grep -c 'docs/releases/v2.4.0.md' docs/plans/acpgen2-plan.md` → 2 against the withdrawal notice at its lines 3-8.
+`DOC-14` | MUST | `I0a` MUST produce the intake artefact before `I0b`. *Check:* `git ls-tree -r --name-only HEAD -- docs/plans | grep -c 'achat-web-cli-intake.md'` → 0 today.
+`DOC-15` | MUST | `I1a` MUST name one writer and one path for `AGENTS.md` in the ownership table. *Check:* v4 §5 has exactly one `AGENTS.md` row.
+`DOC-16` | MUST | The `v2.3.0` correction of fact MUST land before any `v2.3.0` branch, tag or `v2.4.0` citation. *Check:* `grep -c 'ef668c20' docs/releases/v2.3.0.md` → 9 (the void pin is still cited as shipped).
+`DOC-17` | MUST NOT | No reservation row MUST copy `SE-2`'s earlier event, or it expires in the landing that publishes it. *Check:* `grep -c 'authority .Version. row is not' spec/acpgen_and_monitor.spec` → 2 (`SE-1`, `SE-2` only).
+
+The ten task notes: `achat-web-cli-i0b`, `-i1`, `-i2`, `-i3`, `-i3b`, `-i4`, `-i5`, `-i6`, `-i7`, `-i8`, each with one writer (`documentalist`), the mandatory sections of AGENTS.md, the decisions register, the pin table when the landing writes `spec/`, and the two commit cells. No note is self-reviewed: the tester reproduces its verification table at the landing SHA and the Project Lead approves integration.
+
+## 21. `product_designer` — user interface (required, rule 3)
+
+`D-ACHAT-14` (every terminal state renders) holds and none of the five answers touches it. `D-ACHAT-15` (committed carriers, artefacts before code) is strengthened in substance and was broken in its named carriers: **zero** `achat*` pages exist today. `D-ACHAT-16` (no claimed rendered measurement) holds only with a separate reservation row.
+
+`PD-01` | MUST | One keyword-free purchase pointer MUST exist as a resolvable authority locator before any purchase page lands, and a purchase page MUST NOT derive from Part B's `### 5.2` or from Part C. *Check:* `grep -c 'achat_web\|achat-web' spec/acpgen_and_monitor.spec` → 0 before hunk C, ≥ 1 after.
+`PD-02` | MUST | The `D-ACHAT-14`/`-16` checks MUST point at a committed carrier and MUST NOT grep `build/previews/**` (ignored, and empty). *Check:* `ls build/previews/*.html | wc -l` → 0.
+`PD-03` | MUST NOT | The wrap MUST copy the hanging-indent shape of `acpgen/selection.py:321-324` and MUST NOT cite `presentation.wrap`. *Check:* `grep -c 'wrap' acpgen/presentation.py` → 0.
+`PD-04` | MUST | One writer MUST own the design-checklist and as-built tests, and their equalities MUST grow in the same commit as the purchase rows. *Check:* closed equalities today: 5 `surface:`, 7 `as-built:`, 17 demo expected files, 16 `COMPONENT_NAMES`, 55 checklist rows.
+`PD-05` | MUST | Closed vocabularies: `statut` ∈ the request's four words; `motif_echec` a declared set stated only with `echec`; no fifth status word. *Check:* `grep -c 'motif_echec' spec/achat-web-cli.spec` → 0 (the set is created by `I1`).
+`PD-06` | MUST | Both gate prompts MUST be committed verbatim and the tone equality extended to the purchase console; no second confirmation token. *Check:* `grep -c 'achat_web' tests/test_design_checklist.py` → 0 today.
+`PD-07` | MUST | The RENDER reservation MUST be its own row, subject scoped to the purchase report, owner `tester`, expiry `2027-02-04`, without `SE-2`'s earlier event and never inside `docs/releases/v2.3.0.md`. *Check:* `grep -c 'Expiry, earlier event'` → 2 (the `SE` rows only).
+
+Console: six columns at 80/120/200 (77/114/196 characters with five two-space separators), `N/5` in the console, `-` for an unanalysed offer (never `0/5`), justification wrapped at `width - 8` with a hanging indent. Gates: `Accept #1 (4/5, 299.99 EUR, <vendor>, <delivery>) ? [y/N] or a rank 1-5: ` and `Type pay to confirm the payment for #1 (299.99 EUR): `. Report: `★`/`☆` inside `aria-hidden="true"` beside a visible `N out of 5`.
+
+## 22. Reconciliation of this step
+
+| Point | Seats | Resolution |
+| --- | --- | --- |
+| Form of the authority write | `spec_specialist` one item / `itso` four items | Form is the specification custodian's (rule 11): one `R-A-15` with one keyword and one check, the ITSO's six-field vocabulary carried by `### 11.3`. Both budgets are parity-clean; one item keeps `AMENDED_BLOCKS` still |
+| One commit or two | `spec_specialist` "one commit, two hunks" / `developer` "cannot name its own blob" | `DV-01` is a mechanical fact: `C1` writes, `C2` re-pins. One authority write, two commits, one landing |
+| `Version` row in `W1` | `spec_specialist` no / `architect` no / `team_lead` not before `v2.3.0` closes | Deferred to `I8` (`D-49`), with `OD-9` due there |
+| Reserve-to-expiry form | `itso` six fields with an earlier event / `dba` no `SE-2` event | `D-45` + `DBA-09`: six fields, a dated expiry, a distinct executable reopen predicate, never the release-version row |
+| `v2.4.0` ownership | `developer` flags the `acpgen2-plan.md` claim / `documentalist` reads it as a tombstone | `D-43`: the number is derived at `I8`; the withdrawn plan's line is history; re-decided if the predicate fails |
+| Corpus path | `analyst`/`architect`/`developer`/`dba`/`product_designer` all converge | `D-47`: three subtrees, operator-owned `operator/`, developer read-only, never a golden input |
+| `DBA-07` | `dba` withdraws it | `D-52`: withdrawn; `DB-WEB-3` reworded; no `json_valid` claim in the plan |
