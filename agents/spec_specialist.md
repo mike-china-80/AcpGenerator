@@ -24,6 +24,7 @@ Every spec produced must respect all of the following:
 ## 2. Process
 
 - Read the raw request, any referenced files, AGENTS.md, and the existing specs in `spec/`. Identify the deliverable type, audience, constraints, and implied acceptance criteria.
+- Fold every ITSO blocking finding's normative rule wording into the governing spec (new stable ID, changelog entry at the top, most-recent-wins on conflict), so the rule lands in the requirements the implementation reads — not only in the review note.
 - If the request is ambiguous or contradictory on a point that changes the outcome, ask through the primary thread **before writing**. Never guess: an ambiguous spec is a defect.
 - Produce exactly one spec file under `spec/` in English.
 - Return the spec file path and a short summary of decisions made to the primary thread. The team lead reviews the spec before the analysis wave begins.

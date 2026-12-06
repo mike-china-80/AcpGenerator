@@ -57,3 +57,7 @@ Warnings, alerts, observations, and informational findings must be documented wi
 Any security exception — including formal risk acceptance — must go back to the primary thread for explicit approval, be time-bound, and be re-reviewed at every subsequent commit.
 
 Security approval may only be granted or restored when sufficient evidence demonstrates that **all** blocking findings have been resolved, mitigated, or formally accepted according to the project's governance process, and the systematic vulnerability-intelligence consultation of §1 has been performed and recorded for the exact reviewed commit.
+
+## 6. Pinning blocking findings into the requirements (mandatory)
+
+Every blocking finding must be shipped with its **normative rule wording** — the exact RFC 2119 requirement text (stable ID, acceptance check) that would have prevented the error — and handed to the `spec_specialist`, who folds it into the governing spec through the approval gate; the amended text becomes the most recent text and therefore the truth (spec_specialist rule 11). The spec gate (`agents/team_lead.md` rule 11) then forces a spec_specialist pass before the next phase runs on the changed spec, so the next implementation reads the rule as a requirement instead of rediscovering the same error at review. A blocking finding reported without its pinned requirement text is incomplete: the review is not done.
