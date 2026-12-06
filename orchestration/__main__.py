@@ -35,6 +35,12 @@ def parser():
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
     kinds.add_parser("codex").add_argument("request")
     kinds.add_parser("acp").add_argument("manifest", type=Path)
+    for kind_parser in kinds.choices.values():
+        kind_parser.add_argument(
+            "--phase", choices=["dev", "prod"], default="dev",
+            help="Phase recorded on the run entry; in dev the team_lead may bypass "
+                 "non-critical issues (agents/team_lead.md rule 8).",
+        )
     commands.add_parser("list", help="List existing runs.")
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -62,6 +68,10 @@ def parser():
         if name == "status":
             command.add_argument("--watch", action="store_true")
         if name == "start":
+            command.add_argument(
+                "--phase", choices=["dev", "prod"], default="dev",
+                help="Phase recorded on the run entry when start creates a run from a spec file.",
+            )
             command.add_argument(
                 "--max-retries", type=int, default=3, metavar="N",
                 help="Auto-retry a failed step up to N times in-process; each previous "
@@ -464,7 +474,7 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
-                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS])
+                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
                 print(args.run)
             if args.action == "create":
                 if args.kind in ("vibe", "codex"):
@@ -488,9 +498,9 @@ def main(argv=None, workspace=None):
                             print("Starting a fresh run (operator chose fresh over resume).")
                         else:
                             print("Starting a fresh run (non-interactive default).")
-                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS])
+                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
                 else:
-                    run_id = store.create("acp", "", acp_steps(args.manifest))
+                    run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
                 print(run_id)
             elif args.action == "drop":
                 store.drop_run(args.run)

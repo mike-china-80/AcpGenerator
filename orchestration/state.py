@@ -60,7 +60,8 @@ class Store:
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, request TEXT NOT NULL,
-                created TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0
+                created TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0,
+                phase TEXT NOT NULL DEFAULT 'dev'
             );
             CREATE TABLE IF NOT EXISTS steps (
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
@@ -105,6 +106,11 @@ class Store:
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
         if "request_hash" not in columns:
             self.db.execute("ALTER TABLE runs ADD COLUMN request_hash TEXT")
+        # Run phase (dev/prod), part of the orchestrator entry; dev allows
+        # non-critical bypasses (agents/team_lead.md rule 8). Added
+        # idempotently for the same reason as request_hash.
+        if "phase" not in columns:
+            self.db.execute("ALTER TABLE runs ADD COLUMN phase TEXT NOT NULL DEFAULT 'dev'")
 
     def close(self):
         self.db.close()
@@ -115,13 +121,15 @@ class Store:
             self.db.execute("BEGIN IMMEDIATE")
             yield
 
-    def create(self, kind, request, steps):
+    def create(self, kind, request, steps, phase="dev"):
+        if phase not in ("dev", "prod"):
+            raise WorkflowError(f"Unknown phase {phase!r} (expected 'dev' or 'prod').")
         run_id = uuid4().hex[:12]
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
         with self.write():
             self.db.execute(
-                "INSERT INTO runs (id, kind, request, created, request_hash) VALUES (?, ?, ?, ?, ?)",
-                (run_id, kind, request, now(), request_hash),
+                "INSERT INTO runs (id, kind, request, created, request_hash, phase) VALUES (?, ?, ?, ?, ?, ?)",
+                (run_id, kind, request, now(), request_hash, phase),
             )
             self.db.executemany(
                 "INSERT INTO steps VALUES (?, ?, ?, ?, 'pending', NULL)",
