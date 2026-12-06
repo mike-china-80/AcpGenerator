@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import agents as agents_module
 from . import views
-from .state import Store, WorkflowError
+from .state import PHASES, Store, WorkflowError
 from .transcripts import TRANSCRIPT_WIDTH
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -61,11 +61,14 @@ TOOLS = [
     _tool("orchestration_sandbox_run",
           "Refused without a valid one-time token; otherwise run 'python -m orchestration sandbox "
           "run NAME REQUEST' in a separate operator invocation. With a token issued by "
-          "'issue-token --sandbox NAME sandbox_run': start the run and hand its child the "
-          "allowlisted environment, plus the run-scoped display grant when display is true.",
+          "'issue-token --sandbox NAME sandbox_run --phase {dev,prod}': start the run with that "
+          "phase, and hand its child the allowlisted environment, plus the run-scoped display "
+          "grant when display is true. A phase the token was not issued for is refused and the "
+          "token is spent.",
           {"name": {"type": "string"}, "request": {"type": "string"},
-           "display": {"type": "boolean"}, "token": {"type": "string"}},
-          ["name", "request"]),
+           "display": {"type": "boolean"}, "phase": {"type": "string", "enum": list(PHASES)},
+           "token": {"type": "string"}},
+          ["name", "request", "phase"]),
     _tool("orchestration_sandbox_stop",
           "Refused without a valid one-time token; otherwise run 'python -m orchestration sandbox "
           "stop NAME' in a separate operator invocation. With a token issued by "
@@ -117,7 +120,13 @@ def _validate_arguments(schema, arguments):
     for required in schema.get("required", []):
         if required not in arguments:
             return f"Missing required argument {required!r}."
-    for key, spec in schema.get("properties", {}).items():
+    declared = schema.get("properties", {})
+    # An argument the schema does not declare is refused, never ignored: since
+    # v1.17 an ignored `phase` would let a host believe it chose the run's phase.
+    for key in arguments:
+        if key not in declared:
+            return f"Unknown argument {key!r}."
+    for key, spec in declared.items():
         if key not in arguments:
             continue
         value = arguments[key]
@@ -189,7 +198,8 @@ def _apply_sandbox_mutating(workspace, name, arguments):
         return _refusal(f"sandbox {cli_action}")
     store = Store(Path(workspace) / ".acp-orchestrator")
     try:
-        store.consume_sandbox_token(token, action, arguments["name"])
+        store.consume_sandbox_token(token, action, arguments["name"],
+                                    phase=arguments.get("phase"))
         if action == "sandbox_create":
             row = sandbox_module.sandbox_create(
                 store, workspace, arguments["name"], base=arguments.get("base"),
@@ -199,6 +209,7 @@ def _apply_sandbox_mutating(workspace, name, arguments):
             result = sandbox_module.sandbox_run(
                 store, workspace, arguments["name"], arguments["request"],
                 display=bool(arguments.get("display")),
+                phase=arguments["phase"],
                 git=sandbox_module.default_git)
             granted = ", ".join(result["granted"]) or "none"
             text = (f"Sandbox {arguments['name']} run {result['run_id']} "

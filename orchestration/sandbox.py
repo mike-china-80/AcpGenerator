@@ -187,7 +187,7 @@ def sandbox_list(store, scan=None):
     return out
 
 
-def sandbox_run(store, workspace, name, request, display=False, git=default_git):
+def sandbox_run(store, workspace, name, request, display=False, phase=None, git=default_git):
     """Start one managed agent run in the sandbox and grant it an environment.
 
     The run's environment is decided here and handed later, at the spawn: the
@@ -195,6 +195,12 @@ def sandbox_run(store, workspace, name, request, display=False, git=default_git)
     grant, which this call records against the run id and which is deleted when
     the run ends. ``display`` requests the grant; a display this console refuses
     raises before the run row exists, so a refusal creates nothing.
+
+    ``phase`` is the run entry phase of §11.2: ``None`` means the operator named
+    none, so ``create()`` records the declared default with ``default``
+    provenance, while a value records the choice as ``explicit``. The MCP path
+    passes the phase its one-time token was issued for, and the token is refused
+    when the two differ.
 
     The agent row is written to the console's own registry with workspace = the
     sandbox path; transcripts stay under the console's .acp-orchestrator/.
@@ -210,7 +216,7 @@ def sandbox_run(store, workspace, name, request, display=False, git=default_git)
     command = agent_server_command(kind)
     if command is None:
         raise WorkflowError("No ACP agent server on PATH (vibe-acp or codex app-server).")
-    run_id = store.create(kind, request, [(step, []) for step in AGENT_STEPS])
+    run_id = store.create(kind, request, [(step, []) for step in AGENT_STEPS], phase=phase)
     store.grant_run_env(run_id, grant)
     # Register the managed row up front (pid filled by the runner); one row per
     # sandbox agent, in the console's own registry.

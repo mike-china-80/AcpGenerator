@@ -18,6 +18,23 @@ class WorkflowError(Exception):
 # v1.7 (§9.4 gate for the mutating MCP sandbox tools, §19).
 SANDBOX_TOKEN_ACTIONS = ("sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove")
 
+# v1.17 (§11.2): the run entry phase, declared once. Every other phase string
+# derives from these tuples - both DDL texts interpolate the defaults, the
+# argparse metavar is built from PHASES, and the refusals read the same domain,
+# so a second literal has nowhere to live. `PHASE_SOURCES` is the closed set of
+# provenance values written at creation: an operand makes a run `explicit`, its
+# absence makes it `default`, and a row that predates the column reads
+# `unrecorded` (the column's own default) rather than being guessed.
+PHASES = ("dev", "prod")
+DEFAULT_PHASE = PHASES[0]
+PHASE_SOURCES = ("explicit", "default", "unrecorded")
+DEFAULT_PHASE_SOURCE = PHASE_SOURCES[2]
+
+
+def phase_source_check():
+    """The CHECK list of `runs.phase_source`, built from `PHASE_SOURCES`."""
+    return ", ".join(repr(value) for value in PHASE_SOURCES)
+
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -57,11 +74,13 @@ class Store:
             os.chmod(directory / "state.sqlite3", 0o600)
         except OSError:
             pass
-        self.db.executescript("""
+        self.db.executescript(f"""
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, request TEXT NOT NULL,
                 created TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0,
-                phase TEXT NOT NULL DEFAULT 'dev'
+                phase TEXT NOT NULL DEFAULT '{DEFAULT_PHASE}',
+                phase_source TEXT NOT NULL DEFAULT '{DEFAULT_PHASE_SOURCE}'
+                    CHECK (phase_source IN ({phase_source_check()}))
             );
             CREATE TABLE IF NOT EXISTS steps (
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
@@ -106,11 +125,50 @@ class Store:
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
         if "request_hash" not in columns:
             self.db.execute("ALTER TABLE runs ADD COLUMN request_hash TEXT")
-        # Run phase (dev/prod), part of the orchestrator entry; dev allows
-        # non-critical bypasses (agents/team_lead.md rule 8). Added
-        # idempotently for the same reason as request_hash.
-        if "phase" not in columns:
-            self.db.execute("ALTER TABLE runs ADD COLUMN phase TEXT NOT NULL DEFAULT 'dev'")
+        # v1.17 (§11.2, `R-A-13`): the run phase and its provenance. The write
+        # transaction is entered only when an ALTER is pending, so a GUI poll
+        # that opens this Store takes no write lock.
+        if not {"phase", "phase_source"} <= columns:
+            self._migrate_phase()
+
+    def _migrate_phase(self):
+        """Add `phase` then `phase_source` in one write transaction (§11.2, `R-A-13`).
+
+        The `PRAGMA` snapshot is read *inside* the transaction (member 13.1), so
+        two concurrent opens cannot both act on a stale set. A file carrying
+        `phase_source` without `phase` is refused (member 13.3): the connection is
+        closed before the raise and outside any transaction context, because a
+        raise inside one would surface as a `ProgrammingError` instead of the
+        refusal.
+        """
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            present = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        if "phase_source" in present and "phase" not in present:
+            self.db.execute("ROLLBACK")
+            path = self.directory / "state.sqlite3"
+            self.db.close()
+            raise WorkflowError(
+                f"{path} carries phase_source without phase: the runs table is a "
+                "half-migration. Restore the file from a backup, or re-create it."
+            )
+        try:
+            if "phase" not in present:
+                self.db.execute(
+                    f"ALTER TABLE runs ADD COLUMN phase TEXT NOT NULL DEFAULT '{DEFAULT_PHASE}'"
+                )
+            if "phase_source" not in present:
+                self.db.execute(
+                    "ALTER TABLE runs ADD COLUMN phase_source TEXT NOT NULL DEFAULT "
+                    f"'{DEFAULT_PHASE_SOURCE}' CHECK (phase_source IN ({phase_source_check()}))"
+                )
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     def close(self):
         self.db.close()
@@ -121,15 +179,28 @@ class Store:
             self.db.execute("BEGIN IMMEDIATE")
             yield
 
-    def create(self, kind, request, steps, phase="dev"):
-        if phase not in ("dev", "prod"):
-            raise WorkflowError(f"Unknown phase {phase!r} (expected 'dev' or 'prod').")
+    def create(self, kind, request, steps, phase=None):
+        """Create a run, resolving its phase and recording why it holds it.
+
+        `phase=None` means the operator named no phase: the declared default
+        applies and `phase_source` records `default`, so no reader has to infer a
+        choice from a value comparison (§11.2, `R-A-13`). The refusal is a fixed
+        sentence because the old one echoed the value - 58 columns for `staging`
+        and 251 for a 200-byte operand.
+        """
+        if phase is None:
+            phase, phase_source = DEFAULT_PHASE, "default"
+        elif phase in PHASES:
+            phase_source = "explicit"
+        else:
+            raise WorkflowError("phase must be dev or prod.")
         run_id = uuid4().hex[:12]
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
         with self.write():
             self.db.execute(
-                "INSERT INTO runs (id, kind, request, created, request_hash, phase) VALUES (?, ?, ?, ?, ?, ?)",
-                (run_id, kind, request, now(), request_hash, phase),
+                "INSERT INTO runs (id, kind, request, created, request_hash, phase, phase_source)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (run_id, kind, request, now(), request_hash, phase, phase_source),
             )
             self.db.executemany(
                 "INSERT INTO steps VALUES (?, ?, ?, ?, 'pending', NULL)",
@@ -529,34 +600,52 @@ class Store:
             self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
             return f"{action} applied to run {run_id}."
 
-    def issue_sandbox_token(self, name, action, ttl=300):
+    def issue_sandbox_token(self, name, action, ttl=300, *, phase=None):
         """One-time token for a mutating MCP sandbox tool (v1.7, §9.4 gate).
 
         The tokens.run_id column is NOT NULL, so the sandbox scope is encoded
-        as `sandbox:<name>`; only the sha256 hash of the token is stored.
+        as `sandbox:<name>`; only the sha256 hash of the token is stored. Since
+        v1.17 a `sandbox_run` token also binds the phase in `tokens.step`, which
+        is NULL for every other sandbox action: the operand is required for that
+        one action and forbidden for the others (§11.2, `R-A-14`).
         """
         if action not in SANDBOX_TOKEN_ACTIONS:
             raise WorkflowError(f"Unknown sandbox token action {action!r}.")
+        if action == "sandbox_run":
+            if phase not in PHASES:
+                raise WorkflowError("phase must be dev or prod.")
+        elif phase is not None:
+            raise WorkflowError("--phase is required for sandbox_run and forbidden otherwise.")
         token = secrets.token_urlsafe(32)
         digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
         expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl)).isoformat(timespec="seconds")
         with self.write():
             self.db.execute(
                 "INSERT INTO tokens (id, run_id, action, step, acknowledged, created, expires, used)"
-                " VALUES (?, ?, ?, NULL, 0, ?, ?, 0)",
-                (digest, f"sandbox:{name}", action, now(), expires),
+                " VALUES (?, ?, ?, ?, 0, ?, ?, 0)",
+                (digest, f"sandbox:{name}", action,
+                 phase if action == "sandbox_run" else None, now(), expires),
             )
         return token
 
-    def consume_sandbox_token(self, token, action, name):
+    def consume_sandbox_token(self, token, action, name, *, phase=None):
         """Validate and mark used a sandbox token atomically in one write transaction.
 
         The mutating sandbox action itself (git worktree / ACP spawn) cannot run
         inside the sqlite transaction, so the MCP layer consumes the token first
         (single-use, fail-closed) and then applies the action; a reused, expired,
         or mismatched token is refused and changes nothing.
+
+        One refusal is not like the others (§11.2, `R-A-14`; `D-36`): a phase that
+        differs from the one the token was issued for **spends** the token. The
+        `used = 1` write commits before the refusal is raised - a raise inside the
+        transaction would roll the spend back - so the run is not created and the
+        same token cannot be retried on the other value. `tokens.used = 1`
+        therefore means "consumed by a matching call or spent by a refused phase
+        mismatch", and no column separates the two (`DB-18`).
         """
         digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        mismatch = False
         with self.write():
             row = self.db.execute("SELECT * FROM tokens WHERE id = ?", (digest,)).fetchone()
             if (
@@ -564,5 +653,9 @@ class Store:
                 or row["run_id"] != f"sandbox:{name}" or row["action"] != action
             ):
                 raise WorkflowError("Invalid, expired, used, or mismatched token.")
+            if action == "sandbox_run" and row["step"] != phase:
+                mismatch = True
             self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
-            return f"{action} token consumed for sandbox {name}."
+        if mismatch:
+            raise WorkflowError("--phase does not match the token issued for this sandbox run.")
+        return f"{action} token consumed for sandbox {name}."

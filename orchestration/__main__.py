@@ -15,7 +15,7 @@ from . import sandbox as sandbox_module
 from . import views
 from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp
 from .mcp import serve
-from .state import Store, WorkflowError
+from .state import PHASES, Store, WorkflowError
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
 
@@ -25,9 +25,52 @@ from .transcripts import TranscriptWriter, transcript_path
 # -> review -> ...). The retry budget still bounds the whole loop.
 FIX_LOOP_TARGET = {"review": "implement"}
 
+# v1.17 (§11.2): the run entry phase. One domain (state.PHASES), one derived
+# metavar, one help constant for the six actions that carry the flag, and five
+# refusals - each a fixed literal, because a refusal that echoed the value would
+# write an arbitrary operand into the operator's terminal.
+PHASE_METAVAR = "{" + ",".join(PHASES) + "}"
+PHASE_HELP = (
+    "Phase recorded on the run entry and fixed afterwards: dev (default) records "
+    "that the team_lead may bypass non-critical issues (agents/team_lead.md rule "
+    "8); prod records that no bypass is taken. The phase gates no step. Refused "
+    "on an existing run. A sandbox token is spent by the attempt that presents "
+    "it, including one whose phase is refused."
+)
+PHASE_GLOSS = (
+    "A run whose value is absent prints 'phase -'; a value outside dev and prod "
+    "prints 'phase unknown'."
+)
+PHASE_REFUSAL = "Error: --phase must be dev or prod."
+PHASE_FIXED_REFUSAL = "Error: --phase is set when the run is created; create a new run to change it."
+PHASE_OPERAND_REFUSAL = "Error: --phase is required for sandbox_run and forbidden otherwise."
+
+
+class _PinnedFormatter(argparse.HelpFormatter):
+    """Render every help page at 80 columns, whatever COLUMNS says (§11.2).
+
+    A page that followed the terminal width could not be byte-identical at 40,
+    80 and 200 columns, and a line above 80 would break §5.2 item 8.
+    """
+
+    def __init__(self, prog, indent_increment=2, max_help_position=24, width=None):
+        super().__init__(prog, indent_increment, max_help_position, width=80)
+
+
+class _PinnedParser(argparse.ArgumentParser):
+    """A parser whose formatter is pinned once, for itself and its subparsers.
+
+    `add_subparsers` derives the subparser class from the parent, so this one
+    seam covers every page and the module names the formatter once (`AC-30`).
+    """
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("formatter_class", _PinnedFormatter)
+        super().__init__(*args, **kwargs)
+
 
 def parser():
-    cli = argparse.ArgumentParser(description=__doc__)
+    cli = _PinnedParser(description=__doc__)
     cli.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = cli.add_subparsers(dest="action", required=True)
     create = commands.add_parser("create", help="Create a run without executing it.")
@@ -37,11 +80,9 @@ def parser():
     kinds.add_parser("acp").add_argument("manifest", type=Path)
     for kind_parser in kinds.choices.values():
         kind_parser.add_argument(
-            "--phase", choices=["dev", "prod"], default="dev",
-            help="Phase recorded on the run entry; in dev the team_lead may bypass "
-                 "non-critical issues (agents/team_lead.md rule 8).",
+            "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
         )
-    commands.add_parser("list", help="List existing runs.")
+    commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
     drop.add_argument("--transcripts", action="store_true",
@@ -56,7 +97,8 @@ def parser():
         ("show", "Show the result and attempt history for a step."),
         ("approve", "Approve the current reviewed Codex plan."),
     ):
-        command = commands.add_parser(name, help=help_text)
+        command = commands.add_parser(name, help=help_text,
+                                      description=PHASE_GLOSS if name == "status" else None)
         command.add_argument("run")
         if name in ("retry", "show"):
             command.add_argument("step")
@@ -69,8 +111,7 @@ def parser():
             command.add_argument("--watch", action="store_true")
         if name == "start":
             command.add_argument(
-                "--phase", choices=["dev", "prod"], default="dev",
-                help="Phase recorded on the run entry when start creates a run from a spec file.",
+                "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
             )
             command.add_argument(
                 "--max-retries", type=int, default=3, metavar="N",
@@ -118,12 +159,16 @@ def parser():
     prune.add_argument("--json", action="store_true", help="Print the prune report as JSON.")
     issue = commands.add_parser("issue-token", help="Issue a one-time token for an MCP control action (phase 1 of 2).")
     issue.add_argument("run", nargs="?", help="Run id (run actions), or omit with --sandbox NAME (v1.7 sandbox actions).")
-    issue.add_argument("operation", choices=("stop", "resume", "retry",
-                                             "sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove"))
+    issue.add_argument("operation", metavar="OPERATION",
+                       choices=("stop", "resume", "retry",
+                                "sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove"),
+                       help="One of stop, resume, retry, sandbox_create, sandbox_run, "
+                            "sandbox_stop, sandbox_remove.")
     issue.add_argument("--sandbox", default=None, metavar="NAME",
                        help="Issue the token for a v1.7 sandbox action on sandbox NAME instead of a run.")
     issue.add_argument("--step", default=None, help="Step name (required for retry, forbidden otherwise).")
     issue.add_argument("--ttl", type=int, default=300, help="Token lifetime in seconds (default 300).")
+    issue.add_argument("--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP)
     issue.add_argument("--acknowledge-uncertain", action="store_true",
                        help="Retry only: confirm partial effects were checked.")
     rotate = commands.add_parser("rotate-transcripts", help="Gzip oversized transcripts (0600) and truncate them.")
@@ -139,6 +184,7 @@ def parser():
     sb_run = sandbox_sub.add_parser("run", help="Spawn the ACP agent in the sandbox and start a run.")
     sb_run.add_argument("name")
     sb_run.add_argument("request")
+    sb_run.add_argument("--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP)
     sb_run.add_argument("--display", action="store_true",
                         help="Grant this one run the console's display variables "
                              "(DISPLAY, WAYLAND_DISPLAY, XAUTHORITY) so a forwarded GUI "
@@ -432,6 +478,25 @@ def main(argv=None, workspace=None):
     try:
         if not (workspace / "AGENTS.md").is_file():
             raise WorkflowError("Run the orchestrator from the AcpGenerator repository root.")
+        # v1.17 (§11.2): the phase refusals land before a Store is opened, so a
+        # refused operand creates no .acp-orchestrator/ directory. Each prints one
+        # line and returns - never `cli.error`, which would print the usage block
+        # and break the one-line rule of §5.2 item 2. They come before the
+        # backend-availability guards, so a mistyped value is reported as itself
+        # rather than as a missing executable.
+        if getattr(args, "phase", None) is not None and args.phase not in PHASES:
+            print(PHASE_REFUSAL, file=sys.stderr)
+            return 2
+        if args.action == "start" and args.phase is not None and not Path(args.run).is_file():
+            # Triggered by flag presence, so an explicit `dev` refuses too, and it
+            # never consults the run: a typo cannot depend on a lookup succeeding.
+            print(PHASE_FIXED_REFUSAL, file=sys.stderr)
+            return 1
+        if args.action == "issue-token":
+            bound = args.operation == "sandbox_run"
+            if bound != (args.phase is not None):
+                print(PHASE_OPERAND_REFUSAL, file=sys.stderr)
+                return 2
         if args.action == "create" and args.kind == "codex" and not (workspace / ".codex/config.toml").is_file():
             raise WorkflowError("Codex runs require .codex/config.toml at the repository root.")
         if args.action == "create" and args.kind == "vibe" and agent_server_command("vibe") is None:
@@ -554,7 +619,8 @@ def main(argv=None, workspace=None):
                         print(sandbox_module.sandbox_text(store))
                 elif args.sandbox_action == "run":
                     result = sandbox_module.sandbox_run(
-                        store, workspace, args.name, args.request, display=args.display)
+                        store, workspace, args.name, args.request,
+                        display=args.display, phase=args.phase)
                     granted = ", ".join(result["granted"]) or "none"
                     print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}"
                           f"  display grant {granted}")
@@ -582,7 +648,8 @@ def main(argv=None, workspace=None):
                 if args.ttl < 1:
                     cli.error("--ttl must be a positive number of seconds.")
                 if args.sandbox:
-                    print(store.issue_sandbox_token(args.sandbox, args.operation, args.ttl))
+                    print(store.issue_sandbox_token(
+                        args.sandbox, args.operation, args.ttl, phase=args.phase))
                 else:
                     print(store.issue_token(
                         args.run, args.operation, args.step, args.ttl, args.acknowledge_uncertain

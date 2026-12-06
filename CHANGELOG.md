@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The run entry phase is declared and readable (source: `spec/acpgen_and_monitor.spec`,
+  Part A `v1.17`, section 11.2 `R-A-12` to `R-A-14`): `runs.phase_source` records why a
+  run holds its phase (`explicit`, `default` or `unrecorded`), `orchestration list` and
+  line 1 of `orchestration status` print the `phase <value>` token, and the MCP
+  `orchestration_list_runs`/`orchestration_status` tools print the same text. The phase
+  gates no step, the domain is not enforced at rest (`DB-08`), and the declared `dev`
+  default is bounded by the accepted risk `SE-2` (ceiling `2027-03-06T00:00:00Z`).
 - A hash-pinned dependency closure (source: the v2.3.0 implement pass, `K-4` of
   `docs/tasks/acpgen-v2.3.0-review.md` section 7): `requirements.txt` is the real
   input (the two direct requirements of `pyproject.toml`), `requirements.lock` is
@@ -101,6 +108,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The run entry phase comes from the act, never from a default the parser supplies
+  (source: `spec/acpgen_and_monitor.spec`, section 11.2; plan `C2b`): `--phase` loses
+  its argparse `choices` and its `dev` default on every action, `sandbox run` and
+  `issue-token` gain the flag, a `sandbox_run` token binds the phase it was issued for
+  (a mismatch spends the token), and the refusal that echoed the operand is replaced by
+  `phase must be dev or prod.`. Help is pinned at 80 columns for the six phase-bearing
+  pages, so `--help` no longer follows `COLUMNS` and no line exceeds 80 there.
 - The dependency-advisory consultation covers the six sources `agents/itso.md`
   section 1 makes mandatory, and its zero-advisory headline is withdrawn (source:
   `spec/acpgen_and_monitor.spec`, plan section 8's `itso` row; review finding

@@ -687,30 +687,31 @@ class McpCallerTests(unittest.TestCase):
         self.workspace = Path(tempfile.mkdtemp(prefix="mcp-sandbox-"))
         self.addCleanup(shutil.rmtree, self.workspace, True)
 
-    def _token(self):
+    def _token(self, phase="dev"):
         store = Store(self.workspace / ".acp-orchestrator")
         try:
-            return store.issue_sandbox_token("sb", "sandbox_run")
+            return store.issue_sandbox_token("sb", "sandbox_run", phase=phase)
         finally:
             store.close()
 
     def test_the_flag_reaches_sandbox_run(self):
         recorded = {}
 
-        def fake_run(store, workspace, name, request, display=False, git=None):
-            recorded.update(name=name, request=request, display=display)
+        def fake_run(store, workspace, name, request, display=False, phase=None, git=None):
+            recorded.update(name=name, request=request, display=display, phase=phase)
             return {"run_id": "run-1", "agent_id": "agent-1", "granted": ["DISPLAY"]}
 
         with unittest.mock.patch.object(sandbox, "sandbox_run", fake_run):
             for extra, expected in (({"display": True}, True), ({}, False)):
                 with self.subTest(display=expected):
-                    arguments = {"name": "sb", "request": "a request",
+                    arguments = {"name": "sb", "request": "a request", "phase": "dev",
                                  "token": self._token(), **extra}
                     result = mcp._apply_sandbox_mutating(
                         str(self.workspace), "orchestration_sandbox_run", arguments
                     )
                     self.assertFalse(result["isError"])
                     self.assertEqual(recorded["display"], expected)
+                    self.assertEqual(recorded["phase"], "dev")
 
     def test_the_tool_schema_declares_a_boolean(self):
         tool = next(
@@ -719,7 +720,7 @@ class McpCallerTests(unittest.TestCase):
         self.assertEqual(tool["inputSchema"]["properties"]["display"]["type"], "boolean")
         self.assertNotIn("display", tool["inputSchema"]["required"])
         problem = mcp._validate_arguments(tool["inputSchema"], {
-            "name": "sb", "request": "a request", "display": "yes",
+            "name": "sb", "request": "a request", "phase": "dev", "display": "yes",
         })
         self.assertEqual(problem, "Argument 'display' must be a boolean.")
 

@@ -13,11 +13,40 @@ import json
 import sys
 
 from . import agents as agents_module
-from .state import WorkflowError
+from .state import PHASES, WorkflowError
 from .transcripts import (
     TRANSCRIPT_WIDTH, backing_file, check_transcript_path, read_transcript_details,
     read_transcript_from, redact, render_stream, transcript_path,
 )
+
+# v1.17 (§11.2, `R-A-12`): the closed render set of the run entry phase.
+PHASE_UNKNOWN = "unknown"
+PHASE_ABSENT = "-"
+# The provenance marker prints on `status` line 1 only, and only for these
+# sources: an `explicit` operand carries no marker because the phase value alone
+# already says what the operator chose.
+MARKED_SOURCES = ("default", "unrecorded")
+
+
+def phase_label(value) -> str:
+    """Map a stored phase to the printed value; the stored value is never echoed.
+
+    A value outside `PHASES` renders `unknown` and a NULL or empty value renders
+    `-`, so a forged, newline-bearing or 200-byte value changes no line and no
+    line count.
+    """
+    if value is None or not str(value).strip():
+        return PHASE_ABSENT
+    return value if value in PHASES else PHASE_UNKNOWN
+
+
+def phase_token(run, marker=False) -> str:
+    """The `  phase <value>` token, plus ` (<source>)` where the marker is allowed."""
+    value = phase_label(run["phase"])
+    token = f"  phase {value}"
+    if marker and value in PHASES and run["phase_source"] in MARKED_SOURCES:
+        token += f" ({run['phase_source']})"
+    return token
 
 
 def _empty_state(run_id, step_name, attempt_id) -> str:
@@ -44,7 +73,8 @@ def _redacted(entry) -> dict:
 
 def runs_text(store):
     return "\n".join(
-        f"{run['id']}  {run['kind']}  {run['created']}" for run in store.list_runs()
+        f"{run['id']}  {run['kind']}  {run['created']}{phase_token(run)}"
+        for run in store.list_runs()
     )
 
 
@@ -71,7 +101,7 @@ def status_lines(store, run_id, recover=True):
         state = current["status"]
         if current["name"] == "approval":
             state = "awaiting approval"
-    lines = [f"{run_id}  {run['kind']}  {state}"]
+    lines = [f"{run_id}  {run['kind']}  {state}{phase_token(run, marker=True)}"]
     for step in steps:
         status = step["status"]
         if step["name"] == "approval" and current is not None and current["name"] == "approval":
