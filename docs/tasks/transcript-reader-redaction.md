@@ -203,8 +203,10 @@ dict key closes with it. The propagation this note predicted is the one that
 happened, and it is asserted in
 `tests/test_orchestration_redaction.py::test_a_name_added_to_the_authority_reaches_the_detector`:
 listing a name in the item makes the same detector mask it at the next import,
-with no code change. The authority blob is `8fc1bd41…`, 3079 lines, and the
-closure pass did not move it.
+with no code change. **The blob this note measured was `8fc1bd41…`, 3079
+lines** - a dated record, not a live claim: the `v1.17` closure pass moved the
+authority once, to `ef668c20…`, 3237 lines, at commit `5ce5d71` (the banner
+above; `docs/tasks/spec-blob-pin.md`).
 
 ## 5. Evidence — commands and results
 

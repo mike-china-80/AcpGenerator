@@ -5,7 +5,7 @@
 | Task | `C3` of [the closure plan](../plans/acpgen-v2.3.0-closure-plan.md) revision v12, section 3; the documentation closure of the v1.17 run-entry-phase landing |
 | Owner | `documentalist`; reviewers `team_lead`, `itso`, `product_designer`, `analyst` |
 | Branch | `task/acpgen-v2.3.0` (one branch for the whole plan) |
-| Scope | Documentation only. No file under `spec/`, `orchestration/`, `acpgen/`, `tests/` or `agents/` is edited by this task |
+| Scope | Documentation, plus one test module. No file under `spec/`, `orchestration/`, `acpgen/` or `agents/` is edited by this task. The one `tests/` path it adds is `tests/test_release_docs.py`, whose subject is the documentation this note and the release document carry (`AC-27`'s carrier agreement): the plan assigned it to `C2b`, and it lands here because the text it asserts lands here - an ordering change, not a scope change, recorded in section 2 and section 10.1 |
 | Measurement frame | win64 CPython **3.14.7** (`MSC v.1944 64-bit`, `Windows-11-10.0.26300-SP0`), sqlite **3.50.4**, repository `.venv`; every figure below is quoted with its command and the commit it was measured at, and today's commit is `17f18a4` (`git rev-parse HEAD`), tree clean (`git status --porcelain` -> 0 lines) at the moment of measurement |
 | Authority pin | `sha256` `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines, at commit `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` (section 9) |
 | Request | the release authority [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec); plan sections 2, 3, 4 and 5 |
@@ -103,7 +103,7 @@ says so rather than leaving the column empty.
 | `C2b` | `4cef299` | code + test + changelog | `orchestration/state.py`, `orchestration/__main__.py`, `orchestration/views.py`, `orchestration/sandbox.py`, `orchestration/mcp.py`, `tests/test_orchestration_phase.py` (new), `tests/test_orchestration_phase_migration.py` (new), `tests/test_orchestration_sandbox.py`, `CHANGELOG.md` (two lines) | no bypass taken; not triggered |
 | `C2e` | none (evidence) | evidence | the designer's landing review, pasted in section 6; drivers and raw JSON under `build/previews/C2e/` (git-ignored scratch) | no bypass taken; not triggered |
 | `C7` | `17f18a4` | governance | `agents/team_lead.md` alone: rule 8 gains the reservation precondition and `SE-2`'s limits, its "default `dev`" clause stands as written (`D-31`) | no bypass taken; not triggered |
-| `C3` | this landing | docs | the ten paths of the plan's `C3` row (this note, the aggregate note, the blob-pin sweep, the hygiene row, the redaction banner, the release document, two reference pages, the index, the changelog) | no bypass taken; not triggered |
+| `C3` | `9fdc424` | docs + one test | the ten paths of the plan's `C3` row (this note, the aggregate note, the blob-pin sweep, the hygiene row, the redaction banner, the release document, two reference pages, the index, the changelog) **plus** `tests/test_release_docs.py` (new), whose carrier-agreement assertions can only be written once the documents exist; the plan named it under `C2b` and it travels here by ordering, not by scope | no bypass taken; not triggered |
 
 **Three landings are graded as one, as `AC-8` requires.** `C2a`, `C2d` and `C2c`
 are one specification landing split across three commits by a forced constraint:
@@ -111,13 +111,19 @@ a commit cannot state its own SHA, so the pin constants cannot live in `C2a`, an
 the pin module is **expected red between `C2a` and `C2c`** (plan section 3). One
 blob, one gate verdict, three commits.
 
+**The pass is eight commits, seven of which the plan enumerated.** `git log
+--oneline 3fcf7ef..9fdc424` -> `8`: the seven of the plan's table plus `C3`'s
+commit, which the row above records. Measured at `9fdc424`.
+
 **The earlier landings are not in this table on purpose.** Every commit before
 `6aa8b8c` is either a plan-task landing owned by a section 3 row of the v7 plan
 `docs/plans/acpgen-and-monitor-plan.md` (classified in
 [acpgen-v2.3.0.md](acpgen-v2.3.0.md) section 2) or a plan-review revision. What
-this table adds is the pass that **no plan row of v7 owned**: the seven commits
-of the closure pass, graded by kind, with the reservation named. Measured at
-`17f18a4`: `git log --oneline 3fcf7ef..17f18a4` -> `7`.
+this table adds is the pass that **no plan row of v7 owned**: the commits of the
+closure pass, graded by kind, with the reservation named. Measured at
+`9fdc424`: `git log --oneline 3fcf7ef..9fdc424` -> `8`, of which `C2e` is
+evidence and carries no commit, so the table's seven plan rows plus `C3` are the
+eight.
 
 **The two governance landings travel alone, and that is asserted.** `git show
 --name-only 6aa8b8c` and `git show --name-only 17f18a4` each print exactly one
@@ -498,15 +504,18 @@ this pass were read by the `documentalist` (this task) and are due for the
 ```text
 $ cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
 ...
-Ran 1400 tests in 57.878s
+Ran 1419 tests in 56.647s
 
 OK (skipped=11)
 ```
 
 Model: win64 CPython 3.14.7 (`MSC v.1944 64-bit`,
-`Windows-11-10.0.26300-SP0`), sqlite 3.50.4, repository `.venv`, at `17f18a4`,
+`Windows-11-10.0.26300-SP0`), sqlite 3.50.4, repository `.venv`, at `9fdc424`,
 2026-12-07 UTC, exit **0**, tree clean. The duration is quoted because it was
-measured in this run and is machine-dependent; it is part of no claim.
+measured in this run and is machine-dependent; it is part of no claim. An
+intermediate run at `17f18a4` - before this note and its test module existed -
+printed `Ran 1400 tests ... OK (skipped=11)`; the difference is the one module
+`C3` adds.
 
 **This is a `tests/`-tree count and never a Part A section 12 count** (`R-A-08`,
 `D-22`). `NT-PARTA-SUITE` is open: the Part A suite does not exist, and a green
@@ -519,13 +528,15 @@ only" in the same sentence.
 `test_acpgen_gui.PageStructureTests.test_the_constructor_line_is_byte_identical_to_the_authority`,
 reddened by an external literal change with no `spec/` write. `C1` landed the
 composition so that the two surfaces agree with the authority again. The delta is
-`1400 - 1337 = 63` tests, and it decomposes by measurement:
+`1419 - 1337 = 82` tests at `9fdc424`, and it decomposes by measurement:
 `tests/test_orchestration_monitoring_gui.py` **6**, `tests/test_orchestration_phase.py`
-**32** and `tests/test_orchestration_phase_migration.py` **19** (measured with
-`loadTestsFromName` over each module, `walk`ed to the cases: `6 + 32 + 19 = 57`),
-the remaining **6** by derivation in the two modules the landings extended. No
-total is predicted for the next landing. A green tree is not a security verdict,
-not a conformance result and not a Part A result.
+**32**, `tests/test_orchestration_phase_migration.py` **19** and
+`tests/test_release_docs.py` **19** (measured with `loadTestsFromName` over each
+module, `walk`ed to the cases: `6 + 32 + 19 + 19 = 76`), the remaining **6** by
+derivation in the two modules the landings extended
+(`test_orchestration_redaction.py`, `test_orchestration_sandbox.py`). No total is
+predicted for the next landing. A green tree is not a security verdict, not a
+conformance result and not a Part A result.
 
 ### 10.2 The eleven skips, by id
 
@@ -584,6 +595,203 @@ as the baseline of that column, never as a measurement of this tree.
 **The one numeral this note cannot state is its own commit.** A commit cannot
 carry its own SHA, so this file is read at `git log --oneline -1` and every other
 figure above is anchored to `17f18a4`.
+
+### 10.4 Independent verification at the landing (C4)
+
+Written by the `tester`, independently, at the landing commit. Frame: worktree
+`/mnt/c/DEV/AcpGenerator`, branch `task/acpgen-v2.3.0`, `git rev-parse HEAD` ->
+`9fdc4249b15377f2de170fdf5f54a8a74ef5fcc1` (C3), `git status --porcelain` -> **0
+lines** before and after this verification, win64 CPython **3.14.7** (`MSC v.1944
+64-bit`, `Windows-11-10.0.26300-SP0`), sqlite **3.50.4**, repository `.venv`.
+Every value below is measured at `9fdc424` unless its cell names another commit;
+`COLUMNS` is injected into the child environment by a Python driver, never
+through the shell. No file was modified except this section.
+
+**The acceptance run, re-measured at the landing:**
+
+```text
+$ cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
+Ran 1419 tests in 56.647s
+
+OK (skipped=11)
+```
+
+exit **0**, wall clock 56.9 s, same interpreter and host as above. **This is a
+`tests/`-tree count and never a Part A section 12 count** (`R-A-08`, `D-22`):
+`NT-PARTA-SUITE` is open and no family of figures here says anything about a
+Part A case list.
+
+**The eleven skips, by id, from a loader walk** (`testsRun` 1419,
+`len(skipped)` 11, so the count and the set are the run's own):
+
+```text
+test_achat_confirm.ConfirmationOnATerminalTests.test_a_negative_or_empty_answer_cancels_identically_for_every_verb
+test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_a_retry_and_audits_the_ordinal_it_created
+test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_the_stop_after_the_scope_was_echoed
+test_achat_confirm.InteractiveGateTests.test_a_terminal_on_stdout_only_is_not_enough
+test_achat_confirm.InteractiveGateTests.test_rotation_refuses_confirm_on_a_terminal_too
+test_achat_token_surface.TokenChannelTests.test_stop_with_a_valid_token_on_a_terminal_never_prompts
+test_achat_exitcodes.UnreadableStoreTests.test_a_mode_zero_database_is_one_error_line
+test_achat_state.PermissionTests.test_a_root_that_cannot_be_probed_is_unmeasured
+test_achat_state.PermissionTests.test_a_transcript_that_grants_group_access_is_degraded
+test_achat_state.PermissionTests.test_an_absent_root_is_unmeasured
+test_achat_state.PermissionTests.test_an_owner_only_root_is_enforced
+```
+
+The set equals the plan's enumeration: 5 x `test_achat_confirm` (3
+`ConfirmationOnATerminalTests` + 2 `InteractiveGateTests`), 1 x
+`test_achat_token_surface.TokenChannelTests`, 4 x `test_achat_state.PermissionTests`,
+1 x `test_achat_exitcodes.UnreadableStoreTests`; set 5/1/4/1, total 11.
+
+**The landing count differs from section 10.1's figure, and the difference is
+measured, not estimated.** `loadTestsFromName` walked over every module at
+`9fdc424` counts `test_release_docs` **19**; `1419 - 19 = 1400`, which is section
+10.1's figure at `17f18a4`. `git show --name-only 9fdc424` carries
+`tests/test_release_docs.py`, `git log --diff-filter=A -- tests/test_release_docs.py`
+-> `9fdc424` only. So section 10.1's numeral is a **pre-C3** count (true at its
+stated commit) and its delta decomposition (`63 = 6 + 32 + 19 + 6`) omits those
+19 tests; the delta measured at HEAD from `1337` is **82**. This is finding 1
+below, not a code behaviour.
+
+**Per-check record (`AC-1` to `AC-34`, plus `AC-16b`).** "Green" means the check's
+own stated value reproduced and its red condition did not occur.
+
+| Id | Command (abbreviated) | Measured value at `9fdc424` | Verdict |
+| --- | --- | --- | --- |
+| `AC-1` | block-scoped extraction of the two `Constructor: ...` spans in `spec/acpgen_and_monitor.spec` vs `acpgen.gui.CONSTRUCTOR_LINE` and `monitoring_gui.about_text` | exactly 1 span per block, both `Constructor: FPS Mobility and Transports - DBBI`; `CONSTRUCTOR_LINE == "Constructor: " + CONSTRUCTOR`; `about_text("1.17.0").splitlines()[-1]` equal | green |
+| `AC-2` | the same test modules with `monitoring_gui.CONSTRUCTOR` mutated to `MC config` in memory, then restored | unmutated `run=11 failures=0`; mutant `run=11 failures=2` (`test_about_text_ends_on_the_composed_line`, `test_the_two_surfaces_compose_the_line_the_same_way`) | green |
+| `AC-3` | the acceptance command above, clean tree, plus the loader walk | `Ran 1419 tests`, `OK (skipped=11)`, exit 0, 56.647 s; testsRun 1419; skip set = the eleven ids | green |
+| `AC-4` | `git diff --name-only f15564a..9fdc424 -- spec/`; `PINNED_COMMIT`, `AUTHORITY_SHA256`, `AUTHORITY_LINE_COUNT`; `git show 5ce5d71:...` vs `git show 9fdc424:...` | exactly `spec/acpgen_and_monitor.spec`; `5ce5d719807a...`, `ef668c20...`, `3237`; both texts `ef668c20...` / 3237 | green |
+| `AC-5` | release anchors `One scope of the closed set` (`:175`) and `form, so a flag spelling outside it` (`:531`); the `Scope:` / `Expiry (UTC):` / `Reopen trigger:` rows in both carriers | no `residue` in either anchored paragraph; three fields at `docs/releases/v2.3.0.md:184-186` and `docs/tasks/acpgen-v2.3.0.md:935-937`, naming `--pwd`, `-P`, `/password` | green |
+| `AC-6` | `git grep -c 'prove what ran' 9fdc424 -- docs/monitoring.md docs/tasks/acpgen-v2.3.0.md`; `git diff e26062a..9fdc424` added lines | 1 and 1 (total 2); both are `+` insertions, not carried text | green |
+| `AC-7` | `git grep -o 'count e26062a\.\.HEAD' 9fdc424 -- '*.md' ':!docs/plans/*' ':!docs/tasks/acpgen-v2.3.0-review.md'`; `git rev-list --count e26062a..9fdc424` | 0 typed totals; count **47** (46 at `17f18a4`, +1 for C3) | green |
+| `AC-8` | `git diff --name-only e26062a..9fdc424` (178 paths) vs the path tokens of the v7 plan, the closure plan and the closure note | 178/178 paths are owned by a plan row or named in a document, **but** C3's row names ten doc paths and not `tests/test_release_docs.py`, which `9fdc424` carries | **red** (finding 1) |
+| `AC-9` | the `IT-3` row, `docs/tasks/acpgen-v2.3.0.md:1061`, against the legend at `:1038` | one row, one state token `re-accepted for v2.3.0`, trigger `the first POSIX run at default umask`; neither legend word used as the state | green |
+| `AC-10` | the seven spec greps and the three declarations | 11 register rows / 0 `v1.16` / 14 ids / 14 keywords / 14 markers / 2 `1.15.0` lines (`:3171`, `:3195`) / 1 reader claim; `spec:58`, `spec:63`, `spec:2879` and `orchestration/__init__.py:3` all `1.17.0`; `python -m orchestration --version` -> `python.exe -m orchestration 1.17.0` | green |
+| `AC-11` | five populations (A fresh, B legacy, C `phase`-only, D pre-v1.6, E second open) with a `sqlite3.connect` spy installed after each fixture, `>=1` row each | ALTERs `[]`, `["phase","phase_source"]`, `["phase_source"]`, `["phase","phase_source"]`, `[]` plus **no** `BEGIN IMMEDIATE` for A and E; D's full trace `["request_hash","phase","phase_source"]`; `("TEXT",1,"'dev'")` and `("TEXT",1,"'unrecorded'")` in all five; order A differs from B and D, C equals B; duplicate `ADD COLUMN` inside one `BEGIN IMMEDIATE` leaves PRAGMA and `sqlite_master.sql` byte-equal; `Store.create` `phase` default `None`; `paused=1` accepted, `phase_source='bogus'` raises `IntegrityError`, `phase='staging'` accepted | green |
+| `AC-12` | `grep -n '^## ' docs/tasks/acpgen-v2.3.0-closure.md`; token counts | thirteen sections 1-13 present; `N-5` 5, `N-6` 3, `N-11` 1, `IT-3` 3, `R-A-14` 6, `SE-2` 12, `SE-1` 9 | green |
+| `AC-13` | `git grep -n 'GRANTED' 9fdc424 -- docs/tasks docs/releases` (excluding `WITHHELD`); `git diff --name-only ae47dbb..9fdc424 -- spec/` | **0** `GRANTED` rows; 0 `spec/` paths after `C2c` | **expected not yet** - `C5` owes the verdict; not a defect of this landing |
+| `AC-14` | `views.runs_text` and `views.status_lines` on the declared fixture (six states, `kind=codex`, 25-char stamp, `awaiting approval`) | every row carries the token last; widths runs **57/58/57/57/61/55**, status **49/50/59/62/53/47**; widest phase-bearing line **62**; `monitoring_gui.AGENT_COLUMNS` unchanged and `phase` appears nowhere in the module | green |
+| `AC-15` | `git grep -o '8fc1bd41' 9fdc424 -- '*.md' ':!docs/plans/*'`; `git grep -o '3079'`; manual classification of every hit | `8fc1bd41` **55** in 9 files, `3079` **30** in 7 files; all are pair rows, command-anchored claims or dated records **except** one present-tense residue (finding 2) | **red** (finding 2) |
+| `AC-16` | `grep -rn 'default="dev"' orchestration/*.py`; `inspect.signature(Store.create)`; one no-flag run per creation path | 0 argparse defaults; `phase` default `None`; `create codex`, `create vibe`, `create acp` and `start <spec-file>` each record `('dev','default')` | green |
+| `AC-16b` | `sandbox.sandbox_run(..., phase=None)` and `phase='prod'` with a matching token, backend seam patched, sandboxes row pre-inserted; the same through `mcp._call_tool`; `phase='staging'` at both | `('dev','default')`, `('prod','explicit')`, MCP `('dev','explicit')`; `staging` refused with `phase must be dev or prod.` | green |
+| `AC-17` | `create codex req --phase staging` and a 200-byte operand; `start abcd1234efgh --phase prod` and `--phase dev` in a workspace holding only `AGENTS.md`; both `issue-token` directions; `Store.create(phase='staging')` | 35 columns, exit **2**, one line, no echo, no store; 77 columns, exit **1**, one line, no store, identical for an explicit `dev`; 67 columns, exit **2**, both directions; 26 columns at the seam, no traceback, no echo; `grep -rn 'Unknown phase' orchestration/` -> 0 | green |
+| `AC-18` | walk of all 33 parsers; distinct `--phase` help texts; `list`/`status` gloss | 6 `--phase` actions, **1** distinct help text equal to `PHASE_HELP`, naming `dev`, `prod`, `dev (default)`, `Refused on an existing run.`; 2 parsers carry the `-`/`unknown` gloss; metavar `{dev,prod}` derived | green |
+| `AC-19` | `grep -cE '^[0-9]+\. \*\*S1-[0-9][0-9]' spec/...`; `python -m unittest test_spec_truthup` | 23 item markers `S1-01`..`S1-23`; the assertion exists (`:480-487`) and replants a gap and a duplicate; module `Ran 43 tests ... OK` | green |
+| `AC-20` | `docs/tasks/spec-blob-pin.md:344-352` movement row; `grep -c '^    (DOCUMENT_' tests/test_spec_blob_pin.py` | before: `3fcf7ef`, `8fc1bd41...`/3079, `8140ed22...`/127, differs **no**; after: `ef668c20...`/3237, monitoring unchanged, differs **yes**; 9 locators. Two defects: no `git rev-parse HEAD` in the after cell, and the before HEAD is stale (finding 3) | **red** (finding 3) |
+| `AC-21` | `grep -c 'DEFAULT_PHASE = "dev"'`; `PHASES =`; `def resolve_phase`; metavar; `state.DEFAULT_PHASE = "prod"` patched | the first numeral measures **0** (the approved shape is `DEFAULT_PHASE = PHASES[0]`), so the check's own stated `1` cannot reproduce; `PHASES =` 1, no resolver, metavar derived, no typed `{dev,prod}`, patched `dflt_value` -> `'prod'` on a fresh **and** a legacy-B store | **red by check definition** (finding 4); substance green |
+| `AC-22` | `create()` provenance read-back; legacy row | `('dev','default')`, `('dev','explicit')`, `('prod','explicit')`; a legacy row reads `('dev','unrecorded')`; `staging` refused | green |
+| `AC-23` | the six states on the declared fixture; 200-byte and newline-bearing values | marker `(<source>)` on `status` line 1 only, never on `runs_text`; `unknown` and `-` as stated; a 200-byte value renders `phase unknown` with no echo; a newline-bearing value changes no line and no line count | green |
+| `AC-24` | `sqlite_master.sql` of a fresh and a migrated store vs `CHECK (phase_source IN ({phase_source_check()}))`; `phase_source='bogus'`; `phase='staging'` | clause byte-equal in both DDL texts; `bogus` raises `IntegrityError: CHECK constraint failed`; the DDL default satisfies the CHECK on a table holding one legacy row; `staging` accepted at rest | green |
+| `AC-25` | a `phase_source`-without-`phase` file opened through `Store` and through `main(['list'])` | `WorkflowError`, one sentence naming the `.sqlite3` path and `phase`, not `database is locked`, not `ProgrammingError`, no traceback; PRAGMA and `sqlite_master.sql` byte-equal after the refusal; a fresh `BEGIN IMMEDIATE` 0.03 ms later; CLI exit **1**, one `Error: ` line; the repair path is stated in section 4.4 | green |
+| `AC-26` | `issue-token` both directions; `consume_sandbox_token` match, mismatch, reused, expired, wrong action; MCP mismatch; `_validate_arguments`; the schema | `sandbox_run` without `--phase` refused, `sandbox_stop` with it refused; mismatch -> `--phase does not match the token issued for this sandbox run.` with `used` **1** and 0 runs created; reused/expired/wrong-action refused with `used` unchanged (0); undeclared argument refused; `phase` required with `enum: ['dev','prod']` derived; no typed list in `mcp.py` | green |
+| `AC-27` | table-scoped extraction of `SE-2`'s six fields in the authority, the release document and this note; `SE-` id sets; the `SE-1` quote | the six field names present and field-wise **equal** (normalised) in all three; id sets `{SE-1, SE-2}` equal; `2027-03-06T00:00:00Z` byte-identical in all three; `Residual scope (8 items)` in all three; `ACCEPTED risk SE-1.` quoted verbatim (491 chars) in the release document **plus** a separately labelled row; `delivery.spec_release('.')` -> `v2.3.0` | green |
+| `AC-28` | `git grep -nE 'currently .{0,2}1\.15\.0\|pin did not move\|re-pins nothing\|dev. by default' 9fdc424 -- CHANGELOG.md docs/monitoring.md docs/tasks/acpgen-v2.3.0.md docs/releases/v2.3.0.md` | 4 hits, in 3 files: `CHANGELOG.md:136` (a superseded-in-part correction), `acpgen-v2.3.0.md:10`, `:677` and `:828` (a corrected pair and two dated records at `406c238`); `docs/monitoring.md` and the release document 0 | green |
+| `AC-29` | `git diff --name-only f15564a..9fdc424 -- 'docs/**' ':!docs/plans/*' CHANGELOG.md`; the governance subset; `git diff --numstat`; CRLF counts of both blobs | 10 paths, all inside the plan's ten `C3` paths; governance subset `{agents/product_designer.md, agents/team_lead.md}` separate; largest rewrite 299/81 in a 1000-line document, no whole-file rewrite; 0 CRLF in every base and head blob | green |
+| `AC-30` | recursive walk of `_SubParsersAction.choices`; six `--help` pages at `COLUMNS` 40/80/120/200, prog `python.exe -m orchestration` | 33 parsers, **0** unpinned; `grep -c formatter_class orchestration/__main__.py` -> 1; every one of the six pages widest **80** at 40/80/120/200 with **1** page sha256; no line above 80 at 80; `list`/`status` widest 74. The plan's 136 (`create codex`), 196 (`start`), 198 (`sandbox run`) at 200 and 121/127 (`issue-token`) are the **pre-landing baseline** of `5bee32a` and are not current; the post-landing value is 80 on all six | green |
+| `AC-31` | the pasted `C2e` block, rows S1-S6 and the help matrix; S1/S2 widths re-measured independently on the declared fixture; S3/S4 delegation read in `mcp._call_tool` | rows S1-S6 and the six-page matrix present with command, prog, `COLUMNS`, host and commit; my independent S1/S2 widths equal the block exactly; S5 (mutating response line 2) and S6 (GUI pane) were not re-driven here, Tk never started, which the block declares as observation | **partial** - S5/S6 unverified by execution |
+| `AC-32` | `git show --name-only --format='' 6aa8b8c` and `17f18a4`; `git grep -c 'all screen sizes'`; `git grep -c 'reservation'`; `grep -c 'D-34'` | 1 path each, both under `agents/`, neither commit carrying a file under `orchestration/`, `acpgen/` or `spec/`; `all screen sizes` -> 1; `reservation` -> 2; `D-34` -> 7 | green |
+| `AC-33` | `AGENT_COLUMNS`; the runs tree `columns=`; `backends.ACP_COMMANDS`; `delivery.spec_release('.')`; `grep -rn 'PRAGMA user_version' orchestration/`; the two-`ALTER` rollback | `('id','tag','kind','pid','source','last_seen','running','command')`; `("id","kind","created","paused")`; seven verbs, `gui` absent; `v2.3.0`; 0 hits; the rollback leaves PRAGMA and `sqlite_master.sql` byte-equal | green |
+| `AC-34` | `grep -c '^\| \*\*AC-' docs/plans/acpgen-v2.3.0-closure-plan.md`; ledger rows in plan section 4.1; `git grep -o 'count e26062a\.\.HEAD'` | 35 rows (`AC-1`..`AC-34` plus `AC-16b`); 19 ledger rows; 0 typed totals. Three plan numerals do not reproduce or are labelled baseline (`AC-21`'s literal, `AC-30`'s and `AC-17`'s baseline cells), which is a check-text defect, not a landing defect | **partial** |
+
+**Result: 28 of the 35 rows are green; 3 are red (`AC-8`, `AC-15`, `AC-20`); 1
+is red on its own wording (`AC-21`); 1 is expected not yet (`AC-13`, `C5`); 2
+are partial (`AC-31`, `AC-34`).**
+
+**The red and unverifiable items, with their cause.**
+
+1. **`AC-8` and section 2's record (blocking).** `9fdc424` carries an eleventh
+   path, `tests/test_release_docs.py`, 19 tests measured; the plan owns it in the
+   **`C2b`** row, and section 2's `C3` row names only the ten documentation paths,
+   so the landing that carries it does not record it. The header's `Scope` row
+   ("no file under `spec/`, `orchestration/`, `acpgen/`, `tests/` or `agents/` is
+   edited by this task") is false for its own commit. Consequence measured above:
+   section 10.1's `1400` is a `17f18a4` figure and is 19 short at the landing
+   (1419), and its delta decomposition omits the 19. Cause: a test module landed
+   with the documentation commit.
+
+2. **`AC-15` (blocking, record).** `docs/tasks/transcript-reader-redaction.md:206`
+   still reads, in the present tense, "The authority blob is `8fc1bd41...`, 3079
+   lines" at a commit whose authority is `ef668c20...` / 3237. The file's
+   correction notice is a blockquote at its head (`:3-11`), which corrects the
+   pointer by name, and `C3`'s owned set allowed a **banner-only** correction
+   there, so the body sentence was not rewritten. Cause: one corrected surface at
+   the top of a file whose body still states the old value in the present tense.
+
+3. **`AC-20` (blocking, record).** The movement row's "after the write" cell
+   carries `sha256` and `wc -l` but no `git rev-parse HEAD`, and its "before" cell
+   names `3fcf7ef` while section 9 names `dd6ee4f`, which is `C2a`'s parent
+   (`git rev-parse 5ce5d71^` -> `dd6ee4f`). The blob itself is not in doubt
+   (`git show 3fcf7ef:spec/...` and `git show dd6ee4f:spec/...` are both
+   `8fc1bd41...` / 3079, and `git diff --name-only 3fcf7ef..dd6ee4f -- spec/` is
+   empty), so only the HEAD numeral is stale. Cause: the pre-write measurement
+   predates `C1b` and `C1`.
+
+4. **`AC-21` as worded (plan defect, not landing defect).** Its first numeral,
+   `grep -c 'DEFAULT_PHASE = "dev"'` -> `1`, measures `0`, because the approved
+   shape is `DEFAULT_PHASE = PHASES[0]` (plan section 3.2 and `AC-21`'s own
+   "derived" clause). Every substantive clause of the row is green. The check
+   text needs the derived form; the code needs nothing.
+
+5. **`AC-13` (expected not yet).** 0 `GRANTED` rows at the landing; `C5` owes the
+   ITSO verdict at `ef668c20` / 3237 and no `spec/` write followed `C2c`.
+   Reported as owed, not as a defect.
+
+6. **`AC-31` and `AC-34` (declared limits).** `S5` (a mutating MCP response's
+   second line) and `S6` (the GUI status pane) were read and their renderer
+   re-measured, but not re-driven here; Tk was never started and the note's own
+   block labels those cells observations. `AC-34`'s self-referential count cannot
+   be verified from outside the plan, and three plan numerals are stale as above.
+
+**Regression probes the plan did not name, all clean.** A scratch workspace
+holding only `AGENTS.md`: `create codex` -> exit 0, `list` -> `0bbd6c4cfad4
+codex 2026-12-06T10:33:44+00:00  phase dev`, `status` -> line 1 `... pending
+phase dev (default)`, `issue-token --sandbox s1 sandbox_run --phase dev` and
+`issue-token <run> resume` -> exit 0 with a 43-character token each, `--help` ->
+exit 0, `--version` -> `python.exe -m orchestration 1.17.0`, an unknown verb ->
+exit 2 from argparse, and `list` without `AGENTS.md` -> exit 1 with one `Error: `
+line. A legacy database (neither column, one row) opened through the CLI: `list`
+-> exit 0 and `... phase dev`, `status` -> `... phase dev (unrecorded)`, a second
+open -> exit 0 and the PRAGMA carries `phase ("TEXT",1,"'dev'")` and
+`phase_source ("TEXT",1,"'unrecorded'")`. MCP over stdio: `tools/list` -> 14
+tools, `orchestration_sandbox_run` requiring `name`, `request`, `phase` with
+`enum: ["dev","prod"]`, `orchestration_list_runs` on an empty store -> empty text
+with `isError: false`, and a bogus token -> `isError: true` with
+`Error: Invalid, expired, used, or mismatched token.` Nothing in these probes
+contradicts the note; the two counts and the `Scope` row of finding 1 are the
+note's own, and they do.
+
+**Conclusion of this verification.** Every behavioural check of the landing is
+green: the declaration budget (11/0/14/14/14/2 and three `1.17.0` declarations),
+the migration contract on five populations, the render grammar and its 62-column
+phase-bearing bound, the five refusals on their real channels, the token-bound
+operand with the spend, the pinned help formatter over six pages, the frozen
+surfaces and the two governance landings. The three red rows and the one red
+wording are **record and check-text defects**, correctable in documentation
+without a code change, and they must be corrected before `C6` finalises the
+release document; `AC-13` stays owed to `C5`.
+
+### 10.5 Two check literals the landing corrects, and why
+
+Two rows of the plan's check table cannot execute as written. Both are corrected
+here by measurement, and neither correction relaxes a property.
+
+- **`AC-21`'s first clause** reads `grep -c 'DEFAULT_PHASE = "dev"'
+  orchestration/state.py` -> 1. The approved code shape is the *derived* one the
+  plan's own section 3.2 mandates - `DEFAULT_PHASE = PHASES[0]` - so that literal
+  can never be 1: the grep returns **0** at `9fdc424`, by design, not by defect.
+  The substantive clauses are green and asserted by
+  `tests/test_orchestration_phase.py::PhaseDomainTests`: one `PHASES = (`, no
+  `resolve_phase`, a metavar derived from the tuple, and patching
+  `state.DEFAULT_PHASE = "prod"` moving `dflt_value` to `'prod'` on a fresh **and**
+  a legacy store. The check is executed against the derived form; the typed
+  literal is withdrawn.
+- **`AC-30`'s numerals** (136, 196 and 198 at `COLUMNS=200`, and 121/127 for
+  `issue-token`) and **`AC-31`'s** file:line offsets are the `5bee32a` baseline.
+  At `9fdc424` all six phase-bearing pages are widest **80** at `COLUMNS` 40, 80,
+  120 and 200 and byte-identical across them, and the surfaces sit at the offsets
+  section 6 records. A baseline cannot be re-measured after the change that moved
+  it; it stays labelled baseline and is never restated as current.
 
 ## 11. Condition closure, including the `S1` decision-token obligation
 

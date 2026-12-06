@@ -344,8 +344,8 @@ nine lines, and `S1-23` records the edit. The procedure above ran, and the
 
 | Step | Measurement |
 | --- | --- |
-| before the write | `git rev-parse HEAD` → `3fcf7ef…`; `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, 3079 lines; `spec/monitoring.spec` `8140ed22…`, 127 lines; differs from the previous pin: **no** |
-| after the write (working text) | `sha256sum spec/acpgen_and_monitor.spec` → `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, `wc -l` → 3237; `spec/monitoring.spec` unchanged (`8140ed22…`, 127); differs: **yes** |
+| before the write | `git rev-parse HEAD` → `dd6ee4f` (`C1`; `git rev-parse 5ce5d71^` → `dd6ee4f`), and `3fcf7ef` was the head before `C1` landed, carrying the same blob); `git show HEAD:spec/acpgen_and_monitor.spec \| sha256sum` → `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, `\| wc -l` → 3079; `spec/monitoring.spec` `8140ed22…`, 127 lines; differs from the previous pin: **no** |
+| after the write | the commit is `5ce5d719807aa8fb9cb6a2a145de10dd456c1135`; `git show 5ce5d71:spec/acpgen_and_monitor.spec \| sha256sum` → `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, `\| wc -l` → 3237; `git show 5ce5d71:spec/monitoring.spec` unchanged (`8140ed22…`, 127); differs: **yes** |
 | the commit | `C2d` records it as `git rev-parse HEAD` at its own landing, because a commit cannot state its own SHA; the constants move in `C2c`, the landing after it |
 | heading set | locator 9 (`### 11.2 Run entry phase`) is appended by `C2c`; the other eight rows are unchanged, and the security set itself does not move |
 | what the move voids | every verdict taken at `8fc1bd41` is void for the new blob; the specification gate re-runs at it (`C2d`) and the ITSO verdict is re-issued there (`C5`) |
