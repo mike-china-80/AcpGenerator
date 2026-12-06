@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The plan-review return for the pass-5 closure row and the DEV-environment rule
+  (source: `docs/plans/acpgen-v2.3.0-review-plan.md` revision v15 and its
+  `acpgen-v2.3.0-dev-contributions.md`): ten read-only consultations and a
+  rebuilt acceptance table whose every row names the commit it is measured at
+  and the control that reddens, the suite chain corrected so that only the
+  specification write is red, a third code defect registered (`C-3`, the tail
+  seed race) beside `C-1` and `C-2`, two further record defects (`R-8`,
+  `R-9`), the `SE-2` expired state given its row and the re-issuance a
+  conditional landing, and finding identifiers namespaced per seat with a rule
+  line and a check each. The step writes no `spec/`, code or test byte; the
+  specification write belongs to the landing that follows approval.
 - The plan-step records of the `achat` web-purchase CLI (source:
   `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` moves to revision v3,
   re-measured at `1aaa4e2`, with the base settled by the architect's final recommendation,
