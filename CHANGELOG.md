@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The second review return for the pass-5 closure row and the DEV-environment
+  rule (source: `docs/plans/acpgen-v2.3.0-review-plan.md` revision v16 and its
+  `acpgen-v2.3.0-dev-contributions.md`): ten read-only consultations at
+  `78edab3`, `SE-2`'s expired state moved to the one carrier that exists (a prose
+  item below its six unchanged field rows), shape 8's word-boundary anchor
+  dropped in favour of a body condition that keeps the repository's own prose
+  readable, the external `--raw` branch added to the seven masked surfaces, the
+  GUI tail's reader seam preserved by a separate resolution helper, a new landing
+  for the build-requirement floor, the vacuous acceptance checks replaced by
+  measurable ones, and the operator set cut to two acceptances with the DEV
+  release gated on them.
+
 - The plan-review return for the pass-5 closure row and the DEV-environment rule
   (source: `docs/plans/acpgen-v2.3.0-review-plan.md` revision v15 and its
   `acpgen-v2.3.0-dev-contributions.md`): ten read-only consultations and a

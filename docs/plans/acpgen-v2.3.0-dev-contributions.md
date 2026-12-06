@@ -167,3 +167,188 @@ Base of measurement: `1aaa4e2` for the plan step's wave-1 seats, `6585a3c` for i
 ## 12. What no seat could measure
 
 NVD/GHSA/OSV/KEV/EPSS/vendor consultation (no network in the consulting sessions); POSIX `0700`/`0600` on the acceptance host (umask reads `0o0`); Tk rendering and the live pane; a real ACP backend or MCP stdio session; Oracle, ODT and browser behaviour; and every post-landing acceptance value, the `L2`/`L3`/`L7` artifacts and the new test counts, because none of them exists yet. The measured values in this record are the ones the plan's §1 states, each at the commit named beside it.
+
+---
+
+# Plan-step contributions — revision v16 (second review return)
+
+The read-only consultations behind [plan revision v16](acpgen-v2.3.0-review-plan.md). Ten seats ran at base **`78edab3`** (branch `task/acpgen-v2.3.0`, tree clean, authority `5364a72a…` / 3251, pinned `ef668c20…` / 3237 at `5ce5d71`), each given its role id, the worktree, its exact `agents/<id>.md` path and the instruction to read `AGENTS.md` first and to write nothing. Two waves: `team_lead`, `analyst`, `tester`, `itso` first; `architect`, `developer`, `dba_dwh_specialist`, `documentalist`, `product_designer`, `spec_specialist` second, focused by the first. No seat was unavailable.
+
+The section numbers `1`–`12` above record revision v15 and are kept as the record; the tables below are v16's, and an id that also appeared in v15 is re-measured rather than quoted. `AC-30` counts every row of both parts.
+
+Identifier namespaces: `TL`, `AN`, `TS`, `IS`, `PD`, `AR`, `DV`, `DA`, `DC`, `SS` (v15) and `DC2` (the documentalist's second pass, whose v15 ids `DC-01`…`DC-13` remain valid for the sites `78edab3` did not move).
+
+---
+
+## 1. `team_lead` — approve-with-changes
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `TL-10` | v15 posed `SE-2`'s re-issuance as a plan blocker; `SE-2`'s earlier event (b) fires at `L2` regardless (`spec:1083`), and `L7` is conditional | An OD an active rule determines **SHALL** be recorded `auto (<rule>)` and **MUST NOT** appear in the operator set; a conditional act **SHALL** name its trigger and the landing that consumes it | the header's operator count equals §8's bullets; `SE-2` appears only as a release precondition |
+| `TL-11` | the `L4` reachability question is an operative fact: five source classes reachable, KEV page and feed refuse automated access, PSF page unreachable | The `L4` verdict **SHALL** carry one row per §1 source with URL/feed, UTC stamp and route; an unreached source **SHALL** set `BLOCKED`; no reachability question **MAY** be routed to the operator | six rows × {source, URL, stamp, route}; the KEV row names a route or the token is `BLOCKED` |
+| `TL-12` | `A2`/`A4`/`A6` were posed as authorizations; each is rule-determined, and `A6` has no object at approval | Every authorization **SHALL** be classified once as `auto (rule n)`, `auto (recommended, <role>)` or `auto (withdrawn, no object)` | each `A`-bullet carries one token; §8 states one approval plus two acceptances |
+| `TL-13` | the base moved; `CHANGELOG` anchors and the commit range are stale | A line citation into a file another task writes **SHALL** be resolved by heading in the landing commit and **MUST NOT** be typed at the base | `grep -n '^### ' CHANGELOG.md` at `L6` names the three append points |
+| `TL-14` | `docs/plans/achat-web-cli-plan.md` plans `R-A-15`, a numbered `### 11.3`, a 15/15/15 budget and the same truthup range | Only one plan **SHALL** hold a write on the authority, the truthup module or an `[Unreleased]` heading at one time | `grep -c 'Consigned recommendations (DEV\|Post-implementation recommendation register (DEV consignment)' spec/…` → 1 |
+| `TL-15` | `AC-30`'s grep returns 0 (ids are backticked) and `D-65`…`D-68` cite findings they do not restate | Every acceptance check **SHALL** return a non-zero row count, and every citation **SHALL** name the finding the decision restates | the backticked grep ≥ 90; a citation map case per `D-` row |
+| `TL-16` | `spec_specialist`'s v15 token was outside the five-token vocabulary | Every seat's verdict **SHALL** be one of the five tokens; a role-assignment objection is a finding | §7's ten rows carry only the five tokens |
+| `TL-17` | `L6` had no ITSO gate although it writes the release document's security sentences | The delivery landing **SHALL** be approved by the `tester` and the `itso` on the same commit | §3's `L6` review gate names `itso` |
+| `TL-18` | rule 8 has two written carriers; v15 opened a third and left one debt without a bound | A residue **SHALL** be carried in one of the two carriers with owner, reopen condition and bound; a note **MAY** point and **SHALL NOT** be the carrier | the closure note's `L1`/`L6` cells name owner, reopen, bound |
+| `TL-19` | a rule-8 reservation cannot dispose of a Medium residue | A Medium residue **SHALL** be disposed of along §3's three paths in the `L4` verdict; a formal acceptance **SHALL** be the operator's and time-bound | `L4` states resolved / mitigated / risk-accepted `<SE-id>` |
+| `TL-20` | seats whose measured files did not move were reconvened identically | A revision **SHALL** reconvene every seat whose measured file moved or cited text changed | every register row names a commit |
+
+## 2. `analyst` — approve-with-changes (requirements gap blocking)
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `AN-13` | §2's counts are inverted and the plan never states the request it narrows | The plan **SHALL** state the request it narrows and **SHALL** enumerate the declined request content by spec section | §2 names the spec as the request and names Part A §12, Part B and §20 |
+| `AN-14` | leaving the Part A §12 suite out is legitimate but undeclared | Every suite figure **SHALL** carry the qualifier that it counts the `tests/` tree and not Part A §12 (`R-A-08`) | `grep -c 'never a Part A section 12 count' docs/releases/v2.3.0.md` → 2 after `L6` |
+| `AN-15` | `R-A-10` obliges one `S1` item per revision, and `1aaa4e2` has none | Each `spec/` revision **SHALL** carry exactly one `S1` item; a revision that landed without one **SHALL** be recorded by a retroactive item | `grep -cE '^[0-9]+\. \*\*S1-'` → 25 at `L2`; the expected range reads `1..25` |
+| `AN-16` | the `Disposition` cell v15 ordered the writer to edit exists in no carrier, and the token already sits in `Reopen trigger` | The state **SHALL** be written where it exists and **SHALL** keep the six field names and add no seventh row | `grep -c 'EXPIRED — re-decision required'` → 2; `grep -c '^| Reopen trigger |'` → 2 |
+| `AN-17` | `SE-1`'s earlier event reads "the same … : the first landing whose `Version` row is not `v2.3.0`" and the plan never records its reading | The plan **SHALL** record which event applies and the write **SHALL** state it | `S1-24` names `SE-1` and the event letter |
+| `AN-18` | four of eight landings carried no preview, three no expected value, none a limit | Each landing **SHALL** carry Outcome, Preview, Test steps, Expected and Limits | `grep -c '\*\*Preview\.\*\*'` on the plan → 8, likewise Expected and Limits |
+| `AN-19` | `L0`'s outcome admitted two exclusive results | An outcome statement **SHALL** name exactly one observable result | `L0`'s outcome equals `AC-29`'s row |
+| `AN-20` | the DEV clause has no exercising path | The verdict after the write **SHALL** state how many recommendations it consigns and how many rows the register holds | the `L4` record carries both numerals |
+| `AN-21` | `docs/releases/v2.3.0.md:13` claims a granted verdict "at the blob this version ships" and is in no check | A sentence naming a verdict **SHALL** name the blob the release ships or read the verdict void | `AC-26` names `:13` |
+| `AN-22` | `AC-nn` means three different things in three documents | Every acceptance id **SHALL** be read with its defining document | the rewritten `R-A-14` check reads `closure note AC-27` |
+
+## 3. `tester` — reject as written, on text only
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `TS-07` | the table is measured at a stale base | Every `(base)` value **SHALL** name the revision `git rev-parse HEAD` returns when the table is written | the `Base` row equals `git rev-parse --short HEAD` |
+| `TS-08` | the `CHANGELOG` anchors moved and the heading count did not | A `CHANGELOG` anchor **SHALL** be heading text plus the line measured at the base | `grep -n '^### Fixed' CHANGELOG.md \| head -1` → `288:` at the base |
+| `TS-09` | the commit range is 25 and the graded set has no extractor | The graded set **SHALL** be produced by a named command over a named file | `AC-24`'s `comm -3` prints nothing at `L6` |
+| `TS-10` | `AC-22` is already satisfied at the base | Each verdict check **SHALL** probe a path that does not exist before the landing | `test -f docs/tasks/acpgen-v2.3.0-itso-verdict.md` is false at `L3` |
+| `TS-11` | `AC-27`'s pathspec is not an ERE and `AC-30`'s regex matches nothing | An acceptance command **SHALL** be shown to return a non-empty, non-trivial value on the base | both commands run twice, once against a mutated copy, with differing values |
+| `TS-12` | the suite chain is false: `L2` reddens `test_release_docs` because the carriers disagree | A state a landing writes into a carrier **SHALL** be written into all carriers in the same landing or into a cell a named case asserts | `-m unittest test_release_docs` green at `L2` |
+| `TS-13` | the case ledger does not close and no total is typed | Each landing's count **SHALL** be base plus the case ids it names | `git show <landing>:tests/<module>.py \| grep -c '^    def test'` equals the recorded delta |
+| `TS-14` | the red proofs are unobtainable on a plain copy | A red-then-green claim **SHALL** name the two trees, the transplanted module and the failing tail | `AC-05` and `AC-25` carry all three |
+| `TS-15` | the mask leak width is mistyped | The mask **SHALL** precede the clip, proven at the upper boundary of each scheme's window | pads 180-194 / 180-193 / 180-186 measured per scheme |
+| `TS-16` | the redaction module names six surfaces into one fixture and its control patches the wrong binding | `RAW` cases **SHALL** use their own fixture and every control **SHALL** patch the binding production calls | the six-surface case's line count is unchanged; a `redact_text`-to-identity copy reddens |
+| `TS-17` | `AC-14` anchors a phrase no single line carries | A diff-scoped check **SHALL** name its line range and every anchor **SHALL** be a single-line substring | `grep -c 'reads live'` → 0 on the base |
+| `TS-18` | `AC-31` measures the wrong artifact | The moved-golden set **SHALL** be a `git diff --name-only` over `docs/design/demo/expected/` | the diff names `12` and `13` only |
+| `TS-19` | the DEV literal, the register heading and the marker parity have no case | Each clause of the write **SHALL** be asserted by a case that reddens on the base | three cases red at `78edab3`, green at `L2`/`L3` |
+| `TS-20` | the planted-control protocol is undefined | A control run **SHALL** declare its copy location, `.git` presence and expected `Ran`/`skipped` pair | each copy run's recorded pair equals the declared one |
+
+## 4. `itso` — blocked at the reviewed blob
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `IS-08` | two of six sources unreachable, so the token is `BLOCKED` and not `WITHHELD` | A verdict **SHALL** record per source the URL/feed, the UTC stamp and the result or `UNREACHABLE`; an unreachable source **SHALL** set `BLOCKED` | six rows; `grep -c 'UNREACHABLE'` → 2 with the token `BLOCKED` |
+| `IS-09` | `setuptools>=68` admits four advisories and is in no lock | Every build requirement **SHALL** carry a lower bound at or above the highest fixed version and **SHALL** appear in a hash-pinned lock | the floor is at least 84.1.0 and the lock carries a hash or the pending state |
+| `IS-10` | shape 8's `\b` anchor leaves a glued provider key unmasked | A prefixed key **SHALL** be masked wherever it occurs, with no preceding word-boundary requirement | `redact_text('padXsk-…')` masked; `'the risk-accepted row'` unchanged |
+| `IS-11` | the at-rest residue is not a reservation | A Medium residue **SHALL** be disposed of along §3's three paths; a formal acceptance **SHALL** be time-bound and the primary thread's | the `L1` cell carries the six parts; `A7` exists |
+| `IS-12` | `SE-2`'s event (b) fires at `L2`, so a `GRANTED` verdict there is forbidden | Where an acceptance's earlier event fired, the authority **SHALL** read `EXPIRED` and the verdict **SHALL** be `BLOCKED` | `AC-21` and `AC-22` |
+| `IS-13` | a re-issued `SE-2` has a ceiling in prose and no control | A re-issued acceptance **SHALL** carry an `Expiry (UTC)` no later than the recorded ceiling and earlier event | a case parses both cells |
+| `IS-14` | §6.1 understates §5's duties: evidence, impact, action, revert, escalation | The clause **SHALL** carry those four duties and **SHALL** keep 14/14/14 | the clause contains the five substrings; a planted `PROD` reddens |
+| `IS-15` | `external.py:255` is a fifth `RAW` surface named nowhere | The surface sentence **SHALL** name every path that prints a `RAW` line | the amended `R-A-03` carries all seven names |
+| `IS-16` | masking `--raw` unlabelled makes a forensic surface silently untrue | `--raw` **SHALL** print one `Warning: ` line naming the masked count and **MUST NOT** alter stdout | stdout bytes equal, one stderr line |
+| `IS-17` | "security clause set" is used once and defined nowhere | The set **SHALL** be a closed list of item identifiers in the authority | `grep -c 'security clause set'` has a definition site |
+| `IS-18` | the pane debt's reopen condition names the wrong seam | The debt **SHALL** name the five reader seams | five names in the debt row |
+| `IS-19` | the finding violates a norm already in force | The record **SHALL NOT** present the mask as a new norm | `L5` states the violation |
+| `IS-20` | the verdict reviewed v15 while the assignment named v16 | A verdict **SHALL** name the revision and commit it reviewed | the verdict names both |
+
+## 5. `product_designer` — approve-with-changes, impact present
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `PD-09` | the demo's four-way equality is a tautology and three renderer calls | Every captured file **SHALL** be the stdout of the surface its row names and **SHALL** be compared with that surface's own entry point | no `pane = transcripts.render(RECORDS` line; no `== journal ==` |
+| `PD-10` | two goldens move, not one | The expected diff set **SHALL** be declared per landing and **SHALL** equal the measured set; the tree **SHALL** stay at 17 files | the name-only diff is `{12, 13}` |
+| `PD-11` | the printed summary is quoted by three documents | The demo **SHALL** print one verdict line per captured surface naming surface, entry point and verdict | `grep -c 'four renderer surfaces'` → 0 and 0 |
+| `PD-12` | the pane's `RAW` behaviour is asymmetric per seam | No sentence **SHALL** state the pane drops or renders a stored non-JSON line without naming the seam | a delta case asserts the masked `RAW` reaches the queue, a reset case asserts it does not |
+| `PD-13` | the surface enumeration is short by three and the rewrite would delete one | The amended items **SHALL** name the union of seams and **MUST NOT** remove a surface the current text names | the amended `R-A-03` carries all seven |
+| `PD-14` | the `--raw` notice is right on stderr and unstated in the spec | `--raw` **SHALL** print one `Warning: ` line, ASCII, at most 80 columns, and **MUST NOT** use the `RAW` label | the regex matches once; `awk 'length>80'` → 0 |
+| `PD-15` | the 80-column budget binds stdout only | Every stderr line **SHALL** fit 80 display columns | `awk 'length($0)>80'` on each `*.err` → 0 |
+| `PD-16` | a nine-cell row is readable only as one physical line | A register row **SHALL** be one physical line of exactly nine cells with no unescaped `|` | a truthup case splits every row into nine; a planted `|` reddens |
+| `PD-17` | the debt names one seam for a behaviour spanning five | The debt row **SHALL** name the five seams | five names |
+| `PD-18` | the `RAW` presentation rule needs one sentence | A rendered `RAW` line **SHALL** be masked before it is clipped, at the same budget, with no boundary requirement | each scheme planted at the clip boundary, glued and spaced |
+
+## 6. `architect` — approve-with-changes, sequencing ruled
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `AR-16` | both plans write the same eleven lines and both claim exclusivity | This plan's write **SHALL** land first; the second writer **SHALL** re-derive every numeral and **SHALL NOT** open a second carrier | one `spec/` path in `L2`; one carrier heading in the file |
+| `AR-17` | `SE-2`'s state has no cell to land in | The state **SHALL** be one keyword-free prose item after the six-field table; the field rows **SHALL** stay byte-identical | token count 2; the six rows' diff → 0 |
+| `AR-18` | the security clause set is used once and defined nowhere | The definition **SHALL** be one sentence of the same prose item, keyword-free | `AMENDED_BLOCKS`'s `§11.2` parity stays green |
+| `AR-19` | `L1b` needs its own landing and must not touch the runtime lock | A landing moving the build floor **SHALL** own the floor, the asserting case, the hash carrier and the note | `git diff --name-only` shows no existing lock |
+| `AR-20` | `DECLARED_UNNUMBERED` is the only control that sees the register heading | The constant **SHALL** hold the exact heading; `DECLARED_HEADINGS` **SHALL** stay nine; the case **SHALL** assert three properties | the constant's case reddens on a rename, a number and a level change |
+| `AR-21` | a `CHANGELOG` anchor cannot be a line measured at the base | Each landing **SHALL** re-measure its anchor at the commit it writes from | the heading and its line are both recorded |
+| `AR-22` | `L1` stays one landing with the shape boundary folded in | `L1` **SHALL** carry both changes under one gate and prove each load-bearing | a glued-pad case red at the base, green at `L1`, red under the order-only plant |
+
+## 7. `developer` — approve-with-changes, `L1` incomplete as written
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `DV-08` | `C-1` confirmed with a measured tail; `render_text_lines` has zero callers | The `L1` diff **SHALL** add every name its body uses and **SHALL NOT** leave `render` referenced | `views.follow_transcript.__code__.co_names` contains `render_text_lines`, not `render` |
+| `DV-09` | a 4-tuple breaks `monitor.py:454` and three cases | The reader's arity **SHALL** be unchanged, or every call site **SHALL** be named in the landing | `git diff --name-only <L1>^..<L1>` equals §3's list |
+| `DV-10` | the delta cannot carry `RAW` without `keep_raw`, and `external.py:298` masks nothing | Every surface that prints a stored line **SHALL** mask it before clipping | one case per surface |
+| `DV-11` | the stated shape fix over-masks eleven prose tokens | Shape 8 **SHALL** mask a glued key and the detector **SHALL** require a digit or an upper-case letter in the body | the glued key masked, the prose unchanged |
+| `DV-12` | mask-then-clip falsifies the `RAW` label row and its case | The write **SHALL** amend the row and its literal in the same commit | `grep -c 'RAW <clipped text>'` → 0 |
+| `DV-13` | the floor edit reddens an existing case, and the hash is not producible offline | The landing **SHALL** update the assertion, declare the hash state and name where the pin is enforceable | `test_acpgen_packaging` green at the landing |
+| `DV-14` | `SE-2`'s state has one carrier that exists at `L2` | The state **SHALL** be one line outside the six-field table in each carrier | a case per carrier |
+| `DV-15` | the ledger's names and arithmetic | Each landing **SHALL** state its module's count as base plus the ids it adds | the measured `Ran N` equals the stated `N` |
+| `DV-16` | the hybrid-tree recipes | A red-then-green claim **SHALL** name the transplanted module, the tree and the tail | three fields present |
+| `DV-17` | six citations do not carry what v15 says | An anchor **SHALL** be given by heading plus a line measured at the base | the four `CHANGELOG` values match |
+
+## 8. `dba_dwh_specialist` — approve-with-changes, no impact in its dimension
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `DA-08` | `AC-27`'s negative is false over the graded range and its pathspec is not an ERE | The collateral control **SHALL** be a `grep -E` over `git diff --name-only`, and a negative over the graded range **SHALL** name every carrying commit | the count over `base..<L6>` → 0; `dd6ee4f` and `4cef299` named |
+| `DA-09` | the reader change breaks the GUI tail in a file no landing may edit | The change **SHALL** keep the arity or **SHALL** name every call site, `monitor.py` included | `monitor.py` appears in `L1`'s list or is unchanged |
+| `DA-10` | the `C-2` remedy re-creates `C-2` | The window and the seed **SHALL** come from the live path's `lstat`; a `.gz` **MUST NOT** be their source | the re-seed equals the live size, never the archive's |
+| `DA-11` | the six `SE-2` cells are the only carrier of `DB-04` | The state **SHALL NOT** be written into a field cell | the field-row diff → 0; `DB-04` named in §9 |
+| `DA-12` | `test_design_asbuilt.py` is the goldens' real guard and no landing named it | `L6` **SHALL** name and run it; `AC-31` **SHALL** be a name-only diff | the module is in `L6`'s list and green |
+| `DA-13` | the build landing has two unnamed files | The landing **SHALL** name `pyproject.toml`, the asserting case and the hash carrier | `test_acpgen_packaging` green; the carrier named |
+| `DA-14` | a reservation covering a stored secret must name the artifact | It **SHALL** name the live file and `<name>[.N].gz`, carry a bound and state that rotation does not remove the bytes | the `L1` cell carries a `.gz` glob, an owner and a UTC bound |
+| `DA-15` | the migration contract and Part B are already guarded | Each `spec/`-touching landing **SHALL** declare `test_orchestration_phase_migration` as a test step | 19 cases `OK` at `L2`, `L3`, `L7` |
+
+## 9. `documentalist` — approve-with-changes
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `DC2-01` | no document names the blob the tree carries | Every document naming a verdict **SHALL** also state the carried blob, its line count and the commit that produced it | `git grep -n '5364a72a' -- docs ':!docs/plans'` → at least 3 lines with `/3251` |
+| `DC2-02` | `R-1`'s template would install a new false claim | A sentence reporting a verdict **SHALL** name the token, the blob, the commit and whether the tree still carries it | every `GRANTED` sentence matches that shape |
+| `DC2-03` | `R-3`'s site set is short by one | A cardinality sentence **SHALL** equal the module's declared locator count | `grep -c '^    (DOCUMENT_'` → 9; `:87` corrected |
+| `DC2-04` | the `CHANGELOG` anchors are refuted and a line anchor is not implementable | A `CHANGELOG` append point **SHALL** be named by category heading inside `[Unreleased]` | 17 `###` headings; the three bullets sit under their headings |
+| `DC2-05` | a second writer claims the same headings, and its own value is stale | Two tasks **SHALL** take disjoint category headings or append at a block's end | the two landings' anchors are disjoint |
+| `DC2-06` | the state has no cell, and the two clauses are mutually exclusive at `L2` | The state **SHALL** be carried in a cell that exists in all three carriers, byte-identically | `test_release_docs` green at `L2` |
+| `DC2-07` | `AC-nn` is minted twice more than v15 knew | An acceptance id **SHALL** be read only with the document that defines it | no bare `AC-nn` outside its defining table |
+| `DC2-08` | the pass has no task note | Every landing **SHALL** have one row in the pass's note naming outcome, preview, steps, expected value and carrier | the note carries a row per landing |
+| `DC2-09` | the nine cells have no home for evidence, impact and action | The recommendation cell **SHALL** carry the three labelled clauses; a legend line **SHALL** name the disposition set | a row splits into nine cells; the legend exists |
+
+## 10. `spec_specialist` — approve-with-changes
+
+| Id | Finding | Rule line | Check |
+| --- | --- | --- | --- |
+| `SS-10` | §6.1's carve-out sentence is false against `agents/itso.md:34` | The clause **SHALL** state that §3's unresolved-finding rule governs blocking findings and that a §5 non-blocking finding is documented-and-tracked | the front-matter region carries §3, §5 and `unresolved` |
+| `SS-11` | `IS-14` has no stated bearer and the clause carries no keyword | `R-A-10`'s member list **SHALL** gain one member bearing the clause; the clause **MUST NOT** gain a keyword, a marker or an id | the front matter's keyword count → 0; document-wide 14 == 14 |
+| `SS-12` | the disposition vocabulary contradicted itself | The cell **SHALL** carry exactly one of `open`, `fixed <id>`, `risk-accepted <SE-id>` | a case over every `^| DEV-` row |
+| `SS-13` | the register's placement makes a both-parts section a Part B section | The section **SHALL** state where it sits and that it is scoped to the file | the constant names the part letter |
+| `SS-14` | `R-A-10`'s sentence is three obligations, and its numeral was wrong | One obligation per sentence with objects enumerated as members; the numeral **SHALL** be measured | the member list has at least three entries; the check reads `1..25` |
+| `SS-15` | `R-A-02`'s sentence carries an unmeasurable escape clause | The pane's behaviour **SHALL** be stated as the tree's fact | `grep -c 'while the named debt is open'` → 0 |
+| `SS-16` | the surface list has two owners and both are false at the code | The closed list **SHALL** be stated once and the other item **SHALL** cite it | one occurrence of the list, seven names |
+| `SS-17` | §6.5 named a carrier that does not exist | The state **SHALL** be prose outside both field tables; the six rows **MUST** stay byte-identical | token count 2; the row diff → 0 |
+| `SS-18` | the requirement budget has no stated map | The plan **SHALL** state where each addition rides without moving 14/14/14 | §6.6's table |
+| `SS-19` | `S1-24`/`S1-25` are undesigned and five numerals move | Each `S1` item **SHALL** be designed and every numeral **SHALL** be measured | the five numerals listed in `D-95` |
+| `SS-20` | the three missing cases have no home | Each **SHALL** live in a named module with its expected value and its plant | three cases red at the base |
+| `SS-21` | the cross-plan conditional is stated nowhere | The plan **SHALL** state the conditional and the collapse in one place | §3.0's five sub-rules |
+| `SS-22` | the revision row did not match its commit | The Revision row **SHALL** name the revision the carrying commit records | `git log -1 --format=%s` contains `v16` |
+| `SS-23` | `SS-04`'s check is vacuous (the phrase wraps) | An anchor **SHALL** be a single-line substring | `grep -c 'increment register of the part'` → 0 after `L2` |
+
+---
+
+## 11. What every seat agreed on in v16
+
+1. The pass-5 blocking set is not reclassified by the DEV clause, and `C-1` is not consignable.
+2. The mask fix is one edit site plus a shape boundary plus the external `--raw` branch; masking precedes clipping on every one.
+3. `SE-2`'s state goes where a cell exists — prose below the six-field table — and the six rows stay byte-identical.
+4. The two plans cannot both hold the authority; this plan lands first, and the second re-derives everything.
+5. The at-rest residue is the operator's formal acceptance, not a reservation, and `SE-2`'s re-issuance gates the release, not the plan.
+6. The `L4` token is `BLOCKED` while a source is unreachable; a substitute feed does not clear a gap.
+7. No numeral is typed against a head, and no count is claimed that was not run.
+8. No test count, no "all green", and no POSIX, Tk, MCP, Oracle, ODT or browser claim may be made on this host.
+
+## 12. What no seat could measure in v16
+
+A KEV page or a PSF security page (both unreachable); the compliant `setuptools` wheel hash (no network, no compliant wheel on disk); POSIX `0700`/`0600` (`os.umask` reads `0o0` here); Tk rendering and the live pane; a real ACP backend or MCP stdio session; Oracle, ODT and browser behaviour; and every post-landing acceptance value, because none of them exists yet. The measured values in this record are the ones the plan's §1 states, each at the commit named beside it.
