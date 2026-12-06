@@ -4,7 +4,7 @@
 | --- | --- |
 | Task | `L4`, and the record half of `L5`, of [the plan](../plans/acpgen-v2.3.0-release-cut-plan.md) revision v2, sections 3, 4 (`AC-15`…`AC-23`) and 10; the plan orders eight landings `V0`, `L1`, `L1b`, `L2`, `L3`, `L4`, `L5`, `L6` |
 | Owner | `documentalist`, one writer for this note. The verdict in section 7 is the `itso`'s text, transcribed from the review that issued it; no fact, stamp, identifier, condition or owner in it is restated, softened or dropped |
-| Branch | `task/acpgen-v2.3.0`, base `922451b`, head at this landing `b2168dd` (`git rev-parse --short HEAD`). No branch named `task/acpgen-v2.3.0-cut` exists and no worktree `build/wt/v2.3.0-cut` was created — section 1.3 records that deviation and its reason |
+| Branch | `task/acpgen-v2.3.0`, base `922451b`, head at this landing `4c5eaf9` (`git rev-parse --short HEAD`); the note spans three landings of one cut (`L4` `2698d68`, `L5` `4c5eaf9`, `L6` this landing). No branch named `task/acpgen-v2.3.0-cut` exists and no worktree `build/wt/v2.3.0-cut` was created — section 1.3 records that deviation and its reason |
 | Scope | Documentation only. Three files: this note (new), [the aggregate note](acpgen-v2.3.0.md) section 8, and [the release document](../releases/v2.3.0.md) — two table rows moved together, one falsified clause deleted, and one additive supersession note at the head of its section 6 (section 1.3(c)). No file under `spec/`, `orchestration/`, `acpgen/`, `tests/` or `docs/design/` is edited; `pyproject.toml`, `CHANGELOG.md`, `AGENTS.md`, `agents/` and the closure note belong to other landings or to other runs |
 | Measurement frame | win64 CPython **3.14.7** (`MSC v.1944 64 bit`, `Windows-11-10.0.26300-SP0`), sqlite **3.50.4**, repository `.venv`, `git`, `sha256sum`, `wc -l`, `grep` and `sed` on the same worktree. Every figure below is quoted with the command that produced it and the commit it was measured at |
 | Authority pin | `sha256` `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00`, **3298** lines, introduced by `7ff8e79` and re-pinned at `e24f168` (the constants `PINNED_COMMIT`, `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT` of `tests/test_spec_blob_pin.py`). **The pairs, so no reader has to infer them:** before it `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251** lines at `1aaa4e2`, and before that `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237** lines at `6639bbf`, the blob whose verdict is **void** (section 7) |
@@ -25,14 +25,16 @@ against `HEAD` when the landing that carries it cannot state itself (`D-27`).
 The cut made the tree shippable as `v2.3.0` under its own authority: one `spec/`
 write that pins the mask norm the code satisfies, a mask fix on every surface
 that prints a stored line, a build-requirement floor as a parsed predicate, the
-re-pin, and the two verdicts re-issued at the blob that ships. **This landing,
-`L4`, delivers the second verdict and the records that carry it**: the `itso`
+re-pin, and the two verdicts re-issued at the blob that ships. **`L4` delivered the second verdict and the records that carry it, `L5`
+delivered the design discharge and the debt carriers, and `L6` — this landing —
+closes the records**: the `itso`
 re-read the clause set at `ce646b64` / 3298 and returned **GRANTED WITH
 CONDITIONS** with five blocking conditions `C-2`…`C-6` (section 7), and this note
 plus two rows of the release document and one supersession block in the aggregate
 note say so in the carriers a reader opens.
 
-**What it writes, and nothing else.**
+**What `L4` wrote, and nothing else** — the later landings' paths are in
+section 2.7, section 2.8 and section 2.9:
 
 | Path | Change | Gate |
 | --- | --- | --- |
@@ -118,9 +120,9 @@ between them that the cut did not write are named in section 1.3(a).
 | `L1b` | `1649698` | the build floor: `pyproject.toml` at `setuptools>=84.1.0`, asserted as a **parsed** predicate against one constant | `1428` |
 | `L2` | `7ff8e79` | the single `spec/` write: the mask norm beside `R-A-03`, `### 11.3` with `R-A-15` and its six-field register, `S1-24`, two declared range moves, `SE-2` re-issued — with the two `SE-` cells of the release document and of the closure note restated in the same commit | `1430`, **exactly one failure**, `test_the_authority_blob_is_the_pinned_blob` |
 | `L3` | `e24f168` | the re-pin naming `L2`: `PINNED_COMMIT` = `7ff8e79…`, `AUTHORITY_SHA256` = `ce646b64…`, `AUTHORITY_LINE_COUNT` = `3298`, previous-pin comment | `1430`, `OK (skipped=11)` |
-| `L4` | **this landing** | the ITSO verdict at the shipped blob, and its record carriers: this note, the aggregate note's section 8 block, and the release document's two rows | `1430`, `OK (skipped=11)` |
-| `L5` | **the next landing** | the corrections of fact and the design discharge: the closure note's per-landing table and the `DB-16`/`C-5` carriers, the as-built row, `docs/README.md`, `docs/design/review.md`, `docs/tasks/transcript-renderer.md` (`product_designer` review) | plan: `1431` |
-| `L6` | **the landing after** | the release documentation: the `CHANGELOG.md` bullet, the withdrawal record of `spec/orchestrator_gui.spec`, the OD follow-up report and this note's final revision | plan: `1431` |
+| `L4` | `2698d68` | the ITSO verdict at the shipped blob, and its record carriers: this note, the aggregate note's section 8 block, and the release document's two rows | `1430`, `OK (skipped=11)` |
+| `L5` | `4c5eaf9` | the corrections of fact and the design discharge, measured in section 2.7: the as-built amendment row, `FR-17`/`FR-18` and the tally, the discharged design verdict, `docs/README.md`'s withdrawn row, `AGENTS.md`'s profile count, `DB-16` in both carriers, and the six-field at-rest acceptance in this note and in the closure note | `1431`, `OK (skipped=11)` in the main worktree; `Ran 1431`, `OK (skipped=15)` in a clean detached worktree at `4c5eaf9`, the four extra skips being the git-history cases a linked worktree cannot run |
+| `L6` | **this landing** | the release documentation: the `CHANGELOG.md` bullet (the console's step of this landing, not this writer's), the withdrawal record (section 2.9), the OD follow-up report (section 5.2), the twenty-seven-row acceptance table (section 4.6) and this note's final revision | `1431` |
 
 ### 2.1 `V0` — the base, measured and not scheduled
 
@@ -194,7 +196,7 @@ its comment carries the previous pin and the reason for the move. One file,
 **Expected.** `Ran 26`, `OK`. **Limits.** the re-pin names a commit that already
 carries the blob, never its own commit.
 
-### 2.6 `L4` — the verdict, and these records (this landing)
+### 2.6 `L4` — the verdict, and its record carriers
 
 **Outcome.** The `itso` re-read the nine declared security clauses at
 `ce646b64` / 3298 and issued **GRANTED WITH CONDITIONS**, discharging the reject
@@ -206,45 +208,110 @@ section 7, the aggregate note's section 8 supersession block, and the release
 document's `Security status` and `Authority` rows — the last two required to move
 **together** by `C-3`, because correcting one leaves the table asserting two
 blobs in adjacent rows. **Preview.** the greps of section 3.4, which redden on the
-record this landing replaces. **Test steps.** `./.venv/Scripts/python.exe -B -m
+record that landing replaced. **Test steps.** `./.venv/Scripts/python.exe -B -m
 unittest tests.test_release_docs` and the four `grep -c` rows of section 4.
 **Expected.** `Ran 19`, `OK`; `5364a72a` at least 3 times in the release
 document, `did not move it` 0 times, `## ` still 10. **Limits.** a verdict binds a
 blob: a later write under `spec/` voids it, and it approves no capability, no
 Part B increment and no block code (section 6).
 
-### 2.7 `L5` — the next landing: corrections of fact and the design discharge
+### 2.7 `L5` — the corrections of fact and the design discharge
 
-**Not this landing, and named so the split is legible.** `L5` owns the closure
-note's per-landing table (with the `DB-16` and `C-5` rows it owes), the as-built
-row of `docs/design/as-built/transcript-renderer.md`, `docs/README.md`'s
-description of the component, the design review sheet `docs/design/review.md`,
-and the discharge of the renderer's pending `product_designer` verdict in
-`docs/tasks/transcript-renderer.md`. Its gate is `AC-18`…`AC-22` and a
-`product_designer` review; its corrections are additive, so no row a test counts
-is replaced (`D-10`). Measured now, so the next landing starts from a value and
-not from a memory: `grep -c 'DB-16' docs/releases/v2.3.0.md
-docs/tasks/acpgen-v2.3.0-closure.md` → `0`, `0` (`AC-19`, condition `C-5`), and
-`grep -n 'product_designer' docs/tasks/transcript-renderer.md` shows the
-design verdict still open at `:22` and at `:303`, in the form
-`` `product_designer` **pending** ``. The plan's `AC-22` pattern omits the
-backticks around the id, so the plan's own command returns `0` on this file —
-measured, and the reason `L5` must re-derive that expectation instead of
-inheriting it. **`L5` landed and did exactly that:** the sheet now reads the
-designer **approved at `2698d68`**, code `ASB-ACCEPT-RENDERER-MASK-01`, and the
-same file's review paragraph names the widths the walk covered. Measured after
-that edit: `grep -c 'product_designer` → `1` for the approved row and `0` for the
-pending form.
+**Landed at `4c5eaf9`, measured.** What it wrote, file by file: one amendment row
+in `docs/design/as-built/transcript-renderer.md` §3 (the row *after* the
+invariant it qualifies — no row replaced, no fence, still one `Derived from:`
+line); `FR-17` and `FR-18` in `docs/design/review.md` with their codes
+`ASB-ACCEPT-RENDERER-MASK-01` and `ASB-DEFER-MASK-CAP-18`, and a tally that now
+reads "Eighteen friction points" with three accepted and seven deferred;
+`docs/tasks/transcript-renderer.md`'s status row and closing paragraph, the
+designer **approved** and `tester`/`itso` still pending, plus the section 11
+`--raw` comment; the deleted `docs/README.md` row for the withdrawn component;
+`AGENTS.md`'s profile count; the `DB-16` row in the release document and in the
+closure note's §11.3; the six-field at-rest acceptance in this note (§7.4) and in
+the closure note's per-landing table; and one case in
+`tests/test_release_docs.py`.
 
-### 2.8 `L6` — the landing after: the release documentation
+Measured after that landing, and the reason each figure is quoted rather than
+described: `grep -c 'DB-16' docs/releases/v2.3.0.md
+docs/tasks/acpgen-v2.3.0-closure.md` → `1`, `2` (one register row per carrier,
+each with owner `dba_dwh_specialist` and a reopen condition, plus the landing row
+that names what it carried); `grep -c 'raw_line'
+docs/design/as-built/transcript-renderer.md` → `1`; `grep -c
+'ASB-ACCEPT-RENDERER-MASK-01' docs/design/review.md` → `1` and `grep -c
+'ASB-DEFER-MASK-CAP-18'` → `1`; the backticked pending form in
+`docs/tasks/transcript-renderer.md` → `0` where the base read `1`; `grep -c
+'orchestrator_gui.spec' docs/README.md` → `0`; `grep -c 'eleven' AGENTS.md` → `1`
+and `grep -c 'operator_delegate' AGENTS.md` → `4`; `Ran 54`, `OK` on the two
+design modules; `Ran 20`, `OK` on `tests.test_release_docs`; `Ran 1431`,
+`OK (skipped=11)` on the discovery line.
 
-**Not this landing.** `L6` owns the `CHANGELOG.md` bullet inserted at a text
-anchor inside its own bullet and adding no heading (`D-25`), the withdrawal
-record of `spec/orchestrator_gui.spec` with its text and its reason (`D-12`,
-`Q1`/`Q4`, condition `C-2`), and the OD follow-up report marked *determine before
-next run* (`D-23`). Its gate is `AC-24`…`AC-27`. Measured now:
-`ls spec/orchestrator_gui.spec` still answers, so `C-2` is **open**, and the file
-is another writer's path today.
+Two things `L5` recorded honestly rather than smoothing over, both still true.
+The plan's `AC-22` pattern `'product_designer \*\*pending\*\*'` measures `0` at the
+base **as well**, because that cell writes the id in backticks; the pattern that
+reddens on the defect is the backticked one, `1` before and `0` after. And the
+plan's `AC-09` invocation `-m unittest tests.test_acpgen_packaging` cannot import
+the sibling `support` package from the repository root at the base either, so the
+build floor is measured by `discover -s tests -p test_acpgen_packaging.py` →
+`Ran 42`, `OK`. Both are rows of section 4.6.
+
+### 2.8 `L6` — the release documentation (this landing)
+
+**This is the landing.** `L6` closes the cut's records: this note's final
+revision (the landing table above, the twenty-seven-row acceptance table of
+section 4.6, the OD follow-up report of section 5.2 and the withdrawal record of
+section 2.9), and the `CHANGELOG.md` bullet inserted at a text anchor inside its
+own bullet and adding no heading (`D-25`) — that bullet is the console's step of
+this landing, not this writer's, and this note does not stage it. Its gate is
+`AC-24`…`AC-27`, measured in section 4.6.
+
+Measured at `4c5eaf9` and restated here because a reader will look for them:
+`grep -c '^## ' docs/tasks/acpgen-v2.3.0-release-cut.md` → `7`, the note's own
+seven sections in the order `D-15` fixes; `grep -c 'DB-24'` → `2` in this note
+(`AC-19`'s half); `Ran 1431`, `OK (skipped=15)` in a clean detached worktree at
+`4c5eaf9`. One obligation of this landing belongs to the console rather than to this note:
+the physical removal of `spec/orchestrator_gui.spec` from `spec/` (§2.9). At the moment this
+revision was written that removal had happened in the working tree and was
+**staged** — `git status --porcelain -- spec/` → `D  spec/orchestrator_gui.spec`
+— and the commit that carries it is the console's step, not this writer's.
+
+### 2.9 The withdrawal of the foreign component spec (this landing, `C-2`, `Q1`/`Q4`)
+
+`spec/orchestrator_gui.spec` **was withdrawn from `spec/` at this landing.** Three
+of its clauses could not stand beside the authority: as written, component v1.2
+required a **container-served web surface and a network listener**, which Part A
+section 2 forbids; it required a **literal loopback bind and a token in a body**,
+against Part B section 20.2 `V7`, `V9` and `V10`; and its **read-only state mount**
+(`R-OG-4.3`) contradicted the presence-inference migration of
+`orchestration/state.py`. A text that contradicts the authority on three counts is
+not a component specification, and keeping it in `spec/` would have left the
+directory asserting two incompatible control planes.
+
+It is therefore **not in force**. Nothing in this build is specified by it, and
+**no surface it described exists in this build**: the console serves its own
+loopback pages under Part A §20 and the tail of a run is the renderer of §16.8,
+not the container-served web UI that spec sketched. It re-enters only through
+**its own normative gate**, as a **Part A section 2 amendment**, reviewed by the
+`spec_specialist` and re-issued at the blob that amendment creates — the same
+procedure any component text owes the authority.
+
+**One residual this cut does not discharge, and must not be read as
+discharging.** The withdrawn text's derived mirrors — `spec/orchestrator_gui.md`
+and `spec/orchestrator_gui.fr.md` — are **tracked files of the concurrent
+orchestrator-gui run**, they describe the surface as existing, and they were
+**not withdrawn by this cut**. Owner: that run. Reopen condition: its own
+withdrawal, or its approval through the gate above. Until one of the two happens
+the repository carries a withdrawn specification's prose in two mirror files, and
+this note says so rather than counting the withdrawal as complete.
+
+**Measured at the moment this paragraph was written, because a ruling and a
+working tree are two different facts.** `ls spec/orchestrator_gui.spec` →
+`No such file or directory`: the file is gone from the tree, and
+`git status --porcelain -- spec/` → `D  spec/orchestrator_gui.spec`, its deletion
+**staged** and uncommitted, the commit being the console's step of this landing
+rather than a write of this note's writer. `grep -c 'orchestrator_gui.spec'
+docs/README.md` → `0` after `L5` deleted the index row, and `grep -c
+'orchestrator_gui.spec' docs/releases/v2.3.0.md` → `1`, a condition to withdraw the
+file rather than a citation of it as in force.
 
 ## 3. How to try it
 
@@ -313,8 +380,10 @@ grep -c '^## [0-9]' docs/tasks/acpgen-v2.3.0-closure.md                         
 
 ## 4. Verification evidence
 
-Measured at this landing unless the row names another commit. The `R` column is
-what reddens when the row stops being true.
+Measured at this landing; a row that names a commit was measured on that
+commit's text (`git show <rev>:<path>`) rather than on the working tree, which a
+concurrent run is writing (section 6). The `R` column is what reddens when the
+row stops being true.
 
 ### 4.1 The suite chain, landing by landing
 
@@ -325,7 +394,7 @@ what reddens when the row stops being true.
 | `L1b` | `1649698` | `Ran 1428` | a floor left as a literal, or below `84.1.0` |
 | `L2` | `7ff8e79` | `Ran 1430`, `FAILED (failures=1, skipped=11)`, the one failure named `test_the_authority_blob_is_the_pinned_blob` | a second failure, or a declared red that another landing contradicts |
 | `L3` | `e24f168` | `Ran 1430`, `OK (skipped=11)` | a re-pin inside the write's own commit |
-| `L4` | `b2168dd` (this landing) | `Ran 1430`, `OK (skipped=11)` — measured twice, `Ran 1430 tests in 58.087s` before the records were written and `Ran 1430 tests in 59.171s` after their last edit; the duration is machine-dependent and part of no claim | a documentation edit that reddens a test |
+| `L4` | `b2168dd` (the `L4` landing) | `Ran 1430`, `OK (skipped=11)` — measured twice, `Ran 1430 tests in 58.087s` before the records were written and `Ran 1430 tests in 59.171s` after their last edit; the duration is machine-dependent and part of no claim | a documentation edit that reddens a test |
 
 Tests per module, `L1`/`L1b`/`L2` against the base and this landing's re-run:
 `test_orchestration_transcripts` **57 → 64**; `test_acpgen_packaging` **40 → 42**;
@@ -378,7 +447,7 @@ Measured on the shipped text (`spec/acpgen_and_monitor.spec`, `ce646b64` / 3298)
 | `AC-18` | `./.venv/Scripts/python.exe -B -m unittest tests.test_release_docs` | `Ran 19 tests`, `OK` — `SE-1` and `SE-2` still field-wise equal in three carriers |
 | `AC-20` | `grep -c '^## [0-9]' docs/tasks/acpgen-v2.3.0-closure.md` | **13** — untouched by this landing, which is `L5`'s file |
 
-### 4.5 What this landing did **not** make green
+### 4.5 What the `L4` landing did not make green, and what the later ones did
 
 `AC-19` (`DB-16` carriers `0`, `0`), `AC-21` (the as-built row) and `AC-22` (the
 design discharge: `` `product_designer` **pending** `` is still at
@@ -402,6 +471,45 @@ dispositions the designer added (`FR-17`, `FR-18`); and the count of the
 pending design verdict in `docs/tasks/transcript-renderer.md` → `0`, the verdict
 discharged. `AC-24` stays `L6`'s.
 
+### 4.6 The plan's twenty-seven acceptance checks, each measured
+
+The plan's section 4 fixes twenty-seven rows; this table carries all of them, in
+the plan's order, with the value this landing measured and, where that value
+differs from the plan's expected value, both numerals and the reason. A row
+that says *matches* was measured and agrees with the plan. Where the working
+tree is not the cut's — the concurrent write of section 6 — the row says which
+of the two states it names.
+
+| id | What it measures | Measured value, with its command | Against the plan's expected value |
+| --- | --- | --- | --- |
+| `AC-01` | the six commits are recorded, not scheduled, and the base is measured | `git log --oneline -1` → `4c5eaf9 docs(design): discharge the designer verdict, carry DB-16 and the at-rest acceptance`; `git status --porcelain \| wc -l` → `13` at the moment of writing, twelve of them a concurrent run's (`CHANGELOG.md`, `docs/releases/v2.3.0.md`, the closure note, `orchestration/__main__.py`, `tests/test_spec_truthup.py`, the authority and three mirror files under `spec/`, the staged deletion `D  spec/orchestrator_gui.spec`, and two untracked files) and one this note's own uncommitted revision; the tree was clean at `4c5eaf9` when that commit was made | the plan expected `54903a7` and `0`. Both differ, and neither difference is a defect: `V0` re-measured the base at `922451b` (`D-27`), and a concurrent run is dirty in paths this cut does not own |
+| `AC-02` | the base suite | `./.venv/Scripts/python.exe -B -m unittest discover -s tests` → `Ran 1419`, `OK (skipped=11)` at `922451b` | matches |
+| `AC-03` | the pin is green and names the shipped blob | `git show $(grep -oP 'PINNED_COMMIT = "\K[0-9a-f]+' tests/test_spec_blob_pin.py):spec/acpgen_and_monitor.spec \| sha256sum` → `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00`, **3298** lines; `-m unittest tests.test_spec_blob_pin` → `Ran 26`, `OK` at `4c5eaf9`. **In the working tree of this landing the blob case is red** — `58672e3e…` / 3304 on disk against the pinned pair — for the foreign write section 6 records, not for anything this cut wrote | the plan expected `5364a72a…` and `Ran 26`, `OK`. The blob is `ce646b64…` because `L2` moved it, which is the cut's own purpose; the red is the concurrent write's |
+| `AC-04` | the `RAW` shape masks its payload | `transcripts.raw_line('x sk-' + 'A'*20)` → `RAW x ***REDACTED***`; at the base the same call printed `RAW x sk-AAAA…` | fails at the base and passes now, as the row intends |
+| `AC-05` | shape 8 masks without a left delimiter | `transcripts.redact_text('padsk-' + 'A'*20)` → `pad***REDACTED***`; at the base the value was returned unchanged while `ask sk-…` masked | matches |
+| `AC-06` | `clip()` never splits the mask token, and the cap stays exact | `len(clip(redact_text('x'*187 + ' sk-' + 'B'*40)))` → `200`, ending `***REDACTED***`; `len(clip('x'*500))` → `200`; `clip(REDACTED)` unchanged; the base printed `***REDACT...` | matches |
+| `AC-07` | `fit()` never splits the mask token, at 80 and 120 | `fit('14:10:43 <- RAW ' + 'z'*48 + REDACTED + ' tail', 80)` → `80` columns ending `***REDACTED***`; the base printed `…***REDACTED**...`. A line carrying a clippable detail at 120 fits to exactly `120` with the token whole (`Ran 7`, `OK` in `MaskTokenCutTest`) | the token half matches. The plan's second probe, on a line with **no** clippable detail, returns **135** columns rather than 120: `fit` returns such a line whole, which is pre-existing `fit` semantics, is pinned by the case, and is not a width regression — stated in section 4.2 too |
+| `AC-08` | the two `--raw` surfaces mask their stored line | `-m unittest tests.test_orchestration_transcripts.MaskTokenCutTest` → `Ran 7 tests`, `OK`; the class is absent at the base, where the command errors | matches |
+| `AC-09` | the build floor is parsed, not typed | `setuptools>=84.1.0` in `pyproject.toml`, asserted against `SETUPTOOLS_FLOOR = (84, 1, 0)`; **invocation (a)**: `discover -s tests -p test_acpgen_packaging.py` → `Ran 42`, `OK`; the plan's literal `-m unittest tests.test_acpgen_packaging` → `Ran 1 test`, `FAILED (errors=1)`, `ModuleNotFoundError: No module named 'support'`; `grep -c 'setuptools>=68' pyproject.toml tests/test_acpgen_packaging.py` → `0`, `0` | **differs (a)**: the plan's invocation cannot import the sibling `support` package from the repository root — at the base as well — so the parsed floor is measured by the discovery idiom. Both invocations are quoted rather than the working one alone |
+| `AC-10` | the requirement budget the write produced | on `git show 4c5eaf9:spec/acpgen_and_monitor.spec`: `^\*\*R-A-` **15**, `^\*Check:\*` **15**, `^[0-9]+\. \*\*S1-` **24**, `^## ` **44**, `^### 11\.` **3**, `^\| v1\.` **11**; at the base `14`, `15`, `23`, `44`, `2`, `11` | matches the plan's budget in all six numerals |
+| `AC-11` | the clause is inside the gate, and `R-A-06` is the only exception | `requirement_ids()` over the committed text against `REQUIREMENT_RE` → `15 ['R-A-06']`; at the base `14 ['R-A-06']` | matches |
+| `AC-12` | the register exists where the plan says | `sed -n '/^### 11\.3 /,/^## 12\./p' … \| grep -c '^\| Acceptance check \|'` → `1`, and the same for `'^\| Field \| Content \|'` → `1`; `grep -c '^### 11\.'` → `3` (base `2`) | matches |
+| `AC-13` | the write is legal against the closed heading set | `-m unittest tests.test_spec_blob_pin.SecurityHeadingSetTests` → `OK`; `grep -n '^### 11\.3 '` → `1103:### 11.3 Post-implementation recommendation register (normative)`, a title beginning none of the nine declared prefixes | matches |
+| `AC-14` | the write touches no frozen clause | `git diff -U0 1aaa4e2 7ff8e79 -- spec/acpgen_and_monitor.spec \| grep -cE '^[-+][^-+].*(R-A-1[23]\|\*\*`SE-1`)'` → `0`; `… \| grep -c '^-#'` → `0` | matches |
+| `AC-15` | `SE-2` is re-issued at the same ceiling, identically in three carriers | `grep -c '2027-03-06T00:00:00Z' spec/acpgen_and_monitor.spec docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md` → `2`, `5`, `6` at `4c5eaf9` (base `2`, `5`, `5`); `-m unittest tests.test_release_docs` → `Ran 20`, `OK`, the three `SE-2` field tables still field-wise equal and `SE-1` byte-identical | **differs**: the closure note carries one occurrence more than the base, because `L5`'s six-field at-rest acceptance states the same ceiling in that note. The property the row asserts is one ceiling and three equal carriers, not a token count, and both numerals are stated |
+| `AC-16` | the re-pin names a commit that carries the blob | `git show 7ff8e79:spec/acpgen_and_monitor.spec \| sha256sum` → `ce646b64…`, equal to `AUTHORITY_SHA256` in `tests/test_spec_blob_pin.py` | matches |
+| `AC-17` | a verdict exists at the shipped blob, and the record stops claiming a granted one | `grep -c 'The security verdict is granted, at the blob this version ships' docs/releases/v2.3.0.md` → `0`; `grep -c '5364a72a'` → at least `1` in this note and in the aggregate note; `grep -c 'ce646b64'` → at least `1` in each | matches; the count in this note rises with every revision of the note, so the gate is the inequality the plan states |
+| `AC-18` | the release document states the pair and the void verdict | `grep -c '5364a72a' docs/releases/v2.3.0.md` → `3`; `grep -c 'did not move it'` → `0`; `grep -c '^## '` → `10` | matches |
+| `AC-19` | `DB-16` has its two carriers, and `DB-24` its own | `grep -c 'DB-16' docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md` → `1`, `2`; `grep -c 'DB-24'` → `2` in this note and `7` in the plan; `DebtCarrierTests` asserts the owner and the reopen condition of each carrier and reddens when either row is removed (measured, section 4.5) | the plan's `0`, `0` and `0`, `1` are base-state numerals. The property it states is at least one carrier per document, each with an owner and a reopen condition, and that is now a case rather than a hope |
+| `AC-20` | the closure note keeps its shape | `grep -c '^## [0-9]' docs/tasks/acpgen-v2.3.0-closure.md` → `13`; the cut's two landing rows and its `DB-16` row are appended to §2's table and to §11.3, and no `## 14.` exists | matches |
+| `AC-21` | the as-built row names the surface that was broken, without adding a fence | `grep -c 'raw_line' docs/design/as-built/transcript-renderer.md` → `1` (base `0`); `./.venv/Scripts/python.exe -B docs/design/demo/demo.py` → `captured 17 files`, `diff against docs/design/demo/expected: empty`, exit `0`; `tests.test_design_asbuilt tests.test_design_checklist` → `Ran 54`, `OK` | matches |
+| `AC-22` | the design gate is discharged | the backticked pending form in `docs/tasks/transcript-renderer.md` → `0` (base `1`); `grep -c 'ASB-ACCEPT-RENDERER-MASK-01' docs/design/review.md` → `1`; `grep -c 'ASB-DEFER-MASK-CAP-18'` → `1` | **differs (b)**: the plan's literal pattern `'product_designer \*\*pending\*\*'` measures `0` **at the base too**, because that cell writes the id in backticks. The pattern that reddens on the defect is the backticked one, `1` before and `0` after |
+| `AC-23` | the suite chain, per landing, with the red declared exactly | base `922451b` `Ran 1419`, `OK (skipped=11)`; `L1` `1426`; `L1b` `1428`; `L2` `1430` with **exactly one** failure, `test_the_authority_blob_is_the_pinned_blob`; `L3` `1430`, `OK (skipped=11)`; `L4` `1430`; `L5` `1431`; `L6` `1431`. At `4c5eaf9` in a clean detached worktree: `Ran 1431 tests`, `OK (skipped=15)`, the four extra skips being the git-history cases a linked worktree cannot run (`test_the_pinned_commit_carries_the_pinned_authority_blob`, `…_component_blob`, `test_the_section_12_numeral_matches_the_tracked_tree`, `test_git_ignores_the_state_database`); the two pin cases run in the main worktree (`Ran 2 tests`, `OK`) | matches on every landing. The skip arithmetic differs between the two worktrees and both forms are stated, because a single figure would be a figure taken in one of them |
+| `AC-24` | the foreign spec is cited only as withdrawn | `grep -c 'orchestrator_gui.spec'` → `9` in the plan, `1` in the release document (a condition to withdraw it, not a citation as in force), `0` in `docs/README.md`; `ls spec/orchestrator_gui.spec` → `No such file or directory`, and `git status --porcelain -- spec/` → `D  spec/orchestrator_gui.spec`, the deletion staged and uncommitted; the two derived mirrors `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md` are still tracked (section 2.9, residual) | **met on the record and on the tree**: the record half is section 2.9 and the file is gone from `spec/`; what remains outside this note is the commit. The release document's single hit is a withdrawal condition and not a citation, and that document is not this writer's path in this landing |
+| `AC-25` | one `spec/` write | `git log --format=%h 922451b..4c5eaf9 -- spec/acpgen_and_monitor.spec` → `7ff8e79`, one commit; `… -- spec/` → `b2168dd 7ff8e79` | **differs (c)**: the authority has exactly one write, while `b2168dd` — a concurrent run's commit — added the translated mirrors under `spec/`, and a second concurrent write is in flight and uncommitted (section 6). The claim is one authority write, not one commit touching the directory |
+| `AC-26` | the mask changes no stored byte | `git diff --stat 922451b 9b8166e -- orchestration/transcripts.py` → `1 file changed, 59 insertions(+), 9 deletions(-)`, and no changed line names the writer or the store (`grep -ci` over the diff → `0`) | matches: the row asserts the property, and the numeral is the diff's, not the plan's |
+| `AC-27` | the profiles and the changelog shape | `ls agents/*.md \| wc -l` → `11`; `grep -c 'operator_delegate' spec/acpgen_and_monitor.spec` → `0` at the base and `0` at `4c5eaf9`; `grep -c '^### Added' CHANGELOG.md` → `5` at the base and `5` at `4c5eaf9` | the first two match. The third **differs**: the plan expected `1`, while the file has carried five `### Added` groups since the base and this cut adds none — the count is unchanged, which is what the row's intent requires, and the plan's numeral was not derived from the whole file |
+
 ## 5. Decisions and reservations
 
 ### 5.1 The plan's decisions, as they bear on this cut
@@ -422,11 +530,11 @@ and the text is condensed, never changed in substance.
 | `D-09` | `L1b` converts the literal assertion into a parsed floor against `SETUPTOOLS_FLOOR = (84, 1, 0)` | held (`AC-09`) |
 | `D-10` | record corrections are **additive**; no row a test counts is replaced | held by construction here: the release document gains text and loses one falsified clause, and no `SE-` cell moved |
 | `D-11` | `SE-2` is re-issued at the blob the write creates, at the same ceiling, in the same write, which the cell names as consumed; **not** recorded `EXPIRED` | held (`AC-15` → one ceiling in three carriers) |
-| `D-12` | `spec/orchestrator_gui.spec` is **withdrawn from `spec/`**, its text and reason recorded | **open**: `L6` (`C-2`) |
-| `D-13` | the at-rest residue of `BLK-RAW-UNMASKED` is a formal, time-bound risk acceptance with six fields, owner `itso`; no rule-8 reservation stands in for it | **open**: recorded in section 6, carried by `L5` (`C-5`) |
+| `D-12` | `spec/orchestrator_gui.spec` is **withdrawn from `spec/`**, its text and reason recorded | **recorded at `L6`** (section 2.9, `Q1`/`Q4`): the ruling and its reason are written; the file's physical removal is the console's step of the same landing (`C-2`) |
+| `D-13` | the at-rest residue of `BLK-RAW-UNMASKED` is a formal, time-bound risk acceptance with six fields, owner `itso`; no rule-8 reservation stands in for it | **delivered at `L5`**: the six-field acceptance is this note's section 7.4 and the closure note's per-landing table — owner `itso`, the ceiling, an earlier end and a reopen trigger — and `C-5` closed on that record |
 | `D-14` | the cut runs in its own worktree; a precondition, not a preference | **not obtained** — section 1.3(a) records the deviation and its consequence |
 | `D-15` | the task note is `docs/tasks/acpgen-v2.3.0-release-cut.md`, one writer, the **seven** sections in order | held: this file, `documentalist`, seven `## ` sections |
-| `D-16` | `AGENTS.md`'s end-of-run paragraph must say **eleven** profiles, not ten, and name `operator_delegate` | **open**, and not mine to write: measured `ls agents/*.md \| wc -l` → `11`, while `AGENTS.md:123` still reads "the ten `agents/` role profiles". `AGENTS.md` belongs to another run |
+| `D-16` | `AGENTS.md`'s end-of-run paragraph must say **eleven** profiles, not ten, and name `operator_delegate` | **closed by `L5`**, its owner's path and not this note's: `AGENTS.md:123` now reads "the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them)" — `grep -c 'eleven'` → `1`, `grep -c 'operator_delegate'` → `4`, against `ls agents/*.md \| wc -l` → `11` |
 | `D-17` | withdrawn: the §12 numeral is not restated, both numerals are true at their commits | held: `L2` did not touch that sentence |
 | `D-18` | no advisory closure rests on this pass; the record names the four advisories by identifier | held in the verdict (section 7) |
 | `D-19` | the `achat` plan re-derives its counts and renumbers from `R-A-16`, `^### 11.` from 3 | **open by design**, that plan's obligation; nothing here schedules it |
@@ -434,7 +542,7 @@ and the text is condensed, never changed in substance.
 | `D-21` | each revision records, per cited finding, whether it was adopted, withdrawn or rejected | held by the plan's section 13; this note cites the ids it rests on |
 | `D-22` | the mount finding is `DB-24`; `DB-02` is never reused | held here: this note would carry `DB-24` and never `DB-02` |
 | `D-23` | operator decisions are dispatched in one batch to `operator_delegate`, carried by the OD follow-up report | held — section 5.2 |
-| `D-24` | a landing editing a design-owner document names `product_designer` in its gate column | held for `L5`, which owns the discharge; this landing edits no design document |
+| `D-24` | a landing editing a design-owner document names `product_designer` in its gate column | held: `L5` discharged it — the designer **approved at `2698d68`**, code `ASB-ACCEPT-RENDERER-MASK-01` — and `L6` edits no design document |
 | `D-25` | the `CHANGELOG.md` bullet is inserted at a text anchor inside its own bullet, never by ordinal or heading count, and adds no heading | `L6`'s; this landing adds no `CHANGELOG` line |
 | `D-26` | every surface printing a stored line passes it through `redact_text`, and each carries its own asserted case | held (`AC-08`) |
 | `D-27` | every measurement row names the commit it was taken at and is re-measured at the review head | held everywhere in this note; it is the reason section 1.3(a) is survivable at all |
@@ -444,17 +552,29 @@ and the text is condensed, never changed in substance.
 The three operator decisions and the two authorisation questions of the cut were
 answered in one delegated batch, and the report that carries them is
 [the plan](../plans/acpgen-v2.3.0-release-cut-plan.md) section 9, *OD follow-up
-report — determine before next run*: `Q1` (`OD-RC-1`) withdraw
-`spec/orchestrator_gui.spec`; `Q2` (`OD-RC-2`) re-issue `SE-2` at the same
-ceiling; `Q3` (`OD-RC-3`) a formal six-field risk acceptance for the at-rest
-residue; `Q4` authorise the removal of the committed foreign spec; `Q5`
-authorise one-batch delegation of the next cycle's decisions. Every one carried an
-endorsed recommended option, so none went back to the operator. Their landing
-effect: `Q2` is **delivered** at `L2` and measured in section 4.3; `Q1`, `Q3` and
-`Q4` are **open** at this landing, owned by `L6` (`C-2`) and `L5` (`C-5`); `Q5` is
-a standing channel decision that needs no landing of its own. No required role was
-unavailable during the cut: ten review seats delivered and the delegate answered
-all five questions.
+report — determine before next run*. Its five rows, with the answer each received
+and the rule or role that settled it:
+
+| id | Question | Answer given | Determining rule or role | Clauses it modifies |
+| --- | --- | --- | --- | --- |
+| `Q1` (`OD-RC-1`) | disposition of the foreign component spec | **withdraw it from `spec/`** until its own normative gate | `itso`, `IT-R-06`, rule 2; Part A section 2 | `D-12`, `L6`, `AC-24`, the deleted `docs/README.md` row, the changelog's `### Removed` |
+| `Q2` (`OD-RC-2`) | the `SE-2` state before the cut | **re-issue at the same ceiling** `2027-03-06T00:00:00Z`, at the new blob, before the landing that records a granted verdict | `itso` + `D-04`, `IT-R-07`, `ITSO-03` | `D-11`, `L2`, `AC-15`, the three `SE-2` carriers |
+| `Q3` (`OD-RC-3`) | the at-rest residue of `BLK-RAW-UNMASKED` | **formal, time-bound risk acceptance**, six fields, owner `itso` | `itso`, rule 2; rule 8's only written carrier | `D-13`, `L5`, this note's section 7.4, the closure note's per-landing table |
+| `Q4` | authorise the removal of the committed foreign spec | **yes**, recorded as withdrawn with its reason and a re-proposal path | `itso`, `IT-R-06`, Part A section 2, the blob-pin procedure | `L6`, `AC-24`, section 2.9 |
+| `Q5` | authorise one-batch delegation of the next cycle's decisions | **yes**; only questions without a recommended option reach the operator | `AGENTS.md`, `agents/team_lead.md` OD §1 | `D-23` |
+
+Every answer carried an endorsed recommended option, so none went back to the
+operator, and no required role was unavailable: ten review seats delivered and the
+delegate answered all five questions. Their landing effect, measured: `Q2` is
+**delivered** at `L2` (section 4.3); `Q3` is **delivered** by `L5` (section 7.4);
+`Q1` and `Q4` are **ruled and recorded** at this landing (section 2.9), the file
+already gone from `spec/` with its deletion staged, and the **commit** the one step
+of the ruling the console still owes;
+`Q5` is a standing channel decision that needs no landing of its own.
+
+**The remaining item is not a decision but a gesture the console owns:** the
+commit/push choice at the end of the step (`AGENTS.md`, "Commit and push"). No row
+of this report waits on the operator.
 
 ### 5.3 The rule-8 reservation, and why `SE-2` is not one
 
@@ -492,6 +612,20 @@ rules of `agents/itso.md` §3.
 > confirmation, real Tk rendering, a real ACP backend process and Oracle/ODT/browser
 > execution are not verified on this host, and nothing below asserts them.
 
+- **The authority blob is not this cut's any more, and that is a live limit of the
+  record.** While this revision was written, another run held an uncommitted write
+  to `spec/acpgen_and_monitor.spec` that was **still moving**: measured
+  `2df8299c6e7de436aaf2…` / **3304** lines at the moment of writing, `58672e3e…` /
+  3304 a few minutes earlier — same line count, different digest — with a
+  `### 11.4` heading added and `SE-2`'s ceiling re-dated to
+  `2027-02-06T00:00:00Z`, which the release document and the closure note now
+  each carry once. **The pin and the verdict must be
+  re-derived at whatever blob the branch finally carries.** This cut's pin
+  (`ce646b64…` / 3298 at `7ff8e79`), its verdict
+  (`GRANTED WITH CONDITIONS`, section 7) and its single-write claim (`AC-25`) are
+  true **at `4c5eaf9`** and are **not** asserted beyond it; in that working tree
+  `test_the_authority_blob_is_the_pinned_blob` is red for exactly that reason, and
+  not for anything this cut wrote.
 - **No Part A section 12 result.** `NT-PARTA-SUITE` stays open. The 1430 figure is
   a `tests/`-tree count (`R-A-08`), not a Part A case list, and no `BLK-*` or
   `NT-*` code is counted as coverage.
@@ -536,9 +670,11 @@ rules of `agents/itso.md` §3.
   sheet, the design discharge, the `CHANGELOG` bullet and the withdrawal record
   (section 2.7, section 2.8). Until they land, `AC-19`, `AC-21`, `AC-22` and
   `AC-24` are red or absent, and this note says so rather than reporting them.
-- **`D-16` is open and belongs to another run**: `AGENTS.md:123` still says "the
-  ten `agents/` role profiles" while `ls agents/*.md | wc -l` → `11`. Recorded,
-  not edited.
+- **`D-16` is closed by `L5` and was not this note's**: `AGENTS.md:123` now reads
+  "the eleven `agents/` role profiles with their descriptions (`operator_delegate`
+  among them)" — `grep -c 'eleven' AGENTS.md` → `1`, `grep -c 'operator_delegate'
+  AGENTS.md` → `4`, and `ls agents/*.md | wc -l` → `11`. It was recorded here when
+  it was open, and it is stated closed here rather than silently dropped.
 - **The release document's history is history.** Its section 6 still records the
   verdict issued at `ef668c20` / 3237, and this landing adds the lead-in that
   marks that verdict **void** without deleting the record of what was decided
@@ -692,6 +828,11 @@ edit, and the falsified clause they carried does not survive anywhere in the
 document. `C-1` closed earlier, during the review, at `e24f168`. The four that
 remain open — `C-2`, `C-4`, `C-5`, `C-6` — are blocking for delivery and each
 names the instant or the event at which it stops being accepted.
+
+**One standing rule, restated because the tree is moving:** a write under `spec/`
+after this landing voids this verdict, exactly as the verdict's own last paragraph
+says. The concurrent write section 6 records is such a write; it is not this
+landing's, it is not judged here, and nothing in this section is re-issued for it.
 
 ### 7.4 The at-rest residue of `BLK-RAW-UNMASKED`, accepted at six fields (`L5`, `C-5`, `D-13`)
 

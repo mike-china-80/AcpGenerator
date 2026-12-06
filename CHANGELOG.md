@@ -8,6 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The `v2.3.0` release cut (source: `spec/acpgen_and_monitor.spec`, DEV
+  environment; plan `docs/plans/acpgen-v2.3.0-release-cut-plan.md` revision v2):
+  the masked form is now one token on every surface - `raw_line` masks before it
+  clips, shape 8 masks a provider key glued to a word, `clip()` and `fit()` never
+  split the token and the 200-character cap stays exact, and the `--raw` arms of
+  `views` and `external` mask their stored line; the build requirement is floored
+  at `setuptools>=84.1.0` and asserted as a parsed predicate; one `spec/` write
+  pins that norm beside `R-A-03`, adds `R-A-15` with the six-field
+  post-implementation recommendation register under `### 11.3`, records `S1-24`
+  and re-issues `SE-2` at the blob it writes; the authority blob is re-pinned to
+  `ce646b64` / 3298 lines at `7ff8e79`; the `itso` re-read the declared security
+  clause set and issued **GRANTED WITH CONDITIONS** at that blob, with five
+  conditions carried; and the records stop asserting a granted verdict at a blob
+  nobody ships, discharge the renderer's pending design verdict, carry `DB-16`'s
+  owner and reopen condition, and carry the at-rest residue of
+  `BLK-RAW-UNMASKED` as a six-field acceptance. The phase contract is untouched:
+  no run entry, no `--phase` surface and no `runs.phase` column moves. Task note:
+  `docs/tasks/acpgen-v2.3.0-release-cut.md`.
+
 - Increment `I0a` of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
   v7): `docs/plans/achat-web-cli-intake.md` is the durable record of the
@@ -110,11 +129,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   decisions through the `operator_delegate`.
 - The spec_specialist is the garantor of cross-spec synchronization (source:
   `agents/spec_specialist.md` §4): the spec files under `spec/` (the authority
-  `acpgen_and_monitor.spec`, `monitoring.spec`, `achat-web-cli.spec`,
-  `orchestrator_gui.spec`) form one set — a change to any one of them adapts
-  the others in the same landing (cross-references, the Part C pointer,
-  heading-anchored citations, bilingual mirrors), with a citation sweep after
-  each landing and the blob-pin procedure on every write.
+  `acpgen_and_monitor.spec`, `monitoring.spec`, `achat-web-cli.spec`) form one
+  set — a change to any one of them adapts the others in the same landing
+  (cross-references, the Part C pointer, heading-anchored citations, bilingual
+  mirrors), with a citation sweep after each landing and the blob-pin procedure
+  on every write. `orchestrator_gui.spec` left that set when the `v2.3.0` release
+  cut withdrew it (see `### Removed`), so a citation sweep no longer has to adapt
+  it.
 - Bilingual human-readable spec mirrors (source: `agents/spec_specialist.md` §3
   "Human-readable bilingual mirror", `AGENTS.md` "Language" exception): every
   formal `spec/<name>.spec` gets a maintained `spec/<name>.md` (English) and
@@ -605,6 +626,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   historical measurements are untouched by that move.
 
 ### Removed
+
+- `spec/orchestrator_gui.spec` is **withdrawn from `spec/`** by the `v2.3.0`
+  release cut (source: `spec/acpgen_and_monitor.spec`, Part A §2 and Part B
+  §20.2 `V7`, `V9`, `V10`; plan decision `D-12`, operator authorisation `Q4` of
+  `docs/plans/acpgen-v2.3.0-release-cut-plan.md`). As written, component v1.2
+  required a container-served web surface and a network listener, which Part A §2
+  forbids, a literal loopback bind and a token in a body against `V7`/`V9`, and a
+  read-only state mount (`R-OG-4.3`) against the presence-inference migration of
+  `orchestration/state.py`. It is not in force and no surface it described exists
+  in this build: it re-enters only through its own normative gate, as a Part A §2
+  amendment, and nothing in this cut schedules, builds or tests any part of it.
+  Its derived mirrors `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`
+  are not withdrawn here - they belong to the run that maintains them, and they
+  are carried as a residual of that run in the release cut's task note. Reason and
+  text are recorded in `docs/tasks/acpgen-v2.3.0-release-cut.md`.
 
 - `spec/acpgen.spec` is retired (source: `spec/acpgen_and_monitor.spec`, Part A
   §20 V4; the authority switch above). It is not restored and not recreated:
