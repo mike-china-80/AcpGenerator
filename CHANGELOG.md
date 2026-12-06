@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Revision v5 of the plan-step records for the `achat` web-purchase CLI
+  (source: `spec/achat-web-cli.spec`), prepared read-only at `78edab3` with ten
+  seats: `docs/plans/achat-web-cli-plan.md` re-measures the base and the tree,
+  corrects fourteen falsified values, replaces the authority write's three
+  hunks (one keyword on the consignment obligation, a six-field register, a
+  numbered `### 11.4` locator), gives `SE-2` and `SE-1` their two distinct
+  effect dates, closes the acceptance set at thirty-four rows over thirty-four
+  identifiers with a runnable command and a planted control each, states the
+  envelope as a redaction fixpoint, removes `I3b` from the critical path, and
+  allocates the seventeen paths that had no writer;
+  `docs/plans/achat-web-cli-contributions.md` appends the ten consultations
+  (`§23`–`§33`) with every rule line and `*Check:*`. The specification gate
+  stays withheld at the committed authority blob `5364a72a…`/3251, and three
+  items remain open to the operator: the `SE-2`/`SE-1` re-decision, the cart
+  action of request §2.5/§7.8, and the "modifie" half of request §7.7.
 - The second review return for the pass-5 closure row and the DEV-environment
   rule (source: `docs/plans/acpgen-v2.3.0-review-plan.md` revision v16 and its
   `acpgen-v2.3.0-dev-contributions.md`): ten read-only consultations at

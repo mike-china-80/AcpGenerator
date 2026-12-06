@@ -418,3 +418,215 @@ Console: six columns at 80/120/200 (77/114/196 characters with five two-space se
 | `v2.4.0` ownership | `developer` flags the `acpgen2-plan.md` claim / `documentalist` reads it as a tombstone | `D-43`: the number is derived at `I8`; the withdrawn plan's line is history; re-decided if the predicate fails |
 | Corpus path | `analyst`/`architect`/`developer`/`dba`/`product_designer` all converge | `D-47`: three subtrees, operator-owned `operator/`, developer read-only, never a golden input |
 | `DBA-07` | `dba` withdraws it | `D-52`: withdrawn; `DB-WEB-3` reworded; no `json_valid` claim in the plan |
+
+---
+
+# Revision v5 — the ten consultations of this pass
+
+| Key | Value |
+| --- | --- |
+| Purpose | The read-only contributions of the **plan** step that produced revision v5, collected in Markdown so the fourteen task notes can be written from them after approval. |
+| Worktree | `/mnt/c/DEV/AcpGenerator`, branch `task/acpgen-v2.3.0`, tip `78edab3`, tree clean, `0 4` against `origin/task/acpgen-v2.3.0`. |
+| Method | Project Lead frame (wave 0) → wave 1 (`spec_specialist`, `analyst`, `architect`, `itso`, `developer`) → wave 2 focused by wave 1 (`tester`, `dba_dwh_specialist`, `documentalist`, `product_designer`) → Project Lead reconciliation. Each seat received its role id, its `agents/<id>.md` path and the order to read `AGENTS.md` first. Nested delegation is unavailable in this client, so the Lead's assignment sheet was dispatched from the primary thread, as `AGENTS.md` allows. Ten seats reported; none was unavailable. |
+| Record identity | Revision v4 was produced by run `762d8fdd1188`, step `plan`, **attempt 4** (`passed`, 19:09:52→19:24:46Z). The header of this file's earlier section cites attempt 1, which **failed** and produced revision v3 at `6585a3c`; that citation is corrected here. This pass ran under a later run id — the ledger showed attempts 6 and 7 of runs `d34ca950be44` and `c54dd3935243` in state; the console's own record is authoritative for which one carried it. |
+| Conformance | Read-only: no file, index, branch or stash written; no database connection; no credentials; no live network call except the ITSO's public advisory feeds. |
+
+## 23. Facts every seat re-measured
+
+The table is in `achat-web-cli-plan.md §1`, with one command per row. The four values that corrected v4: `Ran 108` (not 65) for the four governance modules; `0 4` (not `0 3`) against the remote at `78edab3`; `### 11.` = 2 today, 4 after the write (not 3); and `CHANGELOG`'s `### Security` heading at **421** (not 413).
+
+## 24. `team_lead` — frame and reconciliation
+
+Wave-0 findings, all blocking: `TL-10` eight v4 statements are false at v4's own tip; `TL-11` a check counting a token over a universe that already contains matches (the whole-file `29`); `TL-12` the stated counts do not equal the artefacts (33 rows / 32 identifiers, ten seats called nine); `TL-13` six rows state a criterion, not a command; `TL-14` the `SE` routing question; `TL-15` §12 defers the pinning past the approval that requires it; `TL-16` the consultation record names an attempt that produced another revision; `TL-17` no per-phase gate record is stored; `TL-18` auto rows cite no determining rule; `TL-19` "no test reads `AGENTS.md`" is stated without the command that measured it (8 references, none asserting); `TL-20` a depth-1 glob stood for a recursive scan; `TL-21` three citations do not resolve; `TL-22` a frame that omits a mandatory seat.
+
+Twenty-two reconciliation rulings, each in the plan: hunk C is `### 11.4` (ruling 1); `SE-2` limb (b) fires at `C1` under the ITSO's reading, `SE-1` at `I8` (2); `AC-05` is one row (3); `I2a` stays one gate and `AC-12` splits across landings (4); `I3b` leaves the critical path (5); one command, one commit, one number (6); the envelope is redacted on the object graph and is a fixpoint (7); the import set widens by `achat.errors` and `achat.presentation` (8); the retired literal is retired, not restored (9); the ITSO's carve-out is adopted verbatim (10); `AC-24`'s component-spec set is one (11); `AC-27` becomes a same-sentence rule (12); the design tests get one writer and the checklist baseline is 56 (13); `achat-monitoring.md:335` loses its "only writer" sentence (14); `D-43` cites four occurrences and gains a committed predicate (15); fourteen notes with a writer/reviewer split (16); the record cites plan attempt 4 (17); §8.2's identifier list is re-derived (18); `OFFER_FIELDS`/`STEP_NAMES`/exit 4 (19); `I5`'s two clocks withdrawn (20); thread-binding, `AC-06` and `AC-23` (21); `I0a → I0b → I1a → I1` before the approval request (22).
+
+Rule-6 pre-check: §5.3, §6.a, §7.1 and §10.4 are **auto** on rule 4 (the request text already contains the clause; they need rows, not decisions); §11.2's credential handling is **operator-owned** unless the ITSO classifies it Critical/High or KEV, in which case rule 2 makes the redaction extension the only legal option.
+
+Allocation of seventeen previously unowned paths: `tests/test_orchestration_phase_migration.py`, `tests/test_acpgen_packaging.py`, `tests/test_orchestration_delivery.py` → `documentalist`; `tests/test_spec_authority.py` → `spec_specialist`; `tests/test_design_checklist.py`, `tests/test_design_asbuilt.py`, `docs/design/demo-achat/expected/**` → `product_designer`; `tests/test_suite_size.py`, `tests/test_achat_static_scans.py`, `tests/support/staticscan.py`, `tests/test_runner_parity.py`, `tests/test_web_*`, `tests/fixtures/web/README.md`, `tests/fixtures/web/golden/regen.py`, `.gitattributes` → `developer`.
+
+## 25. `spec_specialist` — the specification gate
+
+Verdict **WITHHELD** at `5364a72a…`/3251, not re-triggered this pass (`git diff --name-only 6585a3c 78edab3 -- spec/` empty), still undischarged from the base: the `OD-1` clause landed at `1aaa4e2` over `918f1cb` (whose blob is the pin) as 14 insertions with no re-pin.
+
+| ID | Rule (RFC 2119) | *Check:* → required value |
+| --- | --- | --- |
+| `SS-06` | A normative item SHALL attach its single keyword to its operative obligation, and state a limit only in keyword-free prose. | `awk '/^\*\*R-A-15 \(/,/^\*Check:\*/' … \| grep -cE 'MUST\|SHALL'` → 1, on the line naming the consignment |
+| `SS-07` | An item naming a register's fields SHALL name them as the register's own header set. | `sed -n '/^### 11\.3 /,/^## 12\./p' … \| grep -c '^\| \(Subject\|Classification\|Owner\|Expiry (UTC)\|Reopen trigger\|Evidence\) \|'` → 6 |
+| `SS-08` | The retired literal SHALL be counted at its post-write value, never restored to satisfy a grep. | `grep -c 'DEV environment — recommendations after implementation'` → 0 after `C1`, 2 at `1aaa4e2` |
+| `SS-09` | A pointer cited as a design page's `Derived from:` SHALL be a heading line and SHALL NOT enter the enumerated security heading set. | `resolve('### 11.4 Component specification of the purchase component', authority_headings())` → 1; `len(DECLARED_HEADINGS)` → 9; `heading_set_delta` → `([], [], [])` |
+| `SS-10` | A token prohibition on `W1` SHALL be anchored on the added lines, with a live control. | added-lines → 0; whole file → 29 |
+| `SS-11` | The rule set a landing must pin SHALL name only identifiers the record carries with keyword and check, and every one of them. | triple audit → 0 bodyless, 0 keywordless (measured: 17 bodyless, 4 keywordless) |
+| `SS-12` | A red baseline SHALL name the commit that caused it. | `git log --oneline -1 -- spec/acpgen_and_monitor.spec` → `1aaa4e2 update` |
+| `SS-13` | A phrase count SHALL match text that wraps across lines. | `grep -c 'row above reads'` → 1 today, 0 after `C1` (the earlier pattern matched nothing) |
+| `SS-14` | A heading added to the authority SHALL be separated from the preceding paragraph by one blank line. | the insertion point is the blank line **1102**, not 1101 |
+
+Measured with the repository's own helpers: a simulated `C1` gives 15 items / 15 keywords / 15 `*Check:*`, `S1` at 23, eleven `AMENDED_BLOCKS` unchanged, `### 11.3` once, parts `A,B,C`. Form dissents recorded, not adopted: four keyword-bearing items instead of one; a tenth declared heading; a prose pointer; the keyword on the carve-out; the whole-document `grep`.
+
+## 26. `analyst` — requirements
+
+Trace over 59 clause units: **38 asserted**, **14 cited without assertion**, **5 unrowed** (`§5.3` fitness to criteria, `§6.a` `--budget` semantics, `§7.1` the intention input, `§10.4` `fiche_technique`, `§11.2` bank credentials), **2 reserved**. Ten of the 33 v4 rows cite no request clause, and one numeral set served two documents. The sentence "No request clause is left uncovered" (`§22`) is withdrawn.
+
+| ID | Rule | *Check:* → value |
+| --- | --- | --- |
+| `ACW-20` | A row SHALL cite its request clause under a namespace that cannot be confused with a plan section. | rows citing a bare `7.x` → 0 (measured 10) |
+| `ACW-21` | The sanctioned documentation sentence SHALL satisfy every check to which it is subject. | the permitted sentence's `§11`→identifier distance and its identifier set (measured: 160 chars, `BLK-WEB-PAY` absent) |
+| `ACW-22` | The run SHALL state which of the four `statut` values it can reach. | `grep -c 'commande'` ≥ 3 (measured 0) |
+| `ACW-23` | `fiche_technique` SHALL be a named contract group with a per-category minimum. | `grep -c 'fiche_technique'` ≥ 3 (measured 0) |
+| `ACW-24` | An ownership predicate SHALL count the set it names. | component specs = 1, named = 1 (not "1 vs 2") |
+| `ACW-25` | An amending requirement SHALL identify its target by stable identifier. | the retired literal's post-write value |
+| `ACW-26` | Every §11 bullet SHALL have an asserting row or a signed reservation. | six bullets covered; `§11.2` zero today |
+| `ACW-27` | Each of the eight options SHALL have a semantic row, and `D-30` a check. | 8 rows; `D-30` cited in a row (measured 0 rows) |
+| `ACW-30` | A slice increment SHALL present a user outcome and one Given/When/Then criterion. | ≥ 1 per slice (measured 0) |
+| `ACW-31` | A release rule SHALL NOT type the version. | no `MUST open v2.4.0`; five pinned literals named |
+| `ACW-32` | A reservation rule SHALL carry the six fields and the eight scrub families. | 6/6 and 8/8 named |
+| `ACW-33` | Every increment SHALL carry at least one row measured at it. | 0 increments without a row (`I0a`, `I6a` today) |
+| `ACW-34`…`ACW-38` | golden comparison; field-name mapping; no-hardcoded-secret scan; proxies for order/fitness/`avis`; the §12.3 supersession recorded as a deviation | non-blocking |
+
+Five questions raised; one is operator-owned after the Lead's rule-6 pass (`§11.2`, if the class is Low/Medium); the other four are auto.
+
+## 27. `architect` — design and interfaces
+
+`AR-01`…`AR-06` re-verified; base is an **equality** with the remote tip, not strict ancestry, and a dependency branch must be **merged**, not awaited. New:
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `AR-07` | `STEP_NAMES` SHALL be a literal nine-tuple in one module, each passing `validate_component`. | `git grep -c '^STEP_NAMES' -- achat_web` → 1 and the nine values (legal set measured) |
+| `AR-08` | The import set SHALL include `achat.errors` and no module MAY re-declare `EXIT_*`. | `git grep -c 'EXIT_OK *=' -- achat_web` → 0 |
+| `AR-09` | The TTY gate and printable sanitiser SHALL come from `achat.presentation`; `wrap` MUST NOT be called. | AST: `presentation` in the import set; `calls(path,'presentation.wrap')` → `[]` |
+| `AR-10` | An exit code SHALL exist only if one state emits it. | each constant cited by a row; `rc 4` → 0 (measured 0 producers) |
+| `AR-11` | No worker thread MAY touch `record.Store`; the overlap oracle SHALL be a barrier. | no `Store` argument to `submit`/`Thread`; barrier timeout is a liveness guard |
+| `AR-12` | The renderer SHALL be `render(document, date)` with no ambient clock. | signature equality; no `now/today/utcnow/time/monotonic` call in `report.py` |
+| `AR-13` | A file-set equality SHALL be measured where the set is complete. | `I2a` containment + non-empty; equality at `I7` |
+| `AR-14` | A branch SHALL merge each declared dependency and record its SHA. | every dependency SHA is an ancestor of `HEAD` |
+| `AR-15` | `OFFER_FIELDS` SHALL follow request §10 plus three additions; no delivery mode in an offer. | 13 keys, sorted equality |
+| `AR-16` | A golden MUST NOT be named `rapport-*.html` or `*.log`. | `git check-ignore` rc 1 for every golden |
+| `AR-17` | The reverse boundary SHALL be an AST equality with a planted control. | `third_party_modules(p) == set()` for every `achat/**.py`; a planted importer reddens |
+| `AR-18` | A baseline row SHALL cite the tip it was measured at. | `grep -c 'ffcda51'` → 0 |
+| `AR-19` | A stored URL SHALL be compared in its redacted form. | `redact_text` on a token URL returns the masked tail |
+
+Withdrawn by its author: the claim that the reverse edge has no mechanism today (the third-party equality already reddens an absolute `import achat_web` under `achat/`).
+
+## 28. `itso` — security
+
+Verdict **WITHHELD** at `5364a72a…`/3251, owner `developer` for content, `itso` for the security review, expiry `2027-03-06T00:00:00Z` or the first `spec/` write touching the security clause set. Advisory record (UTC 2026-12-06): NVD, OSV, EPSS and the GitHub advisory list reached; **CISA KEV, the PSF page and `api.github.com` unreachable**, so no closure may rest on it. `ruamel.yaml` 0.19.1 is not affected by CVE-2019-20478 (`≤ 0.16.7`), and `YAML(typ="rt")` is the sole loader.
+
+`R-A-15` plus `### 11.3` satisfies the consignment properties as **fields**, with two gaps now closed in `§7.1`: the guard is no longer frozen at the DEV-verdict instant (KEV/Critical/later High reopen the release) and the row is void without the ITSO verdict citation. Reservation mechanics: **three rule-7(b) reservations with an `agents/itso.md` §5 acceptance, one §3-Low consignment, zero rule-8 bypasses.**
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `SEC-PIN-1` | A consignment clause SHALL carry owner, reopen, dated expiry, classifier, and a verdict citation. | `grep -A20 '^### 11\.3 ' … \| grep -cE '^\| (Owner\|Expiry (UTC)\|Reopen trigger\|Classification) \|'` → 4 |
+| `SEC-PIN-2` | The authority MUST NOT state that an unremediated finding does not block delivery. | `grep -c 'does not block the delivery'` → 0 |
+| `SEC-PIN-3` | A consignment SHALL be bounded by a dated expiry, never by an environment-table toggle. | `grep -c 'row above reads'` → 0 after `C1` (1 today) |
+| `SEC-PIN-4` | A check SHALL NOT match text written for it. | every counted literal's post-write value |
+| `SEC-PRE-1` | A pre-implementation finding MUST NOT be consigned by a post-implementation clause. | four `BLK-WEB-` rows in `spec/achat-web.spec` after `I1` |
+| `SEC-ADV-1` | A verdict SHALL record every consulted source with UTC stamp and reachability. | `grep -c 'UNREACHABLE'` ≥ 1 with the per-source lines |
+| `IS-SEC-01` | `achat_web` MUST NOT reach the network; one module, one function. | importer set = `{fetch.py}`; `webbrowser/socket/ssl/http.client` → 0 |
+| `IS-SEC-06` | Eight scrub families, one line-anchored pattern each, 8/8 planted. | planted control 8/8 (measured: the stated regex reached 5/8) |
+| `IS-SEC-07` | Provenance row per file, bounds, sha256, `text/html` UTF-8. | row count = file count ≥ 1; `-size +64k` → 0; total ≤ 524288 |
+| `IS-SEC-08` | Two reviewers, never the writer. | reviewer column ∩ recording seat = ∅ |
+| `SEC-V4-03` | KEV, Critical and after-the-verdict High findings MUST NOT be consignable. | `grep -c 'KEV'` ≥ 1 after `C1` |
+| `SEC-V4-04` | A `CR-nn` row SHALL cite the ITSO verdict and blob, or is not consigned. | `grep -c 'ITSO verdict'` ≥ 1 after `C1` |
+| `SEC-V4-05` | The landing that touches the security clause set SHALL record the resulting `SE` expiry. | `sed -n '1083p'` records limb (b); the note records the determination |
+| `SEC-V4-11` | A payment datum MUST be absent by construction; the scan carries a PAN sentinel. | `redact_text` leaves a PAN in clear; no payment name in `SECRET_KEYS` |
+| `SEC-V4-12` | Secrets SHALL come from the environment only, and `.env` SHALL be ignored. | `grep -c '^\.env$' .gitignore` → 1 (measured 0) |
+
+## 29. `dba_dwh_specialist` — data and pipeline
+
+No migration: one run of kind `achat-web` with nine steps fits `SCHEMA` (replay gives `1/9/9/0`, `views.run_state → completed`, `USER_VERSION` untouched). Two constraints bite: step names must pass `validate_component` (ASCII, ≤ 64, casefold-unique) and the store is **thread-bound**, so workers return data and only the owning thread writes.
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `DBA-13` | The envelope SHALL be a redaction fixpoint carrying codes, integers, booleans and digests only. | `redact_text(serialized) == serialized` and `json.loads` succeeds; a raw URL raises `JSONDecodeError` (measured) |
+| `DBA-14` | No payment datum SHALL be constructed into a stored value; the guarantee is the writer's. | PAN/IBAN/CVV-shaped values unchanged by redaction; `SECRET_KEYS` has no payment name |
+| `DBA-15` | On the purchase path only `pending/running/passed/failed` MAY be written, and the four words SHALL be asserted over the rows. | `SELECT DISTINCT status` ⊆ the four; `grep -c CHECK state.py` → 0 |
+| `DBA-16` | No step SHALL be left `pending`/`running`/`stopping` at exit. | count of unterminated steps → 0 in each terminal state |
+| `DBA-17` | `DBA-11`'s digest SHALL carry its recipe and object set. | `ffe3fd4c…` over 9 objects; `SCHEMA` alone → `f3fe2f56…` is named as the wrong set |
+| `DBA-18` | `AC-06` MUST NOT compare whole state roots. | two runs differ in id and log line |
+| `DBA-19` | A register run-state cell SHALL read `no-run-row (this request, kind 'achat-web')`. | the cell is scoped; the live store holds one `purchase` run |
+| `DBA-20` | Every expiry SHALL be a full `YYYY-MM-DDTHH:MM:SSZ` instant. | six such rows after the write, two today |
+| `DBA-21` | The envelope SHALL carry `rapport_sha256` and MUST NOT carry the report path. | 64-hex; `user_version` still 1 |
+
+## 30. `developer` — implementation feasibility
+
+Implementable after four corrections. Anchors measured: lines 10-20 are exactly the clause; `## 12. Tests (offline, synthetic fixtures only)` is at 1103 and moves to 1104 after hunk A (so hunk B is anchored on the heading text); `tests/test_spec_truthup.py:464` is exact; the first `### Changed` bullet is at 132; the authority is already LF-only (`i/lf w/lf`), while `tests/test_spec_blob_pin.py` is `w/crlf` and must keep it; a simulated `C1` gives 15/15/15 with `S1` at 23.
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `DV-13` | The fate of a counted literal SHALL be decided in the commit that rewrites its clause. | post-write value 0, pre-write 2 |
+| `DV-14` | Hunk B SHALL be anchored on heading text, never a line number. | `grep -n '^## 12\. Tests'` → 1103, then 1104 |
+| `DV-15` | Hunk C SHALL be a heading; a keyword-free sentence has no locator. | `resolve(...)` → 1; `DECLARED_HEADINGS` → 9 |
+| `DV-16` | A token prohibition SHALL be measured on the diff. | added lines → 0; whole file → 29 |
+| `DV-17` | A field-containment claim SHALL be an exact set where the sets differ. | six fields, two deliberately absent |
+| `DV-19` | The `C2` proof SHALL be the summary line, exactly `OK`. | `grep -cx 'OK'` → 1; a skip prints `OK (skipped=2)` |
+| `DV-20` | The `include` hunk SHALL land with the first test import. | `'achat_web' in first_party_packages()` → True |
+| `DV-21` | Every new test module SHALL insert `REPO_ROOT`/`TESTS_DIR` before importing `achat_web`. | `find_spec('achat_web')` with the idiom (None without) |
+| `DV-22` | The two `pyproject` hunks SHALL be anchored at `:20` and `:26`, and the corpus is unpackaged because it lives under `tests/`. | three include entries |
+| `DV-23` | The module count SHALL be one number. | sixteen |
+| `DV-24` | `D-55`'s parenthetical SHALL be corrected: `achat/presentation.py:32` **does** define `wrap`. | `grep -n '^def wrap' achat/presentation.py` → 32 |
+| `DV-25`…`DV-27` | no new skip decorator without re-pinning the eleven; no dependency; `C2` preserves CRLF | non-blocking |
+
+Writes refused: a `### 11.3` with no blank separator; any `Version`/`v2.4.0`/`BLK-WEB-`/`OD-` token in `C1`; a new dependency; raising `MIN_TESTS`; a `Version` row or `AUTHORITY_SPEC_PATH` entry for the component spec; any `orchestration` or `achat.presentation` import in `achat_web`; a pin edit in `C1`; a decorator skip.
+
+## 31. `tester` — verification
+
+The set does not ship as v4 wrote it. **34 rows over 34 identifiers** (`AC-05` unsplit; `AC-33` intake; `AC-34` gate 1), each with a runnable command from `discover`, a planted control and a landing. Nine rows would be vacuously green at the base (`AC-10`, `AC-12`, `AC-23`, `AC-24`, `AC-25`, `AC-26`, `AC-29`, `AC-31`, `AC-32`) and each now asserts a non-empty universe first and reads `Not Tested`.
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `T-01` | Every row SHALL carry one runnable command as its only evidence. | count of rows with a backticked command = row count |
+| `T-02` | The six prose rows SHALL be replaced by a command and an executable control. | `AC-08`, `AC-13`, `AC-16`, `AC-18`, `AC-26`, `AC-31` as written in `§8.1` |
+| `T-03` | The set SHALL be one row per identifier, with no empty `Control` or `Measured at` cell. | 34 = 34; em-dash cells → 0 |
+| `T-04` | Every increment SHALL carry at least one row, and every row a real landing. | the two sets are equal |
+| `T-05` | A file-set equality SHALL be measured where the declared set is complete. | containment at `I2a`, equality at `I7` |
+| `T-06` | A control SHALL be an executed mutation or a raising oracle. | the clock patch raises; `date.today()` mutant reddens |
+| `T-07` | A register field set SHALL be asserted exactly, never as containment of a larger set. | six names; `Expiry, earlier event` absent |
+| `T-08` | A counted literal SHALL be asserted at the value the written text produces. | 0 after `C1`, 2 at `1aaa4e2` |
+| `T-09` | Every exit code SHALL name its producing state and be produced by a test. | `{0,1,2,3,130}` each seen; `4` withdrawn |
+| `T-10` | A secret scan SHALL plant one sentinel per family the component can meet, a PAN included. | sentinel set of six; the PAN half is met by construction |
+| `T-11` | A row whose subject is absent at base SHALL read `Not Tested`. | nine rows guarded |
+| `T-12` | A count SHALL be quoted only from its own command at the named commit. | `Ran 108` for the four modules; no sum, no prediction |
+| `T-13` | `AC-31`'s overlap SHALL be a barrier plus a ledger, never a duration. | `max_in_flight ≥ 2`; no elapsed-time assertion |
+| `T-14` | A new authority heading SHALL be checked against the pin's heading set. | `DECLARED_HEADINGS` → 9 |
+| `T-15` | A fingerprint SHALL be taken on a file-backed store. | `:memory:` reads `memory`, `application_id 0` |
+| `T-16` | A host-limited skip SHALL be reported as unverified, never `Pass`. | the pty harness is POSIX-only; `nt` skips |
+| `T-17` | Property-based, mutation and coverage evidence is unavailable on this host. | `hypothesis`/`mutmut`/`coverage` absent; recorded as a verification limitation |
+
+## 32. `documentalist` — documentation and release
+
+Fourteen notes, one per increment, one writer each with a reviewer who is never that writer (`D-58`). Four v4 register checks aimed at files no increment creates (`docs/tasks/achat-web-cli.md`, `-i0.md`, `-intake.md`) and two were satisfied at base by a substring (`void` in "voids") or a non-moving count (`ef668c20` → 9).
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `DOC-01` | Every increment SHALL carry exactly one note, and the plan SHALL enumerate the set. | 14 = 14 |
+| `DOC-02` | A note SHALL be named for its increment and branch. | set difference → empty |
+| `DOC-03` | A `*Check:*` SHALL name a carrier the plan creates and fail at the base when the obligation is unmet. | four checks re-aimed |
+| `DOC-04` | No note SHALL be written by the role that approves its dimension. | no writer in its own reviewer column |
+| `DOC-05` | The register SHALL be seeded once and restated byte-identically. | `i0a` seeds it; every later note matches |
+| `DOC-06` | A citation fixing a release number SHALL state its own count. | `grep -c 'v2\.4\.0' acpgen2-plan.md` → 4 |
+| `DOC-07` | A version document SHALL be read by a committed check before it exists. | a predicate row; today 0 tests mention `v2.4.0` |
+| `DOC-08` | A correction of fact SHALL have a landing, a writer and a check that reddens before it. | its own note, before `I8` |
+| `DOC-09` | A `spec/` note SHALL record the `SE` status limb by limb with the command. | `SE-2` → `C1`, `SE-1` → `I8` |
+| `DOC-10` | The report home SHALL be stated identically in three carriers. | `grep -c 'will be its only writer' achat-monitoring.md` → 0 |
+| `DOC-11` | The purchase pointer SHALL be one heading, unnumbered or numbered, never a sentence. | `resolve(...)` → 1 |
+| `DOC-12` | A reserved topic SHALL be cited by its identifier in the same sentence. | `BLK-WEB-PAY` present |
+| `DOC-13` | A contribution record SHALL name the run, step, attempt and status that produced it. | `762d8fdd1188 / plan / attempt 4 / passed` |
+| `DOC-14` | Every count SHALL reproduce from its own command. | `Ran 108`; `SEC-WEB-1` → 3; `ef668c20` → 79 in 10 files; `Security` → 421 |
+
+Documentation gate **WITHHELD** on `DOC-01`…`DOC-14`.
+
+## 33. `product_designer` — user interface (required, rule 3)
+
+Seven blocking findings, none carried by `PD-01`…`PD-07`.
+
+| ID | Rule | *Check:* |
+| --- | --- | --- |
+| `PD-08` | Hunk C SHALL be one numbered `###` heading after hunk B, and `DECLARED_HEADINGS` SHALL stay 9. | `grep -c '^### 11\.4 Component specification of the purchase component$'` → 1; `^### 11\.` → 4; `heading_set_delta` → no change |
+| `PD-09` | Both gate prompts SHALL be committed verbatim and asserted by a row; gate 2 SHALL name title, vendor and integer price and contain `payment`. | the two prompt greps → 1 each; first lines differ |
+| `PD-10` | Six columns in order at 80/120/200 with the pinned widths, no truncation, a real hanging indent. | lines 77/114/196; every continuation's lead ≥ the first's; `achat.presentation.wrap` reddens |
+| `PD-11` | One function SHALL produce both score renderings; five cells in each channel; an unanalysed offer renders `-`. | `len(cells) == 5`; `★+☆ == 5`; `type(note) is int` on analysed offers only |
+| `PD-12` | One row SHALL assert the report's document structure on bytes, and every rendered subject SHALL read `blocked (BLK-WEB-RENDER-ACHAT)`. | the six asserted items; no `Pass` beside `rendered` |
+| `PD-13` | A purchase checklist row MUST NOT reuse a pinned `sc` key; the baseline is 56. | verdict map has one key per row; `grep -c '55 checklist rows'` → 0 |
+| `PD-14` | The two design tests SHALL each have one named writer, and the two new artefact families SHALL each have an asserted set. | one owner row each; `demo-achat/expected` count declared |
+
+The checklist page holds **56** rows, not 55; its six `BLOCKED_SUBJECTS` keys are pinned to `blocked (BLK-WEB-RENDER)`, so a purchase row keyed `1.4.3` with the ACHAT token collapses the verdict map (simulated). `achat.presentation.wrap` is measured defective at `:39` (three lines, every lead 2), while `acpgen/selection.py:321-324` is the correct copy target; `acpgen/diff.py:263-272` truncates and must not be copied.
