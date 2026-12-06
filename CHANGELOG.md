@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Proposed plan for the orchestrator GUI web console, component v1.2 (source:
+  `spec/orchestrator_gui.spec`): `docs/plans/orchestrator-gui-plan.md` measures
+  the tree at `d0341de`, re-cuts the request's six increments into nine tasks
+  led by the interrogation carrier the console does not yet have, records eight
+  Project Lead rulings and seven material operator decisions, and orders
+  twenty-seven acceptance checks each with a planted control and an explicit
+  environment gate. `docs/plans/orchestrator-gui-contributions.md` records the
+  ten read-only consultations - Project Lead, analyst, architect,
+  spec_specialist, dba_dwh_specialist, itso, developer, tester, documentalist,
+  product_designer - every rule body and every `*Check:*` line, and the
+  specification gate's withheld verdict with its thirteen amendments. No code,
+  test or specification byte was written by this step.
 - Revision v1 of the plan-step records for the DEV release cut of `v2.3.0`
   (source: the release authority `spec/acpgen_and_monitor.spec`):
   `docs/plans/acpgen-v2.3.0-release-cut-plan.md` measures the tree at
