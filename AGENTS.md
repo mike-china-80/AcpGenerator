@@ -70,6 +70,26 @@ unavailable roles and their impact. If implementation depends on an unavailable
 role, ask the user whether to proceed with the available roles. The tester and
 ITSO conduct their required integration reviews in independent sessions.
 
+### Clarification loop
+
+Before any planning or spec work, the Project Lead runs a clarification loop
+with the Functional Analyst:
+
+1. The primary thread hands the raw request to the Project Lead.
+2. The Project Lead consults the `spec_specialist` once, read-only, to frame
+   the request (deliverable type, affected components, governing spec) and
+   gets the framing back.
+3. The Project Lead assigns the request to the `analyst`, who lists every
+   question the request leaves open. Each question is posed as a
+   **multiple-choice** question for the operator: numbered options with a
+   concrete description each, plus one free-text option.
+4. While the analyst has questions, the Project Lead forwards the question
+   list to the user (operator), returns the answers to the analyst, and asks
+   the analyst whether any clarification is still missing. Repeat until the
+   analyst has no open question.
+5. Only then does the normal process start, spec first (`spec_specialist`
+   writes the spec under `spec/`), then the planning phases below.
+
 ### Planning
 
 - Read the applicable repository instructions, the full request, and any referenced specification in read-only mode.
@@ -92,6 +112,7 @@ ITSO conduct their required integration reviews in independent sessions.
 - Every implementation task contributes `docs/tasks/<id>.md` on its task branch. Record the user-visible changes, how to try them, the available verification evidence, and known limitations. Use repository-relative links and synthetic or redacted examples.
 - The Project Lead assigns one writer per task note. Specialists supply their findings and test evidence. The Documentalist reviews the note and prepares it for integration with the task. Include the reviewed note in the synchronized commit submitted to the tester and ITSO. Continue independent approved work while documentation is reviewed.
 - For an agreed version, the Documentalist selects useful material from the task notes and writes `docs/releases/vX.Y.Z.md`. Include usage guidance, links to relevant work, verification results, and known limitations. Use fenced Mermaid diagrams where they clarify the documentation. Integrate the version document before final verification and creation of the version branch.
+- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the ten `agents/` role profiles with their descriptions, the orchestrator console, and the monitoring pointer — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
 
 ### Specification custodianship and the blob pin
 

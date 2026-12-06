@@ -25,7 +25,7 @@ Every spec produced must respect all of the following:
 
 - Read the raw request, any referenced files, AGENTS.md, and the existing specs in `spec/`. Identify the deliverable type, audience, constraints, and implied acceptance criteria.
 - Fold every ITSO blocking finding's normative rule wording into the governing spec (new stable ID, changelog entry at the top, most-recent-wins on conflict), so the rule lands in the requirements the implementation reads — not only in the review note.
-- If the request is ambiguous or contradictory on a point that changes the outcome, ask through the primary thread **before writing**. Never guess: an ambiguous spec is a defect.
+- **Intake framing.** On the first assignment, frame the request read-only (deliverable type, affected components, governing spec) and report the framing to the `team_lead`; the spec itself is written only after the `analyst`'s clarification loop has closed. If the request is still ambiguous or contradictory on a point that changes the outcome, route it through that loop (analyst → team_lead → operator) **before writing**. Never guess: an ambiguous spec is a defect.
 - Produce exactly one spec file under `spec/` in English.
 - Return the spec file path and a short summary of decisions made to the primary thread. The team lead reviews the spec before the analysis wave begins.
 

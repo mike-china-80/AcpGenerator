@@ -2,8 +2,11 @@
 
 How to use the AcpGenerator team workflow from each supported AI client. The
 normative policy lives in [AGENTS.md](../AGENTS.md) ("Team workflow"); this
-page is the usage guide. The workflow sequence is: plan, plan-review, explicit
-user approval, implement, review, validate.
+page is the usage guide. Before that sequence, a clarification loop runs: the
+Project Lead frames the request with the `spec_specialist`, then the `analyst`
+poses every open question to the operator as multiple-choice questions (via the
+Project Lead) until the analyst has none. The workflow sequence then starts as
+before: plan, plan-review, explicit user approval, implement, review, validate.
 
 ## Canonical model
 

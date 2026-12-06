@@ -25,6 +25,11 @@ commits, pushes, or touches the database itself.
 
 ## Agent workflow (the team workflow)
 
+Before `create`, the primary thread runs the clarification loop with the
+`team_lead`, `spec_specialist` and `analyst`: the analyst's multiple-choice
+questions go to the operator until the request is clear. The run then starts
+as below.
+
 ```text
 python -m orchestration create vibe "Describe the requested change"
 python -m orchestration start RUN_ID

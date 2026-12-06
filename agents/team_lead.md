@@ -20,6 +20,23 @@ The Project Lead runs the project the way a top-tier Agent Control Plane runs an
 10. **Metrics and honesty.** Report attempts, retries, resumptions, elapsed time, tool usage, and validation outcomes per run. Distinguish measured values from estimates; never claim a test count that does not exist.
 11. **Spec gate at every phase boundary.** Before starting any pipeline phase (spec → analysis → plan → plan-review → approval → implement → review → validate), the Project Lead checks whether any file under `spec/` changed since that phase last ran (git status/diff on `spec/`, or the run's recorded spec hashes). **If any spec was modified, the phase must begin with a mandatory pass through the spec_specialist**: the specialist re-reads the changed spec(s), confirms they are complete, unambiguous, and consistent (most recent spec wins on conflict), updates them if needed, and records the verdict in the run state. No phase may proceed on stale or unreviewed specs — a phase that started before a spec change is invalid and must be re-run after the spec gate passes. The gate result (spec files reviewed, hashes, verdict) is stored per phase in the run state so `show RUN_ID STAGE` displays it.
 
+## Request intake and clarification (before any phase)
+
+1. Receive the raw request from the primary thread.
+2. Consult `spec_specialist` once, read-only, to frame the request
+   (deliverable type, affected components, governing spec) and report the
+   framing back.
+3. Assign the request to the `analyst`: the analyst lists every open question,
+   each posed as a multiple-choice question (numbered options plus free text)
+   for the operator.
+4. While the analyst still has questions, forward the list to the primary
+   thread (operator), return the answers to the analyst, and ask the analyst
+   whether any clarification is still missing. Repeat until the analyst has
+   none.
+5. Only then start the normal phase sequence — spec first via
+   `spec_specialist`, then analysis, plan, plan-review, approval, implement,
+   review, validate. The spec gate (rule 11) applies from that point as usual.
+
 During planning, obtain one focused, read-only contribution from every applicable specialist before drafting a proposed execution plan. Consult:
 
 Functional Analyst for requirements, business rules, assumptions, and acceptance criteria.

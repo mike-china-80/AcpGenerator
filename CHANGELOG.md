@@ -108,6 +108,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- End-of-run authority documentation (source: `agents/documentalist.md`
+  "End-of-run authority documentation", `AGENTS.md` "Documentation"): at the end
+  of every run, the Documentalist writes into `spec/acpgen_and_monitor.spec`
+  (Part A) one section covering the ACP flow (intake, clarification loop, phase
+  sequence), the ten `agents/` role profiles with their descriptions, the
+  orchestrator console, and the monitoring pointer — under the standing
+  blob-pin rule (re-pin `tests/test_spec_blob_pin.py`, spec gate, ITSO
+  re-review at the new blob).
+- The team workflow starts with a clarification loop (source: `AGENTS.md`
+  "Clarification loop", `agents/team_lead.md` "Request intake and
+  clarification", `agents/analyst.md` §0): the Project Lead frames the request
+  with the `spec_specialist`, then the `analyst` poses every open question to
+  the operator as multiple-choice questions (numbered options plus a free-text
+  option, relayed by the Project Lead) until the analyst has none; the normal
+  sequence (spec first, then plan, plan-review, approval, implement, review,
+  validate) starts only after that loop closes.
 - The run entry phase comes from the act, never from a default the parser supplies
   (source: `spec/acpgen_and_monitor.spec`, section 11.2; plan `C2b`): `--phase` loses
   its argparse `choices` and its `dev` default on every action, `sandbox run` and
