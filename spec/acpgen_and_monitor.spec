@@ -5,6 +5,19 @@
 | Version     | v2.3.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
+| Environment   | DEV                                                |
+
+**DEV environment — recommendations after implementation.** While the
+`Environment` row above reads `DEV`, every ITSO recommendation raised after
+the implement pass is consigned in this spec for the next release — recorded
+here with its wording, its owner and its acceptance check, in the increment
+register of the part it concerns — and does not block the delivery of the DEV
+release. The rule carves nothing out of the ITSO zero-tolerance decision rules
+(`agents/itso.md` §3): a finding that is blocking under those rules when the
+DEV verdict is issued still blocks the delivery; only post-implementation
+recommendations, non-blocking by definition, are consigned forward to the next
+release.
+*Check:* `grep -c 'DEV environment — recommendations after implementation' spec/acpgen_and_monitor.spec` → 1.
 
 This single spec merges the two former specifications: the local agent control
 plane (**Part A**) and the `acpgen` mapping generator (**Part B**). The two
@@ -3235,3 +3248,4 @@ The component has one accountable owner, the **developer**, and the **ITSO** is
 the redaction reviewer for its security clauses; neither settles a clause of the
 other's dimension without the other's review (`AGENTS.md`, "Specification
 custodianship and the blob pin").
+
