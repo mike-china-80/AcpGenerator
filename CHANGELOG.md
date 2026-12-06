@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The plan-step records of the `achat` web-purchase CLI (source:
+  `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` moves to revision v3,
+  re-measured at `1aaa4e2`, with the base settled by the architect's final recommendation,
+  `AC-01…AC-20` each carrying its base commit and one falsifiable control, an amended
+  redaction source, parallel source fetch, a report for every terminal state, and five
+  open operator decisions; `docs/plans/achat-web-cli-contributions.md` collects the nine
+  read-only contributions of the plan step with the RFC 2119 rule lines and `*Check:*`
+  commands the specification pass must pin. The specification gate is withheld at the
+  committed authority blob `5364a72a…`/3251, and no purchase increment is cut before the
+  re-pin lands.
 - The run entry phase is declared and readable (source: `spec/acpgen_and_monitor.spec`,
   Part A `v1.17`, section 11.2 `R-A-12` to `R-A-14`): `runs.phase_source` records why a
   run holds its phase (`explicit`, `default` or `unrecorded`), `orchestration list` and
