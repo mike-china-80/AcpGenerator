@@ -1119,6 +1119,25 @@ blob.
 
 ## 8. The ITSO verdict at the shipped blob (`B-3`, `C5`)
 
+> **SUPERSEDED — this section is VOID.** The verdict below bound authority blob
+> `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237**
+> lines at `6639bbf`. That blob has since been superseded twice: first by
+> `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251**
+> lines, landed at `1aaa4e2`, then by the blob `v2.3.0` actually ships —
+> `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00` / **3298**
+> lines, landed by the single `spec/` write of the release cut at
+> `7ff8e799a248667bd0e67948b0a3c57bd7647c7b` and re-pinned at `e24f168`. Under
+> the standing blob-pin rule of `AGENTS.md` no verdict carries over to a new
+> blob, so every conclusion, stamp, probe and finding in this section is void
+> for `ce646b64` and may not be cited as evidence for it. The live verdict is
+> [`docs/tasks/acpgen-v2.3.0-release-cut.md`](acpgen-v2.3.0-release-cut.md), its
+> section "The security verdict at the shipped blob": **GRANTED WITH
+> CONDITIONS**, at `ce646b64` / 3298, issued 2026-12-06 after a fresh
+> `agents/itso.md` §1 consultation of its own (`22:24:45Z`–`22:27:38Z`), with
+> two of the six sources recorded as not re-reached and five conditions
+> attached. This section is kept as the history of the previous blob, and for
+> nothing else.
+
 Written by the `itso` at the landing commit, read-only. It binds to one blob and
 to one commit: the specification verdict of `AGENTS.md` ("Specification
 custodianship and the blob pin") is a verdict on a **blob**, so a later write
