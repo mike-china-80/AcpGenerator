@@ -355,6 +355,45 @@ the working tree, win64 CPython 3.14.7, `.gitattributes` fixing `* text=auto
 eol=lf`; the file has no byte-order mark and its line endings are LF, so the
 digest is not host-dependent.
 
+### The `v1.17` declaration gate verdict (`C2d`)
+
+Issued by the `spec_specialist` at the commit that carries the write, on the
+shipped text and not on a working copy. Every value below carries its command.
+
+| Measurement | Command | Value |
+| --- | --- | --- |
+| commit | `git rev-parse HEAD` | `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` |
+| authority digest | `git show 5ce5d71:spec/acpgen_and_monitor.spec \| sha256sum` | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` |
+| authority lines | `… \| wc -l` | 3237 |
+| component digest | `git show 5ce5d71:spec/monitoring.spec \| sha256sum` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` |
+| component lines | `… \| wc -l` | 127 |
+| differs from the previous pin | comparison with `8fc1bd41…` / 3079 | **yes** |
+| one `spec/` path since the base | `git diff --name-only f15564a..5ce5d71 -- spec/` | `spec/acpgen_and_monitor.spec` |
+
+**The verdict: complete, unambiguous and consistent.** Each row below is a check
+the plan's `AC-10` also runs, measured at the same commit:
+
+- `grep -c '^| v1\.'` → **11** register rows, and `grep -c '^| v1\.16'` → **0**:
+  the structural extraction keeps no row.
+- `grep -cE '^\*\*R-A-[0-9][0-9] \('` → **14**; `MUST|SHALL|SHOULD|MAY` → **14**;
+  `grep -o '\*Check:\*'` → **14**. One keyword and one check per requirement.
+- `grep -c '1\.15\.0'` → **2** (the withdrawal clause of `S1-23` and `S1-22`'s
+  dated record); `grep -c '1\.17\.0'` → **11** (nine rewritten sites plus the two
+  that name the replacement in `S1-23`).
+- `grep -c 'reader in orchestration/views.py'` → **1**: the register row's status
+  text names a reader, never a landing id.
+- the Part A cell, §16.12's literal and `orchestration/__init__.py` all read
+  `1.17.0`, and `tests/test_orchestration_component_version.py` (`T1b-3`) is
+  green on the three declarations.
+- `SE-2` and `SE-1` are each present with six fields, and `SE-1` carries the
+  separately labelled registration row its verbatim quote needs.
+- `delivery.spec_release('.')` still reads `v2.3.0`, so the release authority is
+  untouched by the component bump.
+
+**What this verdict is not.** It judges the text's completeness and consistency,
+not its security adequacy: the ITSO verdict is re-issued at this blob in `C5`,
+and no earlier verdict carries over. The pin itself moves in `C2c`.
+
 ## 6. What this pin is not — the honest limits
 
 - **A pin detects movement; it does not judge the text.** A green run says the
