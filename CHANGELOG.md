@@ -183,6 +183,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
+  revision v6 of `docs/plans/achat-web-cli-plan.md` folds the operator's three
+  answers on `OD-9`, `OD-10` and `OD-11` after two read-only consultation waves
+  recorded in `docs/plans/achat-web-cli-contributions.md` §34–§44. The cart step
+  of request §2.5/§7.8 becomes the named deviation `DEV-WEB-1`, cited with
+  `BLK-WEB-PAY` and never deleted: V1 ends at gate 2, which records an
+  authorisation and executes nothing, so the module set drops to fifteen and the
+  payment guard is proven as an absence. Gate 1's intended behaviour is stated
+  (confirm rank 1, substitute another retained offer by rank, or abort) with one
+  retry and `rc 3` for every refusal. `SE-2` is re-issued at `C1` to
+  `2027-02-06T00:00:00Z` and `SE-1` at `I8`, each in three carriers within one
+  landing, each naming its issuing landing consumed. `statut` keeps four declared
+  words and assigns three, exit `3` gets its single declaration site, the report
+  page set is derived at five, and ten acceptance rows are amended while the set
+  stays closed at thirty-four.
+- `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
   revision v4 of `docs/plans/achat-web-cli-plan.md` folds the operator's five
   answers into one authority write with its re-pin, the `v2.4.0` release line,
   four time-bound reservations, the `AGENTS.md` component-spec ownership

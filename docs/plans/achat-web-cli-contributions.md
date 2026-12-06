@@ -630,3 +630,183 @@ Seven blocking findings, none carried by `PD-01`…`PD-07`.
 | `PD-14` | The two design tests SHALL each have one named writer, and the two new artefact families SHALL each have an asserted set. | one owner row each; `demo-achat/expected` count declared |
 
 The checklist page holds **56** rows, not 55; its six `BLOCKED_SUBJECTS` keys are pinned to `blocked (BLK-WEB-RENDER)`, so a purchase row keyed `1.4.3` with the ACHAT token collapses the verdict map (simulated). `achat.presentation.wrap` is measured defective at `:39` (three lines, every lead 2), while `acpgen/selection.py:321-324` is the correct copy target; `acpgen/diff.py:263-272` truncates and must not be copied.
+
+## 34. Revision v6 — the wave frame (`team_lead`)
+
+Two waves, delta only. Wave 1 (`analyst`, `architect`, `spec_specialist`, `itso`) decides the shape; wave 2 (`developer`, `tester`, `documentalist`, `product_designer`, `dba_dwh_specialist`) executes and verifies, focused by wave 1. Nested delegation was not exercised: the primary thread dispatched each assignment, and every seat returned. Ten seats delivered, none unavailable. `product_designer` is required again (rule 3), because the delta rewrites both gate prompts, the console marker and the report page set.
+
+| ID | Ruling | Owner | Lands |
+| --- | --- | --- | --- |
+| `TL-23` | Supersede, never delete: request §2.5, §4's action layer, §5.5's action generation and §7.8's cart step are superseded, recorded as a named deviation authorised by `OD-10`; the request file stays byte-unchanged. | `analyst` | `D-76` |
+| `TL-24` | `statut` keeps the request's four declared words; the reachable set is `{recommande, confirme, echec}`; `commande` is assigned by no path and rendered nowhere; `confirme` = authorisation recorded, nothing executed; refusals keep `recommande` with rc 3. | `analyst`, `dba_dwh_specialist` | `AW-R-42`, `DBA-22`, `D-77` |
+| `TL-25` | Gate 2 survives and the action surface does not: no cart, no checkout, no adapter, zero action calls; `STEP_NAMES` keeps its nine names; `achat_web/actions.py` is not declared; no dormant module, no standby import. | `architect` | `AR-20`, `D-78` |
+| `TL-26` | Gate 1's intended behaviour: confirm (`y`/`Y`/`yes`, or `--yes` for gate 1 only), select another retained offer by rank `1..N` (rank 1 keeps `Recommended`, the selected offer gets a distinct marker and inherits the confirmed role only), or abort (`n`, empty, EOF, out-of-range after the declared retry) with rc 3, `statut` `recommande` and the report still rendered; non-TTY without `--yes` fails closed. | `analyst`, `product_designer` | `AW-R-43`, `D-79` |
+| `TL-27` | "Modifie" cannot mean editing criteria, re-running plan or fetch, editing an offer or a note, a multi-offer or multi-quantity cart, or a free-text override; it means substitution inside the retained ranked set. | `analyst`, `product_designer` | `AW-R-44` |
+| `TL-28` | The `SE-2` re-issue is a count-neutral value substitution inside authority lines 1075-1084: no new item, keyword or `*Check:*`, `C1` stays 15/15/15, `S1` 23, `AMENDED_BLOCKS` unmoved, `^### 11.` 2 → 4. | `spec_specialist`, `itso` | §7.1 |
+| `TL-29` | The re-issue must not re-arm itself: the issuing landing is consumed, the earlier event moves to the next landing touching the same file's security clause set, and the expiry is a full `Z` instant strictly later than the landing. `SE-1` is re-issued at `I8`, never left to expire. | `itso` | `D-80` |
+| `TL-30` | The acceptance set stays closed at thirty-four rows; no `AC-35`. Superseded by the reconciliation below on the **number of rows amended**. | `tester` | §8.1 |
+| `TL-31` | Every supersession sentence names `BLK-WEB-PAY` in the same sentence; a claim of a cart, checkout, order, purchase or `commande` state is forbidden; `AC-27`'s same-sentence rule extends to the supersession carriers. | `documentalist`, `itso` | `DOC-22` |
+
+The frame also rules that the "pin findings into the requirements before review" obligation of `AGENTS.md` binds this revision: every blocking delta finding lands as a rule with a keyword, an identifier and a check in `spec/achat-web.spec` at `I1`, before the reviewed plan is submitted; the request is never edited; the authority write carries no new rule body.
+
+## 35. `analyst` — requirements (wave 1)
+
+The clause trace is **re-derived with its own recipe**: `grep -c '^- ' spec/achat-web-cli.spec` → **47**; the numbered items of §5 → **5**; of §7 → **9**; total **61**, not v5's unsourced 59. Four are superseded (`:13`, `:45-46`, `:67`, `:102`), eleven partial, forty-six intact. Request §14 loses no criterion: §14.4 and §14.5 narrow; the other four stand.
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `AW-R-41` | The supersession SHALL be stated once in one sentence naming `BLK-WEB-PAY`, and restated byte-identically, in the guide, the version document, note `i8` and the intake deviation row. | every occurrence of the four locators shares its sentence with `BLK-WEB-PAY`; a sentence adding "the cart is prepared" reddens | `I0a`, `I1`, `I8` |
+| `AW-R-42` | `statut` SHALL keep four declared words and exactly three reachable ones; `commande` MUST NOT be assigned or rendered; `confirme` means authorisation recorded and nothing executed. | three producers and zero for `commande`; exercised-path set equality | `I1`, `I5`, `I6b` |
+| `AW-R-43` | *Given* the analysed retained set and a TTY, *when* gate 1 presents rank 1 with score, integer price, vendor and delivery mode, *then* exactly three outcomes exist (confirm, select `1..N`, abort); the selected offer inherits the confirmed role only; an unanalysed `-` offer is not selectable; the marker rides an existing cell. | the accepted input language, the `N` bound, both labels in both channels, the inherited field set, the rc-3 triple | `I1`, `I6a` |
+| `AW-R-44` | Gate-1 input MUST NOT be read as an edit; the accepted language is exactly `{y, Y, yes, 1..N, n, empty, EOF}`. | parser token-set equality; `2:3`, `2 299.99`, `budget=200`, `2x` each redden | `I6a` |
+| `AW-R-45` | Every acceptance row whose request unit this delta supersedes or narrows SHALL be re-cited to the surviving behaviour. | no row cites §7.8 (`grep -c '§7.8'` → 0 in §8.1); `AC-05` cites §14.5, §11 and `BLK-WEB-PAY` | `I6b` |
+| `AW-R-46` | Invalid gate-1 input SHALL be retried **exactly once** before aborting, so a typo is separated from an intentional abort and the reddening control stays deterministic. | two reads for one invalid answer, three for two, rc 3 at the second | `I6a` |
+| `AW-R-47` | The run document SHALL carry the confirmed offer's identity and delivery mode (`offre_confirmee_id`, `rang_confirme`, `mode_livraison`), because after substitution `recommandation.offre_id` no longer names it. | `JSON_KEYS` equality reads 11 keys; a rank-2 run reports `offre_confirmee_id != recommandation.offre_id` | `I2a`, `I6a` |
+
+Blocking: the amended-row set of `TL-30` is short by `AC-27` and `AC-32`; the delivery mode has no carrier once the action envelope is gone; the confirmed offer has no identity in the request's document. Contradictions found in v5: `D-54`, `D-33`, `D-20`, `D-64`, `AC-09`, `AC-15`, `AC-27`, `AC-32`, `AC-34`, and `ACW-22` whose oracle is already satisfied at base (`grep -c 'commande' spec/achat-web-cli.spec` → 4).
+
+## 36. `architect` — design and interfaces (wave 1)
+
+The declared set is fifteen, arithmetic shown from the sixteen names of plan §5: `actions.py` leaves and no survivor absorbs it. The count "sixteen" is carried at three further plan sites and once in `DV-23`; "fifteen" appears nowhere. `STEP_NAMES`, the nine-step run, the layering test and the exit table's membership are unaffected. A removal cannot add an import member, but the import-set *measurement* fails today: `tests/support/staticscan.imported_modules` truncates at the first dot (`['achat']` against `[('achat.monitoring.record','Store'), ('achat.monitoring.redact', None)]`).
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `AR-20` | The declared set SHALL be exactly fifteen and every carrier of the count SHALL agree with it. | `git grep -c 'sixteen' -- achat_web` → 0; `len(DECLARED_MODULES) == 15`; the plan's §5 enumeration, comma-split, equals the same fifteen names, so the count is never asserted from prose alone | `I2a` |
+| `AR-21` | The set SHALL live in exactly one literal, `achat_web.config.DECLARED_MODULES`, and the file-set equality SHALL be measured at the greatest creating landing. | one declaration; `len == 15`; every name maps to a file; the fifteen landing rows' maximum equals the equality's landing | `I2a`, `I7` |
+| `AR-22` | Exit `3` SHALL have exactly one declaration site and no module MAY re-declare the four base codes. | one `EXIT_*` reading `3` in `achat_web`; the base four absent; a second assignment reddens | `I2a` |
+| `AR-23` | A gate refused for want of a terminal MUST fail closed with rc `3` and MUST NOT route through `achat.presentation.require_tty` unchanged, whose `InteractiveError` carries `exit_code = 2`. | non-TTY gate-1 run → rc 3, zero stdin reads; the unwrapped call reddens at rc 2 | `I6a`, `I6b` |
+| `AR-24` | Every declared module SHALL be import-reachable from `achat_web/__main__.py`; an unreachable module MUST NOT be declared and no module MAY carry a seam no path calls. | closure equality, orphans 0; a planted unreferenced `actions.py` reddens | `I2a`, `I7` |
+| `AR-25` | The import-set equality SHALL be measured on `(level, module, name)` triples, never through `staticscan.imported_modules`. | exact equality against the five declared members; the helper path is red on correct code | `I2a`, `I7` |
+| `AR-26` | The payment guard SHALL be proven as an absence: no function transitively called from gate 2 MAY reach a transport. | gate-2 closure ∩ `{fetch, urllib, socket, subprocess, webbrowser}` = ∅; a planted call reddens | `I6b` |
+
+After `TL-25` no standby or dormant surface is legal, and the test is reachability, not naming: a declared-but-uncalled module reinstates the seam the ruling deletes. `predict_api` binds nothing — measured zero hits in tracked sources — so `AR-24` governs.
+
+## 37. `spec_specialist` — the specification gate (wave 1)
+
+Gate **WITHHELD**. `C1`'s `SE-2` is stated field by field: `Subject`, `Residual scope (8 items)`, `Owner` verbatim; `Expiry (UTC)` re-issued; `Expiry, earlier event` limb (a) byte-identical, limb (b) re-keyed to the first write under `spec/` **after** the issuing landing, limb (c) verbatim; `Reopen trigger` verbatim. No cell may carry a keyword, an `OD-`, a `BLK-WEB-` or a `v2.4.0` token, and limb (a) must stay byte-stable (`grep -c 'Version. row is not .v2.3.0'` → 2). The count proof holds: items 14 → 15, keywords 14 → 15, `*Check:*` 15 → 15, `^### 11.` 2 → 4, `S1` 23, `AMENDED_BLOCKS` ten entries.
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `SS-15` | The retirement count SHALL be carried by a line-anchored pattern that cannot match its own line: `grep -c '^\*\*DEV environment'` → 0 after `C1`, 1 at `1aaa4e2`. | the planted pattern in the hunk's own `*Check:*` line reddens the `→ 0` claim, so the pattern is line-anchored on the subject | `I0b` |
+| `SS-16` | A value substitution in an accepted risk's fields SHALL move every carrier the authority's check names, in one landing. | `test_release_docs` three-way cell equality green after `C1`; an authority-only edit reddens | `I0b` |
+| `SS-17` | Authority text SHALL name its landing by observable property, never a plan token or its own SHA. | `grep -cE 'C[12]'` → 0 in the changed range; a planted `C1` reddens | `I0b` |
+| `SS-18` | An expiry cell SHALL carry a full `YYYY-MM-DDTHH:MM:SSZ` and name the act that set it. | the form assertion plus a bare-date control | `I0b` |
+| `SS-19` | A re-issue landing that itself fires the earlier event SHALL re-key that event in the same write. | `SE-1`'s cell at `:1096` against the `I8` `Version` move | `I8` |
+| `SS-20` | A plan `AC-nn` SHALL NOT be bare where the authority cites the same token for another check; seven collisions are measured. | the identifier-collision scan | `I0b`, `I1` |
+| `SS-21` | Every measured value SHALL name its commit, and a superseded measurement SHALL be replaced rather than carried. | at `d0341de` the pin reads `OK`, and the component-spec set is **2** | revision |
+
+Three corrections to `TL-29` were accepted in the reconciliation: the authority cannot name `C1`; excluding `C2` is vacuous because its file set holds no `spec/` path; and `SE-1`'s `I8` re-issue is born expired unless `W2` re-keys its earlier-event cell in the same write.
+
+## 38. `itso` — security (wave 1)
+
+**Verdict WITHHELD** at `5364a72a…` / 3251. A re-issue that keeps limb (b) unchanged expires on arrival, so the re-issue must name its issuing landing consumed and scope the limb to the **file** `spec/acpgen_and_monitor.spec`, never the directory — `I1` lands another security-bearing file under `spec/`.
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `IS-SEC-10` | The re-issued blocks SHALL name the issuing landing consumed, scope the earlier event to the authority file, re-arm only on the next landing touching that file's security clause set, end at `W2` by limb (a), make `SE-1`'s cell self-contained by quoting limb (a) alone, and add, delete or rename no field row. | the two cells contain `consumed` and the file path and no bare `spec/`; `test_release_docs` field equality, identifier set and ceiling count green in all three carriers | `I0b`, `I8` |
+| `IS-SEC-11` | `SE-2`'s expiry SHALL read `2027-02-06T00:00:00Z`, strictly later than every non-ceiling bound and earlier than the delegated ceiling; `SE-1`'s `I8` instant SHALL be strictly later than it. | the parsed cell satisfies `2027-02-04T00:00:00Z < cell < 2027-03-06T00:00:00Z` and the full-`Z` form; re-using the ceiling reddens the upper bound | `I0b`, `I8` |
+| `IS-SEC-12` | Hunk B's `Evidence` cell MUST NOT cite the blob its own landing produces; it cites the verdict in force at authorship and the two carriers that complete the citation. | the cell holds the superseded blob and both paths, and no 40-hex token | `I0b`, `I8` |
+| `IS-SEC-13` | The supersession SHALL carry its own deviation-class identifier, distinct from the four `BLK-WEB-` ids, with no expiry and a reopen condition; `BLK-WEB-PAY` stays the rail's reservation; a fifth register row is forbidden. | the same-sentence scan finds the identifier and `BLK-WEB-PAY`; `AC-23` still counts four rows | `I0a`, `I8` |
+| `IS-SEC-14` | The tree SHALL contain no payment rail, credential or order: fifteen modules, five imports, a zero-hit payment-vocabulary scan, zero adapter constructions on **every** path including an accepted `pay`, and `confirmation_paiement` false everywhere. | `AC-05` absence proof and `AC-11` key equality, extended to the accepted path | `I6b`, `I7` |
+| `IS-SEC-15` | Redaction and logging obligations survive the surface's removal: the PAN sentinel stays, URLs are traced but never enveloped, and the word `commande` renders nowhere. | `AC-10` green; zero payment-vocabulary keys; zero `commande` in the report and console goldens | `I6b` |
+
+Measured corrections to v5: `SECRET_KEYS` holds **19** names, not 20, with an empty intersection against a thirteen-name payment vocabulary; `redact_text` returns a PAN, a spaced PAN, an IBAN and a `CVV` unchanged; a serialized URL token still breaks `json.loads`. The mandatory vulnerability consultation was performed: NVD, OSV and the EPSS model page reached; the EPSS API, both CISA KEV endpoints and the PSF security page unreachable, recorded as a documented gap, so no closure rests on them and `SEC-ADV-1` keeps the verdict withheld. No dependency is added by this delta.
+
+## 39. `developer` — implementation feasibility (wave 2)
+
+**Implementable.** The delta adds no mechanism: it deletes one module, one action surface and one reachable value, and re-points carriers that already exist. What cannot be verified on this host is the accepted-`pay` terminal half; the absence proof does not need a TTY.
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `DV-28` | The retirement check SHALL use a pattern that cannot match its own spelling; an in-memory `C1` simulation leaves exactly one line carrying the retired phrase — the hunk's own check line. | simulated post-`C1` text → 0; `git show 1aaa4e2:…` → 2 as the positive control | `I0b` |
+| `DV-29` | The `SE-2` re-issue SHALL be one byte-identical substitution in the three carriers that `test_release_docs` compares, in one commit with two writers, leaving no red intermediate tree. | `test_release_docs` `OK`; an authority-only edit reddens both equalities | `I0b` |
+| `DV-30` | Exit `3` SHALL be declared once in `achat_web/errors.py` and translated at both gates; `achat/errors.py` stays byte-unchanged and carries no `3`. | non-TTY run → rc 3, `statut` `recommande`, report present; the unwrapped call reddens at rc 2 | `I6a`, `I6b` |
+| `DV-31` | The file-set equality SHALL be an equality with the AST import closure, asserted non-empty first and measured at the greatest creating landing. | declared 15 `==` files on disk `==` closure; a docstring-only `actions.py` and an unimported `standby.py` each redden | `I2a`, `I7` |
+| `DV-32` | `pay` keeps its name and changes its producer: the step records the gate-2 read outcome, writes no transport and leaves `confirmation_paiement` false on every path. | the nine names plus the `pay` terminal; `pay → payment` reddens | `I6b` |
+| `DV-33` | Gate 1 SHALL be one pure parser with one retry and the token set of `AW-R-44`; `--yes` is argv and satisfies gate 1 only. | read-count assertion and token table; a parser accepting `pay` or `N+1`, or reading three times, reddens | `I6a` |
+| `DV-34` | `AC-05`'s guard SHALL become an absence proof: a `sys.addaudithook` over the accepted path records zero transport events. | zero events; a planted `urlopen` fires four and a `subprocess.run` fires one — the two controls | `I6b` |
+| `DV-35` | `JSON_KEYS` SHALL be one literal eleven-tuple carrying the confirmed-offer identity; `mode_livraison` MUST NOT enter `OFFER_FIELDS` and has one declared default in `config.py`. | set equality both ways; dropping `rang_confirme` reddens `AC-07`; a delivery mode in `OFFER_FIELDS` reddens `AC-15` | `I2a` |
+
+Stale facts the delta inherits: `I0b` starts **green** (the pin reads `Ran 26 … OK` at `d0341de`), the `CHANGELOG` anchors are `Changed` 167 and `Security` 490 at this tip, and the component-spec set is **2**, so `AC-24`/`I1a` starts at one unnamed spec rather than vacuously green.
+
+## 40. `tester` — verification (wave 2)
+
+Thirty-four rows before and after: no `AC-35`, and zero rows assert a cart, a purchase order or a `commande` state.
+
+| ID | Row amended | What the row now asserts, with its control | Landing |
+| --- | --- | --- | --- |
+| `T-19` | `AC-05` | the action surface absent rather than spied: a non-empty module universe asserted first, a zero-hit transport construction scan over the closure reachable from `achat_web.cli.main`, and both booleans false on **every** exercised path including an accepted `pay`; a planted `True` and a planted `socket.socket()` redden | `I6b` |
+| `T-20` | `AC-09` | the exit table's closed set `{0,1,2,3,130}` with each code produced, one declaration site for `3`, and no bare `return 3`; abort returning the usage code reddens the set, a `require_tty` passthrough reddens at rc 2 | `I6a` |
+| `T-21` | `AC-11` | four declared, three reachable, zero `commande` assignment and zero rendering, and one **twenty-name** envelope equality; today's row names seven keys where `D-61` names eleven — containment, which `T-07` forbids | `I7` |
+| `T-22` | `AC-21` | the count-neutral substitution, the file-scoped limb, the instant ordering, and the three-carrier equality, with an authority-only edit as the reddening control | `I0b` |
+| `T-23` | `AC-22` | `SE-1` not born expired: `W2` re-keys the earlier-event cell in the same write, `spec_release('.')` reads `v2.4.0`, the document exists and one predicate reads it | `I8` |
+| `T-24` | `AC-27` | the same-sentence rule extended to the supersession carriers, with the carrier count asserted non-empty first and measured at `I5` **and** `I8`, because the guide and the version document do not exist at `I5` | `I5`, `I8` |
+| `T-25` | `AC-29` | the register's six names exactly, four `Evidence` cells, and the deviation identifier absent from the register; a fifth item reddens | `I0b` |
+| `T-26` | `AC-32` | two labels, two offers: rank 1 keeps `Recommended`, the selected row carries a distinct marker, and both live inside the offer table | `I6a` |
+| `T-27` | `AC-34` | the full gate-1 matrix: confirm tokens, `--yes`, rank `1..N`, `n`, empty, EOF, out-of-range with exactly one retry, and non-TTY fail-closed with no stdin read; prompt counts 1/2/3 for zero/one/two invalid answers | `I6a` |
+
+`T-28` rules on the reconciliation: the amended set is **ten** rows — `AC-05`, `AC-09`, `AC-11`, `AC-21`, `AC-22`, `AC-24` (factual), `AC-27`, `AC-29`, `AC-32`, `AC-34` — with `AC-23` confirmed unchanged, so `TL-30`'s "four" is superseded inside the same revision. Two rows also move landing: `AC-27` and `AC-32` cannot be observed at `I5` as v5 placed them.
+
+## 41. `documentalist` — documentation and release (wave 2)
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `DOC-18` | The supersession SHALL be one deviation row, identifier `DEV-WEB-1`, naming §2.5 (`:13`), §4's action layer (`:46`) and §7.8 (`:102`) as one superseded action, with its authority, a reopen condition and expiry `none`; it MUST NOT be a fifth register row nor a `REG-nn` row. | one row with four non-empty cells; zero occurrences in the authority | `I0a` |
+| `DOC-19` | The `SE-2` re-issue SHALL be a whole-cell substitution, prose included, in the authority and the two restating carriers, because each cell today ends "approved at plan revision v12 and not re-derived at the landing". | the three-way cell equality green with the new instant three times; the ceiling count falls by one in each carrier, so its `≥ 2` assertion survives | `C1` |
+| `DOC-20` | Note `i0b`'s `SE` block SHALL name the three carriers **and** the closure note's own row that restates the ceiling. | the restating sentence is absent after the landing | `I0b` |
+| `DOC-21` | `W2` SHALL re-key both earlier-event cells in all three carriers in the same write. | the three "not `v2.3.0`" counts fall to 0 while the six-field equality stays green | `I8` |
+| `DOC-22` | The permitted sentence SHALL be replaced verbatim and the forbidden set SHALL gain five families. | `SameSentence` with `scanned ≥ 3` asserted first; a blanket-conformance sentence reddens | `I5`, `I8` |
+| `DOC-23` | The guide SHALL state request §7.7's intended behaviour as a decision and the three reachable values. | one sentence citing §7.7 and the substitution bound; a guide sentence offering a product outside the ranked set reddens | `I8` |
+| `DOC-24` | The three answers SHALL be recorded as answered, so v5's open-item carriers are corrected. | zero `**open**` markers and zero "only these three" | `I0a` |
+| `DOC-25` | The register seed SHALL enumerate fourteen `REG-nn` rows with the record's eight cells, the three answers each owning one row. | fourteen rows both ways; fifteen or thirteen reddens | `I0a` |
+| `DOC-26` | `CHANGELOG` bullets SHALL use the anchors measured at the landing, and the historical sentence SHALL be annotated with the file's own idiom rather than rewritten. | the delta bullet is one line under the measured first `### Changed` block; the ceiling count in `CHANGELOG` is unchanged | `C1` |
+| `DOC-27` | Version document §6 SHALL carry the four reservation rows plus the deviation row with expiry `none`, and §9 the extended forbidden set and the three-value claim. | five reservation rows; §9 names the five forbidden families | `I8` |
+| `DOC-28` | Three measured corrections SHALL replace v5's figures: `SECRET_KEYS` 19, the `ACW-22` oracle satisfied at base, and the component-spec set at 2. | each value reproduced; the v5 figures redden | `I1a`, `I2a` |
+
+Eleven of the fourteen notes change; the version document changes at §6 and §9; `docs/releases/v2.3.0.md` receives a correction of fact (`D-38`).
+
+## 42. `product_designer` — user interface (wave 2, required)
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `PD-16` | The report page set SHALL be the arms of the single entry point, derived rather than typed: two statuts plus three failure motifs, **five** pages, under the invariant that the failure motif exists exactly when the status is `echec`; abort, dry run, decline and confirmed rank are cells, not pages. | five page headings and one `len(PAGES) == 5`; adding a cart page or a bare failure page reddens | `I4`, `I5` |
+| `PD-17` | No rendered or emitted artefact SHALL contain the word `commande`. | zero hits over the preview bytes and the JSON value sweep; the component spec carries it only in the supersession rule | `I1`, `I5` |
+| `PD-18` | Gate 1 SHALL be committed byte-identical as five lines, with the rank bound rendered from the retained count and no typed `2-5`. | five asserted strings; a three-offer run renders `2-3`; a hard-coded bound reddens | `I4`, `I6a` |
+| `PD-19` | The retry SHALL be declared and bounded at one, and every rc-3 path SHALL print exactly one epilogue line naming the outcome and the report path. | two invalid answers → rc 3, `statut` `recommande`, report written, one epilogue; an unbounded retry hangs and a first-invalid abort reddens | `I6a` |
+| `PD-20` | Gate 2 SHALL name product, vendor, integer price and delivery mode, carry the literal `pay` case-sensitively and the word `payment`, refuse `--yes`, and fail closed without a terminal. | the two blocks' first lines differ; `PAY` declines; the piped run refuses without reading | `I6b` |
+| `PD-21` | The selected-offer marker SHALL ride the existing rank cell in both channels with one legend line, never a seventh column and never colour alone. | five rank-cell states; a new column reddens `AC-07`, a dropped `Recommended` reddens `AC-32` | `I4`, `I5` |
+| `PD-22` | `mode_livraison` SHALL be a run-document scalar with a closed four-value vocabulary, absent from the offer key set and `null` before acceptance. | key equality both ways; an offer carrying it reddens; a pre-acceptance non-null reddens | `I2a`, `I4` |
+| `PD-23` | The design artefacts, the checklist and the equalities SHALL be written as stated, keeping `DECLARED_HEADINGS` 9, `surface:` 5, as-built 7, demo expected 17 and the checklist at 56 rows. | the two design modules green in the same commit; the purchase verdict map keyed separately from the pinned blocked keys | `I4`, `I5` |
+
+v5's "six terminal renders" is rejected as a typed number: the cart page leaves with `commande`, and the three non-acceptance states become cells of the `recommande` page.
+
+## 43. `dba_dwh_specialist` — data and pipeline (wave 2)
+
+Dropping the action surface changes no table, no step, no `USER_VERSION` and no migration: a nine-step run still fits (`1/9/9/0`, `views.run_state → completed`), and everything the delta adds is a value inside the existing code-only envelope.
+
+| ID | Rule | *Check:* | Lands |
+| --- | --- | --- | --- |
+| `DBA-22` | `statut` SHALL be validated against exactly the three assignable values while the request's four stay declared. | the assignable set equality, the declared-minus-assignable difference, and a zero `commande` scan over the six terminal report byte sets | `I2a`, `I5`, `I6b` |
+| `DBA-23` | The delta SHALL NOT alter the schema, the user version, the step names or the identity gate. | the nine-step replay, nine `sqlite_master` objects, `user_version 1`, the identity refusal on a bumped version, all nine names passing the component validator | `I2a`, `I7` |
+| `DBA-24` | The envelope SHALL be redacted on the object graph and be a fixpoint, with both base defects registered and never cited as repaired. | `fixpoint True` and a parseable document both sides; a raw URL and an unredacted password each redden | `I6b`, `I7` |
+| `DBA-25` | The writer SHALL refuse an out-of-domain status **before** the `UPDATE`, because a planted `commande` is itself a redaction fixpoint and the schema carries no `CHECK`. | planted value → `UsageError` and zero stored rows; with the guard removed one row lands and the domain assertion reddens | `I2a`, `I5`, `I6b` |
+| `DBA-26` | The envelope MAY carry `rang_confirme` and `offre_confirmee_id`, both derived; it MUST NOT carry the delivery mode, a title, a vendor, a URL or a justification. | the intersection equality with the five forbidden names is empty; a planted delivery mode reddens | `I2a`, `I6a` |
+| `DBA-27` | The terminal envelope SHALL be one literal twenty-name equality, with the five counters named once and both confirmation booleans present. | key equality both ways after an accepted `pay`, zero unfinished steps, zero secret-family hits across state root, transcripts, report and stdout | `I6b`, `I7` |
+
+## 44. Project Lead — reconciliation of revision v6
+
+The wave-1 rulings are carried with four corrections and three additions; `TL-30` is superseded inside the same revision. Every blocking finding of both waves is folded as a decision below or as a plan row.
+
+| ID | Decision | From |
+| --- | --- | --- |
+| `D-76` | `OD-10` lands as a **named deviation, never a deletion**: identifier `DEV-WEB-1`, no expiry, one reopen condition, authority `OD-10`, one authoritative sentence naming `BLK-WEB-PAY` in the same sentence, restated byte-identically in the guide, the version document, note `i8` and the intake row; the request file stays byte-unchanged. | `TL-23`, `AW-R-41`, `DOC-18`, `IS-SEC-13` |
+| `D-77` | `statut` has four declared values and three assignable ones; the writer validates before the write; `commande` is reached by no path and rendered nowhere; `confirme` is set only by an accepted `pay` and means authorisation recorded with nothing executed; **a refusal at either gate keeps `recommande`**. | `TL-24`, `AW-R-42`, `DBA-22`, `DBA-25` — the developer's contrary reading of a declined gate 2 is **rejected** |
+| `D-78` | The action surface is absent, not dormant: `achat_web/actions.py` is not declared, the set is fifteen, no standby import and no seam no path calls exists, and the guard is proven by absence with zero transport constructions on every path. | `TL-25`, `AR-20`…`AR-26`, `DV-34`, `T-19` |
+| `D-79` | Gate 1's intended behaviour is `AW-R-43`/`AW-R-44` verbatim, with `AW-R-46`'s **single retry**, the marker of `PD-21`, and **rc 3 for every gate refusal including a missing terminal** — the product designer's rc 2 for a non-TTY gate 2 is rejected, because a gate refusal is not a usage error. | `TL-26`, `TL-27`, `PD-19`, `PD-20`, `AR-23`, `T-27` |
+| `D-80` | `SE-2` is re-issued at `C1` to `2027-02-06T00:00:00Z` and `SE-1` at `I8` to `2027-03-06T00:00:00Z`; each names its issuing landing consumed, scopes the earlier event to the authority file and to the next landing touching its security clause set, carries no new field and no keyword-bearing item, and is restated in all three carriers in the same landing. | `TL-28`, `TL-29`, `IS-SEC-10`…`IS-SEC-12`, `DOC-19`…`DOC-21`, `SS-15`…`SS-19`, `DV-28`, `DV-29` |
+| `D-81` | The delivery mode is a **run-document scalar** with a closed four-value vocabulary, in the JSON key set and absent from the offer key set and from the redaction envelope; the confirmed-offer identity is `offre_confirmee_id` plus `rang_confirme`, both derived, in both sets. | `AW-R-47`, `PD-22`, `DBA-26`, `DV-35` |
+| `D-82` | Exit `3` has exactly one declaration site, `EXIT_DECLINED` in `achat_web/errors.py`, and both gates translate into it; `achat/errors.py` stays byte-unchanged; `AR-08`'s prohibition is amended to "no re-declaration of the four base codes". | `AR-22`, `AR-23`, `DV-30`, `T-20`, `PD-19` |
+| `D-83` | The acceptance set stays closed at **thirty-four rows** and **ten rows are amended** — `AC-05`, `AC-09`, `AC-11`, `AC-21`, `AC-22`, `AC-24`, `AC-27`, `AC-29`, `AC-32`, `AC-34` — with `AC-23` unchanged; `AC-27` and `AC-32` move landing. | `T-19`…`T-28`, `TL-30` superseded |
+| `D-84` | The report page set is **derived** from the render entry point — two statuses plus three failure motifs, five pages — and no count of pages, modules, envelope keys or rows is typed ahead of its landing. | `PD-16`, `D-50`, `D-71` |
+
+Measured corrections folded into the revision rather than carried: the pin is **green** at `d0341de` (`Ran 26 … OK`) and the branch is **published** (`0 0`), so v5's red-tree premise and its `0 4` position are replaced; the component-spec set is **2**, so `AC-24` reads 2 → 3; the `CHANGELOG` anchors are `Changed` 167 and `Security` 490 at this tip; `SECRET_KEYS` holds **19** names; the `ACW-22` oracle is satisfied at base and is withdrawn.
