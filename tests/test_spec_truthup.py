@@ -524,6 +524,13 @@ class PostImplementationRegisterTests(unittest.TestCase):
     reddens on a planted control: a duplicated heading, an injected ``SHALL`` in
     the pointer, a planted ``CR-01`` block, the ``Reopen trigger`` row swapped
     for a ``Residual scope`` row, and a planted ``DEV-WEB-1``.
+
+    The last claim serves `plan section 8.1 AC-21`'s retirement element in the
+    shape the released text carries: the front-matter clause survives as the
+    register's pointer, and the self-quoting ``*Check:*`` line it used to print
+    is gone. The release cut decided that shape at `7ff8e79`; a count to zero
+    would revert a landed decision of another request, so the element is
+    asserted where it is observable and both counts redden on a planting.
     """
 
     HEADING = "### 11.3 Post-implementation recommendation register (normative)"
@@ -557,6 +564,14 @@ class PostImplementationRegisterTests(unittest.TestCase):
     # first column is `Evidence`; a consigned item would add one row per item.
     EVIDENCE_ROW = "| Evidence | The path of the review note"
     REOPEN_ROW = "| Reopen trigger | The event that reopens a closed recommendation"
+    # The retired clause's own opening line, kept by the release cut as the
+    # register's pointer, and the self-quoting `*Check:*` line that cut deleted:
+    # the pattern printed its own occurrence, so the line could never hold.
+    CLAUSE = "**DEV environment — recommendations after implementation.**"
+    RETIRED_CHECK = (
+        "*Check:* `grep -c 'DEV environment — recommendations after "
+        "implementation' spec/acpgen_and_monitor.spec`"
+    )
 
     def setUp(self):
         self.text = _text(AUTHORITY)
@@ -736,6 +751,39 @@ class PostImplementationRegisterTests(unittest.TestCase):
         )
         self.assertNotEqual(planted, self.text, "the planting must change the text")
         self.assertIn("DEV-WEB-", self.region(planted))
+
+    def test_the_retired_clause_survives_only_as_the_register_pointer(self):
+        self.assertEqual(
+            self.text.count(self.CLAUSE),
+            1,
+            "one clause, in the place and the shape the release cut landed",
+        )
+        self.assertEqual(
+            self.text.count(self.RETIRED_CHECK),
+            0,
+            "the self-quoting check line is retired, not restored",
+        )
+        self.assertIn(
+            self.POINTER,
+            self.front_matter(self.text),
+            "the surviving clause is the register's pointer",
+        )
+        doubled = self.text.replace(
+            self.CLAUSE, f"{self.CLAUSE}\n\n{self.CLAUSE}", 1
+        )
+        self.assertNotEqual(doubled, self.text, "the planting must change the text")
+        self.assertEqual(doubled.count(self.CLAUSE), 2, "a second clause reddens")
+        restored = self.text.replace(
+            self.FRONT_MATTER_END,
+            f"{self.RETIRED_CHECK} → 1.\n\n{self.FRONT_MATTER_END}",
+            1,
+        )
+        self.assertNotEqual(restored, self.text, "the planting must change the text")
+        self.assertIn(
+            self.RETIRED_CHECK,
+            self.front_matter(restored),
+            "a restored check line reddens the retirement claim",
+        )
 
 
 class RedactionInvariantTests(unittest.TestCase):

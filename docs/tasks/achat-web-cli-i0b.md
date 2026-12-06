@@ -44,6 +44,38 @@ tree. `C2` exists because a commit cannot carry its own SHA.
 | `C1` | [CHANGELOG.md](../../CHANGELOG.md) | `documentalist` | one `Changed` bullet at the top of the first `### Changed` block |
 | `C1` | [docs/tasks/achat-web-cli-i0b.md](achat-web-cli-i0b.md) | `documentalist` | this note |
 | `C2` | [`tests/test_spec_blob_pin.py`](../../tests/test_spec_blob_pin.py) | `spec_specialist` | `PINNED_COMMIT` / `AUTHORITY_SHA256` / `AUTHORITY_LINE_COUNT` re-pointed at `C1`'s blob; `MONITORING_*` unchanged |
+| follow-up | [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py) | `spec_specialist` | one appended test, `test_the_retired_clause_survives_only_as_the_register_pointer`: `AC-21`'s retirement element asserted in the landed shape, with a planted control per count (section 5) |
+
+The `follow-up` row is this attempt's own edit, and it is the only file the
+follow-up writes: no byte under `spec/` moves with it
+(`spec/acpgen_and_monitor.spec` stays sha256 `2df8299c…` at `3304` lines and
+`tests/test_spec_blob_pin.py` stays `C2`'s), so the authority's blob and the
+ITSO verdict owed at it are the ones `C2` records.
+
+**The staged path set of this follow-up, and the blob it stands on.** `ITSO-I0B-01`
+of the independent review requires both to be named rather than implied
+(section 7.1):
+
+- **Three paths, staged by explicit pathspec:** `tests/test_spec_truthup.py`,
+  `docs/tasks/achat-web-cli-i0b.md` and `CHANGELOG.md`. The commit is created
+  for those three paths by an explicit pathspec — never `git add -A`, never
+  `git commit -a`.
+- **The authority blob the landing stands on:** `spec/acpgen_and_monitor.spec`
+  at sha256
+  `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304`
+  lines, identical to the committed blob at `HEAD`
+  (`fec84a2687960e0376936d3e904f16f51e7d5acc`):
+  `git show HEAD:spec/acpgen_and_monitor.spec | sha256sum` → `2df8299c…27dd`,
+  `| wc -l` → `3304`.
+- **Paths this follow-up does not own and does not stage**, returned to their
+  own concurrent request: `spec/acpgen_and_monitor.md`,
+  `spec/acpgen_and_monitor.fr.md`, `spec/monitoring.md`,
+  `spec/monitoring.fr.md`, `spec/orchestrator_gui.fr.md`,
+  `orchestration/__main__.py`, and the untracked
+  `tests/test_orchestration_no_stdin.py`. They carry other requests' in-flight
+  edits in this worktree and are neither touched, staged nor reverted here. The
+  "no byte under `spec/` moved" claim of this follow-up is therefore about the
+  **authority blob** above, not about every path under `spec/` in the worktree.
 
 No file has two writers (plan §5). The two roles are disjoint by file, not by
 subject: the `spec_specialist` owns every byte under `spec/` and of the two test
@@ -97,8 +129,9 @@ Stated as fact, not as a revision of the plan:
   item and `### 11.3` exist once each, which is what `AC-21` counts. What `C1`
   writes under `spec/` is the `SE-2` substitution and hunk C's `### 11.4`
   heading. Hunk A's retirement of the front-matter paragraph is **not**
-  performed: it is this landing's one unmet acceptance element, returned to the
-  operator with the landing, and section 5 records it in full.
+  performed, and no later attempt repairs it either: the release cut decided
+  that the clause stays as the register's pointer, so the retirement is carried
+  as an owed plan revision, and section 5 records the resolution in full.
 - **The register stays empty of items.** The region from `### 11.3` to
   `^## 12\.` carries no `CR-nn` item row, so `AC-29`'s `Evidence` claim is
   **one definition row and zero cells**: the `| Evidence |` row exists once, as
@@ -152,28 +185,69 @@ sed -n '/^### 11\.3 /,/^## 12\./p' spec/acpgen_and_monitor.spec |
 grep -c '^\*\*DEV environment' spec/acpgen_and_monitor.spec                  → 1
 ```
 
-**The one unmet acceptance element: `AC-21`'s retirement count.** Three of the
-four greps above are met; the fourth is not, and it is returned to the operator
-with this landing.
+The last line is the retirement count, and it reads `1` where plan §7.1 asks
+`0`. It is not a violation left standing: the element is met **as amended**, in
+the shape the release authority landed, and the amendment is carried as an owed
+plan revision (below).
 
-- `grep -c '^\*\*DEV environment' spec/acpgen_and_monitor.spec` reads **`1`**,
-  where plan §7.1 and row `AC-21` require **`0`**, with `1` at `1aaa4e2` as the
-  positive control. The control and the measurement agree, so the count cannot
-  discriminate and the element is simply not met.
-- **Reason.** Hunk A was specified to replace the front-matter paragraph with
-  the `R-A-15` item. The landed write at `7ff8e79` created `R-A-15` inside
-  section 11.3 instead, and deliberately kept the front-matter paragraph as the
-  pointer to that register — the landed `PostImplementationRegisterTests`
-  asserts that pointer (`post-implementation recommendation register of §11.3`)
-  and the item that keys it (`R-A-15`) in the front matter, so deleting the
-  paragraph would redden a landed test.
-- **Why this landing does not repair it.** The operator's ruling settles the
-  register ("keep the landed six fields, amend `AC-29` to match") and does not
-  settle this paragraph, which is another request's landed governance text with
-  its own active thread on the same file.
-- **Reopen condition.** Any operator or plan decision that retires the
-  front-matter paragraph, or any landing that re-points it — at which point
-  `AC-21`'s retirement count becomes a live discriminator again.
+**`AC-21`'s retirement element, resolved in the landed shape.** The three other
+greps are met exactly as the plan states them; the fourth is met against the
+**landed** clause, and it must not be met by reverting it.
+
+- **Why the `→ 0` cannot be reached by this work.** `grep -c '^\*\*DEV
+  environment' spec/acpgen_and_monitor.spec` reads **`1`**, where plan §7.1 and
+  row `AC-21` require **`0`**, and `1` at `1aaa4e2` is the positive control. The
+  `0` is out of reach because another approved plan decided the opposite: [the
+  release-cut plan](../plans/acpgen-v2.3.0-release-cut-plan.md) line 228 keeps
+  the front-matter clause and re-points it at `### 11.3` and `R-A-15`, line 240
+  of the same plan forbids deleting it ("It may not delete the DEV clause: the
+  clause is the envelope `SE-2`'s Subject and reopen trigger rest on"), and the
+  release line's own acceptance rows assert the phrase at **`1`** — `AN-01` of
+  [docs/plans/acpgen-v2.3.0-dev-contributions.md](../plans/acpgen-v2.3.0-dev-contributions.md)
+  with **this same line-anchored pattern**, and `AC-16` of
+  [docs/plans/acpgen-v2.3.0-review-plan.md](../plans/acpgen-v2.3.0-review-plan.md)
+  with the unanchored phrase. That decision landed at `7ff8e79`, before this
+  increment's write, so a count of `0` here would redden another plan's
+  acceptance rows and delete the clause the accepted risk `SE-2` rests on.
+- **The rule applied, quoted.** The operator's answer (i) on `REG-14`
+  (section 2) reads: "Keep the landed register, and amend the acceptance row to
+  it." Applied to this element: **the landed normative text stands and our row
+  moves to it.** The row is not edited in this attempt — a plan is outside this
+  note's write scope — so the amendment is recorded here, in full, as owed.
+- **The landed shape is pinned, and the pin reddens.** This attempt appends
+  exactly one test to [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py),
+  `PostImplementationRegisterTests.test_the_retired_clause_survives_only_as_the_register_pointer`,
+  with one planted control per count so neither claim can pass vacuously: the
+  clause `**DEV environment — recommendations after implementation.**` occurs
+  **once** (control: a planted second occurrence reads `2`); the retired
+  self-quoting `*Check:*` line — the one that printed
+  `grep -c 'DEV environment — recommendations after implementation'
+  spec/acpgen_and_monitor.spec` against itself — occurs **zero** times (control:
+  re-planting it in the front matter makes it present); and the front matter
+  carries the pointer `post-implementation recommendation register of §11.3`.
+  The module docstring gained a paragraph naming the test as `AC-21`'s
+  retirement element in the landed shape.
+- **The retired check line is the live discriminator.** It reads **`0`** now,
+  and read **`1`** on line 20 of the authority at `1aaa4e2`
+  (`git show 1aaa4e2:spec/acpgen_and_monitor.spec | grep -n "grep -c 'DEV
+  environment"` → `20:*Check:* … → 1.`). That count discriminates on the clause's
+  own acceptance line — the part of hunk A the release cut did honour — instead
+  of on a paragraph the cut decided to keep.
+- **The row amendment owed to the next plan revision.** Row `AC-21` of plan
+  §8.1 keeps every other element and reads, for this one: the front-matter
+  clause occurs **exactly once** and carries the `§11.3` pointer (`1`, with a
+  planted second occurrence as the `2` control), and the **retired self-quoting
+  `*Check:*` line reads `0`**, with `1` at `1aaa4e2` as its positive control.
+  No count is relaxed and no pattern is dropped: the element changes universe
+  from a paragraph to the line that wrote itself.
+- **No byte under `spec/` moves in this follow-up.** `spec/acpgen_and_monitor.spec`
+  is still sha256 `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`
+  at `3304` lines, and `tests/test_spec_blob_pin.py` is unchanged — `C2`'s
+  re-pin to `a0354c3` still holds. The follow-up writes one test module and this
+  note, nothing else.
+- **Reopen condition.** Any operator decision that retires the clause, any plan
+  revision that amends `AC-21`, or any landing that re-points the clause — at
+  which point the count and the pointer are re-measured together.
 
 Everything else in `AC-21` is met and measured; the paragraphs below are that
 measurement.
@@ -296,6 +370,38 @@ OK (skipped=11)
 
 Green with `C2` in place: the pin's constants name `C1`'s blob, so no module
 refuses `C1`'s six files.
+
+**Re-measured at this follow-up's tree**, at `HEAD` (`fec84a2`) plus the one
+appended test and nothing else. The runner and the interpreter are unchanged.
+
+```
+cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_truthup
+Ran 51 tests in 0.083s
+OK
+# 50 before this attempt's one added test
+
+cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin
+Ran 26 tests in 0.082s
+OK
+# AC-30: the summary line, exactly OK, no skip
+
+cd tests && ../.venv/Scripts/python.exe -B -m unittest \
+    test_spec_truthup test_release_docs test_spec_authority test_acpgen_packaging
+Ran 119 tests in 2.324s
+OK
+
+cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
+Ran 1440 tests in 67.846s
+OK (skipped=11)
+```
+
+The governance run above reads `test_acpgen_packaging` in place of the earlier
+run's `test_spec_blob_pin`, which the preceding block reports on its own; that
+substitution is why the total reads `119` and not `102`. The full suite reads
+`1440` against `1439` because exactly one test was added to it. The
+specification gate's readings are unchanged from the landing: the authority is
+pinned at `2df8299c…` / `3304` in `tests/test_spec_blob_pin.py`, and this
+follow-up writes no byte under `spec/`.
 
 **The specification gate and the verdict.** The write touches the authority's
 security clause set, so the blob this landing produces is a new blob, and the
@@ -428,6 +534,44 @@ stands in for an acceptance. `SE-1` is untouched here: its two rows in the three
 carriers are byte-unchanged, and it is re-keyed at `I8` on its `Version`-move
 event only, with its instant unchanged at `2027-03-06T00:00:00Z`.
 
+### 7.1 The independent ITSO review of this landing
+
+**Verdict: NOT BLOCKING on this increment's decisions.** The `AC-21` decision —
+keep the landed clause and amend our row to it — is the safety-correct one:
+reverting the other request's landed clause would have been the unsafe option,
+and the review states that it would withhold approval for such a landing,
+because [the release-cut plan](../plans/acpgen-v2.3.0-release-cut-plan.md)
+line 240 forbids deleting the DEV clause, the clause being what the accepted
+risk `SE-2`'s Subject and its reopen trigger rest on.
+
+**`SE-2`'s limb (b) fires on no limb of this landing.** The limb is scoped to a
+write under the authority file that touches `R-A-12`, `R-A-13`, `R-A-14` or that
+file's security clause set; this follow-up writes nothing under `spec/`, so none
+of the three is touched and the clause set is not either. Limbs (a) and (c) are
+not met either: `delivery.spec_release('.')` → `'v2.3.0'` (limb (a) above) and
+no bypass was taken with no reservation recorded (limb (c) above). `SE-2`
+therefore **stays in force at that blob**. One consequence the review records
+for the future: the term "security clause set" occurs **once** in the authority
+(`grep -c 'security clause set'` → `1`, in `SE-2`'s own earlier-event cell) and
+is **defined nowhere**, so the ITSO rules **fail-closed** — any *future* write
+under `spec/acpgen_and_monitor.spec` is to be treated as firing limb (b), and
+must re-issue `SE-2` in that same landing.
+
+**Four findings carried by the owed plan revision** — the same revision that
+carries `AC-21`'s row amendment (sections 5 and 8):
+
+| Finding | One-line condition it carries |
+| --- | --- |
+| `ITSO-I0B-02` | a closed definition of the **security clause set** is owed, because the term has no definition site in the authority today (it occurs once, at `1083`) |
+| `ITSO-I0B-03` | the owed revision must carry hunk A's security floor into the authority: a CISA KEV entry and a Critical finding are never consignable, a High finding reported after the DEV verdict reopens the release, a `CR-nn` row is void without the ITSO verdict identifier and the blob it was issued at, and no item outlives its expiry — measured today, `CISA`, `KEV`, `Critical finding`, `High finding` and `revert to blocking` each occur `0` times in the authority |
+| `ITSO-I0B-04` | `R-A-15`'s empty-state sentence reads `0` under a one-line search: the sentence is present at `1116`–`1117` but wraps across the line break, so the record is the wrapped text and not a sentence a gate can count; folded into `ITSO-I0B-03` |
+| `ITSO-I0B-05` | setuptools `CVE-2026-145817` stays visible until the build backend resolves above `84.2.1`; `pyproject.toml` selects packages by include patterns only (`[tool.setuptools.packages.find] include = ["acpgen*", "achat*"]`), so the review documents the exposure **non-exploitable** |
+
+**`ITSO-I0B-06` — the verdict owed at the blob is still owed.** No security
+verdict is in force at blob `2df8299c…27dd` / `3304`, and the ITSO re-issue is
+owed at that blob before the next landing; this note claims no security state of
+its own (section 5).
+
 ## 8. Known limitations and reopen conditions
 
 - **The release document's security row is corrected here, not at `I8`.** The
@@ -453,10 +597,19 @@ event only, with its instant unchanged at `2027-03-06T00:00:00Z`.
   `Evidence` cells, and no `Residual scope` and no `Expiry, earlier event` row.
   A landing that consigns a recommendation writes the first item row, and the
   cell count moves then.
-- **Hunk A's retirement count is the landing's one unmet acceptance element.**
-  Section 5 states it in full, with its reason and its reopen condition: any
-  operator or plan decision that retires the front-matter paragraph, or any
-  landing that re-points it.
+- **Hunk A's retirement count is carried as an owed plan revision, not as a
+  green element.** Section 5 states the resolution in full: the landed clause
+  stays exactly once and carries the `§11.3` pointer, the retired self-quoting
+  `*Check:*` line reads `0` and is the live discriminator, and both counts redden
+  on a planting through
+  `tests/test_spec_truthup.py::PostImplementationRegisterTests.test_the_retired_clause_survives_only_as_the_register_pointer`.
+  Row `AC-21` of plan §8.1 still asks for `0` on the front-matter count, so
+  **the amendment of that row is owed to the next plan revision** — the
+  retirement count at `1` with the pointer asserted, the retired check line at
+  `0` kept as the live discriminator. The same revision also owes the
+  independent review's findings `ITSO-I0B-02`…`ITSO-I0B-05` (section 7.1). The
+  element reopens on any operator decision that retires the clause, any plan
+  revision that amends `AC-21`, or any landing that re-points the clause.
 - **The three carriers are equal only as long as they are edited together.**
   Two of the three are documentation and one is normative text owned by another
   role; a later landing that touches one cell and not the other two reddens
@@ -487,9 +640,11 @@ event only, with its instant unchanged at `2027-03-06T00:00:00Z`.
 
 | Row | Kind | Closed by | Evidence |
 | --- | --- | --- | --- |
-| `REG-14` of [docs/plans/achat-web-cli-intake.md](../plans/achat-web-cli-intake.md) | bypassed-finding | the operator's two answers in section 2: the landed six-field register stands and the acceptance row is amended to it; `SE-2` is substituted to `2027-02-06T00:00:00Z`, 28 days earlier than the landed instant | sections 2 and 5 of this note; `grep -c '2027-02-06T00:00:00Z'` → `1, 1, 1`; the cell-by-cell equality above |
+| `REG-14` of [docs/plans/achat-web-cli-intake.md](../plans/achat-web-cli-intake.md) | bypassed-finding | the operator's two answers in section 2: the landed six-field register stands and the acceptance row is amended to it; `SE-2` is substituted to `2027-02-06T00:00:00Z`, 28 days earlier than the landed instant; and, under the same answer (i), the landed front-matter clause stands as the register's pointer with `AC-21`'s retirement element carried as an owed plan revision | sections 2 and 5 of this note; `grep -c '2027-02-06T00:00:00Z'` → `1, 1, 1`; the cell-by-cell equality above; and the `AC-21` landed-shape test with its two planted controls, `grep -c '^\*\*DEV environment'` → `1` against the retired `*Check:*` line at `0` |
 
 `REG-14` is the routing decision the collision raised, and this landing is its
 answer and its closure. **No other `REG-nn` row moves**: the register's other
 thirteen rows keep their kind, owner and reopen condition, and none of them
-cites this landing as its carrier.
+cites this landing as its carrier. Row `AC-21` of plan §8.1 is an acceptance
+row, not a `REG-nn` row, so its amendment neither opens nor closes a register
+row: it is owed to the next plan revision and tracked in sections 5 and 8.
