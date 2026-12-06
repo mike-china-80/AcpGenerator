@@ -2,7 +2,7 @@
 
 | Key | Value |
 | --- | --- |
-| Revision | **2 — second pass**, written after the operator answered the five decisions of revision 1 (§6). The pass-1 contributions stand unchanged (§1, §3) and were not rewritten: nothing in the tree moved between the passes except this record |
+| Revision | **3.** Revision 2's text (§0-§8) describes the state at `3a9a07f` and is not restated as current. This file is the review step's own chain: revision 2 (§0-§8), pass 3 (§9), pass 4 (§10) and pass 5 (§11). Each later pass appends and never rewrites an earlier one |
 | Reviewed commit | `3a9a07f3fa56c4f47ac4bcd6592629d8015756a6`; the reviewed diff is `e26062a..HEAD` — `git rev-list --count e26062a..HEAD` → **21** commits, `git diff --numstat e26062a..HEAD \| wc -l` → **162** files, 22582 insertions, 3610 deletions. Of those 21, **20** are the plan's implementation landings (`e26062a..2c957dd`) and 1 is the first pass of this record (`3a9a07f`); this revision's own commit lies outside the measured boundary. `main..e26062a` is earlier integrated work and was not reviewed |
 | Branch / worktree | `task/acpgen-v2.3.0` / `/mnt/c/DEV/AcpGenerator`; `git status --porcelain` empty before and after every reviewer command in both passes |
 | Contract of record | [plan](../plans/acpgen-and-monitor-plan.md) revision v7 §3 (task set), §4 (acceptance checks), §4.3 (`C1`–`C13`), §7 (`IT-1`–`IT-11`), §8; [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec) `sha256` `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376`, 3074 lines |
@@ -10,8 +10,8 @@
 | Reviewers | `tester` (independent acceptance verification, own session, **two passes**), `itso` (independent security review, own session, **two passes**), primary thread (reconciliation and independent reproduction). The two second-pass sessions ran independently of each other and of the first pass's wording |
 | Mode | read-only. No reviewer wrote to the repository; every scratch artifact stayed outside it. The only file this step writes is this record |
 | Host / interpreter | win64 CPython **3.14.7** (`.venv/Scripts/python.exe`, `MSC v.1944 64-bit`, `Windows-11-10.0.26300-SP0`); WSL2 `git`, `sha256sum`, `wc -l`, `grep` on the same worktree |
-| Review verdict | **NOT ACCEPTED.** Blocking: the argv-array secret leak (`F-1`/`V-2`/`S-1`), the `§19.1` `cwd` divergence (`F-2`/`V-4`/`S-3`), the undelivered `set-cookie` requirement (`§3.1` item 1 / `V-3` / `S-2`), and `IT-11` undelivered (`V-1`/`S-5`). The operator's four had-been-blocking decisions are now **made** but **not implemented** (§6) |
-| Security verdict | **WITHHELD, blocking** — an adverse ITSO verdict at `authority@39d7620b`; `IT-3`, `IT-9`, `IT-10`, `IT-11` cannot close |
+| Review verdict | **NOT ACCEPTED, and no longer documentation-only.** Pass 4 (§10) carried a documentation-only blocking set; pass 5 (§11) adds a **code regression** in the `--follow` delta path (`C-1`) that refutes Part A `R-A-03`'s delta clause, and confirms all five record defects of §10.5 plus two more of the same class (§11.5) |
+| Security verdict | **The granted verdict stands at its blob**, and it is a verdict about the pinned text: `ef668c20`/3237, no `spec/` write after `5ce5d71`, one `GRANTED` row (§11.2). What pass 5 withholds is the **acceptance**: the shipped code does not honour the delta-path clause of the text the verdict approves (`C-1`) |
 
 This record carries the two independent contributions as their authors wrote them,
 a reconciling section that marks which findings the primary thread reproduced
@@ -1462,3 +1462,224 @@ repaired by a `spec/` write**: a `spec/` write voids the verdict at
 5. No fresh verdict is owed: the blob does not move, so section 10.4's `HOLDS` and
    the granted record stand, and `C5a`'s gate node keeps reading "the shipped blob
    is the pinned blob".
+
+## 11. Review step 5 — the same closure landing, re-reviewed at `6524cbf`, decision `NOT ACCEPTED`
+
+### 11.0 The decision, and what it rests on
+
+Pass 4 (section 10) refused the landing on a documentation-only set and recorded
+the behavioural landing as sound. Pass 5 re-measured both halves and found the one
+thing pass 4 did not: **the behavioural landing is not entirely sound.**
+`orchestration/views.py` renders the `--follow` delta through a name it never
+imports, so `transcript RUN_ID STEP --follow` prints its first window and then
+dies on the first appended line with `NameError: name 'render' is not defined`
+(`C-1`, section 11.5). `main` imports that name; `9ebf554` replaced the import
+list and left the call site, and no test reaches the delta, so the green suite
+locks the regression in rather than catching it.
+
+The record half is unchanged and one item wider: the five defects of section
+10.5 reproduce, and the aggregate note that **issues** the grant also states, five
+times and in the present tense, that no security approval exists (`R-1`).
+
+Decision: `NOT ACCEPTED`. One code defect and seven record defects, each with the
+sentence that closes it. **No `spec/` write belongs to any correction**: the blob
+does not move, and a write would void the granted verdict instead of repairing the
+record.
+
+### 11.1 Base of measurement
+
+| Field | Value | Command |
+| --- | --- | --- |
+| Worktree / branch | `/mnt/c/DEV/AcpGenerator`, `task/acpgen-v2.3.0` | `git rev-parse --abbrev-ref HEAD` |
+| Head | `6524cbf301cfbf60d7d7e93842062fb7b21a7466`; **14** commits after `3fcf7ef` (the 13 landings plus pass 4's record) | `git rev-parse HEAD`; `git rev-list --count 3fcf7ef..HEAD` |
+| Tree | clean before this pass and after it except this record | `git status --porcelain` -> 0 lines, both times |
+| Authority blob | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines; component `8140ed22…`, 127 lines | `sha256sum`, `wc -l`, over the worktree and over `git show HEAD:spec/…` |
+| Pin constants | `5ce5d71…`, `ef668c20…`, `3237`, `8140ed22…`, `127` | `tests/test_spec_blob_pin.py:82-86` |
+| Only `spec/` write in range | `5ce5d71` (`C2a`); no `spec/` path after it | `git log --oneline 3fcf7ef..HEAD -- spec/` -> one line; `git diff --name-only 5ce5d71..HEAD -- spec/` -> empty |
+| Interpreter / platform | win64 CPython **3.14.7** (`MSC v.1944 64-bit`), `Windows-11-10.0.26300-SP0`, sqlite 3.50.4, repository `.venv` from the WSL2 shell; `os.umask(0o022)` -> `0o0` | `./.venv/Scripts/python.exe -c "import sys,platform,sqlite3; …"` |
+| Delegation | one read-only generic child per role at `6524cbf`, each given its role id, the worktree and its exact profile path, each instructed to read `AGENTS.md` and the profile before acting: `tester` (`agents/tester.md`, 11.3) and `itso` (`agents/itso.md`, 11.4). Independent of each other and of the earlier sessions | the two contributions below |
+| Mode | read-only for the landing. The only file this pass writes is this record; every scratch artifact stayed outside the worktree | `git status --porcelain` |
+
+### 11.2 What this pass measured itself
+
+| Check | Command | Measured |
+| --- | --- | --- |
+| Acceptance suite, clean tree | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1419 tests in 61.039s`, `OK (skipped=11)`, exit **0** (the `tester` session, its own run: `61.754s`, same three values) |
+| The eleven skips, by id | loader walk printing `testsRun`, `len(skipped)`, each `case.id()` | `testsRun 1419`, `skipped 11`: 5 x `test_achat_confirm`, 1 x `test_achat_token_surface`, 4 x `test_achat_state.PermissionTests`, 1 x `test_achat_exitcodes.UnreadableStoreTests` — the plan's enumerated set, `AC-3` green |
+| Three component declarations | `python -m orchestration --version`; `acpgen.__version__`; the two `Component version` cells | `orchestration 1.17.0`; `acpgen 2.3.0` / `orchestration 1.17.0`; Part A `1.17.0`, Part B `2.3.0` |
+| One granted verdict | `git grep -n 'GRANTED' HEAD -- docs/tasks docs/releases \| grep -v WITHHELD` | **1** row: `docs/tasks/acpgen-v2.3.0.md:1129`, blob, `3237`, head `6639bbf`, interpreter, platform, umask, consultation `10:43:13Z`-`10:47:53Z`, `SE-2` and `SE-1` |
+| Register and requirement numerals | `grep -c '^\| v1\.'`, `'^\| v1\.16'`, `'^\*\*R-A-'`, `'1\.15\.0'`, `'^[0-9]+\. \*\*S1-'` | 11 / 0 / 14 / 2 lines / 23 markers — `AC-10` green; `AC-7`'s typed totals -> 0 |
+| Five refusals, one channel each | `create codex req --phase staging`; `start <run> --phase prod`; `issue-token --sandbox s stop --phase prod`; `issue-token --sandbox s sandbox_run` | `Error: --phase must be dev or prod.` exit **2**, no state; `Error: --phase is set when the run is created; create a new run to change it.` exit **1**, run row unchanged; `Error: --phase is required for sandbox_run and forbidden otherwise.` exit **2** (twice). No operand echoed |
+| The phase token, five states | `views.runs_text` / `views.status_lines` on a store with a defaulted and an explicit run | `… phase dev`, `… phase prod` on `list` (no marker); `phase dev (default)`, `phase prod` on `status` line 1; widths **56/57** against the 62-column bound |
+| `C-1` reachability | in-process `views.follow_transcript` over a seeded transcript, one record appended after the window | header + window printed, then `NameError: name 'render' is not defined` |
+| Changelog | `sed -n '1,24p' CHANGELOG.md` | the v1.17 entry is present under `## [Unreleased]` / `### Added` |
+
+### 11.3 The `tester` contribution (fourth independent session, at `6524cbf`)
+
+**Verdict: `FAIL`.** Frame: read-only, `git status --porcelain` 0 lines before
+and after, the acceptance command run twice by that session and the same three
+values obtained, plus a loader walk. It graded the plan's section 4 rows by
+executing each row's own command and reports green: `AC-1` (block-scoped
+extraction, both blocks one match), `AC-2` (the mutation reddens 4 tests), `AC-4`,
+`AC-6`, `AC-7`, `AC-10`, `AC-11` (all five populations; `["phase","phase_source"]`
+sequences exactly as the plan states; column order asserted to differ), `AC-12`
+(thirteen sections), `AC-13` (one row), `AC-14`/`AC-23` (widths 57/58/57/57/61/55;
+`staging\nINJECTED` and a 200-byte value render `phase unknown` and are never
+echoed), `AC-16`, `AC-17` (six refusals), `AC-18`/`AC-30` (33 pinned parsers, six
+pages byte-identical at 40/80/200, max width 80), `AC-21`/`AC-22`, `AC-26`
+(mismatch spends the token, `used` 1; wrong name/action/expiry do not), `AC-27`,
+`AC-28`, `AC-32`, `AC-33`, `AC-34`.
+
+Its blocking findings: the five of section 10.5 all reproduce, and it adds one
+class pass 4 missed — the aggregate note contradicts its own grant (`R-1` here) —
+plus a major finding on section 4.1's "current figure" (`R-7`). It did not find
+`C-1`: it read `--follow` as "not verified" rather than driving it, which is the
+honest limit of a session that did not open the delta path.
+
+### 11.4 The `itso` contribution (fourth independent session, at `6524cbf`)
+
+**Verdict at HEAD: `WITHHELD`**, on `C-1` (blocking, code) and on the record
+class `R-1`/`R-3`. Blob side, positive and reproduced here: the shipped blob is
+the pinned blob (`ef668c20`/3237, worktree = `HEAD` = `5ce5d71`), `test_spec_blob_pin`
+`Ran 26 tests … OK`, no `spec/` byte written after `C2a`. It re-drove the five
+refusals at 35 / 77 / 67 columns with the fixed literals and a 200-byte operand
+printing the same 35 columns, the token binding, the `CHECK` on `phase_source`
+(`IntegrityError`) with `phase='staging'` still accepted (`DB-08`, declared), the
+one-transaction migration and the half-migration refusal, the static scans (no
+`signal`/`os.kill` outside `control.py`, `monitoring_gui` importing only
+`monitor`, `acpgen/gui.py` the single socket module), and the at-rest modes on the
+WSL host (`0700`/`0600`; unmeasurable on the acceptance host where the umask reads
+`0o0`). The two accepted risks were extracted by field and are **field-wise equal**
+across the three carriers, `SE-1`'s quote identical at 506 characters.
+
+It contributes `C-1` independently, with the same line and the same mechanism, and
+declares two limits it cannot close: it ran the suite with WSL CPython 3.14.4,
+where `test_orchestration_transcripts.SkipSetTest` reddens only because the eleven
+PTY/WIN32 skips do not skip on Linux, so it does not verify the `1419` numeral;
+and OSV, GHSA and KEV were unreachable, so this pass re-checked the record's
+internal consistency and stamps, not the sources.
+
+### 11.5 The consolidated blocking set — one code defect, seven record defects
+
+Each item is a claim the shipped tree refutes, or code the shipped text does not
+describe. Owners are the roles the repository assigns; none is the reviewer.
+
+- **`C-1` (blocking, code, `developer`) — the `--follow` delta path calls a name
+  the module never imports.** `orchestration/views.py:16-20` imports
+  `render_stream` and **not** `render`; `:249` calls
+  `lines = render(new_records, width=width)`. `main:orchestration/views.py:11-14`
+  imports `render` and calls it at `:159`; `9ebf554` ("one renderer for four
+  surfaces") replaced the import list and left the call site. Measured in-process
+  at the shipped tree: header and window printed, then
+  `NameError: name 'render' is not defined`. A CLI `transcript … --follow` run
+  therefore exits 1 on the first appended line and streams nothing. The delta also
+  passes un-redacted records to the renderer, so a one-line import alone would
+  **open** an un-masked disclosure path: the gate must be added with it.
+  The suite cannot see either half —
+  `tests/test_orchestration_redaction.py:254` and
+  `tests/test_orchestration_transcripts.py:707,723` exercise the first window only
+  (`_follow_first_window`) — so this is also the missing-evidence finding: Part A
+  section 12's "implemented and asserted by `tests/test_orchestration_transcripts.py`
+  … and `tests/test_orchestration_redaction.py`" is true of the reset path and
+  false of the delta path. **Correction:** import `render`, mask the delta before
+  rendering it, and add one test that appends a record after the first window and
+  asserts both the rendered line and `***REDACTED***` for a planted secret.
+- **`R-1` (blocking, record, `documentalist`) — the aggregate note contradicts its
+  own grant.** `docs/tasks/acpgen-v2.3.0.md:86-88` "**no security approval
+  exists** — in particular none at the blob this version ships (`ef668c20…`) … the
+  security verdict at that blob is owed"; `:656` "**The verdict is owed at
+  `8fc1bd41`**"; `:679` "The verdict at `8fc1bd41` remains **owed** (`B-3`)";
+  `:708` "The verdict at the **new** blob is owed"; `:832-834` "the security
+  verdict at the **shipped** blob is still **owed**". The same file issues the
+  grant at `:1129` and closes the row at `:1341` ("Closed: `B-3` …"), and `:1356`
+  claims section 8.9 removed "the two framing sentences that would otherwise
+  assert the verdict is owed" — the sentences survive. **Correction:** each of the
+  five framing sentences names the granted verdict, its blob and its commit, or is
+  banner-marked as superseded; the section 8.9 claim is made true or withdrawn.
+- **`R-2` (blocking, record, `documentalist`) — the closure note's live register.**
+  `docs/tasks/acpgen-v2.3.0-closure.md:832` "`B-3` … **open until `C5`**: the ITSO
+  verdict at the shipped blob … is **owed**"; `:960` "closes none of `B-3`, `C9`,
+  `C12`, `IT-10` or `IT-11`". `git grep -n 'open until'` -> `832`. **Correction:**
+  the row and the sentence state the granted verdict with its blob and commit.
+- **`R-3` (blocking, record, `spec_specialist` with `documentalist`) — the pin
+  note's three "owed" sentences and its own lag claim.** `docs/tasks/spec-blob-pin.md:488`
+  ("that is the ITSO's judgement at this blob, and it is owed"), `:489` ("The ITSO
+  review is owed"), `:516` (the same), and `:480-484` "section 2 of this note
+  still enumerates **eight** heading rows" while section 2 enumerates **nine**
+  (`awk '/^## 2\./,/^## 3\./' … | grep -c '^| [0-9]'` -> `9`). **Correction:** the
+  verdict is named with blob and commit, and the lag sentence is dropped because
+  the sweep it points at has run.
+- **`R-4` (blocking, record, `documentalist`) — the advisory record names a
+  superseded blob in the present tense.** `docs/dependency-advisories.md:90-91`
+  "the verdict is the ITSO's and it is owed at this blob (`B-3`)"; `:283-284` "the
+  security verdict at `authority@8fc1bd41` is owed (`B-3`)". `AC-15`'s red
+  condition (a live claim carrying the stale pair) is met. **Correction:** both
+  sentences name the granted verdict at `ef668c20`/3237, dated.
+- **`R-5` (blocking, record, `documentalist`) — a branch-head numeral the tree
+  refutes.** `docs/releases/v2.3.0.md:418`, Mermaid node "the tree at the task
+  branch head" -> "**1400 tests**", against `:371`, `:375`, `:440`, `:442` (1419)
+  and this pass's run. `AC-34` and `N-7` forbid a total typed against the head.
+  **Correction:** the node carries `1419 at a0a9c41`.
+- **`R-6` (blocking, record, `documentalist`) — `AC-8`'s ungraded-commit clause is
+  red.** `docs/tasks/acpgen-v2.3.0-closure.md` section 2 grades 10 landings and no
+  row names `6639bbf`, `4196d37` (`C5`), `a0a9c41` (`C5a`) or `28b956b` (`C6`),
+  while the section promises "Later landings add their own rows and their own
+  commits" (`:115-119`), and `6639bbf`'s own message claims "Section 2 gains a C4
+  row for this record commit". **Correction:** four rows with kind, paths and the
+  reservation column.
+- **`R-7` (blocking, record, `documentalist`) — the acceptance note's "current
+  figure" is 19 short.** `docs/tasks/acpgen-v2.3.0.md:420-437` presents
+  `Ran 1400 tests in 57.878s` as "The tree's current figure", and `:837` repeats
+  it, while `:1146` of the same note reports `Ran 1419 tests in 57.271s` at
+  `a0a9c41`; `1400` is the `17f18a4` figure, pre-`C3`. Pass 4 graded this minor
+  and required it in its closing list; pass 5 grades it blocking, because the
+  sentence claims currency and the tree refutes it. **Correction:** the section
+  states `1419` with its commit and keeps `1400 at 17f18a4` as the dated figure it
+  is.
+
+### 11.6 Non-blocking findings
+
+| # | Finding | Evidence | Disposition |
+| --- | --- | --- | --- |
+| 1 | A whitespace-only phase renders `-`, not `unknown` | `views.phase_label`: `not str(value).strip()` -> `PHASE_ABSENT`; probe `phase="   "` -> `phase -` | safe and documented ("a NULL or empty value renders `-`"); align the wording at the next permitted write |
+| 2 | `DB-10` is cited where `DB-18` is meant | `docs/releases/v2.3.0.md:303,781`; `docs/tasks/acpgen-v2.3.0.md:944` (`tokens.used` is `DB-18`) | record only; `DB-08`/`DB-10` are distinct debts in the plan |
+| 3 | `AC-29`'s ten-path set is exceeded by one | `git diff --name-only f15564a..HEAD -- 'docs/**' ':!docs/plans/*' CHANGELOG.md` -> 11 paths, the eleventh this review record | this file is the review step's, not `C3`'s; not a landing defect |
+| 4 | `SE-1`'s `Expiry (UTC)` cell reads oddly in all three carriers | `spec:1082`, `releases:638`, `closure:909` (byte-identical) | already carried as `F2`; correctable only by a `spec/` write, which would void the verdict |
+| 5 | The range holds 14 commits, not 13 | `git rev-list --count 3fcf7ef..HEAD` -> 14 | the fourteenth is pass 4's record commit; no landing is missing |
+| 6 | The ITSO's suite figure is not reproducible on Linux | `test_orchestration_transcripts.SkipSetTest` reddens under WSL CPython 3.14.4 | a platform artifact of the eleven WIN32/PTY skips, declared by that session; the win64 run is the acceptance figure |
+
+### 11.7 Not verified by this pass
+
+- **No POSIX run.** `os.umask(0o022)` -> `0o0` on this host, so `IT-3`'s at-rest
+  permission control and `BLK-POSIX-FIXTURE` stay unmeasurable here; the `0700`/
+  `0600` figures are WSL-only and are not claimed for the acceptance host.
+- **Tk was never started and no MCP stdio session was driven**; `AC-31`'s `S5`/`S6`
+  were read as code.
+- **No `5bee32a` checkout**, so `AC-17`/`AC-30`'s baseline widths are quoted, not
+  re-measured.
+- **Oracle, ODT, browser and WCAG claims** (`BLK-ORACLE-05/06`, `BLK-ODT-07`,
+  `BLK-WEB-RENDER`): no environment, nothing claimed, nothing disturbed.
+- **The section 1 consultation was not re-performed**: OSV, GHSA and the KEV feed
+  were unreachable from this session, so only the record's internal consistency
+  and its stamps were checked.
+- **The GUI snapshot allowlist** (`_public_row` stripping `endpoint`) is still
+  asserted by no test: `git grep -rln 'endpoint' -- tests/` -> 0 files.
+- **Nothing here is a security verdict.** Section 11.4 reviews the granted one; it
+  does not replace it, and this record authorises no merge, no version branch and
+  no tag.
+
+### 11.8 What closes this row
+
+1. `C-1`: the import **and** the redaction gate on the delta path, with the test
+   that appends a record after the first window and asserts both the rendered line
+   and the mask. Owner `developer`; `tester` verifies; no `spec/` write is
+   involved and the verdict is unaffected.
+2. `R-1` to `R-7`: the sentences as corrected above, by their owners, all
+   documentation and **no `spec/` write**.
+3. Re-run `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p
+   "test_*.py" -t .` on a clean tree after the fix and record `Ran N` with its
+   commit. A code fix must move the count by exactly the tests it adds, and a
+   documentation correction must move it not at all.
+4. No fresh specification verdict is owed while the blob does not move; the
+   granted record at `ef668c20`/3237 stands, and `C5a`'s gate node keeps reading
+   "the shipped blob is the pinned blob".
