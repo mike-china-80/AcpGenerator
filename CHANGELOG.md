@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Revision v1 of the plan-step records for the DEV release cut of `v2.3.0`
+  (source: the release authority `spec/acpgen_and_monitor.spec`):
+  `docs/plans/acpgen-v2.3.0-release-cut-plan.md` measures the tree at
+  `d0341de`, records the three landings that happened during the step
+  (`cfc596d`, `dff359e`, `d0341de`) instead of scheduling them again, collapses
+  the authority collision between the two pending plans into one write ruled
+  first, and orders eight landings with twenty-two acceptance checks;
+  `docs/plans/acpgen-v2.3.0-release-contributions.md` records the Project Lead's
+  frame and the nine read-only consultations - analyst, architect,
+  spec_specialist, dba_dwh_specialist, itso, developer, tester, documentalist
+  and product_designer - each with its stable finding ids, its rule lines and
+  its `*Check:*`. It found the shipped authority blob
+  `5364a72a…`/3251 uncovered by any security verdict, two live mask leaks, one
+  live build-range advisory and five record defects; three items are the
+  operator's, and no delivery claim is made before the verdicts are re-issued
+  at the new blob.
 - A new component spec `spec/orchestrator_gui.spec` (component version v1.0,
   `Component version` row, no `Version` row): a local tkinter GUI to manage the
   ACP run flow (runs, steps, phases, pending ODs with the `recommended` option
