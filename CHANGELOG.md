@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Increment `I0a` of the `achat` web-purchase CLI, V1 (source:
+  `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
+  v7): `docs/plans/achat-web-cli-intake.md` is the durable record of the
+  clarification loop — the framing, eleven questions each with its numbered
+  options and the answer taken, the register seed `REG-01`…`REG-14` with the
+  eight declared cells and the `no-run-row (SE-2 residual 3)` run-state cell,
+  the four deviation rows (`DEV-WEB-1`…`DEV-WEB-3` with `Expiry: none`,
+  `DEV-WEB-4` with `class: process`) and the analyst's closure. The request
+  file is byte-unchanged, no file under `spec/` is touched and no test module
+  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` and
+  every increment after it stay blocked by a landed conflict: another request
+  committed `R-A-15` and `### 11.3` at `7ff8e79` with six register fields that
+  differ from the plan's declared set and with `SE-2` re-issued at
+  `2027-03-06T00:00:00Z`, where the plan requires `2027-02-06T00:00:00Z`. The
+  routing decision belongs to the operator (`REG-14`).
+
 - Plan-review revision v7 of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` is reconciled
   against every recorded contribution by ten read-only seats in four waves,
