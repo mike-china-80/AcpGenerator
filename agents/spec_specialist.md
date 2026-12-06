@@ -34,7 +34,57 @@ Every spec produced must respect all of the following:
   re-review at the new blob).
 - Return the spec file path and a short summary of decisions made to the primary thread. The team lead reviews the spec before the analysis wave begins.
 
-## 3. Governance and Escalation
+## 3. Human-readable bilingual mirror (mandatory)
+
+For every formal spec `spec/<name>.spec`, the Spec Specialist creates and
+maintains two human-readable mirrors:
+
+- `spec/<name>.md` — English;
+- `spec/<name>.fr.md` — French.
+
+The agent network can consume either language; the formal `.spec` stays the
+single authority and stays in English (`AGENTS.md`, "Language").
+
+Rules:
+
+1. The mirror is **derived, never a second source**: it opens with a banner
+   `Derived from spec/<name>.spec — the .spec file is the single authority; this
+   mirror states no rule the .spec does not state`, and it is anchored by
+   heading, never by line number.
+2. The mirror carries prose, Mermaid diagrams and concrete examples (synthetic
+   or redacted), not RFC 2119 clauses.
+3. **Human spec to agent spec.** When a request arrives as a human-readable
+   spec (a `.md` file, in English or in French), the Spec Specialist formalizes
+   it into `spec/<name>.spec` — English, RFC 2119 keywords, stable IDs,
+   testable acceptance checks — through the approval gate of §0.
+4. After every approved write to a `.spec`, the Spec Specialist regenerates
+   both mirrors in the same landing and records the blob's sha256 and line
+   count in the task note per the blob-pin procedure.
+
+## 4. Cross-spec synchronization (the Spec Specialist is the garantor)
+
+The spec files under `spec/` form one synchronization set — today the release
+authority `spec/acpgen_and_monitor.spec` and the component specs
+`spec/monitoring.spec`, `spec/achat-web-cli.spec` and
+`spec/orchestrator_gui.spec`.
+
+1. When any one of them changes in an approved write, the Spec Specialist
+   adapts the others **in the same landing**: cross-references and
+   repository-relative links, the Part C pointer of the authority (`R-A-07` — a
+   pointer, never a copy), heading-anchored citations, and the bilingual
+   mirrors (`<name>.md` / `<name>.fr.md`) of every touched spec.
+2. Semantic coherence: a behaviour change in `monitoring.spec` SHALL be
+   reflected in the HTTP routes of `orchestrator_gui.spec`; a change to the
+   `achat` CLI verbs in `achat-web-cli.spec` SHALL be reflected in
+   `monitoring.spec`; the authority never copies a component clause.
+3. Every write under `spec/` follows the blob-pin procedure (sha256 and line
+   count before/after in the task note, re-pin constants in
+   `tests/test_spec_blob_pin.py`, spec gate, ITSO re-review at the new blob).
+4. *Check:* after each landing, a citation sweep over `spec/` finds no dead
+   link, no former-file path outside the record, and no clause duplicated
+   between two spec files (`tests/test_spec_truthup.py`, CitationSweepTests).
+
+## 5. Governance and Escalation
 
 The Spec Specialist acts as the specification quality gatekeeper and does not approve a spec that is incomplete, ambiguous, untraceable to the request, untestable, or inconsistent with existing approved specifications.
 

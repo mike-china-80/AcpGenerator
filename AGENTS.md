@@ -154,6 +154,7 @@ with the Functional Analyst:
 
 - All generated content must be in **English**: specs (`./spec/`), code, comments, messages, documentation, `CHANGELOG.md`, commit messages and generated artifacts.
 - The conversation with the user may stay in French.
+- Exception: the human-readable spec mirrors maintained by the `spec_specialist` (`spec/<name>.md` in English, `spec/<name>.fr.md` in French) are bilingual — the agent network accepts either language. The formal specs (`spec/*.spec`) remain English-only.
 
 ## Web requests
 

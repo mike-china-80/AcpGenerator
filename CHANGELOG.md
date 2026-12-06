@@ -108,6 +108,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `spec/`, re-issue `SE-2` at the same ceiling, accept the at-rest residue with
   a bounded formal acceptance, authorise the file withdrawal, and batch future
   decisions through the `operator_delegate`.
+- The spec_specialist is the garantor of cross-spec synchronization (source:
+  `agents/spec_specialist.md` §4): the spec files under `spec/` (the authority
+  `acpgen_and_monitor.spec`, `monitoring.spec`, `achat-web-cli.spec`,
+  `orchestrator_gui.spec`) form one set — a change to any one of them adapts
+  the others in the same landing (cross-references, the Part C pointer,
+  heading-anchored citations, bilingual mirrors), with a citation sweep after
+  each landing and the blob-pin procedure on every write.
+- Bilingual human-readable spec mirrors (source: `agents/spec_specialist.md` §3
+  "Human-readable bilingual mirror", `AGENTS.md` "Language" exception): every
+  formal `spec/<name>.spec` gets a maintained `spec/<name>.md` (English) and
+  `spec/<name>.fr.md` (French) — derived, banner-marked, heading-anchored, never
+  a second source of truth. The spec_specialist formalizes a human spec (EN or
+  FR) into an agent spec through the approval gate and regenerates both mirrors
+  in the same landing as each `.spec` write. Mirrors created for every spec:
+  `spec/orchestrator_gui`, `spec/acpgen_and_monitor`, `spec/monitoring`,
+  `spec/achat-web-cli` (each in `.md` EN and `.fr.md` FR).
 - A new component spec `spec/orchestrator_gui.spec` (component version v1.0,
   `Component version` row, no `Version` row): a local tkinter GUI to manage the
   ACP run flow (runs, steps, phases, pending ODs with the `recommended` option
