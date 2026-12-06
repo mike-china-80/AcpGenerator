@@ -128,6 +128,11 @@ def parser():
                 "--no-deliver", action="store_true",
                 help="Do not auto-deliver (merge to master + push + release) when the run completes.",
             )
+            command.add_argument(
+                "--no-stdin", action="store_true",
+                help="Never prompt on stdin: operator decisions are printed and the run "
+                     "exits 1 (the non-TTY behavior), even in an interactive terminal.",
+            )
     transcript = commands.add_parser(
         "transcript",
         help="Show the captured ACP transcript of a step attempt, or an external agent transcript.",
@@ -351,6 +356,9 @@ def run_steps(store, workspace, args):
 
         run = store.run(run_id)
         max_retries = max(0, getattr(args, "max_retries", 0) or 0)
+        # --no-stdin forces the non-TTY behavior: the console never reads stdin,
+        # so open operator decisions are printed and the run exits 1.
+        stdin_tty = sys.stdin.isatty() and not getattr(args, "no_stdin", False)
         retries_used = 0
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
@@ -369,7 +377,7 @@ def run_steps(store, workspace, args):
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
-                    if questions and not sys.stdin.isatty():
+                    if questions and not stdin_tty:
                         print_questions(questions)
                         return 1
                     if retries_used < max_retries:
@@ -395,7 +403,7 @@ def run_steps(store, workspace, args):
                     # Retries exhausted: the problem is not solvable by retry
                     # alone — escalate once to the operator for guidance, then
                     # run one final operator-guided attempt before giving up.
-                    if max_retries > 0 and escalated_for is None and sys.stdin.isatty():
+                    if max_retries > 0 and escalated_for is None and stdin_tty:
                         escalated_for = step["name"]
                         if not questions:
                             questions = [{

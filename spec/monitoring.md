@@ -25,12 +25,6 @@ inspection/control commands.
 - **MCP**: `achat mcp` — stdio JSON-RPC server, read-only tools
   (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
 
-## Safety rules
-
-State lives in the git-ignored `.achat-cli/` (SQLite + JSONL transcripts, `0600`,
-redaction by pattern at write time). Monitoring is read-only by default; logs in
-`achat.log`; exit `0` on success, `1` with a sanitized `Error: …`.
-
 ## Where the rules live
 
 All normative clauses and checks are in [spec/monitoring.spec](monitoring.spec).

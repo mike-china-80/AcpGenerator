@@ -24,7 +24,16 @@ parties, chacune avec sa propre numérotation :
 - `start` accepte `--no-stdin` : la console ne lit jamais stdin — quand une
   étape échoue avec des décisions opérateur ouvertes, elles sont imprimées
   (`The agent needs operator decisions …`) et le run sort avec le code 1,
-  comme sur un non-TTY, même dans un terminal interactif.
+  comme sur un non-TTY, même dans un terminal interactif. Les questions et décission sont log dans /docs/<spec_name>.spec 
+- `create`, `start <fichier-spec>` et `sandbox run` portent `--phase
+  {dev,prod}` : la phase est enregistrée à la création de la run
+  (`runs.phase`, provenance `runs.phase_source` — `explicit` avec opérande,
+  `default` sinon, valeur par défaut `dev`) et elle est fixée pour toute la
+  vie de la run : `start RUN_ID --phase …` sur une run existante est refusé
+  (`Error: --phase is set when the run is created; create a new run to change
+  it.`). Elle se lit `  phase <valeur>` sur chaque ligne de `list` et en
+  ligne 1 de `status`. `issue-token --sandbox NAME sandbox_run` exige
+  `--phase` ; toute autre opération `issue-token` l'interdit.
 - L'orchestrator est aussi intégrer dans gui pour pouvoir déclenché un flux sur les .spec ou .md en francais et anglais 
 
 ### Monitoring

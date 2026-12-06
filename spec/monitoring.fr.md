@@ -25,12 +25,6 @@ de l'autorité de release). Chaque exécution du CLI `achat` est un run traçabl
   (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
   token.
 
-## Règles de sûreté
-
-L'état vit dans `.achat-cli/` (ignoré par git : SQLite + transcripts JSONL,
-`0600`, redaction par motif à l'écriture). Le monitoring est lecture seule par
-défaut ; logs dans `achat.log` ; sortie `0` en cas de succès, `1` avec un
-`Error: …` assaini.
 
 ## Où sont les règles
 

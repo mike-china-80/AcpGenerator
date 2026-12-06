@@ -13,12 +13,8 @@ parties, chacune avec sa propre numérotation :
   agents, sandboxes, transcripts, serveur MCP, GUI de monitoring), la structure
   des modules, les garde-fous, les tokens à deux phases, les codes de sortie et
   les règles de phase des runs.
-- **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
-  métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
-  déploiement ODT.
-- **Partie C** — un simple pointeur : le composant de monitoring `achat` vit dans
-  [spec/monitoring.spec](monitoring.spec) ; la partie C ne porte aucune clause de
-  comportement.
+
+
 
 ## Comment la lire
 
