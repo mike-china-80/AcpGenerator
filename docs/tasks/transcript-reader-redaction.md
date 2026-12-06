@@ -1,5 +1,14 @@
 # T2b — the free-text redaction detector: two closed sets read from the authority
 
+> Correction notice (v2.3.0 implement pass, review findings `K-1` and `K-2`): the
+> blockquote below quotes the item as it stood at `T2b` and is kept as the
+> landing's record. The authority's current text closes the key set at **nine**
+> names (`cookie` added, cardinality word moved with the list) and states the argv
+> positional rule this note recorded as an open key residue:
+> `orchestration/transcripts.py::redact_argv` implements it, and the detector's
+> tests were extended rather than replaced. Read every quotation here against
+> `R-A-03` at the current blob (`8fc1bd41…`, 3079 lines).
+
 Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md)
 revision v7, task `T2b` (plan §3 row `T2b`, acceptance checks §4.8, condition
 `C4` in §4.3, residues register §6).

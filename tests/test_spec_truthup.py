@@ -16,7 +16,7 @@ its own check below:
   amended block** (``C3``, ``C10``), with the document-wide retrofit recorded out
   of scope in Part A section 2;
 * **the redaction invariant and its two closed sets** (``C4``), stated once so
-  this module can read the eight key names out of the authority and compare them
+  this module can read the nine key names out of the authority and compare them
   with the code's own constant;
 * **the Part C pointer and the translated component spec** (``C6``), the
   citation sweep (``C7``), and the increment register with the corrected
