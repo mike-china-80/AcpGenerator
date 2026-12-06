@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A new component spec `spec/orchestrator_gui.spec` (component version v1.0,
+  `Component version` row, no `Version` row): a local tkinter GUI to manage the
+  ACP run flow (runs, steps, phases, pending ODs with the `recommended` option
+  marked, redacted transcript viewer with live tail) and the `agents/` role
+  profiles (browser, read-only viewer, draft edit behind a `default="no"`
+  modal). Read-only polling, no network listener, WSL/SSH-X11/native-Windows
+  display rules, WCAG 2.2 AA keyboard operation, two-phase tokens or modal
+  confirmation for every mutating action, and read-only rendering of the
+  team_lead's OD follow-up report ("determine before next run") destined to the
+  spec_specialist's end-of-cycle spec write.
 - Revision v5 of the plan-step records for the `achat` web-purchase CLI
   (source: `spec/achat-web-cli.spec`), prepared read-only at `78edab3` with ten
   seats: `docs/plans/achat-web-cli-plan.md` re-measures the base and the tree,
@@ -180,6 +190,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   bypassed or risk-accepted (owner, reopen condition or expiry, run-state row)
   — a mismatch between the register and the run state is a documentation
   blocking finding.
+- `spec/orchestrator_gui.spec` moves to component v1.2 and gains the hub REST
+  API (R-OG-10): `GET /api/hub/status` (aggregated project status), `GET
+  /api/hub/questions` (pending interrogations — analyst clarification questions
+  and ODs — with the `recommended` option marked), `POST
+  /api/hub/questions/{id}/answer` (answer delivery under a valid single-use hub
+  token, `"recommended"` applies the endorsed option), `GET /api/hub/jobs`
+  (per-run job monitoring: steps, attempts, retries, elapsed, register rows),
+  all audit-logged (token sha256 prefix only) and redacted.
+- `spec/orchestrator_gui.spec` moves to component v1.1: the local tkinter window
+  becomes a **web interface served from a Docker container** (loopback bind by
+  default, non-root image, read-only state mount, healthcheck, SIGTERM clean
+  shutdown) and gains the full monitoring feature set of
+  `spec/monitoring.spec` over HTTP (runs/status/show/transcript, rotation with
+  dry-run, two-phase tokens for stop/resume/retry, read-only MCP JSON routes),
+  plus the ACP flow view, the OD panel with the `recommended` option marked,
+  the `agents/` profile browser with confirmed draft edits, and the read-only
+  OD follow-up report ("determine before next run").
+- Operator-facing questions are written in French (source: `agents/team_lead.md`
+  "Request intake and clarification", rule 6): every clarification question and
+  every operator decision (OD-*) the Project Lead forwards to the operator is
+  in the operator's conversation language, French; committed artifacts stay in
+  English per `AGENTS.md` "Language".
+- Operator decisions are answered by delegation (source: new profile
+  `agents/operator_delegate.md`, `agents/team_lead.md` "Operator decisions
+  (OD) — delegated answering and follow-up report", `agents/spec_specialist.md`
+  "End-of-cycle OD report", `AGENTS.md` "Team workflow"): the Project Lead
+  batches all open ODs to the `operator_delegate`, which answers each with the
+  option marked `recommended` (an OD without one goes back to the real
+  operator); the Project Lead compiles the OD follow-up report marked
+  "determine before next run" and hands it at the end of the cycle to the
+  `spec_specialist`, who folds the decided modifications into the governing
+  spec under the blob-pin procedure.
 - The team workflow starts with a clarification loop (source: `AGENTS.md`
   "Clarification loop", `agents/team_lead.md` "Request intake and
   clarification", `agents/analyst.md` §0): the Project Lead frames the request

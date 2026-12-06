@@ -10,6 +10,7 @@ rules that AI agents follow in this repository.
 | [AGENTS.md](../AGENTS.md) | Agent instructions: autonomy, team workflow policy, language, verification, out-of-scope decisions, task branches and releases, commit and push. |
 | [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) | **The release authority**: Part A (control plane, `orchestration/`), Part B (the `acpgen` console application: CDC_view metadata to Raw Data Vault 2.1 model, generation, ODT deployment) and the `Version` row every reader resolves. |
 | [spec/monitoring.spec](../spec/monitoring.spec) | The `achat` monitoring component (Part C), a `Component version` file with no `Version` row. |
+| [spec/orchestrator_gui.spec](../spec/orchestrator_gui.spec) | The `orchestrator-gui` component (local GUI over the ACP run flow and the `agents/` profiles), a `Component version` file with no `Version` row. |
 | [Team workflow per client](team-workflow.md) | How to use the team workflow from each AI client: Codex, Claude Code, Mistral Vibe, Google Antigravity, generic subagents; role gatekeeping model; model selection per client. |
 | [Git and ACP best practices](git-acp-practices.md) | Git branch/push/merge rules (task branches cut from the default branch, `--no-ff` merge commits into it, persisted `vX.Y.Z` version branches on the remote) and ACP run practices (allowlist, resume, heartbeat, cancellation, capture). |
 | [Orchestration console](orchestration.md) | How to drive the team workflow with the `python -m orchestration` commands and ACP manifests. |
