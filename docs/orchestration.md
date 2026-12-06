@@ -111,6 +111,54 @@ The merge source is `origin/<branch>` after `fetch origin`; if the task branch
 was never pushed, delivery falls back to the local branch and logs it (push
 the task branch first to deliver the remote one).
 
+## The run entry phase (v1.17)
+
+A run records the phase it was created under, and the phase is fixed for the life
+of the run: `dev` records that the Project Lead may bypass a non-critical issue to
+prove the concept (rule 8 of [agents/team_lead.md](../agents/team_lead.md)), `prod`
+records that no bypass is taken. **The phase gates no step** - `plan`,
+`plan-review`, `approval`, `implement`, `review` and `validate` run in the same
+order in both phases - and it never changes what a step may write.
+
+```text
+python -m orchestration create vibe "Describe the requested change" --phase dev
+python -m orchestration start RUN_ID
+python -m orchestration status RUN_ID          # line 1: "phase dev (default)" when no operand was given
+```
+
+- **The flag is on `create` (all three kinds), on `sandbox run` and on
+  `issue-token`, and it carries no parser default.** With no `--phase` the run
+  records `phase dev` **and** `phase_source default`; with `--phase dev` it records
+  `phase dev` **and** `explicit`, because an explicit `dev` and an absent operand
+  are different acts. Nothing infers a choice from a value.
+- **`start RUN_ID --phase …` refuses**, by design and by flag presence:
+  `Error: --phase is set when the run is created; create a new run to change it.`
+  (exit 1, one line). An out-of-set operand is refused earlier with
+  `Error: --phase must be dev or prod.` (exit 2), before any store is opened.
+- **A `sandbox_run` token binds the phase.** `issue-token --sandbox NAME
+  sandbox_run --phase prod` stores it in the token, the MCP tool
+  `orchestration_sandbox_run` requires a matching `phase`, and a mismatch is
+  refused with `Error: --phase does not match the token issued for this sandbox
+  run.` and **spends** the token - a two-value guess cannot be retried on the same
+  token.
+- **Where it renders.** `list` prints the bare value on every row; line 1 of
+  `status` prints it with `(default)` or `(unrecorded)` when the run did not choose
+  it. An out-of-set value prints `unknown`, an absent (empty) value prints `-`, and
+  a stored value is never echoed. The GUI status pane inherits the same text and
+  the Runs tab gains no column.
+- **The store migrates itself once**: `runs` gains `phase` and `phase_source` on
+  the first open of an older `.acp-orchestrator/state.sqlite3`, inside one
+  transaction, and pre-existing rows read `phase dev` with `unrecorded`. The repair
+  path for a half-migrated file is in
+  [command-line monitoring](monitoring.md#the-run-entry-phase-v117).
+- **Two limits worth knowing before relying on it.** The domain is not enforced at
+  rest, and a stored `explicit` proves no act: a direct `UPDATE` can forge the
+  provenance, and `tokens.used = 1` cannot prove what ran. Rule 8's reservation
+  record is a record an operator writes, not a control the console enforces.
+
+Spec: [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec)
+§11.2, `R-A-12` to `R-A-14`.
+
 ## Generating from a specification file
 
 Per [AGENTS.md](../AGENTS.md), a request can be a path to a file in `./spec/`.

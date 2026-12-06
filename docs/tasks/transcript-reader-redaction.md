@@ -7,7 +7,8 @@
 > positional rule this note recorded as an open key residue:
 > `orchestration/transcripts.py::redact_argv` implements it, and the detector's
 > tests were extended rather than replaced. Read every quotation here against
-> `R-A-03` at the current blob (`8fc1bd41…`, 3079 lines).
+> `R-A-03` at the current blob (`ef668c20...`, 3237 lines; this pointer read
+> `8fc1bd41…`, 3079 lines until the v1.17 write at `C2a`, commit `5ce5d71`).
 >
 > Correction notice (v2.3.0 closure pass, at `406c238`): **both residues of §4 are
 > closed by code**, not registered. `BLK-REDACT-OPEN-KEYS` closes with

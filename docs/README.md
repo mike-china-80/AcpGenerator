@@ -17,6 +17,7 @@ rules that AI agents follow in this repository.
 | [Dependency-advisory consultation](dependency-advisories.md) | The committed consultation of the pinned dependency closure against the six sources `agents/itso.md` §1 makes mandatory — NVD/CVE, GitHub Advisory Database, OSV, CISA KEV, the vendor channels and EPSS: feed, UTC timestamp and one discriminating control row per source, and the one advisory in scope. Evidence for `IT-11`; no security verdict. |
 | [Dependency lock](tasks/dependency-lock.md) | `requirements.txt` as the input, the hash-pinned `requirements.lock` (console and test closure) and `requirements-db.lock` (the `db` extra), the install proof under `--require-hashes`, and the decisions behind them. |
 | [tasks/](tasks/) | Per-task notes `docs/tasks/<id>.md`: user-visible changes, how to try them, verification evidence, known limitations. |
+| [Run entry phase closure note](tasks/acpgen-v2.3.0-closure.md) | The `v1.17` run entry phase: the declaration (`§11.2`, `R-A-12` to `R-A-14`), the renderer and the provenance column `runs.phase_source`, the render grammar and strings table, the five creation paths and the five refusals, the design-review evidence, the blob pin before and after, the numeral ledger, and the two accepted risks `SE-2` and `SE-1`. |
 | `docs/releases/` | Version documents `docs/releases/vX.Y.Z.md`, written by the Documentalist at each agreed version. |
 
 ## Specification authority

@@ -1,0 +1,249 @@
+"""The documentation carriers agree with the authority and with each other (`C3`).
+
+The plan's `AC-27` is the load-bearing check: the two accepted risks are carried
+field-wise equal in the authority (`spec/acpgen_and_monitor.spec`, section 11.2),
+the release document and the closure note, with one ceiling and one residual
+item count, and `SE-1` is a **verbatim quote** plus a separately labelled
+registration row. That is asserted as real field equality, not as a fuzzy
+"mentions" test: the three tables are compared cell by cell.
+
+The rest of the module is the documentation half of the landing: the closure
+note's thirteen sections (`AC-12`), the `N-5` registration and its two anchors
+(`AC-5`), the `N-6` consequence (`AC-6`), `IT-3`'s single state token (`AC-9`),
+the two claims the landing falsifies, and the governance sentences of `AC-32`.
+
+A documentation test is a predicate over file text: each class names what makes
+it red.
+"""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+from orchestration import delivery  # noqa: E402
+
+AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+RELEASE = REPO_ROOT / "docs" / "releases" / "v2.3.0.md"
+NOTE = REPO_ROOT / "docs" / "tasks" / "acpgen-v2.3.0-closure.md"
+TASK_NOTE = REPO_ROOT / "docs" / "tasks" / "acpgen-v2.3.0.md"
+MONITORING = REPO_ROOT / "docs" / "monitoring.md"
+CHANGELOG = REPO_ROOT / "CHANGELOG.md"
+
+RISK_FIELDS = (
+    "Subject",
+    "Residual scope",
+    "Owner",
+    "Expiry (UTC)",
+    "Expiry, earlier event",
+    "Reopen trigger",
+)
+
+CEILING = "2027-03-06T00:00:00Z"
+# The paragraph the authority carries and the other two quote unmodified.
+SE1_QUOTE = "**Accepted risk SE-1.** With `--verbose`, the operator's terminal may show the"
+
+
+def text(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def region(block, start, stop):
+    """The text between ``start`` (inclusive) and the next ``stop``."""
+
+    assert start in block, f"anchor {start!r} not found"
+    tail = block.split(start, 1)[1]
+    return start + tail.split(stop, 1)[0] if stop in tail else start + tail
+
+
+def field_table(block, start, stop):
+    """``{field: content}`` for a two-column table inside one region."""
+
+    body = region(block, start, stop)
+    rows = {}
+    for line in body.splitlines():
+        if not line.startswith("| "):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 2:
+            continue
+        for field in RISK_FIELDS:
+            if cells[0].startswith(field):
+                rows[field] = cells[1]
+    return rows
+
+
+def around(block, anchor, before=400, after=700):
+    index = block.index(anchor)
+    return block[max(0, index - before):index + after]
+
+
+class RiskCarrierTests(unittest.TestCase):
+    """`AC-27`: three carriers, six fields each, one ceiling, one item count."""
+
+    def test_se2_is_field_wise_equal_in_the_three_carriers(self):
+        authority = field_table(text(AUTHORITY), "**`SE-2`, six fields.**",
+                                "**`SE-1`, six fields.**")
+        release = field_table(text(RELEASE), "**6.1 `SE-2`, six fields.**",
+                              "**6.2 `SE-1`, six fields")
+        note = field_table(text(NOTE), "### 12.1 `SE-2`, six fields",
+                           "### 12.2 `SE-1`")
+        for label, table in (("authority", authority), ("release", release), ("note", note)):
+            self.assertEqual(sorted(table), sorted(RISK_FIELDS),
+                             f"{label} is missing a field: {sorted(table)}")
+        self.assertEqual(release, authority)
+        self.assertEqual(note, authority)
+
+    def test_se1_is_carried_as_a_quote_plus_a_registration_row(self):
+        for label, block in (("authority", text(AUTHORITY)), ("release", text(RELEASE)),
+                             ("note", text(NOTE))):
+            with self.subTest(carrier=label):
+                self.assertIn(SE1_QUOTE, block)
+        release = field_table(text(RELEASE), "**The registration row, separately labelled:**",
+                              "## 7.")
+        note = field_table(text(NOTE), "### 12.2 `SE-1`, carried for the first time", "## 13.")
+        authority = field_table(text(AUTHORITY), "**`SE-1`, six fields.**",
+                                "The phase gates no step")
+        self.assertEqual(sorted(release), sorted(RISK_FIELDS))
+        self.assertEqual(release, authority)
+        self.assertEqual(note, authority)
+
+    def test_the_identifier_sets_are_equal(self):
+        pattern = re.compile(r"\bSE-\d\b")
+        sets = {name: set(pattern.findall(text(path)))
+                for name, path in (("authority", AUTHORITY), ("release", RELEASE),
+                                   ("note", NOTE))}
+        self.assertEqual(sets["authority"], {"SE-1", "SE-2"})
+        self.assertEqual(sets["release"], sets["authority"])
+        self.assertEqual(sets["note"], sets["authority"])
+
+    def test_the_ceiling_and_the_item_counts_are_one_value(self):
+        release = text(RELEASE)
+        note = text(NOTE)
+        for label, block in (("release", release), ("note", note)):
+            with self.subTest(carrier=label):
+                self.assertGreaterEqual(block.count(CEILING), 2,
+                                        "both risks carry the one ceiling")
+                self.assertIn("(8 items)", block)
+                self.assertIn("(2 items)", block)
+
+    def test_the_release_version_did_not_move(self):
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.3.0")
+
+
+class ReleaseClaimTests(unittest.TestCase):
+    """The two claims this landing falsifies are gone, and the phase is present."""
+
+    def setUp(self):
+        self.release = text(RELEASE)
+
+    def test_the_no_migration_claim_is_reversed(self):
+        self.assertNotIn("No state migration", self.release)
+        self.assertIn("phase_source", self.release)
+
+    def test_the_no_new_options_claim_is_reversed(self):
+        self.assertNotIn("No new CLI options", self.release)
+        self.assertIn("--phase", self.release)
+
+    def test_both_risks_have_their_own_section(self):
+        self.assertIn("`SE-2`, six fields", self.release)
+        self.assertIn("`SE-1`, six fields", self.release)
+
+
+class ClosureNoteTests(unittest.TestCase):
+    """`AC-12`: the note carries its thirteen sections, in the declared order."""
+
+    def setUp(self):
+        self.note = text(NOTE)
+
+    def test_the_thirteen_sections_are_present_in_order(self):
+        headings = re.findall(r"^## (\d+)\. ", self.note, re.MULTILINE)
+        self.assertEqual(headings, [str(number) for number in range(1, 14)])
+
+    def test_every_named_obligation_appears(self):
+        for token in ("N-5", "N-6", "N-11", "IT-3", "R-A-14", "SE-1", "SE-2"):
+            with self.subTest(token=token):
+                self.assertIn(token, self.note)
+
+    def test_the_landing_commits_are_named(self):
+        for commit in ("6aa8b8c", "dd6ee4f", "5ce5d71", "5abb1a1", "ae47dbb", "4cef299"):
+            with self.subTest(commit=commit):
+                self.assertIn(commit, self.note)
+
+
+class RegistrationTests(unittest.TestCase):
+    """`AC-5`, `AC-6` and `AC-9`: the registered fields and single state tokens."""
+
+    def setUp(self):
+        self.release = text(RELEASE)
+        self.note = text(NOTE)
+        self.task_note = text(TASK_NOTE)
+
+    def test_n5_carries_its_three_fields_in_both_carriers(self):
+        for label, block in (("release", self.release), ("note", self.note)):
+            with self.subTest(carrier=label):
+                for field in ("Scope:", "Expiry (UTC):", "Reopen trigger:"):
+                    self.assertIn(field, block)
+                for spelling in ("--pwd", "-P", "/password"):
+                    self.assertIn(spelling, block)
+
+    def test_n5_anchored_paragraphs_carry_no_residue_word(self):
+        anchors = ("**One scope of the closed set", "form, so a flag spelling outside it")
+        for anchor in anchors:
+            with self.subTest(anchor=anchor[:32]):
+                window = around(self.release, anchor)
+                self.assertNotIn("residue", window)
+
+    def test_n6_consequence_is_in_both_documents(self):
+        for path in (MONITORING, TASK_NOTE):
+            with self.subTest(document=path.name):
+                self.assertIn("prove what ran", text(path))
+
+    def test_it3_carries_one_state_token(self):
+        row = next(line for line in self.task_note.splitlines() if line.startswith("| **IT-3**"))
+        self.assertIn("re-accepted for `v2.3.0`", row)
+        self.assertNotIn("**open**", row)
+        self.assertIn("trigger", row.lower())
+
+
+class GovernanceLandingTests(unittest.TestCase):
+    """`AC-32`: the two governance sentences are asserted, not assumed."""
+
+    def test_the_designer_profile_states_every_screen_size(self):
+        self.assertIn("all screen sizes", text(REPO_ROOT / "agents" / "product_designer.md"))
+
+    def test_the_lead_profile_states_the_reservation_precondition(self):
+        lead = text(REPO_ROOT / "agents" / "team_lead.md")
+        self.assertGreaterEqual(lead.count("reservation"), 1)
+        self.assertIn("SE-2", lead)
+
+
+class ChangelogTests(unittest.TestCase):
+    """One line per category, each citing the authority (the plan's three lines)."""
+
+    def setUp(self):
+        self.changelog = text(CHANGELOG)
+        body = self.changelog.split("## [Unreleased]", 1)[1]
+        self.added = body.split("### Added", 1)[1].split("### Changed", 1)[0]
+        self.changed = body.split("### Changed", 1)[1].split("### Security", 1)[0]
+        self.security = body.split("### Security", 1)[1].split("\n## ", 1)[0]
+
+    def test_added_and_changed_cite_the_authority_and_the_phase(self):
+        for label, block in (("Added", self.added), ("Changed", self.changed)):
+            with self.subTest(category=label):
+                self.assertIn("spec/acpgen_and_monitor.spec", block)
+                self.assertIn("phase", block)
+
+    def test_security_carries_the_accepted_risk(self):
+        self.assertIn("spec/acpgen_and_monitor.spec", self.security)
+        self.assertIn("SE-2", self.security)
+
+
+if __name__ == "__main__":
+    unittest.main()

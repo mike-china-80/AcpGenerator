@@ -133,7 +133,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Operator decisions (OD) are pre-checked by the Project Lead before being posed to the operator (source: `agents/team_lead.md`, Strict Decision Rules, rule 6): an OD fully determined by an active rule (the precedence list, `agents/` role profiles, `AGENTS.md`, the governing spec) is auto-resolved and recorded in the run state and the spec's OD annotation as `auto` with the determining rule cited, without prompting. An OD carrying a role-endorsed "recommended" option (Architect or ITSO recommendation, or a team_lead / spec_specialist ruling) is also auto-resolved by always following the recommended option, recorded as `auto (recommended, <role>)`; only ODs that neither a rule nor an endorsed recommendation resolves are asked. An OD is never posed with a "recommended" option that violates an active rule (an ITSO zero-tolerance finding is accepted as-is, never informally excepted).
 - The Project Lead is delivery-first (agile) (source: `agents/team_lead.md`, Strict Decision Rules, rule 7): the first pass delivers POC 1 and reviews do not systematically refuse a present, demonstrable POC. An error or blocking finding from any team member is never bypassed (resolved, mitigated with evidence, or formally risk-accepted via the primary thread), but delivery is never held hostage: a blocking finding unresolved past the environment threshold (6 h dev, 24 h prod) triggers an intermediate version carrying the finding as a documented reservation (owner + reopen condition), instead of blocking longer.
 - The Product Designer must design and verify for all screen sizes, not one practical width (source: `agents/product_designer.md`, §1 principle 9): smallest supported viewport (mobile ≥ 320 px, CLI 80 columns) up to large/ultrawide displays (CLI 200+ columns), relative units and breakpoints, no horizontal overflow at any size; review evidence recorded at multiple sizes (§5).
-- The orchestrator run entry carries a `phase` field (`dev` by default; `--phase {dev,prod}` on `create`/`start`; `orchestration/state.py` adds the column idempotently). In `dev` phase the Project Lead may bypass non-critical issues to prove the concept (POC), each bypassed issue still recorded as a reservation (owner + reopen condition); critical and ITSO zero-tolerance findings are never bypassed in any phase, and `prod` allows no bypass (source: `orchestration/state.py`, `orchestration/__main__.py`, `agents/team_lead.md` rule 8).
+- The orchestrator run entry carries a `phase` field (`dev` by default; `--phase {dev,prod}` on `create`/`start`; `orchestration/state.py` adds the column idempotently). In `dev` phase the Project Lead may bypass non-critical issues to prove the concept (POC), each bypassed issue still recorded as a reservation (owner + reopen condition); critical and ITSO zero-tolerance findings are never bypassed in any phase, and `prod` allows no bypass (source: `orchestration/state.py`, `orchestration/__main__.py`, `agents/team_lead.md` rule 8). **Superseded in part by the `Changed` entry above (`v1.17`):** `--phase` carries no parser default any more (an absent operand records `default`, an explicit `dev` records `explicit`), `start RUN_ID` refuses the flag instead of accepting it, `sandbox run` and `issue-token` carry it, and the store adds `phase_source` beside `phase` in one transaction - so "adds the column idempotently" now names two columns, and "`dev` by default" is the **declared** default bounded by `SE-2` rather than an argparse default.
 - Blocking ITSO findings are pinned into the requirements: each blocking finding ships its normative rule wording (RFC 2119, stable ID, acceptance check), which the spec_specialist folds into the governing spec via the approval gate; the spec gate (team_lead rule 11) then forces a spec_specialist pass before the next phase, so implementation reads the rule as a requirement instead of rediscovering it at review (source: `agents/itso.md` §6, `agents/spec_specialist.md` §2).
 - Generalized to all roles: before review, every specialist's blocking findings must be pinned into the governing spec via the spec_specialist (normative RFC 2119 wording, stable ID, acceptance check), and the spec gate forces a spec_specialist pass before the next phase so implementation reads the rule as a requirement (source: `AGENTS.md` Planning, "Pin findings into the requirements before review"; security instance in `agents/itso.md` §6).
 - Speed-first generation is a first-class requirement (source: `agents/team_lead.md`, Strict Decision Rules, rule 9): independent steps/consultations run in parallel waves with no artificial delays; the MCP surface must stay responsive under the stress of concurrent generation (read-only, stateless per request); per-step and per-MCP-call latencies are measured and recorded in the run state, and a measured regression is a finding. Speed never overrides security (rule 2).
@@ -190,7 +190,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   delivered capability amendment id, so it moved in one commit with the rule
   that derives it. `python -m orchestration --version` prints
   `python.exe -m orchestration 1.15.0`; the single historical carrier is the
-  `S1-02` record, which keeps its quote.
+  `S1-02` record, which keeps its quote. **Superseded by `v1.17`:** the value is
+  now `1.17.0` (`python.exe -m orchestration 1.17.0`), moved by the run-entry-phase
+  amendment under the same coupling rule and recorded in `S1-23`; `S1-02`'s quote
+  is untouched.
 - One transcript renderer for four surfaces (source:
   `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-02`): `views.transcript_text`,
   `transcripts.render`, `render_text_line`, `views.follow_transcript`,
@@ -225,7 +228,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   have; the `gui` row describes what serves), `docs/orchestration.md` and
   `docs/team-workflow.md` (the authority path; the unlanded-command sentence),
   and `README.md` (the snapshot-selection paragraph, the unlanded-command
-  sentence and the authority link).
+  sentence and the authority link). **Superseded by `v1.17`:** those two pages
+  now read `--version` → `1.17.0`, and `docs/monitoring.md` gained the run entry
+  phase section and the `--phase` rows this entry predates.
 
 ### Fixed
 
@@ -342,7 +347,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   record states what the later decision closed; `select --interactive` is
   implemented rather than refusing; and the component version reads `1.15.0`,
   not `1.11.0`. Their own historical measurements keep their commit and their
-  host, and one dead specification link in `L0.md` was repointed.
+  host, and one dead specification link in `L0.md` was repointed. **Superseded by
+  `v1.17`:** the component now reads `1.17.0`, and the design corpus's own
+  historical measurements are untouched by that move.
 
 ### Removed
 
@@ -360,6 +367,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The shipped `dev` default of the run entry phase is declared rather than
+  implicit, and bounded by one accepted risk with an absolute ceiling (source:
+  `spec/acpgen_and_monitor.spec`, Part A §11.2 `v1.17` and `R-A-14`): a run created
+  with no `--phase` records `phase_source = 'default'`, line 1 of `orchestration
+  status` marks it `(default)`, a pre-landing row reads `(unrecorded)`, and the
+  acceptance `SE-2` bounds the residual scope at **8** items with
+  `Expiry (UTC) 2027-03-06T00:00:00Z` plus three earlier events — the first
+  landing whose authority `Version` row is not `v2.3.0`, any `spec/` write
+  touching `R-A-12`/`R-A-13`/`R-A-14`, and the first bypass taken with no recorded
+  reservation. `SE-2` authorises no bypass act, cures no finding and waives none:
+  rule 8's reservation precondition stays normative and unenforced, its only
+  carrier is the closure note's per-landing table, and the domain remains
+  unenforced at rest (`DB-08`); a stored `explicit` proves no act (`DB-10`), and a
+  token spent by a refused phase mismatch is indistinguishable from one consumed
+  by a successful call (`DB-18`). The second accepted risk, `SE-1`, is carried in
+  `docs/releases/v2.3.0.md` for the first time. Evidence and the pair of blob pins:
+  `docs/tasks/acpgen-v2.3.0-closure.md`.
 - The closed key set of `R-A-03` is matched as a **name family**, never as a list
   of literals (source: `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`):
   `transcripts.is_secret_key()` full-matches the same derived alternation the text

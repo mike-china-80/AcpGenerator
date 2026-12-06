@@ -7,7 +7,7 @@
 | Branch | `task/acpgen-v2.3.0` (one branch for the whole plan). This revision was measured on **2026-12-06** (UTC) at `406c238`; the first landing of this note was written at `313f19a`. The worktree was **not** clean while it was measured — the two test modules that carry the residue closures (`test_orchestration_redaction.py`, `test_spec_blob_pin.py`) and this revision's own seven documentation files were uncommitted — so every figure below is anchored to the commit that carries the code it describes, and section 4.1 states which tree ran the suite |
 | Scope | Documentation only. No code file, no test module, no `spec/` text and no `docs/design/` page is edited by this task |
 | Request | the release authority [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec); plan sections 3, 4, 5.2, 6 and 10 |
-| Authority pin | `sha256` `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, **3079** lines — the constant `tests/test_spec_blob_pin.py` pins at `d876aec`. **Re-measured for this revision on 2026-12-06 at `406c238`: unchanged**, in the worktree and in the committed text, so the closure pass of this revision re-pins nothing and lands no new blob; section 4.5 records the move that produced the pin ([spec-blob-pin.md](spec-blob-pin.md) §5) |
+| Authority pin | `sha256` `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines, at commit `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` — the constants `PINNED_COMMIT`, `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT` of `tests/test_spec_blob_pin.py`, set by `C2c`. **The pair, so no reader has to infer it:** the previous pin was `8fc1bd41...` / 3079, and the one write that moved it is `C2a` (`git diff --stat f15564a..HEAD -- spec/` → `1 file changed, 181 insertions(+), 23 deletions(-)`). Re-measured for this revision on 2026-12-07 at `17f18a4`: **unchanged since `5ce5d71`**, in the worktree and in the committed text (`git show 5ce5d71:spec/acpgen_and_monitor.spec \| sha256sum` and `git show HEAD:spec/acpgen_and_monitor.spec \| sha256sum` both `ef668c20...`), so this pass re-pins nothing; section 4.5 records the move, and [spec-blob-pin.md](spec-blob-pin.md) §5 carries its movement row, its gate verdict and the new locator |
 | Host | win64 CPython **3.14.7** (`MSC v.1944 64-bit`, `Windows-11-10.0.26300-SP0`), repository `.venv`; `git`, `sha256sum`, `wc -l`, `grep` and `sed` rows are WSL2 on the same worktree |
 
 Every numeral below names its **model** — the host, the interpreter and the
@@ -21,24 +21,31 @@ commit: re-run its command at the head you are reading.
 
 This release carries the plan's section 3 task set —
 `sed -n '/^## 3\./,/^## 4\./p' docs/plans/acpgen-and-monitor-plan.md | grep -c '^| \*\*T'`
-→ **18** task rows — delivered by **30** landings on `task/acpgen-v2.3.0`
-(`git rev-list --count e26062a..HEAD` → `30` at the landing that carries this
-note, 2026-12-06 UTC; the same command at its parent, `git rev-list --count
-e26062a..406c238`, → `29`, and at `0563aa0`, → `28`). The count is a
-derivation, never a typed total; section 2 classifies every one of the 30,
-because a task row and a commit are not the same unit: two rows carry two commits
-each, and the branch also carries review, governance and implement landings that
-no task row names. Together the 30 do **eight** things an
-operator can see
+→ **18** task rows — delivered on `task/acpgen-v2.3.0`, and the landing count is
+a derivation, never a typed total: `git rev-list --count e26062a..17f18a4` →
+**`46` at `17f18a4`**, and `git rev-list --count e26062a..3fcf7ef` → **`39` at
+`3fcf7ef`**, the plan-review revision this release's closure pass started from,
+so the pass adds **seven** landings (2026-12-07 UTC; `git log --oneline
+3fcf7ef..17f18a4 | wc -l` → `7`). An earlier revision of this sentence typed the
+count against `HEAD` (`30`, which is `git rev-list --count e26062a..406c238` →
+`29` at that commit's parent plus the landing that carried it): that form cannot
+state its own commit and is replaced here by the parent-derived one (`N-7`).
+Section 2 classifies the landings by kind, and
+[the closure note](acpgen-v2.3.0-closure.md) section 2 records the seven that no
+v7 plan row owns, with their reservation column. Together they do **eight**
+things an operator can see
 (`sed -n '/^This release carries/,/^Three things/p' docs/tasks/acpgen-v2.3.0.md | grep -c '^[0-9]\+\. \*\*'`
-→ `8`, one per numbered item below):
+→ `8`, one per numbered item below; the list is unchanged by this closure pass,
+whose own operator-visible outcome — the run entry phase and its provenance — is
+[the closure note](acpgen-v2.3.0-closure.md) section 1):
 
 1. **One specification answers the version question.** `spec/acpgen.spec` is
    retired; `spec/acpgen_and_monitor.spec` is the release authority and
    `delivery.spec_release()` reads it through one named constant. Its Part B
    `Component version` row is `2.3.0`, its Part A row and
-   `orchestration.__version__` are `1.15.0`, and a test asserts the three
-   declarations agree.
+   `orchestration.__version__` are `1.17.0` (`python -m orchestration --version`
+   → `python.exe -m orchestration 1.17.0`; they read `1.15.0` until `C2a`, the
+   move recorded in `S1-23`), and a test asserts the three declarations agree.
 2. **The console renders transcripts a person can read, and redacts them the
    same way on every surface.** One label set, one physical line per record, one
    width step, one redaction invariant across the reset path and the delta path.
@@ -76,14 +83,16 @@ operator can see
 
 Three things the operator must **not** read into this release: no generated SQL
 was executed, no ODT object was created, and **no security approval exists** —
-in particular none at the blob the implement pass wrote (`8fc1bd41`, 3079 lines).
-The blocked items of section 5 and the "never claimed" list of section 7 say so,
-and so does section 6's `C9` row: the security verdict at the new blob is owed,
-and no verdict taken at `39d7620b` carries over to it (review finding `K-6`).
-The closure pass of this revision **moved no blob at all** (section 4.5), so it
-neither voids nor restores anything: it leaves that verdict exactly as owed as it
-found it, and its two code closures are recorded in section 5 without being read
-as an approval (section 4.7).
+in particular none at the blob this version ships (`ef668c20...`, 3237 lines,
+written by `C2a`). The blocked items of section 5 and the "never claimed" list of
+section 7 say so, and so does section 6's `C9` row: the security verdict at that
+blob is owed, and no verdict taken at `39d7620b` or at `8fc1bd41` carries over to
+it (review finding `K-6`). The closure pass of the previous revision **moved no
+blob at all** (section 4.5), and that is now history: `C2a` did move it
+(`8fc1bd41...` / 3079 → `ef668c20...` / 3237), so the verdict is owed at the
+**new** blob, and the declarations of section 3 are what it is owed against. No
+closure in this note, and neither of the two redaction closures recorded in
+section 5, may be read as an approval (section 4.7).
 
 ## 2. The tasks and their notes
 
@@ -92,15 +101,17 @@ records the four commits that predate the plan and were ratified as presence
 (`O-1`), so it carries no landing commit of this plan. The note is the task's own
 record; this note cites it rather than restating it.
 
-The table has **four kinds of row**, and the count of each is a derivation:
+The table has **five kinds of row**, and the count of each is a derivation, each
+emitted at a named revision and never against `HEAD` (`N-7`):
 
 | Kind | Rows | Landings | Derivation |
 | --- | --- | --- | --- |
 | **plan task** — one row per plan §3 task row, with the commits that carry it | `T0`…`T11`, 18 task rows | **20** | `git rev-list --count e26062a..2c957dd` → `20`: two rows carry two commits (`T1a` = `324b7b9` + `fed055d`, `T10b` = `64effed` + `a1ac68c`), and `2c957dd` closes the design pair's residue |
 | **review record** — the independent acceptance and security review's three passes | 2 | **3** | `git log --oneline --grep='docs(review)'` → `3` (`3a9a07f`, `1fae4ea`, `0563aa0`) |
-| **record** — governance profile landings that belong to no plan task | 1 | **2** | `git log --oneline e26062a..HEAD \| grep -c 'delivery-first'` → `2` (`4621a3f`, `b593ac1`) |
-| **implement** — the landings of the two implement passes | 2 | **5** | previous pass, **three** commits: `d876aec` (landing A), `135cc4b` (landing B, the re-pin) and `5f6e1cb` (the release rows); this pass, **two**: `406c238` (the two closures by code and the `--raw` gate) and the landing that carries this note (their evidence, the `T11` re-scope and the documents) |
-| **total** | | **30** | `20 + 3 + 2 + 5 = 30`, and `git rev-list --count e26062a..HEAD` → `30` at the landing that carries this note (`29` at its parent `406c238`) |
+| **record** — governance profile landings that belong to no plan task | 1 | **2** | `git log --oneline e26062a..17f18a4 \| grep -c 'delivery-first'` → `2` (`4621a3f`, `b593ac1`) |
+| **implement** — the landings of the two implement passes | 2 | **5** | previous pass, **three** commits: `d876aec` (landing A), `135cc4b` (landing B, the re-pin) and `5f6e1cb` (the release rows); this pass, **two**: `406c238` (the two closures by code and the `--raw` gate) and `dea977e`, the landing that carried the previous revision of this note |
+| **closure pass** — the plan-review revisions and the seven landings of the v1.17 closure pass | 1 | **16** | `git rev-list --count e26062a..17f18a4` → `46` minus `git rev-list --count e26062a..dea977e` → `30` = **16**: four landings after the note's own (`290df3d`, `a2ff52a`, `e904c56`, `064e2bb`), five plan-review revisions (`f15564a`, `579dff4`, `9f42713`, `5bee32a`, `3fcf7ef`) and the seven of `C1b`…`C7`, classified per commit in [the closure note](acpgen-v2.3.0-closure.md) section 2 |
+| **total** | | **46** | `git rev-list --count e26062a..17f18a4` → `46` at `17f18a4`, and `20 + 3 + 2 + 5 + 16 = 46`. The previous revision typed `30` at its own landing; a commit cannot state itself, so the total is now emitted at the parent of the landing that carries this revision |
 
 The `T0` absorbed-commit row's four commits (`69902f5`, `a116679`, `61a24be`,
 `37e826e`) predate `e26062a` and are outside that range on purpose: they were
@@ -119,6 +130,17 @@ six of them published notes (`A2.md`, `B-L1a.md`, `L0.md`, `L3.md`, `L5.md`,
 `S1.md`) where plan §3 says "the two". Every ordering the plan declares rigid is
 respected; what slips is file ownership, and it is recorded rather than
 retro-fitted, because the plan is the operator's text.
+
+**The closure pass's seven landings are recorded per commit, with a reservation
+column (`N-11`).** This table classifies by kind; the closure pass needed one row
+per commit, because a bypass of a non-critical issue requires a recorded
+reservation (owner and reopen condition) and there is no machine-readable
+reservation in `v2.3.0` (`D-10`), so the record has to name, per landing, whether
+one was taken. That table is
+[the closure note](acpgen-v2.3.0-closure.md) section 2: `C1b`, `C1`, `C2a` (with
+`C2d` and `C2c` graded as one specification landing), `C2b`, `C2e` (evidence, no
+commit), `C7` and this pass's own landing, each with its paths, its kind and its
+reservation cell. No landing of this pass took a bypass.
 
 | Task | Subject | Note | Landing |
 | --- | --- | --- | --- |
@@ -163,7 +185,7 @@ in the header, not a description of it.
 $ .venv/Scripts/python.exe -B -m acpgen --version
 acpgen 2.3.0
 $ .venv/Scripts/python.exe -B -m orchestration --version
-python.exe -m orchestration 1.15.0
+python.exe -m orchestration 1.17.0
 ```
 
 ### 3.2 One command replays every shipped surface
@@ -395,6 +417,33 @@ one ordinary run (section 4.3).
 
 ### 4.1 The acceptance run
 
+**Corrected at the v1.17 landing, 2026-12-07 UTC.** The figure this section was
+written with — `Ran 1337 tests … FAILED (failures=1, skipped=11)` at `406c238` —
+is kept below as the **pre-landing record** of that commit, because it is what the
+one failure was measured on. The tree's current figure is the landing's, and the
+suite is green on win64 with the same eleven declared skips:
+
+```text
+$ cd /mnt/c/DEV/AcpGenerator/tests
+$ ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
+...
+Ran 1400 tests in 57.878s
+
+OK (skipped=11)
+```
+
+Model of the current figure: win64 CPython 3.14.7 (`MSC v.1944 64-bit`,
+`Windows-11-10.0.26300-SP0`), sqlite 3.50.4, repository `.venv`, at `17f18a4`,
+2026-12-07 UTC, exit **0**, tree clean. This is a `tests/`-tree count and never a
+Part A section 12 count (`R-A-08`), and it is **win64 only**: "suite green" is
+never written here without that qualifier. The delta from `1337` is `63` tests:
+**6** in `tests/test_orchestration_monitoring_gui.py`, **32** in
+`tests/test_orchestration_phase.py` and **19** in
+`tests/test_orchestration_phase_migration.py` (measured with
+`loadTestsFromName` over each module and a suite walk), plus a derived **6** in the
+two modules the landings extended. The one failure is gone because `C1` landed
+the composition it asserted — see the row's disposition below.
+
 ```text
 $ cd /mnt/c/DEV/AcpGenerator/tests
 $ ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
@@ -409,9 +458,9 @@ FAILED (failures=1, skipped=11)
 2026-12-06 UTC, exit 1. The counts and the outcome are the summary line's; its
 duration is elided because it is machine-dependent and part of no claim — two runs
 of this same tree printed `52.698s` and `68.034s`. The run is quoted
-**unchanged, not smoothed**: the suite
-of this tree is **not green**, it carries one failure, and the failure is not
-this pass's.
+**unchanged, not smoothed**: that tree was **not green**, it carried one failure,
+and the failure was not the previous pass's to repair — it is repaired now, by
+`C1`, and the row below says how.
 
 | Field | Value |
 | --- | --- |
@@ -419,11 +468,12 @@ this pass's.
 | What it asserts | `acpgen/gui.py::CONSTRUCTOR_LINE` is byte-identical to the constructor literal of the authority |
 | Why it reddens | commit `406c238` — an **external, out-of-plan edit landed in this worktree by the operator's own session** — changed `CONSTRUCTOR_LINE` in `acpgen/gui.py` and `CONSTRUCTOR` in `orchestration/monitoring_gui.py` from the authority's literal `Constructor: FPS Mobility and Transports - DBBI` to `Constructor: MC config`, with **no spec write** |
 | This pass's relation to it | **outside this pass's scope and unchanged by it**: no file of the closure pass touches either constructor literal, and the pass neither repairs it nor re-pins the authority to match it |
-| Disposition | **raised to the operator as a decision** — reverting the literals, or writing the authority and taking the re-pin and the ITSO re-review that a `spec/` write voids, are both decisions above this pass |
+| Disposition | **resolved by `C1`**, which landed the composition so both surfaces agree with the authority again and added `tests/test_orchestration_monitoring_gui.py`; the operator's two options (revert the literals, or write the authority and take the re-pin and the fresh ITSO review) were never needed. The `406c238` literals are history: the two constants read `FPS Mobility and Transports - DBBI` again (`acpgen/gui.py:55`, `orchestration/monitoring_gui.py:18`), and the four constructor assertions of that module plus its two mutant-copy controls (6 tests) are what keeps them composed from one source |
 
-**The targeted runs, named instead of a green suite.** Those are the figures this
-pass can stand behind, and each covers the code it changed (same host, same tree,
-2026-12-06 UTC):
+**The targeted runs, still named rather than implied.** A whole-suite figure
+cannot show which module covers the code a pass changed, so the module-level runs
+stay the evidence of the previous pass and each covers the code it touched (same
+host, same tree, 2026-12-06 UTC):
 
 ```text
 $ cd /mnt/c/DEV/AcpGenerator/tests
@@ -444,17 +494,24 @@ different tree and not a contradiction. The redaction module now counts **43**
 tests (`../.venv/Scripts/python.exe -B -m unittest test_orchestration_redaction`
 → `Ran 43 tests`, `OK`), and the transcripts module **57**.
 
-**The acceptance run is not a green-suite claim, and this revision does not make
-one.** An earlier revision of this section printed `Ran 1325 tests … OK
-(skipped=11)`; that figure belonged to `135cc4b` and is superseded here, not
+**The acceptance run is not a green-suite claim in the abstract, and a green one
+is not a verdict.** An earlier revision of this section printed `Ran 1325 tests …
+OK (skipped=11)`; that figure belonged to `135cc4b` and is superseded here, not
 deleted, because the difference is exactly the failure that landed after it. A
-suite figure is valid on this host only — "suite green" never stands alone: it
-would be "green on win64 only", because the POSIX run is a cross-check that does
-not exist and its fixture defect is `BLK-POSIX-FIXTURE` (section 5). This tree is
-not green anywhere, and the one red test is named above.
+suite figure is valid on this host only — "suite green" never stands alone: it is
+"green on **win64 only**", because the POSIX run is a cross-check that does not
+exist and its fixture defect is `BLK-POSIX-FIXTURE` (section 5). At `17f18a4` the
+tree **is** green on this host (the figure at the head of this section), and that
+says nothing about Part A's section 12 list, about a security verdict, or about
+any host but this one.
 
-The same tree collects under `pytest` at the same count:
-`python -B -m pytest tests --collect-only -q` → `1337 tests collected`.
+The same tree collects under `pytest` at the same count. Measured at `17f18a4`,
+win64 CPython 3.14.7, 2026-12-07 UTC:
+
+```text
+$ python -B -m pytest tests --collect-only -q
+1400 tests collected in 0.30s
+```
 
 **The eleven skips, by test id** (measured: the `-v` run's `skipped '…'` lines,
 win64 CPython 3.14.7 at `406c238`; the set is unchanged by this pass). The set is
@@ -557,10 +614,10 @@ module's own assertions read the item.
 
 | Pin | Value | Command |
 | --- | --- | --- |
-| Authority blob | `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, 3079 lines | `sha256sum spec/acpgen_and_monitor.spec`; `wc -l spec/acpgen_and_monitor.spec` |
-| Pinned commit of that blob | `d876aec4d3c3dc0a8d202b2501b9fff2568f97a9` (`tests/test_spec_blob_pin.py`, set by landing `135cc4b`) | `git rev-parse HEAD` at that landing; the test re-hashes `git show <PINNED_COMMIT>:spec/…` and the on-disk text, and requires both to equal the constant |
-| Component spec | `spec/monitoring.spec`, `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, 127 lines — **unchanged** by the implement pass | the same two commands |
-| Component version | `orchestration.__version__` = `1.15.0`; Part B `Component version` = `2.3.0` | `python -m orchestration --version`; `python -m acpgen --version` |
+| Authority blob | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, 3237 lines — the pair is `8fc1bd41...` / 3079 before `C2a` | `sha256sum spec/acpgen_and_monitor.spec`; `wc -l spec/acpgen_and_monitor.spec` |
+| Pinned commit of that blob | `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` (`tests/test_spec_blob_pin.py`, set by landing `C2c`; the previous constant named `d876aec`) | `git rev-parse HEAD` at that landing; the test re-hashes `git show <PINNED_COMMIT>:spec/…` and the on-disk text, and requires both to equal the constant |
+| Component spec | `spec/monitoring.spec`, `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, 127 lines — **unchanged** by the implement pass **and by `C2a`** | the same two commands |
+| Component version | `orchestration.__version__` = `1.17.0`; Part B `Component version` = `2.3.0` | `python -m orchestration --version`; `python -m acpgen --version` |
 | Release version | `v2.3.0` | `python -B -c "from orchestration import delivery; print(delivery.spec_release('.'))"` |
 
 A pin detects **movement** of a blob; it is not a judgement of the text and not
@@ -622,6 +679,36 @@ written, `PINNED_COMMIT` still names `d876aec`, and this pass therefore causes n
 new ITSO re-review.** The verdict at `8fc1bd41` remains **owed** (`B-3`), and
 nothing here may read as an approval: a pass that moves no blob is a pass that
 grants no verdict either.
+
+**The v1.17 landing did move it, once, and this is the pair.** `C2a` wrote the
+authority and `C2c` re-pinned it; the procedure `AGENTS.md` requires is recorded
+in full, with the gate verdict issued at the new blob, in
+[spec-blob-pin.md](spec-blob-pin.md) §5, and the values are these (`git` plumbing,
+host-independent, measured at `17f18a4`):
+
+```text
+$ git rev-parse HEAD                     # at C2a
+5ce5d719807aa8fb9cb6a2a145de10dd456c1135
+$ git show 5ce5d71:spec/acpgen_and_monitor.spec | sha256sum
+ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f  -
+$ git show 5ce5d71:spec/acpgen_and_monitor.spec | wc -l
+3237
+$ git show 5ce5d71:spec/monitoring.spec | sha256sum
+8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac  -
+$ git diff --stat f15564a..HEAD -- spec/
+ spec/acpgen_and_monitor.spec | 204 ++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 181 insertions(+), 23 deletions(-)
+```
+
+| Blob | Previous pin (`d876aec`, unchanged to `dd6ee4f`) | This pin (`C2a`, recorded by `C2c`) | Differs? |
+| --- | --- | --- | --- |
+| `spec/acpgen_and_monitor.spec` | `8fc1bd41...`, 3079 lines | `ef668c20...`, 3237 lines | **yes**, one path, +181 / -23 |
+| `spec/monitoring.spec` | `8140ed22...`, 127 lines | `8140ed22...`, 127 lines | **no** |
+
+The verdict at the **new** blob is owed and is not this note's to issue (`C5`);
+what this landing can state is that no `spec/` byte has been written since
+`5ce5d71` (`git diff --name-only 5ce5d71..17f18a4 -- spec/` → no path), so the
+blob the release ships is the blob the gate reviewed.
 
 ### 4.6 The lock and the advisory record
 
@@ -738,12 +825,18 @@ the authority, never a literal. The change follows from the operator's closure
 decision and is recorded here because the file is `T11`'s
 ([spec-blob-pin.md](spec-blob-pin.md) §3 states the agreement in its new form).
 
-**The authority pin did not move** (section 4.5): `8fc1bd41…`, 3079 lines, at
-`HEAD` and on disk, so this pass re-pins nothing, lands no new blob and causes no
-new ITSO re-review — and therefore grants no verdict either. The security verdict
-at `8fc1bd41` is still **owed**, and nothing in this pass may read as an approval.
+**The authority pin did not move in that pass** (section 4.5): at `406c238`,
+`8fc1bd41…`, 3079 lines, at that `HEAD` and on disk, so the pass re-pinned
+nothing, landed no new blob and caused no new ITSO re-review — and therefore
+granted no verdict either. The v1.17 landing is what moved it, once (`8fc1bd41…`
+/ 3079 → `ef668c20...` / 3237, section 4.5), so the security verdict at the
+**shipped** blob is still **owed**, and nothing in either pass may read as an
+approval.
 
-**The suite state, quoted honestly rather than smoothed:**
+**The suite state, quoted honestly rather than smoothed** — as that pass found it
+at `406c238`. The current figure is section 4.1's (`Ran 1400 tests … OK
+(skipped=11)` at `17f18a4`); the block below is kept as the dated record of the
+commit it was measured on:
 
 ```text
 $ cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .
@@ -759,13 +852,14 @@ and it reddens because commit `406c238` — an **external, out-of-plan edit land
 in this worktree by the operator's own session** — changed `CONSTRUCTOR_LINE` in
 `acpgen/gui.py` and `CONSTRUCTOR` in `orchestration/monitoring_gui.py` from the
 authority's literal `Constructor: FPS Mobility and Transports - DBBI` to
-`Constructor: MC config`, **without a spec write**. That edit is **outside this
-pass's scope and unchanged by this pass**, and it is **raised to the operator as a
-decision**: reverting the literal, or writing the authority (which would move the
-blob, force a re-pin and void the verdict at `8fc1bd41` again) are both decisions
-above a documentation pass. **This suite is not green and this note does not call
-it green anywhere.** What this pass can stand behind are the targeted runs, whose
-failure modes it owns:
+`Constructor: MC config`, **without a spec write**. The edit was outside that
+pass's scope and was **raised to the operator as a decision**; `C1` then closed it
+the first way (the literals were reverted to the authority's, and the composition
+is now asserted by `tests/test_orchestration_monitoring_gui.py`), so the failure
+this block records no longer exists in the tree. **That tree was not green and
+this note called it so**; the tree at `17f18a4` is green on win64 only, per
+section 4.1. The module-level runs that pass could stand behind, whose failure
+modes it owned, were:
 
 ```text
 $ cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_redaction test_orchestration_transcripts
@@ -831,6 +925,26 @@ the value (section 3.6 states it beside the redaction examples). That is the
 closed set's own boundary rather than a residue, and it carries no `BLK-` code
 because nothing measured is being denied: the norm asks for nine names and the
 two flag spellings, and the code delivers exactly that.
+
+**`N-5` is registered with three fields, and mirrored with the same three in
+[the release document](../releases/v2.3.0.md) section 3.2 and section 6**
+(`AC-5`; `D-1`: registered, never widened):
+
+| Field | Content |
+| --- | --- |
+| Scope: | argv masking is positional **on the sanctioned form**: a list element that is nothing but a closed key name in `--`/`-` flag form masks its immediate successor. The spellings `--pwd`, `-P` and `/password` are outside the closed set and stay readable by design — measured `["deploy", "--pwd", "hunter2"]`, `["deploy", "-P", "hunter2"]` and `["deploy", "/password", "hunter2"]`, all three keeping the value. |
+| Expiry (UTC): | `2027-03-06T00:00:00Z` — the one ceiling delegated for the accepted risks of this release (approved at plan revision v12, not re-derived here); the registration also ends at the first landing whose authority `Version` row is not `v2.3.0`. |
+| Reopen trigger: | any widening of the closed key set or of the sanctioned flag form (a `spec/` write touching `R-A-03`), or an operator request to mask a spelling outside the nine names and the two forms. |
+
+**The consequence of the phase column, stated once (`N-6`).** A stored `explicit`
+proves no act and `tokens.used = 1` cannot prove what ran: a direct `UPDATE` can
+forge the provenance, and a token spent by a refused phase mismatch is
+indistinguishable from one consumed by a successful call, so neither column may
+be cited as evidence of an operator's choice or of an action's execution. The
+measured basis is the `DB-10` and `DB-18` rows of the closure plan's section 6 and
+the store-level measurement of the mismatch (`SELECT used` → `1` after a refused
+call) in [the closure note](acpgen-v2.3.0-closure.md) section 5; the same
+sentence is carried on [docs/monitoring.md](../monitoring.md).
 
 **`N-3`, `--raw` re-redacted, in the same pass.** `orchestration/views.py`'s raw
 branch now prints `json.dumps(redact(entry["record"]))`, so a transcript written
@@ -917,9 +1031,12 @@ $ grep -c '^| \*\*\(C[0-9]\|IT-\)' docs/tasks/acpgen-v2.3.0.md
 ```
 
 `closed` means the condition's check holds in this tree at
-`authority@8fc1bd41` (3079 lines, pinned at `d876aec`) and the named artifact
+`authority@ef668c20` (3237 lines, pinned at `5ce5d71`) and the named artifact
 carries it. `open` means it does not, or that half of it is a verdict owed at this
-blob. Every `open` row names what would close it. No row joins a blocked code with
+blob. Every `open` row names what would close it. A third state exists for one
+row: `re-accepted for <version>` records a time-bound acceptance with its trigger
+named, and it is neither of the two legend words — `IT-3` carries it, and it
+authorises nothing beyond the version it names. No row joins a blocked code with
 a pass, and **no row may read `closed` as an approval**: `C9`, `C12`, `IT-10` and
 `IT-11` are the security dimension's rows, and the security verdict at the new
 blob is owed (review finding `K-6`).
@@ -936,12 +1053,12 @@ blob is owed (review finding `K-6`).
 | **C8** | request §12/§13 | Version self-declaration: §13 rows, the Status row, the false "no `tests/` tree is tracked" sentence corrected, the §12 unmet list, Part B references, the Mermaid diagram dropped | `T1b-1` (rows, sentence), `T1b-2` (statuses) | `git ls-files tests \| wc -l` → `114` (the sentence now matches); `grep -c 'mermaid' spec/acpgen_and_monitor.spec` → `0` | closed |
 | **C9** | `agents/team_lead.md` §11 under O-2 | The verdict re-issued against the frozen blob that is approved, with a record per phase of verdict + sha256 + line count + interpreter + platform + umask | process: every landing | the pins in each note (for example [spec-truthup-format.md](spec-truthup-format.md), [sandbox-env.md](sandbox-env.md)); `tests/test_spec_blob_pin.py` carries the blob and the commit | **open** — every landing carries its pin, but no gate verdict is a pass: the `spec_specialist` gate has returned FAIL at every re-issue, and the current blob has no ITSO verdict. Closing it needs a re-issued verdict at `authority@8fc1bd41`, and no part of the `39d7620b` verdict carries over (`K-6`) |
 | **C10** | `37e826e` added 19 normative lines with no identifier | The `v1.14` governance amendment: requirement ID, RFC 2119 keyword, acceptance check, Status-row mention, and the statement that it is a governance amendment with no capability | `T1b-1` | the `v1.14` block in the authority's amendment trail carries its ID, keyword and check; the Status row names `v1.14`; the ITSO's FAIL record is quoted verbatim in [plan-hygiene.md](plan-hygiene.md) §8 | closed |
-| **C11** | Q3 = A and the measured absence of any derivation | The coupling rule written once, V5 given its disambiguating sentence, the agreement requirement made normative and asserted | `T1b-2`, `T1b-3` | the coupling rule in the authority; `python -m orchestration --version` → `1.15.0`; `tests/test_orchestration_component_version.py` with four planted violations | closed |
+| **C11** | Q3 = A and the measured absence of any derivation | The coupling rule written once, V5 given its disambiguating sentence, the agreement requirement made normative and asserted | `T1b-2`, `T1b-3`, re-derived by `C2a` | the coupling rule in the authority; `python -m orchestration --version` → `1.17.0` (`1.15.0` before `C2a`, and the three declarations moved together); `tests/test_orchestration_component_version.py` with four planted violations | closed |
 | **C12** | ITSO under O-2's live writers | The security clause set pinned to a reviewed blob: sha256 and line count as a declared constant, the enumerated headings asserted by set equality, the re-pin procedure written down | `T11`, with the procedure in `AGENTS.md` from `T0`; pin moved by the implement pass (`K-2`) | `tests/test_spec_blob_pin.py`: `PINNED_COMMIT` `d876aec`, `8fc1bd41…`, 3079 lines, **eight** locators (the eighth is `### 16.8`, which `K-2` enumerated), set equality, red on absent, on a declared prefix at another section number, on a renamed or reworded declared heading and on a duplicate — **not** on a novel-title heading (`V-10`/`S-11`, measured in section 4.3); [spec-blob-pin.md](spec-blob-pin.md) §5 | **open** — the pin control is landed and green at the new blob; the "reviewed" half is owed, because the implement pass wrote the security clause set (`R-A-03` widened to nine names, the argv positional rule added, `### 16.8` enumerated) and a write voids the verdict until re-review at `8fc1bd41`. The security verdict there is owed, not granted (`K-6`) |
 | **C13** | `agents/product_designer.md` §4, `agents/spec_specialist.md` §1.11, the ITSO's blocked-subject rule | Design artifacts derivative and never a second source; key set equals the norm's; one `Derived from:` locator per artifact; exactly one verdict token per checklist row; no row marks a blocked subject met | `T10a`, `T10b` | `tests/test_design_checklist.py` (five `surface:` markers, verdict tokens, planted row carrying both tokens reddens); `tests/test_design_asbuilt.py` (fence bytes, one locator); six checklist subjects read `blocked (BLK-WEB-RENDER)` | closed |
 | **IT-1** | plan §8 `itso` row: the numeral contradiction | The security condition set is enumerated, never counted; every total is a derivation | `T0`, `T9` | [plan-hygiene.md](plan-hygiene.md) §7 enumerates eleven; this section's three commands derive 13 + 11 = 24 and the table carries one row per condition | closed |
 | **IT-2** | plan §8 `itso` row: the `file_mode_ok` coverage correction | `file_mode_ok` takes `platform` and both branches are asserted unskipped on win64; the POSIX failure is a fixture defect, not a guard gap | `T9` (Known limitations); `developer` when `BLK-POSIX-FIXTURE` reopens | `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_acpgen_discovery_live.FileModeTests` → `Ran 3 tests`, `OK`, no skip; the two subjects are stated in section 5 and in [../releases/v2.3.0.md](../releases/v2.3.0.md). The documentation duty is this task's; the fix itself stays `blocked (BLK-POSIX-FIXTURE)` | closed |
-| **IT-3** | plan §8 `itso` row: the unasserted at-rest permission control | `PERMISSIONS_ENFORCED` and the mode-`0000` read refusal have no non-skipped assertion on the acceptance host | no task in this plan closes it; `developer` when reopened | the five skipped ids in section 4.1 (four `test_achat_state.PermissionTests`, one `test_achat_exitcodes.UnreadableStoreTests`) | **open** — closes with the first POSIX run asserting `PERMISSIONS_ENFORCED` |
+| **IT-3** | plan §8 `itso` row: the unasserted at-rest permission control | `PERMISSIONS_ENFORCED` and the mode-`0000` read refusal have no non-skipped assertion on the acceptance host | no task in this plan closes it; `developer` when the trigger fires | the five skipped ids in section 4.1 (four `test_achat_state.PermissionTests`, one `test_achat_exitcodes.UnreadableStoreTests`); the operator's decision `D-2` | **re-accepted for `v2.3.0`** (`D-2`) — one state, one trigger: the acceptance records a state and authorises nothing beyond `v2.3.0`, and it ends at the first POSIX run at default umask that asserts `PERMISSIONS_ENFORCED` |
 | **IT-4** | plan §8 `itso` row: the `BLK-POSIX-MODE-01/02` duplication | The existing codes are cross-referenced, never re-declared | `T9` | section 5's row names both codes and cross-references them; `grep -n BLK-POSIX-MODE acpgen/*.py` → 4 lines in 3 modules (`config.py`, `deploy.py`, `log.py`) | closed |
 | **IT-5** | plan §8 `itso` row: the display refusal and the `ssh -X` conflict | The refusal is defined: `:N` local, loopback TCP a forwarded display requiring the grant, any other host refused, `XAUTHORITY` only with a display grant, no value echoed | `T2c` | `tests/test_orchestration_sandbox.py`; the measured line `Error: DISPLAY names a non-local host; unset it or forward one with ssh -X.` in [sandbox-env.md](sandbox-env.md) §2 | closed |
 | **IT-6** | plan §8 `itso` row with OD-17 and precedence rule 2 | The three display variables are a run-scoped grant deleted when the run ends, and the allowlist is handed to the spawn | `T2c` | the set-equality test over `child.keys() == ENV_ALLOWLIST ∪ granted`, granted and ungranted, plus the authority's §19 amendment in the same commit | closed |
@@ -955,11 +1072,13 @@ blob is owed (review finding `K-6`).
 
 - **No security approval.** The ITSO withheld the condition set at every review
   to date, including the plan's final revision; no exception was granted. The
-  blob pin is a movement detector, not a verdict. The implement pass wrote the
-  security clause set, so the blob moved from `39d7620b` to `8fc1bd41`, and **no
-  security verdict exists at the new blob**: nothing in this note, in section 6's
-  `closed` rows or in the release document may be read as one (`K-6`). A granted
-  verdict at `8fc1bd41` is the ITSO's to issue, and it has not been issued.
+  blob pin is a movement detector, not a verdict. Two writes moved the security
+  clause set — `39d7620b` → `8fc1bd41` (the implement pass) and `8fc1bd41` →
+  `ef668c20` (the v1.17 declaration, `C2a`) — and **no security verdict exists at
+  the blob this version ships**: nothing in this note, in section 6's `closed`
+  rows or in the release document may be read as one (`K-6`). A granted verdict
+  at `ef668c20` / 3237 is the ITSO's to issue at `C5`, and it has not been
+  issued.
 - **No conformance.** No WCAG result, no browser-rendered check, no Oracle
   execution, no ODT instance, no load.
 - **No POSIX claim.** The suite figure is win64 only; the POSIX run is a
@@ -982,10 +1101,14 @@ blob is owed (review finding `K-6`).
   published after 2026-12-06 is outside it, it carries **one advisory in scope**
   (`CVE-2018-20225`) rather than a zero-advisory headline, and the ITSO's
   assessment is outstanding (section 6, `IT-11`).
-- **No green suite.** Section 4.1 quotes `Ran 1337 tests … FAILED (failures=1,
-  skipped=11)`: the one failing test is the constructor-line byte-identity
-  check, reddened by the external `406c238` edit described in section 4.7 and
-  raised to the operator. The targeted runs quoted beside it are the only green
-  figures this pass owns, and no sentence in this note calls the suite green.
+- **No unqualified green suite.** Section 4.1 states the landing's figure —
+  `Ran 1400 tests … OK (skipped=11)` at `17f18a4` — and it is **win64 only**: a
+  `tests/`-tree count is never a Part A section 12 count (`R-A-08`), the POSIX run
+  this repository has never had is still missing (`BLK-POSIX-FIXTURE`), and a green
+  tree is neither a security verdict nor a conformance result. The previous
+  revision's `Ran 1337 tests … FAILED (failures=1, skipped=11)` at `406c238` is
+  kept in section 4.1 as the dated record of that commit, and the failure it names
+  was closed by `C1`, not by silence.
 - **No typed total** for the condition set, the skip set or any test count: each
-  is a derivation whose command is printed with it.
+  is a derivation whose command is printed with it, emitted at a named revision
+  and never against `HEAD`.

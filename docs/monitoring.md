@@ -11,12 +11,12 @@ All console state lives in the git-ignored `.acp-orchestrator/` directory
 
 | Command | What it shows / does |
 | --- | --- |
-| `python -m orchestration list` | All run IDs with kind (`vibe` / `codex` / `acp`) and creation time. |
-| `python -m orchestration create vibe "REQUEST"` | Creates a vibe-acp run, prints its `RUN_ID` (steps: `plan`, `plan-review`, `approval`, `implement`, `review`, `validate`). `create codex` and `create acp MANIFEST` remain available. |
+| `python -m orchestration list` | All run IDs with kind (`vibe` / `codex` / `acp`), creation time and the run entry phase (`  phase dev` / `  phase prod`) as the last field of every row. |
+| `python -m orchestration create vibe "REQUEST" [--phase {dev,prod}]` | Creates a vibe-acp run, prints its `RUN_ID` (steps: `plan`, `plan-review`, `approval`, `implement`, `review`, `validate`). `create codex` and `create acp MANIFEST` remain available, each with the same `--phase`. With no `--phase` the run records `phase dev` **and** `phase_source default`; with `--phase` it records `explicit` (section "The run entry phase"). |
 | `python -m orchestration drop RUN_ID [--transcripts]` | Deletes a run with its steps, attempts and tokens; refused while an attempt is running. `--transcripts` also deletes the captured transcript directory. |
 | `python -m orchestration create acp manifest.json` | Creates an ACP run from a manifest, prints its `RUN_ID`. |
-| `python -m orchestration start RUN_ID [--max-retries N] [--acknowledge-uncertain]` | Runs pending steps up to the next stop, failure, or approval; prints each step status live. With `--max-retries N`, a failed step is retried in-process up to N times (the previous failure is fed back to the agent each attempt; an `uncertain` step additionally needs `--acknowledge-uncertain`). If the failed attempt's `OUTCOME` has a `questions` list, the console prompts the operator in the terminal (numbered choices / free text, Enter to skip) and feeds the answers into the next attempt; without a TTY the questions are printed and the run stops. In `--max-retries` mode a passed `plan-review` is auto-approved and the run continues into `implement`. When all N retries of a step are exhausted, the console escalates once per step to the operator (the attempt's `questions`, or a synthesized guidance question) and runs one final operator-guided attempt; skipping every question aborts, and without a TTY the run stops with the questions printed. |
-| `python -m orchestration status RUN_ID` | One-shot state: run state plus every step with status, attempt, start time, ACP session/turn ID (`awaiting approval`, `stopped`, `needs inspection`, …). |
+| `python -m orchestration start RUN_ID [--max-retries N] [--acknowledge-uncertain] [--phase {dev,prod}]` | Runs pending steps up to the next stop, failure, or approval; prints each step status live. `--phase` is **refused** here: the phase is fixed when the run is created, so the flag exists only to say so (`Error: --phase is set when the run is created; create a new run to change it.`, exit 1, triggered by the flag's presence). With `--max-retries N`, a failed step is retried in-process up to N times (the previous failure is fed back to the agent each attempt; an `uncertain` step additionally needs `--acknowledge-uncertain`). If the failed attempt's `OUTCOME` has a `questions` list, the console prompts the operator in the terminal (numbered choices / free text, Enter to skip) and feeds the answers into the next attempt; without a TTY the questions are printed and the run stops. In `--max-retries` mode a passed `plan-review` is auto-approved and the run continues into `implement`. When all N retries of a step are exhausted, the console escalates once per step to the operator (the attempt's `questions`, or a synthesized guidance question) and runs one final operator-guided attempt; skipping every question aborts, and without a TTY the run stops with the questions printed. |
+| `python -m orchestration status RUN_ID` | One-shot state: line 1 carries the run's state **and** the phase token with its provenance where the phase was not chosen (`phase dev (default)`, `phase dev (unrecorded)`, `phase prod`), then every step with status, attempt, start time, ACP session/turn ID (`awaiting approval`, `stopped`, `needs inspection`, …). The provenance marker prints on line 1 only; `list` prints the bare value. |
 | `python -m orchestration status RUN_ID --watch` | Same output refreshed every second; use in a second terminal during a run. |
 | `python -m orchestration show RUN_ID STEP` | Attempt history of one step: status, timestamps, thread ID, full result text. |
 | `python -m orchestration stop RUN_ID` | Requests a stop at the next step boundary (active turn interrupted via ACP: `session/cancel` for vibe-acp, `turn/interrupt` for the Codex App Server; an ACP step finishes first). If no active worker holds the run's lock (orphaned run), the currently running attempt is finished as `stopped` immediately, so a subsequent `drop RUN_ID` is not blocked. |
@@ -24,7 +24,7 @@ All console state lives in the git-ignored `.acp-orchestrator/` directory
 | `python -m orchestration retry RUN_ID STEP [--acknowledge-uncertain]` | Reruns one step in a fresh attempt, invalidates downstream results; the STEP name is required. `start RUN_ID` refuses to run while a step is `failed`/`uncertain` — recover with `show RUN_ID STEP` → `retry RUN_ID STEP` → `start RUN_ID`. `--acknowledge-uncertain` is only for `uncertain` steps. |
 | `python -m orchestration approve RUN_ID` | Approves the reviewed plan at the `approval` step. |
 | `python -m orchestration deliver [--release] [--no-push]` | Merges the current `task/*` branch into the repository's default branch (`--no-ff`, temp worktree), pushes and verifies it via `ls-remote`; `--release` takes **no argument**: the version is read from the `Version` row of the release authority, `spec/acpgen_and_monitor.spec`, resolved through the single module constant `delivery.AUTHORITY_SPEC_PATH` (`delivery.spec_release`), and the `vX.Y.Z` branch + annotated tag are created and pushed at the published commit. Runs automatically when a `start` completes on a task branch (release detected from a `release vX.Y.Z` marker in the request, falling back to the spec header); `start --no-deliver` opts out. |
-| `python -m orchestration --version` | Prints the program name and `__version__` (currently `1.15.0`) and exits 0 without running a command. |
+| `python -m orchestration --version` | Prints the program name and `__version__` (currently `1.17.0`) and exits 0 without running a command. |
 
 Typical monitoring loop while a run is active:
 
@@ -33,6 +33,58 @@ python -m orchestration status RUN_ID --watch      # terminal 2
 python -m orchestration show RUN_ID plan-review    # inspect the reviewed plan
 python -m orchestration approve RUN_ID             # release implementation
 ```
+
+## The run entry phase (v1.17)
+
+Every run records the phase it was created under, and that phase is fixed for the
+life of the run. `dev` records that the Project Lead may bypass a non-critical
+issue to prove the concept (rule 8 of [agents/team_lead.md](../agents/team_lead.md));
+`prod` records that no bypass is taken. **The phase gates no step**: the steps and
+their order are the same in both phases. Spec:
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.2,
+`R-A-12` to `R-A-14`.
+
+| Where | What it prints |
+| --- | --- |
+| `orchestration list`, every row | `  phase dev` / `  phase prod` as the last field, two spaces before the word; a value outside the set prints `  phase unknown`, an absent (empty) value `  phase -` |
+| `orchestration status RUN_ID`, line 1 | the same token, **plus** ` (<source>)` when the run did not choose its phase: `phase dev (default)` for a run created with no `--phase`, `phase dev (unrecorded)` for a row that predates the column |
+| the MCP tools `orchestration_list_runs` / `orchestration_status` | the same text, byte-identical to the CLI |
+| the monitoring GUI's status pane | the same logical text, through the same renderer; the Runs tab gains **no** phase column |
+| `orchestration show` | nothing: the phase is not on a step line |
+
+The widest phase-bearing line is **62** columns (status line 1 of a legacy row),
+18 columns inside the 80-column budget. A stored value is never echoed: a forged,
+newline-bearing or 200-byte value renders `unknown` and changes no line and no
+line count.
+
+| Refusal | Literal | Channel |
+| --- | --- | --- |
+| the operand is out of the set | `Error: --phase must be dev or prod.` | exit 2, before any store is opened |
+| the flag is used on an existing run | `Error: --phase is set when the run is created; create a new run to change it.` | exit 1, triggered by the flag's presence |
+| a sandbox token is presented with another phase | `Error: --phase does not match the token issued for this sandbox run.` | MCP `isError: true`; the token is spent |
+| the operand is missing or surplus for `issue-token` | `Error: --phase is required for sandbox_run and forbidden otherwise.` | exit 2 |
+| the store seam rejects the value | `Error: phase must be dev or prod.` | one line, no traceback |
+
+**The store migrates itself, once.** `runs` gains `phase` and `phase_source` in one
+`BEGIN IMMEDIATE` entered only when a column is missing, so an existing
+`.acp-orchestrator/state.sqlite3` is migrated the first time this build opens it
+and a later open executes no `ALTER` and takes no write lock. A file carrying
+`phase_source` without `phase` is refused with one line naming the database and
+the missing column; the repair path is to restore from a backup, re-create the
+file, or drop the orphan column with
+`ALTER TABLE runs DROP COLUMN phase_source` and reopen (measured on sqlite 3.50.4;
+the two columns are re-added and the row reads `phase dev`, `phase_source
+unrecorded`). There is no schema-version marker: every open of a `v2.3.0` database
+is a presence-inferred migration.
+
+**What the column cannot do.** A stored `explicit` proves no act and
+`tokens.used = 1` cannot prove what ran: a direct `UPDATE` can forge the
+provenance, and a token spent by a refused phase mismatch is indistinguishable
+from one consumed by a successful call, so neither column may be cited as evidence
+of an operator's choice or of an action's execution. The domain is also not
+enforced at rest (`UPDATE runs SET phase = 'staging'` is accepted), and rule 8's
+reservation record has no machine-readable mechanism in this release: it stays a
+record an operator writes, not a control the console enforces.
 
 ## Agent control plane (processes and ACP servers)
 
@@ -58,7 +110,7 @@ operator confirmation.
 | --- | --- |
 | `python -m orchestration sandbox create NAME [--base REF]` | Creates the git worktree `build/worktrees/NAME` (default base: current `HEAD`) after validating `NAME`, refusing an existing path and checking containment; records the sandbox in the console workspace registry. |
 | `python -m orchestration sandbox list [--json]` | Lists sandboxes with their managed agent row and linked run; read-only, newest first. |
-| `python -m orchestration sandbox run NAME "REQUEST"` | Spawns the configured ACP server in the sandbox with a **default-deny** environment: the eleven-name allowlist (`sandbox.ENV_ALLOWLIST`) plus the run-scoped display grant, never the console environment. The child's working directory (`cwd`) is the sandbox worktree `build/worktrees/NAME`, so a relative path an agent writes lands inside the worktree; an ordinary console run keeps the console workspace as its `cwd`. Registers a `managed` `console-run` agent row and starts a run. The grant is deleted when the run ends and is never a static allowlist entry; a display that names a non-local host is refused with one `Error: ` line, exit 1, and the value is not echoed. |
+| `python -m orchestration sandbox run NAME "REQUEST" [--phase {dev,prod}] [--display]` | Spawns the configured ACP server in the sandbox with a **default-deny** environment: the eleven-name allowlist (`sandbox.ENV_ALLOWLIST`) plus the run-scoped display grant, never the console environment. The child's working directory (`cwd`) is the sandbox worktree `build/worktrees/NAME`, so a relative path an agent writes lands inside the worktree; an ordinary console run keeps the console workspace as its `cwd`. Registers a `managed` `console-run` agent row and starts a run, recording the phase it was created under (`--phase`, or `default` when omitted). The grant is deleted when the run ends and is never a static allowlist entry; a display that names a non-local host is refused with one `Error: ` line, exit 1, and the value is not echoed. |
 | `python -m orchestration sandbox stop NAME` | Interrupts the sandbox's managed agent through the same ACP path as `agents interrupt`, as a separate invocation that is the operator confirmation. |
 | `python -m orchestration sandbox remove NAME [--force]` | Removes the sandbox worktree after re-resolving the path and rejecting symlinks; `--force` skips only the dirty-worktree check, never the running-turn check. Removal is destructive and explicit. |
 
@@ -98,7 +150,7 @@ masked too while a fresh artifact stays byte-identical to the stored JSONL.
 | Command | What it shows / does |
 | --- | --- |
 | `python -m orchestration mcp` | Runs the stdio MCP server (newline-delimited JSON-RPC 2.0, stdlib only) exposing read-only tools: `orchestration_list_runs`, `orchestration_status`, `orchestration_show`, `orchestration_transcript`, `orchestration_agents_detect`, `orchestration_agents_list`. |
-| `python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--ttl 300] [--acknowledge-uncertain]` | Phase 1 of 2: prints a one-time token whose sha256 is stored; the mutating MCP tools (`orchestration_stop`/`_resume`/`_retry`) accept it as an optional `token` argument and apply the action atomically only with a valid, unused, unexpired token. |
+| `python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--ttl 300] [--acknowledge-uncertain] [--phase {dev,prod}]` | Phase 1 of 2: prints a one-time token whose sha256 is stored; the mutating MCP tools (`orchestration_stop`/`_resume`/`_retry`) accept it as an optional `token` argument and apply the action atomically only with a valid, unused, unexpired token. `--phase` is **required** for a `sandbox_run` token and **forbidden** for the other three operations (`Error: --phase is required for sandbox_run and forbidden otherwise.`, exit 2); it binds the phase into the token, and a call presenting another phase is refused and **spends** the token. |
 
 Without a token, mutating MCP tools are refused with `isError: true` and a
 pointer to the CLI — a single `tools/call` cannot carry the separate operator
