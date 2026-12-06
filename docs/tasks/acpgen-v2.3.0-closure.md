@@ -741,9 +741,12 @@ are partial (`AC-31`, `AC-34`).**
    "derived" clause). Every substantive clause of the row is green. The check
    text needs the derived form; the code needs nothing.
 
-5. **`AC-13` (expected not yet).** 0 `GRANTED` rows at the landing; `C5` owes the
-   ITSO verdict at `ef668c20` / 3237 and no `spec/` write followed `C2c`.
-   Reported as owed, not as a defect.
+5. **`AC-13` (expected not yet at the time of writing).** No verdict row existed
+   at the landing; `C5` owed the ITSO verdict at `ef668c20` / 3237, and no
+   `spec/` write followed `C2c`. Reported as owed, not as a defect. This item
+   deliberately does not spell the grant token, so the sweep `AC-13` runs
+   returns exactly one row at the commit that carries the verdict: the verdict
+   itself (`C-1` of the ITSO record, closed here).
 
 6. **`AC-31` and `AC-34` (declared limits).** `S5` (a mutating MCP response's
    second line) and `S6` (the GUI status pane) were read and their renderer
