@@ -10,7 +10,7 @@ each of them can redden:
   the component spec must match its own pair, and the pinned commit must carry
   the pinned authority blob, so a declared locator is an anchor rather than a
   decorative string.
-* **the heading set** - the eight security sections are declared as
+* **the heading set** - the nine security sections are declared as
   ``(document, part, section number, stable prefix)`` locators and compared with
   what the two files actually carry by **set equality**. An absent heading
   reddens, a stray heading reddens (a heading carrying a declared prefix at
@@ -73,14 +73,15 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `fc5fc24` / `39d7620b…` / 3074 lines. The move is the
-# `v2.3.0` implement pass's one spec write: `R-A-03`'s key set widened to nine
-# names, its cardinality word moved with the list, and the argv positional rule
-# stated beside it. `docs/tasks/spec-blob-pin.md` section 5 records the re-pin;
+# The previous pin was `d876aec` / `8fc1bd41…` / 3079 lines. The move is the
+# `v1.17` closure pass's one spec write (`C2a`, measured at `5ce5d71`): Part A
+# section 11.2 declares the run entry phase (`R-A-12`, `R-A-13`, `R-A-14`), the
+# register gains its `v1.17` row, and the component value moves to `1.17.0`.
+# `docs/tasks/spec-blob-pin.md` records the movement row and the gate verdict;
 # no verdict taken at the previous blob carries over to this one.
-PINNED_COMMIT = "d876aec4d3c3dc0a8d202b2501b9fff2568f97a9"
-AUTHORITY_SHA256 = "8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5"
-AUTHORITY_LINE_COUNT = 3079
+PINNED_COMMIT = "5ce5d719807aa8fb9cb6a2a145de10dd456c1135"
+AUTHORITY_SHA256 = "ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f"
+AUTHORITY_LINE_COUNT = 3237
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
@@ -99,6 +100,9 @@ DECLARED_HEADINGS = (
     (DOCUMENT_AUTHORITY, "A", "16.8", "Live tail of the selected transcript"),
     (DOCUMENT_AUTHORITY, "A", "19", "Dev sandboxes over ACP"),
     (DOCUMENT_AUTHORITY, "A", "19.2", "Guardrails"),
+    # Appended at index 8 by the `v1.17` declaration (`C2c`): the run entry
+    # phase carries the rendering, the stored provenance and the token binding.
+    (DOCUMENT_AUTHORITY, "A", "11.2", "Run entry phase"),
     (DOCUMENT_AUTHORITY, "B", "13", "Connections and secrets"),
     # Part C's normative home, located by its **translated** title: `T1b-1`
     # replaced the French heading with the English one under AGENTS.md's
