@@ -334,6 +334,27 @@ for `8fc1bd41`, the specification gate is re-run at the new blob, and `C12` and
 only that the set is the set that was pinned.
 
 
+### The re-pin the `v1.17` closure pass takes
+
+The closure pass moves the authority once (`C2a`): §11.2 declares the run entry
+phase (`R-A-12`, `R-A-13`, `R-A-14`), §13 gains the `v1.17` row, §9.4 and the CLI
+synopses carry `--phase`, the component value moves from `1.15.0` to `1.17.0` on
+nine lines, and `S1-23` records the edit. The procedure above ran, and the
+"after" row is the working text the writer measured **before** the commit:
+
+| Step | Measurement |
+| --- | --- |
+| before the write | `git rev-parse HEAD` → `3fcf7ef…`; `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, 3079 lines; `spec/monitoring.spec` `8140ed22…`, 127 lines; differs from the previous pin: **no** |
+| after the write (working text) | `sha256sum spec/acpgen_and_monitor.spec` → `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, `wc -l` → 3237; `spec/monitoring.spec` unchanged (`8140ed22…`, 127); differs: **yes** |
+| the commit | `C2d` records it as `git rev-parse HEAD` at its own landing, because a commit cannot state its own SHA; the constants move in `C2c`, the landing after it |
+| heading set | locator 9 (`### 11.2 Run entry phase`) is appended by `C2c`; the other eight rows are unchanged, and the security set itself does not move |
+| what the move voids | every verdict taken at `8fc1bd41` is void for the new blob; the specification gate re-runs at it (`C2d`) and the ITSO verdict is re-issued there (`C5`) |
+
+**The numerals above carry their command.** `sha256sum` and `wc -l` are read on
+the working tree, win64 CPython 3.14.7, `.gitattributes` fixing `* text=auto
+eol=lf`; the file has no byte-order mark and its line endings are LF, so the
+digest is not host-dependent.
+
 ## 6. What this pin is not — the honest limits
 
 - **A pin detects movement; it does not judge the text.** A green run says the

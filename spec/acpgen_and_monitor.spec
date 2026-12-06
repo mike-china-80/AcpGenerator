@@ -55,18 +55,18 @@ role profiles, the `docs/` tree, and the test suite — all from this single spe
 
 | Key               | Value                                              |
 |-------------------|----------------------------------------------------|
-| Component version | 1.15.0 (Part A; independent)                       |
+| Component version | 1.17.0 (Part A; independent)                       |
 | Date              | 2026-12-04                                         |
-| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 to v1.15 amendments implemented, `v1.14` being a governance amendment with no component capability (`R-A-06`), the renderer carrying `v1.15`; every edit that produced this revision is recorded in the `S1` item namespace (`S1-nn`, at the end of this part), and this row names both namespaces. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`), and §12 states which obligations the committed modules do cover and which stay unmet. |
+| Status            | L1-L5 implemented; v1.5/v1.6/v1.7 amendments implemented (released in v1.7.0); v1.8 amendment implemented; v1.9 to v1.17 amendments implemented, `v1.14` being a governance amendment with no component capability (`R-A-06`), `v1.16` a structural extraction (Part C's move, no capability), the renderer carrying `v1.15`, and `v1.17` declaring the run entry phase (§11.2); every edit that produced this revision is recorded in the `S1` item namespace (`S1-nn`, at the end of this part), and this row names both namespaces. The test suite of §12 is **not implemented**: no Part A test count may be claimed (`NT-PARTA-SUITE`), and §12 states which obligations the committed modules do cover and which stay unmet. |
 | Deliverable       | Extensions to the `orchestration` console package  |
 
-Note - Part A version history. The component version is `1.15.0`, independent of
+Note - Part A version history. The component version is `1.17.0`, independent of
 the release version (§20 V1-V6). The value is **derived, not chosen**: the
 component is the **highest delivered capability amendment id** of §13,
 id-ordered and not delivery-ordered, and it excludes the governance amendment
-`v1.14` and the structural extraction `v1.16`/`S1-21`, because neither adds a
-component capability. `v1.15` is delivered and no higher identifier is a
-capability, so the value is `1.15.0`; the register row of each identifier states
+`v1.14` and the structural extraction `v1.16`/`S1-20`, because neither adds a
+component capability. `v1.17` is delivered and no higher identifier is a
+capability, so the value is `1.17.0`; the register row of each identifier states
 that identifier's own delivery, and the console literal it must equal is
 `orchestration/__init__.py` (§16.12). The component version supersedes the
 former header value `1.11`, whose amendment trail reads: v1.11 amendment -
@@ -811,7 +811,7 @@ terminating; the separate CLI invocation is the operator confirmation. See
 ### 9.4 Two-phase MCP confirm — one-time tokens (L4d)
 
 ```
-python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--ttl 300] [--acknowledge-uncertain]
+python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--ttl 300] [--acknowledge-uncertain] [--phase {dev,prod}]
 ```
 
 - The CLI prints one token (`secrets.token_urlsafe(32)`) to stdout; only its
@@ -827,6 +827,15 @@ python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step STEP] [--
   changes nothing. `stop` consumes the token only; `resume`/`retry` take the
   `worker_lock`, recover, then consume. `run_steps` is never token-gated
   (internal path).
+- v1.17 (§11.2): a `sandbox_run` token also binds the phase.
+  `issue-token --sandbox NAME sandbox_run --phase {dev,prod}` is required for
+  that operation and forbidden for the other three; the bound value is stored in
+  `tokens.step`, which is `NULL` for every other sandbox token, and
+  `orchestration_sandbox_run` refuses both an omission and a different phase. A
+  phase mismatch **spends** the token (`used = 1`, committed before the refusal
+  is raised), so the run is not created and the same token cannot be retried on
+  the other value; every other refusal class - invalid, expired, already used,
+  wrong action - leaves `used` unchanged and changes nothing.
 - CLI misuse exits 2 (argparse): `retry` without `--step`, `stop` with
   `--step`, `--ttl` not a positive number.
 
@@ -900,13 +909,13 @@ python -m orchestration agents prune [--json]                                   
 python -m orchestration agents discover [--json] [--command NAME=ARGV]                   # L4b
 python -m orchestration agents interrupt AGENT_ID                                        # L4c
 python -m orchestration agents kill AGENT_ID                                             # v1.8, §6.6
-python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step S] [--ttl 300] [--acknowledge-uncertain]  # L4d
+python -m orchestration issue-token RUN_ID {stop,resume,retry} [--step S] [--ttl 300] [--acknowledge-uncertain] [--phase {dev,prod}]  # L4d
 python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]                    # L4e
 python -m orchestration mcp                                                              # L2 (+ L4d tokens)
 python -m orchestration agent-monitoring [--interval SECONDS]                                         # L5
 python -m orchestration sandbox create NAME [--base REF]                                  # v1.7, §19
 python -m orchestration sandbox list [--json]                                             # v1.7, §19
-python -m orchestration sandbox run NAME "REQUEST"                                       # v1.7, §19
+python -m orchestration sandbox run NAME "REQUEST" [--phase {dev,prod}] [--display]       # v1.7, §19
 python -m orchestration sandbox stop NAME                                                 # v1.7, §19 (= agents interrupt)
 python -m orchestration sandbox remove NAME [--force]                                     # v1.7, §19
 python -m orchestration deliver [--release vX.Y.Z] [--no-push]                            # §11.1
@@ -958,6 +967,126 @@ if that remote ref does not exist (task branch never pushed), it falls back
 to the local `<branch>` and logs it — push the task branch first to deliver
 the remote one.
 
+### 11.2 Run entry phase (v1.17 — normative)
+
+A run entry carries the phase it was created under, and that phase is fixed for
+the life of the run. `orchestration/state.py` declares the domain once -
+`PHASES = ("dev", "prod")`, `DEFAULT_PHASE = PHASES[0]`, `PHASE_SOURCES =
+("explicit", "default", "unrecorded")` and `DEFAULT_PHASE_SOURCE =
+PHASE_SOURCES[2]` - and every other phase string derives from those tuples: both
+DDL texts interpolate the defaults, the `--phase` metavar is `"{" +
+",".join(PHASES) + "}"`, one help constant serves all six actions, and the five
+refusals read the same tuple. There is no second domain literal and no
+`resolve_phase()` helper: `Store.create(kind, request, steps, phase=None)`
+resolves `(DEFAULT_PHASE, "default")` when no operand is given and
+`(phase, "explicit")` otherwise.
+
+**R-A-12 (the phase is rendered, never echoed).** A surface that shows a run
+SHALL print the token `  phase <value>` as its last field, on every row of
+`views.runs_text` and on line 1 of `views.status_lines`, with `<value>` equal to
+`dev` or `prod` for a stored value in the set, `unknown` for any other non-empty
+stored value, and `-` for a stored `NULL` or empty value, so a stored value is
+never echoed - a newline-bearing or 200-byte value changes no line and no line
+count.
+*Check:* `AC-14` and `AC-23` measure the five states on the declared fixture
+(`run_id` 12 hex, `kind="codex"`, `created` the 25-character stamp, state word
+`awaiting approval`), require no phase-bearing line above 62 columns, and require
+the GUI status pane to carry the same logical text through `views.status_lines`
+with no added column; a bare value, a second marker spelling, an echoed
+out-of-set value or a Runs-tab column reddens.
+
+Members, each keyed by its identifier:
+
+- **11.2.1** the token is `"  phase " + value` - two spaces, lowercase word,
+  one space before the value.
+- **11.2.2** the provenance marker is `" (" + source + ")"`, appended on line 1
+  of `views.status_lines` only, and only when the stored value is in the set and
+  the source is `default` or `unrecorded`; `views.runs_text` prints the value
+  alone, and the price - a `list` row cannot separate a choice from the default -
+  is stated in the docs rather than hidden.
+- **11.2.3** `views.phase_label()` is the only mapper from a stored value to the
+  printed value.
+- **11.2.4** the marker is the whole record: no GUI column, no MCP field and no
+  `show` line is added by this block.
+
+**R-A-13 (provenance from the act, and the migration contract).** A run entry
+SHALL record *why* it holds its phase, in `runs.phase_source` - a `NOT NULL`
+column of the closed set `explicit` / `default` / `unrecorded`, whose DDL default
+is `unrecorded`, whose only CHECK is self-referential and whose value is written
+at creation and never rewritten - and no reader derives `explicit` from a
+comparison of values.
+*Check:* `AC-22` requires `create()` with no operand to record
+`('dev', 'default')`, `phase="dev"` to record `('dev', 'explicit')`,
+`phase="prod"` to record `('prod', 'explicit')` and a legacy row to read
+`unrecorded`; `AC-24` requires the CHECK clause byte-equal to the one built from
+`PHASE_SOURCES` in both DDL texts, an `INSERT` of `phase_source='bogus'` to
+raise, and `phase='staging'` still accepted at rest (`DB-08` stays open, because
+a CHECK naming `phase` is refused at `ALTER` time).
+
+Members - the migration contract, carried here rather than by a fourth
+requirement id:
+
+- **13.1** one `PRAGMA table_info(runs)` snapshot, read *inside* a
+  `BEGIN IMMEDIATE` entered only when `phase` or `phase_source` is missing, so a
+  concurrent open cannot both read a stale set (`DB-02` is closed, not
+  mitigated, and an unconditional block would take a write lock on every open -
+  the GUI polls one).
+- **13.2** the `ALTER`s add `phase` then `phase_source`; a later open executes no
+  `ALTER` and takes no write lock.
+- **13.3** a file carrying `phase_source` without `phase` is refused with one
+  `Error: ` line naming the database and the missing column, the connection
+  closed outside any transaction context, and no `ProgrammingError` standing in
+  for the refusal; the closure note records the repair path.
+- **13.4** every migration fixture carries at least one row: with zero rows both
+  the missing-default refusal and the `ALTER`-time CHECK evaluation are
+  invisible.
+- **13.5** a fresh and a migrated database keep a different column order, and
+  that difference is asserted rather than smoothed over (`DB-03`).
+- **13.6** the legacy literal is `unrecorded` in both DDL texts and is the
+  column's default (`DB-10` records what that costs a historical row).
+
+**R-A-14 (two accepted risks, with their bound).** The accepted risks `SE-2` and
+`SE-1` SHALL be carried with the same six fields below in the release document
+and in the closure note; the act-level precondition that stands beside them - a
+bypass of a non-critical issue is not to be taken unless a reservation, an owner
+and a reopen condition, is recorded in the run state - is satisfied by neither
+accepted risk, is enforced by no code path, and is carried by the closure note's
+per-landing table.
+*Check:* `AC-27` requires the `SE-` identifier sets and `SE-2`'s six fields to be
+field-wise equal across the authority, the release document and the closure
+note, `delivery.spec_release('.')` to still read `v2.3.0` while the row reads
+live, and `SE-1` to be a verbatim quote plus a separately labelled registration
+row; `AC-32` and `AC-33` require the governance landings and the frozen surfaces
+to stay put.
+
+**`SE-2`, six fields.**
+
+| Field | Content |
+| --- | --- |
+| Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
+| Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
+| Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
+| Expiry (UTC) | `2027-03-06T00:00:00Z` - approved at plan revision v12 and not re-derived at the landing; a slip of the landing shortens the window, it never lengthens it. |
+| Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) a write under `spec/` touching `R-A-12`, `R-A-13` or `R-A-14`, or the authority's security clause set; (c) the first bypass taken with no recorded reservation. |
+| Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
+
+**`SE-1`, six fields.** Quoted verbatim in the release document (§14.1), with a
+separately labelled registration row carrying these same six field names,
+because a verbatim quote with six fields inside it would no longer be verbatim.
+
+| Field | Content |
+| --- | --- |
+| Subject | Two residuals of this release: the `--verbose` diagnostic disclosure of §14.1, and the loopback front-end's disclosure residual that Part B §20.3 attaches to this risk. |
+| Residual scope (2 items) | (1) with `--verbose`, the operator's terminal can show the dsn, the user name and the raw driver message; (2) any local process can read the application name, version and constructor line from the default port, which the token, the `Host` allowlist and the method restriction reduce but do not remove. |
+| Owner | accountable roles `itso` (security clauses) and `product_designer` (rendering residuals), with the operator as authoriser. |
+| Expiry (UTC) | `2027-03-06T00:00:00Z` - one ceiling was delegated for the accepted risks of this release; the authority itself records `SE-1` without a bound. |
+| Expiry, earlier event | The same earlier event as `SE-2`: the first landing whose authority `Version` row is not `v2.3.0`. |
+| Reopen trigger | Any rendering or disclosure change on the loopback surface, `BLK-WEB-RENDER` closing, or a new diagnostic value printed outside the four bounds of §14.1. |
+
+The phase gates no step, so a `dev` run and a `prod` run execute the same steps
+in the same order; and the reservation obligation is a record, not a control, so
+this block claims no bypass prevention.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -985,7 +1114,7 @@ What is claimed about Part A in this release is bounded to: the 15 normative
 modules of §4 exist (`git ls-files orchestration | grep -c '\.py$'` → 15), every
 module byte-compiles and imports on CPython 3.14.7 (`python -m compileall -q
 orchestration` prints nothing, exit 0; importing all 15 modules succeeds), and
-`python -m orchestration --version` prints `1.15.0` and exits 0 without writing
+`python -m orchestration --version` prints `1.17.0` and exits 0 without writing
 state.
 
 **Delivered, and asserted by a committed module.** §16.8's shared renderer and
@@ -995,7 +1124,10 @@ asserted by `tests/test_orchestration_transcripts.py`,
 `tests/test_orchestration_monitor_follow.py` and
 `tests/test_orchestration_redaction.py`; the state layer, the delivery seam and
 the sandbox layer by `tests/test_orchestration_state.py`,
-`tests/test_orchestration_delivery.py` and `tests/test_orchestration_sandbox.py`.
+`tests/test_orchestration_delivery.py` and `tests/test_orchestration_sandbox.py`;
+and the run entry phase of §11.2 - the renderer, the provenance column and the
+migration contract - by `tests/test_orchestration_phase.py` and
+`tests/test_orchestration_phase_migration.py`.
 §16.12's code is delivered - one literal, `--version`, the About entry - while
 the agreement of its three declarations is `T1b-3`'s test, and the About dialog
 has no in-process assertion.
@@ -1085,6 +1217,7 @@ Run the suite, once it exists, with the project venv: `.\.venv\Scripts\python.ex
 | v1.13 | Selecting a `console-run` agent in the GUI drives the dependent run (Runs tab) and the Transcript selectors (run/step/attempt), so the transcript pane and live tail follow the selected process; re-applies on attempt advance, keeps manual choices within the same attempt (§16.9.1, §16.9.4) | implemented (`monitoring_gui` selection drives the selectors; `tests/test_orchestration_monitor_follow.py`) |
 | v1.14 | Operator decisions are pre-checked and auto-resolved, never posed when an active rule or an endorsed recommendation already determines the answer, and recorded as `auto` or `auto (recommended, <role>)` with the determining rule or role cited; codified as rule 6 of the Strict Decision Rules in `agents/team_lead.md` (Part A version-history trail) | normative (governance amendment; no component capability) |
 | v1.15 | Human-readable transcript rendering in the shared renderer (`transcripts.render` + `render_text_line`/`render_text_lines`, `external.render_external_text`), one label per record from the closed label set of `R-A-01`: `session/update`, `session/request_permission`, permission outcomes and §16.10 stderr records become labeled one-liners in pretty mode, `--follow`, MCP and the GUI live tail (§5.2, §16.8) | implemented (`transcripts.render`, the eleven labels of `R-A-01`, one renderer on four surfaces; §5.2, §16.8) |
+| v1.17 | Run entry phase: one domain tuple (`PHASES`, `DEFAULT_PHASE`, `PHASE_SOURCES`, `DEFAULT_PHASE_SOURCE`), the stored provenance column `runs.phase_source` written at creation only, the renderer on `views.runs_text` and line 1 of `views.status_lines`, five refusals, the phase bound into the `sandbox_run` one-time token, and the migration contract (§11.2, `R-A-12` to `R-A-14`) | normative (declared default dev; bounded by SE-2; reader in orchestration/views.py) |
 
 **R-A-05 (increment register).** Every delivered capability or governance `v1.x`
 identifier SHALL have exactly one row in this table, keyed by the identifier and
@@ -1092,8 +1225,8 @@ stating its subject; an identifier that is neither - a structural extraction -
 is recorded in the `S1` item that performed it, together with the reason it has
 no row here.
 *Check:* the first column above carries one row per `L1a` to `L5` and exactly
-ten `v1.x` rows, the set `tests/test_spec_truthup.py` extracts, and
-`grep -c '^| v1\.' spec/acpgen_and_monitor.spec` → 10.
+eleven `v1.x` rows, the set `tests/test_spec_truthup.py` extracts, and
+`grep -c '^| v1\.' spec/acpgen_and_monitor.spec` → 11.
 
 ## 14. Documentation and changelog
 
@@ -1680,7 +1813,7 @@ message was invisible to the §16.6 suite.
   records the reassignment that separated the two claimants of the renderer's
   earlier token.
 - **Embedded version.** The console package carries a single source of truth,
-  `orchestration/__init__.py: __version__ = "1.15.0"`, and that literal is the
+  `orchestration/__init__.py: __version__ = "1.17.0"`, and that literal is the
   Part A `Component version` cell of this file restated as a token (§20 V5, V6,
   and the coupling rule of the Part A version-history note).
 - **CLI.** `python -m orchestration --version` prints the program name and
@@ -2743,7 +2876,7 @@ that decision authorizes the loopback pages only.
   and no second version token. `deliver --release` takes no argument and reads
   that row.
 - **V2 - the component versions are declared, not inferred.** The Part A table
-  row whose key is `Component version` (cell `1.15.0 (Part A; independent)`) and
+  row whose key is `Component version` (cell `1.17.0 (Part A; independent)`) and
   the Part B table row whose key is `Component version` (cell `2.3.0 (Part B;
   derived from the release version, §20 V1)`) are *component* versions, not
   release versions: their key is not `Version`, their cell is not a bare token,
@@ -2776,14 +2909,14 @@ that decision authorizes the loopback pages only.
   file matches `SPEC_VERSION_RE` and that it is the first. **No test equates
   `orchestration.__version__` with the release version.** Part A is an
   independent component, so `python -m orchestration --version` printing
-  `1.15.0` while the release is `v2.3.0` is the correct outcome. A test does
+  `1.17.0` while the release is `v2.3.0` is the correct outcome. A test does
   assert that it equals the Part A cell and the embedded literal of §16.12: the
   agreement test `T1b-3` lands compares the three declarations, reddens when one
   of them moves alone, reads both of this file's places by heading, and calls no
   release reader - which is what keeps the coupling rule of the Part A
   version-history note from drifting in silence.
 - **V6 - who may differ.** Part A **may** differ from the release version, and
-  does: component `1.15.0` against release `v2.3.0`. Part B **may not**: the
+  does: component `1.17.0` against release `v2.3.0`. Part B **may not**: the
   release version is the `acpgen` version, and the Part B component cell restates
   the same value.
 
@@ -2865,11 +2998,16 @@ and 5.1, where `S1-20` rests on Q1 = A.
 **R-A-10 (the record's own rule).** Every edit that produces a revision of this
 file SHALL appear as exactly one `S1` item naming its change and the decision
 that authorized it, and a withdrawn token is quoted once in this file, in the
-clause that withdraws it, with its replacement named beside it.
-*Check:* `tests/test_spec_truthup.py` requires the items `S1-01` to `S1-22` to
-be present and strictly increasing, each naming a decision token, and requires
-the withdrawn tool label of §5.2 clause (c) to be the file's only quotation of
-it.
+clause that withdraws it, with its replacement named beside it - excepting a
+withdrawn *version value*, which also survives in the `S1` item that recorded it
+at its own landing, because a record is never rewritten to look live.
+*Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
+`S1-23` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..23`; it also requires the withdrawn tool
+label of §5.2 clause (c) to be the file's only quotation of it. The obligation
+that each item names a decision token is registered unmet (owner
+`spec_specialist`) rather than asserted, because most items name their decision
+in prose and the naive count does not reproduce.
 
 1. **S1-01 - volatile header.** The top header `Version` cell is the bare token
    `v2.3.0` and the `Date` is `2026-12-04`. Nothing else may appear in that cell:
@@ -2880,7 +3018,7 @@ it.
    that occupied the old cell moved to the note below that table. (OD-1 a)
    *Superseded by `S1-22`:* the value above is what this item recorded at its own
    landing and is the historical quotation of a withdrawn value; from the
-   component bump on, the cell is `1.15.0`.
+   component bump on, the cell is `1.17.0`.
 3. **S1-03 - Part B header table.** The key `Version` became `Component
    version`, with the cell `2.3.0 (Part B; derived from the release version, §20
    V1)`. (OD-1 a)
@@ -3040,6 +3178,26 @@ it.
     frozen format table, so they are re-measured, not superseded, when that table
     moves; the component value is re-derived, never re-quoted, when a capability
     amendment lands after `v1.15`.
+
+23. **S1-23 - the run entry phase, and the component value.** (1) §11.2 is
+    written: `R-A-12` (the renderer), `R-A-13` (the provenance column and, as the
+    numbered members `13.1`-`13.6`, the migration contract) and `R-A-14` (the two
+    accepted risks `SE-2` and `SE-1` with six fields each, and the act-level
+    reservation precondition that neither risk satisfies). (2) §13 gains the
+    `v1.17` row and `R-A-05`'s count moves from ten to eleven; `v1.16` stays
+    absent because it is a structural extraction. (3) §9.4 states the
+    token-bound phase of a `sandbox_run` token, and the CLI synopses of §9.4 and
+    §11 carry `--phase`. (4) The Part A `Component version` cell, the Part A
+    note, §12's `--version` sentence, §16.12's embedded literal and Part B §20.1
+    V2/V5/V6 move together to `1.17.0`, and `orchestration/__init__.py` carries
+    the same literal. (5) `R-A-10` is reworded so a withdrawn version value
+    survives both in the withdrawal clause and in the item that recorded it.
+    **The withdrawn value:** the component version `1.15.0` is withdrawn here and
+    replaced by `1.17.0`, derived under the coupling rule of the Part A
+    version-history note because `v1.17` is a delivered capability amendment.
+    **Answers:** Q1 = operator (the declared `dev` default), Q2 = operator (the
+    operand, token bound), `OD-SE2` resolved under rule 6. **Expiry:** none; a
+    later capability amendment re-derives the value and never re-quotes this one.
 
 Two consequences worth stating once, because they are easy to lose:
 

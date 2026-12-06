@@ -54,6 +54,10 @@ PINNED_COMMIT = "fed055d"
 KEYWORD_RE = re.compile(r"MUST NOT|SHALL NOT|SHOULD NOT|MUST|SHALL|SHOULD|MAY\b")
 REQUIREMENT_RE = re.compile(r"^\*\*(R-A-\d\d) \(", re.MULTILINE)
 CHECK_MARKER = "*Check:*"
+# The `S1` item markers of Part A's amendment record: a numbered list item that
+# opens with the identifier. `R-A-10`'s check names these markers and no longer
+# claims a decision token per item (that obligation is registered unmet).
+S1_MARKER_RE = re.compile(r"^\d+\. \*\*(S1-\d\d) ", re.MULTILINE)
 
 # The closed label set of section 5.2 `R-A-01`, extracted from the table's first
 # column. Written here as the expectation, never as a second live statement: the
@@ -90,6 +94,9 @@ AMENDED_BLOCKS = (
     # Added by `T1b-1a`, which owns Part B section 7's select text: the block
     # gains one requirement id, one keyword and one acceptance check.
     ("## 7. Table selection (`select`)", 1),
+    # Added by the `v1.17` declaration: the run entry phase, its provenance and
+    # the migration contract, and the two accepted risks (`R-A-12`..`R-A-14`).
+    ("### 11.2 Run entry phase (v1.17 — normative)", 3),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -423,6 +430,7 @@ class IdentifierAssignmentTests(unittest.TestCase):
                 "v1.13",
                 "v1.14",
                 "v1.15",
+                "v1.17",
             ],
         )
 
@@ -451,9 +459,9 @@ class RequirementDisciplineTests(unittest.TestCase):
                 checks, len(found), f"{heading} has {checks} checks for {found}"
             )
 
-    def test_the_requirement_ids_are_the_ten_this_landing_writes(self):
+    def test_the_requirement_ids_are_the_set_this_landing_declares(self):
         ids = sorted(REQUIREMENT_RE.findall(self.text))
-        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 12)])
+        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 15)])
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
         keywords = len(KEYWORD_RE.findall(self.text))
@@ -469,6 +477,14 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("**R-A-06", trail)
         self.assertIn("no component capability", trail)
         self.assertIn("v1.14", trail)
+
+    def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
+        expected = [f"S1-{number:02d}" for number in range(1, 24)]
+        self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
+        gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
+        self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
+        duplicate = self.text.replace("22. **S1-22 ", "22. **S1-21 ", 1)
+        self.assertNotEqual(S1_MARKER_RE.findall(duplicate), expected)
 
     def test_the_retrofit_is_recorded_out_of_scope(self):
         body = _block(self.text, "### Out of scope")
