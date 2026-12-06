@@ -103,6 +103,7 @@ says so rather than leaving the column empty.
 | `C2b` | `4cef299` | code + test + changelog | `orchestration/state.py`, `orchestration/__main__.py`, `orchestration/views.py`, `orchestration/sandbox.py`, `orchestration/mcp.py`, `tests/test_orchestration_phase.py` (new), `tests/test_orchestration_phase_migration.py` (new), `tests/test_orchestration_sandbox.py`, `CHANGELOG.md` (two lines) | no bypass taken; not triggered |
 | `C2e` | none (evidence) | evidence | the designer's landing review, pasted in section 6; drivers and raw JSON under `build/previews/C2e/` (git-ignored scratch) | no bypass taken; not triggered |
 | `C7` | `17f18a4` | governance | `agents/team_lead.md` alone: rule 8 gains the reservation precondition and `SE-2`'s limits, its "default `dev`" clause stands as written (`D-31`) | no bypass taken; not triggered |
+| `C4` | `7b2a59c` | record | this note's sections 10.4 and 10.5, `docs/tasks/spec-blob-pin.md` (the movement row's before/after cells), `docs/tasks/transcript-reader-redaction.md` (the dated record), and the three record defects the verification found - evidence only, no module and no rendered string | no bypass taken; not triggered |
 | `C3` | `9fdc424` | docs + one test | the ten paths of the plan's `C3` row (this note, the aggregate note, the blob-pin sweep, the hygiene row, the redaction banner, the release document, two reference pages, the index, the changelog) **plus** `tests/test_release_docs.py` (new), whose carrier-agreement assertions can only be written once the documents exist; the plan named it under `C2b` and it travels here by ordering, not by scope | no bypass taken; not triggered |
 
 **Three landings are graded as one, as `AC-8` requires.** `C2a`, `C2d` and `C2c`
@@ -111,9 +112,12 @@ a commit cannot state its own SHA, so the pin constants cannot live in `C2a`, an
 the pin module is **expected red between `C2a` and `C2c`** (plan section 3). One
 blob, one gate verdict, three commits.
 
-**The pass is eight commits, seven of which the plan enumerated.** `git log
---oneline 3fcf7ef..9fdc424` -> `8`: the seven of the plan's table plus `C3`'s
-commit, which the row above records. Measured at `9fdc424`.
+**The pass is eight commits at `9fdc424`, seven of which the plan enumerated,
+plus this note's own record commit.** `git log --oneline 3fcf7ef..9fdc424` ->
+`8`: the seven of the plan's table plus `C3`'s commit, which the row above
+records; `git log --oneline 3fcf7ef..7b2a59c` -> `9`, the ninth being the `C4`
+row below. Later landings add their own rows and their own commits, so the count
+is only ever emitted at a named revision.
 
 **The earlier landings are not in this table on purpose.** Every commit before
 `6aa8b8c` is either a plan-task landing owned by a section 3 row of the v7 plan
@@ -528,14 +532,18 @@ only" in the same sentence.
 `test_acpgen_gui.PageStructureTests.test_the_constructor_line_is_byte_identical_to_the_authority`,
 reddened by an external literal change with no `spec/` write. `C1` landed the
 composition so that the two surfaces agree with the authority again. The delta is
-`1419 - 1337 = 82` tests at `9fdc424`, and it decomposes by measurement:
-`tests/test_orchestration_monitoring_gui.py` **6**, `tests/test_orchestration_phase.py`
-**32**, `tests/test_orchestration_phase_migration.py` **19** and
-`tests/test_release_docs.py` **19** (measured with `loadTestsFromName` over each
-module, `walk`ed to the cases: `6 + 32 + 19 + 19 = 76`), the remaining **6** by
-derivation in the two modules the landings extended
-(`test_orchestration_redaction.py`, `test_orchestration_sandbox.py`). No total is
-predicted for the next landing. A green tree is not a security verdict, not a
+`1419 - 1337 = 82` tests at `9fdc424`. The four modules this pass adds carry
+**76** of that delta, measured with `loadTestsFromName` over each and `walk`ed to
+the cases: `tests/test_orchestration_monitoring_gui.py` **6**,
+`tests/test_orchestration_phase.py` **32**,
+`tests/test_orchestration_phase_migration.py` **19** and
+`tests/test_release_docs.py` **19** (`6 + 32 + 19 + 19 = 76`). The residual **6**
+lands in the modules the landings extended, and it is **not** attributed
+per module here: a static `def test_` count over those files does not reproduce
+the loader total (the loaders count differently), so a per-module figure would be
+a guess wearing a command's clothes. The total and the four new modules' counts
+are measurements; the residual is stated as a residual. No total is predicted for
+the next landing. A green tree is not a security verdict, not a
 conformance result and not a Part A result.
 
 ### 10.2 The eleven skips, by id
@@ -577,7 +585,7 @@ injected into the **child** environment by a Python driver; on this host
 | 5 | the five refusals | section 5's in-process probe and `len()` on each constant | **35 / 77 / 68 / 67 / 33** (26 at the seam) |
 | 5 | `used` after a mismatch | `SELECT used FROM tokens WHERE step='prod'` after the refused call | **1** |
 | 6(b) | the six help pages | driver `build/previews/C2e/c2e_help.py`, `COLUMNS` 40/80/120/200, prog `python.exe -m orchestration` | widest **80** on all six, page sha256 identical across the four widths |
-| 10.1 | the suite | the acceptance command above | **Ran 1400 tests, OK (skipped=11)**, exit 0, 57.878 s |
+| 10.1 | the suite | the acceptance command above, at `9fdc424` | **Ran 1419 tests, OK (skipped=11)**, exit 0, 56.647 s (an intermediate run at `17f18a4`, before section 10's module existed, printed `Ran 1400`, 57.878 s) |
 | 10.2 | the skips | the `-v` run's `skipped '<reason>'` lines | **11** |
 | 9 | blob digests and line counts | `sha256sum` / `wc -l` over `git show <rev>:spec/...` | `8fc1bd41...`/3079 -> `ef668c20...`/3237; `8140ed22...`/127 unchanged |
 | 9 | locators | `grep -c '^    (DOCUMENT_' tests/test_spec_blob_pin.py` | **9** |

@@ -339,8 +339,9 @@ only that the set is the set that was pinned.
 The closure pass moves the authority once (`C2a`): §11.2 declares the run entry
 phase (`R-A-12`, `R-A-13`, `R-A-14`), §13 gains the `v1.17` row, §9.4 and the CLI
 synopses carry `--phase`, the component value moves from `1.15.0` to `1.17.0` on
-nine lines, and `S1-23` records the edit. The procedure above ran, and the
-"after" row is the working text the writer measured **before** the commit:
+nine lines, and `S1-23` records the edit. The procedure above ran; the "after"
+row is the committed text at `C2a`'s commit, read back with `git show` rather
+than measured on a working tree:
 
 | Step | Measurement |
 | --- | --- |
