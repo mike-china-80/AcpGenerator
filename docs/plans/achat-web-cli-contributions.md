@@ -810,3 +810,176 @@ The wave-1 rulings are carried with four corrections and three additions; `TL-30
 | `D-84` | The report page set is **derived** from the render entry point — two statuses plus three failure motifs, five pages — and no count of pages, modules, envelope keys or rows is typed ahead of its landing. | `PD-16`, `D-50`, `D-71` |
 
 Measured corrections folded into the revision rather than carried: the pin is **green** at `d0341de` (`Ran 26 … OK`) and the branch is **published** (`0 0`), so v5's red-tree premise and its `0 4` position are replaced; the component-spec set is **2**, so `AC-24` reads 2 → 3; the `CHANGELOG` anchors are `Changed` 167 and `Security` 490 at this tip; `SECRET_KEYS` holds **19** names; the `ACW-22` oracle is satisfied at base and is withdrawn.
+
+# Plan review of revision v6 — the plan-review step of 2026-12-06
+
+## 45. The frame (`team_lead`)
+
+Revision v6 was reviewed read-only, not rebuilt. Two rules governed the pass: **reuse** the recorded contribution of every seat (`§23`–`§44`) rather than re-asking for what was already delivered, and **follow up** only where the recorded text left a material gap. Four waves resulted:
+
+- **Wave 1** — `team_lead` (reconcile the draft against all ten recorded contributions, name the remaining gaps and rule on gate-readiness) and `product_designer` (scope test: does a design seat have impact here, and is the design dimension fully carried).
+- **Wave 2**, focused by wave 1 — `analyst`, `spec_specialist`, `itso`, `developer`, `tester`.
+- **Wave 3** — `dba_dwh_specialist`, on the one question wave 2 could not settle inside its own dimension: the delivery mode has no declared source.
+- **Wave 4**, on the v7 text — `architect` and `documentalist`, whose dimensions the folded delta moves and who had not yet ruled on it.
+
+Ten consultations in four waves — the frame and the reconciliation plus nine seat consultations — five of them on subjects no earlier pass had opened. Nested delegation was not exercised: the primary thread dispatched every assignment, one generic child per role, each given its role id, the exact `agents/<id>.md` path and the order to read `AGENTS.md` first. No seat was unavailable. `product_designer` is **required** (rule 3): the task ships a terminal dialogue and a visual deliverable, so a "no design impact" finding would have been wrong, and the seat rules explicitly that it would have been (`§46`).
+
+The frame's own ruling: **v6 is not approvable as written**, and not because its substance failed. Nine blocking defects came from the governance and specification dimensions, six from design, five from requirements, six from verification, six from implementation, six from security, one from data — and all but the data one were carrier, count or landing defects rather than decisions.
+
+## 46. `product_designer` — user interface (wave 1, required)
+
+Scope test, ruled explicitly: "no design impact" would be **wrong** here. Request §1 fixes two simultaneous presentations (terminal and a standalone static page), §2 the star note and the structured comparison, §8 the report's content, §7.7 as stated by `D-79` a two-gate terminal dialogue. Rule 3 binds, and v6 carries it in substance: design is a scope item, `D-42` commits the artefacts before the code, `§5` gives them one writer, `PD-01`…`PD-23` are pinned at `I1`.
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `PD-24` | The console line at 200 columns is **198**, not 196: `2/104/10/59/8/5` sums to 188 and five two-space separators add 10; the 80/120 rows are correct and follow one rule, so the third total was typed. | `D-91` |
+| `PD-25` | `AC-27` is measured at a landing where two of its three carriers cannot exist; `AC-32` conflates the report's bytes with the checklist's evidence token and bans the one remedy for a glyph-only marker. | `D-89`, `D-92`, `D-93` |
+| `PD-26` | The report's user-facing content model is deferred past its carrier: no sentence, no column set, while both §7.6.2 and request §8 require them; and the tone equality `PD-06` still requires is closed over three `acpgen` modules with no growth rule. | `D-92`, `D-94` |
+| `PD-27` | The as-built carrier is asserted three incompatible ways (an "amended page", an artefact list without it, `as-built:` pinned at 7); the review page has no constant and no required-field set; the checklist baseline 56 cannot survive rows being appended; a purchase row's `sc` key form is unstated; the console table has no wireframe carrier; `D-84` forbids the very counts the same table types; `demo-achat/**` could dodge the index rule with a `README.md`; `I6b` owns no design reviewer for the prompt it freezes. | `D-111`, `D-112`, `D-107` |
+| `PD-24b` | Non-blocking, folded because the prompts are frozen byte-identically: the legend covered two of four rank states, the prompts use a third numbering vocabulary, and both leak `rc 3` into user prose with no diagnostic on the retry; gate 1's token set was under-specified and gate 2's offer line dropped the score gate 1 showed. | `D-109` |
+
+Verdict recorded at the time: **design dimension not approved as carried by v6**; six blocking items, all repairable inside one revision. With them folded, the seat approves the dimension. Its "where v6 is correct" list is kept on the record: required seat and carriers, the five measured equalities, hunk C's form and `DECLARED_HEADINGS`, the star rule, the dash for an unanalysed offer, the wrap rule, both gates' safe defaults, and the refusal class of `rc 3`.
+
+## 47. `analyst` — requirements (wave 2)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `AW-R-48` | Request §6's command token `achat` and §14.1's invocation are narrowed by `D-06` with no deviation, no rationale and no carrier; `achat` is the shipped monitoring console script, so the token is taken and the reason is admissible — but it must be recorded. | `DEV-WEB-2`, `D-96` |
+| `AW-R-49` | Request §7.9's `statut de la commande` is narrowed by `PD-17`/`IS-SEC-15` with no deviation, and no row cites §7.9 at all. | `DEV-WEB-3`, `D-97` |
+| `AW-R-50` | `--budget` and `D-30`'s precedence have **no** acceptance row; `AW-R-31` — the rule that would have caught it — was dropped from the re-derived set, and request §10.4/§5.3/§13 units have no carrier either. | `D-97` |
+| `T-29p` | `AC-05`'s clause cell cites `req §14.5, §11` while the plan's own same-sentence rule requires `BLK-WEB-PAY` in that citation: the check was red on the plan that states it. | `D-101` |
+| `AW-R-50b` | The clause trace's 61-unit universe excludes §6 and §10 entirely, one of its four "superseded" units is matched by no pattern, and no per-unit table exists, so the completeness claim is unfalsifiable. | `D-97`, `SS-24` |
+
+## 48. `spec_specialist` — the specification gate (wave 2)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `SS-22` | The identifier collision surface is wider than recorded: seven `AC-nn` **and** four `OD-nn` tokens are cited by the authority for other checks, and §7.2's own diff check forbids exactly those tokens crossing into it. A collision map with a qualification rule is owed before `I1`. | `D-104` |
+| `SS-23` | `tests/test_spec_blob_pin.py` pins two documents by construction, so `spec/achat-web.spec` at `I1` would bind a blob no constant records, and `spec/orchestrator_gui.spec` is outside the pin today with the omission invisible. | `D-103` |
+| `SS-24` | §7.4 is the lone outlier at "1 today, 2 after `I1`"; its ownership bullet names two of three component specs, so `AC-24`'s predicate is unsatisfiable as written; and the pinned `DV` set imports three measured values the delta refutes. | `D-85`, `D-86` |
+| `SS-25` | The gate table lists four documents while a fifth moved under `spec/` — the only file that did — and rule 11 fires on any file under `spec/`. Verdict issued: **WITHHELD** at `dd9fbb8e…`/261. | `D-87` |
+| `SS-26` | `AC-29` asserts four `Evidence` cells in a register its own landing opens empty, and names a test module no increment creates. `AGENTS.md`'s pin-before-review obligation is asserted in `§12.4` and contradicted by the same sentence. | `D-88`, `D-102` |
+
+## 49. `itso` — security (wave 2)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `IS-SEC-16` | `D-80` moves an operator-granted expiry **28 days earlier** and markets it as a "new dated expiry", while `SE-1`'s instant does not move at all: the constraint admits exactly one point, so `SE-1` is re-keyed, not re-issued. A shortening without a stated disclosure records a decision the approver did not make. | `D-99`, `§10.4(b)` |
+| `IS-SEC-17` | `docs/releases/v2.3.0.md:13` certifies a verdict the plan itself calls void, and no landing corrects it; deferring it to `I8` is impossible because the blob then becomes unreachable history. It belongs to `C1`, and it is not a seventh file. | `D-98` |
+| `IS-SEC-18` | `DV-34`'s audit-hook proof is a count that does not reproduce (five transport events, not four), the hook is permanent, an unfiltered "zero" can never hold, and bytes on an open socket are unaudited — so §7.7's permitted sentence over-claimed. The proof becomes a filtered set over a window, and the sentence claims only what was exercised. | `D-100` |
+| `IS-SEC-16b` | Request §12.4 needs **no** deviation: its negative conditional is satisfied by entailment, and the vacuity must be stated rather than left implicit. `AC-05`'s missing refusal-status assertion is the real defect, and the `recommande`-on-refusal ruling was untested. | `D-101` |
+
+Ordering verified, not assumed: `BLK-WEB-PAY` +30, `BLK-WEB-LLM` +45, `BLK-WEB-RENDER-ACHAT` +60, `SE-2` +62, then `BLK-WEB-EGRESS` = `SE-1` = the delegated ceiling at +90. No inversion. Three bounds collapse on one instant, so no strict total order may ever be asserted, and `BLK-WEB-PAY` lapses first — a schedule constraint, not a security finding (`R-15`).
+
+## 50. `developer` — implementation feasibility (wave 2)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `DV-36` | `JSON_KEYS` is quoted eleven times as a count and never enumerated, and the delivery mode's key name appears in no decision. With `D-95` it gains a name and a literal. | `D-108`, `D-95` |
+| `AR-27` | `tests/support/staticscan.py` truncates dotted names, so `AR-25`'s equality is red on correct code; the fix is an **additive** `import_triples`, because a dotted rewrite of the three existing helpers reddens three correct oracles. The debt blocks neither landing and must stop being described as debt. | `D-106`, `DB-WEB-6` |
+| `DV-34b` | `AC-11`'s control names a twelfth key against a twenty-name equality: a tester following it reddens for the wrong reason and records a `Pass` on an oracle nobody pinned. | `D-101` |
+| `DV-37` | One of `C1`'s six files — `docs/tasks/acpgen-v2.3.0-closure.md` — has **no owner** in `§5`, so "disjoint files, one writer each" is unverifiable for a landing the plan calls its most fragile. `AC-24`'s hard-coded 2 → 3 also reddens at a landing whose only writer is in another increment. | `D-107`, `D-86` |
+| `DV-38` | The delivery mode printed per offer at gate 1 exists in no key set: `OFFER_FIELDS` excludes it by `D-64`, the envelope by `DBA-26`, and `delai_jours` is a different fact. | handed to `§52` |
+
+## 51. `tester` — verification (wave 2)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `T-29` | **No test fails at `d0341de`**: a fresh clone reproduces `Ran 1419 … OK (skipped=11)`, `test_release_docs` reads `OK` at every commit in the range, and the CHANGELOG-bullet explanation is refuted. The recorded `failures=1` is unattributed and unreproducible; the closing prose was right and the row was wrong. | `D-110` |
+| `T-30` | Four rows cannot run at the landing that owns them: `AC-29` (register empty at `C1`, module created by no increment), `AC-27` (two of three carriers cannot exist before `I8`), `AC-32` (runs `I5`'s module from an `I6a` branch cut from `I4`), `AC-23` (developer-owned module at an `I8` with no developer). | `D-88`, `D-89`, `D-90`, `D-105`, `D-106` |
+| `T-31` | The amended set is eleven after `AC-07`, not ten; three landing cells moved against v5, not two; `AC-09` spans two landings without splitting its assertions; `AC-23` never names its universe. | `D-105` |
+| `T-32` | `AC-29`'s command names a module created by no increment; `AC-33` and `AC-28` carry phrases where the discipline requires invocations. | `D-88`, `D-106` |
+
+## 52. `dba_dwh_specialist` — data and pipeline (wave 3)
+
+One question, put by `DV-38`: where does the delivery mode printed at gate 1 come from?
+
+**Ruling: it becomes a fourteenth offer field** (`DBA-28`), and the run-document scalar is **derived** from the confirmed offer at acceptance (`DBA-29`). Option (b) — dropping the value from both prompts — is refused because it does not remove the contradiction, it moves it: the scalar would carry a fact with no source row, and after a rank-2 substitution the prompt would render rank 1's mode for rank 2's offer.
+
+| Binding condition | Consequence |
+| --- | --- |
+| `OFFER_FIELDS` fourteen, `JSON_KEYS` eleven, envelope twenty | one name moves level; two pinned equalities unmoved |
+| four codes or `None`, code-only, never prose, never derived from `delai_jours` | measured: the four codes are a redaction fixpoint, a prose value carrying a token is not |
+| unrecognised token normalises to `unspecified`, no rejection, no sixth counter | the five counters stay inside the twenty-name envelope |
+| outside the dedup key and outside the score | `AC-17`'s collision pair still collapses; `AC-04`'s order and bytes are invariant under a flip |
+| emitter refuses an out-of-domain value before the `UPDATE` | the store cannot see the name (`DBA-26`), so it cannot repair it |
+| `mode_livraison is None ⟺ offre_confirmee_id is None` | assertable at `I2b` and re-observed as the `I6a` pre-answer snapshot; **not** at `I2a`, which emits no document |
+
+Its own words on the last point: a pre-acceptance non-null "placed at `I2a` is unsatisfiable and would read `Not Tested`" — which is why `PD-22` lands `I2b`/`I6a` in the revision.
+
+## 53. `architect` — architecture (wave 4)
+
+## 53. `architect` — architecture (wave 4)
+
+Six wording corrections before the interface is pinned, each measured against the module it touches, and a confirmation that no v7 item breaks a base invariant.
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `AR-28` | "Sourced at extraction" is ambiguous between `sources.py` and `extract.py`, so two writers can each assume the other parses the delivery code. The code is parsed where a page becomes an offer, carried unchanged by `normalize.py`, and never re-derived by `extract.py`, the score or the dedup key. | `D-114` |
+| `AR-29` | `import_triples` alone cannot express a **closure**, and both `AC-05` and `AC-12` need one; two modules would each re-implement name→path resolution and traversal, differently. The additive surface is the triple reader **plus one resolver** `closure(root, roots)`. | `D-114` |
+| `AR-30` | The eleven-name equality is unsatisfiable on a non-`echec` run unless the plan says whether `motif_echec`, `recommandation` and `rang_confirme` are omitted or present-null. Every name is present on every terminal document, `null` being the only marker of absence. `recommandation`'s own key set `{recommandation_offre_id, justification}` is pinned with it, and `rejected_prices`/`price_rejected` are reconciled to one name. | `D-114`, `D-116` |
+| `AR-32` | `D-104`'s collision count and its check are both wrong: the authority carries seven `AC-` and **ten** `OD-` tokens (26 lines), seven of the plan's own `OD-` identifiers collide, and "grep either family → 0" is unsatisfiable at the blob itself — the self-matching-defect class `SS-15` fixed. The prohibition is scoped to the carriers this work writes. | `D-114` |
+| `AR-33` | The pin's third document is not "an entry": `PREFIXES_BY_DOCUMENT` is a comprehension over a closed 2-tuple, so an entry without the tuple is a `KeyError`; `PINNED_COMMIT` is one constant shared by both git-carrying tests, so a second document needs its own; the new test must not inherit `pinned_blob`'s skip path, which prints `OK (skipped=1)` on a wrong constant; the document carries no security locator, so its pin is a verdict anchor; and it must land LF, because the on-disk test hashes worktree bytes. | `D-115` |
+| `AR-34` | `AC-15`, `AC-32` and `AC-34` cannot run where they land: the offer-producing modules do not exist at `I2a`, no path emits `confirme` before `I6b`, and gate 2 does not exist at `I6a`. Two landings for `AC-15`, a constructed document for `AC-32`, and the `offre_confirmee_id`/`rang_confirme` pair for `AC-34`. `I4` is also a two-writer commit, which the plan did not say. | `D-116`, `D-117` |
+
+Confirmed, not repaired: `OFFER_FIELDS` **fourteen**, `JSON_KEYS` **eleven**, the envelope **twenty**, `DECLARED_MODULES` **fifteen** with the five-name import set unmoved (`D-95` adds a field, not a module); `achat/` untouched; `EXIT_DECLINED` re-declaring none of the four base codes; the two `pyproject` hunks; `test_acpgen_packaging`'s entry-point and component-row assertions unaffected; `test_suite_size`'s allowlist derived from `include`, so `achat_web*` self-heals it; `test_release_docs`' field windows ~440 lines away from the `Security status` cell; `C1`'s 15/15/15 budget with the anchored retirement pattern at 1 and the unanchored phrase at 2.
+
+## 54. `documentalist` — documentation and release (wave 4)
+
+## 54. `documentalist` — documentation and release (wave 4)
+
+| ID | Finding | Carrier |
+| --- | --- | --- |
+| `DOC-29` | The release document's `Security status` cell is safe to correct in `C1` — the field window is scoped to the `SE-2`/`SE-1` regions and the ceiling assertion is `≥ 2` with the count falling 5 → 4 — but only under two conditions: the sentence is appended **inside the existing cell**, adding no table row, and the cell's opening grant is marked as corrected, or a reader skims a self-contradicting row as a live grant. | `D-98` |
+| `DOC-30` | `AC-23` would redden on **correct** text: the three deviation rows have owners `analyst`/`spec_specialist` and `Expiry: none`, which its field scan refuses; `DOC-27` was written for one deviation ("five reservation rows"); the intake carrier was unasserted; and `DEV-WEB-4` is misfiled as a request clause when it deviates from `AGENTS.md`'s planning section and belongs in the intake table as `class: process`. Version document §6 becomes **two labelled tables**, §6.1 reservations and §6.2 deviations, seven rows in total. | `D-113` |
+| `DOC-31` | `PD-17`'s word ban is unsatisfiable on the plan that states it — `commande` occurs on fifteen lines of the plan and twice in the byte-frozen request — and the honest subject is the **value**, not the word. Restated as a value sweep with exactly three documentary occurrences, plus a carrier scan. The guide also needs a **content contract**: a permission to claim the fixture-only half is not a requirement, so a guide that never says §11 satisfied `AC-27` by silence. | `D-113` |
+| `DOC-32` | `AC-27`'s universe was open at both ends: this plan is uncommitted working text and must be a review-time control, never an asserted carrier; `spec/achat-web.spec` is the only normative carrier and was absent; the closed universe excluded six other claim-capable documents; and "sentence" was undecidable with a nine-clause permitted sentence. Five committed carriers, path-set equality, a delimiter rule, and a zero-scan over the rest. | `D-113` |
+| `DOC-33` | The fourteen notes had no complete assignment: `i0b` claimed by both the documentalist and `D-58`'s tester list, four dual-owner increments with no writer, filenames for two of fourteen, and a restatement rule that would have put the deviation table in every note. Map, filename rule, and the register/deviations split (`i0a`, `i8` only). The `I8` `CHANGELOG` categories are named too, since `AGENTS.md` requires them and nothing assigned them. | `D-113` |
+
+Gate-level items it raised and the plan now satisfies: the header arithmetic ("seven consultations / three waves / twenty-six defects" against a record of nine seat sections in four waves and twenty-nine decisions), the stale §9, the two placeholders that failed §8.2's own audit, six unidentified findings in the trace, `§4`'s `I0a` cell naming no deviation table, the `Mode` row's claim about `CHANGELOG`, the malformed gate-table row, and "five forbidden families" against an eleven-clause list.
+
+## 55. Project Lead — reconciliation of revision v7
+
+Every blocking finding of the four waves is folded as a decision of `§6.4` or as a row of `§8.1`, and nothing is left as an open question except the six operator items of `§10.4`, each of which is an approval of a named consequence. The pass ended with one disclosure it could not fold away and did not try to (`D-119`): the branch is shared, and while it ran, another request committed seven times on it and left an unstaged rewrite of the authority's lines 10-20 — the same region `C1` replaces. Every value in the revision was therefore re-measured against the **committed** tree at the tip the revision names, and the collision is recorded with its precondition rather than smoothed.
+
+| Decision | From | What it closes |
+| --- | --- | --- |
+| `D-85` | `SS-24`, `§48` | three pinned `DV` values the delta refutes |
+| `D-86` | `SS-24`, `DV-37` | the component-spec set and its unsatisfiable predicate |
+| `D-87` | `SS-25` | the fifth document and its withheld verdict |
+| `D-88` | `SS-26`, `T-30`, `T-32` | `AC-29`'s landing, module and value |
+| `D-89` | `PD-25`, `T-30` | `AC-27`'s universe and the guide's missing landing |
+| `D-90` | `T-30` | the `I6a ← I5` edge and the withdrawn parallel pair |
+| `D-91` | `PD-24`, `T-31` | the 200-column total and its derivation |
+| `D-92` | `PD-25`, `PD-26` | the report's content model and `AC-32`'s conflation |
+| `D-93` | `PD-25` | the marker's text channel |
+| `D-94` | `PD-26` | the tone equality that `PD-06` still requires |
+| `D-95` | `DV-38`, `§52` | the delivery mode's missing source |
+| `D-96` | `AW-R-48` | the command token and its deviation |
+| `D-97` | `AW-R-49`, `AW-R-50`, `AW-R-50b` | `--budget`, `D-30`, the dropped rule, three unit reservations |
+| `D-98` | `IS-SEC-17` | the release document's void verdict |
+| `D-99` | `IS-SEC-16` | the shortening disclosure and the re-key |
+| `D-100` | `IS-SEC-18` | the zero-transport proof and §7.7 |
+| `D-101` | `T-29p`, `IS-SEC-16b`, `DV-34b` | three row-level assertions |
+| `D-102` | `SS-26` | the pin-before-review ordering |
+| `D-103` | `SS-23` | the pin's third document and the exclusion |
+| `D-104` | `SS-22` | the collision map and its rule |
+| `D-105` | `T-31` | the row arithmetic |
+| `D-106` | `T-30`, `T-32`, `AR-27` | the rule that a row may not outrun its carrier |
+| `D-107` | `DV-37` | the unowned `C1` file and the `I8` writer |
+| `D-108` | `DV-36` | the two key-set literals |
+| `D-109` | `PD-24b` | the frozen prompts' wording |
+| `D-110` | `T-29` | four stale or contradictory values |
+| `D-111` | `PD-27` | the design carrier set and its equalities |
+| `D-112` | `PD-27` | `D-84`'s self-undermining scope |
+| `D-113` | `DOC-30`, `DOC-31`, `DOC-32`, `DOC-33` | the documentation carriers, the two labelled tables and the notes' map |
+| `D-114` | `AR-28`…`AR-32` | four interface carries named instead of assumed |
+| `D-115` | `AR-33` | the pin's own constants, its unconditional test and its blob-only class |
+| `D-116` | `AR-34` | three rows re-worded to run at their landing |
+| `D-117` | `AR-34` | two landing cells and one order line |
+| `D-118` | `§50`, `§53` | the child-interpreter audit window and the staticscan residual |
+| `D-119` | frame, `§53` | the submission state on a shared branch and the live authority collision |
+
+Three findings were **refuted** and are recorded as refuted rather than folded: the developer's reading that the suite must have been red at `d0341de` (the tester reproduced it green twice, and the CHANGELOG explanation is measured false); the reading that request §12.4 needs a deviation (it is satisfied by entailment, and the defect was a citation); and the reading that `SE-1` needs a new instant (its constraint admits exactly one point, so the correct description is a re-key).
+
+One ruling the pass made on its own authority, recorded because it is a re-opening: `D-81`'s "absent from `OFFER_FIELDS`" is superseded by `D-95`. It is the data owner's ruling on the data owner's value, taken because the alternative contradicted the two prompts and the plan's own `D-64`, and it is written into `§6.3`'s closing paragraph so a later pass does not re-open it.

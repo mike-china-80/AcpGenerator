@@ -8,6 +8,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Plan-review revision v7 of the `achat` web-purchase CLI, V1 (source:
+  `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` is reconciled
+  against every recorded contribution by ten read-only seats in four waves,
+  recorded in `docs/plans/achat-web-cli-contributions.md` `§45`–`§55`. The
+  revision keeps the settled rulings and repairs their carriers: the console's
+  200-column line is 198 and derived rather than typed, the delivery mode gains
+  a per-offer source, four acceptance rows stop outrunning the landing that
+  owns them, the gate table sees the one file that moved under `spec/`, the
+  release document stops certifying a void verdict, and three narrowed request
+  clauses plus one ordering departure become named deviations. Six items are
+  returned to the operator: the plan approval, a 28-day shortening of an
+  accepted-risk instant, three deviation identifiers with the delivery-mode
+  vocabulary, three corrections to two published documents, the fixture corpus,
+  and the pin-before-review ordering deviation. A seventh item, added when the
+  branch moved under the review, is an ordering decision shared with another
+  request: its unstaged write already lands the `R-A-15` register this plan's
+  `C1` is specified to create, so this revision states both outcomes and
+  re-measures its anchors at `C1`'s own parent instead of assuming it lands
+  first.
+
 - Plan-review revision v2 of the orchestrator GUI web console, component v1.2
   (source: `spec/orchestrator_gui.spec`): `docs/plans/orchestrator-gui-plan.md`
   is re-derived after eight read-only seats in three waves, and
