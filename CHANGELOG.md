@@ -36,6 +36,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   live build-range advisory and five record defects; three items are the
   operator's, and no delivery claim is made before the verdicts are re-issued
   at the new blob.
+- Revision v2 of the release-cut plan-step records for `v2.3.0` (source: the
+  release authority `spec/acpgen_and_monitor.spec`), reviewed read-only in two
+  waves by ten seats at `54903a7`:
+  `docs/plans/acpgen-v2.3.0-release-cut-plan.md` hosts `R-A-15` under a real
+  `### 11.3` heading so the gate can see it, corrects the write's `*Check:*`
+  budget from sixteen to fifteen, withdraws the §12 numeral repair as a defect
+  that does not exist, extends the mask fix to `fit()` and to the two `--raw`
+  surfaces with the masked form kept whole at the 200-character cap, replaces
+  the vacuous build-floor and security-row checks, renumbers the reused closed
+  `DB-02` code to `DB-24`, discharges the renderer's pending design verdict in
+  the landing that edits the design documents, and folds the `SE-2` re-issuance
+  into the single `spec/` write; its contributions record adds the ten review
+  returns with their stable ids, rule lines and `*Check:*` lines. The five
+  delegated operator decisions are answered in the plan's follow-up report
+  (`determine before next run`): withdraw `spec/orchestrator_gui.spec` from
+  `spec/`, re-issue `SE-2` at the same ceiling, accept the at-rest residue with
+  a bounded formal acceptance, authorise the file withdrawal, and batch future
+  decisions through the `operator_delegate`.
 - A new component spec `spec/orchestrator_gui.spec` (component version v1.0,
   `Component version` row, no `Version` row): a local tkinter GUI to manage the
   ACP run flow (runs, steps, phases, pending ODs with the `recommended` option

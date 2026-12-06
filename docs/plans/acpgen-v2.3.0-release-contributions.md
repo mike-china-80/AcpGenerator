@@ -82,7 +82,7 @@ Not verified: no full discovery run; no gate or ITSO verdict exists at any blob;
 
 | id | Sev | Contribution |
 | --- | --- | --- |
-| `SP-01` | blocking | the clause has no id, no keyword, and its check self-quotes; budget measured at the base: requirements 14, keywords 14, `*Check:*` 15, `^| v1.` 11, `^## ` 44, CRLF 0 |
+| `SP-01` | blocking | the clause has no id, no keyword, and its check self-quotes; budget measured at the base: requirements 14, keywords 14, `*Check:*` 15, `^\| v1\.` 11, `^## ` 44, CRLF 0 |
 | `SP-02` | blocking | `R-A-10` asserts markers `1..23`; the `1aaa4e2` write added a revision with no `S1` item |
 | `SP-03` | blocking | the front matter is gate-blind: `requirement_ids()` walks `AMENDED_BLOCKS`, and the clause is in none of its entries, so the parity test passes by absence |
 | `SP-04` | blocking | the two pending plans write **different** texts for the same requirement id; one write only, the other recorded as withdrawn |
@@ -271,3 +271,182 @@ Not verified: the full suite (it relied on the primary thread's line), the post-
 - **Rejected on evidence:** nothing a seat asserted was set aside as wrong. One premise the primary thread gave the seats was wrong — the base commit and the dirty tree — and six seats corrected it; the plan uses their correction.
 - **Recorded as a gap, not a silence:** the design seat's `PD-05` no-impact ruling, and the `operator_delegate`'s unverified reachability.
 - **Still owed by the seats that raised them:** the gate verdict and the ITSO verdict at the new blob (`L4`), the tester's and ITSO's independent approval of one synchronized SHA, and the advisory re-consultation none of the six sources was re-reached for.
+
+---
+
+# Part II — the plan-review step (revision v2)
+
+Read-only review of [`acpgen-v2.3.0-release-cut-plan.md`](acpgen-v2.3.0-release-cut-plan.md) revision v1, in two waves, at a base that moved three times under the consultations. Ten seats answered (the Project Lead's review frame plus nine consultations), the `operator_delegate` answered the batched operator decisions in a separate dispatch, and no seat was unavailable.
+
+| Moment | `git rev-parse --short HEAD` | `git status --porcelain` | Note |
+| --- | --- | --- | --- |
+| review opened | `0c0a2ad` | 2 paths | v1's own commit; the two `achat-web-cli-*.md` files were another run's |
+| during wave 1 | `4184bd2` | 3 paths, then 2 untracked | `achat` plan v6 landed; `CHANGELOG.md` was dirty; two `orchestrator-gui-*.md` appeared |
+| wave 2 and the write | `54903a7` | 0 lines | `orchestrator-gui` plan landed |
+
+Suite at the corrected base (`54903a7`): `.venv/Scripts/python.exe -B -m unittest discover -s tests` -> `Ran 1419 tests`, `OK (skipped=11)`. Modules: pin 26, truthup 43, packaging 40, transcripts 57, release-docs 19, design 54, demo `17 files` / `diff … empty`.
+
+## 12. Wave 1 — `team_lead` (review frame): approve-with-changes
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `TL-01` | blocking | base stale at the review head; §1.1 and `AC-01` must be restated, with the rule-11 gate line (`git diff --name-only d0341de..<head> -- spec/` -> empty) |
+| `TL-02` | blocking | §6.1 item 3 is unimplementable: the clause has no heading, `_section()` returns `level=None` and `other <= level` raises |
+| `TL-03` | blocking | the check budget is **15**, not 16: 13 inside blocks + the DEV clause + `R-A-06` |
+| `TL-04` | blocking | `OD-RC-2` option (2) is a trap: `EXPIRED` needs the authority's `SE-2` row changed, which fires limb (b) and needs a second `spec/` write |
+| `TL-05` | blocking | the OD channel was bypassed: all ODs are batched to `operator_delegate` first |
+| `TL-06` | blocking | §8's wave arithmetic says four + four = eight; the record's own headings say five + four = nine |
+| `TL-07` | blocking | the design gate sits on `L6` while `L5` edits two design-owner documents |
+| `TL-08` | advisory | the frozen-clause claim must be measured, not asserted |
+| `TL-09` | advisory | no new `SE-\d` token; `AC-20` is already red on v1's own line 68 |
+
+Rules: `TL-01` every measurement against the review head and no landed work re-scheduled; `TL-02` the block carrying `R-A-15` **MUST** be opened by a heading declared in `AMENDED_BLOCKS`; `TL-03` the write **SHALL** leave 15 items, 15 keywords and 15 `*Check:*` lines; `TL-04` an acceptance **SHALL** be recorded as ended only when one of its own expiry conditions has occurred; `TL-05` every OD **SHALL** be dispatched to `operator_delegate` in one batch before any goes to the operator; `TL-06` the role register **MUST** state the wave each seat answered in; `TL-07` a landing that edits a design-owner document **SHALL** pass the `product_designer` review.
+
+## 13. Wave 1 — `architect`: approve-with-changes
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `ARCH-01` | blocking | measured structure that satisfies the gate: `### 11.3 Post-implementation recommendation register (normative)` before `## 12. Tests`, then the item, then the table -> 11 blocks, `^## ` 44, `^### 11.` 3, keywords 15 = 15 ids |
+| `ARCH-02` | blocking | the register rows and `S1-24` must carry **no** uppercase RFC 2119 keyword and no `*Check:*`, or the parity test reddens |
+| `ARCH-03` | blocking | `test_spec_truthup` reads `PINNED_COMMIT = fed055d` and 101 paths; the authority's numerals are true, so `AC-13` is a false defect |
+| `ARCH-04` | blocking | no test compares block-resolved ids to the global set: `R-A-06` is the pre-existing unblocked item (13 of 14) |
+| `ARCH-05` | blocking | exactly **one** test reads the on-disk blob and line count: `AuthorityBlobPinTests.test_the_authority_blob_is_the_pinned_blob` |
+| `ARCH-06` | blocking | `clip()` and `fit()` must preserve the token; the exact 200-character shape is `collapsed[:183] + ELLIPSIS + REDACTED` |
+| `ARCH-07` | blocking | base row wrong again; `CHANGELOG.md` is co-owned by another run |
+| `ARCH-08` | blocking | the `achat` plan's v6 claims the same `R-A-15`, the same `### 11.3` and a new `### 11.4`: `D-01` withdraws the hunk but not the id collision |
+| `ARCH-09` | advisory | a `### 11.4` split is safe and keeps the parity test off the table prose |
+| `ARCH-10` | advisory | `SP-08` unfixed: the phrase "in the increment register of the part it concerns" must go |
+
+Rules: `ARCH-01` the item **SHALL** be hosted by the numbered `### 11.3` heading and declared in `AMENDED_BLOCKS`; `ARCH-02` a register row and `S1-24` **SHALL** carry no keyword and no check; `ARCH-03` the §12 numeral **SHALL** name the commit it was measured at and that commit **SHALL** be `PINNED_COMMIT`; `ARCH-04` every `R-A` item **SHALL** resolve inside a declared block except `R-A-06`; `ARCH-05` a landing declared red **SHALL** name the exact failing ids and their count; `ARCH-06` `clip()` and `fit()` **SHALL NOT** split a mask token while keeping the 200-character cap exact; `ARCH-07` the plan **SHALL** state the tree it was measured on, path by path.
+
+## 14. Wave 1 — `spec_specialist`: approve-with-changes
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `SP-RC-01` | blocking | item 3 as written aborts: an anchor with no heading raises `AssertionError` or `TypeError`; the anchor must equal the heading |
+| `SP-RC-02` | blocking | `*Check:*` post-write is **15**, not 16 (one deleted, one added); every other numeral in the budget confirmed |
+| `SP-RC-03` | blocking | exact edits: `S1-24` item, `R-A-10`'s check moved to `S1-24` and `1..24`, `:464` `(1, 16)`, `:482` `(1, 25)`, and no keyword in either |
+| `SP-RC-04` | blocking | base row and `AC-01` restated; the foreign paths named as not ours |
+| `SP-RC-05` | blocking | `101` at `fed055d`, `112` at `64effed`, `118` at the head: no §12 defect, so `AC-13` and `D-17` go |
+| `SP-RC-06` | advisory | 44 holds only for a level-3 anchor; `### 11.3` is safe because `found_headings` claims only the nine declared prefixes |
+| `SP-RC-07` | advisory | the four test-file edits ride the write's commit, or `test_spec_truthup` reddens at a landing declared red elsewhere |
+| `SP-RC-08` | advisory | `D-20` confirmed against `R-A-05`: no `v1.x` row for a governance block |
+
+Rules: `SP-RC-01` every block declared in `AMENDED_BLOCKS` **SHALL** be opened by a heading whose first characters equal the anchor; `SP-RC-02` a post-write count **SHALL** be stated as the measured base count plus the delta; `SP-RC-03` the write **SHALL** record exactly one new `S1` item and move both ranges and `R-A-10`'s sentence in that commit; `SP-RC-05` the plan **SHALL NOT** restate a numeral the authority already anchors to a named commit.
+
+## 15. Wave 1 — `dba_dwh_specialist`: approve-with-changes, data dimension no impact
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `DBA-D-01` | blocking | **confirmed by measurement**: no landing writes a store, a DDL, a transaction boundary or the presence-inference migration; `state.py:124-171` untouched. Every landing must name the paths it writes |
+| `DBA-D-02` | blocking | `DB-02` is already a **closed** code (`docs/releases/v2.3.0.md:678`); the mount finding becomes `DB-24` (`DB-23` taken) |
+| `DBA-D-03` | blocking | withdrawal does not close the mount finding: the withdrawn file still declares `-v .acp-orchestrator:/state:ro` |
+| `DBA-D-04` | blocking | `DB-16` carriers placed: release doc §7 after the `F3` row, closure §11.3 after the `DB-04` row, with owner and reopen condition |
+| `DBA-D-05` | blocking | the six `SE-2` rows measure sha256 `31bb3aa8…46a6` on disk, at HEAD and in closure §12.1 |
+| `DBA-D-06` | advisory | the release document is CRLF; strip it before digesting |
+| `DBA-D-07` | advisory | masking stays presentation-only: no stored byte changes, retention preserved, the at-rest leak survives `L1` |
+| `DBA-D-08` | advisory | base row stale again (`54903a7`, 0 lines) |
+
+Rules: `DBA-R-10` no landing **SHALL** modify a store, a DDL, a transaction boundary or the migration, and every landing **SHALL** name the paths it writes; `DBA-R-11` a finding id **MUST** be unique and a new `DB-` code **SHALL** take the first free number; `DBA-R-12` a withdrawn component spec's contradiction **SHALL** remain registered with an owner and a reopen condition.
+
+## 16. Wave 1 — `itso`: **reject**
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `ITSO-01` | advisory | the clause has no enclosing heading; `R-A-12/13/14` and `R-A-03` both sit under declared headings, so the replacement touches neither |
+| `ITSO-02` | blocking | the **compliant** write fires the earlier event: pinning `IT-R-03`/`IT-R-04` touches `R-A-03` under a declared heading, so `SE-2` ends and `L7` must be unconditional and ordered before `L4` |
+| `ITSO-03` | blocking | `EXPIRED` is unlawful today: the ceiling is unreached, the version has not moved and no bypass was taken |
+| `ITSO-04` | blocking | masking before clipping truncates the **mask**, not the secret: no key bytes leak, but `R-A-03`'s one masked form is not emitted |
+| `ITSO-05` | blocking | `IT-02` survives the drafted replacement: consignment must key on `agents/itso.md` §3, not on a date or phase |
+| `ITSO-06` | blocking | a socket-opening component spec cannot stay published under `spec/`; "frozen and non-governing" does not satisfy `IT-R-06` |
+| `ITSO-07` | blocking | four advisories, not three; floor `>=84.1.0`; no source re-reached, so no closure |
+| `ITSO-08` | blocking | the shipped record asserts a granted verdict at a blob that is not shipped, and no test reads that cell |
+| `ITSO-09` | advisory | base stale and `CHANGELOG.md` co-owned |
+| `ITSO-10` | advisory | `D-13` and the residue question disagree on the means |
+
+Rules: `IT-R-03a` a renderer **SHALL** mask before it clips and **SHALL NOT** emit a partial mask token; `IT-R-07` no `spec/` write that pins a security rule **SHALL** be treated as not firing the earlier event; `IT-R-08` an accepted risk **SHALL** be recorded `EXPIRED` only when one of its stated earlier events has occurred; `IT-R-09` the consignment rule **SHALL** consign only findings non-blocking under `agents/itso.md` §3; `IT-R-10` a component spec that opens a socket **SHALL NOT** remain published under `spec/`.
+
+## 17. Wave 2 — `developer`: approve-with-changes
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `DV-09` | blocking | the split lives in **both** truncators; the line-level edit: a `REDACTED` matcher and `_mask_safe_ends(text, cut)` before `:687`, called by `clip()` (`:701`) and `fit()` (`:749`), with `raw_line` at `:1024` masking first. Measured: 200 exact, mask-only line unchanged, `:299` green, suite green |
+| `DV-10` | blocking | budget 15, not 16; §6.1 item 5 and `AC-13`/`D-17` deleted |
+| `DV-11` | blocking | one failing id at `L2`, not two |
+| `DV-12` | blocking | `views.py:172` and `external.py:298` print the stored line with neither clip nor redaction, and no row covers them |
+| `DV-13` | blocking | base row stale (`54903a7`, 0 lines) |
+| `DV-14` | advisory | the floor is metadata only: no reinstall forced; offline reinstall only with `--no-build-isolation --no-index --no-deps`; replace the literal with `SETUPTOOLS_FLOOR = (84, 1, 0)` |
+| `DV-15` | advisory | new fixture function `mask_token_lines()` beside `sentinel_records()`; new class `MaskTokenCutTest`; the shared `records()` fixture untouched |
+| `DV-16` | advisory | no code change outside `spec/` and `tests/`; the mask title measures a clean heading-set delta |
+| `DV-17` | advisory | without the three test edits, `test_spec_truthup` fails exactly two ids at `L2`; with them, zero |
+
+Rules: `RC-D-01`…`RC-D-05` from the plan step stand, with `RC-D-03` corrected to 15/15/15/24 and `RC-D-06` added — `clip()` and `fit()` **SHALL NOT** emit a fragment of the masked form.
+
+## 18. Wave 2 — `tester`: not accepted as written
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `T2-01` | blocking | `AC-08`'s expected value **is** the defect state; replaced by a parsed-floor row |
+| `T2-02` | blocking | the only disk-reading test is `test_the_authority_blob_is_the_pinned_blob`: one failure, one id |
+| `T2-03` | blocking | no test reads the security row, so `AC-15` cannot redden; split and backed by a new test id |
+| `T2-04` | blocking | `AC-15` expects the falsified sentence to survive; the expected value is `0` |
+| `T2-05` | blocking | `AC-13` and `D-17` withdrawn: both authority numerals are true |
+| `T2-06` | blocking | 15 items / 15 keywords / 15 checks / 24 `S1` / 44 `## ` / 3 `### 11.` / 11 `\| v1.` / 11 blocks |
+| `T2-07` | blocking | the four owed rows with their planted controls: block visibility, whole-token mask at 200 and at `fit`, the frozen-clause diff, and the 15/15/15 count |
+| `T2-08` | blocking | the suite chain must be measured: 1419 base, +7, +2, +2, +1 by landing |
+
+Rules: `T2-01` a floor **SHALL** be parsed, never asserted as a literal; `T2-02` a landing declared red **SHALL** name the module, the id and the count; `T2-03` the release document **SHALL** state that no verdict is granted at the blob it ships; `T2-05` a withdrawn row **SHALL** leave no acceptance obligation and its subject **SHALL** be listed as must-not-change; `T2-08` a landing **SHALL** declare the total its suite run reports.
+
+## 19. Wave 2 — `documentalist`: revision v1 fails the documentation gate
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `DOC-01` | blocking | the Base row and `AC-01` restated at `54903a7`, with the re-measure rule |
+| `DOC-02` | blocking | the `CHANGELOG` bullet is inserted at a text anchor inside its own bullet, never by ordinal, line or heading count, and adds no heading |
+| `DOC-03` | blocking | the cut note needs seven named sections in order; the OD report needs the four columns of `agents/team_lead.md` |
+| `DOC-04` | blocking | the release document's Authority row names `ef668c20`/3237 and the shipped pair appears `0` times |
+| `DOC-05` | blocking | `git diff --name-only 5ce5d71..a0a9c41 -- spec/` is empty, so the range is vacuous; the honest range moves the file |
+| `DOC-06` | blocking | the Security row must read withheld, not granted |
+| `DOC-07` | blocking | `DB-16` has no carrier in either document |
+| `DOC-08` | blocking | `docs/README.md:13` still says "local GUI" |
+| `DOC-09` | blocking | the as-built row is falsified; correct it by prose or cell, never with a fence (`untraced_fences()`) |
+| `DOC-10` | blocking | append to the closure note's §2 table; a `## 14.` reddens the heading assertion |
+| `DOC-11` | blocking | revision v2 needs the per-finding disposition table (this record's §13 of the plan) |
+| `DOC-12` | advisory | `AC-06` is vacuous: it passes at base and reddens nothing |
+
+Rules: `R-DOC-01`…`R-DOC-11` as returned; `R-DOC-02` an entry **SHALL** be anchored by text inside its own bullet; `R-DOC-09` an as-built correction **SHALL** name the broken surface and **SHALL NOT** add a fence; `R-DOC-11` each revision **SHALL** record, per cited id, adopted / withdrawn / rejected with the ruling.
+
+## 20. Wave 2 — `product_designer`: reject as written, repairable in v2
+
+| id | Sev | Contribution |
+| --- | --- | --- |
+| `PD-D1` | blocking | `fit()` also splits the token, measured at widths 80 and 120: the token must be a preserved token for both truncators |
+| `PD-D2` | blocking | the design gate is declared and never discharged: `docs/tasks/transcript-renderer.md:22` reads `product_designer **pending**`, `:303` repeats it |
+| `PD-D3` | blocking | `L5` edits two design-owner documents and names no designer review while `L6` names one |
+| `PD-D4` | blocking | five additive-discipline trap classes, not three: seven `as-built:` markers, the exact 17-file set, the `assertIn` literals, the `Derived from:` equalities, and the fence-trace rule |
+| `PD-D6` | blocking | the withdrawal needs a record line: `docs/README.md:13`, four `CHANGELOG` hits, and the withdrawn file's own design-silencer clause |
+| `PD-D5` | advisory | the rendered bytes of a masked line **do** change; truncating a mask is a defect in its own right; the byte-identity list must be stated |
+| `PD-D7` | advisory | `PD-05` still holds: the `select` prompt is untouched; the demo should be run with the venv interpreter and its output quoted |
+
+Rules: `R-PD-6` `fit()` **SHALL NOT** shorten or split the token and the cap **SHALL** remain exact; `R-PD-7` a cut that changes rendered bytes **SHALL** carry a recorded designer review naming surfaces and widths; `R-PD-8` a landing editing a design-owner document **SHALL** name `product_designer` in its gate; `R-PD-9` a design-record correction **SHALL** add and **SHALL NOT** add an untraceable fence; `R-PD-10` no record **SHALL** describe the withdrawn spec as an existing surface.
+
+## 21. Wave 2 — `operator_delegate`: the batched answers
+
+Five questions, all carrying an endorsed recommendation, so none returned to the operator (`agents/operator_delegate.md` rule 3). Answers in French in the run record; the plan's §9 carries the follow-up report marked *determine before next run*.
+
+| id | Answer | Determining role |
+| --- | --- | --- |
+| `Q1` (`OD-RC-1`) | withdraw `spec/orchestrator_gui.spec` from `spec/` | `itso`, `IT-R-06`, rule 2 |
+| `Q2` (`OD-RC-2`) | re-issue `SE-2` at the same ceiling, at the new blob, before the granted verdict | `itso` + `D-04`, `IT-R-07` |
+| `Q3` (`OD-RC-3`) | formal time-bound risk acceptance, six fields, owner `itso` | `itso`, rule 2; rule 8's written carrier |
+| `Q4` | authorise the removal of the committed spec file | `itso`, `IT-R-06`, Part A §2 |
+| `Q5` | authorise one-batch OD delegation next cycle | `AGENTS.md`, `agents/team_lead.md` OD §1 |
+
+## 22. What this review reconciled, and what it left open
+
+- **Reconciled, and the resolution is `D-06`:** the plan-step position that the mask fix could be code-only (`PD-01`, `D-06` as drafted) against the ITSO's `ITSO-02`. Rule 2 decides: the norm is pinned, the write therefore touches a declared security heading, and the `SE-2` re-issuance becomes part of that same write rather than a conditional landing. `D-11` and `D-13` follow.
+- **Reconciled, and the plan-step numeral is corrected:** `*Check:*` 16 (`SP-01`, `DV-06`, `RC-D-03`) against the measurement — 15, confirmed independently by three seats.
+- **Reconciled, and a plan-step finding is withdrawn:** the §12 numeral "defect" (`TS-04`) against `ARCH-03`/`SP-RC-05`/`T2-05`. Both numerals are true at the commits they name, so the item, the decision and the check go.
+- **Reconciled against the analyst:** `AN-04`'s "re-issue is a precondition" is not a precondition of the write but a consequence of it; `AC-17` and `D-11` carry it.
+- **Left open by design, not by omission:** the ITSO's reject stands until `L4`; the tester's acceptance set is only as good as the landings that measure it; and `BLK-RAW-UNMASKED`'s at-rest half is accepted with a bound, not repaired.
+- **Nothing a seat asserted was set aside as wrong.** One premise the primary thread gave the seats was wrong again — the base — and four seats corrected it independently.
