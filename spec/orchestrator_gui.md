@@ -11,6 +11,40 @@ the earlier idea of a local tkinter window.
 
 ## What you can do with it
 
+### Orchestrator
+
+The release authority of the repository (release v2.3.0). A single file merges
+three parts, each with its own numbering:
+
+- **orchestration**: the local agent control plane: the `orchestration` console
+  (create/start/status/show/stop/resume/retry/approve, agent detection and
+  control, sandboxes, transcripts, MCP server, monitoring GUI), the module
+  layout, the guardrails, the two-phase tokens, the exit codes and the run
+  phase rules.
+- `start` accepts `--no-stdin`: the console never reads stdin — when a step
+  fails with open operator decisions, they are printed (`The agent needs
+  operator decisions …`) and the run exits 1, as on a non-TTY, even in an
+  interactive terminal.
+- The orchestrator is also integrated into the GUI to be able to trigger a flow
+  on the .spec or .md files in French and English
+
+### Monitoring
+
+- **Watch**: `achat runs list`, `achat status RUN_ID [--watch]`,
+  `achat show RUN_ID STEP`, `achat transcript RUN_ID [--raw] [--last N]`.
+- **Control** (mutating, token-gated): `achat issue-token RUN_ID
+  {stop,resume,retry}` then `achat stop|resume|retry RUN_ID --token …`. Without
+  a valid, unused, unexpired token the action is refused.
+- **Maintain**: `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzips
+  oversized transcripts.
+- **GUI**: `achat monitor` — local tkinter window (read-only polling, live
+  tail, WCAG 2.2 AA, WSL/SSH-X11/native Windows, modal `default="no"` for the
+  only mutating action).
+- **MCP**: `mcp` — stdio JSON-RPC server, read-only tools
+  (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
+
+## Flow and agent profile management
+
 - **Watch the flow**: list of runs, per-step status refreshed every second,
   transcript viewer with live tail, everything redacted (`***REDACTED***`).
 - **See pending questions**: the open operator decisions (ODs) and
@@ -26,6 +60,47 @@ the earlier idea of a local tkinter window.
   elapsed time, decisions register). Every hub call is audit-logged and
   redacted.
 
+## Agent key subscription management
+
+An **AI providers** page lists every agent provider present on the machine.
+Local to this machine: your subscriptions and your keys are never shared with
+a common project.
+
+- **One card per provider** — Anthropic (Claude Code), Google (Antigravity),
+  OpenAI (Codex CLI), Mistral (Vibe CLI), OpenRouter (via OpenCode), Qwen
+  Code (Alibaba), Kimi Code (Moonshot AI): a "Use this provider" button, the
+  installed version, and a "Connected" or "Ready for agents" state.
+- **Two authentication modes**:
+  - **Subscription**: no key field — the Codex CLI is "subscription only", it
+    takes no API key.
+  - **API key**: masked field (`…FwAA`) with "Replace key", "Save", "Remove
+    key". The key stays on this machine, in a file reserved for your account
+    (or in the CLI's config file); it is never re-displayed nor shared with a
+    project, and no secret enters the container (R-OG-4.3).
+- **Usage tracking**: percentage consumed and reset date (session,
+  `weekly_all`, 7-day window, monthly subscription); an exhausted quota
+  shows the refusal date and the timestamp of the CLI's last call; when the
+  provider publishes no percentage (Antigravity), the hub's own measurement:
+  tokens consumed in the current window, estimate drawn from exhausted
+  windows, with the run detail.
+- **"Test" button**: the number of detected models (0 models when nothing is
+  connected).
+- **Not-yet-connected agents** (Qwen Code, Kimi Code): connect them in a WSL
+  terminal via `./host_bridge/agent_clis_setup.sh` (or `qwen` directly, then
+  `kimi login --region global`); once connected, the hub can use them like the
+  others. For Kimi, the Kimi for Coding subscription (kimi.com) is not read
+  here; API-key mode would show the Moonshot balance.
+- **Ollama (local model)**: an "Enabled" card — image
+  `ollama/ollama:0.40.21`, running version, NVIDIA GPU, "Stop" button, and
+  the OpenAI-compatible API at `http://127.0.0.1:11434/v1` (loopback only:
+  Ollama has no authentication; stopping keeps the models). Model list with
+  size and quantization; "Measure" probes native tools (native tool call →
+  the model can run an agent run; text answer → Discussions only),
+  "Download" / "Uninstall" give back or restore its gigabytes. Its models
+  serve Discussions and, with measured native tools, agent runs via
+  OpenCode — slower and less capable than an online model, for simple tasks
+  only.
+
 ## How it runs
 
 `docker build` from the Dockerfile next to the spec, then `docker run` with the
@@ -33,17 +108,9 @@ console state mounted read-only and the port published on loopback only
 (`127.0.0.1`). A non-loopback bind is refused. No secret ever enters the image
 or its environment. Clean shutdown on SIGTERM.
 
-## Safety rules
-
-Read-only by default. Every mutating action (stop/resume/retry, token issuance,
-profile draft write, hub answer) requires a valid two-phase token or an
-explicit `confirm: true` in the same request. The interface never kills a
-process and never writes under `spec/`.
-
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec) (component
-v1.2). See also [spec/monitoring.spec](monitoring.spec) for the monitoring
-feature set exposed over HTTP, and [AGENTS.md](../AGENTS.md) for the team
-workflow and the blob pin.
+checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec) and
+[AGENTS.md](../AGENTS.md) for the project build team workflow and the blob pin.
+The monitoring.spec GUI is not built.

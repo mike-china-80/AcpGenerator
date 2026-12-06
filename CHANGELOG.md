@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `orchestration start` gains `--no-stdin` (source: operator request on the
+  workflow console): the console never reads stdin — when a step fails with
+  open operator decisions they are printed (`The agent needs operator
+  decisions …`) and the run exits 1, the non-TTY behavior, even in an
+  interactive terminal. Guard tests: `tests/test_orchestration_no_stdin.py`.
+  Documented in the bilingual GUI mirrors `spec/orchestrator_gui.fr.md` and
+  `spec/orchestrator_gui.md`.
+
+- The orchestrator GUI human-readable mirrors (`spec/orchestrator_gui.fr.md`,
+  `spec/orchestrator_gui.md`) now describe the **AI providers** page — agent
+  subscriptions and API keys: one card per provider (Anthropic, Google,
+  OpenAI, Mistral, OpenRouter, Qwen, Kimi), subscription vs API-key modes
+  with the key kept on the machine only, usage tracking with reset/exhaustion
+  dates, the "Test" button, the not-yet-connected agents and the local Ollama
+  card (source: `spec/orchestrator_gui.fr.md`).
+
 - The `v2.3.0` release cut (source: `spec/acpgen_and_monitor.spec`, DEV
   environment; plan `docs/plans/acpgen-v2.3.0-release-cut-plan.md` revision v2):
   the masked form is now one token on every surface - `raw_line` masks before it
@@ -36,11 +52,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the four deviation rows (`DEV-WEB-1`…`DEV-WEB-3` with `Expiry: none`,
   `DEV-WEB-4` with `class: process`) and the analyst's closure. The request
   file is byte-unchanged, no file under `spec/` is touched and no test module
-  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` was
-  blocked at the time of this landing by a landed conflict (`REG-14`); the
-  operator routed it afterwards and `I0b` landed as `C1` + `C2`, recorded in
-  `docs/tasks/achat-web-cli-i0b.md`: the landed `R-A-15` register and its six
-  fields stay, and `SE-2` moves to `2027-02-06T00:00:00Z`.
+  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` and
+  every increment after it stay blocked by a landed conflict: another request
+  committed `R-A-15` and `### 11.3` at `7ff8e79` with six register fields that
+  differ from the plan's declared set and with `SE-2` re-issued at
+  `2027-03-06T00:00:00Z`, where the plan requires `2027-02-06T00:00:00Z`. The
+  routing decision belongs to the operator (`REG-14`).
 
 - Plan-review revision v7 of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` is reconciled
@@ -315,6 +332,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   write voids, and `tests/test_spec_truthup.py` pins the landed six-field
   register, the new heading and the empty register region. Task note:
   `docs/tasks/achat-web-cli-i0b.md`.
+
+- Bilingual spec-mirror backport (source: `spec/orchestrator_gui.fr.md`,
+  `spec/acpgen_and_monitor.fr.md`, `spec/monitoring.fr.md`): the English
+  human-readable mirrors `spec/orchestrator_gui.md`,
+  `spec/acpgen_and_monitor.md` and `spec/monitoring.md` now carry the same
+  content as their French counterparts, per `AGENTS.md` "Language" — the
+  Orchestrator and Monitoring sections and the flow/agent-profile and
+  agent-key-subscription headings in the GUI mirror, the Part B / Part C
+  bullets dropped from the authority mirror, and the safety-rules section
+  dropped from the monitoring mirror.
 
 - `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
   revision v6 of `docs/plans/achat-web-cli-plan.md` folds the operator's three
