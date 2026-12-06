@@ -63,16 +63,17 @@ of the independent review requires both to be named rather than implied
   (`git show --pretty=format: --name-only 262da8a` → `docs/tasks/achat-web-cli-i0b.md`,
   `tests/test_spec_truthup.py`), and `7512a59` carries this note's one
   `CHANGELOG.md` sentence inside that commit's release-document set, which
-  reconciles the same authority blob for the v2.3.0 release record. Neither
-  commit stages a path the note leaves unnamed, and no path of this follow-up
-  rides on `git add -A`.
+  reconciles the same authority blob for the v2.3.0 release record; a later
+  revision of the note is carried alone, note only, the same way (`b617d2c`).
+  Neither commit stages a path the note leaves unnamed, and no path of this
+  follow-up rides on `git add -A`.
 - **The authority blob the landing stands on:** `spec/acpgen_and_monitor.spec`
   at sha256
   `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304`
-  lines, identical to the committed blob at `HEAD`
-  (`262da8a22d6644971f0e4f59d48e1ee13ab65689`):
-  `git show HEAD:spec/acpgen_and_monitor.spec | sha256sum` → `2df8299c…27dd`,
-  `| wc -l` → `3304`, and the on-disk pair is the same one.
+  lines — the pair `e72aa40` pinned in `tests/test_spec_blob_pin.py`, identical
+  at `262da8a`, at the tip when this line was written (`b617d2c`) and on disk:
+  `git show <rev>:spec/acpgen_and_monitor.spec | sha256sum` → `2df8299c…27dd`
+  and `| wc -l` → `3304` at each.
 - **Paths this follow-up does not own and does not stage**, returned to their
   own concurrent request: `spec/acpgen_and_monitor.md`,
   `spec/acpgen_and_monitor.fr.md`, `spec/monitoring.md`,
