@@ -46,8 +46,8 @@ tree. `C2` exists because a commit cannot carry its own SHA.
 | `C2` | [`tests/test_spec_blob_pin.py`](../../tests/test_spec_blob_pin.py) | `spec_specialist` | `PINNED_COMMIT` / `AUTHORITY_SHA256` / `AUTHORITY_LINE_COUNT` re-pointed at `C1`'s blob; `MONITORING_*` unchanged |
 | follow-up | [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py) | `spec_specialist` | one appended test, `test_the_retired_clause_survives_only_as_the_register_pointer`: `AC-21`'s retirement element asserted in the landed shape, with a planted control per count (section 5) |
 
-The `follow-up` row is this attempt's own edit, and it is the only file the
-follow-up writes: no byte under `spec/` moves with it
+The `follow-up` row is this attempt's own test edit, and it is the only test
+module the follow-up writes: no byte under `spec/` moves with it
 (`spec/acpgen_and_monitor.spec` stays sha256 `2df8299c…` at `3304` lines and
 `tests/test_spec_blob_pin.py` stays `C2`'s), so the authority's blob and the
 ITSO verdict owed at it are the ones `C2` records.
@@ -57,16 +57,22 @@ of the independent review requires both to be named rather than implied
 (section 7.1):
 
 - **Three paths, staged by explicit pathspec:** `tests/test_spec_truthup.py`,
-  `docs/tasks/achat-web-cli-i0b.md` and `CHANGELOG.md`. The commit is created
-  for those three paths by an explicit pathspec — never `git add -A`, never
-  `git commit -a`.
+  `docs/tasks/achat-web-cli-i0b.md` and `CHANGELOG.md`. Each is staged by name —
+  never `git add -A`, never `git commit -a`. The three land in two commits of
+  this follow-up: `262da8a` carries exactly the note and the test
+  (`git show --pretty=format: --name-only 262da8a` → `docs/tasks/achat-web-cli-i0b.md`,
+  `tests/test_spec_truthup.py`), and `7512a59` carries this note's one
+  `CHANGELOG.md` sentence inside that commit's release-document set, which
+  reconciles the same authority blob for the v2.3.0 release record. Neither
+  commit stages a path the note leaves unnamed, and no path of this follow-up
+  rides on `git add -A`.
 - **The authority blob the landing stands on:** `spec/acpgen_and_monitor.spec`
   at sha256
   `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304`
   lines, identical to the committed blob at `HEAD`
-  (`fec84a2687960e0376936d3e904f16f51e7d5acc`):
+  (`262da8a22d6644971f0e4f59d48e1ee13ab65689`):
   `git show HEAD:spec/acpgen_and_monitor.spec | sha256sum` → `2df8299c…27dd`,
-  `| wc -l` → `3304`.
+  `| wc -l` → `3304`, and the on-disk pair is the same one.
 - **Paths this follow-up does not own and does not stage**, returned to their
   own concurrent request: `spec/acpgen_and_monitor.md`,
   `spec/acpgen_and_monitor.fr.md`, `spec/monitoring.md`,
@@ -371,8 +377,9 @@ OK (skipped=11)
 Green with `C2` in place: the pin's constants name `C1`'s blob, so no module
 refuses `C1`'s six files.
 
-**Re-measured at this follow-up's tree**, at `HEAD` (`fec84a2`) plus the one
-appended test and nothing else. The runner and the interpreter are unchanged.
+**Re-measured at this follow-up's tree** — `fec84a2` plus the one appended test,
+which is the tree `262da8a` now carries — and nothing else. The runner and the
+interpreter are unchanged.
 
 ```
 cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_truthup
