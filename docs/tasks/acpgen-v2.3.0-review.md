@@ -1240,3 +1240,225 @@ open.
    corrections) and `N-7` (re-derive the total at the landing that carries it).
 
 Nothing in this section authorises a merge, a version branch or a tag.
+
+## 10. Review step 4 — the closure landing (`3fcf7ef..HEAD`), decision `NOT ACCEPTED`
+
+### 10.0 The decision, and what it rests on
+
+The thirteen landings of plan revision v12 (`C1b`, `C1`, `C2a`, `C2d`, `C2c`,
+`C2b`, `C2e`, `C3`, `C4`, `C5`, `C5a`, `C6`, `C7`) are reviewed read-only here
+against the plan's own acceptance table. **The behavioural landing is sound and
+reproducible** (section 10.2), and the `itso` verdict **holds at the shipped
+blob** (section 10.4). What fails is the record set: five shipped documents state
+things the shipped tree refutes, and one of them contradicts the granted verdict
+it is the carrier of. The decision is therefore `NOT ACCEPTED` with a
+**documentation-only** blocking set (section 10.5): no module, no rendered
+string and **no `spec/` write** is required to close it, and any `spec/` write
+would void the verdict at `ef668c20`/3237 instead of repairing the record.
+
+### 10.1 Base of measurement
+
+| Field | Value | Command |
+| --- | --- | --- |
+| Worktree / branch | `/mnt/c/DEV/AcpGenerator`, `task/acpgen-v2.3.0` | `git rev-parse --abbrev-ref HEAD` |
+| Revision | `28b956bb568fe67623d7309da4e3bb672fdf83ca`; 13 commits after `3fcf7ef` | `git rev-parse HEAD`; `git log --oneline 3fcf7ef..HEAD \| wc -l` |
+| Tree | clean before and after this pass; nothing created, modified or deleted except this section | `git status --porcelain` -> 0 lines, both times |
+| Authority blob | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines; component `8140ed22…`, 127 lines | `sha256sum`, `wc -l` over the worktree and over `git show HEAD:spec/…` |
+| Interpreter | win64 CPython **3.14.7**, sqlite 3.50.4, repository `.venv` (Windows interop from the WSL2 shell) | `./.venv/Scripts/python.exe -V` |
+| Only `spec/` write of the pass | `5ce5d71` (`C2a`); **no `spec/` path after it** | `git log --oneline 3fcf7ef..HEAD -- spec/`; `git diff --name-only 5ce5d71..HEAD -- spec/` -> empty |
+| Delegation | one read-only generic child per role, each given its role id, the worktree and the exact profile path: `tester` (`agents/tester.md`, section 10.3) and `itso` (`agents/itso.md`, section 10.4). Both sessions are independent of the `C4`/`C5` sessions and read `AGENTS.md` first | the two contributions below |
+
+### 10.2 What this pass measured itself
+
+| Check | Command | Measured |
+| --- | --- | --- |
+| Acceptance suite, clean tree, at `HEAD` | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1419 tests in 57.878s`, `OK (skipped=11)`, exit **0** |
+| The eleven skips, by id | loader walk: `testsRun` 1419, `skippedCount` 11, each `case.id()` — 5 × `test_achat_confirm`, 1 × `test_achat_token_surface`, 4 × `test_achat_state.PermissionTests`, 1 × `test_achat_exitcodes` | set equal to the plan's enumeration; `AC-3` green |
+| Pin constants match the shipped blob | `tests/test_spec_blob_pin.py:82-86` | `5ce5d71…`, `ef668c20…`, `3237`, `8140ed22…`, `127` |
+| Three component declarations | `spec:58`, `spec:1816`, `orchestration/__init__.py:3`, `--version` | all `1.17.0`; `--version` -> `… 1.17.0` |
+| One granted verdict | `git grep -n 'GRANTED' HEAD -- docs/tasks docs/releases \| grep -v WITHHELD` | **1** row: blob, `HEAD` `6639bbf`, interpreter, platform, umask, §1 consultation `10:43:13Z-10:47:53Z`, `SE-2` and `SE-1` with bounds |
+| Nothing executable after the verdict's commit | `git show --name-only --format='' 4196d37 a0a9c41 28b956b` | 4 paths, all under `docs/`; no module, no `spec/` |
+| Five refusals, one channel each | `create … --phase staging`; `start <12-hex> --phase prod`; `start <12-hex> --phase dev`; `issue-token --sandbox s stop --phase prod`; `issue-token --sandbox s sandbox_run`; a 200-byte operand | 35 cols / exit 2; 77 / exit 1; 77 / exit 1; 67 / exit 2; 67 / exit 2; 36 cols, value absent; **no `.acp-orchestrator/` created by any of them** |
+| Provenance from the act | `Store.create` with no operand, `phase="prod"`, `phase="staging"` | `('dev','default')`, `('prod','explicit')`, `phase must be dev or prod.` |
+| Renderer maps, never echoes | `views.runs_text` / `status_lines` with `staging\nINJECTED`, `NULL`, `''`, `dev`+`unrecorded` | `phase unknown`, `phase -`, `phase -`, `phase dev`; marker on `status` line 1 only; widest runs row **61**, widest phase-bearing line **62** |
+| Token binding spends, irreversibly | `issue_sandbox_token(..., phase="prod")` then `consume(..., phase="dev")` then the matching value | refusal `--phase does not match the token issued for this sandbox run.`, `used` -> **1**, retry refused |
+| Migration | legacy file without the columns; second open; half-migrated file | `phase TEXT NOT NULL DEFAULT 'dev'`, `phase_source … 'unrecorded'`; row `('dev','unrecorded')`; second open idempotent; half-file -> one `WorkflowError` naming the path and `phase` |
+| `phase_source` CHECK / `phase` unenforced | `UPDATE … phase_source='bogus'`; `UPDATE … phase='staging'` | `IntegrityError` / **accepted** — exactly `DB-08`'s stated debt |
+| MCP operand | `mcp._validate_arguments` on `orchestration_sandbox_run` | `required=['name','request','phase']`, `phase` enum `["dev","prod"]`, undeclared key refused, value never echoed |
+| Frozen surfaces | `AC-10`/`AC-16`/`AC-21`/`AC-30`/`AC-33` greps | 11 register rows / 0 `v1.16` / 14 `R-A` blocks / 2 `1.15.0` lines / 1 reader claim; no `default="dev"`; one `PHASES = `; no `resolve_phase`; one `formatter_class`; `PRAGMA user_version` 0 hits; `spec_release('.')` -> `v2.3.0` |
+| `AC-7` | `git grep -o 'count e26062a\.\.HEAD' HEAD -- '*.md' ':!docs/plans/*' ':!docs/tasks/acpgen-v2.3.0-review.md'` | **0** |
+
+### 10.3 The `tester` contribution (third independent session, at `28b956b`)
+
+Frame: read-only, `git status --porcelain` 0 lines before and after, nine
+targeted modules and classes executed (**187 tests, 0 failures, 0 errors**:
+`test_spec_blob_pin` 26, `test_spec_truthup` 43, `test_release_docs` 19,
+`test_orchestration_phase` 32, `test_orchestration_phase_migration` 19,
+`test_orchestration_monitoring_gui` 6, `test_acpgen_gui` 33, `test_suite_size` 6,
+`test_orchestration_transcripts.SkipSetTest` 3). It did not run the acceptance
+command; this pass did (section 10.2).
+
+Per-check disposition of the 35 rows: **28 green**, **3 red**
+(`AC-8`, `AC-15`, and the landing's own record rows of the condition register),
+**3 partial** (`AC-3` because the full run was reserved to this pass; `AC-21` and
+`AC-34` for plan text, see 10.7), **1 expected not yet** (`AC-13`, now green).
+Independently reproduced: the pin and its constants, the two accepted risks
+field-wise across the three carriers, `AC-14`'s widths (runs
+57/58/57/57/61/55, status 49/50/59/62/53/47 — both series equal to the plan's),
+`AC-30`'s 33 parsers with 33 pinned formatters, `AC-31`'s surface offsets and
+`S1`/`S2` widths, `AC-32`'s two one-path governance commits, `AC-33`'s frozen
+surfaces. Its **NOT ACCEPTED** rests on the five blocking findings now in
+section 10.5, four of which this pass re-measured and confirmed, and on the
+`AC-8` ungraded-commit clause. Declared limits of that session: no acceptance
+run, `AC-31`'s `S5`/`S6` by construction only, no `5bee32a` checkout for the two
+baseline-width rows, no POSIX host.
+
+### 10.4 The `itso` contribution (third independent session, at `28b956b`)
+
+Frame: read-only, nothing written under `spec/`, three targeted modules executed
+(26 + 51 tests, green), review clock `11:13Z-11:22Z`.
+
+- **Pin and verdict integrity: intact.** The verdict quotes the blob the tree
+  ships (`ef668c20`/3237, `8140ed22`/127), the written text equals the committed
+  text, `git log 5ce5d71..HEAD -- spec/` is **empty**, the pin constants name the
+  shipped blob, exactly one `Version` row exists under `spec/`, `spec_release()` still
+  reads `v2.3.0`, `git diff --name-only 6639bbf..HEAD` carries **four docs paths
+  only**, and the record's condition `C-1` is closed (`AC-13` -> exactly one row).
+- **The two accepted risks are field-wise equal** in the authority, the release
+  document and the closure note: `SE-2` six fields, residual scope **8/8/8**, the
+  ceiling byte-identical, the three earlier events present in all three; `SE-1`
+  as a 490-character verbatim quote plus a separately labelled registration row,
+  residual scope **2/2/2**, both accountable roles named. No field is missing,
+  divergent or weaker in any carrier, and the release document is the only
+  carrier of the operator's verbatim delegation, as `SE-2`'s Owner field requires.
+- **Security behaviour re-driven:** no refusal echoes an operand (two of them
+  drive the seam), a refusal creates no state, the phase mismatch spends the
+  token irreversibly while wrong name/action/expiry do not spend it, the renderer
+  maps every stored value, `CHECK` guards `phase_source` while `phase` stays
+  unenforced as declared, the half-migration path refuses without a
+  `ProgrammingError`, `tokens.id` stays a sha256 and the raw token is absent from
+  the database file, no `signal`/`os.kill` outside `control.py`, no
+  `socket`/`http`/`ssl`/`urllib` in the GUI module, `0700`/`0600` hardening
+  unchanged, no new dependency, network surface or credential path, and no test
+  assertion weakened (one renamed test whose assertion widened `range(1,12)` ->
+  `range(1,15)`).
+- **Six findings, none blocking**; two of them (the per-landing table's missing
+  `C5`/`C5a`/`C6` rows, and the half-migration refusal printing an absolute
+  profile path) are carried in 10.5 and 10.6 here.
+- Its §1 consultation was **re-performed** for this review with a UTC stamp per
+  source; OSV, the GitHub advisory feed and the KEV feed refused the reader in
+  that session and are declared a gap **of that session**, not of the record.
+- **`verdict at HEAD: HOLDS`**; blocking set: none.
+
+### 10.5 The consolidated blocking set (documentation only)
+
+Each item is a claim a shipped document makes about the shipped state that the
+tree refutes, measured at `28b956b`. None needs a module change, and **none may be
+repaired by a `spec/` write**: a `spec/` write voids the verdict at
+`ef668c20`/3237 and forces the whole gate again.
+
+1. **The closure note still reports the security condition open, in the present
+   tense, inside a live register.** `docs/tasks/acpgen-v2.3.0-closure.md:832`
+   reads "`B-3`, and with it `C9`, `C12`/`IT-10`, `IT-11` | **open until `C5`**:
+   the ITSO verdict at the shipped blob `ef668c20...` / 3237 is **owed**", and
+   `:960` reads "closes none of `B-3`, `C9`, `C12`, `IT-10` or `IT-11`". The
+   verdict is granted (`docs/tasks/acpgen-v2.3.0.md:1129`) and the aggregate note
+   reports those rows closed (`:1341`); the release document links this very note
+   as a carrier. **Correction:** the row and the sentence state the granted
+   verdict, its blob and its commit. `git grep -n 'open until' docs/tasks/acpgen-v2.3.0-closure.md`.
+2. **`docs/tasks/spec-blob-pin.md` still says the ITSO judgement is owed at this
+   blob, and still says its own section 2 enumerates eight heading rows.**
+   `:488` "that is the ITSO's judgement at this blob, and it is owed"; `:489` "The
+   ITSO review is owed and no ITSO session exists"; `:516` the same; `:480-484` "section
+   2 of this note still enumerates **eight** heading rows" while section 2 now
+   enumerates **nine** (`awk '/^## 2\./,/^## 3\./' … | grep -c '^| [0-9]'` -> `9`).
+   **Correction:** the verdict is named with its blob and commit, and the lag
+   sentence is dropped because the sweep it points at has run.
+3. **The stale pin/verdict sentence survives in `docs/dependency-advisories.md`.**
+   `:90-91` "the verdict is the ITSO's and it is owed at this blob (review finding
+   `B-3`)"; `:283-284` "the security verdict at `authority@8fc1bd41` is owed
+   (review finding `B-3`)". `AC-15`'s own command covers `'*.md'` and the sweep
+   classified only the files this pass owns (`closure:493-501`), so this residue
+   was never read. **Correction:** the two sentences name the granted verdict at
+   `ef668c20`/3237, dated, or are banner-marked. This is the class `7b2a59c`
+   repaired in `transcript-reader-redaction.md:206`.
+4. **The release document states a numeral against the branch head that the tree
+   refutes.** `docs/releases/v2.3.0.md:418` — Mermaid node `A["the tree at the
+   task branch head"]` -> `B["unit + acceptance suite<br/>**1400 tests**, 11
+   declared skips<br/>0 failures on win64"]`, where the tree runs and collects
+   **1419** (`:371` and `:440` of the same document, and section 10.2 here).
+   `1400` is the `17f18a4` figure, i.e. pre-`C3`, and the plan's `N-7`/`AC-34`
+   forbid a total typed against `HEAD`. **Correction:** the node carries `1419
+   at a0a9c41`.
+5. **`AC-8`'s "ungraded commit" clause is red, and a commit message claims work
+   that is not in the tree.** `docs/tasks/acpgen-v2.3.0-closure.md` section 2 has
+   no row for `6639bbf`, whose own message says "Section 2 gains a C4 row for this
+   record commit", and no row for `C5` (`4196d37`), `C5a` (`a0a9c41`) or `C6`
+   (`28b956b`), although the table promises "Later landings add their own rows and
+   their own commits" (`:115-119`). The declaration-path half of `AC-8` is green
+   (the Scope row is now true of its own commits, and the landing paths are
+   named). **Correction:** four rows with kind, paths and the reservation column.
+
+### 10.6 Non-blocking findings
+
+| # | Finding | Evidence | Disposition |
+| --- | --- | --- | --- |
+| 1 | `docs/tasks/acpgen-v2.3.0.md` §4.1 calls `1400` "the tree's current figure … the landing's", and its delta decomposition `63 = 6 + 32 + 19 + 6` omits the 19 tests `C3` itself added | `:420-436`; `git log -S 'Ran 1400 tests in 57.878s' -- docs/tasks/acpgen-v2.3.0.md` -> `9fdc424` only; loader walk at HEAD -> 1419 | doc-only: restate at `a0a9c41`, or label the figure `17f18a4` |
+| 2 | `DB-10` is cited for a subject it does not own: "a stored `explicit` proves no act (`DB-10`)" | `CHANGELOG.md:382`, `docs/releases/v2.3.0.md:303`, `:781`, against the document's own table at `:668` and the closure note `:839`; the correct code is `DB-08` | wording; three cells |
+| 3 | The half-migration refusal prints an absolute path including the user profile directory | `orchestration/state.py:153-157`; measured `C:\Users\…\.acp-orchestrator\state.sqlite3 carries phase_source without phase: …` | compliant with `13.3` and local-only; leave for the next blob |
+| 4 | The new undeclared-argument refusal echoes the caller's **key** | `orchestration/mcp.py:127`; `repr()` escapes control characters, no value is echoed | observation; no action |
+| 5 | `tests/test_spec_blob_pin.py:103` comment says "Appended at index 8" while the locator sits at index 6 ("position 7 of 9") | the note reconciles it at `spec-blob-pin.md:113`, `:445` | comment only |
+| 6 | A whitespace-only stored phase renders `-` (`phase_label` strips) while `R-A-12` says `-` for `NULL`/empty and `unknown` for any other non-empty value | probe: `phase="   "` -> `phase -` | safe and documented as "absent (empty)"; align the wording at the next permitted write |
+| 7 | `AC-27` anchors `SE-1`'s quote at `spec:2589-2596`; at the shipped blob those lines are Part B §11 and the quote is at `2723-2729` | `docs/plans/acpgen-v2.3.0-closure-plan.md:275`; the closure note cites `2723-2729` | plan text, not a live claim |
+| 8 | The verdict's `F4` numeral ("the sweep returns 2 rows") does not reproduce: measured 1 at `6639bbf` and 1 at `4196d37` | `docs/tasks/acpgen-v2.3.0.md:1252` | record only; `AC-13` unaffected |
+| 9 | The GUI snapshot allowlist (`_public_row` strips `endpoint`) is asserted by no test, and POSIX at-rest modes stay unmeasured on this host (`os.umask(0o022)` -> `0o0`) | `git grep -rln 'endpoint' -- tests/` -> 0 files | carried evidence gap, unchanged and unclaimed |
+
+### 10.7 Plan-text defects (not landing defects)
+
+- **`AC-21`'s first numeral cannot reproduce**: `grep -c 'DEFAULT_PHASE = "dev"'`
+  -> `0` because the plan's own §3.2 mandates `DEFAULT_PHASE = PHASES[0]`. The
+  note withdraws the typed literal at `closure:772-788` (dated `9fdc424`) and
+  every substantive clause is green.
+- **`AC-30`'s and `AC-17`'s width numerals** (136/196/198, 121/127, 120/313) are
+  the `5bee32a` baseline; the post-landing value is 80 on all six pages. A
+  baseline cannot be re-measured after the change that moved it, and neither cell
+  restates it as current.
+- **`AC-19`'s red-evidence grep** (`'strictly increasing'` -> 0) still returns 0,
+  but the assertion it stands for exists
+  (`tests/test_spec_truthup.py::test_the_s1_items_are_asserted_as_markers_and_can_redden`,
+  with gap and duplicate controls, green).
+- **`AC-34`'s self-referential count** cannot be verified from outside the plan;
+  35 `**AC-` rows are present and the eight numerals spot-checked here reproduce.
+
+### 10.8 Not verified by this pass
+
+- **No POSIX run.** Every figure is win64 only; `BLK-POSIX-FIXTURE` is unchanged
+  and `IT-3`'s at-rest permission control stays unmeasurable here.
+- **No `5bee32a` checkout**, so the two baseline-width cells of `AC-17`/`AC-30`
+  are quoted, not re-measured; no checkout and no stash were taken, per the
+  read-only frame.
+- **`AC-31`'s `S5`/`S6` by execution** — an MCP stdio session and the Tk status
+  pane were read as code (`mcp.py:168`, `monitor.py:335`, `monitoring_gui.py:172`)
+  and not driven; Tk was never started.
+- **Oracle, ODT, browser and WCAG claims** (`BLK-ORACLE-05/06`, `BLK-ODT-07`,
+  `BLK-WEB-RENDER`) — no environment, nothing claimed, nothing disturbed.
+- **The §1 consultation's out-of-band performance** — no response digest is
+  committed, so only the record's internal consistency and the reproducibility of
+  its numbers were checked; OSV, GHSA and KEV were unreachable from this session.
+- **Nothing here is a security verdict.** Section 10.4 reviews the granted one; it
+  does not replace it, and this record authorises no merge, no version branch and
+  no tag.
+
+### 10.9 What closes this row
+
+1. The five corrections of 10.5, all documentation, **no `spec/` write**.
+2. `docs/tasks/acpgen-v2.3.0.md` §4.1 restated at a commit that carries `1419`, and
+   its delta decomposition with the 19 tests `C3` added (10.6 item 1).
+3. The `DB-10` citations repointed to `DB-08` in the three cells of 10.6 item 2.
+4. Re-run `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p
+   "test_*.py" -t .` with a clean tree after the corrections, and record `Ran N`
+   with its commit: a documentation correction must not move the count, and if it
+   does, the delta is owed with its cause.
+5. No fresh verdict is owed: the blob does not move, so section 10.4's `HOLDS` and
+   the granted record stand, and `C5a`'s gate node keeps reading "the shipped blob
+   is the pinned blob".
