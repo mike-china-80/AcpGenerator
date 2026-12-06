@@ -74,6 +74,47 @@ def _first_version_row(text):
 
 REQUIREMENT_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)")
 
+#: The build floor, as a parsed version tuple: the highest fixed version the
+#: advisory record names (``GHSA-xmj3-9gf7-h52w``), which is also above every
+#: other fixed version that record carries. A literal in ``pyproject.toml`` and
+#: this tuple are one fact written twice, which is why the gate parses the string
+#: instead of comparing it.
+SETUPTOOLS_FLOOR = (84, 1, 0)
+
+#: The advisory set the floor clears, as ``(identifier, first fixed version)``.
+#: Recorded by identifier only: closing one of them needs a source this offline
+#: gate cannot reach, and nothing here claims a closure.
+SETUPTOOLS_ADVISORIES = (
+    ("CVE-2024-6345", (70, 0, 0)),
+    ("CVE-2025-47273", (78, 1, 1)),
+    ("CVE-2026-59890", (83, 0, 0)),
+    ("GHSA-xmj3-9gf7-h52w", (84, 1, 0)),
+)
+
+#: One build requirement: ``setuptools`` and a ``>=`` floor. Full-matched, so a
+#: range, a pin or a second requirement is visible as what it is instead of
+#: reading as a floor.
+BUILD_FLOOR_RE = re.compile(r"setuptools>=(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+
+
+def parsed_build_floor(requires):
+    """The ``setuptools`` floor of one build ``requires`` list, as a version tuple.
+
+    ``requires`` is the list ``pyproject.toml`` declares: exactly one entry, full-
+    matched by :data:`BUILD_FLOOR_RE`. An omitted version component reads as
+    zero, so ``setuptools>=84.1`` and ``setuptools>=84.1.0`` are one floor. A list
+    that carries no such entry, a second requirement, or a floor this parser
+    cannot read raises ``AssertionError``: a gate that cannot parse the fact it
+    asserts would pass by not reading it.
+    """
+
+    if not isinstance(requires, (list, tuple)) or len(requires) != 1:
+        raise AssertionError(f"the build system must declare one requirement: {requires!r}")
+    match = BUILD_FLOOR_RE.fullmatch(str(requires[0]))
+    if match is None:
+        raise AssertionError(f"not a `setuptools>=<floor>` requirement: {requires[0]!r}")
+    return tuple(int(part or 0) for part in match.groups())
+
 
 def hash_pinned_requirements(text):
     """``(name, version, hashes)`` per entry of a pip requirements file.
@@ -209,7 +250,56 @@ class PackagingTests(unittest.TestCase):
             {"attr": "acpgen.__version__"},
         )
         self.assertEqual(project["build-system"]["build-backend"], "setuptools.build_meta")
-        self.assertEqual(project["build-system"]["requires"], ["setuptools>=68"])
+        self.assertGreaterEqual(parsed_build_floor(project["build-system"]["requires"]),
+                                SETUPTOOLS_FLOOR)
+
+    def test_the_build_floor_is_parsed_not_typed(self):
+        # The floor is one fact in two places: the requirement string and
+        # `SETUPTOOLS_FLOOR`. Parsing the string means the two cannot drift
+        # silently - a literal rewording that lowers the floor reddens here.
+        with PYPROJECT_PATH.open("rb") as handle:
+            requires = tomllib.load(handle)["build-system"]["requires"]
+        self.assertEqual(len(requires), 1, "one build requirement, so one floor to parse")
+        self.assertEqual(len(parsed_build_floor(requires)), 3)
+        self.assertGreaterEqual(parsed_build_floor(requires), SETUPTOOLS_FLOOR)
+        self.assertTrue(requires[0].startswith("setuptools>="),
+                        "the build requirement names a floor, not a pin or a range")
+        # Planted controls: the same gate must reject a floor below the constant
+        # and a requirement it cannot parse, so the assertion above is a reading
+        # and not a spelling.
+        for planted in (["setuptools>=70.0.0"], ["setuptools>=84.0.9"], ["setuptools>=84.1.0,<85"],
+                        ["setuptools==84.1.0"], ["setuptools>=84.1.0", "wheel"]):
+            with self.subTest(planted=planted):
+                with self.assertRaises(AssertionError):
+                    self.assertGreaterEqual(parsed_build_floor(planted), SETUPTOOLS_FLOOR)
+        # An omitted component reads as zero, so both spellings parse alike.
+        self.assertEqual(parsed_build_floor(["setuptools>=84.1"]), SETUPTOOLS_FLOOR)
+        self.assertEqual(parsed_build_floor(["setuptools>=84.1.0"]), SETUPTOOLS_FLOOR)
+
+    def test_the_build_floor_clears_every_named_advisory(self):
+        # The four advisories of the record, each with the version that fixes it:
+        # an advisory fixed in `fixed` is cleared by every version at or above it,
+        # so the floor clears all four. No closure is claimed - naming an advisory
+        # is not re-reaching its source - and the hash state of a build dependency
+        # is not verifiable offline, which the task note states.
+        self.assertEqual(len(SETUPTOOLS_ADVISORIES), 4)
+        self.assertEqual(SETUPTOOLS_FLOOR, max(fixed for _, fixed in SETUPTOOLS_ADVISORIES))
+        with PYPROJECT_PATH.open("rb") as handle:
+            requires = tomllib.load(handle)["build-system"]["requires"]
+        for advisory, fixed in SETUPTOOLS_ADVISORIES:
+            with self.subTest(advisory=advisory):
+                self.assertGreaterEqual(SETUPTOOLS_FLOOR, fixed,
+                                        f"{advisory} is fixed in {fixed} and the floor admits it")
+                self.assertGreaterEqual(parsed_build_floor(requires), fixed)
+        # Strictly above the three the record fixes below the highest, so the
+        # floor is driven by the newest advisory rather than by one of the other
+        # three; the fourth's own fix is the floor itself, which is what "highest
+        # fixed version the record names" means.
+        for advisory, fixed in SETUPTOOLS_ADVISORIES:
+            if advisory == "GHSA-xmj3-9gf7-h52w":
+                continue
+            with self.subTest(strictly_above=advisory):
+                self.assertGreater(SETUPTOOLS_FLOOR, fixed)
 
     def test_dependency_set_is_the_reduced_one(self):
         with PYPROJECT_PATH.open("rb") as handle:
