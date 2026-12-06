@@ -8,6 +8,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Plan-review revision v2 of the orchestrator GUI web console, component v1.2
+  (source: `spec/orchestrator_gui.spec`): `docs/plans/orchestrator-gui-plan.md`
+  is re-derived after eight read-only seats in three waves, and
+  `docs/plans/orchestrator-gui-contributions.md` `§11` records them. The
+  revision resolves the seven decisions revision v1 left open — each carried an
+  endorsed recommendation, so all seven are `auto (recommended, <role>)` — and
+  returns four authorisations to the operator instead: the two `spec/` writes
+  and their order, the removal of token minting from the HTTP surface, one
+  recorded base-image pull, and a risk acceptance for co-resident container
+  read access. It corrects four contradictions in the draft's own repair list
+  (the mount amendment re-buried the mount question, the redaction amendment
+  exempted `raw`, the audit record had two carriers, the bind contradiction was
+  assigned to a hub decision), splits the fold into a pre-submission request
+  write and a post-approval authority write, re-cuts two role deliverables, and
+  grows the acceptance matrix from 27 to 31 checks — including two rows that
+  would have failed a correct implementation. The specification gate stays
+  withheld and the ITSO verdict stays withheld with six findings; no
+  specification, code, test or design byte was written by this step.
 - Proposed plan for the orchestrator GUI web console, component v1.2 (source:
   `spec/orchestrator_gui.spec`): `docs/plans/orchestrator-gui-plan.md` measures
   the tree at `d0341de`, re-cuts the request's six increments into nine tasks
