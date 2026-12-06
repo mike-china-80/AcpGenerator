@@ -10,14 +10,14 @@
 **DEV environment — recommendations after implementation.** While the
 `Environment` row above reads `DEV`, every ITSO recommendation raised after
 the implement pass is consigned in this spec for the next release — recorded
-here with its wording, its owner and its acceptance check, in the increment
-register of the part it concerns — and does not block the delivery of the DEV
-release. The rule carves nothing out of the ITSO zero-tolerance decision rules
+here with its wording, its owner and its acceptance check, in the
+post-implementation recommendation register of §11.3 (`R-A-15`) — and does not
+block the delivery of the DEV release.
+The rule carves nothing out of the ITSO zero-tolerance decision rules
 (`agents/itso.md` §3): a finding that is blocking under those rules when the
 DEV verdict is issued still blocks the delivery; only post-implementation
 recommendations, non-blocking by definition, are consigned forward to the next
 release.
-*Check:* `grep -c 'DEV environment — recommendations after implementation' spec/acpgen_and_monitor.spec` → 1.
 
 This single spec merges the two former specifications: the local agent control
 plane (**Part A**) and the `acpgen` mapping generator (**Part B**). The two
@@ -1079,7 +1079,7 @@ to stay put.
 | Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
 | Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
 | Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
-| Expiry (UTC) | `2027-03-06T00:00:00Z` - approved at plan revision v12 and not re-derived at the landing; a slip of the landing shortens the window, it never lengthens it. |
+| Expiry (UTC) | `2027-03-06T00:00:00Z` - approved at plan revision v12 and not re-derived at the landing; a slip of the landing shortens the window, it never lengthens it. The `L2` landing of the v2.3.0 release cut consumes the earlier event its own write fires, and the acceptance is re-issued at the blob that landing creates, at this same ceiling, so the re-issue is not born expired. |
 | Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) a write under `spec/` touching `R-A-12`, `R-A-13` or `R-A-14`, or the authority's security clause set; (c) the first bypass taken with no recorded reservation. |
 | Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
 
@@ -1099,6 +1099,35 @@ because a verbatim quote with six fields inside it would no longer be verbatim.
 The phase gates no step, so a `dev` run and a `prod` run execute the same steps
 in the same order; and the reservation obligation is a record, not a control, so
 this block claims no bypass prevention.
+
+### 11.3 Post-implementation recommendation register (normative)
+
+**R-A-15 (one row per consigned recommendation, six fields).** Every
+post-implementation ITSO recommendation of a DEV release SHALL be recorded as
+exactly one row of the register below, carrying that row's six fields, instead
+of being carried implicitly in the prose of a part: the Subject names the
+recommendation and the finding it comes from, the Owner the one accountable
+role, the Acceptance check what closes it, the Expiry (UTC) the instant after
+which it is re-decided rather than carried, the Reopen trigger the event that
+reopens it, and the Evidence the note or test that records the closing
+observation. The register cannot block a delivery: the zero-tolerance decision
+rules of `agents/itso.md` §3 are untouched by it, and a blocking finding is
+decided by those rules, never by a row of this table. A landing that consigns no
+recommendation records the empty state in words instead of a row: `No
+post-implementation recommendation is consigned.`
+*Check:* `sed -n '/^### 11\.3 /,/^## 12\./p' spec/acpgen_and_monitor.spec`
+carries exactly one `| Acceptance check |` row and one row per field, so
+`… | grep -c '^| Acceptance check |'` → 1 and
+`… | grep -c '^| Field | Content |'` → 1.
+
+| Field | Content |
+| --- | --- |
+| Subject | The recommendation, in one sentence, with the identifier of the ITSO finding it comes from. |
+| Owner | The single role accountable for closing it, named by its `agents/` profile id. |
+| Acceptance check | The observable command, expected output and exit code that close it. |
+| Expiry (UTC) | The calendar instant after which an unclosed recommendation is re-decided rather than carried. |
+| Reopen trigger | The event that reopens a closed recommendation; a re-opened row keeps its identifier and gains a new expiry. |
+| Evidence | The path of the review note or test that records the closing observation, never a credential and never a transcript excerpt. |
 
 ## 12. Tests (offline, synthetic fixtures only)
 
@@ -1591,6 +1620,13 @@ shapes out of this item, `tests/test_spec_blob_pin.py` holds the same set agains
 the detector, and `T2b`'s differential fixtures assert one masked form per shape
 plus one fixture per flag spelling of the positional rule.
 
+- **The masked form prints whole.** A value the shape set or the key set masks
+  prints as the entire `***REDACTED***` token. `clip()` and `fit()` never split
+  that token, and the 200-character cap of `clip()` stays exact when a masked
+  token straddles the cut: the head gives back the token's own characters rather
+  than cutting into it. Every surface that prints a stored line - the CLI pretty
+  path, `--follow`, the MCP tool, this pane, and the `--raw` paths of `views`
+  and `external` - passes that line through `redact_text` before it is printed.
 - **Selection drives the tail.** Exactly **one** tail state exists:
   `{key, offset, line_count}`, replaced on every selection change (no per-key
   cache). `key = ("run", run_id, step, attempt_resolved_to_current_attempt)` or
@@ -3015,8 +3051,8 @@ clause that withdraws it, with its replacement named beside it - excepting a
 withdrawn *version value*, which also survives in the `S1` item that recorded it
 at its own landing, because a record is never rewritten to look live.
 *Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
-`S1-23` each appear exactly once as an item marker, the marker sequence is
-strictly increasing and its range is `1..23`; it also requires the withdrawn tool
+`S1-24` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..24`; it also requires the withdrawn tool
 label of §5.2 clause (c) to be the file's only quotation of it. The obligation
 that each item names a decision token is registered unmet (owner
 `spec_specialist`) rather than asserted, because most items name their decision
@@ -3211,6 +3247,17 @@ in prose and the naive count does not reproduce.
     **Answers:** Q1 = operator (the declared `dev` default), Q2 = operator (the
     operand, token bound), `OD-SE2` resolved under rule 6. **Expiry:** none; a
     later capability amendment re-derives the value and never re-quotes this one.
+
+24. **S1-24 - the mask norm, the recommendation register, and the re-issued
+    acceptance.** This revision pins the masked form beside `R-A-03` as a member
+    clause of that item (the masked token prints whole, neither `clip()` nor
+    `fit()` splits it, and every surface that prints a stored line masks it
+    first), writes §11.3 with `R-A-15` and its six-field post-implementation
+    register, re-points the front matter's `DEV` clause at that register instead
+    of the increment register of one part, and re-issues the accepted risk `SE-2`
+    at the blob this landing writes, at the same ceiling. The two declared ranges
+    move with it: the `S1` markers now run to this item, and the requirement ids
+    to `R-A-15`.
 
 Two consequences worth stating once, because they are easy to lose:
 

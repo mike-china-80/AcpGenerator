@@ -97,6 +97,9 @@ AMENDED_BLOCKS = (
     # Added by the `v1.17` declaration: the run entry phase, its provenance and
     # the migration contract, and the two accepted risks (`R-A-12`..`R-A-14`).
     ("### 11.2 Run entry phase (v1.17 — normative)", 3),
+    # Added by the v2.3.0 release cut (`L2`): the post-implementation
+    # recommendation register of §11.3 and its one keyed requirement `R-A-15`.
+    ("### 11.3 Post-implementation recommendation register (normative)", 1),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -461,7 +464,7 @@ class RequirementDisciplineTests(unittest.TestCase):
 
     def test_the_requirement_ids_are_the_set_this_landing_declares(self):
         ids = sorted(REQUIREMENT_RE.findall(self.text))
-        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 15)])
+        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 16)])
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
         keywords = len(KEYWORD_RE.findall(self.text))
@@ -479,7 +482,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 24)]
+        expected = [f"S1-{number:02d}" for number in range(1, 25)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -499,6 +502,87 @@ class RequirementDisciplineTests(unittest.TestCase):
         before = sum(entry[4] for entry in requirement_ids(self.text))
         after = sum(entry[4] for entry in requirement_ids(planted))
         self.assertGreater(before, after)
+
+
+class PostImplementationRegisterTests(unittest.TestCase):
+    """`S1-24` and `R-A-15`: the register's shape, and the front matter's pointer.
+
+    Two claims, each of which reddens when the change it asserts is reverted.
+
+    The register (§11.3) carries its six field rows, exactly one
+    ``| Acceptance check |`` row, and it sits after section 11.2's closing prose
+    and before section 12. The front matter names that register, no longer names
+    "the increment register of the part it concerns", and carries no ``*Check:*``
+    line of its own.
+    """
+
+    HEADING = "### 11.3 Post-implementation recommendation register (normative)"
+    FIELDS = (
+        "Subject",
+        "Owner",
+        "Acceptance check",
+        "Expiry (UTC)",
+        "Reopen trigger",
+        "Evidence",
+    )
+    # The last sentence of section 11.2's closing prose, and the heading that
+    # closes the region on the other side: the register is pinned between them.
+    CLOSING_PROSE = "this block claims no bypass prevention."
+    SECTION_NEXT = "## 12. Tests (offline, synthetic fixtures only)"
+    # The front matter runs from the header table to the merge note.
+    FRONT_MATTER_END = "This single spec merges the two former specifications:"
+    POINTER = "post-implementation recommendation register of §11.3"
+    WITHDRAWN = "in the increment register of the part it concerns"
+
+    def setUp(self):
+        self.text = _text(AUTHORITY)
+
+    def register(self, text):
+        """The lines of the §11.3 block; a missing heading is a red test."""
+
+        return _block(text, self.HEADING)
+
+    def front_matter(self, text):
+        """The lines above the merge note: the clause the cut re-pointed."""
+
+        return text.split(self.FRONT_MATTER_END, 1)[0]
+
+    def test_the_register_carries_its_six_fields_and_its_place(self):
+        rows = self.register(self.text).splitlines()
+        for field in self.FIELDS:
+            self.assertEqual(
+                len([line for line in rows if line.startswith(f"| {field} |")]),
+                1,
+                f"the register carries one {field!r} row and no more",
+            )
+        self.assertEqual(
+            len([line for line in rows if line.startswith("| Acceptance check |")]),
+            1,
+            "the register carries exactly one `Acceptance check` row",
+        )
+        lines = _lines(self.text)
+        start = lines.index(self.HEADING)
+        closing = [
+            number
+            for number, line in enumerate(lines[:start])
+            if line.startswith(self.CLOSING_PROSE)
+        ]
+        self.assertEqual(len(closing), 1, "section 11.2 states that prose once")
+        self.assertLess(closing[0], start, "the register follows section 11.2's prose")
+        following = [
+            number
+            for number, line in enumerate(lines)
+            if number > start and line.startswith(self.SECTION_NEXT)
+        ]
+        self.assertEqual(len(following), 1, "section 12 opens once after the register")
+        self.assertLess(start, following[0], "the register precedes section 12")
+
+    def test_the_front_matter_points_at_the_register_and_carries_no_check(self):
+        front = self.front_matter(self.text)
+        self.assertIn(self.POINTER, front, "the front matter names the §11.3 register")
+        self.assertIn("`R-A-15`", front, "the front matter names the item that keys it")
+        self.assertNotIn(self.WITHDRAWN, front, "the old phrase is gone from the clause")
+        self.assertNotIn(CHECK_MARKER, front, "the front matter carries no check line")
 
 
 class RedactionInvariantTests(unittest.TestCase):
