@@ -73,17 +73,22 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `1aaa4e2` / `5364a72a…` / 3251 lines. The move is the
-# single `spec/` write of the v2.3.0 release cut, landed at `7ff8e79` (`L2`): the
-# mask norm pinned beside `R-A-03` as a member clause of that item, section 11.3
-# with `R-A-15` and its six-field post-implementation register, the `S1-24`
-# revision item with its two declared range moves, and the re-issued `SE-2`
-# acceptance at the same ceiling. No verdict taken at the previous blob carries
-# over to this one; the specification gate and the ITSO re-review at this blob
-# are `L4`'s obligation, and nothing may be called delivered before both name it.
-PINNED_COMMIT = "7ff8e799a248667bd0e67948b0a3c57bd7647c7b"
-AUTHORITY_SHA256 = "ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00"
-AUTHORITY_LINE_COUNT = 3298
+# The previous pin was `7ff8e79` / `ce646b64…` / 3298 lines, the `L2` landing of
+# the v2.3.0 release cut: the mask norm pinned beside `R-A-03` as a member clause
+# of that item, section 11.3 with `R-A-15` and its six-field post-implementation
+# register, the `S1-24` revision item with its two declared range moves, and the
+# re-issued `SE-2` acceptance at the same ceiling; before that `1aaa4e2` /
+# `5364a72a…` / 3251. The move is `C1` of increment `I0b` of the `achat`
+# web-purchase CLI, recorded in `docs/tasks/achat-web-cli-i0b.md`: section 11.4
+# names `spec/achat-web.spec` as the purchase component's single live text, and
+# `SE-2` is re-issued to the expiry `2027-02-06T00:00:00Z`, with its earlier event
+# re-keyed to this file and the issuing landing consumed. No verdict taken at any
+# previous blob carries over to this one; the specification gate and the ITSO
+# re-review at this blob are the landing's obligation, and nothing may be called
+# delivered before both name it.
+PINNED_COMMIT = "a0354c3e7b2042efe30a789ce2f35d8c405ae6fa"
+AUTHORITY_SHA256 = "2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd"
+AUTHORITY_LINE_COUNT = 3304
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 

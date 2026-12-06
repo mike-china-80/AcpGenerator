@@ -195,12 +195,13 @@ sed -n '/^### 11\.2 /,/^### 11\.3 /p' spec/acpgen_and_monitor.spec |
 
 Block 11.2 is still 3/3/3 with the substituted cells in place.
 
-**`AC-21` — plan §7.2's verb control, diff-scoped, plus the whole-file control:**
+**`AC-21` — plan §7.2's verb control, diff-scoped over `C1`, plus the whole-file
+control:**
 
 ```
-git diff -U0 -- spec/acpgen_and_monitor.spec |
+git show a0354c3e7b2042efe30a789ce2f35d8c405ae6fa --format= -- spec/acpgen_and_monitor.spec |
     grep -cE '^\+.*(v2\.4\.0|BLK-WEB-|OD-[0-9])'                            → 0
-git diff -U0 -- spec/acpgen_and_monitor.spec |
+git show a0354c3e7b2042efe30a789ce2f35d8c405ae6fa --format= -- spec/acpgen_and_monitor.spec |
     grep -cE '^-.*(v2\.4\.0|BLK-WEB-|OD-[0-9])'                            → 0
 grep -c 'v2\.4\.0\|BLK-WEB-\|OD-[0-9]' spec/acpgen_and_monitor.spec          → 29
 grep -c 'does not block the delivery' spec/acpgen_and_monitor.spec           → 0
@@ -208,10 +209,8 @@ git show 1aaa4e2:spec/acpgen_and_monitor.spec |
     grep -c 'does not block the delivery'                                    → 1
 ```
 
-The diff-scoped pair reads the working tree's diff because `C1` does not exist
-yet when this note is written; `C2` records the same two counts read from
-`git show <C1> --format=`. The `29` is the control that the pattern is live and
-the file is not empty.
+The diff-scoped pair reads `C1`'s own diff, which is the form the plan states.
+The `29` is the control that the pattern is live and the file is not empty.
 
 One caveat on the last two, recorded because a count is not a reading: the
 phrase is still in the file — the front-matter paragraph says that a
@@ -270,40 +269,33 @@ citation was lost.
 
 ```
 cd tests && ../.venv/Scripts/python.exe -B -m unittest \
-    test_spec_truthup test_release_docs test_spec_authority
-Ran 76 tests in 0.160s
+    test_spec_truthup test_release_docs test_spec_authority test_spec_blob_pin
+Ran 102 tests in 0.244s
 OK
 
 cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin
-Ran 26 tests in 0.082s
-FAILED (failures=1)
+Ran 26 tests in 0.077s
+OK
 ```
 
-The second run is the expected pre-`C2` state and is `AC-30`'s reason to exist:
-`test_the_authority_blob_is_the_pinned_blob` reads the file on disk, whose
-sha256 has moved off the pinned value, and refuses it —
+`AC-30`'s discriminator is the summary line, not a count: exactly `OK`. Before
+`C2` re-pointed the constants, the same module read `Ran 26 tests … FAILED
+(failures=1)` with `'2df8299c…27dd' != 'ce646b64…8b00' : the authority's blob
+moved: re-pin it, or restore it` — the pin refusing the truth — and an
+unreachable `PINNED_COMMIT` would instead print `OK (skipped=1)`, which the
+exact-`OK` assertion also reddens. Both wrong readings are excluded by the run
+above.
 
-```
-AssertionError: '2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd'
-             != 'ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00'
- : the authority's blob moved: re-pin it, or restore it.
-```
-
-`C2` re-points the three constants to `C1`'s blob and that summary line must
-then read exactly `OK` — not `OK (skipped=1)`, which is what an unreachable
-`PINNED_COMMIT` prints.
-
-The whole suite, on the same tree, isolates that one failure:
+The whole suite, on the same tree:
 
 ```
 cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -t .
-Ran 1439 tests in 66.927s
-FAILED (failures=1, skipped=11)
+Ran 1439 tests in 71.748s
+OK (skipped=11)
 ```
 
-The single failure is `test_spec_blob_pin`'s pin, quoted above; no other module
-reddens, so nothing in `C1`'s six files is refused by a predicate. With `C2`
-landed the same line reads `OK (skipped=11)`.
+Green with `C2` in place: the pin's constants name `C1`'s blob, so no module
+refuses `C1`'s six files.
 
 **The specification gate and the verdict.** The write touches the authority's
 security clause set, so the blob this landing produces is a new blob, and the
@@ -316,50 +308,93 @@ landing instead of at `I8` (section 8).
 ## 6. The re-pin record
 
 In the form `AGENTS.md`, "Specification custodianship and the blob pin", asks
-for — before the write, at `git rev-parse HEAD`:
+for: `git rev-parse HEAD`, the sha256 and the line count of the authority before
+and after the write, and whether the blob differs from the previous pin.
+
+| | Pre-write | Post-write (`C1`) |
+| --- | --- | --- |
+| `git rev-parse HEAD` | `2698d68d6f93334ecd4441d92a1b725dc8b00736` | `a0354c3e7b2042efe30a789ce2f35d8c405ae6fa` |
+| sha256 | `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00` | `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` |
+| line count | `3298` | `3304` |
+| blob differs from the previous pin | **no** — it *was* the previous pin | **yes** |
+
+**The pre-write pair equals the blob the pin named.** `PINNED_COMMIT` was
+`7ff8e799a248667bd0e67948b0a3c57bd7647c7b` — the `L2` landing of the v2.3.0
+release cut — with `AUTHORITY_SHA256` = `ce646b64…` and
+`AUTHORITY_LINE_COUNT` = `3298`, and the authority on disk carried the same
+bytes, so the tree started green and the blob moved only with this write.
+
+**The post-write pair is `C1`'s blob, and the pin now names it:**
 
 ```
-git rev-parse HEAD
-2698d68d6f93334ecd4441d92a1b725dc8b00736
-git show HEAD:spec/acpgen_and_monitor.spec | sha256sum
-ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
-git show HEAD:spec/acpgen_and_monitor.spec | wc -l
+git show a0354c3e7b2042efe30a789ce2f35d8c405ae6fa:spec/acpgen_and_monitor.spec | sha256sum
+2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd  -
+git show a0354c3e7b2042efe30a789ce2f35d8c405ae6fa:spec/acpgen_and_monitor.spec | wc -l
+3304
+sha256sum spec/acpgen_and_monitor.spec
+2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd  spec/acpgen_and_monitor.spec
+wc -l spec/acpgen_and_monitor.spec
+3304
+```
+
+The committed blob and the on-disk blob are the same pair, so `C2`'s constants
+describe the file the tree carries and not a copy of it. The diff against the
+pre-write blob is 8 insertions and 2 deletions: six net lines, from two
+substituted `SE-2` cells and hunk C's `### 11.4` heading with its three-line
+sentence.
+
+**`C2` re-points the three constants and leaves the rest alone.** In
+`tests/test_spec_blob_pin.py`, `PINNED_COMMIT` becomes `C1`'s full SHA
+`a0354c3e…`, `AUTHORITY_SHA256` becomes `2df8299c…` and
+`AUTHORITY_LINE_COUNT` becomes `3304`; `MONITORING_SHA256` stays
+`8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` and
+`MONITORING_LINE_COUNT` stays `127`, because this landing changes neither that
+file nor that constant. The module's provenance comment names this increment and
+this note as the move's record. The split into two commits is structural: **a
+commit cannot carry its own SHA**, so the constants can only be written after
+`C1` exists.
+
+**The proof is the summary line, exactly `OK`:**
+
+```
+cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin
+Ran 26 tests in 0.077s
+OK
+```
+
+An unreachable `PINNED_COMMIT` reaches `skipTest` and prints `OK (skipped=1)`,
+and the exact-`OK` assertion reddens on it; a byte flip reddens the equalities
+themselves. Neither escape hatch is open here, and the four governance modules
+read `Ran 102 tests … OK` together (section 5).
+
+**The branch advanced twice while the landing was in progress, and the authority
+blob did not move with either.** The pre-write measurement above was taken at
+`2698d68…`; the tip then advanced to `4c5eaf9` (a `docs(design)` landing) and
+again to `bf2a923` (a release-cut landing), and `C1` was committed on
+`bf2a923…` with a compare-and-swap, so no concurrent commit was lost. The
+authority's blob is the pre-write pair at all three tips:
+
+```
+for rev in 2698d68 4c5eaf9 bf2a923; do
+  git show $rev:spec/acpgen_and_monitor.spec | sha256sum; done
+ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -   (× 3)
+git show bf2a923:spec/acpgen_and_monitor.spec | wc -l
 3298
-git show 7ff8e79:spec/acpgen_and_monitor.spec | sha256sum
-ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
-git show 7ff8e79:spec/acpgen_and_monitor.spec | wc -l
-3298
 ```
 
-The pre-write pair **equals the blob the pin already names**: `PINNED_COMMIT`
-is `7ff8e799a248667bd0e67948b0a3c57bd7647c7b`, the `L2` landing, with
-`AUTHORITY_SHA256` = `ce646b64…` and `AUTHORITY_LINE_COUNT` = `3298`; the
-authority on disk carried the same bytes, so the tree started green and the
-blob moves only with this write. `MONITORING_SHA256` / `MONITORING_LINE_COUNT`
-are `8140ed22…` / `127` and this landing changes neither file nor constant.
+`bf2a923` also withdrew `spec/orchestrator_gui.spec` from `spec/`: the file is
+absent from the worktree and absent from `C1`'s tree (`git cat-file -e
+a0354c3:spec/orchestrator_gui.spec` fails), and it is the only `spec/` file the
+two intervening landings removed. The pin's `MONITORING_*` pair is unchanged by
+it, so `C2` moves the authority's three constants and nothing else.
 
-**The tip moved while the landing was in progress, and the pre-write blob did
-not.** The measurement above was taken at `2698d68…`; the branch then advanced to
-`4c5eaf9a7252a2146e8bc50ee91dcb59e26c26dd`, another request's `docs(design)`
-landing, which touches no file under `spec/`:
-
-```
-git show 4c5eaf9:spec/acpgen_and_monitor.spec | sha256sum
-ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00  -
-git show 4c5eaf9:spec/acpgen_and_monitor.spec | wc -l
-3298
-```
-
-So the pin's premise held at either tip and the tree started green. The
-authority blob in the worktree has since moved with this write: the diff is 8
-insertions and 2 deletions against `4c5eaf9`, six net lines from `3298` to
-**3304** — two substituted `SE-2` cells and hunk C's heading with its
-three-line sentence — and the file's sha256 moves with every correction to
-those cells, so it is quoted once and not here. The values `C2` must carry are
-the post-write sha256, the line count and the full `C1` commit hash, read from
-`git show <C1>:spec/acpgen_and_monitor.spec` — **a commit cannot carry its own
-SHA** — so they are measured after `C1` exists and appended in `C2`; none of
-them is typed here ahead of that measurement.
+**This section was completed after `C1` was committed.** The note is one of
+`C1`'s six paths and `C1` carries it at 447 lines; the text above was written
+once `C1`'s hash and blob existed, which is the only way a commit's own record
+can be complete. Editing this file changes no byte of the authority:
+`sha256sum spec/acpgen_and_monitor.spec` still reads
+`2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` / `3304`, so
+`C2`'s constants remain true of the tree this note travels with.
 
 ## 7. The `SE` block, limb by limb
 
@@ -434,6 +469,19 @@ event only, with its instant unchanged at `2027-03-06T00:00:00Z`.
   `SE-1`'s rows carry the literal byte-identically: the sentence now describes
   `SE-1`'s rows and not `SE-2`'s cell. Reopen on any landing that rewrites
   either paragraph, which owes the same three-carrier review.
+- **The specification gate covers three `.spec` files, not the five the plan's
+  table lists.** Plan §8.3's gate table names five documents —
+  `spec/acpgen_and_monitor.spec`, `spec/monitoring.spec`, `spec/achat-web.spec`,
+  `spec/orchestrator_gui.spec` and `spec/achat-web-cli.spec` — and one of them
+  no longer exists in the tree: `spec/orchestrator_gui.spec` was withdrawn at
+  `bf2a923`, and is absent from the worktree and from `C1`'s tree. A second,
+  `spec/achat-web.spec`, does not exist until `I1`. So the gate the
+  `spec_specialist` re-runs at the new blob reads
+  `ls -1 spec/*.spec` → `3`: `spec/achat-web-cli.spec`,
+  `spec/acpgen_and_monitor.spec`, `spec/monitoring.spec`. The withdrawal is
+  another request's decision, recorded in
+  [docs/tasks/acpgen-v2.3.0-release-cut.md](acpgen-v2.3.0-release-cut.md); this
+  note records only what the tree shows and moves no gate row.
 
 ## 9. Register rows this landing closes
 
