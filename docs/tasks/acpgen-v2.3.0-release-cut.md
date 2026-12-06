@@ -230,7 +230,11 @@ design verdict still open at `:22` and at `:303`, in the form
 `` `product_designer` **pending** ``. The plan's `AC-22` pattern omits the
 backticks around the id, so the plan's own command returns `0` on this file —
 measured, and the reason `L5` must re-derive that expectation instead of
-inheriting it.
+inheriting it. **`L5` landed and did exactly that:** the sheet now reads the
+designer **approved at `2698d68`**, code `ASB-ACCEPT-RENDERER-MASK-01`, and the
+same file's review paragraph names the widths the walk covered. Measured after
+that edit: `grep -c 'product_designer` → `1` for the approved row and `0` for the
+pending form.
 
 ### 2.8 `L6` — the landing after: the release documentation
 
@@ -385,6 +389,19 @@ state at this landing is in section 2.7, section 2.8 and section 6, with the
 condition that owns it. A landing that reported them green here would be
 reporting another landing's work.
 
+**Amendment (`L5`, the landing that followed).** Those three are measured now,
+and the figures are the ones this note would have had to invent to call them
+green: `grep -c 'DB-16' docs/releases/v2.3.0.md
+docs/tasks/acpgen-v2.3.0-closure.md` → `1`, `2` (one register row per carrier,
+each with owner `dba_dwh_specialist` and a reopen condition, plus the landing
+row that names what it carried); `grep -c 'raw_line'
+docs/design/as-built/transcript-renderer.md` → `1`, the amendment row that names
+the surface that was broken; `grep -c 'ASB-ACCEPT-RENDERER-MASK-01'
+docs/design/review.md` → `1` and `grep -c 'ASB-DEFER-MASK-CAP-18'` → `1`, the two
+dispositions the designer added (`FR-17`, `FR-18`); and the count of the
+pending design verdict in `docs/tasks/transcript-renderer.md` → `0`, the verdict
+discharged. `AC-24` stays `L6`'s.
+
 ## 5. Decisions and reservations
 
 ### 5.1 The plan's decisions, as they bear on this cut
@@ -486,19 +503,21 @@ rules of `agents/itso.md` §3.
   channel and cannot surface an entry whose CVE was not queried. No advisory is
   closed on unreachable evidence; the four are named by identifier with the fixed
   versions measured that day (`D-18`).
-- **The at-rest residue of `BLK-RAW-UNMASKED` is genuinely still open**, and the
-  formal six-field acceptance `D-13` requires is **not yet carried**: measured
-  `grep -c 'DB-16' docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md` →
-  `0`, `0`. Owner `itso` for the record and `documentalist` for the carrier in
-  `L5` (`C-5`).
-- **Six conditions were raised; two are closed and four block delivery.** `C-1`
-  (the re-pin) closed during the review at `e24f168`; `C-3` (the release
-  document's `SECURITY STATUS` and `Authority` rows) is **closed by this
-  landing**, on the commands of section 3.4. The four that remain **open and
+- **The at-rest residue of `BLK-RAW-UNMASKED` is accepted, not fixed**, and the
+  formal six-field acceptance `D-13` requires is carried by `L5` at section 7.4
+  and in the closure note's per-landing table: owner `itso`, the ceiling
+  `2027-03-06T00:00:00Z`, and an earlier end at the first landing whose authority
+  `Version` row is not `v2.3.0`. It is an acceptance with a date on it, not a
+  reservation: `D-13` allows no rule-8 row to stand in for it (`C-5`).
+- **Six conditions were raised; three are closed and three block delivery.**
+  `C-1` (the re-pin) closed during the review at `e24f168`; `C-3` (the release
+  document's `SECURITY STATUS` and `Authority` rows) is **closed by the `L4`
+  landing**, on the commands of section 3.4; `C-5` (the at-rest acceptance) is
+  **closed by `L5`'s record** at section 7.4. The three that remain **open and
   blocking for delivery** are `C-2` (a `spec/` file that opens a listener surface
-  is still tracked), `C-4` (the KEV/PSF consultation gap), `C-5` (the at-rest
-  acceptance above) and `C-6` (`CVE-2018-20225` on `pip`, tracked in every
-  review, no fix version). Section 7.3 carries all six with their owners.
+  is still tracked), `C-4` (the KEV/PSF consultation gap) and `C-6`
+  (`CVE-2018-20225` on `pip`, tracked in every review, no fix version).
+  Section 7.3 carries all six with their owners.
 - **Six findings are recorded and none is blocking**: `F1` (`pip`), `F2` (`SE-1`'s
   self-contradicting `Expiry` cell, correctable only by a `spec/` write, which
   would void the verdict), `F3` (`monitor._public_row`'s allowlist asserted by no
@@ -664,7 +683,7 @@ the row is the verdict's, measured before this note.
 | `C-2` | `spec/orchestrator_gui.spec` must be withdrawn from `spec/`: a spec opening a socket listener cannot stay published beside Part A §2 and Part B §20.2 `V7`/`V9`/`V10` | `spec_specialist` + `documentalist` (`L6`, `D-12`/`Q1`/`Q4`) | **open**: still tracked | any `spec/` file that opens a listener surface, or the file still tracked at the delivery commit |
 | `C-3` | the release document must stop claiming a grant at the void blob: the SECURITY STATUS row and the Authority row | `documentalist` (`L4`/`L5`) | **closed by this landing**, on measurement: the granted sentence returns `0`, the shipped blob is named in both rows, `5364a72a` occurs 3 times, `did not move it` 0 times, and `## ` still 10 | any record asserting a granted verdict at `ef668c20`/3237, or omitting `ce646b64`/3298 |
 | `C-4` | re-consult the CISA KEV catalog and the PSF advisory page with a stamp and a control; until then no record may call the dependency consultation clean. A time-bound evidence acceptance owned by `itso`, expiring at the publication of `v2.3.0`, re-issued as WITHHELD if it cannot be closed | `itso` | **open**: three official `cisa.gov` URLs refused; `python.org/news/security` refused | the acceptance's expiry instant, or any advisory putting a pinned distribution in scope first |
-| `C-5` | `BLK-RAW-UNMASKED`'s at-rest half must be carried as the formal six-field acceptance `D-13` requires, in the cut note and the closure note's per-landing table; no rule-8 reservation may stand in for it | `itso` (record) + `documentalist` (carrier, `L5`) | **open**: no such row exists; `DB-16` carriers `0`/`0` | the acceptance's own expiry; any at-rest scrub; any new transcript reader |
+| `C-5` | `BLK-RAW-UNMASKED`'s at-rest half must be carried as the formal six-field acceptance `D-13` requires, in the cut note and the closure note's per-landing table; no rule-8 reservation may stand in for it | `itso` (record) + `documentalist` (carrier, `L5`) | **closed by `L5`'s record**, section 7.4: the acceptance is carried here and in the closure note's per-landing table, at six fields with its owner, its ceiling and its reopen trigger; `grep -c 'DB-16' docs/releases/v2.3.0.md docs/tasks/acpgen-v2.3.0-closure.md` → `1`, `1` — `DB-16` is a different debt and is now carried by both | the acceptance's own expiry; any at-rest scrub; any new transcript reader |
 | `C-6` | `CVE-2018-20225` on `pip` stays visible and tracked in every subsequent review | `developer` | **open by design**: re-measured today, no fix version, not KEV, EPSS `0.017800` | any `--extra-index-url` on an install path; any install without `--require-hashes`; a published fix |
 
 `C-3` is the only condition this landing closes, and it closes it on the
@@ -673,3 +692,36 @@ edit, and the falsified clause they carried does not survive anywhere in the
 document. `C-1` closed earlier, during the review, at `e24f168`. The four that
 remain open — `C-2`, `C-4`, `C-5`, `C-6` — are blocking for delivery and each
 names the instant or the event at which it stops being accepted.
+
+### 7.4 The at-rest residue of `BLK-RAW-UNMASKED`, accepted at six fields (`L5`, `C-5`, `D-13`)
+
+Added by `L5`, the landing this note names as the next one. The ITSO's condition
+`C-5` requires this residue to be carried as a **formal, time-bound risk
+acceptance**, and `D-13` adds the constraint that no rule-8 reservation may stand
+in for it: a reservation is a promise about a future review, while this row names
+the instant at which the thing stops being accepted. It is not a new accepted
+risk of the authority and it takes **no** `SE-` identifier — the authority's
+identifier set stays `{SE-1, SE-2}`, which `tests/test_release_docs.py` compares
+across the three carriers.
+
+**Why the residue exists at all.** `L1`'s fixes are presentation-side plus the
+writer's shared shape set. A transcript written **before** `9b8166e` was captured
+with the shape set the module carried then, so a secret in one of those stored
+lines is still in the file; the renderer masks it on the way out, and nothing
+rewrites the file. No at-rest scrub is authorised by this cut.
+
+| Field | Content |
+| --- | --- |
+| Subject | The at-rest residue of `BLK-RAW-UNMASKED`: a transcript written before the `L1` mask landing still carries its secret in the stored line |
+| Residual scope | (1) every transcript file written before `9b8166e` and not rotated since; (2) the writer's shared shape set, so a stored line captured after `L1` is masked at capture and one captured before it is not; (3) no scrub: this acceptance rewrites no file, rotates nothing and deletes nothing |
+| Owner | `itso` |
+| Expiry (UTC) | `2027-03-06T00:00:00Z` — the one ceiling this release delegates, measured at this landing. A concurrent landing re-issued the delegated ceiling in all three carriers while this one was open; the authority's accepted risks and this acceptance must be read at the same instant, so whichever ceiling the authority's `SE-2` cell carries at the delivery commit is this row's ceiling too, and the earlier of the two expiries governs |
+| Expiry, earlier event | The first landing whose authority `Version` row is not `v2.3.0`, whether it comes before or after that ceiling |
+| Reopen trigger | Any at-rest scrub, any new transcript reader, or any landing that changes the writer's shape set |
+
+**What closes, and what does not.** This row closes the ITSO's condition `C-5` on
+record — the acceptance now exists in this note and in the closure note's
+per-landing table, with its owner, its ceiling and its reopen trigger — and it
+closes nothing else. `BLK-RAW-UNMASKED`'s **live** half stays closed by `L1`'s
+measurement (section 4.2); the residue above stays accepted, not fixed, and no
+`BLK-` or `NT-` code is called closed by it.

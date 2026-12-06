@@ -212,6 +212,54 @@ class RegistrationTests(unittest.TestCase):
         self.assertIn("trigger", row.lower())
 
 
+class DebtCarrierTests(unittest.TestCase):
+    """`AC-19`: `DB-16` is carried by both records, with an owner and a reopen condition.
+
+    The debt is a loader invariant, not a DDL constraint: the generated hub and
+    link DDL enforces the pair key, and one row per hash key is held by the
+    loader's `first_seen` grouping and its hash-key-only anti-join. A record that
+    names the code and stops - no owner, no trigger - is a mention, not a
+    carrier, and reddens here; so does a carrier that loses the row entirely,
+    which is why both records are read rather than one.
+    """
+
+    CODE = "`DB-16`"
+    OWNER = "dba_dwh_specialist"
+    REOPEN_ANCHOR = "any landing that changes the generated hub or link DDL"
+
+    def _carrier_rows(self, block):
+        """The register rows of ``block`` whose first cell is the debt code.
+
+        The code opens the row, so a landing row that merely mentions the debt
+        while listing what it carried is not read as the carrier.
+        """
+
+        opening = "| " + self.CODE + " |"
+        return [line for line in block.splitlines() if line.startswith(opening)]
+
+    def test_db16_is_carried_by_both_records_with_an_owner_and_a_reopen_condition(self):
+        for label, block in (("release", text(RELEASE)), ("note", text(NOTE))):
+            with self.subTest(carrier=label):
+                rows = self._carrier_rows(block)
+                self.assertEqual(
+                    len(rows), 1, f"{label} carries exactly one `DB-16` row: {rows}"
+                )
+                cells = [cell.strip() for cell in rows[0].strip().strip("|").split("|")]
+                self.assertGreaterEqual(
+                    len(cells), 4, f"{label} owes an owner cell and a reopen-condition cell"
+                )
+                self.assertIn(
+                    self.OWNER, rows[0], f"{label} names the accountable role of the debt"
+                )
+                self.assertIn(
+                    self.REOPEN_ANCHOR.lower(), cells[-1].lower(),
+                    f"{label} closes the row with a reopen condition, not a word",
+                )
+                self.assertIn(
+                    "hash-key", cells[-1], f"{label} names the invariant the trigger measures"
+                )
+
+
 class GovernanceLandingTests(unittest.TestCase):
     """`AC-32`: the two governance sentences are asserted, not assumed."""
 

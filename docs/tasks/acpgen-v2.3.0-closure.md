@@ -105,6 +105,25 @@ says so rather than leaving the column empty.
 | `C7` | `17f18a4` | governance | `agents/team_lead.md` alone: rule 8 gains the reservation precondition and `SE-2`'s limits, its "default `dev`" clause stands as written (`D-31`) | no bypass taken; not triggered |
 | `C4` | `7b2a59c` | record | this note's sections 10.4 and 10.5, `docs/tasks/spec-blob-pin.md` (the movement row's before/after cells), `docs/tasks/transcript-reader-redaction.md` (the dated record), and the three record defects the verification found - evidence only, no module and no rendered string | no bypass taken; not triggered |
 | `C3` | `9fdc424` | docs + one test | the ten paths of the plan's `C3` row (this note, the aggregate note, the blob-pin sweep, the hygiene row, the redaction banner, the release document, two reference pages, the index, the changelog) **plus** `tests/test_release_docs.py` (new), whose carrier-agreement assertions can only be written once the documents exist; the plan named it under `C2b` and it travels here by ordering, not by scope | no bypass taken; not triggered |
+| `L4` | `2698d68` | record | the v2.3.0 release cut's second verdict and its carriers: `docs/tasks/acpgen-v2.3.0-release-cut.md` (new), this note's sibling `docs/tasks/acpgen-v2.3.0.md` section 8 (the supersession block), and the release document's `Security status` and `Authority` rows, moved together | no bypass taken; `SE-2` authorises no bypass act and this landing took none |
+| `L5` | this landing | record + one test | the record corrections and the design discharge of the v2.3.0 release cut: `docs/design/as-built/transcript-renderer.md` (one amendment row), `docs/design/review.md` (`FR-17`, `FR-18` and the tally), `docs/tasks/transcript-renderer.md` (the design verdict discharged), `docs/README.md` (the withdrawn component's index row gone), `AGENTS.md` (the profile count), this note and the release document (the `DB-16` rows), the cut note's section 7.4, and one case in `tests/test_release_docs.py` | **no rule-8 reservation taken**, and no reservation stands in for the acceptance below: the row that carries it is the at-rest residue acceptance, appended after this table (`D-13`, condition `C-5`) |
+
+**The at-rest residue of `BLK-RAW-UNMASKED`, accepted at six fields (`L5`, `D-13`, the ITSO's condition `C-5`).**
+The `L5` row above carries no reservation inside that column, because `D-13` forbids a reservation standing in for the formal
+acceptance `C-5` requires; the acceptance is the row itself, and it reads:
+
+| Field | Content |
+| --- | --- |
+| Subject | The at-rest residue of `BLK-RAW-UNMASKED`: a transcript written before the `L1` mask landing (`9b8166e`) still carries its secret in the stored line |
+| Residual scope | (1) every transcript file written before `9b8166e` and not rotated since; (2) the writer's shared shape set, so a stored line captured after `L1` is masked at capture and one captured before it is not; (3) no scrub: this acceptance rewrites no file, rotates nothing and deletes nothing |
+| Owner | `itso` |
+| Expiry (UTC) | `2027-03-06T00:00:00Z` - the same one ceiling this release delegated to `SE-2` and `SE-1` when this row was written. A concurrent landing re-issued that ceiling in the three `SE-2` carriers in the same working tree, so this row is read at whichever ceiling the authority's `SE-2` cell carries at the delivery commit, and the earlier of the two expiries governs |
+| Expiry, earlier event | The first landing whose authority `Version` row is not `v2.3.0`, whether it comes before or after that ceiling |
+| Reopen trigger | Any at-rest scrub, any new transcript reader, or any landing that changes the writer's shape set |
+
+It takes no `SE-` identifier: the authority's accepted risks stay `SE-1` and `SE-2`, and this note's own identifier set is
+asserted equal to the other two carriers' (`tests/test_release_docs.py`). The live half of `BLK-RAW-UNMASKED` stays closed by
+`L1`'s measurement; this row accepts the residue and closes nothing else.
 
 **Three landings are graded as one, as `AC-8` requires.** `C2a`, `C2d` and `C2c`
 are one specification landing split across three commits by a forced constraint:
@@ -843,6 +862,7 @@ closed, what is registered, and what an `open` row now means.
 | `DB-21` | `start`'s path-or-run-id overloading: an argument that is a file named like a run id is read as a spec file, so `--phase` applies to the run that call creates (the designer's `F1`, labelled `DB-19` in the pasted block) | `developer` | a `start` form disambiguates the two |
 | `DB-22` | the GUI status pane is the only text pane without `font="TkFixedFont"`, so its columns do not align visually (the designer's `F3`, labelled `DB-20` in the pasted block) | `product_designer` | the next GUI change |
 | `DB-04` | migrations are presence-inferred; no `PRAGMA user_version` | `architect` | the schema-versioning landing; no fifth column on `runs` is authorised in this landing |
+| `DB-16` | the generated hub and link DDL enforces the **pair** key, not hash-key identity: one row per hash key is a loader invariant, held by the `first_seen` grouping and the hash-key-only anti-join, and the authority records it as such since `T1b-2` ([hub-key-uniqueness.md](hub-key-uniqueness.md) §3) | `dba_dwh_specialist` | any landing that changes the generated hub or link DDL, or any loader change that stops holding hash-key uniqueness by the `first_seen` grouping and the hash-key-only anti-join |
 
 Neither `DB-21` nor `DB-22` blocks this landing: `DB-21` is a pre-existing
 overloading of `start` that cannot silently write a phase the operator did not

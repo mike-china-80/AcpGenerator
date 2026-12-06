@@ -19,7 +19,7 @@ from here and may not restate a rendered string of their own.
 | Task | `T2` — renderer conformance |
 | Owner | `developer` |
 | Signed | `developer`, this landing |
-| Review | `product_designer` **pending**, `tester` **pending**, `itso` **pending** (redaction clauses of `R-A-03`) |
+| Review | `product_designer` **approved at `2698d68`**, code `ASB-ACCEPT-RENDERER-MASK-01` (the terminal experience itself: surfaces, widths and cost in [docs/design/review.md](../design/review.md) `FR-17` and [docs/design/as-built/transcript-renderer.md](../design/as-built/transcript-renderer.md) §3), `tester` **pending**, `itso` **pending** (redaction clauses of `R-A-03`) |
 | Code changed | `orchestration/transcripts.py`, `views.py`, `external.py`, `monitor.py`, `monitoring_gui.py`, `mcp.py`, `__main__.py` (width plumbing only) |
 | Tests changed | none — `tests/` is `T3`'s; §10 lists the eight assertions that still encode a withdrawn shape |
 | Authority changed | none (`T2` writes no `spec/` text) |
@@ -287,7 +287,7 @@ diverged.
 # the CLI surfaces of one stored attempt
 python -m orchestration transcript RUN STEP            # width 80
 python -m orchestration transcript RUN STEP --last 5   # window of 5 lines
-python -m orchestration transcript RUN STEP --raw      # byte-identical JSONL
+python -m orchestration transcript RUN STEP --raw      # stored JSONL, one line per line; a value is masked (***REDACTED***) not reprinted
 python -m orchestration transcript RUN STEP --follow   # same renderer, streaming
 
 # the GUI live tail: the pane's own column width
@@ -300,10 +300,15 @@ Signed by the **developer** for `T2`, on the host and pin of §1: the code and
 the format table above are one artifact, and the table is frozen for `T2b`,
 `T3`, `T1b-2` and `T10b`.
 
-Reviews **pending**: `product_designer` (the terminal experience itself, plan
-§3's design-impact register), `tester` (independent verification, in a session
-other than `T3`'s author, plan §4.10) and `itso` (the `R-A-03` redaction
-clauses). This note claims no approval from those roles, and it claims **no
-conformance to the masked form's literal**: the value placeholder is
-`***REDACTED***` today, and the `key: ***REDACTED***` form on every surface plus
-the pattern stage on string leaves are `T2b`'s to assert at the entry points.
+Reviews: `product_designer` **approved**, code `ASB-ACCEPT-RENDERER-MASK-01` - the
+terminal experience itself (plan §3's design-impact register), walked on `9b8166e`
+at 80, 120 and 200 columns and at the GUI pane's own count, with the findings, the
+widths and the cost recorded in [docs/design/review.md](../design/review.md)
+`FR-17` and in
+[docs/design/as-built/transcript-renderer.md](../design/as-built/transcript-renderer.md)
+§3. Still **pending**: `tester` (independent verification, in a session other than
+`T3`'s author, plan §4.10) and `itso` (the `R-A-03` redaction clauses). This note
+claims no approval from `tester` or `itso`, and it claims **no conformance to the
+masked form's literal**: the value placeholder is `***REDACTED***` today, and the
+`key: ***REDACTED***` form on every surface plus the pattern stage on string leaves
+are `T2b`'s to assert at the entry points.
