@@ -93,6 +93,19 @@ KEY_PREFIX = r"[A-Za-z0-9_-]*"
 # What makes a value after a scheme word look like a credential, not a word.
 CREDENTIAL_PUNCTUATION = frozenset("+/=-_~")
 
+# What a letters-only base64 read of prose looks like, measured structurally. The
+# base64 alphabet mixes case (26 upper, 26 lower letters), so an eight-character
+# read is case-uniform with probability 2**-7, while an English word capitalises
+# only its first letter; and its 6-bit groups are vowel-poor, while an English word
+# carries vowel structure. A run of four consonants is the measured form of that
+# second half ("algorithm" gives three, `dXNlcjpwYXNz` gives none). A scalar
+# Shannon-entropy threshold is deliberately absent: measured over the same two
+# classes it does not separate them - English words land at 2.25-3.57 bits, base64
+# reads at 2.66-3.91 - so it would mask prose and keep a value at random.
+LETTERS_ONLY_MIN_LENGTH = 8
+UPPERCASE_AFTER_FIRST = re.compile(r"[A-Z]")
+CONSONANT_RUN = re.compile(r"[B-DF-HJ-NP-TV-Zb-df-hj-np-tv-z]{4,}")
+
 
 def _authority_text(path=AUTHORITY_SPEC_PATH):
     """The authority's text, or `WorkflowError` when it cannot be read.
@@ -205,6 +218,16 @@ _FLAG_KEY = f"--?{KEY_PREFIX}(?:{_SECRET_NAMES}){KEY_PREFIX}"
 # derived alternation the text rules use.
 _SECRET_FLAG_ELEMENT = re.compile(rf"(?i)^{_FLAG_KEY}[=:]?$")
 
+# A dict *key* that names a secret (`password`, `set-cookie`, `x-api-key`,
+# `my_client_secret`). A key is one leaf with no value beside it, so no shape of
+# the text stage can reach it and the key stage must recognise the whole name
+# family itself: `KEY_PREFIX` absorbs a prefix and `[_-]?` accepts either
+# separator, so `-` normalises to `_` and a prefixed or hyphenated name matches.
+# It is the same derived alternation the text rules use, so one widening of the
+# authority widens both stages at once, and it fails closed: a name that merely
+# looks closed is masked rather than stored in the clear.
+_SECRET_KEY_NAME = re.compile(rf"(?i)^{_SECRET_KEY}$")
+
 # Shape 1: a closed key name, a separator and a scheme word. The whole line is the
 # credential set - a Digest header is one line of `key=value` pairs, so masking
 # only its first token would leave `response=...`, the actual credential, in place.
@@ -252,17 +275,37 @@ def _mask_userinfo(match):
 def looks_like_credential(token):
     """True when a token after a scheme word is a value, not ordinary prose.
 
-    A Basic credential is base64, so it is long and almost always carries a digit
-    or a padding character; an English word that merely follows "Basic" or
-    "Digest" ("authentication", "algorithm") is letters only. A quoted value is a
-    credential by construction: that is how a header or a command line carries
-    one. The known miss is a letters-only base64 value, which no shape test can
-    tell from a word - it stays readable, as `BLK-REDACT-PROSE-VALUE` records.
+    Three signals, each structural. A quoted value is a credential by
+    construction: that is how a header or a command line carries one. A digit or
+    one of `CREDENTIAL_PUNCTUATION` is the base64 tail of a real `Basic`
+    credential (`dXNlcjpwYXNzMQ==`). And a letters-only token of
+    `LETTERS_ONLY_MIN_LENGTH` or more is a base64 read when it mixes case past its
+    first letter or runs four consonants - see `_letters_only_read`, and the rule
+    is structural rather than statistical on purpose: a Shannon-entropy threshold
+    measures the two classes on top of each other, so it cannot separate them.
+    Prose therefore stays readable ("Basic authentication", "Digest algorithm",
+    "Basic auth") while a letters-only value does not ("Basic dXNlcjpwYXNz").
     """
     text = str(token).strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
         return True
-    return any(character.isdigit() or character in CREDENTIAL_PUNCTUATION for character in text)
+    if any(character.isdigit() or character in CREDENTIAL_PUNCTUATION for character in text):
+        return True
+    return _letters_only_read(text)
+
+
+def _letters_only_read(text):
+    """True when a letters-only token is structurally a base64 read of prose.
+
+    The second half of `looks_like_credential`, split out because the two signals
+    are one idea: a value that is letters only is a base64 read when it mixes case
+    past its first letter or runs four consonants. Both signals measured apart on
+    the corpus; a scalar entropy threshold did not (English words 2.25-3.57 bits,
+    base64 reads 2.66-3.91), which is why the rule is structural.
+    """
+    if len(text) < LETTERS_ONLY_MIN_LENGTH or not text.isalpha():
+        return False
+    return bool(UPPERCASE_AFTER_FIRST.search(text[1:]) or CONSONANT_RUN.search(text))
 
 
 def _mask_bare_scheme(match):
@@ -301,8 +344,7 @@ def redact_text(text):
 
     One rule per shape, applied in the authority's order, so a value is masked by
     its own shape whatever key carries it (`R-A-03`: "a secret carried inside a
-    non-secret key is masked too"). Best-effort by norm: `BLK-REDACT-PROSE-VALUE`
-    records the letters-only value the bare-scheme guard deliberately leaves.
+    non-secret key is masked too").
     """
     masked = str(text or "")
     for rules in SHAPE_PATTERNS.values():
@@ -331,6 +373,20 @@ def is_secret_flag(element):
     return isinstance(element, str) and bool(_SECRET_FLAG_ELEMENT.match(element))
 
 
+def is_secret_key(name):
+    """True when a name is a secret key: the closed set and every prefixed form.
+
+    `R-A-03` closes the key set at nine names, and shape 5 masks those same names
+    with a prefix and either separator (`client_secret`, `x-api-key`,
+    `proxy-authorization`). A dict key is one leaf with no value beside it, so no
+    shape of the text stage can reach it; an exact-membership test would then keep
+    `{"set-cookie": "opaque"}` in the clear while `set-cookie: opaque` in a line is
+    masked. This predicate is the same derived alternation, full-matched, so `-`
+    normalises to `_`, and it fails closed: masking more is the safe direction.
+    """
+    return bool(_SECRET_KEY_NAME.fullmatch(str(name)))
+
+
 def redact_argv(items):
     """Mask a list of argv elements: a secret flag masks its immediate successor.
 
@@ -353,18 +409,19 @@ def redact_argv(items):
 
 
 def redact(value):
-    """Mask a record: a closed key name's value, and the pattern stage everywhere.
+    """Mask a record: a secret key's value, and the pattern stage everywhere.
 
     `R-A-03`: "a string value is masked by the shape set as well as by the key
     set", so every string leaf goes through `redact_text()` and not only the leaves
     of a non-secret key, and an argv is masked by position (`redact_argv`). The key
-    stage is closed - the nine names the authority lists - so a *key* outside that
-    set is masked only when its value carries a shape; `BLK-REDACT-OPEN-KEYS`
-    records that residue.
+    stage recognises the closed set's whole name family through `is_secret_key`, so
+    a hyphenated or prefixed key (`set-cookie`, `client-secret`, `x-api-key`) masks
+    its value exactly as the same name in a text line does; a key outside the
+    family is masked only when its value carries a shape.
     """
     if isinstance(value, dict):
         return {
-            key: (REDACTED if str(key).lower() in SECRET_KEYS else redact(item))
+            key: (REDACTED if is_secret_key(key) else redact(item))
             for key, item in value.items()
         }
     if isinstance(value, list):

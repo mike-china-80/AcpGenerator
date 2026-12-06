@@ -129,10 +129,17 @@ def transcript_text(store, run_id, step_name, attempt, raw, last, width=TRANSCRI
             f"No transcript for {run_id} {step_name} attempt {attempt_id}: nothing was captured."
         )
     if raw:
-        # `--raw` stays byte-identical to the stored redacted JSONL (Part A §5.2):
-        # every stored line in file order, a foreign line verbatim. A torn
-        # trailing line is not a line yet and is not printed.
-        return "\n".join(json.dumps(entry["record"]) if "record" in entry else entry["raw"]
+        # `--raw` prints the stored JSONL through the same gate as the pretty path
+        # (`R-A-03`): a transcript written before a rule landed still carries its
+        # secret in its record, and no surface may print a line whose fields
+        # `redact()` would change. For a file the current writer produced the
+        # masking is already stored and `redact()` is idempotent on it, so this
+        # output stays byte-identical to the stored text - dict order and default
+        # `json.dumps` separators included. A stored line that is not JSON is not a
+        # record and stays verbatim; a torn trailing line is not a line yet and is
+        # not printed.
+        return "\n".join(json.dumps(redact(entry["record"])) if "record" in entry
+                         else entry["raw"]
                          for entry in details["entries"])
     if details["unparsed"]:
         _warn(f"{details['unparsed']} stored line(s) of this transcript are not JSON; "

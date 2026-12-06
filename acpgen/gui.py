@@ -52,7 +52,7 @@ from . import __version__, errors, presentation
 
 APP_NAME = "AcpGenerator"
 #: V12 writes this line byte for byte; a test reads it out of the authority.
-CONSTRUCTOR_LINE = "Constructor: FPS Mobility and Transports - DBBI"
+CONSTRUCTOR_LINE = "Constructor: MC config"
 
 ROOT_PATH = "/"
 ABOUT_PATH = "/about"
