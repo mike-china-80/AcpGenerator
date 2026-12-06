@@ -73,14 +73,17 @@ DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `5ce5d71` / `ef668c20…` / 3237 lines. The move is the
-# DEV-environment write landed at `1aaa4e2` (14 added lines: the `Environment`
-# row and the post-implementation recommendation consignment). No verdict taken
-# at the previous blob carries over to this one; the spec gate and the ITSO
-# re-review are owed at the new blob before the next landing.
-PINNED_COMMIT = "1aaa4e2e219a3751e59ec72d6fc6ec8a652bed69"
-AUTHORITY_SHA256 = "5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539"
-AUTHORITY_LINE_COUNT = 3251
+# The previous pin was `1aaa4e2` / `5364a72a…` / 3251 lines. The move is the
+# single `spec/` write of the v2.3.0 release cut, landed at `7ff8e79` (`L2`): the
+# mask norm pinned beside `R-A-03` as a member clause of that item, section 11.3
+# with `R-A-15` and its six-field post-implementation register, the `S1-24`
+# revision item with its two declared range moves, and the re-issued `SE-2`
+# acceptance at the same ceiling. No verdict taken at the previous blob carries
+# over to this one; the specification gate and the ITSO re-review at this blob
+# are `L4`'s obligation, and nothing may be called delivered before both name it.
+PINNED_COMMIT = "7ff8e799a248667bd0e67948b0a3c57bd7647c7b"
+AUTHORITY_SHA256 = "ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00"
+AUTHORITY_LINE_COUNT = 3298
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
