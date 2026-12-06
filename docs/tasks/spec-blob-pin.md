@@ -103,9 +103,16 @@ gate on the write that voids the security verdict would have been the sha256.
 | 5 | `spec/acpgen_and_monitor.spec` | A | `19` | `Dev sandboxes over ACP` | `## 19. Dev sandboxes over ACP (v1.7 — normative, implemented in v1.7.0)` |
 | 6 | `spec/acpgen_and_monitor.spec` | A | `19.2` | `Guardrails` | `### 19.2 Guardrails` |
 | 7 | `spec/acpgen_and_monitor.spec` | B | `13` | `Connections and secrets` | `## 13. Connections and secrets` |
-| 8 | `spec/monitoring.spec` | — | `4` | `Two-phase control tokens` | `## 4. Two-phase control tokens` |
+| 8 | `spec/acpgen_and_monitor.spec` | A | `11.2` | `Run entry phase` | `### 11.2 Run entry phase (v1.17 — normative)` |
+| 9 | `spec/monitoring.spec` | — | `4` | `Two-phase control tokens` | `## 4. Two-phase control tokens` |
 
-Locator 8 is the Part C two-phase token clause and it is located by its
+The `v1.17` declaration added locator 8: the run entry phase, its provenance
+column and the token-bound operand. It sits before the component-spec locator
+in the tuple, so the Part C clause is locator 9 here; the module compares the
+set and its counts, never a position, so the ordering is documentation and
+the plan's "appended at index 8" describes the same nine-element set.
+
+Locator 9 is the Part C two-phase token clause and it is located by its
 **translated** heading. Before `T1b-1` the heading was French; `git show
 a7f3f5c:spec/monitoring.spec` prints `## 4. Tokens de contrôle à deux phases`,
 and the English title is what the pin names now. A test asserts the English
@@ -394,6 +401,84 @@ the plan's `AC-10` also runs, measured at the same commit:
 **What this verdict is not.** It judges the text's completeness and consistency,
 not its security adequacy: the ITSO verdict is re-issued at this blob in `C5`,
 and no earlier verdict carries over. The pin itself moves in `C2c`.
+
+### The C5a gate node at the shipped blob
+
+The rule-11 gate node after the pin movement, issued by the `spec_specialist`.
+Every value below carries its command, and every measurement was taken at
+`git rev-parse HEAD` on a clean working tree (`git status --short` printed
+nothing at the measurement), on win64 `CPython 3.14.7`
+(`3.14.7 (tags/v3.14.7:823f032, Aug 5 2026, 10:51:32) [MSC v.1944 64 bit
+(AMD64)]`, `Windows-11-10.0.26300-SP0`), at the commit that carries the ITSO
+verdict (`C5`).
+
+| Measurement | Command | Value |
+| --- | --- | --- |
+| commit | `git rev-parse HEAD` | `4196d376e942b15dd11249639af241c1979ff27d` |
+| authority digest | `git show 4196d37:spec/acpgen_and_monitor.spec \| sha256sum` | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` |
+| authority lines | `git show 4196d37:spec/acpgen_and_monitor.spec \| wc -l` | 3237 |
+| component digest | `git show 4196d37:spec/monitoring.spec \| sha256sum` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` |
+| component lines | `git show 4196d37:spec/monitoring.spec \| wc -l` | 127 |
+| shipped vs pinned blob objects | `git rev-parse 5ce5d71:spec/acpgen_and_monitor.spec HEAD:spec/acpgen_and_monitor.spec 5ce5d71:spec/monitoring.spec HEAD:spec/monitoring.spec` | `ecc3a62664e4fea43d5059bc4d9ea5e8e9e1df7b` twice, `42bac35dd513618745d88a401e6cf4d6e5e37536` twice |
+| `spec/` paths since the declaration | `git diff --name-only 5ce5d71..HEAD -- spec/` | **empty** (no output, exit 0) |
+| commits touching `spec/` since the declaration | `git log --oneline 5ce5d71..HEAD -- spec/` | **empty** (no output); `git log -1 --format='%h %s' -- spec/` still names `5ce5d71 docs(spec): declare the run entry phase as v1.17 (C2a)` |
+
+**The six constants and the locator count, against those measurements**
+(read at HEAD from [tests/test_spec_blob_pin.py](../../tests/test_spec_blob_pin.py)):
+
+| Constant | Declared | Measured | Agrees |
+| --- | --- | --- | --- |
+| `PINNED_COMMIT` | `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` | the commit that carries the shipped blob; `git merge-base --is-ancestor 5ce5d71 HEAD` exits 0 | yes |
+| `AUTHORITY_SHA256` | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` | `ef668c20...` at HEAD and at the worktree (`sha256sum spec/acpgen_and_monitor.spec`) | yes |
+| `AUTHORITY_LINE_COUNT` | `3237` | `3237` at HEAD and at the worktree (`wc -l`) | yes |
+| `MONITORING_SHA256` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` | `8140ed22...` at HEAD and at the worktree | yes |
+| `MONITORING_LINE_COUNT` | `127` | `127` at HEAD and at the worktree | yes |
+| `DECLARED_HEADINGS` | 9 locators | 9 `(DOCUMENT_..., ...)` rows (`grep -n 'DOCUMENT_.*, "' tests/test_spec_blob_pin.py`) | yes |
+
+**The confirmation: the shipped blob is the pinned blob.** The two files at HEAD
+hash to the declared digests, carry the declared line counts, and their blob
+objects are *the same objects* the pinned commit carries (`ecc3a626...` and
+`42bac35...`, each appearing twice above). This is stronger than an equal digest
+pair: no checkout, no line-ending normalisation and no rewritable copy stands
+between the pinned commit's text and the shipped text. The ninth locator
+(`spec/acpgen_and_monitor.spec`, Part A, `11.2`, `Run entry phase`) is present at
+position 7 of 9; the plan's `C2c` row said "appended at index 8", which is the
+count's arithmetic and not the tuple's position, and no check reads the
+position - `SecurityHeadingSetTests` compares a set and a `Counter`, and
+`PREFIXES_BY_DOCUMENT` sorts by prefix length.
+
+**The empty `spec/` diff.** `git diff --name-only 5ce5d71..HEAD -- spec/` prints
+nothing and exits 0; `git diff --name-status 5ce5d71..HEAD -- spec/` likewise.
+The twenty-one paths the eight intervening commits touch
+(`git diff --name-only 5ce5d71..HEAD | wc -l` -> 21) are code, tests and
+documentation, and `git diff --name-only 5ce5d71..HEAD | grep -c '^spec/'` ->
+0.
+
+**No `spec/` write followed `C2a`.** `C2a` (`5ce5d71`) is the only commit of this
+pass that touches `spec/`, it is the last one (`git log -1 -- spec/`), and it is
+an ancestor of HEAD. Between the declaration and the shipped commit the
+authority's bytes did not move: the write budget of one landing held.
+
+**The two modules are green at HEAD.** Run from `/mnt/c/DEV/AcpGenerator/tests`:
+
+```
+../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin    # Ran 26 tests - OK
+../.venv/Scripts/python.exe -B -m unittest test_spec_truthup     # Ran 43 tests - OK
+```
+
+`-v` shows the four pin tests named and `ok`, none skipped:
+`test_the_authority_blob_is_the_pinned_blob`,
+`test_the_component_spec_blob_is_the_pinned_blob`,
+`test_the_pinned_commit_carries_the_pinned_authority_blob`,
+`test_the_pinned_commit_carries_the_pinned_component_blob`.
+
+**What this node is not.** It is a pin check, not a security verdict: it says the
+shipped text is the text that was gated and that nothing under `spec/` moved
+after `C2a`. The ITSO verdict at this blob is `C5`'s, and no verdict taken at
+`8fc1bd41` carries over to `ef668c20`. One documentation lag is recorded here
+rather than corrected here: section 2 of this note still enumerates **eight**
+heading rows, while the module now declares nine. It changes no check (the ninth
+row is recorded in section 5's movement table) and belongs to `C3`'s sweep.
 
 ## 6. What this pin is not — the honest limits
 
