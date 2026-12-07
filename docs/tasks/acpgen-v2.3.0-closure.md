@@ -698,7 +698,7 @@ own stated value reproduced and its red condition did not occur.
 | `AC-9` | the `IT-3` row, `docs/tasks/acpgen-v2.3.0.md:1061`, against the legend at `:1038` | one row, one state token `re-accepted for v2.3.0`, trigger `the first POSIX run at default umask`; neither legend word used as the state | green |
 | `AC-10` | the seven spec greps and the three declarations | 11 register rows / 0 `v1.16` / 14 ids / 14 keywords / 14 markers / 2 `1.15.0` lines (`:3171`, `:3195`) / 1 reader claim; `spec:58`, `spec:63`, `spec:2879` and `orchestration/__init__.py:3` all `1.17.0`; `python -m orchestration --version` -> `python.exe -m orchestration 1.17.0` | green |
 | `AC-11` | five populations (A fresh, B legacy, C `phase`-only, D pre-v1.6, E second open) with a `sqlite3.connect` spy installed after each fixture, `>=1` row each | ALTERs `[]`, `["phase","phase_source"]`, `["phase_source"]`, `["phase","phase_source"]`, `[]` plus **no** `BEGIN IMMEDIATE` for A and E; D's full trace `["request_hash","phase","phase_source"]`; `("TEXT",1,"'dev'")` and `("TEXT",1,"'unrecorded'")` in all five; order A differs from B and D, C equals B; duplicate `ADD COLUMN` inside one `BEGIN IMMEDIATE` leaves PRAGMA and `sqlite_master.sql` byte-equal; `Store.create` `phase` default `None`; `paused=1` accepted, `phase_source='bogus'` raises `IntegrityError`, `phase='staging'` accepted | green |
-| `AC-12` | `grep -n '^## ' docs/tasks/acpgen-v2.3.0-closure.md`; token counts | thirteen sections 1-13 present; `N-5` 5, `N-6` 3, `N-11` 1, `IT-3` 3, `R-A-14` 6, `SE-2` 12, `SE-1` 9 | green |
+| `AC-12` | `grep -n '^## ' docs/tasks/acpgen-v2.3.0-closure.md`; `grep -c '<token>'` per token, counted in **lines** over this note including this row | thirteen sections 1-13 present; the token counts are those of the text this landing carries - `62481f3` plus act A's §12.3 block - and they move when the block moves: `N-5` 6, `N-6` 4, `N-11` 2, `IT-3` 5, `R-A-14` 7, `SE-2` 22, `SE-1` 16 (at `62481f3` alone the last two read 18 and 14; every count is a mention of the token, not a claim, and this row contributes one mention of each) | green |
 | `AC-13` | `git grep -n 'GRANTED' 9fdc424 -- docs/tasks docs/releases` (excluding `WITHHELD`); `git diff --name-only ae47dbb..9fdc424 -- spec/` | **0** `GRANTED` rows; 0 `spec/` paths after `C2c` | **expected not yet** - `C5` owes the verdict; not a defect of this landing |
 | `AC-14` | `views.runs_text` and `views.status_lines` on the declared fixture (six states, `kind=codex`, 25-char stamp, `awaiting approval`) | every row carries the token last; widths runs **57/58/57/57/61/55**, status **49/50/59/62/53/47**; widest phase-bearing line **62**; `monitoring_gui.AGENT_COLUMNS` unchanged and `phase` appears nowhere in the module | green |
 | `AC-15` | `git grep -o '8fc1bd41' 9fdc424 -- '*.md' ':!docs/plans/*'`; `git grep -o '3079'`; manual classification of every hit | `8fc1bd41` **55** in 9 files, `3079` **30** in 7 files; all are pair rows, command-anchored claims or dated records **except** one present-tense residue (finding 2) | **red** (finding 2) |
@@ -938,6 +938,78 @@ its expiry or its earlier event is edited in place to the token
 note and the release document carry the same two rows with the
 same fields, and `AC-27` keeps them equal while
 `delivery.spec_release('.')` still reads `v2.3.0`.
+
+### 12.3 The gate record of the remediation plan's act A
+
+Act A's instance of the gate record `D-18` declares
+([the remediation plan](../plans/orchestrator-gui-remediation-plan.md) §3.18,
+`R-5`). It is read on committed objects, it names the blob it certifies, and it
+lies outside every commit it certifies, because a commit cannot carry its own
+digest. The three verdicts are the three gate sessions' own, re-issued at the
+last blob after two correction writes produced two further blobs; no verdict
+taken at an earlier blob is carried over, and nothing here lifts one.
+
+| Field | Value |
+| --- | --- |
+| The authority blob | `spec/acpgen_and_monitor.spec`, `sha256` `fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3`, **3728** lines - `git show b7f19d8:spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`, the same two readings at `62481f3` and on the tree this record lands in |
+| Commit `A1`, the text | `4465c30b6e2c99e278828ccb3118503a6981eccf` - twelve texts, the new `## 21. Security review record and the release gate (normative)`, the `SE-2` re-issue, the two `spec/orchestrator_gui*` mirrors and `CHANGELOG.md`; first blob `facba013…` / 3704, refused |
+| Commit `A2`, its pin | `da711c31984b68b7a747ac437fb44d686057a6dc` - `tests/test_spec_blob_pin.py` alone |
+| Commit `A3`, first correction write | `97a0653c0a406d4f7cbc4dd637978faac1ed17e2` - two operands no document carried (`R-A-34`'s consultation set, `R-A-36`'s in-range list) and four clause defects; second blob `17287ba7…` / 3715, still refused |
+| Commit `A4`, its pin | `7422517d6cbe804fa8fc23e4dc845c2d544a9694` - `tests/test_spec_blob_pin.py` alone |
+| Commit `A5`, second correction write | `b7f19d8cf7398c391f98456940956f7c87d25a94` - the in-range operand made fail-closed, the plan-row citations qualified, four mints given their bearers; third and final blob `fd7cd8ad…` / 3728 |
+| Commit `A6`, its pin | `62481f36760178f9757d53e4e540afb0b6e1662d` - `tests/test_spec_blob_pin.py` alone |
+| Issuer role and UTC instant | `documentalist` for the block's form and its transcription, which is the declarant `D-18` names for both, issuing on 2026-12-07 after `A6`'s own stamp and before the stamp of the commit that carries this section - the carrying commit's stamp is read back with `git log -1 --format=%cI`, because a text cannot name its own landing's instant |
+| Spec gate verdict | **`ADMIT`** at `fd7cd8ad…` / 3728, by the `spec_specialist`: `SG-A1` and `SG-A2` closed, `SG-B1` and `SG-B2` closed, the id walk, the `S1` walk, the per-block counts and the `DECLARED_HEADINGS` equality unmoved, 34 items and 34 keywords. Two reservations travel with the admission and withhold nothing: `SG-A3` (material, open in part - the four spans tabled below) and `SG-C1`/`SG-C2` (advisory) |
+| ITSO verdict | **`WITHHELD`** at `fd7cd8ad…` / 3728, by the `itso`: redaction of every added line is clean, `SEC-A-03`, `SEC-A-04` and `SEC-A-09` are closed, and the verdict is withheld because the mandatory consultation set is incomplete for this blob - the digest is named by no consultation record, and the CISA KEV and PSF sources are still refused. It states that its verdict does not gate the approval of a plan and gates every landing of this blob |
+| Design gate verdict | **`ADMIT` the text, `WITHHOLD` the behaviour** at `fd7cd8ad…` / 3728, by the `product_designer`: `F-1` is exactly the shipped sentence at widths `59` and `38` (`59 + 1 + 38 = 98`), and `DG-01`, `DG-02`, `DG-03` and `DG-07` are closed. No byte a person sees is approved until `C5`, `C6` and `C8` print and carry it |
+| `SE-2`'s new `Expiry (UTC)` | `2027-02-20T00:00:00Z` - the one field of `SE-2`'s six that moved, the other five byte-identical across the authority, [the release document](../releases/v2.3.0.md) §6.1 and §12.1 above, which is the equality `AC-27` holds. The bound closes on both sides: `A2`'s UTC stamp is earlier than this instant and the instant is strictly earlier than `SE-1`'s `2027-03-06T00:00:00Z` |
+| The operator's act the re-issue rests on | Recorded, and not determined here. Act A was approved by the operator through the orchestration console at the step that implemented it; the approval's own record is the console's run-state row, and no artefact under `docs/` carries it, so this row cites the primary thread's record and not a measurement. Plan §3.1.1 and §9 reserve `OD-18`'s signature to the operator and put a formal acceptance in no delegate's hand; whether that approval **is** the signature the re-issue rests on is the `itso`'s ruling and travels as `SEC-A-01`. If a separately signed acceptance is required, this cell is its place and the re-issue waits for it |
+| The `C10` instance, act B's record | **Owed and not written.** `D-18` puts it in [`docs/tasks/orchestrator-gui.md`](orchestrator-gui.md) under a `Gate record` section, appended at `C10` with the ten increments' verdicts, because a verdict on an increment cannot precede its bytes. Measured at `62481f3`: `grep -c 'Gate record' docs/tasks/orchestrator-gui.md` reads `0` |
+
+**The four spans the spec gate still calls divergent, and their grounds**
+(`SG-A3`). The plan's §3.2.1 prints nine operable spans; five are transcribed
+verbatim or with a stated ground (`DG-01`, `DG-02`, `DG-03`), and these four are
+reproduced with a reflow that changes words. The plan is not edited here: its
+change control is act B's, and `AC-R19` owns it there.
+
+| Span | What the authority reads, and why it differs |
+| --- | --- |
+| `R-A-20`'s `*Check:*` | The refused-write limb is fused into the pre-existing check rather than printed as a second sentence, because the clause keeps exactly one `*Check:*` (`W-1`); the content, the plant and the exit code are unchanged |
+| `R-A-27`'s body | "the partial-register refusal **above**", not "below": the refusal it names precedes the sentence where the insertion landed, so the plan's word pointed the wrong way |
+| `R-A-27`'s `*Check:*` | ", none of them names" and two semicolons where the plan printed "none names" and colons; grammar only, no limb added or removed |
+| `R-A-32`'s `*Check:*` | The window is stated explicitly ("from its heading to the next level-2 heading") and the vocabulary is named without writing the literal the section is asserted to lack, which is what `AC-R26` measures |
+
+**Open findings handed to act B, each with the role that closes it.** They are
+recorded, not paid, and none of them is act A's to close.
+
+| Finding | What it decides | Owner |
+| --- | --- | --- |
+| `SEC-A-05` | `R-A-36` carries no CISA KEV limb, so a KEV-listed Medium can be lifted on demonstrated non-exploitability where `agents/itso.md` §3 makes a KEV entry blocking whatever its CVSS | `itso` writes the limb, `spec_specialist` folds it, **the operator approves the write** |
+| `SEC-A-15` | The fail-closed fallback reads "every identifier the review enumerates", so a review that enumerates nothing leaves the set empty | `itso` and `spec_specialist`, in the same write as `SEC-A-05` |
+| `SEC-A-06`, `SEC-A-13`, `SEC-A-16`, `SEC-A-17` | The consultation record, the marker limb and the in-range table have no executable bearer yet, and one check reads two artefacts | `tester` at `C7`/`C8` |
+| `SEC-A-07` | `spec/achat-web.spec`'s `IS-SEC-11` check requires `grep -c '2027-02-06T00:00:00Z'` in the authority, which now reads `0`: a pinned component spec carries a check the re-issue falsifies | `developer` writes the component-spec re-pin, `itso` verifies it |
+| `SEC-A-08`, `F-DOC-04`, `F-DOC-05`, `F-DOC-07` | The release document still names `2df8299c…` / 3304 as the blob it ships, and still says the accepted risks "remain unchanged in scope" | `documentalist` at `R-7` (`C9`) |
+| `SEC-A-10`, `SEC-A-11`, `SEC-A-12` | No currency bound on a cited consultation; this note's §2 row still reads "discharged at `a0354c3`"; the expiry window has no executing assertion | `itso`, `documentalist`, `tester` |
+| `DG-04`, `DG-05` | Four carriers still state the one-line pair and the `?` policy, and the design guard cannot see them | `documentalist` at `C6`, `product_designer` at `C8` |
+| `DG-06` | The interactive prompt has no pinned form: today it prints non-ASCII in the clear, 223 columns, no marker, and `R-A-24` binds the `questions` verb only. **This blocks the `C2` design gate** | `developer` at `C1`/`C2`, `product_designer` gates |
+| `SG-A3`, `SG-A4`, `SG-A6`, `SG-C1`, `SG-C2`, `DG-08`, `DG-09`, `DG-10`, `DG-11` | The plan's printed spans, its typography, its two false promises of movement, the dropped cross-carrier reconciliation, the terminology debt, and two design advisories | the plan's re-base at act B's revision, `documentalist` and `spec_specialist` |
+| An invented `PINNED_COMMIT` value | A digest no commit answers makes the module **skip** its two cross-commit assertions instead of reddening them; the constant was corrected against `git rev-parse` before `A4` and again before `A6` | `tester` at act B |
+| `F-DOC-06`, `F-DOC-09`, `F-DOC-10` | The three live counts of `D-20`/`AC-R33` are still uncorrected (`docs/tasks/orchestrator-gui.md:185` `on four writes`, `:297` `The four operator decisions`, `docs/README.md:20` `two authority writes`) and act A's write is recorded in that note nowhere; the `CHANGELOG.md` Security bullet reads "`SE-2` reads neither live nor discharged" and names `af15a06` as the first write after `a0354c3` where `24ccdaf` (`12:56:37+01:00`) precedes it; the release document's `Security status` row holds its only `2027-02-06T00:00:00Z`, which reads as the current ceiling | `documentalist` at `R-7` (`C9`); `itso` for the token row |
+| `F-DOC-03` | Act A landed **six** commits where plan §4 prices **two**, and `D-18` still reads "with `A2`"; `git diff --name-only 4465c30~1..62481f3` names eight paths and none under `orchestration/`, `acpgen/` or `tests/test_orchestration_*`, so `D-22`'s check holds over the real range while the plan's commit census does not | `team_lead` and `spec_specialist`, at act B's re-base |
+
+`F-DOC-08` is discharged: `SE-1` keeps §12.2, so
+`docs/tasks/achat-web-cli-i0b.md:321`'s reproduction and its `n == a` limb both
+still hold.
+
+**What this record does not claim.** It does not claim a green gate: the spec
+gate admits a text and lifts nothing the `itso` withheld, the design gate admits
+a form and withholds every byte a person sees, and the security verdict is
+`WITHHELD`, so no landing of this blob may occur until the consultation set is
+completed or the operator accepts the gap in writing. It does not claim the
+in-range table exists - it does not, and `R-A-36` was corrected precisely so that
+its absence blocks a landing instead of unblocking one. It does not claim act B,
+whose ten increments are unapproved, and it does not claim that `SE-2` is settled:
+the operator's separate signature, if required, is still owed.
 
 ## 13. The decision register and the governance landings
 
