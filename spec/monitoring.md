@@ -25,8 +25,21 @@ inspection/control commands.
 - **MCP**: `achat mcp` — stdio JSON-RPC server, read-only tools
   (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
 
+## Safety rules
+
+State lives in the git-ignored `.achat-cli/` (SQLite + JSONL transcripts, `0600`,
+redaction by pattern at write time). Monitoring is read-only by default; logs in
+`achat.log`; exit `0` on success, `1` with a sanitized `Error: …`.
+
 ## Where the rules live
 
 All normative clauses and checks are in [spec/monitoring.spec](monitoring.spec).
-The web/Docker interface that exposes the same features over HTTP is specified
-in [spec/orchestrator_gui.spec](orchestrator_gui.spec).
+The former `orchestrator_gui` specification of the web/Docker surface is
+**withdrawn** from `spec/` and is **not in force**, so no clause of this build
+comes from it. What remains is its human-readable mirror,
+[orchestrator_gui.md](orchestrator_gui.md) (French:
+[orchestrator_gui.fr.md](orchestrator_gui.fr.md)). The component re-enters only
+through the authority's approval gate, as a Part A section 2 amendment reviewed
+at the blob it creates (record:
+[the v2.3.0 release cut note](../docs/tasks/acpgen-v2.3.0-release-cut.md)
+section 2.9).

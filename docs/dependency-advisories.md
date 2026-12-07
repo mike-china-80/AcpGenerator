@@ -276,7 +276,7 @@ Feed: `GET https://api.first.org/data/v1/epss?cve=<id>`. Consulted 2026-12-06
 the endpoint is read per identifier and a fixed page would have shown it. Scores
 prioritise; they do not decide, and neither row is a verdict.
 
-## 7. What this record does not claim
+## 7. What sections 0-7 do not claim
 
 - **No verdict, no exception.** It states what six sources answered on one UTC
   date for one pinned set. The ITSO's assessment of that evidence is `IT-11`'s
@@ -303,3 +303,36 @@ prioritise; they do not decide, and neither row is a verdict.
   name at all and the other four cover only part of their name space; the keyword
   channel is a substring search, so "0 hits" there means the name is absent from
   NVD, not that the distribution was audited.
+
+## 8. The 2026-12-07 re-consultation, and the fifth advisory
+
+The record above was measured on 2026-12-06 for the pinned closure. The `v2.3.0`
+release cut's second pass re-ran the same six sources at the authority blob the
+tree now carries, and this section records what moved. It is a record of
+measurement, like the rest of the page, and not a verdict.
+
+- **New advisory in scope.** `CVE-2026-145817` on `setuptools` **through
+  `84.2.1`**: an exclusion-pattern bypass in `build_py.exclude_data_files` and
+  `discovery._Filter` caused by byte-exact `fnmatch` without Unicode
+  normalization, so an author-excluded data file or package can be silently
+  included in a published wheel or sdist. CVSS 4.0 `5.7` / CVSS 3.1 `4.7`, both
+  Medium, `CWE-176`, published `2026-12-06T19:16:58Z`. **No fixed version is
+  published**: PyPI's latest release and the newest upstream tag are both
+  `84.2.1`. The installed `setuptools` is `84.2.1`, so it is inside the range.
+- **EPSS has no score for it.** The feed answered 7 of 8 requested identifiers
+  at feed date `2026-12-06`; the absence is a real absence, proven by two
+  positive controls on the same instrument (`0.999990`, `0.996380`).
+- **The two unreachable sources stayed unreachable.** The CISA KEV catalog was
+  refused at three official URLs and the PSF security pages at three
+  `python.org` paths, at a second pass, after the first had already failed on
+  both. No KEV membership and no PSF advisory position is claimed for any
+  package, and no source is called clean.
+- **The disposition is in the cut note, not here.** `docs/tasks/acpgen-v2.3.0-release-cut.md`
+  section 7.5 carries the non-exploitability measurement (no exclusion
+  declaration anywhere in the tree, `0` non-ASCII tracked paths, no publish
+  path), the verdict token it supports and the reason the token is `WITHHELD`
+  rather than a grant. **What sections 0-8 do not claim**, together: no verdict, no
+  exception, no closure and no clean bill for any distribution; a consultation is a
+  point measurement, so an advisory published after `2026-12-07` is outside it; and
+  the six sources are recorded per pass, with the two that answered nothing recorded
+  as unreached rather than as clean.

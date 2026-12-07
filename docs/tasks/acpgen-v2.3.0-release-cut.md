@@ -5,9 +5,9 @@
 | Task | `L4`, and the record half of `L5`, of [the plan](../plans/acpgen-v2.3.0-release-cut-plan.md) revision v2, sections 3, 4 (`AC-15`…`AC-23`) and 10; the plan orders eight landings `V0`, `L1`, `L1b`, `L2`, `L3`, `L4`, `L5`, `L6` |
 | Owner | `documentalist`, one writer for this note. The verdict in section 7 is the `itso`'s text, transcribed from the review that issued it; no fact, stamp, identifier, condition or owner in it is restated, softened or dropped |
 | Branch | `task/acpgen-v2.3.0`, base `922451b`, head at this landing `4c5eaf9` (`git rev-parse --short HEAD`); the note spans three landings of one cut (`L4` `2698d68`, `L5` `4c5eaf9`, `L6` this landing). No branch named `task/acpgen-v2.3.0-cut` exists and no worktree `build/wt/v2.3.0-cut` was created — section 1.3 records that deviation and its reason |
-| Scope | Documentation only. Three files: this note (new), [the aggregate note](acpgen-v2.3.0.md) section 8, and [the release document](../releases/v2.3.0.md) — two table rows moved together, one falsified clause deleted, and one additive supersession note at the head of its section 6 (section 1.3(c)). No file under `spec/`, `orchestration/`, `acpgen/`, `tests/` or `docs/design/` is edited; `pyproject.toml`, `CHANGELOG.md`, `AGENTS.md`, `agents/` and the closure note belong to other landings or to other runs |
+| Scope | Documentation only. Three files: this note (new), [the aggregate note](acpgen-v2.3.0.md) section 8, and [the release document](../releases/v2.3.0.md) — two table rows moved together, one falsified clause deleted, and one additive supersession note at the head of its section 6 (section 1.3(c)). No file under `spec/`, `orchestration/`, `acpgen/`, `tests/` or `docs/design/` is edited; `pyproject.toml`, `CHANGELOG.md`, `AGENTS.md`, `agents/` and the closure note belong to other landings or to other runs. **The retry that carries sections 7.5 and 7.6 widens the scope to the ten paths those sections list**, and it moves no `.spec` byte |
 | Measurement frame | win64 CPython **3.14.7** (`MSC v.1944 64 bit`, `Windows-11-10.0.26300-SP0`), sqlite **3.50.4**, repository `.venv`, `git`, `sha256sum`, `wc -l`, `grep` and `sed` on the same worktree. Every figure below is quoted with the command that produced it and the commit it was measured at |
-| Authority pin | `sha256` `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00`, **3298** lines, introduced by `7ff8e79` and re-pinned at `e24f168` (the constants `PINNED_COMMIT`, `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT` of `tests/test_spec_blob_pin.py`). **The pairs, so no reader has to infer them:** before it `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251** lines at `1aaa4e2`, and before that `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237** lines at `6639bbf`, the blob whose verdict is **void** (section 7) |
+| Authority pin | `sha256` `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, **3304** lines, introduced by `a0354c3e7b2042efe30a789ce2f35d8c405ae6fa` and re-pinned at `e72aa40` (the constants `PINNED_COMMIT` = `a0354c3…`, `AUTHORITY_SHA256` = `2df8299c…` and `AUTHORITY_LINE_COUNT` = `3304` of `tests/test_spec_blob_pin.py`; `Ran 26 tests`, `OK` at the review commit `5956875`, and **28** at `175c75b` once `b82def9` pinned the third document). **The pairs, so no reader has to infer them:** before it `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00` / **3298** lines at `7ff8e79` — the cut's own `spec/` write, **void** (section 7) — before that `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251** lines at `1aaa4e2`, and before that `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237** lines at `6639bbf`, the blob whose verdict is **void** (section 7) |
 | Component pin | `spec/monitoring.spec` `sha256` `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, **127** lines, unchanged by the cut |
 | Request | the release authority [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec), `Version` `v2.3.0`, `Environment` **DEV**; the plan's sections 3, 4 and 10 |
 | Records | [the release document](../releases/v2.3.0.md), [the closure note](acpgen-v2.3.0-closure.md) and [the aggregate note](acpgen-v2.3.0.md), with the plan [acpgen-v2.3.0-release-cut-plan.md](../plans/acpgen-v2.3.0-release-cut-plan.md) above them |
@@ -934,3 +934,229 @@ per-landing table, with its owner, its ceiling and its reopen trigger — and it
 closes nothing else. `BLK-RAW-UNMASKED`'s **live** half stays closed by `L1`'s
 measurement (section 4.2); the residue above stays accepted, not fixed, and no
 `BLK-` or `NT-` code is called closed by it.
+
+### 7.5 The re-issued verdict at the blob the tree now carries (`C1`, `a0354c3`)
+
+Transcribed from the review that issued it, at the commit named below, read-only.
+
+> Written by the `itso` at the review commit. It binds one blob and one commit, because `AGENTS.md`
+> ("Specification custodianship and the blob pin") makes a specification verdict a verdict on a **blob**:
+> a later write under `spec/` voids it, and no earlier verdict carries over.
+>
+> **Verdict: WITHHELD.** Two of the sources `agents/itso.md` section 1 mandates - the CISA KEV catalog and the
+> PSF advisory pages - were refused again at this pass, so the consultation cannot be called complete, and
+> section 1's default at an unreached source is a blocked verdict rather than a clean one.
+>
+> Authority blob sha256 `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, **3304**
+> lines, introduced by `a0354c3e7b2042efe30a789ce2f35d8c405ae6fa`; `HEAD` at issue
+> `595687568cfff37976acdb29e1fcc8cc06d764f1`, which carries the same blob on disk and in the commit.
+> Component spec `spec/monitoring.spec` did not move: `8140ed22...` / **127** lines, on disk and at HEAD.
+> The verdict this one supersedes bound `ce646b64...` / **3298** at
+> `7ff8e799a248667bd0e67948b0a3c57bd7647c7b` and is **void**, because that blob was written again.
+>
+> **What the later write changed**, measured with `git diff 7ff8e79 HEAD -- spec/acpgen_and_monitor.spec`:
+> 8 insertions, 2 deletions, two hunks. `SE-2`'s `Expiry (UTC)` cell now reads `2027-02-06T00:00:00Z`; its
+> `Expiry, earlier event` cell now scopes the trigger to the authority **file** and consumes the landing
+> that writes it; `### 11.4 Component specification of the purchase component` is added, a pointer to
+> `spec/achat-web.spec` that states no behaviour here. Both changed cells sit in `R-A-14`, which is part of
+> the authority's security clause set, so the voiding is the standing rule and not a judgement call.
+>
+> **Measured on win64 CPython 3.14.7** (`MSC v.1944 64 bit (AMD64)`), platform
+> `Windows-11-10.0.26300-SP0`, `os.name` `nt`, sqlite 3.50.4, between `2026-12-07T06:37:41Z` and
+> `06:44:12Z`. This repository's documentation is measured on win64 CPython 3.14.7 only: POSIX owner-only
+> permissions, a POSIX pty, real Tk rendering, a real ACP backend process, Oracle, ODT, a browser and any
+> POSIX result are **not verified on this host**, and nothing below asserts them.
+>
+> **The section 1 consultation was performed afresh at this blob**, `06:38:46Z`-`06:44:12Z` on `2026-12-07`,
+> one UTC stamp and one discriminating control per source. Reached: NVD/CVE (controls `CVE-2022-22965` ->
+> `cisaExploitAdd` `2022-04-04` and `CVE-2021-44228` -> `2021-12-10`; zero-answer control
+> `keywordSearch=python-oracledb` -> 0 records); the GitHub advisory pages on `github.com` (control
+> `GHSA-h35f-9h28-mq5c` "affected < 83.0.0, patched 83.0.0" agreeing with NVD's range for
+> `CVE-2026-59890`); OSV over `osv.dev` (control `CVE-2021-44228` -> alias `GHSA-jfh8-c2jp-5v3q`); EPSS
+> over `api.first.org` (controls `0.999990` and `0.996380`, feed date `2026-12-06`); the Oracle CPU
+> index, the PyPA setuptools advisory page and the python-oracledb release notes.
+>
+> **NOT reached, and no closure rests on them:** the CISA KEV catalog, refused at three official URLs
+> (`known_exploited_vulnerabilities.json` `06:38:46Z`, the CSV feed and the catalog page `06:39:05Z`); the
+> PSF security pages, refused at `python.org/news/security` `06:38:46Z` and at two further `python.org`
+> paths `06:42:57Z` and `06:42:59Z`; `api.github.com/advisories` and `api.osv.dev`, both refused
+> `06:38:46Z`. Per-CVE KEV status was taken from NVD's syndicated `cisaExploitAdd` field, proven by two
+> positive controls and six in-scope negatives; that is a second channel, not the catalog, and it cannot
+> surface an entry for a CVE the review never enumerated. MSRC answered a JavaScript shell with no readable
+> content and is recorded as a scope boundary, not a clean source. `CVE-2018-20225` returned no record at
+> its `osv.dev/vulnerability/` path and is carried from NVD and EPSS only.
+>
+> **The nine declared security headings were re-read at this blob.** `### 9.4`, `## 10`, `### 16.5`,
+> `### 16.8`, `## 19`, `### 19.2`, `### 11.2` and `## 13` in the authority and `## 4` in the component
+> spec are all present, all matched by their declared prefix and part, and the set equality in
+> `tests/test_spec_blob_pin` is green: `Ran 26 tests`, `OK`. `R-A-12`, `R-A-13` and the six `SE-1` rows
+> are byte-identical to `7ff8e79`, because neither hunk touches them. `### 11.4` matches none of the nine
+> declared prefixes. Budget, re-derived rather than inherited: `**R-A-` **15**, `*Check:*` **15**, `S1`
+> **24**, `## ` **44**, `### 11.` **4**, `| v1.` **11**; the same commands on `7ff8e79` give the same five
+> counts and `### 11.` **3**.
+>
+> **The accepted risks are unchanged in scope and tighter in one bound.** `SE-2` keeps its 8 residual
+> items at `2027-02-06T00:00:00Z`, `SE-1` keeps its 2 at `2027-03-06T00:00:00Z`, the identifier set stays
+> `{SE-1, SE-2}`, and `tests/test_release_docs` measures the carriers field-wise (`Ran 71 tests` with
+> `tests/test_spec_truthup`, `OK`). `R-A-12`'s rendering norm and `R-A-13`'s provenance column are
+> untouched by the later write.
+>
+> **The dependency set, re-measured at this tree.** Declared: build requirement `setuptools>=84.1.0`,
+> `ruamel.yaml>=0.18,<0.20`, the `db` extra `oracledb>=3,<5`, the `test` extra `pytest>=8,<10`,
+> `requires-python >=3.11`. Installed in `.venv`: `setuptools 84.2.1`, `ruamel.yaml 0.19.1`,
+> `pytest 9.2.0`, `pluggy 1.7.0`, `packaging 26.4`, `Pygments 2.21.0`, `colorama 0.4.6`,
+> `iniconfig 2.3.1`, `pip 26.2.1`, plus `acpgen 2.3.0` editable. `requirements.lock` pins those eight and
+> **zero drift** was measured against the installed set. `requirements-db.lock` pins `oracledb 4.0.2`,
+> `cryptography 51.0.1`, `cffi 2.1.1`, `pycparser 3.12`, `typing_extensions 4.16.0`, and **none of the
+> five is installed here**, so they are audited from their locks and from the feeds, not from a running
+> import: a documented gap, not a clean result. The four earlier setuptools advisories stay cleared by
+> version - `CVE-2024-6345` fixed `70.0.0`, `CVE-2025-47273` fixed `78.1.1`, `CVE-2026-59890` fixed
+> `83.0.0`, `GHSA-xmj3-9gf7-h52w` fixed `84.1.0` - all at or below `84.2.1`, none carrying
+> `cisaExploitAdd`. `CVE-2026-4539` on Pygments affects `2.19.0`-`2.19.2` only, so `2.21.0` is clear.
+>
+> **`CVE-2026-145817` is carried for the first time, and it is a Medium with no fix.** Verified against
+> NVD, OSV, the VulnCheck advisory and the two upstream fix requests: setuptools **through 84.2.1**, an
+> exclusion-pattern bypass in `build_py.exclude_data_files` and `discovery._Filter` caused by byte-exact
+> `fnmatch` without Unicode normalization (an NFC pattern against an NFD on-disk name), so author-excluded
+> data files or packages are silently included in a published wheel or sdist; CVSS 4.0 **5.7** and CVSS 3.1
+> **4.7**, both Medium, `CWE-176`, status `Received`, published `2026-12-06T19:16:58Z`. **No fix exists at
+> this review**: PyPI's latest release and the newest upstream tag are both `84.2.1`, and the two fix pull
+> requests are unreleased. The installed `84.2.1` is inside the affected range. EPSS carries **no score**
+> for it (7 of 8 identifiers answered at feed date `2026-12-06`).
+>
+> **Disposition: non-exploitable in this repository's actual usage, on measurement, and not closed.** The
+> bypass needs an author-declared exclusion to bypass one, and this tree declares **none** - no
+> `MANIFEST.in` (absent and untracked), no `[tool.setuptools.exclude-package-data]`, no `package-data`, and
+> `[tool.setuptools.packages.find]` carries `include = ["acpgen*", "achat*"]` with no `exclude` - so the
+> comparison runs over an empty pattern set. It needs a name that differs in normalization:
+> `git ls-files | grep -P '[^\x00-\x7F]' | wc -l` returns **0** tracked non-ASCII paths and
+> `acpgen.egg-info/SOURCES.txt` carries **0** non-ASCII lines, on win64 NTFS rather than the
+> normalization-preserving, case-sensitive file system the advisory describes. And the sink it names has no
+> subject here: there is no `.github` directory at all, so no publish or wheel workflow, no `dist/` and no
+> tracked sdist, and the only build is an editable install (`__editable__.acpgen-2.3.0.pth` and its finder)
+> through `setuptools.build_meta`. That is **enough** for the section 3 non-exploitability route: the
+> vulnerable decision is never handed an exclusion, the mismatch it needs cannot occur, and the disclosure
+> it would cause has nothing to disclose. It is **not** a closure and is not called one: no fix exists to
+> reach, so the finding stays open in every later review and expires the moment an exclusion, a non-ASCII
+> path or a publish path appears. Had any one of the three existed, this finding would be blocking: this is
+> the excluded case, not the rule.
+>
+> **Why the token is WITHHELD rather than GRANTED WITH CONDITIONS.** Every in-scope advisory is either
+> cleared by version or dispositioned above on evidence, and no blocking severity is open - what remains is
+> the consultation itself. Section 1 makes an unreached source a finding whose default is a blocked
+> verdict, and section 3 forbids approving with an unresolved finding. The previous verdict converted this
+> same gap into the time-bound acceptance `C-4` and stated that it would be re-issued as `WITHHELD` if it
+> could not be closed; it was not closed, at a second pass, by two channels. Converting the default a
+> second time would make the rule advisory, so this record keeps the rule and puts the decision where it
+> belongs: the primary thread may grant an explicit, time-bound, written acceptance of this gap, and this
+> verdict then re-issues as `GRANTED WITH CONDITIONS` at this same blob with nothing else changed. Until
+> then no record may call this dependency consultation clean.
+
+The quoted `Ran 26 tests` is the count at the review commit `5956875`; the module reports **28** from `b82def9`, which pinned the third document, and `OK` either way.
+
+**The consultation of that pass, source by source.** One row per source `agents/itso.md` section 1
+mandates, with the feed actually used, the UTC stamp, the answer for the distributions in scope and the
+control that proves the source answered truthfully.
+
+| Source | Feed / URL used | UTC stamp | Answer for the distributions in scope | Control, and what it proves | Reached |
+| --- | --- | --- | --- | --- | --- |
+| NVD / CVE | `services.nvd.nist.gov/rest/json/cves/2.0?cveId=...` | `06:38:46Z` (`CVE-2026-145817`), `06:38:46Z` (`CVE-2021-44228`), `06:41:38Z` (`CVE-2022-22965`), `06:42:28Z` (`CVE-2026-4539`), `06:43:01Z`-`06:43:04Z` (6345/47273/59890), `06:44:05Z`-`06:44:06Z` (69248/69249), `06:39:18Z` (setuptools sweep) | **New: `CVE-2026-145817`** on setuptools <= 84.2.1, CVSS 4.0 5.7 / 3.1 4.7 Medium, `CWE-176`, `Received`, published `2026-12-06T19:16:58Z`, **no fixed version**. Cleared by version: `CVE-2024-6345` (<70.0), `CVE-2025-47273` (<78.1.1), `CVE-2026-59890` (<83.0.0), `CVE-2026-4539` on Pygments (2.19.0-2.19.2 only). `CVE-2018-20225` on pip 7.8 HIGH, `Modified`, disputed, no fix. `python-oracledb` sweep -> 0; `python-cryptography` sweep -> 7, newest two affected `<49.0.0`, so locked 51.0.1 is clear | Positive: `CVE-2022-22965` carries `cisaExploitAdd` `2022-04-04`, `CVE-2021-44228` `2021-12-10`; zero-answer: `keywordSearch=python-oracledb` -> `totalResults 0`. Proves the endpoint answers truthfully at both ends and that per-CVE KEV status is really present when it exists | **Yes** |
+| GitHub Security Advisories | `github.com/advisories/GHSA-...` and `github.com/advisories?query=...` (HTML) | `06:38:46Z`, `06:39:18Z`, `06:42:08Z`, `06:42:16Z`, `06:43:58Z` | `GHSA-xmj3-9gf7-h52w` Low, `>=38.2.2,<84.1.0`, patched `84.1.0`; `GHSA-h35f-9h28-mq5c` Moderate, `<83.0.0`, patched `83.0.0`; `CVE-2026-145817` appears as *Unreviewed, Moderate*; `cffi` 4 hits none for `cffi`; `typing_extensions` 0; `oracledb` 0; `ruamel.yaml` 0 | `GHSA-h35f`'s "affected < 83.0.0 / patched 83.0.0" agrees with NVD's range for `CVE-2026-59890`, so two independent sources agree on a package-specific fact; the `typing_extensions` query returning `0 advisories` shows a genuine zero rather than a failure | **Yes** (the `api.github.com/advisories` endpoint was refused at `06:38:46Z`) |
+| OSV | `osv.dev/vulnerability/<id>` (HTML) | `06:39:05Z` (`CVE-2026-145817`), `06:42:36Z` (`CVE-2024-6345`, control) | `CVE-2026-145817` present, OSV published `2026-12-06T18:29:17Z`, modified `2026-12-06T20:00:08Z`, `CVSS_V4 5.7 Medium`; `CVE-2024-6345` with aliases `GHSA-cx63-2mw6-8hw5`, `PYSEC-2026-1918`. `CVE-2018-20225` returned the index rather than a record - **not obtained** there, carried from NVD and EPSS only | `CVE-2021-44228` -> alias `GHSA-jfh8-c2jp-5v3q`: proves the OSV channel serves real records for a CVE it should know | **Yes for records; `api.osv.dev` refused at `06:38:46Z`, so no package-scoped query** |
+| CISA KEV | `.../feeds/known_exploited_vulnerabilities.json`, `.../csv/known_exploited_vulnerabilities.csv`, `cisa.gov/known-exploited-vulnerabilities-catalog` | `06:38:46Z`, `06:39:05Z`, `06:39:05Z` | **Nothing - all three refused** ("site does not allow automated access"). No KEV determination is claimed from this source | Per-CVE KEV status was taken from NVD's syndicated `cisaExploitAdd`: two positive controls pass, six in-scope CVEs carry none. Proves the substitute works **per queried CVE** and cannot surface an entry for a CVE never enumerated - a second channel, not the catalog | **NO** |
+| Vendor - Oracle | `oracle.com/security-alerts/` (CPU index) | `06:42:36Z` | Opened and read. No in-scope product: the Oracle dependency is the *driver* `python-oracledb`, not a CPU-covered Oracle product; no Oracle DB is used by this host | The page enumerates current CPU advisories - a live advertisement, so "no match" is meaningful for the products it covers; it proves nothing about the driver, which is covered by its own channel | **Yes** (scope-limited) |
+| Vendor - MSRC | `msrc.microsoft.com/update-guide/vulnerability` | `06:42:36Z` | JavaScript shell only ("You need to enable JavaScript to run this app"), no readable advisory content | None obtainable: an unreadable vendor page is a **scope boundary, not a clean source**, exactly as recorded before | **Reached, not readable** |
+| Vendor - PSF | `python.org/news/security/`, `python.org/security/` | `06:38:46Z`, `06:42:57Z`, `06:42:59Z` | **Nothing - all refused** | None: no CPython/PSF advisory position is claimed at this blob | **NO** |
+| Vendor / project - PyPA setuptools | `github.com/pypa/setuptools/security/advisories` | `06:38:46Z`, `06:42:36Z` | Page shell ("View known security vulnerabilities..."), no enumerable list; the enumeration came from the GitHub Advisory Database search above and from the repo's tags | The tags page (`github.com/pypa/setuptools/tags`) is the discriminating control: newest tag `v84.2.1` (Oct 20, 2026) - proves **no fix release** exists for `CVE-2026-145817` | **Yes (shell) / via the advisory DB** |
+| Vendor - python-oracledb | `python-oracledb.readthedocs.io/en/latest/release_notes.html` | `06:42:36Z` | Opened and read; no security entry touching the locked `4.0.2` line | Release notes are the vendor's own change log - a live source whose silence on security is meaningful for the driver | **Yes** |
+| EPSS | `api.first.org/data/v1/epss?cve=...` | `06:38:46Z`, `06:42:47Z` | Feed date `2026-12-06`. `CVE-2018-20225` `0.017800`, `CVE-2024-6345` `0.019780`, `CVE-2025-47273` `0.016200`, `CVE-2026-59890` `0.005300`, `CVE-2026-4539` `0.001740`. **`CVE-2026-145817` has no score**: 7 of 8 requested ids returned | Controls `CVE-2021-44228` `0.999990` (percentile 1.0) and `CVE-2022-22965` `0.996380`: proves the feed scores what it covers, so the absence is a real absence and not an empty answer | **Yes** |
+
+**Findings at this blob.** `F1`-`F6` are the previous verdict's, re-measured here and not renumbered;
+`F7` onward are new.
+
+| Id | Finding | Disposition | Owner | Reopen condition |
+| --- | --- | --- | --- | --- |
+| `F1` | `CVE-2018-20225` `pip` 26.2.1: 7.8 HIGH, no fix, not KEV, EPSS `0.017800` | non-exploitable, tracked | `developer` | an `--extra-index-url`, or a fix |
+| `F2` | `SE-1`'s `Expiry` cell says "without a bound" while carrying it | persists; no claim rests on it | `spec_specialist` | a `spec/` write touching `R-A-14` |
+| `F3` | `monitor._public_row`'s allowlist is asserted by no test | persists, control unmeasured | `developer` | the next `monitor.py` change |
+| `F4` | the bare `GRANTED` token sits in more rows than `AC-13` expects; this note adds | a count, not a property | `documentalist` / `tester` | `AC-13`'s expectation re-derived |
+| `F5` | shape 8's anchor removal also widens at-rest masking through `redact()` | fail-closed, pinned by a case | `developer` | a field the shape swallows |
+| `F6` | `_stderr_line` clips without masking, relying on its caller's `redact()` | safe through both renderers | `developer` | any new caller |
+| `F7` | `CVE-2026-145817`: setuptools <= 84.2.1, 5.7 / 4.7 Medium, `CWE-176`, no fix, no EPSS | non-exploitable, **unresolved** | `developer` | an exclusion, a non-ASCII path, a publish path, a fix |
+| `F8` | the release document's "Authority pin" row bound `ef668c20...` / 3237 as live and "granted" | corrected in the same landing; `C-3` closed again | `documentalist` | any record binding `ef668c20` as current |
+| `F9` | EPSS answered 7 of 8 ids: `CVE-2026-145817` has **no** score at feed `2026-12-06` | evidence gap, documented | `itso` | the first feed that scores it |
+
+**Conditions.** `C-1`, `C-2`, `C-3` and `C-5` are closed on measurement, and `C-4`, `C-6`, `C-7` and
+`C-8` are open. `C-4` is the token's only blocking item.
+
+| Id | Condition | Owner | Measured state | Reopen condition |
+| --- | --- | --- | --- | --- |
+| `C-1` | the re-pin names the blob the write created | `developer` | **closed**: `a0354c3` carries `2df8299c...` / 3304 | a pin naming a blob its commit lacks |
+| `C-2` | `spec/orchestrator_gui.spec` withdrawn from `spec/` | `spec_specialist` | **closed**: absent; 3 `.spec` files tracked | a `spec/` file opening a listener |
+| `C-3` | no record binds a void blob as live, or claims a grant at it | `documentalist` | **closed in the same edit** that carries this verdict: the `Security status`, `Authority pin` and section 6 paragraphs name the shipped blob and withdraw the `ef668c20` grant (`F8`) | a grant asserted at `ef668c20` |
+| `C-4` | CISA KEV and the PSF pages must answer with a stamp and a control | `itso` | **open, blocking**: 3 KEV and 3 PSF URLs refused at a second pass | both reached, or a written time-bound acceptance |
+| `C-5` | `BLK-RAW-UNMASKED`'s residue carried as `D-13`'s six fields | `itso` + `documentalist` | **closed**: section 7.4 carries it and the closure note's per-landing table repeats it | its expiry; an at-rest scrub |
+| `C-6` | `CVE-2018-20225` stays visible and tracked in every review | `developer` | **open by design**: re-measured, no fix, not KEV | an `--extra-index-url`, or a fix |
+| `C-7` | the release document's corrections land in one edit with this verdict | `documentalist` | **closed**: the three cells and the two section 6 paragraphs moved in the landing that carries this section | another token stated for `2df8299c...` |
+| `C-8` | a rule for exclusion-pattern review is pinned, so `F7` cannot re-open silently | `spec_specialist` | **open**: no rule states it; that write voids this verdict | the rule pinned in `R-A-03` |
+
+**What this verdict does not cover.** It approves **no** capability, **no** Part B increment and **no**
+`BLK-*` or `NT-*` code; it reports no Part A section 12 result (`NT-PARTA-SUITE` stays open); it says
+nothing about `SE-1` or `SE-2` beyond their being bounded, adequate and unchanged; it does not close `F7`;
+and it binds one blob, `2df8299c`, and no other. A later write under `spec/` voids it, and the next
+consultation that reaches the CISA KEV catalog and the PSF pages must re-issue it rather than inherit it.
+
+### 7.6 What moved between section 7 and section 7.5, and what it costs
+
+The verdict of section 7 was issued at `ce646b64...` / 3298. This section records, once, what changed
+between it and the retry you are reading, because three of its conditions moved and one of them moved
+back:
+
+1. **`C-2` closed** at `bf2a923`: `spec/orchestrator_gui.spec` is absent from `spec/`, and the
+   the repository tracked three `.spec` files at the review commit (`ls spec/*.spec | wc -l` -> 3) and tracks four at this head, once the third component spec `spec/achat-web.spec` landed at `5ef03cf` after it.
+2. **`C-5` closed** at `4c5eaf9` plus section 7.4: the at-rest residue acceptance is carried at six
+   fields in this note and in the closure note's per-landing table.
+3. **`C-3` was closed and reopened.** It was closed at `2698d68`, then reopened by the `Authority pin`
+   row, which still bound `ef668c20...` / 3237 as the current pin and called the grant live at it
+   (`F8`). The three cells and the two section 6 paragraphs of `docs/releases/v2.3.0.md` are corrected in
+   the landing that carries this section, and the row now names the pin the tree carries.
+4. **`C-4` did not close, at a second pass, by two channels.** The CISA KEV catalog was refused at
+   three official URLs and the PSF security pages at three `python.org` paths, after a first pass had
+   already failed on both. This is what keeps the token at `WITHHELD`, and it is the only reason: every
+   in-scope advisory is cleared by version or dispositioned on measurement.
+5. **`CVE-2026-145817` entered scope.** It was published 3 hours before section 7's consultation window
+   closed (`2026-12-06T19:16:58Z` against `22:24:45Z`) and appeared in no record until section 7.5. It is
+   now carried, dispositioned non-exploitable on measurement and left open (`F7`), and `C-8` records what
+   would stop it recurring silently.
+
+**What the mirrors cost, and what was repaired.** Three regressions were committed at `08c61a6` in the
+human-readable mirrors, none recorded by any note: the two `acpgen_and_monitor` mirrors claimed three
+parts while listing only Part A; both `monitoring` mirrors lost their safety-rules section; and the
+French mirror kept three blank lines where the deleted bullets had been, unmirrored by the English one.
+All three are repaired in the landing that carries this section, by restoring the pre-regression text
+from `262da8a` - so the mirror again states what the authority states - and the four mirrors' dead link
+to the withdrawn `spec/orchestrator_gui.spec` is replaced by a sentence that says the component is
+withdrawn and points at what remains. No `.spec` byte of the two pinned documents moved: `sha256sum spec/acpgen_and_monitor.spec spec/monitoring.spec` returns `2df8299c...` and `8140ed22...`, so this landing voids no verdict and the one it records stands; the third document, `spec/achat-web.spec`, is pinned separately, by its own module, from `5ef03cf` on.
+
+**Residual, not repaired here because another run owns it.** `spec/achat-web-cli.md` and
+`spec/achat-web-cli.fr.md` still link the withdrawn `spec/orchestrator_gui.spec`, and the two
+`orchestrator_gui` mirrors still describe the withdrawn surface as existing. Both belong to the
+`achat`-web and orchestrator-gui runs; neither is cited as in force here.
+
+**Re-measured at the landing, because the head kept moving (`D-27`).** Another run landed seven commits in
+this worktree while this documentation was being written (`a258dc7`, `5ef03cf`, `b82def9`, `175c75b`,
+`cfd6b8a`, `d6539bd`, and later `5b89b56`); `b82def9` took `HEAD` from `5956875` to `175c75b`, and
+`d6539bd` is the tip the figures below were read at, the tip having moved once more since. The two values this section's verdict binds did
+**not** move with it: `sha256sum spec/acpgen_and_monitor.spec` still answers `2df8299c…` and
+`wc -l` still answers **3304**, and `tests.test_spec_blob_pin` is green (`OK`), which is the module that
+would redden if either changed. So the verdict recorded here still binds the blob the tree carries, and
+the commit named in section 7.5 stays the commit the review was performed at rather than a claim about the
+tip. Two consequences of that concurrent work are recorded rather than absorbed: the third component spec
+`spec/achat-web.spec` and its discipline test now exist, which is why `ls spec/*.spec | wc -l` answers `4`
+and `^### 11.` answers `4`; and the full-suite discovery line at the moment of writing is `Ran 1493 tests`,
+`OK (skipped=11)` at head `d6539bd` — neither the `1431` the plan's `AC-23` chain ends at (`L6`) nor the
+`1440` this note measured at the delivery head `fec84a2`, because concurrent landings added four test
+modules in this worktree (`tests/test_achat_web_spec.py` 19 cases,
+`tests/test_web_ownership.py` 8, `tests/test_web_models.py` 12, `tests/test_web_static_scans.py` 12) and
+grew the pin module from 26 to 28. No test of this landing's own paths — `tests/test_release_docs`,
+`tests/test_spec_truthup`, `tests/test_spec_blob_pin` — is red.

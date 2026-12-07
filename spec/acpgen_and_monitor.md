@@ -12,6 +12,11 @@ parts, each with its own section numbering:
   (create/start/status/show/stop/resume/retry/approve, agent detection and
   control, sandboxes, transcripts, MCP server, monitoring GUI), its module
   layout, guardrails, two-phase tokens, exit codes, and the run-phase rules.
+- **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
+  Raw Data Vault 2.1 model generation and ODT deployment commands.
+- **Part C** — a pointer only: the `achat` monitoring component lives in
+  [spec/monitoring.spec](monitoring.spec); Part C carries no behaviour clause of
+  its own.
 
 ## How to read it
 
@@ -29,7 +34,15 @@ parts, each with its own section numbering:
 
 - New request? Read `AGENTS.md` first, then Part A §5 (allowed step commands)
   and §16-§19 for the control plane, Part B §5 for the `acpgen` command set.
-- Monitoring of `achat`? [spec/monitoring.spec](monitoring.spec) and
-  [spec/orchestrator_gui.spec](orchestrator_gui.spec) for the web UI.
+- Monitoring of `achat`? [spec/monitoring.spec](monitoring.spec) for the
+  component's rules. The former `orchestrator_gui` specification is
+  **withdrawn** from `spec/` and is **not in force**: no clause of this build
+  comes from it. What remains is its human-readable mirror,
+  [orchestrator_gui.md](orchestrator_gui.md) (French:
+  [orchestrator_gui.fr.md](orchestrator_gui.fr.md)). The component re-enters
+  only through the authority's approval gate, as a Part A section 2 amendment
+  reviewed at the blob it creates (record:
+  [the v2.3.0 release cut note](../docs/tasks/acpgen-v2.3.0-release-cut.md)
+  section 2.9).
 - Team workflow and role profiles? [AGENTS.md](../AGENTS.md) "Team workflow"
   and the `agents/` directory.

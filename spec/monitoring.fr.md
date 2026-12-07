@@ -25,10 +25,22 @@ de l'autorité de release). Chaque exécution du CLI `achat` est un run traçabl
   (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
   token.
 
+## Règles de sûreté
+
+L'état vit dans `.achat-cli/` (ignoré par git : SQLite + transcripts JSONL,
+`0600`, redaction par motif à l'écriture). Le monitoring est lecture seule par
+défaut ; logs dans `achat.log` ; sortie `0` en cas de succès, `1` avec un
+`Error: …` assaini.
 
 ## Où sont les règles
 
 Toutes les clauses normatives et leurs checks sont dans
-[spec/monitoring.spec](monitoring.spec). L'interface web/Docker qui expose les
-mêmes fonctionnalités en HTTP est spécifiée dans
-[spec/orchestrator_gui.spec](orchestrator_gui.spec).
+[spec/monitoring.spec](monitoring.spec). La spécification `orchestrator_gui` de
+la surface web/Docker est **retirée** de `spec/` et n'est **pas en vigueur** :
+aucune clause de ce build n'en provient. Il reste son miroir lisible par un
+humain [orchestrator_gui.md](orchestrator_gui.md) (français :
+[orchestrator_gui.fr.md](orchestrator_gui.fr.md)). Le composant ne revient que
+par la porte d'approbation de l'autorité, comme amendement de la partie A
+section 2 revu au blob qu'il crée (trace :
+[la note de coupe de release v2.3.0](../docs/tasks/acpgen-v2.3.0-release-cut.md)
+section 2.9).

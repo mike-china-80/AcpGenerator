@@ -13,8 +13,12 @@ parties, chacune avec sa propre numérotation :
   agents, sandboxes, transcripts, serveur MCP, GUI de monitoring), la structure
   des modules, les garde-fous, les tokens à deux phases, les codes de sortie et
   les règles de phase des runs.
-
-
+- **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
+  métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
+  déploiement ODT.
+- **Partie C** — un simple pointeur : le composant de monitoring `achat` vit dans
+  [spec/monitoring.spec](monitoring.spec) ; la partie C ne porte aucune clause de
+  comportement.
 
 ## Comment la lire
 
@@ -34,7 +38,15 @@ parties, chacune avec sa propre numérotation :
 - Nouvelle demande ? Lire `AGENTS.md` d'abord, puis la partie A §5 (commandes
   de step autorisées) et §16-§19 pour le plan de contrôle, la partie B §5 pour
   l'ensemble des commandes `acpgen`.
-- Monitoring d'`achat` ? [spec/monitoring.spec](monitoring.spec) et
-  [spec/orchestrator_gui.spec](orchestrator_gui.spec) pour l'interface web.
+- Monitoring d'`achat` ? [spec/monitoring.spec](monitoring.spec) pour les
+  règles du composant. La spécification `orchestrator_gui` est **retirée** de
+  `spec/` et n'est **pas en vigueur** : aucune clause de ce build n'en
+  provient. Il reste son miroir lisible par un humain
+  [orchestrator_gui.md](orchestrator_gui.md) (français :
+  [orchestrator_gui.fr.md](orchestrator_gui.fr.md)). Le composant ne revient que
+  par la porte d'approbation de l'autorité, comme amendement de la partie A
+  section 2 revu au blob qu'il crée (trace :
+  [la note de coupe de release v2.3.0](../docs/tasks/acpgen-v2.3.0-release-cut.md)
+  section 2.9).
 - Flux de l'équipe et profils de rôles ? [AGENTS.md](../AGENTS.md) « Team
   workflow » et le répertoire `agents/`.

@@ -106,7 +106,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   owner and reopen condition, and carry the at-rest residue of
   `BLK-RAW-UNMASKED` as a six-field acceptance. The phase contract is untouched:
   no run entry, no `--phase` surface and no `runs.phase` column moves. Task note:
-  `docs/tasks/acpgen-v2.3.0-release-cut.md`.
+  `docs/tasks/acpgen-v2.3.0-release-cut.md`. **Superseded in the same
+  `[Unreleased]` block:** the authority was written again at `a0354c3`, so the
+  grant issued at `ce646b64…` / 3298 is void and the token at `2df8299c…` / 3304 is
+  `WITHHELD` - see the `Security` entry.
 
 - Increment `I0a` of the `achat` web-purchase CLI, V1 (source:
   `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
@@ -646,6 +649,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Three committed regressions in the human-readable mirrors are repaired (source:
+  `AGENTS.md`, "Language"; commit `08c61a6`). The two
+  `spec/acpgen_and_monitor.md` mirrors claimed "three parts" while listing only
+  Part A - the Part B and Part C bullets are restored verbatim from `262da8a`, so
+  the mirror again states what the authority states; both `spec/monitoring.md`
+  mirrors regain the safety-rules section that `08c61a6` deleted; and the French
+  mirror's three blank lines, unmirrored by the English one, are normalised. All
+  four mirrors also carried a dead link to `spec/orchestrator_gui.spec`, withdrawn
+  from `spec/` at `bf2a923`; it is replaced by a sentence that states the
+  withdrawal and points at the mirror that remains. No `.spec` byte moves: the pin
+  still reads `2df8299c…` / 3304 and `8140ed22…` / 127.
+
 - Redaction closes the two residues the previous build registered as admissible
   (source: `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`; both closures
   implement what that item already asks for).
@@ -793,6 +808,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stay as frozen history.
 
 ### Security
+
+- The security verdict is re-issued at the blob this version ships, and it is
+  `WITHHELD` (source: `spec/acpgen_and_monitor.spec`, the `v2.3.0` release cut;
+  `agents/itso.md` §1 and §3). The authority was written again at `a0354c3`, so
+  the grant issued at `ce646b64…` / 3298 is void; the `itso` re-read the nine
+  declared security headings and the dependency closure at
+  `2df8299c…` / 3304, and the token is `WITHHELD` for one reason only — the CISA
+  KEV catalog (three official URLs) and the PSF advisory pages (three
+  `python.org` paths) were refused at a second pass, and §1 makes an unreached
+  source a blocking default. `CVE-2026-145817` (setuptools through `84.2.1`,
+  exclusion-pattern bypass, CVSS 4.0 `5.7` / 3.1 `4.7`, `CWE-176`, no fix
+  published, no EPSS score) is carried for the first time and dispositioned
+  non-exploitable on measurement — no exclusion declaration in the tree, `0`
+  non-ASCII tracked paths, no publish path — and left open. The records that
+  still bound `ef668c20…` / 3237 as current, and claimed a grant at it, are
+  corrected in the same landing, and no record claims a closed advisory or a
+  clean consultation. Recorded in `docs/tasks/acpgen-v2.3.0-release-cut.md`
+  §7.5-§7.6.
 
 - The shipped `dev` default of the run entry phase is declared rather than
   implicit, and bounded by one accepted risk with an absolute ceiling (source:
