@@ -12,7 +12,7 @@ What this file never authorises: committing a secret, signing a security accepta
 | --- | --- |
 | Run | `174c396c2829`, kind `vibe`, request: implement `spec/orchestrator_gui.spec` (component v2.0), apply the operator answers, reuse the committed plan work, deliver fast in small increments |
 | Phase | **`dev`** (recorded in `runs.phase`, provenance `runs.phase_source`) |
-| Branch, commit | `task/orchestrator-gui`; the plan step wrote at `61122b2` and committed `53e9050`; the review of the first fix returned `L1` at `3c874a8` and the second fix is `d46cd40` — the per-step rows are in §4 |
+| Branch, commit | `task/orchestrator-gui`; the plan step wrote at `61122b2` and committed `53e9050`; the review of the first fix returned `L1` at `3c874a8`, the second fix is `d46cd40`, and the review of that second fix is this record commit (§10) — the per-step rows are in §4 |
 | Blobs | component `spec/orchestrator_gui.spec` `2f38e053c3b6ccc497aa1c5891f9262e70890e75333aa45938d9633256e4374c` / 268 lines; authority `old_spec/acpgen_and_monitor.spec` `6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f` / 3753 lines, pin `09a9e73` |
 | Blobs after the implement landing | component `cc62a748d25ac688eb621cd0be6ea9dd574fc6c652ca1416ca70cc80356dd18f` / 549 lines, 63 items and 63 `*Check:*` limbs; authority `47d2e0b888b9802a8f5ad92b5660b6b8bb23bb34443614c22ae08aced04df323` / 3964 lines, pinned at `2621e1b` (`T2a-1`) and re-pinned at `T2b-1` (`fbc9f0c`) |
 | Plan of record | [`docs/plans/orchestrator-gui-v3-plan-review.md`](../plans/orchestrator-gui-v3-plan-review.md), which supersedes [`-v3-plan.md`](../plans/orchestrator-gui-v3-plan.md) wherever the two differ; contributions [`-v3-contributions.md`](../plans/orchestrator-gui-v3-contributions.md) |
@@ -64,12 +64,15 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RD-36` | The mask is **one function in `reader.masked`**, used by the page and by the reader's CLI, and it keeps a `WorkflowError`'s own sentence while masking every other class by name; `_masked` in `server.py` is removed | `RS-34` names both limbs and reopens at this commit, so the cheapest reversible option is one predicate in the file the fix already touches; the refusals are module literals with no path, and each names a cause the operator acts on. Reversible: one `isinstance` limb | "Say so if you want every class masked to a single fixed sentence, refusals included." |
 | `RD-37` | The library's printer is replaced by a **`ConsoleServer(HTTPServer)`** subclass, and the two existing plants that intercepted `server.HTTPServer` now intercept `server.ConsoleServer` | `socketserver` prints the traceback from the **server's** `handle_error`, not the handler's, so the override has to live there; leaving the plants on `HTTPServer` would have kept them green while intercepting nothing, which is the `D-42` defect class. `ConsoleServer` remains a plain `HTTPServer` in every other respect | "None." |
 | `RD-38` | Each new check carries its **plant inside its own item** - the pre-fix catch tuple, the demoted mask, the identity `_escape`, a handle that raises before routing - rather than a mutation run | no mutation tool is installed in `.venv` and installing one is an operator act on a shared environment; the plant is the falsifiability idiom the plan already uses (`D-42`), and each plant is measured to redden the item that names it | "Authorise a `mutmut` run over the read tier, or keep the plant idiom?" |
+| `RD-39` | The review of the second fix **returns `L1` to implement a third time**, in one commit: four blocking findings — `TS-6-01`, `TS-6-03`+`ISO-5-01` (one item family), `TS-6-04`, `TS-6-06` (§10) | `TS-6-01` is a defect implement can fix in one line and it is the class this very commit removed one file away: the reader's CLI keeps an enumerated catch, so the drifted store the note's own §13.3 recipe builds prints a 25-line traceback naming local paths instead of one `Error: ` line. The other three are checks that cannot fail for a limb they claim (`D-42`), each measured by planting the defect. All four are single-commit and reversible | "None: a defect implement can fix fails review. Say so if you would rather the reader keep the enumeration and the path leak stand until `W2`." |
+| `RD-40` | The eight non-blocking findings are **recorded as reservations, never waived**: the transport line's wrong sentence and the `NoneType` branch (`RS-42`), the over-broad `"<script"` substring that will false-red at `W2` (`RS-43`), `RS-41`'s measured-false premise (`RS-44`), the "exactly one line" wording (`RS-45`), the diagnostic loss under `RD-33`/`RD-34` (`RS-46`), the sub-1.0 answer that carries no header (`RS-47`), and the dependency register's corrections (`RS-48`) | each is measured and none makes a served surface wrong today; `AGENTS.md` forbids a silent waiver and rule 10 admits the row with an owner and a reopen condition | "None." |
+| `RD-41` | The increment's own counts are **adopted as measured at `d46cd40`**: the landing's four modules `Ran 69`, items `16`/`17`/`29`/`7`; the eleven guard modules `Ran 232`; the full suite `Ran 1640`, `OK (skipped=11)`, exit 0; the bounded wait `0.76`–`0.78 s` at the `0.25 s` budget and `7.31`–`7.49 s` at `5.0` | three seats measured the same counts and the same two timing bands (≈2 % spread, wall-clock only); nothing in the note's §13.4 is overstated except the two wordings `RS-44`/`RS-45` carry | "None." |
 
 ---
 
 ## 2. Reservations (owner · reopen condition)
 
-`RS-01`…`RS-15` stand as written; `RS-16`…`RS-24` are added by the plan-review step, `RS-25` by the implement step, `RS-26`…`RS-31` by the review of `L1` at `f34021a`, `RS-32`…`RS-38` by the review of the fix at `3c874a8` (§8, which also extends `RS-30` and re-measures `RS-26`), and `RS-39`…`RS-41` by the second fix at `d46cd40` (§9), which closes `RS-34`. A reservation whose evidence this host cannot produce names exactly one blocked-word code (`D-44`).
+`RS-01`…`RS-15` stand as written; `RS-16`…`RS-24` are added by the plan-review step, `RS-25` by the implement step, `RS-26`…`RS-31` by the review of `L1` at `f34021a`, `RS-32`…`RS-38` by the review of the fix at `3c874a8` (§8, which also extends `RS-30` and re-measures `RS-26`), `RS-39`…`RS-41` by the second fix at `d46cd40` (§9), which closes `RS-34`, and `RS-42`…`RS-48` by the review of that second fix (§10), which returns `L1` to implement (`RD-39`). A reservation whose evidence this host cannot produce names exactly one blocked-word code (`D-44`).
 
 | # | Reservation | Owner | Reopen condition |
 | --- | --- | --- | --- |
@@ -114,6 +117,13 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RS-39` | `masked()` prints a `WorkflowError`'s own sentence verbatim. That is safe only while those sentences are the module literals in `reader.py` and `gate.py`; a `WorkflowError` that formats a run id, a path or a step name would reach the process log unmasked | `developer` + `itso` | any `WorkflowError` raised with a formatted value, or `RS-29`'s log-sanitising commit |
 | `RS-40` | `ConsoleServer.handle_error` prints one masked line but **sends no status line**, so a request the parser rejects mid-way (`414`, `431`, `505`, a malformed request line) still answers nothing; the log is clean, the client is not answered | `developer` | the commit that routes the library's `send_error` through `_send` (`RS-26`'s closure) |
 | `RS-41` | The escaping check plants its hostile values with a raw `UPDATE runs` on the test's own store, bypassing `Store`'s writer validation. The fixture proves the page escapes what the schema admits today; it does not prove the writer refuses such a value, because the writer never sees one | `tester` + `dba_dwh_specialist` | `W10`'s thirteen-row fixture table, or the first migration adding a `CHECK` on `runs.kind` |
+| `RS-42` | `ConsoleServer.handle_error` reuses `masked`, whose sentence is a **read** sentence, for every failure it cannot route: measured, three early-closed `GET`s print three `warning the console state could not be read (ConnectionResetError)` lines (the ITSO measured `ConnectionAbortedError`), and a call with no active exception prints `(NoneType)`. The answer stays absent by design (`RS-40`); what is wrong is the cause the line asserts | `developer` + `tester` | `RS-29`'s log-sanitising commit or the `W2` landing |
+| `RS-43` | `EscapingTests` asserts `"<script"` and `"<img"` absent from the **whole document**, so the CSP-legal same-origin `<script src>` that `D-48`'s poll implies reddens a correct page — measured: adding it reddens both the escaping item and the pre-existing accessibility item. A false red waiting for `W2`, and an invitation to weaken the item | `tester` | `W2`'s commit, which narrows the assertion to the served values or to the `<tbody>` region |
+| `RS-44` | `RS-41`'s premise is measurably **false**: `Store.create` accepts `<img src=x onerror=alert(1)>` as a run kind and the reader prints it back, so the writer *does* see such a value and the page's escaping is the only defence on a reachable path. The fixture's raw SQL is therefore avoidable for the `kind` limb; only the `id` limb needs it, because the writer generates hex ids. This strengthens `TS-5-03` and narrows `RS-41` | `tester` + `dba_dwh_specialist` | `W10`'s thirteen-row fixture table, or the first fixture that plants `kind` through `Store.create` |
+| `RS-45` | Carrier §9.2's "stderr carrying **exactly** `warning the console state could not be read (IndexError)`" measures **two** lines under the recipe's own `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` — the admission warning first. The read line is exact; the word "exactly" is not. The same wording stands in the note's §13.3 | `documentalist` | the note owner's next revision, which says "exactly one line for the failed read" |
+| `RS-46` | With the mask total (`RD-33`/`RD-34`), an operator gets a class name and nothing else: a missing column, a corrupt asset and a bug in `render_page` are indistinguishable, and `ORCHESTRATOR_GUI_VERBOSE=1` reaches only `log_message`. Deliberate, recorded because no row owned the loss of diagnostic detail | `developer` | the first incident that needs the cause, or the verbose-only diagnostic commit |
+| `RS-47` | A version-less request line (`GET /\r\n`, parsed as HTTP/0.9) is answered `403` with **no status line and no header** by the library: a class outside `RS-26`'s list, measured (the client reads exactly `Forbidden.`, `CSP=False`). Pre-existing, harmless body, and it extends `R-A-50`/`R-A-51`'s "every response" | `developer` + `itso` | `RS-26`'s `send_error`-routing commit, which closes both in one act |
+| `RS-48` | The dependency register is corrected again from the environment: **fourteen** NVD ranges on `sqlite3` 3.50.4, not twelve (the `sqlite.org/cves.html` page the earlier row read is truncated by the connector at 32 793 bytes); `setuptools` 84.2.1 is installed but **absent from `requirements.lock`**, so the build backend sits in no locked closure; `pip` 26.2.1 is in range of `CVE-2026-133949` (9.3) and `CVE-2018-20225` (7.8); and the CISA KEV catalogue was retried at `22:33:24Z`, `22:33:30Z`, `22:34:0xZ`, `22:35:46Z` and refused by the connector on all four endpoints, so this step makes **no** "no KEV entry in scope" claim either. Extends `RS-35`, `RS-36` | `itso` + `developer` | `R-A-34`'s six-source record at `T3`/`W10`, or the venv upgrade `RD-35` asks about |
 
 **Local numbering of the review's seats** maps onto the rows above: `architect` `RS-16/17/18` → `RS-16/17/18`; `itso` `RS-16` (KEV) → `RS-19`; `spec_specialist` `RS-16/17` → `RS-21/22`; `analyst` `RS-16/17` → `RS-20` (cut line) and closed in the plan text (one carrier per item); `developer` `RS-16` → closed by `RD-16`; `product_designer` `RS-16`…`RS-19` → `RS-23` and the design rows of `RS-04`; `dba_dwh_specialist` `RS-16/17` → closed by `RD-18`, `D-35` and `D-37`; `tester` `RS-16`…`RS-19` → `RS-23` (checklist), `RS-24` (documentation) and closed in the plan text by `D-41`, `D-42`; `documentalist` `RS-16`…`RS-19` → `RS-24`.
 
@@ -140,12 +150,15 @@ One row per step that takes a bypass. Extended by the implement, review and vali
 | implement (fix) | `3c874a8`, then this record commit | none taken from the operator: the four findings the review returned are closed in one commit; `T2a-2`, `T2b-2`, `W2`…`W11` still return with `RS-20` (`RD-23`); `RS-27` closes and `RS-26`, `RS-28`…`RS-31` stand | §1 `RD-28`…`RD-31`, §7 |
 | review (fix) | this record commit | none taken from the operator: the four findings of the first review are **closed and falsifiable**, and `L1` is **returned to implement a second time** on four new blocking findings (`RD-32`) — one defect on the error path and three checks that cannot fail; `RS-26`, `RS-30` and `RS-31` stand, `RS-32`…`RS-38` are added, no gate is claimed green | §1 `RD-32`…`RD-35`, §2 `RS-32`…`RS-38`, §8 |
 | implement (fix 2) | `d46cd40`, then this record commit | none taken from the operator: `TS-5-01`…`TS-5-04` are closed in one code commit, `RS-34` closes and `RS-39`…`RS-41` are added; `T2a-2`, `T2b-2`, `W2`…`W11` still return with `RS-20` (`RD-23`); no specification byte is written, so no gate row is owed and no gate is claimed green | §1 `RD-36`…`RD-38`, §2 `RS-39`…`RS-41`, §9 |
+| review (fix 2) | this record commit | none taken from the operator: the four findings of the second review are **closed and falsifiable**, and `L1` is **returned to implement a third time** (`RD-39`) on four blocking findings — one defect on the reader's command line, of the class this commit removed from the server, and three checks that cannot fail for a stated limb; `RS-42`…`RS-48` are added, `RD-40` records the eight non-blocking findings, and no gate is claimed green | §1 `RD-39`…`RD-41`, §2 `RS-42`…`RS-48`, §10 |
 
 Measured at this record's commit, `.venv/Scripts/python.exe -B`, cwd `tests/`, skip set ∅: the plan's eleven guard modules `Ran 232 tests, OK`, exit 0, 38.236 s; the four modules this landing adds `Ran 53 tests, OK`; the full suite `Ran 1624 tests, OK (skipped=11)`, exit 0, 69.942 s. CPython 3.14.10, `sqlite3` 3.50.4. Nothing wider is claimed: no rendered surface, no POSIX mode, no SIGTERM delivery, no image and no provider probe.
 
 Re-measured at `3c874a8`, same interpreter, same cwd, same skip set ∅: the plan's eleven guard modules `Ran 232 tests, OK`, exit 0, 41.153 s; the landing's four modules (`test_web_gate`, `test_web_reader`, `test_web_server`, `test_orchestration_module_manifest`) `Ran 63 tests, OK`, items per module `16`/`16`/`24`/`7` against `13`/`13`/`20`/`7` at the reviewed commit; the full suite `Ran 1634 tests, OK (skipped=11)`, exit 0, 75.657 s. The ten new items are §7's.
 
 Measured at `d46cd40`, same interpreter, same cwd, same skip set ∅: the plan's eleven guard modules `Ran 232 tests, OK`, exit 0, 41.879 s; the landing's four modules `Ran 69 tests, OK`, 5.530 s, items per module `16`/`17`/`29`/`7`; the full suite `Ran 1640 tests, OK (skipped=11)`, exit 0, 77.221 s. The six new items are §9's, one of them in `test_web_reader.py`. Nothing wider is claimed.
+
+Measured at the review of the second fix, same interpreter, same cwd, same skip set ∅: the landing's four modules `Ran 69 tests, OK`, 6.296 s, items per module `16`/`17`/`29`/`7`; the plan's eleven guard modules `Ran 232 tests, OK`, 47.655 s; the full suite `Ran 1640 tests, OK (skipped=11)`, exit 0, 79.370 s. The `tester` measured `6.739 s` / `42.675 s` / `77.550 s` and the `itso` `6.018 s` / `48.903 s` / `80.086 s`; the counts and the skip set agree across the three seats and only wall-clock differs (`RD-41`). Nothing wider is claimed.
 
 ## 5. Gate rows
 
@@ -163,6 +176,8 @@ One row per specification write, at that commit's blob (`AGENTS.md`, rule 11; `O
 | `T3` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed with `RS-20`; ITSO re-review at the new blob |
 | implement (fix 2, read-only) | `d46cd40` | `spec/orchestrator_gui.spec` | `cc62a748…dd18f` | 549 | unchanged; no write, so no gate row is owed |
 | implement (fix 2, read-only) | `d46cd40` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | unchanged; ITSO `WITHHELD` (`RS-14`) |
+| review (fix 2, read-only) | `d46cd40` | `spec/orchestrator_gui.spec` | `cc62a748…dd18f` | 549 | unchanged; no write, so no gate row is owed |
+| review (fix 2, read-only) | `d46cd40` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | unchanged; ITSO `WITHHELD` at the blob (`RS-14`), environment reservations refined as `RS-48` |
 
 ## 6. The review of `L1` at `f34021a`
 
@@ -310,3 +325,73 @@ in the approved plan and no Documentalist input is invented for it. `CHANGELOG.m
 is untouched: its existing `Added` bullet already claims "a schema it cannot parse
 — is refused closed with one fixed `503` body and one masked stderr line", which
 this commit makes true rather than amends.
+
+## 10. The review of the second fix at `d46cd40`: four findings returned
+
+Read-only step: the worktree was clean at `b595f31` when it started and clean when it
+ended apart from this record and the review record, and nothing under `spec/`,
+`old_spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/`,
+`docs/design/` or `CHANGELOG.md` was written. Two independent seats contributed at
+`d46cd40` — `tester` (acceptance verification, verdict **reject**) and `itso`
+(security review, **accept with conditions** on the code, `WITHHELD` on the
+environment) — and the commit the code was reviewed at is byte-identical to `HEAD`
+for `orchestration/` and `tests/` (`git diff d46cd40..HEAD` touches `docs/` only).
+Their contributions are returned verbatim in
+[`docs/plans/orchestrator-gui-v3-review.md`](../plans/orchestrator-gui-v3-review.md)
+§7 and §8, for the task-note owner.
+
+### 10.1 The verdict of this step
+
+| Dimension | Verdict | On what |
+| --- | --- | --- |
+| verification (`tester`) | **reject**, one blocking defect and six conditions | `TS-6-01`: the reader's CLI keeps the enumerated catch tuple and prints a 25-line traceback naming local paths on the drifted store the note's own recipe builds; conditions `TS-6-02`…`TS-6-09`, all additive |
+| security (`itso`) | **accept with conditions** on the code; **`WITHHELD`** on the environment (`RS-35`, `RS-36`) | four low findings (`ISO-5-01`…`ISO-5-04`), no fail-closed property weakened, the escape harder than before; `pip` 26.2.1, `setuptools` 84.2.1 and the refused KEV catalogue withhold the environment limb in `prod` only |
+| data | unchanged from §6.1 and §8.1: `F10`–`F13`, the lock instrument and the seeder hold | this seat re-ran the invariance items and the paired `recover=True` control |
+| review (this seat) | **reject**: four blocking findings | `L1` returned to implement a third time (`RD-39`). The four findings of the second review are **closed and falsifiable**; what fails is the increment's reach — the same defect class on the twin surface, and three checks that cannot fail for a limb they claim |
+
+### 10.2 The four blocking findings
+
+| # | Where | What is wrong | What closes it |
+| --- | --- | --- | --- |
+| `TS-6-01` | `orchestration/web/reader.py:247–249` | the enumerated catch tuple `(WorkflowError, sqlite3.Error, OSError)` survives on the read tier's other surface, so a `IndexError` from `views.runs_text` escapes to `sys.excepthook`: measured on the console-stamped store whose `runs` table has no `kind`, the CLI prints **25 non-empty lines**, a `Traceback`, and five lines naming `C:\DEV\AcpGenerator` — no `Error: ` line at all, `masked()` never reached. The `masked(exc)` call site is inside the hunk this commit edited | catch by outcome there too (a `READ_FAILURES`-style seam in `reader.py`), plus one item driving the drifted fixture through `reader.main` asserting exit `1`, one `Error: ` line, no `Traceback`, no root, with the narrowed tuple as its control |
+| `TS-6-03` + `ISO-5-01` | `tests/test_web_server.py:482–500`; `orchestration/web/server.py:112,128–131` | the escaping item locks `html.escape` for two of the six values the page prints and not its `quote=True`: measured, removing `_escape` from `runs.created` alone leaves **29/29 green**, and `quote=False` leaves the escaping item green | extend the item to every printed store field and to a value carrying `"`/`'`, so the identity plant reddens per field and `quote=False` reddens the quote limb |
+| `TS-6-04` | `tests/test_web_server.py:399–401`, `:462–465` | two "the line names no path" limbs plant errors whose text carries no path (`No item with that key`, `planted`), so with `masked` demoted they redden on the class-name limb only — the property they name is unproven by them | give each plant a text carrying the root (the `sqlite3.OperationalError(str(root / …))` idiom already in the same class) |
+| `TS-6-06` | `tests/test_web_server.py:551,575` | the two plants `RD-37` retargeted to `ConsoleServer` are not themselves locked: reverting both to `HTTPServer` leaves `StartupTests` **7/7 green** — the plant intercepts nothing and stays green, the `D-42` class `RD-37` was written to avoid | assert the interception (`wraps=` plus `assert_called_once()` on the positive-control path), or ban the `HTTPServer` alias in `server.py` by static scan |
+
+### 10.3 What this review confirms closed, measured here
+
+Each of the four findings of §8 is closed and each plant reddens the item that names
+it: the drifted schema answers `503` with the fixed body, the five headers and one
+masked line (and `RemoteDisconnected` under the pre-fix catch list); the mask
+demoted to `str` puts the state path back on the line; the identity `_escape` puts
+both raw tags back on the page; and reverting `build_server` to the library
+`HTTPServer` reddens the outside-dispatch item with 34 stderr lines including a
+`Traceback` and the local module path. The note's §13.3 recipe was run as written
+and reproduces: `503`, the five headers byte for byte, and the read line
+`warning the console state could not be read (IndexError)` with no traceback.
+
+### 10.4 What stays open
+
+`RS-26` (the library's own classes carry no headers), `RS-28` (a second bind
+succeeds), `RS-29` (the raw target on stdout), `RS-30` (`mode=ro` and the
+write-refusal limb unasserted, `serve()` unexercised, no planted external asset,
+`431`/`Allow`/foreign-port limbs missing, a self-referential differential), `RS-31`,
+`RS-32` (protocol-relative subresource invisible to the crawl), `RS-33` (the four
+MCP mirrors still write until `W2`), `RS-35` (the dependency register), `RS-36` (the
+CISA KEV feed unconsulted — this step makes no "no KEV entry" claim), `RS-37`
+(`F1`…`F13` unenumerated), `RS-38` (`mode=ro` unasserted), `RS-39` (a
+`WorkflowError`'s own sentence printed verbatim, re-measured as a latent forging
+channel), `RS-40` (`handle_error` sends no status line), `RS-41` (its premise
+corrected by `RS-44`), and the new `RS-42`…`RS-48`. No risk acceptance is signed and
+the `WITHHELD` verdict stays at the authority blob.
+
+### 10.5 Documentation handed, and not written elsewhere
+
+The note's **section 14** owes this review's verdict, the four blocking findings and
+the eight conditions; the review record carries the two seats' contributions
+verbatim for that purpose (`RS-24`'s shape: the carrier hands, the note owner
+writes). The note's `§13.4` counts are re-derived here and stand (`69` = `16`/`17`/
+`29`/`7`, `232`, `1640` `skipped=11`); the two wordings owed are `RS-44`'s premise
+and `RS-45`'s "exactly". No version document: the plan cuts no version this cycle
+(`RD-23`). `CHANGELOG.md` is untouched — the read tier is still unreleased and its
+`Added` bullet already claims the behaviour this landing makes true.
