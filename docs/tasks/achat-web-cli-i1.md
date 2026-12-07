@@ -119,7 +119,16 @@ Ten assertions, each with its planted control:
 | authority `sha256` / lines | `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` / `3304` |
 | blob differs from the previous pin | **no** — the authority is not written by this increment |
 | third document | `spec/achat-web.spec`, `329f723f…` / `1124` at `R1`, entering the pin at `R2` with its own three constants (`D-115`) |
-| pin module count | `Ran 26` before this landing, `Ran 28` after `R2` adds the third document's two tests |
+| pin module count | `Ran 26` before this landing, `Ran 28` after `R2` adds the third document's two tests — measured `Ran 28 tests … OK` on this tree |
+
+`R2` measures the third document on both sides and records both:
+`git show 5ef03cf:spec/achat-web.spec | sha256sum` → `329f723f…`, `| wc -l` →
+`1124`, equal to the worktree bytes because the file is LF both ways. Its two
+tests are **unconditional**: the authority's pair turns an unreadable object into
+`skipTest`, which prints `OK (skipped=1)` beside a wrong constant, and `D-115`
+closes that hole for the document it adds. `PINNED_COMMIT` keeps its meaning —
+the third document has its own `ACHAT_WEB_PINNED_COMMIT` — so a later landing
+that pins another document never re-points the authority's constant.
 
 The specification gate is **not** discharged by this landing. It is *re-triggered*
 in the sense `D-103` describes: a new document now carries a rule set with no

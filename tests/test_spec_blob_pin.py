@@ -55,8 +55,14 @@ from orchestration import delivery, transcripts  # noqa: E402
 # `T1a` landed: no third literal names the authority.
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
 MONITORING = AUTHORITY.with_name("monitoring.spec")
+# The purchase component's one live text (`I1`, plan `D-103`): a component
+# spec, so no declared security locator, and pinned as a **verdict anchor**
+# rather than as a security clause set. Its pin is here so that the verdict
+# issued at its blob names bytes a constant records.
+ACHAT_WEB = AUTHORITY.with_name("achat-web.spec")
 DOCUMENT_AUTHORITY = AUTHORITY.relative_to(REPO_ROOT).as_posix()
 DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
+DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 
 # --- The pin -----------------------------------------------------------------
 #
@@ -92,6 +98,19 @@ AUTHORITY_LINE_COUNT = 3304
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
+# --- The third document ------------------------------------------------------
+#
+# `spec/achat-web.spec` enters the pin at `I1`'s second commit (`D-115`), with
+# its **own** constants so that a landing which pins another document never
+# re-points `PINNED_COMMIT`. Measured on `git show <R1>:spec/achat-web.spec`
+# and on the worktree bytes, which are equal because the file is LF both ways:
+#   sha256sum spec/achat-web.spec   → 329f723f…
+#   wc -l spec/achat-web.spec       → 1124
+# `R1` is the commit that carries the rule set; this commit records it.
+ACHAT_WEB_PINNED_COMMIT = "5ef03cffc6bbfd4c68214bb06920211e0d8e632d"
+ACHAT_WEB_SHA256 = "329f723fe2f548937a1cf11bc7dcb47bb47bba2b4397c9a7a7b01b69c617ea33"
+ACHAT_WEB_LINE_COUNT = 1124
+
 # --- The enumerated security clause set --------------------------------------
 #
 # Each locator is `(document, part, section number, stable prefix)`: the part is
@@ -126,7 +145,7 @@ PREFIXES_BY_DOCUMENT = {
             reverse=True,
         )
     )
-    for document in (DOCUMENT_AUTHORITY, DOCUMENT_MONITORING)
+    for document in (DOCUMENT_AUTHORITY, DOCUMENT_MONITORING, DOCUMENT_ACHAT_WEB)
 }
 
 PART_HEADING_RE = re.compile(r"^## Part ([ABC])\b")
@@ -179,6 +198,7 @@ def documents_from_disk():
     return {
         DOCUMENT_AUTHORITY: AUTHORITY.read_text(encoding="utf-8"),
         DOCUMENT_MONITORING: MONITORING.read_text(encoding="utf-8"),
+        DOCUMENT_ACHAT_WEB: ACHAT_WEB.read_text(encoding="utf-8"),
     }
 
 
@@ -434,6 +454,47 @@ class AuthorityBlobPinTests(unittest.TestCase):
                 "on-disk assertion above still holds"
             )
         self.assertEqual(measured, (MONITORING_SHA256, MONITORING_LINE_COUNT))
+
+
+class ThirdDocumentBlobPinTests(unittest.TestCase):
+    """The third document's pin is unconditional: a wrong constant reddens.
+
+    The two authority tests above turn an unreadable object into ``skipTest``,
+    and a skip prints ``OK (skipped=1)`` beside a constant that names the wrong
+    commit. ``D-115`` closes that hole for the document this landing adds:
+    neither assertion below skips, so a git that cannot read the commit reddens
+    instead of excusing itself.
+    """
+
+    def test_the_third_document_blob_is_the_pinned_blob(self):
+        data = _read(ACHAT_WEB)
+        self.assertEqual(
+            hashlib.sha256(data).hexdigest(),
+            ACHAT_WEB_SHA256,
+            "the purchase component's spec moved: re-pin it, or restore it. The "
+            "verdict issued at the previous blob is void for this one; see "
+            "AGENTS.md, the specification-custodianship section",
+        )
+        self.assertEqual(
+            len(data.decode("utf-8").splitlines()),
+            ACHAT_WEB_LINE_COUNT,
+            "the third document's line count moved with, or instead of, its blob",
+        )
+
+    def test_the_third_documents_pinned_commit_carries_its_blob(self):
+        measured = pinned_blob(ACHAT_WEB_PINNED_COMMIT, DOCUMENT_ACHAT_WEB)
+        self.assertIsNotNone(
+            measured,
+            f"git cannot read {ACHAT_WEB_PINNED_COMMIT}:{DOCUMENT_ACHAT_WEB} "
+            "here. This assertion has no skip path on purpose: the constant "
+            "must name the commit that carries the bytes it measures",
+        )
+        self.assertEqual(
+            measured,
+            (ACHAT_WEB_SHA256, ACHAT_WEB_LINE_COUNT),
+            "the pinned commit must carry the pinned blob, or the locator names "
+            "a different text than this module asserts",
+        )
 
 
 class SecurityHeadingSetTests(unittest.TestCase):
