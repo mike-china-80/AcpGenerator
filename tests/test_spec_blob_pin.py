@@ -79,10 +79,12 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `a0354c3` / `2df8299c…` / 3304 lines, the blob the `v2.3.0`
-# release ships and the `I0b` re-issue of the `achat` web-purchase CLI's `C1`;
-# before that `7ff8e79` / `ce646b64…` / 3298, `1aaa4e2` / `5364a72a…` / 3251, and
-# `5ce5d71` / `ef668c20…` / 3237. The move is `C1` of increment `I2a` of the
+# The previous pin was `24ccdaf` / `59de1d0e…` / 3406 lines, `I2a`'s `C1` of this
+# same landing: section 11.5 and its seven clauses. Before it the chain reads
+# `a0354c3` / `2df8299c…` / 3304 - the blob the `v2.3.0` release ships, written by
+# the `achat` web-purchase CLI's `I0b`; `7ff8e79` / `ce646b64…` / 3298;
+# `1aaa4e2` / `5364a72a…` / 3251; and `5ce5d71` / `ef668c20…` / 3237. The move is
+# `C1` of increment `I2a` of the
 # orchestrator-GUI re-entry plan: a new `### 11.5` carrying seven clauses -
 # `R-A-20` (`--no-stdin`), `R-A-21` (the questions register is deleted with its
 # run and the audit row outlives it), `R-A-23` (masked at write and at every
@@ -95,9 +97,17 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # taken at any previous blob carries over to this one**: the specification gate
 # and the ITSO re-review are re-issued at this blob, and nothing may be called
 # delivered before both name it.
-PINNED_COMMIT = "24ccdafad78b24fad172d1b099a78dc86b30af4c"
-AUTHORITY_SHA256 = "59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981"
-AUTHORITY_LINE_COUNT = 3406
+#
+# The move to `af15a06` / `cd6c25ba…` / 3486 is `C1` of `I7`, the same landing's
+# **second** write: Part A section 20 with `R-A-30`..`R-A-33` - the ACP flow, the
+# eleven profiles with the dimension each gates, the console cited by identifier
+# rather than re-specified, and the monitoring pointer - plus the `S1-26` item and
+# the two range moves (`S1` to 26, requirement ids to `R-A-33`, `R-A-22`, `R-A-28`
+# and `R-A-29` still held). No declared security heading is added or moved, so
+# `DECLARED_HEADINGS` stays at its eight authority locators.
+PINNED_COMMIT = "af15a06f7a3567a19225847a49c29d1c7ad91921"
+AUTHORITY_SHA256 = "cd6c25ba361777b00b54d3391e5b9ccfd99eeca7a1954b2172a9b272e839d22f"
+AUTHORITY_LINE_COUNT = 3486
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 

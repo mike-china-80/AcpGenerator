@@ -14,7 +14,10 @@ parts, each with its own section numbering:
   layout, guardrails, two-phase tokens, exit codes, and the run-phase rules.
   §11.5 records what a blocked run is asked and how: the questions register,
   its 80-column block, the mask applied at write and at every print, and the
-  writer's identity stamp.
+  writer's identity stamp. Section 20 documents the end of a run: the ACP flow,
+  the eleven `agents/` profiles with the dimension each gates (including
+  `operator_delegate`, which gates none), and the console, whose presentation it
+  reaches by citing §11.5 rather than restating it.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
 - **Part C** — a pointer only: the `achat` monitoring component lives in
