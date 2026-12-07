@@ -1131,10 +1131,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` (the literal `1`, refused before any
   bind). `python -m orchestration.web.reader --root PATH` prints what the console
   prints, through a `mode=ro`, `query_only` opener that takes no lock and
-  recovers nothing. Every response carries five fixed headers and the console's
-  own CSP literal; `Host` is mandatory, `Origin` is checked when present, a
-  non-loopback bind is refused before a socket exists, and the page shows each
-  run's recorded phase without any way to change it. See
+  recovers nothing. Every response carries exactly five fixed security headers
+  and the console's own CSP literal, reads them off a literal set rather than the
+  module's own constant, and carries no `Server` banner; `Host` is mandatory,
+  `Origin` is checked when present, a non-loopback bind is refused before a
+  socket exists, and the page shows each run's recorded phase without any way to
+  change it. A store it cannot read - a hot journal, a writer past
+  `busy_timeout`, a schema it cannot parse - is refused closed with one fixed
+  `503` body and one masked stderr line. See
   `docs/tasks/orchestrator-gui.md`.
 
 ### Removed
