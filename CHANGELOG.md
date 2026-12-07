@@ -11,18 +11,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - A **proposed** remediation plan for the orchestrator GUI re-entry
-  (`docs/plans/orchestrator-gui-remediation-plan.md`, revision v1 of the plan
-  step), prepared read-only and not approved: it carries the implementation
-  review's `REJECT` finding by finding, proposes one authority write that pins
-  nine requirement ids (`R-A-34`…`R-A-42`) together with the two amended clauses
-  (`R-A-24`'s closing pair and capture normalisation, `R-A-32`'s acceptance
-  check), and schedules eight increments with one writer per path, nine
-  re-declared ownership slots and sixteen acceptance rows. The phase spends one
-  blob-pin pair: `C1` moves the text and reddens the pin by design, `C2`
+  (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v2** of the
+  plan step, superseding v1 without rewriting it), prepared read-only and not
+  approved: it carries the implementation review's `REJECT` finding by finding,
+  records its own v1→v2 delta cell by cell, and proposes one authority write
+  carrying eleven texts — eight requirement ids minted (`R-A-34`…`R-A-41`) and
+  three clauses amended (`R-A-20`'s failure-path check, `R-A-24`'s closing pair,
+  capture normalisation, marker immunity and character fold, `R-A-32`'s
+  acceptance check). It schedules eleven increments across twelve commits, with
+  one writer per path, eleven task slots and thirty acceptance rows, each with a
+  kind per limb and a plant, and it names two previews a person can run from a
+  tracked seed. Its five operator decisions are minted `OD-5`…`OD-9` and
+  answered in batch by the `operator_delegate` on the recommended option, with
+  one signature — the time-bound security acceptance of `OD-7` — reserved to the
+  operator; the authority write itself awaits approval. The phase spends one
+  blob-pin pair: `C8` moves the text and reddens the pin by design, `C9`
   re-pins it, and the specification gate and the ITSO verdict are owed at the
-  new blob. Five operator decisions are posed and none is recorded as answered;
-  the authoritative text remains `spec/acpgen_and_monitor.spec`, unchanged by
-  this entry.
+  new blob, where no verdict currently binds. The authoritative text remains
+  `spec/acpgen_and_monitor.spec`, unchanged by this entry.
 
 - The orchestrator GUI re-entry: the eight staged increments `I0`, `I1a`, `I1b`,
   `I1c`, `I2a`, `I3a`, `I3b` and `I7` land in the plan phase that
