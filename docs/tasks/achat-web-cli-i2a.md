@@ -20,11 +20,13 @@ own row; no other row moves (section 6).
 
 Increment `I2a` is a **gate**, not a demoable slice: its evidence is a green
 module set and a measured predicate, and no user outcome is claimed before `I2b`
-(plan §4). It is **three commits on the shared task branch**: `d6539bd` the
-landing, `5b89b56` the corrections the independent reviews required, and
-`724e01c` the executed oracle for the entry point's failure branches — the last
-two are the record of the verification procedure, not extra scope. Every path
-below is the `developer`'s except the `CHANGELOG.md` bullet and the
+(plan §4). It is **three commits of this increment on the shared task branch**:
+`d6539bd` the landing, `5b89b56` the corrections the independent reviews required,
+and `724e01c` the executed oracle for the entry point's failure branches — the
+last two are the record of the verification procedure, not extra scope. The
+note's own documentation corrections follow them, and a commit cannot name the
+commit that carries it (`DV-01`), so those are counted here rather than quoted.
+Every path below is the `developer`'s except the `CHANGELOG.md` bullet and the
 `docs/README.md` index row, which are the `documentalist`'s carriers (the seat
 wrote the index row) and are folded into the same landing as `D-80` folds the two
 carriers of `C1` — one writer per file, and the landing is never split.
@@ -75,7 +77,7 @@ never counted.
 | `PROVIDER_VARIABLE`, `DEFAULT_PROVIDER` | `config` | `ACHAT_LLM_PROVIDER`, `mock` |
 | `DEFAULT_SOURCES`, `RETAINED_OFFERS` | `config` | `5`, `5` |
 
-**The two pyproject hunks are the whole packaging change** (`D-18`): the script
+**The two pyproject changes are the whole packaging change** (`D-18`): the script
 entry the request's §6 invocation was narrowed to (`DEV-WEB-2`), and the include
 that makes `test_suite_size`'s allowlist self-heal — it derives its first-party
 set from `[tool.setuptools.packages.find].include`, so no test constant moves.
@@ -152,9 +154,10 @@ moving.
 | --- | --- |
 | `git rev-parse HEAD` at the measurement | `cfd6b8a8d8eb1266261b2c6fc074ec59aa17f6c8`, the landing's parent; the landing itself is `d6539bd` and the pin is unchanged at both |
 | authority `sha256` / lines, committed and on disk | `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` / `3304` — **identical**, `git show HEAD:` and `sha256sum` agree |
-| blob differs from the previous pin | **no** — no byte under `spec/` moves with this landing |
+| blob differs from the previous pin | **no** — no `.spec` byte moves with this landing, so no new specification blob exists to bind |
 | component document | `spec/achat-web.spec`, `329f723f…` / `1124`, unmoved |
-| verdict owed by this landing | **none** — it writes no byte under `spec/`, so it produces no new blob and voids nothing. Two standing obligations are untouched by it and are **not** discharged here: the authority's withheld verdict at `2df8299c…` / `3304`, and the review owed for `spec/achat-web.spec` at `329f723f…` / `1124` |
+| the four human-readable mirrors | **they did move**, at another request's `e4ae175` ("repair the mirrors"), which is not part of this landing and is not read by the pin: the blob-pin rule binds the `.spec` bytes, not their `.md` restatements. The distinction is stated because "no byte under `spec/` moved" would be false |
+| verdict owed by this landing | **none** — it writes no `.spec` byte, so it produces no new blob and voids nothing. Two standing obligations are untouched by it and are **not** discharged here: the authority's withheld verdict at `2df8299c…` / `3304`, and the review owed for `spec/achat-web.spec` at `329f723f…` / `1124` |
 
 The worktree also carries another request's **unstaged** edits to the release
 documents and to the four human-readable mirrors (`D-119`). None of them is
@@ -234,7 +237,7 @@ the end of it, and each row says which.
 | `itso` | the exit-surface proof counted **names**, not sites, so a second `EXIT_DECLINED` in an earlier-sorting module was overwritten | the reader returns a list and the test asserts one site, with a planted double assignment as its control |
 | `tester` | containment was **stem**-based, so `achat_web/extra/models.py` escaped it | a new assertion compares the created **relative paths** with the declared file names, with a planted nested module |
 | `tester` | the declared-module site scan read `ast.Assign` only | `ast.AnnAssign` is read too |
-| `tester` | `test_every_declared_name_maps_to_one_module_path` was a tautology | renamed to `test_every_declared_name_is_a_flat_module_identifier` and it asserts identifier-hood and the parent directory |
+| `tester` | `test_every_declared_name_maps_to_one_module_path` was a tautology | renamed to `test_every_declared_name_is_a_flat_module_identifier`, which asserts identifier form and the absence of an extension, with a path as the planted control; the containment work is the flat-relative-path test beside it |
 | `tester` | the network set named six roots | sixteen transport families, including `subprocess`, `smtplib`, `ftplib`, `httpx` and `requests` |
 | `documentalist` | `config.py` carries four literals beyond the two the note named | all four enumerated in §1 and §2 |
 | `documentalist`, `itso` | the note hard-coded a host path | repository-relative steps and one host line in §4 only |
