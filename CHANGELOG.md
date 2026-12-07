@@ -910,6 +910,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The gate record of act A's `D-18` instance now states measured facts**
+  (source: `spec/acpgen_and_monitor.spec`, act A of the orchestrator-GUI
+  remediation plan, `R-5`; record:
+  `docs/tasks/acpgen-v2.3.0-closure.md` §12.3, corrections `F1`, `F4`, `F5` and
+  `F6` of
+  `docs/plans/orchestrator-gui-remediation-act-a-review.md`). The
+  divergent-span census is replaced by one measured over the twelve printed
+  texts — a table of sixteen spans, seven on the mint side and nine on the
+  amendment side, three of them verbatim at fragment granularity — closing the
+  false "nine spans, five verbatim, these four" count (`F1` of the act-A
+  review); `R-A-27`'s `*Check:*` cell now reads the punctuation the authority
+  carries, commas and "none of them names", with no colons on either side, and
+  names the ungrammatical sentence that dropped comma leaves as the
+  `spec_specialist`'s to repair (`F4`); the operator row reads **unsigned**,
+  because no artefact carries an operator statement naming
+  `2027-02-20T00:00:00Z` and the plan's `OD-18` row puts the re-issue being made
+  without a new decision of the operator's in the column of acts act A does not
+  authorise, so `SE-2` reads `EXPIRED - re-decision required` and `AC-R34`'s
+  second and third limbs stay red on four intervening authority writes, limb 5
+  green on this record's cells and on nothing else; the three gate verdicts are
+  marked as session claims with no `SG-*` or `DG-*` literal in any file but this
+  note and no `SEC-A-*` one in more than three (`F6`); the deviation from
+  `D-18`'s declared §12.2 is stated with its ground; the `AC-R09` plants and the
+  environment of both suite readings are carried as evidence; `closure.md:110`
+  no longer reads the `SE-2` acceptance as discharged (`F5`); and the register
+  gains the review's blocking `SEC-A-01` plus `F3`, `F7`, `SEC-A-20`,
+  `SEC-A-21`, `SEC-A-22`, `SEC-A-23`, `SEC-A-18`, `SEC-A-19` and `F1` with their
+  owners, beside a paragraph that says what this pass closes and what it leaves
+  open. No byte under `spec/` moves, no finding is paid by a delegate, and no
+  gate is called green.
+
 - Three committed regressions in the human-readable mirrors are repaired (source:
   `AGENTS.md`, "Language"; commit `08c61a6`). The two
   `spec/acpgen_and_monitor.md` mirrors claimed "three parts" while listing only
