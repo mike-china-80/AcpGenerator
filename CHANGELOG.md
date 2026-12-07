@@ -19,6 +19,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   increments that need no authority write plus four that need one. No
   behaviour, specification or test is changed by it.
 
+- The plan-review step re-consulted the Project Lead, the Spec Specialist, the
+  ITSO, the Tester and the Product Designer in two waves and revised that plan
+  to v4 (source: the same request; plan-review step of the workflow console).
+  The review record is `docs/plans/orchestrator-gui-reentry-review.md`. The
+  revision schedules the spec-gate pass as a task instead of a status line,
+  splits the single authority write into an ungated `### 11.5` clause and a
+  gated `§2` amendment, places the listener in a new `orchweb/` package because
+  `tests/test_static_scans.py` refuses a network import under `orchestration/`,
+  corrects the design-registry arithmetic from six to seven surfaces, records
+  three `BLK-*` rows as measurable or not-applicable, and reduces the operator's
+  open decisions from seven to four. The ITSO issued a blob-scoped verdict
+  admitting the socket-free increments and withholding every listener. No
+  behaviour, specification or test is changed by it.
+
 - `orchestration start` gains `--no-stdin` (source: operator request on the
   workflow console): the console never reads stdin — when a step fails with
   open operator decisions they are printed (`The agent needs operator
