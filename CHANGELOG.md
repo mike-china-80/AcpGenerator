@@ -433,6 +433,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The orchestrator GUI re-entry plan reaches revision v8 without a new authority
+  (source: `spec/acpgen_and_monitor.spec`, the release authority, whose blob is
+  byte-identical through this step; plan
+  `docs/plans/orchestrator-gui-reentry-plan.md` revision v8, plan-review step;
+  run phase `dev`). The four operator decisions of revision v7 are recorded and
+  none is answered: `OD-1` is `auto` on the status-quo branch, so the web
+  surface is **deferred** rather than refused and the eight increments that need
+  no new authority are staged; `OD-2` is withdrawn as moot because no listener
+  exists; `OD-3` keeps both mirrors repaired and leaves their deletion to the
+  operator; `OD-4` becomes a reservation with its own increment, an owner, a
+  reopen condition and a hard gate that no listener opens first. Seven read-only
+  consultations ran in two waves, and the clause mint of `I2a` shrinks from
+  eight to seven identifiers, because a clause whose only carrier is a deferred
+  increment cannot be pinned. No file under `spec/`, `tests/`, `docs/design/`
+  or any code path was written, and implementation authorisation is not
+  granted. Record: `docs/plans/orchestrator-gui-reentry-review.md` section 10.
+
 - `AC-21`'s retirement element is closed on its landed subject (source:
   `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
   decision `D-120`): row `AC-21` and plan §7.1's last check line counted the

@@ -381,3 +381,155 @@ Every ID below carries its own row. Severity: B = blocking, m = material, a = ad
 ### 9.7 Handed to the operator
 
 **Four** decisions, in French, in the plan's §3.2, none carrying a `recommended` option: `OD-1` (authorise the `§2`/`§4`/`V9`–`V15` amendment, in its amended form), `OD-2` (the loopback residual, nominally and time-bounded — re-cut on the corrected exposure evidence), `OD-3` (the two repaired mirrors; the French-only option stays withdrawn), `OD-4` (**re-posed**: separate task, or a written nominally-owned acceptance — option 1 is struck as undeliverable). `OD-5` is gone, resolved `auto`. No sixth question exists: the reader surface was ruled, not posed. The plan is approvable as a **staging** plan; implementation authorisation is not granted by it.
+
+## 10. Fourth plan-review — v7 → v8
+
+**What was different this time.** The console put v7's four operator decisions (`OD-1`…`OD-4`) to the operator and the operator answered none of them, replying "use your judgment" to all four. A fourth attempt that re-posed the same four questions would have looped; the step's assignment was therefore to reuse the thirty recorded consultations, reconcile them, and resolve what could lawfully be resolved. Seven fresh sessions ran in two waves — wave 1 (`team_lead`, `product_designer`) to test the proposed dispositions and the scope match, wave 2 (`spec_specialist`, `itso`, `tester`, `documentalist`, `architect`) on the gaps wave 1 named.
+
+### 10.1 Dispatch and independence
+
+| Fact | Value |
+| --- | --- |
+| Base measured by every session | `ac15120792fcdb642ba2d6c6e047b83296f9c2b8`, `git status --porcelain` empty at start and end |
+| Authority blob | `sha256 2df8299c…` / `3304` lines, byte-identical to `95e5796` (`git diff --stat 95e5796..ac15120 -- spec/` empty) — **no gate re-run owed** |
+| Guard suite, re-measured by the primary thread and by four sessions | `Ran 165`, `OK`, per module `28 / 12 / 31 / 23 / 20 / 51` |
+| Sessions | 7 (2 + 5), each briefed with its role ID, its exact `agents/<id>.md` path and `AGENTS.md`, none sharing a context with another or with the earlier 30 |
+| Nested delegation | **Unavailable** (fourth session running): the `team_lead`'s runtime exposes no delegation tool, so its report returned eight proposed assignments and the primary thread dispatched seven of them; the eighth (a `dba_dwh_specialist` charter) was folded into the plan as `I9` with its owner named, to be consulted at `I9`'s own plan revision |
+| Writes by any session | **None.** No file under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `docs/design/` or `pyproject.toml`; no commit; no Oracle connection; no credential handled |
+| Live-state probes | read-only, `mode=ro`; two sessions read the store independently at 11:40Z and 11:41Z and agreed on every overlapping figure |
+| Dependency consultation | NVD, OSV and EPSS answered; **CISA KEV, the GitHub advisory API and the PSF security page refused** automated access — the gap is unchanged and no clean consultation is claimed |
+
+### 10.2 Wave 1 — `team_lead` and `product_designer`
+
+| ID | Sev | Finding (measurement at `ac15120`) | Disposition |
+| --- | --- | --- | --- |
+| `TL8-R-01` | B | Plan §3.2 still posed `OD-1` while Part A `§2:282-284` excludes the surface; opening it is a scope change **and** a disclosure change | **OD-1 = `auto`, deferred to the status quo**; eight increments run; the question stays open and is not native to refusal (§3.2) |
+| `TL8-R-02` | B | `OD-2` is moot without a listener, but `IT-N8`'s disclosure survives: `.acp-orchestrator` `drwxrwxrwx`, `state.sqlite3` `777`, `125` lines / `432` occurrences / `12` files | Withdrawn as moot; the surviving disclosure is re-homed to `OD-4`'s reservation and `AC-40` |
+| `TL8-R-03` | B | `OD-3`'s deletion is irreversible; rule 4 and `AGENTS.md` "Autonomy" put it beyond a silent default | **`OD-3` = `auto`, kept and repaired**; deletion explicitly unauthorised and open |
+| `TL8-R-04` | B | `OD-4`: modes `777/777`, `81` transcript files, the `TL8-R-02` residue | **Reservation, never an acceptance**: `I9` with owner, reopen condition, hard gate |
+| `TL8-R-05` | B | `R-A-22` is pinned in `I2a` while its only conformance row `AC-22` names a module that does not exist (`ls -d orchweb` absent) | Independently reached by the `architect`; resolved by **the seven-id mint**, `R-A-22` held for the reader's blob (`SS-R-05`, `ARC-R-02`) |
+| `TL8-R-06` | B | `AC-15` and `AC-21`'s middle clause are deferred with the reader, so `R-A-23` — the one security clause landing — had no row | **`AC-46`**: masked at write **and** on the console path, with a prose control |
+| `TL8-R-07` | B | Rule 8 names two carriers; `docs/tasks/acpgen-v2.3.0-closure.md:84` is the only live one, and v7 gave it a single writer (`T-8 = I8`) that is deferred | **`T-1b` becomes §2's writer**; one row + one preamble sentence; §12 and the `SE-\d` set stay closed (`DOC-R-06`) |
+| `TL8-R-08` | B | `SE-1`'s trigger is an event test (`:1097`); v7's "if `OD-1` is refused it is never owed" is a false dichotomy | **Dormant, not discharged**: the re-issue is owed by the first run that admits a rendering surface, whatever this cycle decides |
+| `TL8-R-09` | B | 47 `AC-` rows, 26 blocked; 17 fully deferred, 8 split | Withheld, never withdrawn: each keeps ID, requirement, owner, red and reinstating commit (§6.2) |
+| `TL8-R-10` | B | Base row said `95e5796` while HEAD is `ac15120`; `git diff --numstat 95e5796..HEAD` → `26 0 CHANGELOG.md`; the anchors moved | Base re-stated; anchors by content (`197/215/278/532/540`); `spec/` byte-identical so no gate re-run |
+| `TL8-R-11` | m | "the orphan set is now empty" is false under the deferral: the SIGTERM element's carrier (`I4`) is deferred | **Transferred in writing** to that run's plan, named in §2.4 — not claimed delivered |
+| `TL8-R-12` | B | §5's `T-2a` gate cell omits `product_designer` while §7.4 calls `I2a` material — an internal contradiction against rule 3 | `T-2a` gains the slot; the block's form is frozen in §3.3 so a gate has bytes to compare |
+| `TL8-R-13` | m | Status row and §8.4 read "conditional on four operator decisions" | Replaced: conditional on **three gate re-issues** (§8.4) |
+| `TL8-R-14` | B | `OD-4`'s option 1 had no charter, no owner slot, no gate | **`I9`** chartered: owner, migration scope, cost, gate, and the hard rule "no listener before it lands" |
+| `TL8-N-01` | a | `R-A-26` is **not** an orphan (`PRAGMA application_id` → `0` today, `I3b`/`AC-23` carry the write side) | Recorded; only its consumer is deferred |
+| `TL8-N-02` | m | `sed -n '7,9p' CHANGELOG.md` → `## [Unreleased]`, blank, `### Added`: v7's "line 8" is the blank line | Notice at **line 9**, `### Added` moves to 11 (`DOC-R-01`, `TS-R-30`) |
+| `TL8-N-03` | a | `BLK-AT-TRAVERSAL` occurs `4` times in the plan and `2` in this record, not "twice in the plan" | Corrected; the load-bearing half holds (no spec, test or code registers the code) |
+| `TL8-N-04` | m | Live figures moved: `attempts 31`, `81` transcript files, tree `151 365 071` B | Re-dated with instant and base SHA (§1.2) |
+| `TL8-N-05` | — | `Ran 165`, `OK`, `28/12/31/23/20/51` reproduce unchanged at the new base | Confirms `AC-28`'s base row |
+| `TL8-N-06` | a | ITSO verdict covers exactly the eight staged increments; the record's `IT-C5` check would redden (`432`/`125`) | No ITSO gap this cycle; `AC-40`'s disclosure form is the honest carrier |
+| `PD-R-35` | B | Contributions `:581` says "**none** in `I0`, `I1a`, `I1b`, **`I5`, `I7`**"; the plan makes `I5`/`I7` narrow | Recorded no-impact claim **wrong**; corrected in place (`DOC-33`: not re-minted) |
+| `PD-R-36` | B | The increment census is wrong twice: 12 rows in the plan, "six of eleven" in contributions, "all eleven" in the record; `I8` is absent from both | Count corrected: **6 material / 3 narrow / 3 none** over twelve |
+| `PD-R-37` | B | Review §5 recorded `I2a`/`I2b` as "no impact" while the plan makes them material | **Wrong**; corrected in place with the v4/v5 date noted |
+| `PD-R-38` | B | Material increments with no design gate slot: `T-2a`, `T-2b`, and `I2a`'s own `Gate:` line | Closed for `T-2a` (§5); `T-2b`'s is owed before that run |
+| `PD-R-39` | m | `T-8` names `product_designer` in its owner cell but not in its gate cell; `T-1c` gates itself | Independent session named for `T-1c`; `I8`'s narrow slot recorded |
+| `PD-R-40` | B | `I2a` does not pin the block it claims to pin: the eight clauses carried only `R-A-24`'s literal and `R-A-25` | **`B-1`/`C-1`**: `R-A-24` carries header width, prefix, row shape, budget, order and ASCII rule |
+| `PD-R-41` | B | `T-3a`'s file list holds no `docs/design/*` and no `tests/test_design_checklist.py`; the sequencing rule names `T-1c → T-4`, which the deferral never reaches | `T-3a` owns the three design paths and the checklist; sequenced **`T-1c → T-3a`** |
+| `PD-R-42` | B | The block has no lawful locator; `PD-R-04` recurs | Locator on the new `### 11.5` heading, which `I2a` makes unique; `questions-block.md` carries no `surface:` marker (precedent `docs/design/review.md:9`) |
+| `PD-R-43` | B | ASCII-only with no rule, against French input: **8 of 8** request texts carry non-ASCII, `4 438` characters | **`?` substitution** through the house helper (`acpgen/presentation.py:87`), stated in `B-1` and tested on a French fixture; the cost is a notice to the operator (§8.5) |
+| `PD-R-44` | m | The question line's prefix is unspecified; `Q{i}/{n}` occurs once, in the contributions | Prefix `Q{j}/{n} ` pinned in `B-1`; the budget arithmetic stated with it |
+| `PD-R-45` | m | The block does not say where an answer is given | Closing line naming the `operator_delegate` in the primary thread (`AC-19`) |
+| `PD-R-46` | m | The free-text option is unruled although `agents/operator_delegate.md` rule 1 requires it | `I3b`: at most one marker, never on the free-text row (`AC-19`, `AC-46`'s family) |
+| `PD-R-47` | m | "the register" collides with `§11.3`'s pinned recommendation register (19 uses) | Renamed **the questions register** throughout |
+| `PD-R-48` | m | `I1c`'s stale-string list is incomplete: `tests/test_design_asbuilt.py:7`, `:48`, `:291`; `docs/design/as-built/index.md:1`, `:5`, `:16` | Added to `I1c`'s change set (verified present) |
+| `PD-R-49` | m | `AC-17` encodes a deferred increment's end state and is marked runnable | Frozen at `5 → 6` / `5/7/3 → 6/8/4`; the later term stated as withheld |
+| `PD-R-50` | m | AC-19's artefact `build/previews/questions.txt` is untracked and cannot be the sole evidence | Split: in-module assertion + a captured artefact under a temporary cwd (`TS-R-36`) |
+| `PD-R-51` | m | `I7`'s narrow gate criterion is unasserted | `AC-30` gains the Part A window's claim greps and the `R-A-24` citation |
+| `PD-R-52` | m | "the clause texts are frozen in the plan" is untrue: `grep -c SHALL` over the plan → `0` | The seven texts are written out (§3.3 `C-1`) |
+| `PD-N-01` | a | `AC-19` asserts one width where the profile requires 80/120/200 columns | Recorded; the in-module assertion is the 80-column floor this cycle can hold |
+| `PD-N-02` | a | `CHECKLIST_HEADER` has no surface column and `BLOCKED_SUBJECTS` is SC-keyed globally | `I1c` gives the surface its own SC→verdict table |
+
+### 10.3 Wave 2 — `spec_specialist`, `itso`, `tester`, `documentalist`, `architect`
+
+| ID | Sev | Finding (measurement at `ac15120`) | Disposition |
+| --- | --- | --- | --- |
+| `SS-R-04` | m | A cited ID with no row — a `DOC-32` violation inside the very cell it governs | Row supplied: §3.1's "the two writes' consistency" rule |
+| `SS-R-05` | B | `R-A-22` has **no carrier** inside the approved set: every limb it pins is a property of the reader, whose only increment is deferred, and `AC-22` names a module that does not exist | **The mint shrinks to seven** (`R-A-20`, `-21`, `-23`, `-24`, `-25`, `-26`, `-27`); no renumbering; a hole is lawful and declared |
+| `SS-R-06` | B | The forced test-side edits, with the values the shrink produces | `:467` → `range(1, 16)` plus `20, 21, 23, 24, 25, 26, 27` (22 ids); `:485` → `range(1, 26)`; `R-A-10`'s check `1..25`; `AMENDED_BLOCKS` = `7`; parity `22 == 22`; headings `4 → 5`; the `C2` constants; `DECLARED_HEADINGS` unedited |
+| `SS-R-07` | m | `### 11.5` lands inside a region a live test reads (`tests/test_spec_truthup.py:557-558`, `:686-735`) | Four prohibitions added to `I2a`: no `CR-\d\d`, no `\| Residual scope`, no `\| Expiry, earlier event`, no `DEV-WEB-` |
+| `SS-R-08` | m | The record's `SE-1` row says the route fires "the same earlier event as `SE-2`" and then states limb (a) only; the ambiguity is in the authority (`:1096`) | Fires **neither** limb; the ambiguity is not repairable this cycle because `:1090-1097` sits inside a declared security heading |
+| `SS-R-09` | B | "if `OD-1` is refused it is never owed" is **wrong**: a trigger is an event test, and a refusal post-dates the event | The Lead's replacement wording carried verbatim (§3.1, §2.2 row 4) |
+| `SS-R-10` | B | `I7`'s "next free id after `I2a`'s mint" collides with v7's own `R-A-28` declaration | `## 20` takes **`R-A-30`** upward; `R-A-22`, `-28`, `-29` held by a stated hold table (`H-1`) |
+| `SS-R-11` | B | `SS-R-04` is cited in the plan and has no row anywhere | Row supplied (above) |
+| `SS-R-12` | a | "the **nine** declared security prefixes" is imprecise for the authority | **Eight**; the ninth belongs to `spec/monitoring.spec` |
+| `SS-R-13` | a | `I3b`'s outcome described a reader no increment builds | Re-stated: an identity a **future** reader can verify; no reader this cycle |
+| `SS-R-14` | m | `## 21` leaves a hole in Part A's own series, and "`## 20` is Part B's" is not a reason — Part B restarts at `## 1` | Part A takes **`## 20`**; `AC-30`'s check becomes `grep -c '^## 20'` → `2` |
+| `SS-R-15` | m | Contributions `B.3` is not reusable as written (says `11` spec files where `12` is measured; mints ids that are superseded; cites `:112` where `:131` is measured) | Recorded so no later wave re-imports it; already corrected by `TL-R-22`, `SS-18`, `SS-24` |
+| `IT-R-01` | B | `R-A-23` — the one security clause landing — has **no runnable row** once `AC-15` leaves with the reader (`grep hunter` inside `I3a`/`I3b` → `0`) | **`AC-46`** owned by `I3a`, with a prose control |
+| `IT-R-02` | B | Rendered masking is not at-rest masking: `125` lines / `432` occurrences / `12` files carry a literal shaped secret while `redact()` would change them | `AC-46` asserts the **stored column** and a raw byte read of a fresh store |
+| `IT-R-03` | B | `IT-C8` as written is unsatisfiable and bars the two increments it admits (`777`/`777`, two inert `chmod` calls) | **Re-worded by its owner**: it binds a *listener's* start gate, never the existing writer's writes |
+| `IT-R-04` | B | `IT-C5`'s check (`grep -c hunter2` over the store → `0`) cannot pass at any commit | Split: the register half → `AC-46`; the store half → `AC-40` disclosure plus the `OD-4` reservation |
+| `IT-R-05` | m | `AC-40` pinned live figures although `IT-N28` forbids it (`81` files, `31` attempts, `419` masked occurrences) | Two forms: a record row and a runnable row with a floor (§6.1) |
+| `IT-R-06` | m | `SE-1` needs no re-issue this cycle: expiry `2027-03-06`, `git ls-files 'orchweb/*'` → `0`, `BLK-WEB-RENDER` open, no `Version` move | **Confirmed**; `I8` is not owed and leaves the eight |
+| `IT-R-07` | B | What a later run owes before its first serving commit is enumerated nowhere | §2.2 row 4 and §3.1 carry it: the re-issue precedes that surface's first commit |
+| `IT-R-08` | B | `IT-N20`'s carrier is gone; `R-A-(1[6-9]\|2[0-9])` occurs `0` times in the authority; SQLite `3.50.4` < `3.54.0`; `WITH RECURSIVE` call sites `0` | **`R-A-22` may be pinned without an implementation**, never as mitigation; **`AC-47`** discloses |
+| `IT-R-09` | m | `CVE-2026-12890` is not wholly unresolvable: NVD `totalResults 0`, but a third-party advisory names it | Struck **without** asserting the identifier does not exist; the sighting recorded |
+| `IT-R-10` | m | The consultation gap persists (KEV, GHSA, PSF refused) and the release row reads `WITHHELD` | Carried in every verdict; this admission does not convert the release row and claims no clean consultation |
+| `IT-R-11` | m | The non-vacuous check is right and its alternative is vacuous in the wrong way (`grep -rc … orchweb/` exits `2`) | `AC-49`: the index form **and** the socket-importer check, with the transcript residue named in scope |
+| `IT-R-12` | m | A plan-level admission must not read as a blob grant | `I2a`'s `C2`, `I3a`, `I3b` and `I7` each owe a verdict at their own blob |
+| `TS-R-26` | B | `AC-28` cannot pass from `I1b`'s landing on: `T-1b` adds one case, so the suite measures `166` with `test_release_docs` at `21` | **Parametric**: base `165`, each landing records its own shape |
+| `TS-R-27` | B | `AC-02`'s `sed -n '1p;3p' f1 f2` reads both files as one stream — the French mirror goes unmeasured | `sed -s`, or one invocation per file; expected `4` lines in file order |
+| `TS-R-28` | B | `AC-02` compares bytes to a template `T-1a` does not depend on, and no row carries `docs/README.md`'s `^### ` count | Template frozen in §3.3; the count added to `I1b`'s steps |
+| `TS-R-29` | B | `AC-05`'s `16` is not derivable: without the path in each marker the count is `11` | `parent + 6` with the templates naming the path **once** each (`N-2`) |
+| `TS-R-30` | m | "line 8 today" is imprecise: line 8 is empty and the notice is inserted at 8 | Stated as insertion at line 9 with `### Added` moving 9 → 11 |
+| `TS-R-31` | m | `AC-03`'s parenthetical is wrong twice: 6 instances, not 7; the French authority line is `:16`, not `:20` | Census restated as measured |
+| `TS-R-32` | B | `AC-13` and `AC-21` still carry a deferred limb inside the row (`exit 2`, absent module) | Split `AC-13a`/`AC-13b` and `AC-21a`/`AC-21b` |
+| `TS-R-33` | m | `AC-33b`'s both halves run today, so it belongs to the staged set; the Lead's "8 split" is 7 | Reclassified staged, with a planted red; the census corrected |
+| `TS-R-34` | B | `AC-40` pins live state, which §1.1 forbids; three of five figures are stale | Two forms (record + runnable), literals refreshed with instant and base |
+| `TS-R-35` | B | Two staged rows point at note content no owner is contracted to write, and `I1b` cross-references "§7.1's ten sections" (the plan's role table) | Both tables enter the note's contract; the reference becomes contributions **B.8** |
+| `TS-R-36` | m | `AC-19` mixes a `cd tests` assertion and a live-store read; the root is `<cwd>/.acp-orchestrator` | Split: in-module under `cd tests`; artefact under `cd "$(mktemp -d)"` with a fixture |
+| `TS-R-37` | a | `AC-23`'s probe names no working directory | `cd "$(mktemp -d)"` stated |
+| `TS-R-38` | a | `AC-29`'s `chmod` and `AC-25`/`AC-26`'s refusals are state-changing and were **not** re-measured in a read-only session | Carried as recorded, re-measured at the landing SHA in an approved environment |
+| `DOC-R-01` | B | `awk 'NR>7 && NF'` → `9: ### Added`: v7's "line 8" is a blank line | Corrected: notice at 9, `### Added` at 11 |
+| `DOC-R-02` | B | The ten occurrence lines at HEAD are `52, 197, 215, 256, 266, 278, 532, 540, 705, 829`; v7's five anchors were `+26` stale | Anchored by content at `197/215/278/532/540` |
+| `DOC-R-03` | B | `10` today; the `ac15120` bullet added `26` lines and **0** occurrences | `parent + 6`, the parent measured at `<I1b>^` |
+| `DOC-R-04` | B | The five anchors' bullet contents: `197`/`215` cite the withdrawn source; `278`/`532`/`540` describe it in the present tense; the surface appears in none | Markers unchanged: `2` citation + `3` not-in-force |
+| `DOC-R-05` | B | No rule forbade wording a deferred element as a refusal; §2.3 already mixed "deferred" and "refused" | **W-3 adopted**: the literal word `deferred`, the deciding act, its owner, never a `**Not in force:**` marker; a third marker form refused this run |
+| `DOC-R-06` | B | `docs/tasks/acpgen-v2.3.0-closure.md` has one writer (`T-8 = I8`, deferred); the other carrier is immutable (`runs.request` written once, `state.py:201-203`) | `T-1b` becomes §2's writer; one appended row |
+| `DOC-R-07` | B | `test_release_docs.py` closes §12.1/§12.2 field-wise, the `SE-\d` set, and the thirteen `## \d.` headings; **§2 is free** | §2 only; forbidden: any `SE-\d` mint, any new `## `, any edit inside §12.1/§12.2 |
+| `DOC-R-08` | m | §2's preamble says "**none of these landings took one**", which a reservation row makes false | The same commit rewords the preamble and names the row's plan |
+| `DOC-R-09` | m | `AC-06`'s commit-disjointness passes vacuously on an absent note, and its control value is `5` paths where only **2** commits touch `spec/` | Floor `≥ 1` commit examined; control `2` |
+| `DOC-R-10` | m | `I7`'s note row would share a commit with `spec/` and redden `AC-06` | The note's `I7` row lands in its own commit touching no `spec/` path |
+| `DOC-R-11` | a | The fourth subsection must register **all five** verbatim strings, or `DOC-35` is not closed | `N-1`, both marker forms, both banners — five strings, one owner |
+| `DOC-R-12` | a | `ChangelogTests.setUp` slices `## [Unreleased]` → `### Added`, so the notice region has no reader; no test reads the two mirrors | The new case is that region's only reader: observe it **red first** |
+| `ARC-R-01` | B | `ARC-08`'s ruling lived in a §3.1 cell of a revision the next run will read as superseded | **`AD-01`** — a numbered decision record with a lifetime, transcribed in the note (`AC-50`) |
+| `ARC-R-02` | B | The read contract may not be pinned whole: `R-A-22` would pin the admission of `S1`/`S2` **before** `I3a`'s DDL and `I3b`'s stamp create them — a prediction one increment ahead of its falsification | **The split**: six clauses lawful, `R-A-22` held for the reader's blob; the producer half is an `I3a` check, not a pin |
+| `ARC-R-03` | B | The route table would be a second unofficial authority: two predecessor documents already enumerate `6` and `18` route rows, including mutating ones this plan refuses | **`AD-02`**: proposed, bound to `I2b`; no artefact outside `spec/` may carry a route list; `AC-45` compares parsed `V10` with `ROUTES` |
+| `ARC-R-04` | m | `AC-12` and `AC-16` are false greens today: a count over an absent operand prints `0` and exits `2` | `AC-48` states the rule; `AC-11`/`AC-12` use the index form; every count asserts its exit status |
+| `ARC-R-05` | m | `AC-17`, `AC-10`, `AC-42` each named a second term belonging to a commit that will not exist | Frozen at the in-cycle term; the withheld term stated as withheld |
+| `ARC-R-06` | m | `I3b` changes the refusal taxonomy of `achat`'s reader (branch 1 fires today, branch 2 after the stamp) and no suite pins it (`grep 'carries no identity'` in `tests/` → `0`) | `R-A-26` gains the identity-only sentence; `I3b`'s gate runs `test_achat_state` and asserts the refusal sentence |
+| `ARC-R-07` | m | §0 row 19 and §3.1 read "if `OD-1` is refused it is never owed" | Reworded to dormant-not-discharged |
+| `ARC-R-08` | a | "`absolute_modules` is blind to `ImportFrom`" is wrong as worded: `ImportFrom` is parsed (`:100-106`); the blindness is to knowledge gained through an imported symbol; and the `CHANGELOG` anchors are `52/171/189/230/240/252/506/514/679/803` at `95e5796` = the same ten `+26` | Label corrected; `I1b` anchors by content |
+
+### 10.4 Disagreements reconciled
+
+| Conflict | Resolution | Rule |
+| --- | --- | --- |
+| `team_lead` "keep `R-A-22` pinned, defer only its evidence (`TL8-R-05`)" vs `architect` "the read contract may not be pinned whole (`ARC-R-02`)" vs `spec_specialist` "seven ids, a hole is lawful (`SS-R-05`)" | **The architect's split stands.** `R-A-22` has no carrier inside the approved set, its only conformance row names a module that does not exist, and it would pin the admission of shapes created one increment later. The Lead's own rule ("an obligation a staged increment lands must have a row") is satisfied by withholding the clause, not by withholding its evidence | rule 1 (architect final); rule 5 |
+| `spec_specialist` "`## 21`, and state the deliberate skip" vs `SS-R-14` "Part A `## 20`" | **Part A `## 20`.** Part A's series runs `## 1`…`## 19`; Part B restarts at `## 1` and its `## 20` is part-local; no test anchors on the literal | `SS-R-14`; the spec's own numbering |
+| `itso` "`SE-1` is not re-issued" vs a reading in which the new block's rendering touches the surface | **Neither limb fires and the trigger does not fire.** No rendering surface lands, `BLK-WEB-RENDER` stays open, `I2a`/`I7` move no `Version` row, and the block is a terminal form. The obligation is dormant, and the first run that admits a surface owes it before its first commit | rule 2; `SS-R-08`, `IT-R-06` |
+| `documentalist` `W-1` (notice "inserted as lines 9-10") vs `tester` `TS-R-30` ("inserted at 8") | **Line 9**, blank at 10, `### Added` at 11: line 8 is blank today, so inserting *at* 8 would leave the notice above a blank line and the heading at 10 | both measured the same bytes; the insertion point is the only reading consistent with both |
+| `tester` "`16` is unfounded" vs `documentalist` "`16` = 10+1+5" | **Both right.** The documentalist's marker templates name the path once each, which is what makes `16` derivable; the row therefore reads `parent + 6` and the templates are frozen in `N-2` | `TS-R-29`, `DOC-R-03` |
+| `tester` "`AC-33b` is staged" vs the Lead's "8 split" | **Staged.** Both halves run today (`blocked (BLK-WEB-RENDER)` cells, `test_design_checklist` `Ran 31, OK`), so the split count is **7** | `TS-R-33` |
+| `product_designer` "withhold the gate for `I2a`" vs the delivery-first rule | **Withheld, and the cause removed rather than argued**: the seven clause texts are written out in §3.3 so the gate has bytes to compare. Nothing is softened and nothing is waived | rule 3; rule 7(a) |
+| The Lead's eight prescribed follow-ups vs capacity | **Seven dispatched**; the `dba_dwh_specialist` charter (`TL8-R-14`) was folded into the plan as `I9` — its owner is named, its scope and cost are recorded, and it is consulted at `I9`'s own plan revision, because nothing in this cycle implements it | `AGENTS.md` "Planning" (targeted follow-up); rule 9 |
+| The `team_lead`'s "record the four as `auto`" vs "keep `OD-1` open" | **Both**: each row carries a disposition **and** a column "Open for the next run" — a deferral is recorded as a disposition and the question survives | `SS-R-09`; rule 6 |
+
+### 10.5 Primary-thread verification (independent of the consultations)
+
+The primary thread re-measured, before writing the plan: `git rev-parse HEAD` → `ac15120`; the pin `2df8299c…`/3304 and `git diff --stat 95e5796..HEAD -- spec/` empty; `git status --porcelain` empty; the guard suite `Ran 165`, `OK`, `28/12/31/23/20/51`; the changelog census (`10` occurrences at `52/197/215/256/266/278/532/540/705/829`, `^## ` → `1`, `^### ` → `17`, markers → `0`); the notice's insertion point (`sed -n '7,9p'`); `sed -n '1,4p'` of both mirrors and their `wc -l` (`116`/`130`); the 6 claim lines (`EN :16, :41`; `FR :16, :27, :49, :54`); `git ls-tree spec/ | wc -l` → `12`; the dead citations → `4`; `docs/README.md` `^### ` → `3`; the design registry `5`/`7` and `COMPONENT_NAMES` → **16**; the live store (`runs 8`, `steps 48`, `attempts 31`, `agents 16`, `tokens/sandboxes/run_env 0`), `81` transcript files, `432` occurrences in `12` files, modes `777`/`777`, `orchweb/` → `0`; `sed -n '330,340p' orchestration/__main__.py` and the header string's length (**80**); `ascii_only` at `acpgen/presentation.py:87`; `### 3.3` of `docs/design/interaction-guidelines.md`; the six stale strings of `I1c`; the closure note's five-column carrier table and its preamble; `tests/test_release_docs.py:276-292`, `:96-125`, `:165-167`; `S1` items `24`; `### 11.` headings `4`; `grep -c '^## 20'`-free tests.
+
+One claim was refuted against a consultant: the `product_designer`'s ASCII precedent (`acpgen/presentation.py:158`) — the helper is at `:87` and is applied at `:118`/`:182`; the substance (a house precedent exists) holds. One claim was refuted against another: the `architect`'s "`ImportFrom` is blind" label is corrected by its own measurement, and the plan uses the corrected wording.
+
+### 10.6 Handed to the operator
+
+The revised plan is `docs/plans/orchestrator-gui-reentry-plan.md` revision **v8**. It poses **no** new operator decision; it records the four of v7 with a disposition and an "open for the next run" column, and asks the operator for an **approval**, not an arbitration. Three gate re-issues are owed before that approval can be treated as final (`product_designer` on §3.3's texts for `I2a`/`I3a`/`I3b`; `documentalist` on `I1a`/`I1b` and the reservation row; `tester` on §6.1 as re-cut), and implementation authorisation is **not** granted by the plan.
+
+**A concurrent run was writing in this worktree when the step committed.** `git status --porcelain` listed `spec/orchestrator_gui.md` (27 lines) and `spec/orchestrator_gui.fr.md` (17) as modified — an `I1a`-shaped banner plus content this plan does not specify. This step did not stage them, did not read them as evidence, and measured nothing against them; `spec/acpgen_and_monitor.spec` was untouched, so the pin and the verdict stand. The plan records it in §8.1 as a landing hazard for `I1a`'s owner.
+
+Files this step wrote: `docs/plans/orchestrator-gui-reentry-plan.md`, this record, and one `CHANGELOG.md` bullet. Nothing else.
