@@ -141,7 +141,8 @@ with the Functional Analyst:
   owner — content by the **developer**, security redaction by the **itso**,
   verdict by the **spec_specialist** — and the owner is named here by path:
   `spec/monitoring.spec` (Part C) and `spec/achat-web.spec` (the `achat`
-  web-purchase component). A component spec MUST NOT carry a `Version` row, MUST
+  web-purchase component). `spec/orchestrator_gui.spec` (the orchestrator web
+  UI, a draft not in force) is named on the same terms. A component spec MUST NOT carry a `Version` row, MUST
   NOT be named by `AUTHORITY_SPEC_PATH`, and MUST be reviewed by a role other
   than its only writer. A file that carries a `Component version` row and that
   no line above names reopens the question — that is what the ownership

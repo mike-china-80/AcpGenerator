@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `spec/orchestrator_gui.spec` is restored as v2.0, a draft not in force, rewritten
+  from `spec/orchestrator_gui.fr.md` (source: operator request): flow launch, AI
+  providers, local Ollama model and open points. `AGENTS.md` names its owners.
 - `orchestration start --max-retries` defaults to **50** instead of 3 (source:
   operator request; `spec/acpgen_and_monitor.spec` `S1-28`).
 
