@@ -63,3 +63,39 @@ tmux kill-session -t acpgen
 git status
 python -m orchestration start "$RUN_ID" --no-deliver --acknowledge-uncertain
 ```
+
+## Answer a run's questions and restart it
+
+Write the answers in `docs/tasks/orchestrator-gui-decisions.md`, commit them,
+then start the run through this launcher, which adds that file to the prompt of
+every step:
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+RUN_ID=$(cat .acp-orchestrator/last-run-id)
+mkdir -p build/previews
+
+cat > build/previews/start_with_decisions.py <<'PY'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, ".")
+import orchestration.__main__ as console
+
+DECISIONS = Path("docs/tasks/orchestrator-gui-decisions.md").read_text(encoding="utf-8")
+original = console.step_prompt
+
+
+def step_prompt(*args, **kwargs):
+    return (original(*args, **kwargs)
+            + "\n\nRecorded operator decisions. Apply them, do not ask them again:\n"
+            + DECISIONS)
+
+
+console.step_prompt = step_prompt
+sys.exit(console.main(sys.argv[1:]))
+PY
+
+tmux new-session -d -s acpgen \
+  "python -u build/previews/start_with_decisions.py start $RUN_ID 2>&1 | tee -a build/previews/run-$RUN_ID.log"
+```
