@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Component specifications get one accountable owner each (source:
+  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
+  increment `I1a`, decision `D-46`): `AGENTS.md` gains a
+  `**Component-spec ownership.**` bullet in the custodianship section — content
+  by the `developer`, security redaction by the `itso`, verdict by the
+  `spec_specialist`, no `Version` row, no membership of `AUTHORITY_SPEC_PATH`,
+  and a writer who is never the only reviewer — and
+  `tests/test_web_ownership.py` measures it: the component-spec set is derived
+  from the `spec/` enumeration (1 file today, 2 once the purchase component's
+  spec lands), an unnamed one reddens, and each assertion carries a planted
+  control. Task note: `docs/tasks/achat-web-cli-i1a.md`.
+
 - The orchestrator GUI re-entry plan (source: the operator request whose named
   authority `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`):
   `docs/plans/orchestrator-gui-reentry-plan.md`, with the nine specialist
