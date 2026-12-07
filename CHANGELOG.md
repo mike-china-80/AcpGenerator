@@ -464,6 +464,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The orchestrator GUI re-entry implementation is reviewed read-only against the
+  approved plan at `edbadbd`, with one independent `tester` session and one
+  independent `itso` session. **Rejected, not ready to integrate:** the
+  implementation's counts are true (1566 tests `OK`, guard set 189 `OK`, blob
+  `c607f6d6…`/3498, 33 of 35 staged rows green) and three findings block — a
+  locked store makes the console lose the operator decisions it is blocked on
+  (`R-A-20`'s `SHALL`), two shipped documents carry a malformed heading where
+  the new section should start, and the security gate stays `WITHHELD` on three
+  disclosed items no role can lift. Two staged rows are Partial rather than
+  green, the plan text was edited in five acceptance cells after approval
+  without a revision bump, and `R-A-24` is recorded as internally contradictory.
+  Record: `docs/plans/orchestrator-gui-reentry-implementation-review.md`. No
+  specification, code, test or design byte is written by this step.
 - The orchestrator GUI re-entry plan reaches revision v8 without a new authority
   (source: `spec/acpgen_and_monitor.spec`, the release authority, whose blob is
   byte-identical through this step; plan
