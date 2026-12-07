@@ -382,9 +382,35 @@ class CliErrorPathTests(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("Error: "), lines[0])
         self.assertIn("IndexError", lines[0])
+        self.assertNotIn("Traceback", text)
+
+    def test_the_error_line_names_no_path_when_the_text_carries_one(self):
+        """The no-path property, on a plant whose text carries the path.
+
+        The drifted store's own message (`No item with that key`) names no path,
+        so an assertion about paths written against it can never fail - the class
+        `TS-6-04` was raised against. This plant carries the state file's path and
+        the mask demotion is its control.
+        """
+
+        failure = IndexError(str(self.root / gate.STATE_FILE_NAME))
+        with mock.patch.object(reader, "runs_text", side_effect=failure), \
+             redirect_stderr(io.StringIO()) as captured:
+            status = reader.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        text = captured.getvalue()
+        lines = [line for line in text.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertIn("IndexError", lines[0])
         self.assertNotIn(str(self.root), text)
         self.assertNotIn("state.sqlite3", text)
-        self.assertNotIn("Traceback", text)
+        # The control: the raw text puts the path back on the line.
+        with mock.patch.object(reader, "runs_text", side_effect=failure), \
+             mock.patch.object(reader, "masked", str), \
+             redirect_stderr(io.StringIO()) as demoted:
+            reader.main(["--root", str(self.root)])
+        self.assertIn("state.sqlite3", demoted.getvalue())
 
     def test_narrowing_the_catch_back_to_a_class_list_reddens_the_check(self):
         """The control: the pre-fix tuple prints no `Error: ` line at all."""
@@ -397,7 +423,11 @@ class CliErrorPathTests(unittest.TestCase):
         self.assertNotIn("Error: ", captured.getvalue())
 
     def test_the_cli_process_prints_no_traceback_on_a_drifted_store(self):
-        """The reviewer's reproduction, end to end: same store, same command."""
+        """The reviewer's reproduction, end to end: same store, same command.
+
+        The path limbs are not asserted here: this store's error text carries no
+        path, so only the item above can prove that property.
+        """
 
         result = subprocess.run(
             [sys.executable, "-B", "-m", "orchestration.web.reader", "--root", str(self.root)],
@@ -410,8 +440,6 @@ class CliErrorPathTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("Error: "), lines[0])
         self.assertIn("IndexError", lines[0])
         self.assertNotIn("Traceback", result.stderr)
-        self.assertNotIn(str(self.root), result.stderr)
-        self.assertNotIn("state.sqlite3", result.stderr)
 
 
 class WebTierSourceTests(unittest.TestCase):

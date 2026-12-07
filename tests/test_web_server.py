@@ -13,6 +13,7 @@ import html
 import http.client
 import io
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -365,7 +366,14 @@ class UnreadableStoreTests(unittest.TestCase):
         lines = [line for line in captured.getvalue().splitlines() if line.strip()]
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("warning "), lines[0])
-        self.assertNotIn("state.sqlite3", lines[0], "the line names no path")
+        # This store's own text is `no such table: runs` and names no path, so the
+        # no-path property is asserted where the plant carries one
+        # (`test_the_masked_line_names_no_path_when_the_error_text_carries_one`);
+        # what this item proves is the sentence itself - a class name and nothing
+        # from the exception's text - and the traceback's absence.
+        self.assertEqual(
+            lines[0], "warning the console state could not be read (OperationalError)"
+        )
         self.assertNotIn("Traceback", captured.getvalue())
 
     def test_the_same_store_serves_normally_once_it_has_a_schema(self):
@@ -698,21 +706,18 @@ class StartupTests(unittest.TestCase):
 
         source = (REPO_ROOT / "orchestration" / "web" / "server.py").read_text(encoding="utf-8")
         self.assertEqual(source.count("class ConsoleServer(HTTPServer)"), 1)
-        self.assertEqual(
-            source.count("HTTPServer"),
-            2,
-            "the library's class arrives once as an import and once as this base",
-        )
+        self.assertNotIn("HTTPServer((", source, "the module binds no other server class")
         self.assertEqual(source.count("ConsoleServer(("), 1, "one bind, through ConsoleServer")
 
         # The static limb, for the two plants above: retargeting them to the
         # library's own alias is exactly the mutation this file must not survive.
-        # The needle is assembled, so this item's own text is not its subject.
+        # The patterns are regular expressions, so this item's own text matches
+        # neither of them, and either quoting style is seen.
         module_source = Path(__file__).read_text(encoding="utf-8")
-        stale = 'patch.object(server, ' + '"HTTPServer"'
-        planted_name = 'patch.object(server, ' + '"ConsoleServer"'
-        self.assertNotIn(stale, module_source, "a plant names the library's alias")
-        self.assertIn(planted_name, module_source)
+        stale = re.compile(r"""patch\.object\(\s*server\s*,\s*['"]HTTPServer['"]""")
+        planted_name = re.compile(r"""patch\.object\(\s*server\s*,\s*['"]ConsoleServer['"]""")
+        self.assertIsNone(stale.search(module_source), "a plant names the library's alias")
+        self.assertIsNotNone(planted_name.search(module_source))
 
     def test_a_degraded_store_without_the_opt_in_is_refused_before_the_bind(self):
         def forbidden(*args, **kwargs):
