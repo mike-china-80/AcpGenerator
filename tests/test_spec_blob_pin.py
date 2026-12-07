@@ -230,6 +230,15 @@ DECLARED_HEADINGS = (
     # the heading in the same blob, so `DECLARED_HEADINGS` goes from eight
     # authority locators to nine and stays the whole security clause set.
     (DOCUMENT_AUTHORITY, "A", "21", "Security review record and the release gate"),
+    # Appended by the orchestrator GUI's first authority amendment (`T2a-1` of
+    # the v3 reviewed plan, `S1-30`): Part A section 22, the console's web
+    # surface and its two declared listeners. The set equality moves with the
+    # heading in the same blob, so the authority keeps ten locators and stays
+    # the whole security clause set; the title opens with no prefix already
+    # declared, so no earlier locator can claim it and no later heading of the
+    # document starts with this one.
+    (DOCUMENT_AUTHORITY, "A", "22",
+     "The console's web surface and its two declared listeners"),
     # Part C's normative home, located by its **translated** title: `T1b-1`
     # replaced the French heading with the English one under AGENTS.md's
     # Language rule, and this module pins the English title and rejects the

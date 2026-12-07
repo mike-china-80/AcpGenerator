@@ -279,9 +279,17 @@ machine:
   the only process-terminating path is `control.kill` (§6.6), reachable solely
   via the explicit `agents kill AGENT_ID` invocation / GUI Kill button after
   the live pid is verified against the registered kind and masked command.
-- A web interface, and any interface other than the L5 local desktop
-  monitoring GUI (§16): a tkinter (stdlib-only) view over the same control
-  plane, local to the operator's machine, **no sockets, no network listener**.
+- A web interface beyond the one surface §22 admits, and any interface other
+  than the L5 local desktop monitoring GUI (§16): that view stays a tkinter
+  (stdlib-only) interface over the same control plane, local to the operator's
+  machine, with **no sockets and no network listener**, and this bullet keeps
+  its full force on every interface except the one that section names. That
+  exception is narrow and closed: exactly one HTTP listener on the loopback
+  interface, serving the console's own read views, and exactly one declared
+  `AF_UNIX` socket for the host-side write service, which is the only writable
+  opener of the store. No container carries either of them this cycle - the
+  surface and its service run on the host, from the operator's own account - and
+  `R-A-52` of that section states the deferral and its reopen condition.
 - The CLI itself stays terminal-only: plain ASCII, no ANSI escapes.
 - Remote machines; localhost only.
 - Modifying the behavior of the existing `codex`/`acp` run lifecycle beyond
@@ -369,6 +377,27 @@ orchestration/views.py
 
 Any deviation between a generated file and this list is a defect: the run must
 fail loudly rather than silently skip a file.
+
+The web surface of §22 adds **eight** modules to this list, so the list carries
+**23** files:
+
+```
+orchestration/pins.py
+orchestration/bridge.py
+orchestration/web/__init__.py
+orchestration/web/gate.py
+orchestration/web/reader.py
+orchestration/web/server.py
+orchestration/web/views_json.py
+orchestration/web/client.py
+```
+
+Three loopback assets belong to that surface - `index.html`, `app.css` and
+`app.js` - and this list carries them as assets, never as modules: they are
+bytes `orchestration/web/server.py` serves, they carry no build step, and no
+file outside that list serves them. No `Dockerfile`, no compose file, no image
+recipe and no healthcheck script belongs to this list: §22 `R-A-52` defers the
+container and states its reopen condition.
 
 - The console remains the **ACP client**. Since L4 the generic split lives in
   `acp.py` (`AcpTransport` raw-line tap before `json.loads`, configurable
@@ -2470,6 +2499,160 @@ deletes one row reddens the test that reads the table; the remediation plan's
 
 ---
 
+## 22. The console's web surface and its two declared listeners (normative)
+
+Part A admitted no listener of its own: §2 closed every interface but the L5
+desktop view in one bullet, and §4 closed the module list at fifteen files. This
+section states, once, the surface the console adds, the two listeners that
+surface is made of, the rule each listener obeys, and the container this part
+does not admit. It restates no clause it cites - the redaction invariant stays
+`R-A-03`, the profile registry stays `R-A-31`, the console's presentation stays
+`R-A-24` and `R-A-25` - and the component text under `spec/` is reached by path,
+with its own rules cited and never copied.
+
+**R-A-42 (one web surface, and it is the console's only one).** The console SHALL
+expose exactly one web surface: the loopback HTTP listener of
+`orchestration/web/server.py`, serving the read views this part already specifies
+by identifier. This part admits no second served surface - the L5 desktop view
+of §16 is a different surface with its own clause, and neither replaces the
+other - and the served tier's route table is one table with one writer.
+*Check:* a token predicate over `orchestration/web/` finds exactly one
+construction of an HTTP server class and it sits in `server.py`; this section
+names no HTTP server module other than that one path; the path set the predicate
+reads is asserted non-empty before the count is read, and a plant that adds a
+second server module to a temporary copy reddens it, because a count of zero and
+a count of two are different answers.
+
+**R-A-43 (two listeners, and two rules).** The console SHALL declare exactly two
+listeners and no third: the loopback HTTP listener of `R-A-42`, and the
+host-side write service's single `AF_UNIX` socket. The HTTP listener answers a
+request only when its `Host` equals the authority it bound and its `Origin`, when
+present, equals the page's own origin - an absent `Origin` being admissible on
+`GET` and `HEAD` alone - and it refuses a non-loopback bind before binding. The
+`AF_UNIX` socket carries no TCP port, no address a remote process can reach and
+no second copy, and every mutation it serves is refused without the single-use
+authorisation `R-A-44` describes.
+*Check:* a request carrying a foreign `Host`, a foreign `Origin`, or no `Origin`
+on a non-safe method is refused with the generic body before routing, and the
+paired positive control - the same request with the bound `Host` and no `Origin`
+on `GET` - is served, so a refusal that refuses everything becomes visible; the
+service endpoint is one path carrying no colon, and the tier holds one connector
+that reaches it.
+
+**R-A-44 (token custody stays with the console).** The console SHALL keep token
+custody: the served tier mints no token, holds no digest and compares none, and
+it reaches a mutation only by handing the host-side service a gesture the console
+itself authorises, spending the token inside the same transaction as the mutation
+it pays for and never rendering it in a body, a log line or an audit row.
+*Check:* the grep set over `orchestration/web/` reads `0` for the minting call,
+for the constant-time comparison and for the digest constructor, the same
+patterns read at least one hit in the console's own token module, so the absence
+is measured against a subject that exists, and a plant that renders an
+authorisation in a served view reddens the response-body predicate of `R-A-45`.
+
+**R-A-45 (no secret in a container, and none in the served bytes).** No provider
+key, subscription credential, console authorisation, transcript key value or
+environment value of this machine SHALL enter the image, the container
+environment, the served byte stream, the process log or an audit row; a value
+that reaches one of them is a defect of the landing, never a rendering choice.
+*Check:* a planted sentinel of at least sixteen characters is absent from every
+response body on `200`, `403`, `404` and `405`, from the process log and from the
+audit rows, while the paired control finds the same sentinel in the fixture file
+that holds it, so the absence is the tier's and not the fixture's; no response
+carries a key suffix of four characters or more.
+
+**R-A-46 (no route writes under `spec/` or `agents/`).** The served tier SHALL
+write nothing under `spec/`, `old_spec/` or `agents/`: no route creates, edits,
+moves or deletes a file in those trees, the profile and specification views are
+reads of the bytes already on disk, and a write path that reaches them is a
+defect even where the operator confirmed it.
+*Check:* a full page walk leaves `git status --porcelain -- spec old_spec agents`
+empty, the walk is asserted to have served at least one page first, and a plant
+that adds one file-writing call to a temporary copy of the tier reddens the scan,
+so an empty walk cannot pass for a clean one.
+
+**R-A-47 (no kill path in the served tier).** The served tier SHALL carry no kill
+and no signal path: no module under `orchestration/web/` imports `signal`,
+`os.kill`, `control` or `sandbox`, and every stop the surface offers is a request
+to the console, never a signal to a process.
+*Check:* the denied-name scan over `orchestration/web/` reads `0`, the same
+patterns read at least one hit in `orchestration/control.py` as the positive
+control, and the denied-name set is enumerated in the scan so a module added
+later cannot pass by naming nothing.
+
+**R-A-48 (the tier's socket family: two modules and one connector, the second
+named last).** The tier SHALL confine the network family to two socket modules
+and one connector: `orchestration/web/server.py` holds the loopback listener,
+`orchestration/web/client.py` only connects, and, named second and last,
+`orchestration/bridge.py` holds the single `AF_UNIX` endpoint. No other module
+of the package imports `socket`, `socketserver`, `http.server`, `ssl` or
+`urllib`.
+*Check:* the import scan's allowlist equals exactly those three paths, its path
+set is asserted non-empty, `urllib` reads `0` across the package, and the clause
+names the holder of the `AF_UNIX` endpoint after the holder of the loopback one,
+so a reader counts two listeners and finds no third; a plant that adds a fourth
+path to a temporary copy of the allowlist reddens it.
+
+**R-A-49 (redaction is `R-A-03`, and there is no second invariant).** The served
+tier SHALL reach redaction by citing `R-A-03`: it defines no second key set,
+restates no key name, and every served transcript, log line and audit row passes
+the one detector that clause names.
+*Check:* a predicate reads `R-A-03`'s closed list at test time and counts this
+section's occurrences of that list's backticked form; it reads `0`, and a plant
+that appends the list to a temporary copy reddens it - the predicate names no key
+here, so this check line cannot satisfy it.
+
+**R-A-50 (the delivered policy literal).** Every response of the console's
+surface SHALL carry this exact policy value, byte for byte, and no other:
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+```
+
+No wildcard, no `unsafe-inline`, no `unsafe-eval`, no `data:` and no nonce
+appears in it, and the value is served on every status the surface can answer.
+*Check:* the header value equals the literal above on `200`, `403`, `404` and
+`405`, and a control that replaces the served value with the shorter one the
+`acpgen gui` surface of Part B §20.2 `V11` carries reddens the comparison,
+because a constant compared with itself measures nothing.
+
+**R-A-51 (the five response headers, and nothing beyond them).** Every response
+SHALL set exactly five security headers: `Content-Security-Policy` carrying the
+literal of `R-A-50`; `X-Content-Type-Options` with `nosniff`; `Referrer-Policy`
+with `no-referrer`; `Cache-Control` with `no-store`; and `X-Frame-Options` with
+`DENY`. No `Access-Control-` header, no `Server` banner and no `X-Powered-By`
+header is set.
+*Check:* a response read in-process on each of `200`, `403`, `404` and `405`
+carries those five names with those values and carries no sixth security header;
+the names are read from the response rather than from the module's own constant,
+and a plant that drops one name reddens the set comparison.
+
+**R-A-52 (the container is deferred, and this is its reopen condition).** No
+container SHALL carry this surface this cycle: this tree holds no `Dockerfile`,
+no compose file, no image recipe and no healthcheck script for it, and the
+surface of `R-A-42` and the service of `R-A-43` run on the host, on loopback,
+from the operator's own account. The deferral reopens at the landing that writes
+a digest-pinned image with its own scan record, and at no earlier landing; the
+reservation `RS-01` of this run's decision carrier records that condition with
+its owner.
+*Check:* a read of `git ls-files` for `Dockerfile`, for a compose file and for an
+image recipe returns no path, the list it reads is asserted non-empty so the
+absence is measured over a real tree, and a plant that adds a tracked
+`Dockerfile` to a temporary copy reddens it.
+
+**R-A-53 (the component text is cited, never copied).** Where this section and
+`spec/orchestrator_gui.spec` disagree, this section SHALL win, and this section
+settles no clause of that text: it names the component spec's path once, names
+none of the route paths, page paths, asset file names or field names that text
+lists, and copies no rule of it.
+*Check:* this section's window - from its heading to the next level-2 heading -
+carries that path once and carries `0` occurrences of a route prefix and of every
+asset file name the component text lists, both read from that text rather than
+restated here; the window is asserted non-empty first, and a plant that appends
+one route path to a temporary copy reddens it.
+
+---
+
 ## Part B — acpgen: CDC_view → Raw Data Vault 2.1 mapping generator (former Part B specification, v2.1)
 
 
@@ -3442,8 +3625,8 @@ clause that withdraws it, with its replacement named beside it - excepting a
 withdrawn *version value*, which also survives in the `S1` item that recorded it
 at its own landing, because a record is never rewritten to look live.
 *Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
-`S1-27` each appear exactly once as an item marker, the marker sequence is
-strictly increasing and its range is `1..27`; it also requires the withdrawn tool
+`S1-30` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..30`; it also requires the withdrawn tool
 label of §5.2 clause (c) to be the file's only quotation of it. The obligation
 that each item names a decision token is registered unmet (owner
 `spec_specialist`) rather than asserted, because most items name their decision
@@ -3713,6 +3896,34 @@ in prose and the naive count does not reproduce.
     open decisions and findings, security included, as reservations: `R-A-20`
     runs the step again instead of exiting, and the gate of section 21 applies to
     `prod` alone. No requirement id is minted; the `S1` markers run to 29.
+
+30. **S1-30 - the web surface the orchestrator GUI needs, admitted at the
+    authority.** The first amendment act of the orchestrator-GUI cycle (`T2a-1`
+    of its reviewed plan) writes three texts in one blob, and strikes no clause.
+    §2's out-of-scope bullet is narrowed: it keeps the L5 desktop view's "no
+    sockets and no network listener" for every interface but one, and admits
+    exactly one loopback HTTP listener of the console plus one declared
+    `AF_UNIX` socket for the host-side write service, on the host, with no
+    container this cycle. §4's normative file list gains the eight `.py` modules
+    of that tier (`orchestration/pins.py`, `orchestration/bridge.py`, and
+    `orchestration/web/{__init__,gate,reader,server,views_json,client}.py`, so
+    23 files) and one sentence admitting its three assets as assets, never as
+    modules, with no `Dockerfile`. The same blob writes the new **Part A section
+    22** and its twelve mints, `R-A-42` to `R-A-53` - one web surface and it is
+    singular; two listeners and the rule each obeys; token custody stays with
+    the console; no secret in a container and none in the served bytes; no route
+    writes under `spec/`, `old_spec/` or `agents/`; no kill path in the served
+    tier; the tier's socket family confined to two modules and one connector,
+    the second socket module named last; redaction stays `R-A-03` and gains no
+    second invariant; the delivered policy literal; the five response headers;
+    the deferred container with its reopen condition; and the component text
+    cited, never copied. The component text's own amendment and the remaining
+    authority loci are the act's second write, so nothing here pre-empts them.
+    `tests/test_spec_blob_pin.py` gains the section 22 locator in the same blob,
+    the pin constant following in its own commit. The two declared ranges move:
+    the `S1` markers run to 30 and the requirement ids to `R-A-53`, and `R-A-22`,
+    `R-A-28` and `R-A-29` stay held for the landing that implements the reader,
+    so the id set carries the same gap it carried at `S1-27`.
 
 Two consequences worth stating once, because they are easy to lose:
 
