@@ -100,6 +100,11 @@ AMENDED_BLOCKS = (
     # Added by the v2.3.0 release cut (`L2`): the post-implementation
     # recommendation register of §11.3 and its one keyed requirement `R-A-15`.
     ("### 11.3 Post-implementation recommendation register (normative)", 1),
+    # Added by the orchestrator-GUI re-entry landing (`I2a`): the console's
+    # questions, its mask and its writer identity, seven ids. The count is a
+    # non-vacuity condition, never a red: an absent block raises on the heading
+    # lookup first.
+    ("### 11.5 Console questions, masking and writer identity (normative)", 7),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -463,8 +468,14 @@ class RequirementDisciplineTests(unittest.TestCase):
             )
 
     def test_the_requirement_ids_are_the_set_this_landing_declares(self):
+        # `I2a` mints seven ids and holds `R-A-22` with `R-A-28`/`R-A-29` for the
+        # landing that implements the reader; the tuple registers what has
+        # **landed**, and the plan's hold table registers what is held.
         ids = sorted(REQUIREMENT_RE.findall(self.text))
-        self.assertEqual(ids, [f"R-A-{number:02d}" for number in range(1, 16)])
+        declared = [f"R-A-{number:02d}" for number in range(1, 16)]
+        declared += [f"R-A-{number:02d}" for number in (20, 21, 23, 24, 25, 26, 27)]
+        self.assertEqual(ids, declared)
+        self.assertNotIn("R-A-22", ids, "a held id is not a landed id")
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
         keywords = len(KEYWORD_RE.findall(self.text))
@@ -482,7 +493,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 25)]
+        expected = [f"S1-{number:02d}" for number in range(1, 26)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -644,8 +655,8 @@ class PostImplementationRegisterTests(unittest.TestCase):
         self.assertEqual(self.text.count(self.REGION_START), 1)
         self.assertEqual(
             len([line for line in rows if re.match(r"^### 11\.", line)]),
-            4,
-            "four numbered headings under section 11",
+            5,
+            "five numbered headings under section 11",
         )
         doubled = self.text.replace(
             self.HEADING_14, f"{self.HEADING_14}\n\n{self.HEADING_14}", 1

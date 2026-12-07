@@ -1135,6 +1135,93 @@ The `achat` web-purchase component is specified in exactly one live text,
 `spec/achat-web.spec`, reached from this heading; no clause of its behaviour is
 stated here.
 
+### 11.5 Console questions, masking and writer identity (normative)
+
+A run that blocks on an operator decision or a clarification question stops at a
+step boundary, and the console owns every surface that shows or answers it: the
+questions are persisted in the store the console writes, printed by one verb in
+a block a person reads at 80 columns, masked with the same form the transcripts
+carry, and deleted with the run that asked them. Nothing in this block creates a
+second writer, a second mask, or a second key set.
+
+**R-A-20 (the console never reads standard input).** `orchestration start`
+SHALL NOT read standard input when `--no-stdin` is given: a step that ends with
+open operator decisions has them printed - the sentence `The agent needs
+operator decisions …` followed by the block of `R-A-24` - and the run exits `1`,
+exactly as on a non-TTY, even in an interactive terminal, so a scripted or
+supervised run can never hang on a prompt it cannot answer.
+*Check:* `grep -c no-stdin spec/acpgen_and_monitor.spec` reads `>=1` and
+`tests/test_orchestration_no_stdin.py` drives a fixture in which the decisions
+are printed and the process exits `1` with `--no-stdin` on a TTY-shaped stdin.
+
+**R-A-21 (the register is deleted with its run).** `drop run` SHALL delete every
+table that references `runs(id)` - the questions register, its option rows and
+the run-scoped environment grant - statement by statement inside the same write
+transaction and before the referenced row, so the deletion holds whatever
+`PRAGMA foreign_keys` reads; `ON DELETE CASCADE` is defence in depth and never
+the carrier. The audit row carries no foreign key and outlives the run by
+design: `drop run` never deletes it, and its retention is the life of the
+store, because the record of an answered question is evidence about a run that
+no longer exists.
+*Check:* `tests/test_orchestration_questions.py`'s `DropRunTests` leaves no row
+in any of the three tables and an empty `foreign_key_check`, run once with
+`foreign_keys` `ON` and once `OFF`.
+
+**R-A-23 (masked at write, masked at every print).** A question's text, an
+option's label, an answer and `answered_by` SHALL be stored already masked
+through the form of §16.8 `R-A-03`, so the store never holds a shaped secret in
+the clear; every line that prints them carries that same form applied a second
+time, so a row written before a mask landed still prints masked.
+*Check:* after one `record_questions` on a fresh temporary root the stored
+`text` equals `orchestration.transcripts.redact(<seed>)` and a raw byte read of
+`state.sqlite3` finds `0` occurrences of the seed, while a prose control that
+carries no shape renders unchanged.
+
+**R-A-24 (the questions block, character for character).** The `questions` verb
+SHALL print the block below and no other form: a constant header line filling
+exactly 80 columns, printed once per invocation; one question line per question,
+prefixed `Q{j}/{n} ` with `j` from 1 and `n` the number of questions; one option
+row per option, indented two spaces and shaped `  {j}) {label}`; the endorsed
+option appending the literal ASCII ` (recommended)`, that marker reserved before
+truncation so an endorsed label's budget is `80 - len(prefix) - 14`; the order
+mask, then clip, then truncate; plain ASCII, a non-ASCII character rendered `?`;
+no line above 80 columns; and one closing line reading `Answer through the
+operator_delegate in the primary thread; nothing is answered from this
+command.` At most one ` (recommended)` appears per question, and an empty
+register prints `No open questions for RUN.` and exits `0`.
+*Check:* in-module `max(len(line)) <= 80` and one ` (recommended)` per endorsed
+question, plus an artefact probe under a temporary working directory where
+`awk 'length>80'` reads `0`, `LC_ALL=C grep -c '[^ -~]'` reads `0` on a French
+fixture, and a 300-column label, a 300-column question text and a French label
+each keep the marker and the budget.
+
+**R-A-25 (no endorsement, no marker).** When the producer set no endorsement the
+block SHALL print no marker and no substitute for one: no colour, no weight, no
+glyph, and no ordinal singled out, because every substitute is a claim the data
+does not carry.
+*Check:* `tests/test_orchestration_questions.py`'s unmarked fixture renders zero
+occurrences of ` (recommended)` and the plain text of every option.
+
+**R-A-26 (the writer's identity, and nothing else).** The writer SHALL stamp
+`PRAGMA application_id` inside `write()`'s transaction, idempotent by a presence
+read so a second open moves neither the mtime nor the digest of the file, and to
+a value distinct from `achat`'s `0x41434854`; the stamp carries identity and
+nothing else, and it makes this store refused by `achat`'s reader with that
+reader's own sentence rather than read as one of its own.
+*Check:* a probe over a temporary root reads a non-zero pair with
+`application_id != 0x41434854`, a second open changes no byte, and
+`tests/test_achat_state.py` reports the refusal.
+
+**R-A-27 (the register's creation contract).** The migration SHALL add the
+register's tables statement by statement inside one `write()` transaction,
+additive only: it never calls `executescript`, because that call commits the
+enclosing `BEGIN` silently and leaves a half-created register that no later open
+can detect; a register found half-created is refused with one `Error:` line
+naming the file, and the seven tables of the store are untouched by that refusal.
+*Check:* an injected failure before the commit leaves the store at its previous
+table set, a half-register fixture is refused with the named sentence, and
+`grep -c executescript orchestration/state.py` reads the pre-existing count only.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -3057,8 +3144,8 @@ clause that withdraws it, with its replacement named beside it - excepting a
 withdrawn *version value*, which also survives in the `S1` item that recorded it
 at its own landing, because a record is never rewritten to look live.
 *Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
-`S1-24` each appear exactly once as an item marker, the marker sequence is
-strictly increasing and its range is `1..24`; it also requires the withdrawn tool
+`S1-25` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..25`; it also requires the withdrawn tool
 label of §5.2 clause (c) to be the file's only quotation of it. The obligation
 that each item names a decision token is registered unmet (owner
 `spec_specialist`) rather than asserted, because most items name their decision
@@ -3264,6 +3351,21 @@ in prose and the naive count does not reproduce.
     at the blob this landing writes, at the same ceiling. The two declared ranges
     move with it: the `S1` markers now run to this item, and the requirement ids
     to `R-A-15`.
+
+25. **S1-25 - the console's questions, its mask and its identity.** Section 11.5
+    is written, in one block, under a title that opens with none of the eight
+    security prefixes: `R-A-20` (the console never reads standard input),
+    `R-A-21` (the register is deleted with its run, and the audit row outlives
+    it), `R-A-23` (masked at write and at every print), `R-A-24` (the questions
+    block, character for character, at 80 columns), `R-A-25` (no endorsement, no
+    marker), `R-A-26` (the writer's identity stamp and nothing else) and
+    `R-A-27` (the register's creation, statement by statement, never
+    `executescript`). `R-A-22`, the reader's fingerprint and its fixed statement
+    set, is held with `R-A-28` and `R-A-29` for the landing that implements the
+    reader: a clause is pinned only with a carrier inside the approved set of its
+    landing, so it is named here and written there. The two declared ranges move
+    with this item: the `S1` markers run to 25 and the requirement ids to
+    `R-A-27`, with `R-A-22` absent by the hold above rather than by omission.
 
 Two consequences worth stating once, because they are easy to lose:
 
