@@ -12,6 +12,9 @@ parts, each with its own section numbering:
   (create/start/status/show/stop/resume/retry/approve, agent detection and
   control, sandboxes, transcripts, MCP server, monitoring GUI), its module
   layout, guardrails, two-phase tokens, exit codes, and the run-phase rules.
+  §11.5 records what a blocked run is asked and how: the questions register,
+  its 80-column block, the mask applied at write and at every print, and the
+  writer's identity stamp.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
 - **Part C** — a pointer only: the `achat` monitoring component lives in

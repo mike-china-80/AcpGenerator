@@ -79,22 +79,25 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # carries them, and `.gitattributes` fixes `* text=auto eol=lf`, so the bytes are
 # not host-dependent.
 #
-# The previous pin was `7ff8e79` / `ce646b64…` / 3298 lines, the `L2` landing of
-# the v2.3.0 release cut: the mask norm pinned beside `R-A-03` as a member clause
-# of that item, section 11.3 with `R-A-15` and its six-field post-implementation
-# register, the `S1-24` revision item with its two declared range moves, and the
-# re-issued `SE-2` acceptance at the same ceiling; before that `1aaa4e2` /
-# `5364a72a…` / 3251. The move is `C1` of increment `I0b` of the `achat`
-# web-purchase CLI, recorded in `docs/tasks/achat-web-cli-i0b.md`: section 11.4
-# names `spec/achat-web.spec` as the purchase component's single live text, and
-# `SE-2` is re-issued to the expiry `2027-02-06T00:00:00Z`, with its earlier event
-# re-keyed to this file and the issuing landing consumed. No verdict taken at any
-# previous blob carries over to this one; the specification gate and the ITSO
-# re-review at this blob are the landing's obligation, and nothing may be called
+# The previous pin was `a0354c3` / `2df8299c…` / 3304 lines, the blob the `v2.3.0`
+# release ships and the `I0b` re-issue of the `achat` web-purchase CLI's `C1`;
+# before that `7ff8e79` / `ce646b64…` / 3298, `1aaa4e2` / `5364a72a…` / 3251, and
+# `5ce5d71` / `ef668c20…` / 3237. The move is `C1` of increment `I2a` of the
+# orchestrator-GUI re-entry plan: a new `### 11.5` carrying seven clauses -
+# `R-A-20` (`--no-stdin`), `R-A-21` (the questions register is deleted with its
+# run and the audit row outlives it), `R-A-23` (masked at write and at every
+# print), `R-A-24` (the questions block at 80 columns), `R-A-25` (no endorsement,
+# no marker), `R-A-26` (the writer's identity stamp) and `R-A-27` (the register's
+# creation, never `executescript`) - with the `S1-25` item and the two declared
+# range moves (`S1` to 25, requirement ids to `R-A-27`, `R-A-22` held for the
+# reader's landing). The block adds no declared security heading, so
+# `DECLARED_HEADINGS` is unchanged at its eight authority locators. **No verdict
+# taken at any previous blob carries over to this one**: the specification gate
+# and the ITSO re-review are re-issued at this blob, and nothing may be called
 # delivered before both name it.
-PINNED_COMMIT = "a0354c3e7b2042efe30a789ce2f35d8c405ae6fa"
-AUTHORITY_SHA256 = "2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd"
-AUTHORITY_LINE_COUNT = 3304
+PINNED_COMMIT = "24ccdafad78b24fad172d1b099a78dc86b30af4c"
+AUTHORITY_SHA256 = "59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981"
+AUTHORITY_LINE_COUNT = 3406
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 

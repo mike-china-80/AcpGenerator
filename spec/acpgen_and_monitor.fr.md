@@ -12,7 +12,10 @@ parties, chacune avec sa propre numérotation :
   (create/start/status/show/stop/resume/retry/approve, détection et contrôle des
   agents, sandboxes, transcripts, serveur MCP, GUI de monitoring), la structure
   des modules, les garde-fous, les tokens à deux phases, les codes de sortie et
-  les règles de phase des runs.
+  les règles de phase des runs. Le §11.5 enregistre ce qu'on demande à une run
+  bloquée et comment : le registre des questions, son bloc à 80 colonnes, le
+  masque appliqué à l'écriture et à chaque impression, et l'estampille
+  d'identité de l'écrivain.
 - **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
   métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
   déploiement ODT.
