@@ -10,6 +10,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The implementation review of act A, and what it withholds** (source:
+  `spec/acpgen_and_monitor.spec`, act A of the orchestrator-GUI remediation
+  plan, `R-5`): `docs/plans/orchestrator-gui-remediation-act-a-review.md` records
+  the review over `5b4e5b0..f8572b6` with two independent contributions, the
+  `tester`'s (`TEST-PASS` on act A's declared criteria, `F1`…`F7`) and the
+  `itso`'s (`ITSO-WITHHELD` at blob `fd7cd8ad…`/3728, `SEC-A-01` blocking,
+  `SEC-A-18`…`SEC-A-23`). The step reproduces every count act A claimed — guard
+  set `Ran 189, OK`, full suite `Ran 1566, OK (skipped=11)`, the three blob
+  pairs, parity `34 == 34`, the seven `AC-12` token counts — and records what
+  does not hold: the `SE-2` re-issue rests on an operator decision no artefact
+  carries, `spec/achat-web.spec`'s `IS-SEC-11` check now reads `0` where it
+  requires `1` and no test executes it, the authority and this file attribute
+  `SE-2`'s firing event to the wrong commit, and the release document
+  contradicts itself about the blob it ships. No byte under `spec/`,
+  `orchestration/`, `acpgen/`, `achat/`, `tests/` or `docs/tasks/` is written,
+  and no gate is lifted.
+
 - **The authority pins the questions block's form, the register's semantics and
   the security release gate** (source: `spec/acpgen_and_monitor.spec`, act A of
   the orchestrator-GUI remediation plan, recorded as `S1-27`). One blob carries
