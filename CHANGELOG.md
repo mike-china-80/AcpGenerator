@@ -10,6 +10,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A **proposed** remediation plan for the orchestrator GUI re-entry
+  (`docs/plans/orchestrator-gui-remediation-plan.md`, revision v1 of the plan
+  step), prepared read-only and not approved: it carries the implementation
+  review's `REJECT` finding by finding, proposes one authority write that pins
+  nine requirement ids (`R-A-34`…`R-A-42`) together with the two amended clauses
+  (`R-A-24`'s closing pair and capture normalisation, `R-A-32`'s acceptance
+  check), and schedules eight increments with one writer per path, nine
+  re-declared ownership slots and sixteen acceptance rows. The phase spends one
+  blob-pin pair: `C1` moves the text and reddens the pin by design, `C2`
+  re-pins it, and the specification gate and the ITSO verdict are owed at the
+  new blob. Five operator decisions are posed and none is recorded as answered;
+  the authoritative text remains `spec/acpgen_and_monitor.spec`, unchanged by
+  this entry.
+
 - The orchestrator GUI re-entry: the eight staged increments `I0`, `I1a`, `I1b`,
   `I1c`, `I2a`, `I3a`, `I3b` and `I7` land in the plan phase that
   `docs/plans/orchestrator-gui-reentry-plan.md` revision v8 approves, and the two
