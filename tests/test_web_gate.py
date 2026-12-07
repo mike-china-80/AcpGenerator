@@ -24,6 +24,18 @@ import support.seed_orchestration as seeder  # noqa: E402
 from orchestration.state import APPLICATION_ID, WorkflowError  # noqa: E402
 from orchestration.web import gate  # noqa: E402
 
+#: SQLite's own journal header magic, so the hot-journal fixture is an image of
+#: the file a writer leaves behind and not an arbitrary blob.
+JOURNAL_MAGIC = b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"
+
+
+def write_hot_journal(root):
+    """Lay a journal sidecar beside the state file, as an unfinished writer does."""
+
+    sidecar = Path(root) / gate.JOURNAL_SIDECAR
+    sidecar.write_bytes(JOURNAL_MAGIC + b"\0" * 8712)
+    return sidecar
+
 
 class GateVerdictTests(unittest.TestCase):
     """F1: a seeded root on this mount is DEGRADED, and the facts are measured."""
@@ -126,6 +138,70 @@ class GateAdmissionTests(unittest.TestCase):
                 with self.assertRaises(gate.GateError) as refused:
                     gate.bind_address({gate.BIND_ENV: value})
                 self.assertNotIn(value, str(refused.exception))
+
+
+class UnclosedWriterTests(unittest.TestCase):
+    """`F10`/`F12`: a hot journal and a held lock each fail closed, and say so.
+
+    Both fixtures are paired with the control that makes them readable: the same
+    store without the sidecar, and the same store once the writer released it,
+    measures `DEGRADED` again - so neither assertion is reading the mount.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        seeder.seed(self.root, runs=1)
+        self.state_file = self.root / "state.sqlite3"
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_hot_journal_is_unmeasured_with_its_own_reason(self):
+        sidecar = write_hot_journal(self.root)
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_HOT_JOURNAL)
+        self.assertNotEqual(measured.reason, gate.REFUSAL_UNSTAMPED, "a refusal names its own cause")
+        self.assertNotIn(str(self.root), measured.reason)
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(measured, allow_degraded=True)
+        self.assertIn("hot journal", str(refused.exception))
+
+        # The control: the same store without the sidecar is DEGRADED and admitted.
+        sidecar.unlink()
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+
+    def test_an_empty_sidecar_is_not_a_hot_journal(self):
+        """A zero-byte sidecar is a clean writer's leftover, and is not refused."""
+
+        (self.root / gate.JOURNAL_SIDECAR).write_bytes(b"")
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+        write_hot_journal(self.root)
+        self.assertEqual(gate.measure(self.root).verdict, gate.UNMEASURED)
+
+    def test_a_writer_past_busy_timeout_is_unmeasured_and_named_locked(self):
+        digest = self.state_file.read_bytes()
+        writer = sqlite3.connect(self.state_file, timeout=gate.BUSY_TIMEOUT_SECONDS)
+        writer.execute("BEGIN EXCLUSIVE")
+        try:
+            measured = gate.measure(self.root)
+        finally:
+            writer.rollback()
+            writer.close()
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_LOCKED)
+        self.assertNotEqual(measured.reason, gate.REFUSAL_UNSTAMPED, "locked is not unstamped")
+        self.assertNotEqual(measured.reason, gate.REFUSAL_ABSENT)
+        self.assertNotIn(str(self.root), measured.reason)
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(measured, allow_degraded=True)
+        self.assertIn("held by a writer", str(refused.exception))
+
+        # Two controls: the released store measures again, and the fixture moved
+        # no byte of it.
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+        self.assertEqual(self.state_file.read_bytes(), digest)
 
 
 class BindAddressTests(unittest.TestCase):

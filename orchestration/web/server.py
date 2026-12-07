@@ -18,9 +18,15 @@ one that admits the two same-origin assets and nothing else: no wildcard, no
 is equal to this page's own origin; it is required on every non-safe method, and
 an absent ``Origin`` is admissible on ``GET`` and ``HEAD`` so that a local
 ``curl /`` is answered rather than refused (`R-OG-8.5`).
+
+No response carries a `Server` banner (`R-A-51`), and a store that cannot be
+read is answered with one fixed `503` body and one masked stderr line: a failed
+read never reaches the client as a status-less reply or a traceback naming local
+paths.
 """
 
 import html
+import sqlite3
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -97,6 +103,14 @@ def _escape(value):
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def _masked(error):
+    """The one stderr line a failed read prints: no path, no traceback, no SQL."""
+
+    if isinstance(error, sqlite3.Error):
+        return f"the console state could not be read ({type(error).__name__})"
+    return str(error)
+
+
 def render_page(store, authority, verdict):
     """The page body: one row per run, and the two fixed notices.
 
@@ -132,8 +146,18 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # socket the console stopped serving.
     protocol_version = "HTTP/1.0"
     timeout = CONNECT_TIMEOUT_SECONDS
-    server_version = "orchestrator-web"
-    sys_version = ""
+
+    def send_response(self, code, message=None):
+        """The status line and `Date` alone: no `Server` banner (`R-A-51`).
+
+        `BaseHTTPRequestHandler.send_response` adds a `Server` header built from
+        the two version strings; the console sets that banner on no answer, so the
+        strings it would print are not declared either.
+        """
+
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
 
     def do_GET(self):
         self._dispatch("GET")
@@ -216,8 +240,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return
         try:
             body = self._body(row)
-        except (WorkflowError, OSError) as exc:
-            print(f"warning {exc}", file=sys.stderr, flush=True)
+        except (WorkflowError, OSError, sqlite3.Error) as exc:
+            print(f"warning {_masked(exc)}", file=sys.stderr, flush=True)
             self._send(503, BODY_UNAVAILABLE)
             return
         self._send(200, body, content_type=row[3])

@@ -3,14 +3,17 @@
 The server is started in-process on port 0, so the tests use one loopback socket
 and no external address. Every "absent" or "refused" assertion is paired with a
 positive control on the same socket: the page that must render is fetched, the
-`Allow` that must be exact is read, and the literal that must be byte-equal is
-compared with the constant the module declares.
+`Allow` that must be exact is read, and the header set is compared with the five
+names and values **written out here from `R-A-50`/`R-A-51`**, never read from
+`server.HEADERS` - a check that took its expectation from the module's own
+constant would stay green while the module dropped a header (`TS-4-01`).
 """
 
 import http.client
 import io
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -27,18 +30,77 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+from orchestration.state import APPLICATION_ID  # noqa: E402
 from orchestration.web import gate, reader, server  # noqa: E402
 
-HEADER_NAMES = tuple(name for name, _ in server.HEADERS)
+#: `R-A-50`'s literal, as the authority prints it, and `R-A-51`'s four
+#: companions with their values: the whole set, in the test's own words.
+CONSOLE_HEADERS = (
+    (
+        "Content-Security-Policy",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    ),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cache-Control", "no-store"),
+    ("X-Frame-Options", "DENY"),
+)
+
+#: Every other name a response may carry: framing, type and the one `Allow` a
+#: `405` needs. Anything else is the "sixth header" `R-A-51` forbids.
+PERMITTED_OTHER_HEADERS = ("Content-Type", "Content-Length", "Date", "Allow")
+FORBIDDEN_HEADER_NAMES = (
+    "Server",
+    "X-Powered-By",
+    "Set-Cookie",
+    "Strict-Transport-Security",
+    "Link",
+)
+
+
+def header_problems(received):
+    """Why ``received`` is not `R-A-51`'s exact set; empty when it is the set."""
+
+    problems = []
+    for name, value in CONSOLE_HEADERS:
+        if received.get(name) != value:
+            problems.append(f"{name} is {received.get(name)!r}")
+    permitted = {name for name, _ in CONSOLE_HEADERS} | set(PERMITTED_OTHER_HEADERS)
+    beyond = sorted(set(received) - permitted)
+    if beyond:
+        problems.append(f"headers beyond the five: {beyond}")
+    return problems
+
+
+def stamped_store_without_tables(root):
+    """A file carrying the console's `application_id` and no schema at all.
+
+    The gate measures it as a console store, the open succeeds, and the first
+    read of `runs` raises `sqlite3.OperationalError` inside the handler - which is
+    the `ISO-4-02` path.
+    """
+
+    connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
+    try:
+        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.commit()
+    finally:
+        connection.close()
 
 
 class RunningServer:
     """One seeded root, one loopback server on a free port, one thread."""
 
-    def __init__(self, runs=2):
+    def __init__(self, runs=2, build=None):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name) / "state"
-        self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
+        if build is None:
+            self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
+        else:
+            self.root.mkdir()
+            build(self.root)
+            self.run_ids = []
         self.server = server.build_server(self.root, 0, allow_degraded=True)
         self.port = self.server.server_address[1]
         self.authority = self.server.authority
@@ -109,25 +171,74 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("<script", body)
         self.assertNotIn("style=", body)
 
-    def test_the_five_headers_are_on_every_status(self):
-        cases = [
+    def test_the_five_headers_are_exactly_the_spec_set_on_200_403_404_405(self):
+        """`R-A-51`: the five names, their values, and no sixth header.
+
+        Four statuses, one of them a real `405` - a `POST` carrying this page's
+        own `Origin`, so the refusal comes from the route table and not from the
+        `Origin` gate - and a fifth leg for the absent-`Origin` `403` of
+        `R-OG-4.10`.
+        """
+
+        cases = (
+            ("GET", "/", {}, 200),
+            ("GET", "/", {"Host": "elsewhere.test"}, 403),
+            ("POST", "/", {}, 403),
+            ("GET", "/no-such-page", {}, 404),
+            ("POST", "/", {"Origin": f"http://{self.running.authority}"}, 405),
+        )
+        for method, path, headers, expected in cases:
+            with self.subTest(status=expected, method=method, path=path):
+                status, received, body = self.running.request(method, path, headers)
+                self.assertEqual(status, expected)
+                self.assertEqual(header_problems(received), [])
+                self.assertNotEqual(body, "", "a refusal still answers a body")
+
+    def test_a_planted_dropped_name_and_a_planted_sixth_header_both_redden(self):
+        """The control on the set comparison: it must be able to fail."""
+
+        _, clean, _ = self.running.request("GET", "/")
+        self.assertEqual(header_problems(clean), [], "the control must read green first")
+
+        dropped = tuple(pair for pair in server.HEADERS if pair[0] != "X-Frame-Options")
+        with mock.patch.object(server, "HEADERS", dropped):
+            _, planted, _ = self.running.request("GET", "/")
+        self.assertIsNone(planted.get("X-Frame-Options"))
+        self.assertTrue(header_problems(planted), "a dropped name must redden the set")
+
+        widened = server.HEADERS + (("Access-Control-Allow-Origin", "*"),)
+        with mock.patch.object(server, "HEADERS", widened):
+            _, planted, _ = self.running.request("GET", "/")
+        self.assertEqual(planted.get("Access-Control-Allow-Origin"), "*")
+        self.assertTrue(header_problems(planted), "a sixth header must redden the set")
+
+    def test_no_response_carries_a_server_banner(self):
+        """`R-A-51`: no `Server` banner, no `X-Powered-By`, on any answer."""
+
+        cases = (
             ("GET", "/", {}),
             ("GET", "/", {"Host": "elsewhere.test"}),
             ("GET", "/no-such-page", {}),
-            ("POST", "/", {}),
-        ]
+            ("POST", "/", {"Origin": f"http://{self.running.authority}"}),
+        )
         for method, path, headers in cases:
             with self.subTest(method=method, path=path, headers=headers):
-                status, received, _ = self.running.request(method, path, headers)
-                self.assertNotEqual(status, 200) if headers or method == "POST" else None
-                for name, value in server.HEADERS:
-                    self.assertEqual(received.get(name), value)
-                self.assertEqual(received["Content-Security-Policy"], server.CSP_LITERAL)
+                _, received, _ = self.running.request(method, path, headers)
+                for forbidden in FORBIDDEN_HEADER_NAMES:
+                    self.assertNotIn(forbidden, received)
+        # The control: the raw status line and header block carry no banner either,
+        # so the assertion above is not reading a header the client dropped.
+        raw = self.running.raw(b"GET / HTTP/1.1\r\nHost: " + self.running.authority.encode() + b"\r\n\r\n")
+        self.assertIn(" 200 ", raw.splitlines()[0])
+        self.assertNotIn("Server:", raw)
+        self.assertNotIn("orchestrator-web", raw)
 
-    def test_the_csp_literal_admits_the_page_assets_and_nothing_else(self):
+    def test_the_csp_literal_is_the_spec_value_and_admits_the_page_assets(self):
         literal = server.CSP_LITERAL
-        # The control: `acpgen gui`'s literal would pass a byte comparison and
-        # make this page unrenderable, so the admitted limbs are asserted.
+        # Byte-equal to `R-A-50` as this test writes it out; the control is
+        # `acpgen gui`'s literal, which would pass a weaker check and leave the
+        # page unrenderable.
+        self.assertEqual(literal, CONSOLE_HEADERS[0][1])
         self.assertNotEqual(literal, "default-src 'none'")
         for limb in ("script-src 'self'", "style-src 'self'", "img-src 'self'", "connect-src 'self'"):
             self.assertIn(limb, literal)
@@ -185,6 +296,41 @@ class PageTests(unittest.TestCase):
         self.assertEqual(
             reader.status_lines(self.running.root, self.running.run_ids[0]), before
         )
+
+
+class UnreadableStoreTests(unittest.TestCase):
+    """`ISO-4-02`: a read that raises after a good connect answers `503`."""
+
+    def test_a_read_that_fails_answers_503_with_one_masked_line(self):
+        running = RunningServer(build=stamped_store_without_tables)
+        try:
+            with redirect_stderr(io.StringIO()) as captured:
+                status, received, body = running.request("GET", "/")
+        finally:
+            running.close()
+        self.assertEqual(status, 503)
+        self.assertEqual(body, server.BODY_UNAVAILABLE)
+        self.assertEqual(header_problems(received), [])
+        lines = [line for line in captured.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("warning "), lines[0])
+        self.assertNotIn("state.sqlite3", lines[0], "the line names no path")
+        self.assertNotIn("Traceback", captured.getvalue())
+
+    def test_the_same_store_serves_normally_once_it_has_a_schema(self):
+        """The control: the `503` above is the schema, not the harness."""
+
+        def seeded(root):
+            seeder.seed(root, runs=1, running=False, questions=False)
+
+        running = RunningServer(build=seeded)
+        try:
+            status, received, body = running.request("GET", "/")
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        self.assertEqual(header_problems(received), [])
+        self.assertIn("This page is read-only in this build.", body)
 
 
 class StartupTests(unittest.TestCase):

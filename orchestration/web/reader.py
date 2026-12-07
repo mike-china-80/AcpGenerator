@@ -14,6 +14,9 @@ Four properties make the read path read-only, and each is proved by a check:
 * ``PRAGMA query_only = 1`` refuses a write that reaches SQLite anyway;
 * a store whose ``journal_mode`` is not ``delete`` is refused, because a WAL
   store carries a sidecar file the page could bring into existence;
+* a store carrying a hot journal - or one a writer still holds past
+  ``busy_timeout`` - is refused before the open, because the read tier never
+  rolls a journal back and never waits on a lock (`RD-27`);
 * a store whose ``application_id`` is not the console's is refused, so an
   arbitrary SQLite file is never served as a console state.
 
@@ -30,6 +33,7 @@ from pathlib import Path
 from .. import views
 from ..state import APPLICATION_ID, WorkflowError
 from ..transcripts import check_transcript_path, transcript_path as build_transcript_path
+from .gate import hot_journal, is_locked
 
 STATE_FILE_NAME = "state.sqlite3"
 BUSY_TIMEOUT_MS = 250
@@ -56,6 +60,8 @@ WRITE_NAMES = ("lock", "recover", "write")
 
 REFUSAL_NO_ROOT = "No console state at the given root: state.sqlite3 is absent."
 REFUSAL_JOURNAL = "The console state is not in journal mode delete; refusing to serve it."
+REFUSAL_HOT_JOURNAL = "The console state carries a hot journal; refusing to serve it."
+REFUSAL_LOCKED = "The console state is held by a writer; refusing to serve it."
 REFUSAL_APPLICATION = "The console state carries no console application id; refusing to serve it."
 REFUSAL_UNREADABLE = "The console state cannot be opened read-only."
 REFUSAL_WRITE = "The console state is opened read-only; this name is not available here."
@@ -68,8 +74,14 @@ def _connect(root):
     state_file = root / STATE_FILE_NAME
     if not state_file.is_file():
         raise WorkflowError(REFUSAL_NO_ROOT)
+    if hot_journal(root):
+        raise WorkflowError(REFUSAL_HOT_JOURNAL)
     try:
         connection = sqlite3.connect(f"file:{state_file.as_posix()}?mode=ro", uri=True)
+    except sqlite3.OperationalError as exc:
+        if is_locked(exc):
+            raise WorkflowError(REFUSAL_LOCKED) from exc
+        raise WorkflowError(REFUSAL_UNREADABLE) from exc
     except sqlite3.Error as exc:
         raise WorkflowError(REFUSAL_UNREADABLE) from exc
     connection.row_factory = sqlite3.Row
@@ -81,6 +93,11 @@ def _connect(root):
             raise WorkflowError(REFUSAL_JOURNAL)
         if connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
             raise WorkflowError(REFUSAL_APPLICATION)
+    except sqlite3.OperationalError as exc:
+        connection.close()
+        if is_locked(exc):
+            raise WorkflowError(REFUSAL_LOCKED) from exc
+        raise WorkflowError(REFUSAL_UNREADABLE) from exc
     except sqlite3.Error as exc:
         connection.close()
         raise WorkflowError(REFUSAL_UNREADABLE) from exc

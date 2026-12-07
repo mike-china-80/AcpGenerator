@@ -11,6 +11,7 @@ import ast
 import hashlib
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -27,9 +28,13 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support.seed_orchestration as seeder  # noqa: E402
 from orchestration import views  # noqa: E402
 from orchestration.state import Store, WorkflowError  # noqa: E402
-from orchestration.web import reader  # noqa: E402
+from orchestration.web import gate, reader  # noqa: E402
 
 WEB_SOURCE = REPO_ROOT / "orchestration" / "web"
+
+#: SQLite's journal header magic: the fixture is an image of the file an
+#: unfinished writer leaves behind, not an arbitrary blob (`TS-4-02`).
+JOURNAL_MAGIC = b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"
 
 
 def digest(path):
@@ -182,6 +187,78 @@ class ReadOnlyCrawlTests(unittest.TestCase):
         connection.close()
         with self.assertRaises(WorkflowError):
             reader.ReadOnlyStore(other)
+
+
+class UnclosedWriterTests(unittest.TestCase):
+    """`F10`/`F12` at the opener: a hot journal and a held lock are refused."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_ids = seeder.seed(self.root, runs=1, running=False, questions=False)
+        self.state_file = self.root / "state.sqlite3"
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def _hot_journal(self):
+        sidecar = self.root / gate.JOURNAL_SIDECAR
+        sidecar.write_bytes(JOURNAL_MAGIC + b"\0" * 8712)
+        return sidecar
+
+    def test_a_hot_journaled_store_is_refused_before_the_open(self):
+        sidecar = self._hot_journal()
+        with self.assertRaises(WorkflowError) as refused:
+            reader.ReadOnlyStore(self.root)
+        self.assertEqual(str(refused.exception), reader.REFUSAL_HOT_JOURNAL)
+        self.assertNotIn(str(self.root), str(refused.exception))
+        # The control: the same root opens once its sidecar is gone.
+        sidecar.unlink()
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            self.assertEqual([row["id"] for row in store.list_runs()], self.run_ids)
+        finally:
+            store.close()
+
+    def test_a_writer_past_busy_timeout_is_refused_as_locked(self):
+        digest = self.state_file.read_bytes()
+        writer = sqlite3.connect(self.state_file, timeout=gate.BUSY_TIMEOUT_SECONDS)
+        writer.execute("BEGIN EXCLUSIVE")
+        try:
+            with self.assertRaises(WorkflowError) as refused:
+                reader.ReadOnlyStore(self.root)
+        finally:
+            writer.rollback()
+            writer.close()
+        self.assertEqual(str(refused.exception), reader.REFUSAL_LOCKED)
+        self.assertNotEqual(
+            str(refused.exception), reader.REFUSAL_APPLICATION, "locked is not unstamped"
+        )
+        self.assertNotEqual(str(refused.exception), gate.REFUSAL_UNSTAMPED)
+        self.assertNotEqual(str(refused.exception), reader.REFUSAL_UNREADABLE)
+        self.assertNotIn(str(self.root), str(refused.exception))
+        # Two controls: the released store opens, and the fixture moved no byte.
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            self.assertTrue(store.list_runs())
+        finally:
+            store.close()
+        self.assertEqual(self.state_file.read_bytes(), digest)
+
+    def test_the_cli_refuses_a_hot_journal_with_one_sanitized_line(self):
+        self._hot_journal()
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration.web.reader", "--root", str(self.root)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        lines = [line for line in result.stderr.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertIn("hot journal", lines[0])
+        self.assertNotIn(str(self.root), lines[0])
+        self.assertNotIn("Traceback", result.stderr)
 
 
 class ReaderDifferentialTests(unittest.TestCase):
