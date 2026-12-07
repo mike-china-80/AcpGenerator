@@ -743,8 +743,10 @@ def truncate(text, budget) -> str:
     exceeded rather than the mask split, so the result is the ellipsis and the
     token alone. The widening is conditional on a masked value straddling the cut,
     so a request under the floor for text carrying no mask is honoured: this is a
-    bound on the tie-break, not a raise of every narrow budget. No shipped caller
-    asks for less than 61 (`views._fit`), so the floor never binds in the block.
+    bound on the tie-break, not a raise of every narrow budget. The shipped
+    expressions are `80 - len("  10) ") - 14` = 60 for a two-digit option ordinal
+    and three digits lower it further, so `views._fit` never asks for less than 60
+    and the floor never binds in the block.
     """
     collapsed = str(text)
     if len(collapsed) <= budget:
