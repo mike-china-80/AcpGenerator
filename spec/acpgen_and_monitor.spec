@@ -2170,6 +2170,72 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
 - `git` is invoked through a thin injectable seam (like the process scan), so
   tests never run real `git worktree` commands.
 
+## 20. The ACP flow, the eleven profiles and the console (v2.3.0 — normative)
+
+Part A describes a control plane; this section states, once, what a run of that
+plane is for and who carries it - the flow from the operator's request to a
+landed change, the eleven role profiles of `agents/` and the quality dimension
+each one gates, and the console surface that shows a run's state. It restates no
+behaviour clause: where a mechanism is specified elsewhere in this part or in
+Part C, this section names it by identifier.
+
+**R-A-30 (the flow is one sequence).** A run SHALL follow the flow below, in this
+order: **intake**, where the operator's request is read whole - a path under
+`spec/` is the request itself - together with the files it references;
+**clarification**, where the `analyst` lists every question the request leaves
+open, each posed to the operator as numbered options with one free-text option,
+repeated until no question remains; **specification**, where the
+`spec_specialist` writes the governing text under `spec/` and the approval gate
+is issued at the blob it produces; **planning**, where the reviewed plan is
+approved before any implementation is assigned; **implementation** on a task
+branch, with one writer per path; **verification**, where the `tester` and the
+`itso` verify the same synchronized commit; and **delivery**, where the committed,
+verified work is merged and the version is cut. The run's phase - `dev` or
+`prod`, recorded at creation and fixed for its life (`R-A-12`..`R-A-14`) - gates
+no step: both phases execute the same steps in the same order.
+*Check:* `grep -c 'clarification loop' spec/acpgen_and_monitor.spec` reads `>=1`,
+the seven stage names above each appear once in this section, and
+`tests/test_spec_truthup.py` requires the section to carry exactly the identifiers
+it declares.
+
+**R-A-31 (eleven profiles, one dimension each).** Every file under `agents/`
+SHALL appear exactly once in the table below, with the quality dimension its
+gatekeeping section binds, and a profile the gatekeeping table of
+`docs/team-workflow.md` does not list records that fact instead of a dimension.
+*Check:* the eleven stems of `ls agents/*.md` equal the first column's set, in
+both directions, so a profile added to the directory and a name the table drops
+each redden.
+
+| Profile | Gates |
+| --- | --- |
+| `team_lead` | delivery governance and coordination |
+| `analyst` | requirement quality |
+| `architect` | architecture quality |
+| `spec_specialist` | specification quality |
+| `dba_dwh_specialist` | data integrity and platform reliability |
+| `itso` | security and compliance |
+| `developer` | implementation quality |
+| `tester` | verification and release readiness |
+| `documentalist` | documentation and knowledge management |
+| `product_designer` | UX and UI (product design) |
+| `operator_delegate` | no gated dimension (not listed in the gatekeeping table) |
+
+**R-A-32 (the console is cited, never re-specified).** This section SHALL reach
+the console's presentation by identifier - `R-A-24` for the questions block's
+form and `R-A-25` for its unmarked state - instead of restating their width,
+budget, marker text or truncation order, states no refresh cadence for any
+surface, and claims no accessibility conformance: the console prints plain ASCII
+with no ANSI escapes (§2), and every rendered or traversed subject stays
+`blocked (BLK-WEB-RENDER)` until a surface that renders one is measured.
+*Check:* the section carries `R-A-24` and `R-A-25`, carries no width figure, no
+refresh cadence and no conformance word, and a planted width figure reddens.
+
+**R-A-33 (the monitoring pointer).** The monitoring of a run SHALL be reached
+through Part C and its own text, `spec/monitoring.spec`, which this section
+names once and whose behaviour it does not restate.
+*Check:* the file's own name appears once in this section, the section carries no
+`achat` verb, and the Part C pointer of `R-A-07` remains the second carrier.
+
 ---
 
 ## Part B — acpgen: CDC_view → Raw Data Vault 2.1 mapping generator (former Part B specification, v2.1)
@@ -3144,8 +3210,8 @@ clause that withdraws it, with its replacement named beside it - excepting a
 withdrawn *version value*, which also survives in the `S1` item that recorded it
 at its own landing, because a record is never rewritten to look live.
 *Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
-`S1-25` each appear exactly once as an item marker, the marker sequence is
-strictly increasing and its range is `1..25`; it also requires the withdrawn tool
+`S1-26` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..26`; it also requires the withdrawn tool
 label of §5.2 clause (c) to be the file's only quotation of it. The obligation
 that each item names a decision token is registered unmet (owner
 `spec_specialist`) rather than asserted, because most items name their decision
@@ -3366,6 +3432,20 @@ in prose and the naive count does not reproduce.
     landing, so it is named here and written there. The two declared ranges move
     with this item: the `S1` markers run to 25 and the requirement ids to
     `R-A-27`, with `R-A-22` absent by the hold above rather than by omission.
+
+26. **S1-26 - the flow, the eleven profiles and the console.** Part A gains
+    section 20, which `AGENTS.md` owes at the end of every run: `R-A-30` states
+    the flow once - intake, clarification, specification, planning,
+    implementation, verification, delivery - and records that a run's phase
+    gates no step; `R-A-31` carries the eleven `agents/` profiles with the
+    dimension each gates, `operator_delegate` among them with no gated
+    dimension; `R-A-32` reaches the console's presentation by citing `R-A-24`
+    and `R-A-25` and states no width, no cadence and no conformance; `R-A-33`
+    keeps the monitoring pointer to `spec/monitoring.spec`. The two declared
+    ranges move again: the `S1` markers run to 26 and the requirement ids to
+    `R-A-33`. `R-A-22`, `R-A-28` and `R-A-29` stay held for the landing that
+    implements the reader, so the id set carries the same gap it carried at
+    `S1-25`.
 
 Two consequences worth stating once, because they are easy to lose:
 

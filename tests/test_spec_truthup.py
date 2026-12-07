@@ -105,6 +105,11 @@ AMENDED_BLOCKS = (
     # non-vacuity condition, never a red: an absent block raises on the heading
     # lookup first.
     ("### 11.5 Console questions, masking and writer identity (normative)", 7),
+    # Added by the same landing's second write (`I7`): the end-of-run
+    # documentation `AGENTS.md` owes - the flow, the eleven profiles and the
+    # console - four ids. The heading is Part A's, and the lookup takes the
+    # first match in the file, so Part B's `## 20` is never read here.
+    ("## 20. The ACP flow, the eleven profiles and the console", 4),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -474,8 +479,10 @@ class RequirementDisciplineTests(unittest.TestCase):
         ids = sorted(REQUIREMENT_RE.findall(self.text))
         declared = [f"R-A-{number:02d}" for number in range(1, 16)]
         declared += [f"R-A-{number:02d}" for number in (20, 21, 23, 24, 25, 26, 27)]
+        declared += [f"R-A-{number:02d}" for number in (30, 31, 32, 33)]
         self.assertEqual(ids, declared)
-        self.assertNotIn("R-A-22", ids, "a held id is not a landed id")
+        for held in ("R-A-22", "R-A-28", "R-A-29"):
+            self.assertNotIn(held, ids, "a held id is not a landed id")
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
         keywords = len(KEYWORD_RE.findall(self.text))
@@ -493,12 +500,37 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 26)]
+        expected = [f"S1-{number:02d}" for number in range(1, 27)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
         duplicate = self.text.replace("22. **S1-22 ", "22. **S1-21 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(duplicate), expected)
+
+    def test_the_profile_table_lists_exactly_the_profiles_on_disk(self):
+        """`AC-30`: Part A section 20's profile set equals `ls agents/*.md`."""
+
+        def names_of(text):
+            body = _block(text, "## 20. The ACP flow, the eleven profiles and the console")
+            rows = [line for line in _lines(body) if line.startswith("| `")]
+            return rows, {line.split("|")[1].strip().strip("`") for line in rows}
+
+        rows, names = names_of(self.text)
+        stems = {path.stem for path in (REPO_ROOT / "agents").glob("*.md")}
+        self.assertTrue(stems, "the directory must carry profiles, or the check is vacuous")
+        self.assertEqual(len(rows), len(names), "one row per profile, no duplicate")
+        self.assertEqual(names, stems, "the table lists exactly the profiles in `agents/`")
+        planted, planted_names = names_of(self.text.replace("| `tester` |", "| `testerx` |", 1))
+        self.assertEqual(len(planted), len(rows), "the plant changes no row count")
+        self.assertNotEqual(planted_names, stems, "a renamed row must redden the set")
+
+    def test_the_part_a_twenty_section_state_no_unmeasured_claim(self):
+        body = _block(self.text, "## 20. The ACP flow, the eleven profiles and the console")
+        for needle in ("80 columns", "every second", "WCAG", "conforms"):
+            with self.subTest(needle=needle):
+                self.assertNotIn(needle, body)
+        self.assertIn("R-A-24", body, "the block is cited, never re-specified")
+        self.assertIn("R-A-25", body)
 
     def test_the_retrofit_is_recorded_out_of_scope(self):
         body = _block(self.text, "### Out of scope")
