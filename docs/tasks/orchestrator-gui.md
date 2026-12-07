@@ -279,7 +279,7 @@ C1  git rev-parse HEAD:               56687472359a9afd610cfbd71ae8c74ce765118e
 C1  sha256 spec/acpgen_and_monitor.spec: c607f6d626e31751b60258b11e8afd70fab909a69da2b7fd12f29e9b8ec4a3d0
 C1  line count:                       3498
 C1  differs from the previous pin:    yes - `c4755aeb…`/3491 → `c607f6d6…`/3498 (`+7`)
-C2  git rev-parse HEAD:               the re-pin commit recorded beside this line
+C2  git rev-parse HEAD:               3357dd6 (the re-pin; the text is `C1`'s)
 C2  sha256 / line count:              unchanged from `C1`
 C2  differs from the previous pin:    no - `PINNED_COMMIT` now names `5668747`
 ```
