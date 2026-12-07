@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The `achat` web-purchase component's governing specification (source:
+  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
+  increment `I1`): `spec/achat-web.spec` lands as the component's one live text —
+  296 rule items over ten families, each with one RFC 2119 keyword and one
+  `*Check:*`, a `Component version` row and no `Version` row, and no bare `AC-nn`
+  or `OD-nn` token. `tests/test_achat_web_spec.py` is its discipline test: the
+  identifier set, the keyword and check parity item by item, the header rule and
+  the literal and token prohibitions, each with a planted control. The rule set
+  is the plan's section 8.2 list re-derived; the identifiers whose bodies came
+  from the contribution record's findings rather than from rule wording are named
+  in the task note. Task note: `docs/tasks/achat-web-cli-i1.md`.
+
 - Component specifications get one accountable owner each (source:
   `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
   increment `I1a`, decision `D-46`): `AGENTS.md` gains a
