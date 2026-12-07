@@ -524,6 +524,29 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertEqual(len(planted), len(rows), "the plant changes no row count")
         self.assertNotEqual(planted_names, stems, "a renamed row must redden the set")
 
+    def test_the_flow_names_its_seven_stages_once_each_in_order(self):
+        """`R-A-30`'s check: the stage markers are read, not named by the check."""
+
+        stages = ("intake", "clarification", "specification", "planning",
+                  "implementation", "verification", "delivery")
+
+        def markers(text):
+            body = _block(text, "## 20. The ACP flow, the eleven profiles and the console")
+            return [name for name in stages if f"**{name}**" in body], body
+
+        found, body = markers(self.text)
+        self.assertEqual(found, list(stages), "the seven stages, in the declared order")
+        for name in stages:
+            with self.subTest(stage=name):
+                self.assertEqual(body.count(f"**{name}**"), 1, "once each, as a marker")
+        swapped = self.text.replace("**verification**", "**checks**", 1)
+        self.assertNotEqual(markers(swapped)[0], list(stages),
+                            "a dropped stage must redden the sequence")
+        self.assertNotIn(
+            "clarification loop", self.text,
+            "no check may name a phrase whose only occurrence is the check line itself",
+        )
+
     def test_the_part_a_twenty_section_state_no_unmeasured_claim(self):
         body = _block(self.text, "## 20. The ACP flow, the eleven profiles and the console")
         for needle in ("80 columns", "every second", "WCAG", "conforms"):

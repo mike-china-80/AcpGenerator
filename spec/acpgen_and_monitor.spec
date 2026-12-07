@@ -1172,10 +1172,14 @@ option's label, an answer and `answered_by` SHALL be stored already masked
 through the form of §16.8 `R-A-03`, so the store never holds a shaped secret in
 the clear; every line that prints them carries that same form applied a second
 time, so a row written before a mask landed still prints masked.
+An answer and `answered_by` are written only by the answering route, which no
+surface carries this cycle: that limb binds nothing until the landing that writes
+it, and it is recorded as unenforced rather than claimed as met.
 *Check:* after one `record_questions` on a fresh temporary root the stored
 `text` equals `orchestration.transcripts.redact(<seed>)` and a raw byte read of
 `state.sqlite3` finds `0` occurrences of the seed, while a prose control that
-carries no shape renders unchanged.
+carries no shape renders unchanged; a row planted in the register without the
+mask still prints masked, and a cut inside a masked value keeps it whole.
 
 **R-A-24 (the questions block, character for character).** The `questions` verb
 SHALL print the block below and no other form: a constant header line filling
@@ -2193,10 +2197,11 @@ branch, with one writer per path; **verification**, where the `tester` and the
 verified work is merged and the version is cut. The run's phase - `dev` or
 `prod`, recorded at creation and fixed for its life (`R-A-12`..`R-A-14`) - gates
 no step: both phases execute the same steps in the same order.
-*Check:* `grep -c 'clarification loop' spec/acpgen_and_monitor.spec` reads `>=1`,
-the seven stage names above each appear once in this section, and
-`tests/test_spec_truthup.py` requires the section to carry exactly the identifiers
-it declares.
+*Check:* `tests/test_spec_truthup.py` reads this section and requires its seven
+bolded stage markers - intake, clarification, specification, planning,
+implementation, verification, delivery - to appear once each and in that order,
+so a swapped or dropped stage reddens; the check names no phrase whose only
+occurrence in this file is the check line itself.
 
 **R-A-31 (eleven profiles, one dimension each).** Every file under `agents/`
 SHALL appear exactly once in the table below, with the quality dimension its
