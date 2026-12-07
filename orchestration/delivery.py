@@ -23,6 +23,7 @@ After a verified push, the local checkout is also synced: `checkout
 the local clone follows the remote.
 """
 
+import os
 import re
 import subprocess
 import tempfile
@@ -85,7 +86,9 @@ def detect_release(request):
 
 def default_git(workspace, *args, check=True):
     result = subprocess.run(
-        ["git", "-C", str(workspace), *args], capture_output=True, text=True
+        ["git", "-C", str(workspace), *args], capture_output=True, text=True,
+        # A credential prompt must fail the delivery, never wait for a person.
+        stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
     )
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()

@@ -19,10 +19,12 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
   agents, sandboxes, transcripts, serveur MCP, GUI de monitoring), la structure
   des modules, les garde-fous, les tokens à deux phases, les codes de sortie et
   les règles de phase des runs.
-- `start` accepte `--no-stdin` : la console ne lit jamais stdin — quand une
-  étape échoue avec des décisions opérateur ouvertes, elles sont imprimées
-  (`The agent needs operator decisions …`) et le run sort avec le code 1,
-  comme sur un non-TTY, même dans un terminal interactif. Aucun journal de
+- La console n'attend jamais sur stdin : quand une étape échoue avec des
+  décisions opérateur ouvertes, elles sont imprimées (`The agent needs
+  operator decisions …`) et le run sort avec le code 1, même dans un terminal
+  interactif. Pour répondre au clavier, il faut le demander avec `start RUN_ID
+  --stdin`. `create` ne pose pas de question. Une étape en échec est
+  relancée jusqu'à 50 fois par défaut (`--max-retries`). Aucun journal de
   questions n'est écrit sous `/docs/<spec_name>.spec` : les décisions ouvertes
   sont persistées dans le registre des questions du magasin de la console
   (voir `docs/tasks/orchestrator-gui.md`).

@@ -19,10 +19,11 @@ the earlier idea of a local tkinter window.
   control, sandboxes, transcripts, MCP server, monitoring GUI), the module
   layout, the guardrails, the two-phase tokens, the exit codes and the run
   phase rules.
-- `start` accepts `--no-stdin`: the console never reads stdin — when a step
-  fails with open operator decisions, they are printed (`The agent needs
-  operator decisions …`) and the run exits 1, as on a non-TTY, even in an
-  interactive terminal.
+- The console never waits on stdin: when a step fails with open operator
+  decisions, they are printed (`The agent needs operator decisions …`) and the
+  run exits 1, even in an interactive terminal. To answer at the keyboard, ask
+  for it with `start RUN_ID --stdin`. `create` never asks. A failed step is retried up to
+  50 times by default (`--max-retries`).
 - `create`, `start <spec-file>` and `sandbox run` carry `--phase {dev,prod}`:
   the phase is recorded at run creation (`runs.phase`, provenance
   `runs.phase_source` — `explicit` with an operand, `default` otherwise,

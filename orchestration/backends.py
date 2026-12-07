@@ -187,7 +187,9 @@ def run_acp(workspace, args, executable=None):
     executable = executable or shutil.which("acpgen.exe" if os.name == "nt" else "acpgen")
     if executable is None:
         return "failed", "The acpgen executable is not installed or is not on PATH."
-    result = subprocess.run([executable, *args], cwd=workspace, check=False)
+    result = subprocess.run(
+        [executable, *args], cwd=workspace, stdin=subprocess.DEVNULL, check=False
+    )
     if result.returncode:
         return "failed", f"acpgen exited with code {result.returncode}. Check for partial effects."
     return "passed", "acpgen exited successfully."

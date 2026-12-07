@@ -8,6 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
 
+### Changed
+
+- `orchestration start --max-retries` defaults to **50** instead of 3 (source:
+  operator request; `spec/acpgen_and_monitor.spec` `S1-28`).
+
+### Fixed
+
+- **The console no longer waits on stdin** (source: operator request;
+  `spec/acpgen_and_monitor.spec` `R-A-20`, §18, `S1-28`): `orchestration start`
+  prints open operator decisions and exits 1 unless `--stdin` is given on a
+  terminal; the `--no-stdin` flag is removed; `create` no longer asks whether to resume; the `acpgen` application
+  step and delivery's `git` calls get no stdin. See
+  `docs/tasks/console-never-waits-stdin.md`.
+
 ### Added
 
 - **The second implementation review of act A: the withdrawal is right, the

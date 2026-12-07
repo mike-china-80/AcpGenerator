@@ -69,25 +69,26 @@ re-queues `implement` instead (the review findings are fed into the implement
 prompt), so the agent corrects the work and `review` runs again on the new
 result (`review -> implement -> review -> ...`). The N-retry budget bounds the
 whole loop, escalation included.
-Example: `python -m orchestration start RUN_ID --max-retries 3`.
+The default is 50. Example: `python -m orchestration start RUN_ID --max-retries 5`.
 In this mode a **passed** `plan-review` is also auto-approved and the run chains
 straight into `implement` (approval stays manual without `--max-retries`).
 
 Escalation: when a step has used all N auto-retries and still fails (a problem
 the agent cannot solve by retrying alone), the console escalates **once per
-step** to the operator on a TTY — using the agent's own `questions` when present,
+step** to the operator (only with `--stdin` on a terminal) — using the agent's own `questions` when present,
 otherwise a synthesized guidance question — and runs one final
 operator-guided attempt with your answers fed back. Skipping every question
-(Enter) aborts the run; without a TTY the questions are printed and the run
+(Enter) aborts the run; otherwise the questions are printed and the run
 stops. A step that eventually passes lets the run continue to the end.
 
 Operator decisions inside the loop: when a failed attempt's `OUTCOME` carries a
 `"questions": [{"question": "...", "choices": [...]}]` list (decisions that
-belong to the operator), the console prompts for each question in the terminal —
+belong to the operator), **the console never waits for you**: it prints them,
+records them and exits `1`. Only `start RUN_ID --stdin`, on a terminal,
+prompts for each question —
 numbered choices when `choices` is given, free text otherwise, Enter to skip —
 and feeds the answers into the next attempt's prompt
-("Operator answers to the previous attempt's questions"). Without a TTY the
-questions are printed and the run stops instead of retrying.
+("Operator answers to the previous attempt's questions").
 - `show RUN_ID STEP` prints the attempt history and results; `list` prints all
   run IDs.
 
@@ -180,9 +181,9 @@ python -m orchestration questions RUN_ID
   one `  {j}) {label}` row per option, the endorsed row alone carrying
   ` (recommended)`, and one closing line: the answer is given through the
   `operator_delegate` in the primary thread, never from this command.
-- **`--no-stdin` and this verb agree.** With `--no-stdin` the console never reads
-  standard input: the decisions are printed, the run exits `1`, and
-  `questions RUN_ID` is how they are read again (`R-A-20`).
+- **The console never reads standard input unless `--stdin` is given.** The decisions are
+  printed, the run exits `1`, and `questions RUN_ID` reads them again
+  (`R-A-20`).
 - **The register is not a second log.** It is deleted with its run, statement by
   statement in the drop's own transaction (`R-A-21`); only the `audit` row
   outlives it. A `sandboxes` row names its run without a foreign key, so the same
@@ -228,7 +229,7 @@ RUN_ID
 
 # 2. Run: the agent writes the plan on the task branch.
 # On a failure: Error: Check for partial effects, then use retry with --acknowledge-uncertain.
-python -m orchestration start RUN_ID --max-retries 3 [--acknowledge-uncertain]
+python -m orchestration start RUN_ID [--acknowledge-uncertain]
 
 # 3. Release: --release takes no argument. The branch and the annotated tag are
 #    created at the published commit, with the version read from the authority.

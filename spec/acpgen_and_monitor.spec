@@ -50,7 +50,7 @@ npm install -g @openai/codex     # fallback: codex app-server --stdio
 
 # 4. Let the orchestrator generate everything from the spec
 python -m orchestration start spec/acpgen_and_monitor.spec
-# equivalent to: create vibe "<content of spec/acpgen_and_monitor.spec>" + start --max-retries 3
+# equivalent to: create vibe "<content of spec/acpgen_and_monitor.spec>" + start --max-retries 50
 
 # 5. Watch it live in a second terminal
 python -m orchestration status <RUN_ID> --watch
@@ -164,7 +164,7 @@ v1.10 amendment (backport, operator request): run lifecycle fixes —
 (1) **`start <spec-file>`**: when the `run` argument of `start` is a path to
 an existing file, the console reads the file, creates a `vibe` run with its
 content as the request, prints the new `RUN_ID`, and starts it; `--max-retries`
-defaults to **3** on `start` (previously 0). (2) **`stop` on an orphaned run**:
+defaults to **50** on `start` (`S1-28`; previously 3). (2) **`stop` on an orphaned run**:
 `stop RUN_ID` sets `paused = 1` as before, and additionally, if no active worker
 holds the run's `worker_lock`, finishes the currently `running` attempt as
 `stopped` ("Stop requested; no active worker holds the run.") — so that
@@ -330,7 +330,7 @@ machine:
 ┌──────────────▼────────────────┐
 │  orchestration control plane  │  orchestration/
 │  .acp-orchestrator/           │  ├── __init__.py
-│  (sqlite + JSONL transcripts) │  ├── __main__.py      CLI (thin dispatch; `start <spec-file>` creates+starts a vibe run, --max-retries defaults to 3)
+│  (sqlite + JSONL transcripts) │  ├── __main__.py      CLI (thin dispatch; `start <spec-file>` creates+starts a vibe run, --max-retries defaults to 50)
 └──────────────┬────────────────┘  ├── state.py         runs/steps/attempts + agents registry + tokens
                │  ACP over stdio     ├── acp.py           generic ACP transport/client (L4)
                │  JSON-RPC           ├── backends.py      Codex/Vibe ACP sessions (delegate to acp.py) + acpgen runner
@@ -1158,18 +1158,21 @@ a block a person reads at 80 columns, masked with the same form the transcripts
 carry, and deleted with the run that asked them. Nothing in this block creates a
 second writer, a second mask, or a second key set.
 
-**R-A-20 (the console never reads standard input).** `orchestration start`
-SHALL NOT read standard input when `--no-stdin` is given: a step that ends with
+**R-A-20 (the console never reads standard input).** `orchestration create` and
+`orchestration start` SHALL NOT read standard input, on a terminal or not, with
+the one exception of `start --stdin` on a terminal: a step that ends with
 open operator decisions has them printed - the sentence `The agent needs
 operator decisions …` followed by the block of `R-A-24` - and the run exits `1`,
-exactly as on a non-TTY, even in an interactive terminal, so a scripted or
-supervised run can never hang on a prompt it cannot answer; the block is printed
+so a run can never wait on a prompt nobody is watching. `create` reports an
+existing run and creates a fresh one without asking, and the application and
+`git` processes the console spawns receive no standard input; the block is printed
 whether or not the register write succeeds, because a decision stored is not a
 decision shown; where the write is refused, the block is composed from the
 questions the step reports and the store is read for nothing.
-*Check:* `grep -c no-stdin spec/acpgen_and_monitor.spec` reads `>=1`,
+*Check:* `grep -c -e --stdin spec/acpgen_and_monitor.spec` reads `>=1`,
 `tests/test_orchestration_no_stdin.py` drives a fixture in which the decisions
-are printed and the process exits `1` with `--no-stdin` on a TTY-shaped stdin,
+are printed and the process exits `1` on a TTY-shaped stdin without `--stdin`,
+a prompt is reached with `--stdin` only,
 and the same suite drives the printed-decisions path with a refused register
 write - planted as a `BEFORE INSERT … RAISE(ABORT)` trigger on the fixture's
 store - which prints the sentence, every question, the block and exactly one
@@ -2123,8 +2126,9 @@ generation is **incremental and resumes from existing local state**:
    `start RUN_ID` on an existing run resumes the same ACP thread through
    `start_or_resume` — the console never spawns a second thread for the same
    run. Re-issuing `create` for a request that already has a local run reports
-   the existing RUN_ID(s) and asks the operator whether to resume or start a
-   fresh run (separate gesture, §10.2 style).
+   the existing RUN_ID(s), prints the resume command and creates a fresh run
+   without asking; resuming is the separate gesture `start RUN_ID` (§11.5,
+   `R-A-20`).
 2. **Append-only history.** Each step attempt appends a row to `attempts` and
    one transcript file per attempt (§5.1); nothing already recorded is
    rewritten — `retry` adds a new attempt and invalidates downstream results
@@ -3693,6 +3697,14 @@ in prose and the naive count does not reproduce.
     `R-A-41`, with `R-A-22`, `R-A-28` and `R-A-29` still held for the landing
     that implements the reader, so the id set carries the same gap it carried at
     `S1-26`.
+
+28. **S1-28 - the console never waits on standard input.** `R-A-20` is amended:
+    not reading standard input becomes the default of `create` and `start`, where
+    it had been the effect of an opt-out flag, now withdrawn, and prompting
+    becomes the explicit `start --stdin`. Section 18's resume question is withdrawn for
+    the same reason. The default of `start --max-retries` moves from 3 to 50.
+    No requirement id is minted, so the id set is unmoved; the
+    `S1` markers run to 28.
 
 Two consequences worth stating once, because they are easy to lose:
 

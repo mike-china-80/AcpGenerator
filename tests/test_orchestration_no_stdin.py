@@ -1,16 +1,15 @@
-"""``orchestration/__main__.py``: the ``--no-stdin`` flag on ``start``.
+"""``orchestration/__main__.py``: the console never waits on stdin (``R-A-20``).
 
-Without the flag, ``run_steps`` prompts the operator on stdin when a failed
-step reports open ``questions`` and stdin is a TTY (the ``--max-retries``
-loop calls ``ask_operator``). With ``--no-stdin`` the console behaves exactly
-as on a non-TTY: it prints the questions (``print_questions``) and exits 1
-without ever reading stdin — the control is a planted ``ask_operator`` that
-raises if called while the flag is set on a TTY.
+Only ``start --stdin`` on a terminal prompts. Every other path prints the
+questions (``print_questions``) and exits 1; the control is a planted
+``ask_operator`` or ``input`` that raises if called.
 
-* ``AC-NS-1`` - ``--no-stdin`` + TTY: questions printed, exit 1, zero stdin reads;
-* ``AC-NS-2`` - no flag + non-TTY: same behavior (the pre-existing path);
-* ``AC-NS-3`` - no flag + TTY: ``ask_operator`` is still called (regression
-  guard that the flag, not the TTY alone, switches the behavior).
+* ``AC-NS-1`` - no flag + TTY: questions printed, exit 1, zero stdin reads;
+* ``AC-NS-2`` - no flag + non-TTY: same behavior;
+* ``AC-NS-3`` - ``--stdin`` + TTY: ``ask_operator`` is called;
+* ``AC-NS-4`` - ``--stdin`` + non-TTY: zero stdin reads;
+* ``AC-NS-5`` - the withdrawn ``--no-stdin`` is refused by the parser;
+* ``AC-NS-6`` - ``create`` on an already-known request never asks.
 """
 
 import contextlib
@@ -48,11 +47,11 @@ class NoStdinTests(unittest.TestCase):
         self.store = Store(self.workspace / ".acp-orchestrator")
         self.addCleanup(self.store.close)
 
-    def _run_steps(self, *, no_stdin, isatty, max_retries=3, ask_operator=None):
+    def _run_steps(self, *, isatty, stdin=False, max_retries=3, ask_operator=None):
         run_id = self.store.create("vibe", "a request", [("plan", [])])
         args = types.SimpleNamespace(
             run=run_id, action="start", max_retries=max_retries,
-            acknowledge_uncertain=False, no_deliver=True, no_stdin=no_stdin,
+            acknowledge_uncertain=False, no_deliver=True, stdin=stdin,
         )
 
         def fake_execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
@@ -69,29 +68,52 @@ class NoStdinTests(unittest.TestCase):
             code = main_module.run_steps(self.store, self.workspace, args)
         return code, out.getvalue(), ask_operator
 
-    def test_no_stdin_on_a_tty_prints_and_exits_without_reading_stdin(self):
-        """`AC-NS-1`: the flag forces the non-TTY behavior in an interactive terminal."""
-        code, out, ask = self._run_steps(no_stdin=True, isatty=True)
+    def assert_printed_and_not_asked(self, code, out, ask):
         self.assertEqual(code, 1)
         self.assertIn("The agent needs operator decisions", out)
         self.assertIn("Decide the thing?", out)
         ask.assert_not_called()
 
-    def test_non_tty_without_the_flag_keeps_the_same_behavior(self):
-        """`AC-NS-2`: the pre-existing non-TTY path is unchanged."""
-        code, out, ask = self._run_steps(no_stdin=False, isatty=False)
-        self.assertEqual(code, 1)
-        self.assertIn("The agent needs operator decisions", out)
-        ask.assert_not_called()
+    def test_a_terminal_without_a_flag_never_reads_stdin(self):
+        """`AC-NS-1`: the default, in an interactive terminal."""
+        self.assert_printed_and_not_asked(*self._run_steps(isatty=True))
 
-    def test_tty_without_the_flag_still_prompts(self):
-        """`AC-NS-3`: without the flag a TTY still prompts (skip answers abort)."""
+    def test_non_tty_keeps_the_same_behavior(self):
+        """`AC-NS-2`."""
+        self.assert_printed_and_not_asked(*self._run_steps(isatty=False))
+
+    def test_stdin_flag_on_a_tty_prompts(self):
+        """`AC-NS-3`: skip answers abort after the one-shot escalation."""
         ask = mock.Mock(return_value=[("Decide the thing?", None)])
-        code, out, _ = self._run_steps(no_stdin=False, isatty=True, max_retries=1, ask_operator=ask)
+        code, out, _ = self._run_steps(
+            isatty=True, stdin=True, max_retries=1, ask_operator=ask)
         self.assertEqual(code, 1)
         self.assertIn("auto-retry 1/1", out)
         self.assertEqual(ask.call_count, 2)  # retry loop, then the one-shot escalation
 
+    def test_stdin_flag_without_a_terminal_never_reads_stdin(self):
+        """`AC-NS-4`."""
+        self.assert_printed_and_not_asked(*self._run_steps(isatty=False, stdin=True))
+
+    def test_the_withdrawn_flag_is_refused(self):
+        """`AC-NS-5`."""
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main_module.parser().parse_args(["start", "run", "--no-stdin"])
+
+    def test_create_on_a_known_request_never_asks(self):
+        """`AC-NS-6`: a fresh run is created, and the resume command printed."""
+        first = self.store.create("codex", "a request", [("plan", [])])
+        (self.workspace / ".codex").mkdir()
+        (self.workspace / ".codex" / "config.toml").write_text("", encoding="utf-8")
+        fake_stdin = types.SimpleNamespace(isatty=lambda: True)
+        out = io.StringIO()
+        with mock.patch("builtins.input", side_effect=AssertionError("stdin must not be read")), \
+                mock.patch.object(main_module.sys, "stdin", fake_stdin), \
+                contextlib.redirect_stdout(out):
+            code = main_module.main(["create", "codex", "a request"], workspace=self.workspace)
+        self.assertEqual(code, 0)
+        self.assertIn(f"python -m orchestration start {first}", out.getvalue())
+        self.assertIn("Starting a fresh run.", out.getvalue())
 
 if __name__ == "__main__":
     unittest.main()

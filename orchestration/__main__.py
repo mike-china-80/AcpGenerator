@@ -114,8 +114,8 @@ def parser():
                 "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
             )
             command.add_argument(
-                "--max-retries", type=int, default=3, metavar="N",
-                help="Auto-retry a failed step up to N times in-process; each previous "
+                "--max-retries", type=int, default=50, metavar="N",
+                help="Auto-retry a failed step up to N times (default 50); each previous "
                      "failure is fed back to the agent in the next attempt. Also "
                      "auto-approves a passed plan-review and continues into implement.",
             )
@@ -129,9 +129,9 @@ def parser():
                 help="Do not auto-deliver (merge to master + push + release) when the run completes.",
             )
             command.add_argument(
-                "--no-stdin", action="store_true",
-                help="Never prompt on stdin: operator decisions are printed and the run "
-                     "exits 1 (the non-TTY behavior), even in an interactive terminal.",
+                "--stdin", action="store_true",
+                help="Prompt on a terminal for operator decisions. Without it the console "
+                     "never reads stdin: decisions are printed and the run exits 1.",
             )
     transcript = commands.add_parser(
         "transcript",
@@ -347,7 +347,7 @@ def print_questions(store, run_id, attempt_id, questions):
         store.record_questions(run_id, attempt_id, questions)
     except (WorkflowError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-    print("The agent needs operator decisions (rerun in an interactive terminal to answer):", flush=True)
+    print("The agent needs operator decisions (rerun start with --stdin to answer):", flush=True)
     print(views.questions_text(store, run_id), flush=True)
 
 
@@ -368,9 +368,10 @@ def run_steps(store, workspace, args):
 
         run = store.run(run_id)
         max_retries = max(0, getattr(args, "max_retries", 0) or 0)
-        # --no-stdin forces the non-TTY behavior: the console never reads stdin,
-        # so open operator decisions are printed and the run exits 1.
-        stdin_tty = sys.stdin.isatty() and not getattr(args, "no_stdin", False)
+        # R-A-20: the console never waits on stdin unless asked to. Open operator
+        # decisions are printed and the run exits 1; only --stdin, on a
+        # terminal, prompts.
+        prompting = getattr(args, "stdin", False) and sys.stdin.isatty()
         retries_used = 0
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
@@ -389,7 +390,7 @@ def run_steps(store, workspace, args):
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
-                    if questions and not stdin_tty:
+                    if questions and not prompting:
                         print_questions(store, run_id, attempt_id, questions)
                         return 1
                     if retries_used < max_retries:
@@ -415,7 +416,7 @@ def run_steps(store, workspace, args):
                     # Retries exhausted: the problem is not solvable by retry
                     # alone — escalate once to the operator for guidance, then
                     # run one final operator-guided attempt before giving up.
-                    if max_retries > 0 and escalated_for is None and stdin_tty:
+                    if max_retries > 0 and escalated_for is None and prompting:
                         escalated_for = step["name"]
                         if not questions:
                             questions = [{
@@ -566,23 +567,14 @@ def main(argv=None, workspace=None):
                     if not args.request.strip():
                         raise WorkflowError(f"Provide the {args.kind} task request.")
                     # §18 resume-not-duplicate: a request that already has a local
-                    # run reports it and asks resume vs fresh (separate gesture);
-                    # the non-interactive default is a fresh run.
+                    # run reports it and prints the resume command; `create` never
+                    # asks, resuming is the separate `start RUN_ID` gesture.
                     existing = store.find_runs_by_request(args.kind, args.request)
                     if existing:
                         ids = ", ".join(row["id"] for row in existing)
                         print(f"Existing run(s) for this request: {ids}")
-                        if sys.stdin.isatty():
-                            try:
-                                answer = input("Resume the existing run? [y/N] ").strip().lower()
-                            except (EOFError, OSError):
-                                answer = ""
-                            if answer in ("y", "yes"):
-                                print(f"Use: python -m orchestration start {existing[0]['id']}")
-                                return 0
-                            print("Starting a fresh run (operator chose fresh over resume).")
-                        else:
-                            print("Starting a fresh run (non-interactive default).")
+                        print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
+                        print("Starting a fresh run.")
                     run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
                 else:
                     run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
