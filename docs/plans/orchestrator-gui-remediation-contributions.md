@@ -1,4 +1,4 @@
-# Consultation record — orchestrator GUI remediation, revision v2
+# Consultation record — orchestrator GUI remediation, revisions v2 and v3
 
 | Key | Value |
 | --- | --- |
@@ -180,3 +180,49 @@ Conditions it placed on the plan: `OPD10-01` (the plan pins its own text and app
 ## What the console decides
 
 The plan is **not approved** by this record. Approval, and the authorisation the single authority write needs, are the console's (`OD-5`).
+
+
+---
+
+# Part 2 — the plan-review step: ten re-rules on v2
+
+This part is written by the **plan-review step** (base `7d2f10f`, revision v3 of the plan). It is also the **review-phase instance of the gate record** that `D-18` requires, written **before** the plan is submitted rather than after it is approved (`PR-DOC-04`, `PR-SS-11`, `PR-PD-03`, `PR-TL-10`).
+
+| Key | Value |
+| --- | --- |
+| Step | plan-review, **third attempt**, read-only. Branch `task/acpgen-v2.3.0`, base `7d2f10f`, tree clean at entry. |
+| Sessions | **ten**, in three waves, each a separate generic subagent briefed with its role id, its profile path `/mnt/c/DEV/AcpGenerator/agents/<id>.md` and `AGENTS.md`, told to read both before acting and to work read-only. Wave 1 `team_lead`, `analyst`; wave 2 `spec_specialist`, `product_designer`, `tester`, `documentalist`; wave 3 `architect`, `developer`, `dba_dwh_specialist`, `operator_delegate`. |
+| Availability | **No required role unavailable.** The `team_lead` exposed no nested delegation tool; the primary thread dispatched its assignments and the wave, which `AGENTS.md` names as the client-side fallback — a **client routing limit, not an unavailable role**. The `itso` was **reused, not re-consulted** (no new security subject; its `WITHHELD` verdict is not this step's to lift). |
+| Method | every wave used the previous wave's findings as its brief; the primary thread reproduced each blocking claim it relied on and marks the rest "reported, not reproduced". Probes used temporary roots outside the repository, the live store was `stat`-ed and never opened, and no external request was made. |
+| Checks re-run, not cited | guard set `Ran 189, OK`; full suite `Ran 1566, OK (skipped=11)`; authority `c607f6d6…`/3498, `PINNED_COMMIT` `5668747`; the plan v2 `5aab134a…`/611 and v1 `375b2cad…`/433 both reproduced. |
+| Pin figures of revision v3 | `sha256` `e07ea596afc646ce7a0cba079cf847904a92e45e0ff9046a55d7fc5704bd6afa`, **868** lines, measured on the on-disk text of the file this record's commit carries. A text cannot carry its own digest, so it is recorded **here** and named in the commit message, and the `documentalist` re-measures all three at approval (`SS10-03`, `PR-SS-06`). |
+| Independence | ten fresh contexts, none sharing one with another or with the eleven earlier sessions; `tester` and `itso` sign the same commit only at integration, and neither has signed one at this phase. |
+
+## The verdicts of record
+
+| Role | Verdict on revision v2 |
+| --- | --- |
+| `team_lead` | **REJECT** — `PR-TL-01`…`-10` |
+| `analyst` | **REJECT** — `PR-AN-01`…`-09` |
+| `spec_specialist` | **REJECT** — `PR-SS-01`…`-11` |
+| `product_designer` | **REJECT** — `PR-PD-01`…`-09`; **its contribution matches the scope and does not drift into the web surface**, and **no increment draws a no-impact finding** |
+| `tester` | **`PLAN-REJECT` — NOT CLEARED** — `PR-TS-01`…`-13` |
+| `documentalist` | **REJECT** — `PR-DOC-01`…`-12` |
+| `architect` | **REJECT** — `PR-AR-01`…`-13` |
+| `developer` | **REJECT as written**, buildable on eight named edits — `PR-DV-01`…`-11` |
+| `dba_dwh_specialist` | **REJECT** — `PR-DB-01`…`-09` |
+| `operator_delegate` | **REJECT**, and its **v1 batch adoption is withdrawn** — `PR-OD-01`…`-08` |
+
+**What that adds up to, stated plainly:** the cycle's *shape* survived — no session asked for a different scope, a different increment order or a different cycle. Its **arithmetic, its printed texts, its two previews, its gate record and its decision instrument** did not. Each is registered in the plan's §0.5 with its disposition.
+
+## The three findings no role could close
+
+| Finding | Why it is the operator's |
+| --- | --- |
+| `PR-TL-02`/`PR-OD-01` — approval was cast as `OD-5` | an `OD` answered on a recommended option is auto-resolved by `team_lead` rule 6, so the delegate's "adoption" would have *been* the approval, against `AGENTS.md` "Planning". Withdrawn in v3. |
+| `PR-OD-02`/`PR-SS-04`/`PR-AR-04` — `SE-2` is expired and needs a new six-field acceptance | `agents/itso.md` §3/§5 and `SE-2`'s own reopen trigger place the signature in the primary thread. Minted as `OD-10`, signature reserved. |
+| `PR-TL-03`/`PR-SS-05`/`PR-TS-08` — `AGENTS.md`'s pin-before-review rule is unmet (`git diff 04d0c09..7d2f10f -- spec/` is empty) | only the operator can authorise a departure from a rule, or reorder the cycle so the rule is kept. Minted as `OD-11`. |
+
+## What this record does not do
+
+It does **not** approve the plan. It does not lift the spec gate's `REJECT`, the design gate's `REJECT`, the `tester`'s `PLAN-REJECT` or the `itso`'s `WITHHELD` — none of them is a delegate's to lift, and the `itso`'s own verdict states it does not gate approval. Approval is the console's act and carries no numbered option (`D-21`).

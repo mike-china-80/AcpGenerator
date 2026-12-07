@@ -10,6 +10,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The **plan-review step's** revision of that proposed plan
+  (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v3**,
+  superseding v2 without rewriting it), prepared read-only and again **not
+  approved**. Ten independent re-rules of v2 — `team_lead`, `analyst`,
+  `spec_specialist`, `product_designer`, `tester`, `documentalist`,
+  `architect`, `developer`, `dba_dwh_specialist`, `operator_delegate`, in three
+  waves with every role available — all returned `REJECT`, and v3 answers their
+  mechanical findings: §0.1's delta table is now **generated from the cell diff**
+  rather than asserted (v2 named four of the fourteen changed acceptance rows,
+  and three sessions measuring the same diff produced three totals); the three
+  new-section texts carry **one RFC 2119 keyword each**, because v2's reprint of
+  them read 38 keywords against 34 requirement items and could not have pinned;
+  `R-A-27` becomes a **fourth amendment**, so the migration's per-object presence
+  read is stated in a clause instead of prose, and the partial-register refusal
+  stays a tables-only predicate so it cannot refuse the live population;
+  `R-A-20`'s section is corrected to `### 11.5` and `### 11.5` grows `7 → 10`,
+  not `11`; the new section's title is printed with its forbidden locator
+  prefixes; the content reading of `SE-2` is made consistent with
+  `DECLARED_HEADINGS` (8 → 9); both previews are rebuilt around **two tracked
+  fixtures** with owners, because neither of v2's could be run — `main()` refuses
+  without `<cwd>/AGENTS.md` and opens `<cwd>/.acp-orchestrator`, so the seeded
+  root refused and the repository root hit the live store; `AC-R02`'s operand,
+  which did not exist, is replaced by two suites that do; the gate record gains
+  its **two instances** (the review phase, written in the contributions record,
+  and the approval phase as `C0`); and the at-rest inventory is corrected,
+  including `attempts.result`, an unmasked corpus at rest.
+- **`OD-5` is withdrawn** and is replaced by nothing: an operator decision may
+  not carry plan approval, because `team_lead` rule 6 would have resolved it
+  without the operator, so approval is the console's act alone. Six decisions
+  remain — `OD-6`, `OD-7` (signature reserved), `OD-8` (premise corrected:
+  `R-9` refuses an absent, truncated or renamed step set, never a fabricated
+  one), `OD-9` (mode limb corrected: no restrictive mode is reachable on this
+  mount), `OD-10` (re-issue `SE-2`, signature reserved — under this plan's own
+  reading it is already **expired**) and `OD-11` (the ordering, because
+  `AGENTS.md`'s pin-before-review rule is unmet at this commit). Every finding
+  is registered with its disposition; three gate refusals stand and are recorded
+  as open, not passed.
+- The step re-ran its checks rather than citing them: guard set `Ran 189, OK`,
+  full suite `Ran 1566, OK (skipped=11)`. Nothing under `spec/`, `orchestration/`,
+  `acpgen/`, `achat/`, `tests/` or `docs/design/` was written; the authority pin
+  is unchanged at `c607f6d6…`/3498.
+
 - A **proposed** remediation plan for the orchestrator GUI re-entry
   (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v2** of the
   plan step, superseding v1 without rewriting it), prepared read-only and not
