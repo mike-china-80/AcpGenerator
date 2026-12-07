@@ -191,32 +191,56 @@ sha256, the line count, and whether the blob differs from the previous pin. The
 `spec_specialist` is the single physical writer and fills the placeholders in a
 later pass.
 
-Write `I2a` — Part A `### 11.5`, the seven requirement ids:
+**Write `I2a`** — Part A `### 11.5`, the seven requirement ids. Before the write,
+at `e3a06b0` on disk:
 
 ```
-git rev-parse HEAD:               PENDING: filled by the writer (C1, then C2)
-sha256 spec/acpgen_and_monitor.spec: PENDING: filled by the writer
-line count:                       PENDING: filled by the writer
-differs from the previous pin:    PENDING: filled by the writer
+git rev-parse HEAD:                  e3a06b06651c37ffc707399fc42e593fc3c86c47
+sha256 spec/acpgen_and_monitor.spec: 2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd
+line count:                          3304
+differs from the previous pin:       no — byte-identical since `95e5796`, so no gate re-run was owed at it
 ```
 
-Write `I7` — Part A `## 20`, the flow, the eleven profiles and the console:
+After the write, at `C1` (`24ccdaf`) and at `C2` (`bd30d7c`):
 
 ```
-git rev-parse HEAD:               PENDING: filled by the writer (C1, then C2)
-sha256 spec/acpgen_and_monitor.spec: PENDING: filled by the writer
-line count:                       PENDING: filled by the writer
-differs from the previous pin:    PENDING: filled by the writer
+C1  git rev-parse HEAD:               24ccdafad78b24fad172d1b099a78dc86b30af4c
+C1  sha256 spec/acpgen_and_monitor.spec: 59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981
+C1  line count:                       3406
+C1  differs from the previous pin:    yes — `2df8299c…`/3304 → `59de1d0e…`/3406 (`+102`)
+C2  git rev-parse HEAD:               bd30d7c8f57d2aa46500eaf4873661846495c745 (the re-pin; the text is `C1`'s)
+C2  sha256 / line count:              unchanged from `C1` — nothing under `spec/` is written by `C2`
+C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `24ccdaf`
 ```
 
-State observed while this note was written (`2026-12-07T11:58Z`, worktree base
-`e58f12f`): the authority has already moved past the blob of Annex A — `git show
-HEAD:spec/acpgen_and_monitor.spec | sha256sum` reads
-`59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981` and `| wc -l`
-reads `3406`, at the two commits `24ccdaf` and `bd30d7c`. The figure is recorded
-as an observation with its instant and base, never as a re-pin: only the writer's
-four-line block carries that, and the specification gate is re-issued at each new
-blob (Annex A, last paragraph).
+**Write `I7`** — Part A `## 20`, the flow, the eleven profiles and the console.
+Before the write, at `7ee32e2` (the code landing, which touches no `spec/` path):
+
+```
+git rev-parse HEAD:                  7ee32e212c08bc28b64ceb332f0e75f511341ba4
+sha256 spec/acpgen_and_monitor.spec: 59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981
+line count:                          3406
+differs from the previous pin:       no — the pin of `C2` above still names it
+```
+
+After the write, at `C1` (`af15a06`) and at `C2` (`a06630d`):
+
+```
+C1  git rev-parse HEAD:               af15a06f7a3567a19225847a49c29d1c7ad91921
+C1  sha256 spec/acpgen_and_monitor.spec: cd6c25ba361777b00b54d3391e5b9ccfd99eeca7a1954b2172a9b272e839d22f
+C1  line count:                       3486
+C1  differs from the previous pin:    yes — `59de1d0e…`/3406 → `cd6c25ba…`/3486 (`+80`)
+C2  git rev-parse HEAD:               a06630dbb5fb38e04b9a55e0f6166632c8856b5a (the re-pin)
+C2  sha256 / line count:              unchanged from `C1`
+C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `af15a06`
+```
+
+Both writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
+mechanism, not an accident, and the two SHAs of each write are recorded above
+before the landing. No verdict taken at an earlier blob carries over: the
+specification gate and the ITSO review are re-issued at `59de1d0e…`/3406 and
+again at `cd6c25ba…`/3486, and nothing may be called delivered before both name
+the blob they were taken at.
 
 ## 7. The OD follow-up report
 
@@ -315,6 +339,31 @@ Measured at this landing, each with its command and its value:
 | `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'` | `acpgen/gui.py` alone |
 | `git ls-files \| grep -ci docker` | `0` |
 
+The code, spec and design landings, each command with its value:
+
+| Check | Value |
+| --- | --- |
+| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions` | `Ran 34 tests`, `OK` |
+| `… -m unittest test_orchestration_phase_migration` | `Ran 20 tests`, `OK`, the identity-stamp case observed **red before** its amendment |
+| `… -m unittest test_design_checklist test_design_asbuilt` | `Ran 74 tests`, `OK` |
+| `… -m unittest test_spec_blob_pin test_static_scans test_design_checklist test_design_asbuilt test_release_docs test_spec_truthup` | `Ran 188 tests`, `OK` - the guard set, at `8fc8963` |
+| `… -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1557 tests`, `OK` (skipped=11), 78.6 s |
+| `grep -c no-stdin spec/acpgen_and_monitor.spec` (AC-09) | `3` |
+| `grep -c '^### 11\.' spec/acpgen_and_monitor.spec` (AC-09) | `5` |
+| `grep -cE '^- \*\*13\.[0-9]' spec/acpgen_and_monitor.spec` (AC-39) | `6`, unchanged: no `13.7` |
+| whole-file keyword parity (AC-39) | `26 == 26` |
+| `grep -c '^## 20' spec/acpgen_and_monitor.spec` (AC-30) | `2` - one per part |
+| `grep -c "no sockets, no network listener" spec/acpgen_and_monitor.spec` (AC-10) | `1` - the surface stays excluded; the `0` term belongs to the deferred `I2b` |
+| `grep -rh '^surface:' docs/design | wc -l` (AC-17) | `6`, from `5`; the `-> 7` term is withheld with `I4` |
+| the three design sizes (AC-17) | `SURFACE_PAGES 6`, `SHIPPED_SURFACES 4`, as-built pages `8` |
+| `grep -c '^surface:' docs/design/questions-block.md` (AC-52) | `0` |
+| `grep -c '^| ' docs/design/component-inventory.md` (AC-52) | `21` = 19 component rows + the header and the alignment row; `COMPONENT_NAMES` reads `19` |
+| locator resolution (AC-18, AC-52) | `agent-monitoring.md` and its as-built page reach `## 16. Monitoring GUI (L5 - implemented)`, one heading each; `questions-block.md` reaches `### 11.5 ...`, one heading |
+| the absent-package form (AC-11, AC-49) | `git ls-files 'orchweb/*'` reads `0`, `git status --porcelain -- orchweb/` is empty, and the socket importer set is `acpgen/gui.py` alone - never a count over a missing operand |
+| `git diff --stat e3a06b0..HEAD -- pyproject.toml` (AC-14) | empty - nothing is packaged this cycle |
+| `grep -c 'executescript' orchestration/state.py` (AC-20) | `1`, the pre-existing base-schema call |
+| `grep -c 'PRAGMA application_id' orchestration/state.py`; `grep -c 'PRAGMA user_version' orchestration/state.py` (AC-23) | `2` - one presence read and one write; `0` |
+
 ### Advisory consultation
 
 One row per identifier, each with its feed, its query, its UTC stamp and its
@@ -363,7 +412,15 @@ scrubs a transcript written before the mask landed: that residue is disclosed
 above and carried by `OD-4`'s reservation and increment `I9`.
 
 **Known limitations.** No listener exists, so nothing here is evidence about a
-served surface. No container is built or run. No accessibility conformance is
+served surface. One finding the design review recorded and this landing does not
+repair: section 16.4 states that the read-only `Text` panes of the monitoring
+window are focusable and keyboard-scrollable, and an in-process `tk_focusNext`
+walk of the built window reaches four stops only - `Treeview`, `TButton`,
+`TNotebook`, `TButton` - with none of the four panes among them, so a
+keyboard-only operator cannot reach the agent detail, the live tail or the
+transcript. It is recorded on both `agent-monitoring` pages as `proxy` plus a
+finding, and it is the developer's to fix before any change to that window is
+integrated; this landing changes no GUI byte. No container is built or run. No accessibility conformance is
 measured or claimed: traversal by assistive technology is unavailable and stays
 `blocked (BLK-WEB-RENDER)`. No `tester` and no `itso` has verified one
 synchronized commit carrying the whole cycle at this writing, so the evidence
