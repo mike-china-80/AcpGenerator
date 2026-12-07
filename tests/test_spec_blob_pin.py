@@ -187,9 +187,9 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # given, and `--max-retries` defaults to 50. No id is minted and no declared
 # security heading moves. The spec gate and the ITSO verdict are owed at this
 # blob.
-PINNED_COMMIT = "7e9d2a2e5f2a4d5e2416b5561638b4100841e3ee"
-AUTHORITY_SHA256 = "cd3ce4c48b6ac8baffbb5cbb96505ede8a63d7dfc55fbdba47aa8f4916e941e8"
-AUTHORITY_LINE_COUNT = 3745
+PINNED_COMMIT = "bc5dccade8336c086d169a212b0127d729c3ac76"
+AUTHORITY_SHA256 = "6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f"
+AUTHORITY_LINE_COUNT = 3753
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
