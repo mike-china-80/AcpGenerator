@@ -36,12 +36,15 @@ before the commit: `Ran 1569 tests`, `failures=3, skipped=11`.
   reads as a terminal. Both modules and `test_orchestration_no_stdin` rerun with
   a piped stdin: `Ran 120 tests`, `OK`.
 
+After the re-pin, same command with a piped stdin: `Ran 1569 tests`,
+`OK (skipped=11)`.
+
 ## Authority blob
 
 | When | `HEAD` | sha256 | Lines |
 | --- | --- | --- | --- |
 | before | `970d90c` | `58cd2caf…` | 3733 |
-| after (on disk) | `970d90c` | `cd3ce4c4…` | 3745 |
+| after | `7e9d2a2` | `cd3ce4c4…` | 3745 |
 
 The blob differs, so the specification gate and the ITSO verdict are owed at the
 new blob before the next landing.

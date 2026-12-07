@@ -181,9 +181,15 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # at any earlier blob carries over to this one**: the spec gate, the design gate
 # and the ITSO re-review are owed at this blob, and nothing may be called
 # delivered before each names it.
-PINNED_COMMIT = "18774c64271e442f51a8fd56ebaa30a86284accd"
-AUTHORITY_SHA256 = "58cd2caf42d2d87e8cf5cdf1e477c30d2520194d3f840498418d37cd13a469aa"
-AUTHORITY_LINE_COUNT = 3733
+#
+# The move to `7e9d2a2` / `cd3ce4c4…` / 3745 amends `R-A-20` and section 18 and
+# records `S1-28`: the console reads no standard input unless `start --stdin` is
+# given, and `--max-retries` defaults to 50. No id is minted and no declared
+# security heading moves. The spec gate and the ITSO verdict are owed at this
+# blob.
+PINNED_COMMIT = "7e9d2a2e5f2a4d5e2416b5561638b4100841e3ee"
+AUTHORITY_SHA256 = "cd3ce4c48b6ac8baffbb5cbb96505ede8a63d7dfc55fbdba47aa8f4916e941e8"
+AUTHORITY_LINE_COUNT = 3745
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
