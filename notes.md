@@ -1,7 +1,7 @@
-# Operator note: launching the orchestrator GUI generation
+# Notes: orchestration runs
 
-Goal: deliver as fast as possible, in phase `dev`. Run in WSL, where `vibe-acp`
-is installed.
+Run in WSL, where `vibe-acp` is installed. Goal: deliver as fast as possible, in
+phase `dev`.
 
 ## Launch
 
@@ -28,9 +28,8 @@ tmux new-session -d -s acpgen \
 ```
 
 When the run completes, `start` delivers: it merges the branch into `main`,
-pushes, and cuts the release read from the authority's `Version` row. Add
-`--no-deliver` to prevent that. `start` retries a failed step up to 50 times and
-never waits on stdin.
+pushes, and cuts the release read from the authority's `Version` row. It retries
+a failed step up to 50 times and never waits on stdin.
 
 ## Watch (from any new terminal)
 
@@ -48,8 +47,19 @@ python -m orchestration questions "$RUN_ID"     # decisions the run is waiting f
 
 ```bash
 python -m orchestration stop "$RUN_ID"           # stop at the next step boundary
-python -m orchestration resume "$RUN_ID"         # continue a stopped run
+python -m orchestration resume "$RUN_ID"         # continue a stopped run (delivers at the end)
 python -m orchestration start "$RUN_ID"          # restart after a failure
 python -m orchestration start "$RUN_ID" --stdin  # answer at the keyboard
 python -m orchestration start "$RUN_ID" --acknowledge-uncertain  # after checking partial work
+```
+
+## Continue without delivering
+
+`resume` takes no `--no-deliver`. Interrupt the worker instead, which loses the
+step in progress, check for partial work, then restart:
+
+```bash
+tmux kill-session -t acpgen
+git status
+python -m orchestration start "$RUN_ID" --no-deliver --acknowledge-uncertain
 ```
