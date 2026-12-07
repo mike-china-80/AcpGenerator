@@ -1154,18 +1154,25 @@ supervised run can never hang on a prompt it cannot answer.
 `tests/test_orchestration_no_stdin.py` drives a fixture in which the decisions
 are printed and the process exits `1` with `--no-stdin` on a TTY-shaped stdin.
 
-**R-A-21 (the register is deleted with its run).** `drop run` SHALL delete every
-table that references `runs(id)` - the questions register, its option rows and
-the run-scoped environment grant - statement by statement inside the same write
-transaction and before the referenced row, so the deletion holds whatever
-`PRAGMA foreign_keys` reads; `ON DELETE CASCADE` is defence in depth and never
-the carrier. The audit row carries no foreign key and outlives the run by
+**R-A-21 (the register is deleted with its run).** `drop run` SHALL clear,
+statement by statement inside the same write transaction and before the
+referenced row, every table that references `runs(id)` - the questions register,
+its option rows and the run-scoped environment grant - and every row that names
+`runs(id)` without a foreign key, `sandboxes.run_id` included and the `audit`
+row excepted, so the clearing holds whatever `PRAGMA foreign_keys` reads;
+`ON DELETE CASCADE` is defence in depth and never the carrier. Clearing a row is
+deleting it or setting its reference to `NULL`. A sandbox row is not deleted
+with the run: only its `run_id` is set to `NULL`, so `sandbox_for_run` resolves
+none of a dropped run.
+The audit row carries no foreign key and outlives the run by
 design: `drop run` never deletes it, and its retention is the life of the
 store, because the record of an answered question is evidence about a run that
 no longer exists.
 *Check:* `tests/test_orchestration_questions.py`'s `DropRunTests` leaves no row
 in any of the three tables and an empty `foreign_key_check`, run once with
-`foreign_keys` `ON` and once `OFF`.
+`foreign_keys` `ON` and once `OFF`, and leaves `sandboxes.run_id` naming no
+dropped run - a sandbox row planted against the run reads back `NULL` - while a
+plant that removes the clearing statement reddens that limb.
 
 **R-A-23 (masked at write, masked at every print).** A question's text, an
 option's label, an answer and `answered_by` SHALL be stored already masked
