@@ -187,7 +187,7 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # given, and `--max-retries` defaults to 50. No id is minted and no declared
 # security heading moves. The spec gate and the ITSO verdict are owed at this
 # blob.
-PINNED_COMMIT = "bc5dccade8336c086d169a212b0127d729c3ac76"
+PINNED_COMMIT = "09a9e73f4c33ec659daa39ae57ebc2963c0a3fa1"
 AUTHORITY_SHA256 = "6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f"
 AUTHORITY_LINE_COUNT = 3753
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
@@ -202,7 +202,7 @@ MONITORING_LINE_COUNT = 127
 #   sha256sum spec/achat-web.spec   → 329f723f…
 #   wc -l spec/achat-web.spec       → 1124
 # `R1` is the commit that carries the rule set; this commit records it.
-ACHAT_WEB_PINNED_COMMIT = "5ef03cffc6bbfd4c68214bb06920211e0d8e632d"
+ACHAT_WEB_PINNED_COMMIT = "09a9e73f4c33ec659daa39ae57ebc2963c0a3fa1"
 ACHAT_WEB_SHA256 = "329f723fe2f548937a1cf11bc7dcb47bb47bba2b4397c9a7a7b01b69c617ea33"
 ACHAT_WEB_LINE_COUNT = 1124
 
