@@ -217,6 +217,19 @@ def parser():
                                   "row (delivery.spec_release), never passed as an argument.")
     deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
     commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
+    web_cmd = commands.add_parser(
+        "web",
+        help="Serve the console page on loopback, read-only (component v2.1, section 14).",
+        description="Serve one read-only page over the console state on 127.0.0.1 only. "
+                    "The page is read-only in this build: the host-side write service is a "
+                    "later increment.",
+    )
+    web_cmd.add_argument(
+        "--root", type=Path, default=None,
+        help="Console state root carrying state.sqlite3 (default: ./.acp-orchestrator).")
+    web_cmd.add_argument(
+        "--port", type=int, default=0,
+        help="Loopback port to bind; 0 (default) binds a free port and prints it.")
     gui_cmd = commands.add_parser("agent-monitoring", help="Open the local desktop agent-monitoring GUI (tkinter, stdlib only).")
     gui_cmd.add_argument("--interval", type=float, default=2.0,
                          help="Poll interval in seconds for the read-only panes (default 2).")
@@ -502,6 +515,14 @@ def main(argv=None, workspace=None):
     args = cli.parse_args(argv)
     workspace = Path.cwd() if workspace is None else workspace
     try:
+        # `web` returns before any `Store(` exists and before the repository guard:
+        # the page and its reader need the console state, not `AGENTS.md`, and the
+        # only writable opener is the host-side service (`R-OG-4.7`, D-12).
+        if args.action == "web":
+            if args.port < 0 or args.port > 65535:
+                cli.error("--port must be between 0 and 65535.")
+            from .web import server as web_server_module
+            return web_server_module.main(args, workspace)
         if not (workspace / "AGENTS.md").is_file():
             raise WorkflowError("Run the orchestrator from the AcpGenerator repository root.")
         # v1.17 (§11.2): the phase refusals land before a Store is opened, so a

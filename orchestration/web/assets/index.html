@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchestrator console</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+<h1>Orchestrator console</h1>
+<p class="readonly">This page is read-only in this build.</p>
+</header>
+<main>
+<h2>Runs ({{COUNT}})</h2>
+<table>
+<thead>
+<tr><th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th><th scope="col">Created</th></tr>
+</thead>
+<tbody>
+{{ROWS}}
+</tbody>
+</table>
+</main>
+<footer>
+<p>Store verdict {{VERDICT}}, bound to {{AUTHORITY}}.</p>
+<p class="deferral">Not in this build: the container image, its healthcheck and the host-side write service. The image lands in the next cycle (RS-01).</p>
+</footer>
+</body>
+</html>

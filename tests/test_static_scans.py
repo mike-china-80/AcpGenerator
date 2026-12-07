@@ -22,6 +22,10 @@ ORCHESTRATION_ROOT = REPO_ROOT / "orchestration"
 
 SIGNAL_MODULES = {"orchestration/control.py"}
 NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowser")
+# The two modules the tree admits: the read-only acpgen GUI (`V15`'s allowlist)
+# and the console's loopback page. The host-side service's client joins this set
+# with its own increment, and it is named here only once it exists.
+NETWORK_ALLOWLIST = {"acpgen/gui.py", "orchestration/web/server.py"}
 GUI_MODULE = "acpgen/gui.py"
 GUI_DENYLIST = (
     "webbrowser",
@@ -77,8 +81,19 @@ class SignalFamilyTests(unittest.TestCase):
 
 
 class NetworkFamilyTests(unittest.TestCase):
-    def test_no_network_import_under_orchestration(self):
-        self.assertEqual(_scanned("orchestration", NETWORK_MODULES), set())
+    def test_the_network_scan_is_an_exact_allowlist_over_both_roots(self):
+        men = _scanned("orchestration", NETWORK_MODULES) | _scanned("acpgen", NETWORK_MODULES)
+        self.assertTrue(NETWORK_MODULES, "an empty pattern set would pass vacuously")
+        self.assertEqual(
+            men,
+            NETWORK_ALLOWLIST,
+            "only the declared modules may import the network stack: the console's "
+            "loopback server and the read-only acpgen GUI",
+        )
+
+    def test_no_urllib_under_orchestration_or_acpgen(self):
+        self.assertEqual(_scanned("orchestration", ("urllib",)), set())
+        self.assertEqual(_scanned("acpgen", ("urllib",)), set())
 
     def test_acpgen_network_import_is_empty_or_gui_only(self):
         found = _scanned("acpgen", NETWORK_MODULES)
