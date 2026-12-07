@@ -1,4 +1,4 @@
-# Consultation record — orchestrator GUI remediation, revisions v2 and v3
+# Consultation record — orchestrator GUI remediation, revisions v2, v3 and v4
 
 | Key | Value |
 | --- | --- |
@@ -169,7 +169,7 @@ Base figures re-measured: guard set `Ran 189 OK`, `test_orchestration_questions 
 
 ### `operator_delegate` — the batch
 
-The five recommended options were adopted, and each carries what it does **not** authorise. `OD-5` approves the plan and its single write, not the landing. `OD-6` moves to CPython `3.14.8` and re-measures, without accepting any risk. `OD-7` adopts the procedure and **reserves the signature**: `agents/itso.md` §3 and §5 place a formal acceptance in the primary thread, and the enumeration must be reconciled into one list first. `OD-8` authorises `R-9` as a short sandboxed increment. `OD-9` authorises a verified backup of the store before the first open, outside the repository and mode-restricted, entered in the `R-A-38` inventory.
+The five recommended options were adopted, and each carries what it does **not** authorise. `OD-5` approves the plan and its single write, not the landing. `OD-6` moves to CPython `3.14.8` and re-measures, without accepting any risk. `OD-7` adopts the procedure and **reserves the signature**: `agents/itso.md` §3 and §5 place a formal acceptance in the primary thread, and the enumeration must be reconciled into one list first. *(Corrected at Part 3: the instrument carries **eight** fields and a UTC expiry inside `(A2, 2027-03-06T00:00:00Z)`.)* `OD-8` authorises `R-9` as a short sandboxed increment. `OD-9` authorises a verified backup of the store before the first open, outside the repository, entered in the `R-A-38` inventory. *(Corrected at Part 3: no restrictive mode is reachable on this mount — measured `chmod 700` → `777` — and the copy is now a row in the inventory itself.)*
 
 Conditions it placed on the plan: `OPD10-01` (the plan pins its own text and approval binds that blob), `OPD10-02` (each clause counted once, no cell citing an id the write neither mints nor amends), `OPD10-03` (a security risk acceptance names the human operator, its enumeration, its blob and its expiry — no delegate answer constitutes one), `-04` (a scope column per `OD`), `-05` (`R-9` lands with a clause or a declared exception).
 
@@ -179,20 +179,20 @@ Conditions it placed on the plan: `OPD10-01` (the plan pins its own text and app
 
 ## What the console decides
 
-The plan is **not approved** by this record. Approval, and the authorisation the single authority write needs, are the console's (`OD-5`).
+The plan is **not approved** by this record. Approval, and the authorisation the single authority write needs, are the console's — as an **unnumbered act and never an `OD`** (`D-21`, which withdraws `OD-5`; see Part 3).
 
 
 ---
 
-# Part 2 — the plan-review step: ten re-rules on v2
+# Part 2 — the plan-review step, third attempt: ten re-rules on v2 (historical — superseded by Part 3)
 
-This part is written by the **plan-review step** (base `7d2f10f`, revision v3 of the plan). It is also the **review-phase instance of the gate record** that `D-18` requires, written **before** the plan is submitted rather than after it is approved (`PR-DOC-04`, `PR-SS-11`, `PR-PD-03`, `PR-TL-10`).
+This part is written by the **plan-review step's third attempt** (base `7d2f10f`, revision v3 of the plan, since superseded by v4 — Part 3). It is also the **review-phase instance of the gate record** that `D-18` requires, written **before** the plan is submitted rather than after it is approved (`PR-DOC-04`, `PR-SS-11`, `PR-PD-03`, `PR-TL-10`).
 
 | Key | Value |
 | --- | --- |
 | Step | plan-review, **third attempt**, read-only. Branch `task/acpgen-v2.3.0`, base `7d2f10f`, tree clean at entry. |
 | Sessions | **ten**, in three waves, each a separate generic subagent briefed with its role id, its profile path `/mnt/c/DEV/AcpGenerator/agents/<id>.md` and `AGENTS.md`, told to read both before acting and to work read-only. Wave 1 `team_lead`, `analyst`; wave 2 `spec_specialist`, `product_designer`, `tester`, `documentalist`; wave 3 `architect`, `developer`, `dba_dwh_specialist`, `operator_delegate`. |
-| Availability | **No required role unavailable.** The `team_lead` exposed no nested delegation tool; the primary thread dispatched its assignments and the wave, which `AGENTS.md` names as the client-side fallback — a **client routing limit, not an unavailable role**. The `itso` was **reused, not re-consulted** (no new security subject; its `WITHHELD` verdict is not this step's to lift). |
+| Availability | **No required role unavailable.** The `team_lead` exposed no nested delegation tool; the primary thread dispatched its assignments and the wave, which `AGENTS.md` names as the client-side fallback — a **client routing limit, not an unavailable role**. The `itso` was **reused at that attempt, not re-consulted** — a ground `RV4-ITSO-11` struck as unverifiable (v2 printed none of the texts, so no subject could be compared); the role was **re-consulted** at the fourth attempt (Part 3). |
 | Method | every wave used the previous wave's findings as its brief; the primary thread reproduced each blocking claim it relied on and marks the rest "reported, not reproduced". Probes used temporary roots outside the repository, the live store was `stat`-ed and never opened, and no external request was made. |
 | Checks re-run, not cited | guard set `Ran 189, OK`; full suite `Ran 1566, OK (skipped=11)`; authority `c607f6d6…`/3498, `PINNED_COMMIT` `5668747`; the plan v2 `5aab134a…`/611 and v1 `375b2cad…`/433 both reproduced. |
 | Pin figures of revision v3 | `sha256` `e07ea596afc646ce7a0cba079cf847904a92e45e0ff9046a55d7fc5704bd6afa`, **868** lines, measured on the on-disk text of the file this record's commit carries. A text cannot carry its own digest, so it is recorded **here** and named in the commit message, and the `documentalist` re-measures all three at approval (`SS10-03`, `PR-SS-06`). |
@@ -226,3 +226,46 @@ This part is written by the **plan-review step** (base `7d2f10f`, revision v3 of
 ## What this record does not do
 
 It does **not** approve the plan. It does not lift the spec gate's `REJECT`, the design gate's `REJECT`, the `tester`'s `PLAN-REJECT` or the `itso`'s `WITHHELD` — none of them is a delegate's to lift, and the `itso`'s own verdict states it does not gate approval. Approval is the console's act and carries no numbered option (`D-21`).
+
+---
+
+# Part 3 — the plan-review step, fourth attempt: eleven re-rules on v3, and revision v4
+
+This part is written by the **plan-review step's fourth attempt** (base `dab9164`, branch `task/acpgen-v2.3.0`, tree clean at entry). It is also the **review-phase instance of the gate record** `D-18` requires, written **before** the plan is submitted rather than after it is approved, and the first instance that also carries **the blob each verdict binds**.
+
+| Key | Value |
+| --- | --- |
+| Step | plan-review, **fourth attempt**, read-only. The artefact reviewed is **v3** — `sha256` `e07ea596…6afa`, **868** lines, at `dab9164` — and the artefact produced is **v4**. |
+| Plan it serves | [`orchestrator-gui-remediation-plan.md`](orchestrator-gui-remediation-plan.md), **revision v4**. This record holds each role's contribution; the plan holds the dispositions, the delta, the increments and the rows. |
+| Sessions | **eleven, in four waves**, each a separate generic subagent briefed with its role id, its profile path `/mnt/c/DEV/AcpGenerator/agents/<id>.md` and `AGENTS.md`, told to read both before acting and to work read-only. Wave 1 `team_lead`, `analyst`, `spec_specialist`; wave 2 `itso`, `product_designer`, `tester`; wave 3 `architect`, `developer`, `dba_dwh_specialist`; wave 4 `documentalist`, `operator_delegate`. |
+| Availability | **No required role unavailable.** The `team_lead` again exposed no nested delegation tool; the primary thread dispatched its assignments and the four waves, which `AGENTS.md` names as the client-side fallback — a **client routing limit, not an unavailable role**. The `itso` was **re-consulted at this attempt**, and v3's ground for reusing it is struck (`RV4-ITSO-11`). |
+| Method | every wave used the previous wave's findings as its brief; independent sessions ran in parallel within a wave; the primary thread reproduced each blocking claim it relied on and labels the rest "reported, not reproduced". Probes used temporary roots outside the repository, the live store was `stat`-ed and hashed and never opened, and no external request was made. |
+| Checks re-run, not cited | guard set `Ran 189, OK`; full suite `Ran 1566, OK (skipped=11)`; authority `c607f6d6…`/`3498` at `PINNED_COMMIT` `5668747`; v3 `e07ea596…`/868 reproduced; `git diff 04d0c09..dab9164 -- spec/` empty. |
+| Pin figures of revision v4 | `sha256` `47c2bc1b1438e8c2c88d45c8a10c918a5bd39ac6570497a94d04dc8f4c468ba7`, **1229** lines, on the on-disk text this record's commit carries; the base commit is `dab9164`. A text cannot carry its own digest and a commit cannot name itself, so the digest is recorded **here** and in the commit message, and the `documentalist` re-measures all three at approval (`SS10-03`, `RV4-SS-01`, `RV4-AR-06`). |
+| Independence | eleven fresh contexts, none sharing one with another or with the twenty-one earlier sessions; `tester` and `itso` sign the same commit only at integration, and neither has signed one at this phase. |
+
+## The verdicts of record, and the blob each binds
+
+| Role | Verdict on v3 | Binds | Its contribution |
+| --- | --- | --- | --- |
+| `team_lead` | **`PLAN-REJECT` as one act** | the plan text at `dab9164` | ruled the **two-act split lawful**, and that it **removes `OD-11` rather than renaming it**; measured the wave total, the declared id ranges, the two commit maps, the census totals and the `D1`/`OD-10` contradictions |
+| `analyst` | **`REJECT`** | the plan text at `dab9164` | `P-1` anchored before its own seed; one request element with no pointer; the §8.2 census summing to 19 for 20 rows; three increments with neither a preview nor a reason; five cells contradicting the tree |
+| `spec_specialist` | **`REJECT`** | the plan text at `dab9164` | reproduced v3's block arithmetic and `SE-2` reading; found the printed texts matching `REQUIREMENT_RE` **zero** times, `OD-10`'s arithmetic, no expiry on the re-issue, the omitted `Version` row, and that all twelve must be printed |
+| `itso` | **`WITHHELD`** at `c607f6d6…`/3498, **not gating approval** | the authority blob, at any landing | the split weakens no control and two strengthen; the re-issuing landing is **consumed**, so v3's "fires either way" is false; a re-issue must print its expiry inside `(A2, 2027-03-06)`; `R-A-36` defines neither landing nor in-range; the `OD-9` copy is a corpus |
+| `product_designer` | **`REJECT for approval`** | the printed bytes and the design record | **scope check: its contribution matches the task and does not drift into any served surface, page, route or renderer**; **no-impact check: one increment is genuinely impact-free (`R-8`) and `R-3` is material**, so v3's "0 none" was false; act A **does** touch the design gate, on the texts |
+| `tester` | **`PLAN-REJECT`, standing** | the row set and the bytes | the split appears in zero bytes of v3; it reverses rather than removes the inversion; `AC-R25` would pin a `*Check:*` naming a class that does not exist; **no row carried the `reading` label**; `AC-R34` must be state-shaped |
+| `architect` | **`REJECT`** | the interfaces and the increment table | the cut breaks no interface and no `AD-01`…`AD-06` inheritance; 28 commit-id loci resolve two ways; no cell says when a pinned `*Check:*` becomes payable; `AD-01`'s withheld names are still dereferenced at four sites |
+| `developer` | **`REJECT` as written**, buildable on its edits | buildability | 33 stale `C9` labels; `R-5`'s six dependencies; five stale operands; the per-object read decided outside the migration; `C0` has no lawful position; both seeds' contracts unstated |
+| `dba_dwh_specialist` | **`REJECT`** | the store, the inventory and the pipelines | the four register clauses admit one buildable implementation; the store-side guard is inert on the path the write orders; the copy is in no census row; `R-A-37` binds no writer and its check cannot fail; `OD-9`'s moment is wrong |
+| `documentalist` | **`REJECT`** | the documentation and the plan's change control | a lawful census must declare unit, keying, exclusion and delimiter, and its generator must be the committed bearer; the act-A record needs a path `T-R5` owns; three live counts, not one; `SE-2`'s premise quoted without its qualifier |
+| `operator_delegate` | **answered `OD-6`, `OD-7`, `OD-8`, `OD-9` at option 1**; `OD-18` returned unanswered; no plan approved, no acceptance signed | the decision instrument | each of the four named its endorser, its option and its scope; `OD-7`'s signature and `OD-18`'s decision reserved to the operator; **the v1 batch adoption withdrawn in full**; `OD-18` verified free |
+
+## What the eleven verdicts decide, read together
+
+The plan's **shape** survived a third time: no session asked for a different cycle, a different scope, or a different set of increments. What did not survive is what has not survived any revision: **the arithmetic, the printed text, the row set and the decision instrument** — and, this time, **the ordering**, which the operator's own `AGENTS.md` determines and which v3 had turned into a question. v4 answers by adopting the lawful order (`D-22`), so the *reason* the plan was unapprovable is gone rather than argued.
+
+**Four findings no role could close, and where each went.** Approval over a rule the operator was asked to waive: removed, by adopting the rule (`OD-11` deleted). `SE-2`'s expired acceptance: carried by act A as `OD-18`, with one field changing and its bound printed. The two-act split: ruled lawful by the `team_lead` and by the `architect`. The standing refusals: recorded per artefact with a named closing event, and **not one of them is called lifted** (`D-24`, §8.4).
+
+## What this record does not do
+
+It does **not** approve the plan. It does not lift the spec gate's `REJECT`, the design gate's `REJECT`, the `tester`'s `PLAN-REJECT` or the `itso`'s `WITHHELD` — none is a delegate's to lift, and the `itso`'s own verdict states it does not gate approval. It does not claim that any acceptance row is green: every row this step changed is measured at act A or act B. And it does not claim a verdict on v4: **the eleven verdicts above are verdicts on v3**, and the re-rule of v4 is owed at act A's blob and at act B's review.
