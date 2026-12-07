@@ -44,4 +44,6 @@ unvalidated LLM output.
 All normative clauses and acceptance criteria are in
 [spec/achat-web-cli.spec](achat-web-cli.spec). Run monitoring and control of this
 CLI are specified in [spec/monitoring.spec](monitoring.spec); the web/Docker
-interface over the ACP is [spec/orchestrator_gui.spec](orchestrator_gui.spec).
+interface over the ACP is out of scope, because Part A section 2 of
+[spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) admits no network
+listener besides the L5 local desktop monitoring GUI.

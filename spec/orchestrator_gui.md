@@ -1,7 +1,8 @@
 # Orchestrator GUI — human-readable mirror (English)
 
-> Derived from spec/orchestrator_gui.spec — the .spec file is the single
-> authority; this mirror states no rule the .spec does not state.
+> **Not in force:** this mirror is not the authority. The governing text is `spec/acpgen_and_monitor.spec`, and the component it described was withdrawn at `bf2a923`.
+>
+> Derived from `spec/acpgen_and_monitor.spec` — the governing authority; this mirror states no rule it does not state.
 
 ## What this is
 
@@ -13,9 +14,6 @@ the earlier idea of a local tkinter window.
 
 ### Orchestrator
 
-The release authority of the repository (release v2.3.0). A single file merges
-three parts, each with its own numbering:
-
 - **orchestration**: the local agent control plane: the `orchestration` console
   (create/start/status/show/stop/resume/retry/approve, agent detection and
   control, sandboxes, transcripts, MCP server, monitoring GUI), the module
@@ -25,6 +23,15 @@ three parts, each with its own numbering:
   fails with open operator decisions, they are printed (`The agent needs
   operator decisions …`) and the run exits 1, as on a non-TTY, even in an
   interactive terminal.
+- `create`, `start <spec-file>` and `sandbox run` carry `--phase {dev,prod}`:
+  the phase is recorded at run creation (`runs.phase`, provenance
+  `runs.phase_source` — `explicit` with an operand, `default` otherwise,
+  default value `dev`) and fixed for the life of the run: `start RUN_ID
+  --phase …` on an existing run is refused (`Error: --phase is set when the
+  run is created; create a new run to change it.`). It reads `  phase
+  <value>` on every `list` row and on line 1 of `status`. `issue-token
+  --sandbox NAME sandbox_run` requires `--phase`; any other `issue-token`
+  operation forbids it.
 - The orchestrator is also integrated into the GUI to be able to trigger a flow
   on the .spec or .md files in French and English
 
@@ -38,7 +45,7 @@ three parts, each with its own numbering:
 - **Maintain**: `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzips
   oversized transcripts.
 - **GUI**: `achat monitor` — local tkinter window (read-only polling, live
-  tail, WCAG 2.2 AA, WSL/SSH-X11/native Windows, modal `default="no"` for the
+  tail, WSL/SSH-X11/native Windows, modal `default="no"` for the
   only mutating action).
 - **MCP**: `mcp` — stdio JSON-RPC server, read-only tools
   (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
@@ -111,6 +118,6 @@ or its environment. Clean shutdown on SIGTERM.
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec) and
+checks are in [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) and
 [AGENTS.md](../AGENTS.md) for the project build team workflow and the blob pin.
 The monitoring.spec GUI is not built.

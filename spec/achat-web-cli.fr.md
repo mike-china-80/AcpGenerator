@@ -46,5 +46,6 @@ sortie LLM non validée.
 Toutes les clauses normatives et critères d'acceptation sont dans
 [spec/achat-web-cli.spec](achat-web-cli.spec). Le monitoring et le contrôle des
 runs de ce CLI sont spécifiés dans [spec/monitoring.spec](monitoring.spec) ;
-l'interface web/Docker au-dessus de l'ACP est
-[spec/orchestrator_gui.spec](orchestrator_gui.spec).
+l'interface web/Docker au-dessus de l'ACP est hors périmètre, la section 2 de
+la Part A de [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec)
+n'admettant aucun écouteur réseau hormis la GUI locale de monitoring L5.

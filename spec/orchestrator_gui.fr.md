@@ -1,7 +1,8 @@
 # Orchestrator GUI — miroir lisible par un humain (français)
 
-> Derived from spec/orchestrator_gui.spec — le fichier .spec est l'unique
-> autorité ; ce miroir n'énonce aucune règle que le .spec n'énonce pas.
+> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte gouvernant est `spec/acpgen_and_monitor.spec`, et le composant qu'il décrivait a été retiré à `bf2a923`.
+>
+> Dérivé de `spec/acpgen_and_monitor.spec` — l'autorité gouvernante ; ce miroir n'énonce aucune règle qu'elle n'énonce pas.
 
 ## Ce que c'est
 
@@ -13,9 +14,6 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
 
 ### Orchestrator
 
-L'autorité de release du dépôt (release v2.3.0). Un seul fichier fusionne trois
-parties, chacune avec sa propre numérotation :
-
 - **orchestration** : le plan de contrôle d'agents local : la console `orchestration`
   (create/start/status/show/stop/resume/retry/approve, détection et contrôle des
   agents, sandboxes, transcripts, serveur MCP, GUI de monitoring), la structure
@@ -24,7 +22,10 @@ parties, chacune avec sa propre numérotation :
 - `start` accepte `--no-stdin` : la console ne lit jamais stdin — quand une
   étape échoue avec des décisions opérateur ouvertes, elles sont imprimées
   (`The agent needs operator decisions …`) et le run sort avec le code 1,
-  comme sur un non-TTY, même dans un terminal interactif. Les questions et décission sont log dans /docs/<spec_name>.spec 
+  comme sur un non-TTY, même dans un terminal interactif. Aucun journal de
+  questions n'est écrit sous `/docs/<spec_name>.spec` : les décisions ouvertes
+  sont persistées dans le registre des questions du magasin de la console
+  (voir `docs/tasks/orchestrator-gui.md`).
 - `create`, `start <fichier-spec>` et `sandbox run` portent `--phase
   {dev,prod}` : la phase est enregistrée à la création de la run
   (`runs.phase`, provenance `runs.phase_source` — `explicit` avec opérande,
@@ -46,12 +47,14 @@ parties, chacune avec sa propre numérotation :
 - **Maintenir** : `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzippe
   les transcripts trop gros.
 - **GUI** : `achat monitor` — fenêtre tkinter locale (polling lecture seule,
-  suivi en direct, WCAG 2.2 AA, WSL/SSH-X11/Windows natif, modale
+  suivi en direct, WSL/SSH-X11/Windows natif, modale
   `default="no"` pour la seule action mutante).
 - **MCP** : `mcp` — serveur stdio JSON-RPC, outils lecture seule
   (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
   token.
-- **Olloma** : docker traffic monitoring and inspect 
+- **Olloma** : le suivi du trafic Docker et l'inspection ne sont pas livrés —
+  un second contrôle dépenserait la seule action mutante de la surface locale
+  (élément refusé, voir `docs/tasks/orchestrator-gui.md`).
 
 ## Gestion des Flux et Pofile agent
 
@@ -126,5 +129,5 @@ n'entre dans l'image ni dans son environnement. Arrêt propre sur SIGTERM.
 ## Où sont les règles
 
 Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
-critères d'acceptation sont dans [spec/orchestrator_gui.spec](orchestrator_gui.spec)
+critères d'acceptation sont dans [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec)
 [AGENTS.md](../AGENTS.md) pour le flux de l'équipe de construction de se projet et le pin du blob. On ne construit pas le gui de monitoring.spec

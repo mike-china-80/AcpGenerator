@@ -65,8 +65,7 @@ Rules:
 
 The spec files under `spec/` form one synchronization set — today the release
 authority `spec/acpgen_and_monitor.spec` and the component specs
-`spec/monitoring.spec`, `spec/achat-web-cli.spec` and
-`spec/orchestrator_gui.spec`.
+`spec/monitoring.spec`, `spec/achat-web-cli.spec` and `spec/achat-web.spec`.
 
 1. When any one of them changes in an approved write, the Spec Specialist
    adapts the others **in the same landing**: cross-references and
@@ -74,9 +73,10 @@ authority `spec/acpgen_and_monitor.spec` and the component specs
    pointer, never a copy), heading-anchored citations, and the bilingual
    mirrors (`<name>.md` / `<name>.fr.md`) of every touched spec.
 2. Semantic coherence: a behaviour change in `monitoring.spec` SHALL be
-   reflected in the HTTP routes of `orchestrator_gui.spec`; a change to the
-   `achat` CLI verbs in `achat-web-cli.spec` SHALL be reflected in
-   `monitoring.spec`; the authority never copies a component clause.
+   reflected in the read surface that Part A section 16 of the authority
+   (`spec/acpgen_and_monitor.spec`) specifies; a change to the `achat` CLI
+   verbs in `achat-web-cli.spec` SHALL be reflected in `monitoring.spec`; the
+   authority never copies a component clause.
 3. Every write under `spec/` follows the blob-pin procedure (sha256 and line
    count before/after in the task note, re-pin constants in
    `tests/test_spec_blob_pin.py`, spec gate, ITSO re-review at the new blob).
