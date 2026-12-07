@@ -73,6 +73,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   admitting the socket-free increments and withholding every listener. No
   behaviour, specification or test is changed by it.
 
+- The plan-review step revised that plan to v6 after eight further consultations
+  in two waves — the Project Lead (verdict: revise again), the Product Designer
+  (scope check on its own contribution), the Spec Specialist, the Tester, the
+  DBA/DWH Specialist, the ITSO, the Developer and the Documentalist (source: the
+  same request; plan-review step of the workflow console; record in
+  `docs/plans/orchestrator-gui-reentry-review.md` section 8). v6 closes the
+  requirement-ID question at seven contiguous `R-A-20`…`R-A-26` clauses, since
+  the authority's requirement grammar matches `R-A` only and a foreign prefix
+  would redden the keyword parity; admits both header shapes in the read-only
+  reader's fingerprint and gives the writer's identity stamp its own clause; adds
+  the phase-pragma invariant test to the increment that would redden it; corrects
+  four acceptance rows that could not fail or could not pass (the guard suite is
+  165 tests, not 163; the locator check named a filter that collects two planted
+  negatives; the dead-citation claim now states its scope, with `CHANGELOG.md` a
+  record covered by its own row; `I1c` moves four count literals, not three);
+  makes the task note single-writer and the wheel list a sequenced slot; and
+  poses a fourth operator decision on the world-writable state store, which is
+  exposure without any listener, plus a fifth on whether the clause write precedes
+  approval. No behaviour, specification or test is changed by it.
+
 - `orchestration start` gains `--no-stdin` (source: operator request on the
   workflow console): the console never reads stdin — when a step fails with
   open operator decisions they are printed (`The agent needs operator

@@ -115,3 +115,56 @@ Refuted in the process: the tester's "`tests.<module>` is not importable" and "n
 ## 7. Handed to the operator
 
 Four decisions, in French, in the plan's `§3.2`: `OD-1` (authorise the `§2` amendment), `OD-2` (the loopback residual, re-phrased so its owner is a named human, with the host mode fix), `OD-3` (the two mirrors: banner stands, deletion is the decision), `OD-4` (the provider and Ollama pages: defer, or read-only later with their own spec pass). Everything else in the plan is either shipped behaviour, a rule-determined correction, or conditional work that starts only after an affirmative answer.
+
+---
+
+## 8. Second plan-review — v5 → v6
+
+| Key | Value |
+| --- | --- |
+| Step | plan-review, read-only. Base `d6539bd0f469001e4c44013ac7431746f03c6d4f` (the plan step closed at `cfd6b8a`; a concurrent run landed `d6539bd` mid-step). |
+| Reviewed artefact | [`orchestrator-gui-reentry-plan.md`](orchestrator-gui-reentry-plan.md) revision v5 → **v6** |
+| Reused input | [`orchestrator-gui-reentry-contributions.md`](orchestrator-gui-reentry-contributions.md) Part B — the nine plan-step consultations. Not repeated. |
+| Consultations this step | **Wave 1** `team_lead` (the `AGENTS.md`-mandated Lead review) and `product_designer` (the scope check on its own recorded contribution) in parallel. **Wave 2** `spec_specialist`, `tester`, `dba_dwh_specialist`, `itso`, `developer`, `documentalist` in parallel, each briefed with wave 1's findings. |
+| Roles not consulted again | `analyst`, `architect` — their plan-step contributions were reused; no review finding contradicted the analyst, and the architect's `V15` claim was resolved three ways in the plan's §8.3 rather than re-consulted. |
+| Independence | Eight separate sessions, each with its role ID, profile path and `AGENTS.md`; none shared a context with another or with the plan step's nine. |
+| Availability gap | The `team_lead`'s runtime exposes **no delegation tool**, in this step as in the plan step. Its six follow-up briefs were dispatched from the primary thread, the case `AGENTS.md` names explicitly. No required role was unavailable. |
+| Files written | this record and the plan. Nothing under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `docs/design/` or `pyproject.toml`. |
+
+### 8.1 Wave 1
+
+**`team_lead` — verdict REVISE AGAIN.** Nine of `TL-R-01`…`TL-R-12` closed; `TL-R-03` re-opened as `TL-R-13`. Four blocking findings:
+
+| ID | Finding |
+| --- | --- |
+| TL-R-13 | The pin-before-review deferral is **recorded, not authorised**, and its justification is false: only `I2b` depends on `OD-1`. `I2a`'s clauses touch no `§2`/`§10`/`§16.8`/`§20.2` text and answer no OD, so a pin is available now and `AGENTS.md`'s order is spec-first. → `OD-5`. |
+| TL-R-14 | The ID question is auto-resolvable and must not be posed; the plan's own text uses `R-A-25/26/27` as decided, needs six ids where the gate's range offers five, and `R-PD-11`/`R-PD-12` cannot exist because `REQUIREMENT_RE` accepts `R-A` only. |
+| TL-R-15 | `R-A-26` is pinned **before** `I3b` runs and `I3b` falsifies it: the clause admits `(0,0)` while `AC-23` demands non-zero. |
+| TL-R-16…26 | `AC-28` does not reproduce (`163` vs `165`); `AC-18`'s `-k resolve` cannot fail; `AC-04`'s scope hides the `CHANGELOG.md` occurrences; §5's ownership is not disjoint against the live tree; the `0777` store has no disposition on the refusal branch (`TL-R-20` → `OD-4`); the notice's position contradicts `IT-C1`; plus errata (`:112` → `:131`, stale store figures, the `V15` over-scope). |
+
+**`product_designer` — "design contribution DOES NOT MATCH SCOPE", corrected.** Two no-impact classifications were wrong (`I5`, `I7`); v5 cited six design identifiers it never issued (`R-PD-11`…`R-PD-15`, `PD-R-09`); `PD-R-08` the delegated-answer sentence was dropped from `I4`; `PD-R-10` the hub row named `OD-3` where `OD-2` applies; `PD-R-11` no substitute for the provider/Ollama loss; `PD-R-12` `§2.2` had no reopening column; `PD-R-13` `achat transcript` has no `--follow` (the follow ships as `orchestration transcript --follow`); `PD-R-14` **four** count literals, not three; `PD-R-15` the register's block header was unspecified; `PD-R-16` no row for the shipped MCP/control verbs; `PD-R-17` the profiles browser's second column; `PD-R-18` **no no-impact reason was recorded anywhere**; `PD-R-19` an unevidenced `WCAG 2.2 AA` claim in the mirrors. Every one of these is applied in v6.
+
+### 8.2 Wave 2
+
+| Role | Ruling |
+| --- | --- |
+| `spec_specialist` | `SS-07` no `R-PD-*` may be pinned (invisible to the scan, reddens the keyword parity at `tests/test_spec_truthup.py:471-475`). `SS-08` the mint is contiguous above the `R-A-16`…`R-A-19` block `D-19` reserves; this plan takes seven, `R-A-20`…`R-A-26`, and records that `D-19`'s boundary moves so the `achat` plan renumbers from `R-A-27`. `SS-09` the exact forced edits: `:85-103` block entry, `:467` re-derived tuple, `:645-649` `4 → 5`, `:485` when the write records its own `S1` item, `PINNED_COMMIT` = the `I2a` commit. `SS-10` the notice is the first line of the banner block below the H1 (so line 3), with `IT-C1` re-worded. |
+| `tester` | `TS-R-09` `AC-28` = `165` today with a per-module shape, and the rows are not parametric (`def test_` count == `Ran` count). `TS-R-10` the locator's real test is in `DerivationTests`. `TS-R-11` `AC-04` must state its scope; `AC-05`'s markers are `≥5`, not `2`. `TS-R-12` four literals, `:499`'s floor untouched, `test_design_asbuilt.py` has none. **PLAN-ACCEPT** once those four rows are corrected. |
+| `dba_dwh_specialist` | `DBA-03` `R-A-22` admits both header shapes; the stamp becomes its own clause with a check that a second open moves no mtime. `DBA-04` the stamp must not reuse `achat`'s `0x41434854`, measured to make its gate admit an `orchestration` store. `DBA-05` `I3b` must amend `test_no_schema_version_pragma_is_used`. `DBA-06` the table set must be derived from the writer's declaration, because `I3a` takes the store from 7 to 11 tables after the pin. Pipeline impact re-measured nil. |
+| `itso` | `IT-N14` the notice position, with the re-worded `IT-C1`. `IT-N15` `V15` is **already false** on a literal reading (`tests/test_acpgen_gui.py:26`), so `I2b` must scope it to the §4 roots and to a module that exists only from its own commit. `IT-N16` the `0777` store needs **`OD-4`**, independent of `OD-1`; refusing the surface makes `IT-N7` moot but leaves `IT-N8` open, because the exposure exists without a socket. Verdict at `2df8299c…`/3304 unchanged; `I2b`/`I4`/`I5`/`I6` withheld. |
+| `developer` | `DV5-12` `pyproject.toml` is **sequenced** (the `achat-web-cli` hunks landed at `d6539bd`); `tests/support/staticscan.py` and `tests/test_suite_size.py` have no writer in this plan; the scan modules stay separate files sharing one harness. `DV5-13` the reader must expose eight names and no `lock`/`recover`/write method, measured by AST and `dir()`. `DV5-14` the four `orchweb` test modules and their planted baselines; a naive scan of an absent package is green and empty, so the module tuple must be pinned. `DV5-15` the payload is feasible, `text` needs a column, and a masking row is owed — but a design gate is not warranted. |
+| `documentalist` | `DOC-23` the task note has one writer, the `documentalist`, with the gate record as a verbatim annex. `DOC-24` `OD-3` option 3 struck: a French-only mirror is not the bilingual pair `AGENTS.md` defines. `DOC-25` **a pin is a content digest**, so `5364a72a…`/3251 is measurable at `1aaa4e2` and the Lead's "not a git object" ground proves nothing. `DOC-26` the notice under `## [Unreleased]` governs all nine occurrences; annotation, never correction. `DOC-27` `AC-06` rewritten to check single authorship. |
+
+### 8.3 Disagreements reconciled
+
+| Disagreement | Resolution |
+| --- | --- |
+| `team_lead` vs `documentalist` on `5364a72a` | The `documentalist` wins on measurement: the pin is a sha256 digest; `git cat-file -t` fails for every pin, including the one the v4 record accepted. The plan's "two pins back" figure stands, now with the commit that carries it. |
+| `architect` vs v5 on `V15` | Both were partly right. The sentence is already false literally; the scan is green because it covers two roots. `I2b` must scope the sentence to the package roots. |
+| `product_designer` vs `developer` on `I5` | Reconciled as **narrow** design impact: the payload carries the endorsement as data and masks at write, reviewed as a contract, not gated as a surface. |
+| `itso` vs `spec_specialist` on the notice's physical line | Same rule, different arithmetic: the notice is the first line of the banner block below the H1 — line 3, because line 2 is blank. `AC-02` measures the order, not the raw index. |
+| `spec_specialist` vs this plan on the ID count | The gate minted six (`R-A-20`…`R-A-25`); the DBA's stamp obligation is a seventh, so the plan takes `R-A-20`…`R-A-26` and records the consequence for the `achat` plan. |
+
+### 8.4 Handed to the operator
+
+**Five** decisions, in French, in the plan's §3.2, none carrying a `recommended` option: `OD-1` (authorise the `§2`/`§4`/`V10`/`V12`/`V15` amendment), `OD-2` (the loopback residual, nominally and time-bounded), `OD-3` (the two repaired mirrors; the French-only option is withdrawn as unlawful), `OD-4` (**new**: the `0777` store and its unmasked request texts, independent of `OD-1`), `OD-5` (**new**: pin `I2a`'s clauses before approval, or authorise the deferral in writing). The plan is approvable as a **staging** plan; implementation authorisation is not granted by it.
