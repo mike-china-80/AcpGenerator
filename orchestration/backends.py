@@ -217,6 +217,17 @@ def step_prompt(store, run, step, operator_answers=None):
         "Database verification may use approved application entry points only.",
         f"Operator request:\n{run['request']}",
     ]
+    if run["phase"] == "dev":
+        sections.append(
+            "This run is in phase dev, where nothing blocks (agents/team_lead.md rule 10). "
+            "Do not return questions, and do not set ok to false for an open decision, a "
+            "withheld verdict or an advisory, security included. Take the most prudent "
+            f"reversible option, record it in docs/tasks/run-{run['id']}-decisions.md (choice, "
+            "reason, question for the operator; open findings as reservations with owner and "
+            "reopen condition), commit it and continue. Answers the operator wrote in that "
+            "file are binding. A defect that implement can fix still fails review. Never "
+            "commit a secret."
+        )
     if step["status"] == "stopped" and step["thread_id"]:
         sections.append(
             "The operator resumed this interrupted step. Continue with the existing context "

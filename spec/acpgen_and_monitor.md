@@ -15,7 +15,8 @@ parts, each with its own section numbering:
   §11.5 records what a blocked run is asked and how: the questions register,
   its 80-column block, the mask applied at write and at every print, and the
   writer's identity stamp. The console never waits on stdin: only
-  `start --stdin` prompts. `--max-retries`
+  `start --stdin` prompts. Nothing
+  blocks in a `dev` run. `--max-retries`
   defaults to 50. Section 20 documents the end of a run: the ACP flow,
   the eleven `agents/` profiles with the dimension each gates (including
   `operator_delegate`, which gates none), and the console, whose presentation it

@@ -14,4 +14,5 @@ of `plan-review` attempt 12.
    the ITSO admits it: host only, off by default, one WARNING line, refused off
    loopback.
 
-Goal of the run: deliver as fast as possible, phase `dev`.
+Goal of the run: deliver as fast as possible, phase `dev`. In `dev` nothing
+blocks, security included; open points are reservations for later iterations.

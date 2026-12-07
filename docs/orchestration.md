@@ -84,7 +84,8 @@ stops. A step that eventually passes lets the run continue to the end.
 Operator decisions inside the loop: when a failed attempt's `OUTCOME` carries a
 `"questions": [{"question": "...", "choices": [...]}]` list (decisions that
 belong to the operator), **the console never waits for you**: it prints them,
-records them and exits `1`. Only `start RUN_ID --stdin`, on a terminal,
+records them and, in `prod`, exits `1`; in `dev` it runs the step again and
+the agent decides. Only `start RUN_ID --stdin`, on a terminal,
 prompts for each question —
 numbered choices when `choices` is given, free text otherwise, Enter to skip —
 and feeds the answers into the next attempt's prompt

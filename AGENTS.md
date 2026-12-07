@@ -71,6 +71,11 @@ unavailable roles and their impact. If implementation depends on an unavailable
 role, ask the user whether to proceed with the available roles. The tester and
 ITSO conduct their required integration reviews in independent sessions.
 
+- **Nothing blocks in `dev`** (`agents/team_lead.md` rule 10): in a `dev` run,
+  open decisions and findings, security included, are recorded in
+  `docs/tasks/run-<RUN_ID>-decisions.md` and block neither a step nor the
+  integration, including the approvals required under "Task branches and
+  releases". `prod` keeps every gate.
 - Operator decisions (OD-*) are answered in batch by the `operator_delegate`,
   which always takes the option marked **recommended**
   (`agents/operator_delegate.md`). The Project Lead compiles the OD follow-up

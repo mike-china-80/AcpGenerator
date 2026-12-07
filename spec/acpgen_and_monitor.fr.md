@@ -16,7 +16,8 @@ parties, chacune avec sa propre numérotation :
   bloquée et comment : le registre des questions, son bloc à 80 colonnes, le
   masque appliqué à l'écriture et à chaque impression, et l'estampille
   d'identité de l'écrivain. La console n'attend jamais sur stdin : seul
-  `start --stdin` pose des questions.
+  `start --stdin` pose des questions. Rien
+  ne bloque dans une run `dev`.
   `--max-retries` vaut 50 par défaut. La section 20 documente la fin d'une run : le flux
   ACP, les onze profils `agents/` avec la dimension que chacun gate (dont
   `operator_delegate`, qui n'en gate aucune), et la console, dont la présentation

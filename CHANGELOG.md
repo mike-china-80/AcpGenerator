@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Nothing blocks in a `dev` run** (source: operator decision;
+  `spec/acpgen_and_monitor.spec` `S1-29`): open decisions and findings, security
+  included, are recorded as reservations in `docs/tasks/run-<RUN_ID>-decisions.md`
+  and stop neither a step nor a delivery. `prod` is unchanged.
 - `spec/orchestrator_gui.spec` is restored as v2.0, a draft not in force, rewritten
   from `spec/orchestrator_gui.fr.md` (source: operator request): flow launch, AI
   providers, local Ollama model and open points. `AGENTS.md` names its owners.

@@ -1162,8 +1162,9 @@ second writer, a second mask, or a second key set.
 `orchestration start` SHALL NOT read standard input, on a terminal or not, with
 the one exception of `start --stdin` on a terminal: a step that ends with
 open operator decisions has them printed - the sentence `The agent needs
-operator decisions …` followed by the block of `R-A-24` - and the run exits `1`,
-so a run can never wait on a prompt nobody is watching. `create` reports an
+operator decisions …` followed by the block of `R-A-24` - and the run exits `1`
+in phase `prod`, while in phase `dev` the step runs again within the retry budget
+and decides itself, so a run can never wait on a prompt nobody is watching. `create` reports an
 existing run and creates a fresh one without asking, and the application and
 `git` processes the console spawns receive no standard input; the block is printed
 whether or not the register write succeeds, because a decision stored is not a
@@ -2374,7 +2375,9 @@ the gate an in-range advisory imposes was stated in a release document, and the
 two corpora an audit prefix and a verified backup add were recorded in no
 inventory at all. This section states those four subjects once, normatively, and
 it binds the landings that follow the blob which writes it rather than any
-landing before it.
+landing before it. The gate is a `prod` gate: in a `dev` run every `WITHHELD`
+verdict and every block of this section is recorded as a reservation and blocks
+neither a step nor a landing (`agents/team_lead.md` rule 10).
 
 **R-A-34 (the consultation record and the refusal default).** The mandatory
 consultation set is the six sources of `agents/itso.md` §1 - NVD/CVE, the GitHub
@@ -3705,6 +3708,11 @@ in prose and the naive count does not reproduce.
     the same reason. The default of `start --max-retries` moves from 3 to 50.
     No requirement id is minted, so the id set is unmoved; the
     `S1` markers run to 28.
+
+29. **S1-29 - nothing blocks in `dev`.** By operator decision, a `dev` run records
+    open decisions and findings, security included, as reservations: `R-A-20`
+    runs the step again instead of exiting, and the gate of section 21 applies to
+    `prod` alone. No requirement id is minted; the `S1` markers run to 29.
 
 Two consequences worth stating once, because they are easy to lose:
 

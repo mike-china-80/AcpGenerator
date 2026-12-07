@@ -21,8 +21,8 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
   les règles de phase des runs.
 - La console n'attend jamais sur stdin : quand une étape échoue avec des
   décisions opérateur ouvertes, elles sont imprimées (`The agent needs
-  operator decisions …`) et le run sort avec le code 1, même dans un terminal
-  interactif. Pour répondre au clavier, il faut le demander avec `start RUN_ID
+  operator decisions …`) et le run sort avec le code 1 en `prod` ; en `dev` rien
+  ne bloque et l'étape est relancée. Pour répondre au clavier, il faut le demander avec `start RUN_ID
   --stdin`. `create` ne pose pas de question. Une étape en échec est
   relancée jusqu'à 50 fois par défaut (`--max-retries`). Aucun journal de
   questions n'est écrit sous `/docs/<spec_name>.spec` : les décisions ouvertes

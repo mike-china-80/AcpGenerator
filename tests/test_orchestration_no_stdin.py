@@ -9,7 +9,8 @@ questions (``print_questions``) and exits 1; the control is a planted
 * ``AC-NS-3`` - ``--stdin`` + TTY: ``ask_operator`` is called;
 * ``AC-NS-4`` - ``--stdin`` + non-TTY: zero stdin reads;
 * ``AC-NS-5`` - the withdrawn ``--no-stdin`` is refused by the parser;
-* ``AC-NS-6`` - ``create`` on an already-known request never asks.
+* ``AC-NS-6`` - ``create`` on an already-known request never asks;
+* ``AC-NS-7`` - phase ``dev``: the step is retried instead of stopping.
 """
 
 import contextlib
@@ -47,8 +48,8 @@ class NoStdinTests(unittest.TestCase):
         self.store = Store(self.workspace / ".acp-orchestrator")
         self.addCleanup(self.store.close)
 
-    def _run_steps(self, *, isatty, stdin=False, max_retries=3, ask_operator=None):
-        run_id = self.store.create("vibe", "a request", [("plan", [])])
+    def _run_steps(self, *, isatty, phase="prod", stdin=False, max_retries=3, ask_operator=None):
+        run_id = self.store.create("vibe", "a request", [("plan", [])], phase=phase)
         args = types.SimpleNamespace(
             run=run_id, action="start", max_retries=max_retries,
             acknowledge_uncertain=False, no_deliver=True, stdin=stdin,
@@ -94,6 +95,13 @@ class NoStdinTests(unittest.TestCase):
     def test_stdin_flag_without_a_terminal_never_reads_stdin(self):
         """`AC-NS-4`."""
         self.assert_printed_and_not_asked(*self._run_steps(isatty=False, stdin=True))
+
+    def test_dev_runs_the_step_again_instead_of_stopping(self):
+        """`AC-NS-7`: in dev, questions never end the run before the budget."""
+        code, out, ask = self._run_steps(isatty=True, phase="dev", max_retries=2)
+        self.assertEqual(code, 1)  # the fake step never passes
+        self.assertIn("auto-retry 2/2", out)
+        ask.assert_not_called()
 
     def test_the_withdrawn_flag_is_refused(self):
         """`AC-NS-5`."""

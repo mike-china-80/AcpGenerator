@@ -21,7 +21,7 @@ the earlier idea of a local tkinter window.
   phase rules.
 - The console never waits on stdin: when a step fails with open operator
   decisions, they are printed (`The agent needs operator decisions …`) and the
-  run exits 1, even in an interactive terminal. To answer at the keyboard, ask
+  run exits 1 in `prod`; in `dev` nothing blocks and the step runs again. To answer at the keyboard, ask
   for it with `start RUN_ID --stdin`. `create` never asks. A failed step is retried up to
   50 times by default (`--max-retries`).
 - `create`, `start <spec-file>` and `sandbox run` carry `--phase {dev,prod}`:

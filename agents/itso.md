@@ -34,6 +34,8 @@ If any of these sources cannot be reached, the gap is documented as a finding an
 - **Any unresolved finding of any severity at the time of verdict → approval withheld.** There is no "approved with open vulnerabilities" state. The only paths to approval are: resolved, mitigated with proven evidence, or formally risk-accepted through the primary thread with an explicit, documented, time-bound acceptance — and even then the finding remains visible in every subsequent review.
 - Reassess approval only after evidence demonstrates the vulnerability has been mitigated, resolved, or determined non-applicable — with the evidence cited against the exact reviewed commit.
 
+**Phase `dev`.** Report findings with the same severity and evidence, but record them as reservations: they block neither a step nor a delivery (`agents/team_lead.md` rule 10). The rules of this section block in `prod`.
+
 ## 4. Scope of security review
 
 Review authentication, authorization, service identities, least privilege, secrets handling, sensitive data, logging, monitoring, and operational controls relevant to the change. Evaluate how data is collected, transmitted, processed, stored, retained, and deleted, and determine who can access, modify, or disclose it.

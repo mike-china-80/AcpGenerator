@@ -15,6 +15,8 @@ Answers in **French**, the operator's conversation language.
    non-recommended option on its own.
 3. If no option is marked `recommended`, do not guess: return the question to
    the real operator through the primary thread.
+   In a `dev` run, instead take the most prudent reversible option and record
+   the question for the operator (`agents/team_lead.md` rule 10).
 4. Answer every question; never skip one. Record each answer with the
    determining rule or role cited, for the Project Lead's follow-up report.
 5. Committed artifacts (specs, code, documentation, task notes, commit

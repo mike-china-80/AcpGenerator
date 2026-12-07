@@ -10,13 +10,9 @@ cd /mnt/c/DEV/AcpGenerator
 git switch task/orchestrator-gui 2>/dev/null || git switch -c task/orchestrator-gui
 
 REQUEST='Implement spec/orchestrator_gui.spec (component v2.0).
-Goal: deliver as fast as possible. This is a dev phase run: bypass non-critical
-issues (agents/team_lead.md rule 8), record them, keep increments small.
-Operator decisions: open point 1 is a host-side service for the write actions,
-the UI staying in Docker; open point 2, amend Part A section 2 of the authority
-through the normal gate; open point 3 is the ITSO ruling, and no key characters
-are shown until it is given. Answer every other OD through the operator_delegate
-with the recommended option instead of returning questions to the console.
+Goal: deliver as fast as possible, small increments, more iterations follow.
+Apply the operator answers in docs/tasks/orchestrator-gui-decisions.md and reuse
+the plan work already committed on this branch.
 Work on branch task/orchestrator-gui and leave the worktree committed.'
 
 RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
@@ -24,8 +20,12 @@ echo "$RUN_ID" > .acp-orchestrator/last-run-id
 mkdir -p build/previews
 
 tmux new-session -d -s acpgen \
-  "python -u -m orchestration start $RUN_ID 2>&1 | tee -a build/previews/run-$RUN_ID.log"
+  "python -u -m orchestration start $RUN_ID --acknowledge-uncertain 2>&1 | tee -a build/previews/run-$RUN_ID.log"
 ```
+
+In phase `dev` nothing blocks: open points, security included, are recorded in
+`docs/tasks/run-$RUN_ID-decisions.md`. Write your answers in that file.
+`--acknowledge-uncertain` also retries an interrupted step.
 
 When the run completes, `start` delivers: it merges the branch into `main`,
 pushes, and cuts the release read from the authority's `Version` row. It retries
@@ -62,40 +62,4 @@ step in progress, check for partial work, then restart:
 tmux kill-session -t acpgen
 git status
 python -m orchestration start "$RUN_ID" --no-deliver --acknowledge-uncertain
-```
-
-## Answer a run's questions and restart it
-
-Write the answers in `docs/tasks/orchestrator-gui-decisions.md`, commit them,
-then start the run through this launcher, which adds that file to the prompt of
-every step:
-
-```bash
-cd /mnt/c/DEV/AcpGenerator
-RUN_ID=$(cat .acp-orchestrator/last-run-id)
-mkdir -p build/previews
-
-cat > build/previews/start_with_decisions.py <<'PY'
-import sys
-from pathlib import Path
-
-sys.path.insert(0, ".")
-import orchestration.__main__ as console
-
-DECISIONS = Path("docs/tasks/orchestrator-gui-decisions.md").read_text(encoding="utf-8")
-original = console.step_prompt
-
-
-def step_prompt(*args, **kwargs):
-    return (original(*args, **kwargs)
-            + "\n\nRecorded operator decisions. Apply them, do not ask them again:\n"
-            + DECISIONS)
-
-
-console.step_prompt = step_prompt
-sys.exit(console.main(sys.argv[1:]))
-PY
-
-tmux new-session -d -s acpgen \
-  "python -u build/previews/start_with_decisions.py start $RUN_ID 2>&1 | tee -a build/previews/run-$RUN_ID.log"
 ```

@@ -392,11 +392,16 @@ def run_steps(store, workspace, args):
                         return 1
                     if questions and not prompting:
                         print_questions(store, run_id, attempt_id, questions)
-                        return 1
+                        # In dev nothing blocks: the step runs again and decides.
+                        if run["phase"] != "dev":
+                            return 1
                     if retries_used < max_retries:
                         retries_used += 1
                         if questions:
-                            operator_answers = ask_operator(questions)
+                            operator_answers = (
+                                ask_operator(questions) if prompting
+                                else [(q["question"], None) for q in questions]
+                            )
                         fix_target = FIX_LOOP_TARGET.get(step["name"])
                         store.retry(run_id, fix_target or step["name"], True)
                         if fix_target:
@@ -441,7 +446,7 @@ def run_steps(store, workspace, args):
                             flush=True,
                         )
                         continue
-                    if questions:
+                    if questions and prompting:
                         print_questions(store, run_id, attempt_id, questions)
                     return 1
                 if status == "stopped" or args.action == "retry":
