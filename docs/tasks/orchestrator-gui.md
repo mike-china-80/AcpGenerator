@@ -185,7 +185,10 @@ the parent commit carried are all still present.
 ## 6. The re-pin record, four lines per `spec/` write, on two writes
 
 Two writes touch `spec/` this cycle, `I2a` and `I7`, each on two commits (`C1`
-writes the text, `C2` re-pins). The four lines below are owed **before and after
+writes the text, `C2` re-pins), plus **one correction write** made after the
+independent `ITSO` review found two defects in the text `I7` had just pinned: a
+check that named a phrase whose only occurrence was itself, and a mask limb with
+no writer. The correction has the same two-commit shape and is recorded below. The four lines below are owed **before and after
 each** write, as `AGENTS.md` ("Re-pin procedure") requires: the revision, the
 sha256, the line count, and whether the blob differs from the previous pin. The
 `spec_specialist` is the single physical writer and fills the placeholders in a
@@ -235,7 +238,29 @@ C2  sha256 / line count:              unchanged from `C1`
 C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `af15a06`
 ```
 
-Both writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
+**Correction write** — `R-A-23` and `R-A-30` only, after the review. Before it,
+at `b2220f5`:
+
+```
+git rev-parse HEAD:                  b2220f52638c2a79b04512b407bb9aab8a527caf
+sha256 spec/acpgen_and_monitor.spec: cd6c25ba361777b00b54d3391e5b9ccfd99eeca7a1954b2172a9b272e839d22f
+line count:                          3486
+differs from the previous pin:       no — the `I7` `C2` pin still named it
+```
+
+After it, at `C1` (`7240750`) and at `C2` (`bb69a4a`):
+
+```
+C1  git rev-parse HEAD:               72407505b938bab902410d788433aaa3032c05d6
+C1  sha256 spec/acpgen_and_monitor.spec: c4755aebe8f219540f866d7cd58a299843fe25607e779c830bdd5a787265eb9f
+C1  line count:                       3491
+C1  differs from the previous pin:    yes — `cd6c25ba…`/3486 → `c4755aeb…`/3491 (`+5`)
+C2  git rev-parse HEAD:               bb69a4a (the re-pin)
+C2  sha256 / line count:              unchanged from `C1`
+C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `7240750`
+```
+
+All three writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
 mechanism, not an accident, and the two SHAs of each write are recorded above
 before the landing. No verdict taken at an earlier blob carries over: the
 specification gate and the ITSO review are re-issued at `59de1d0e…`/3406 and
@@ -343,11 +368,11 @@ The code, spec and design landings, each command with its value:
 
 | Check | Value |
 | --- | --- |
-| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions` | `Ran 34 tests`, `OK` |
+| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions` | `Ran 38 tests`, `OK` |
 | `… -m unittest test_orchestration_phase_migration` | `Ran 20 tests`, `OK`, the identity-stamp case observed **red before** its amendment |
 | `… -m unittest test_design_checklist test_design_asbuilt` | `Ran 74 tests`, `OK` |
-| `… -m unittest test_spec_blob_pin test_static_scans test_design_checklist test_design_asbuilt test_release_docs test_spec_truthup` | `Ran 188 tests`, `OK` - the guard set, at `8fc8963` |
-| `… -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1557 tests`, `OK` (skipped=11), 78.6 s |
+| `… -m unittest test_spec_blob_pin test_static_scans test_design_checklist test_design_asbuilt test_release_docs test_spec_truthup` | `Ran 189 tests`, `OK` - the guard set, at `bb69a4a` |
+| `… -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1562 tests`, `OK` (skipped=11), 80.9 s |
 | `grep -c no-stdin spec/acpgen_and_monitor.spec` (AC-09) | `3` |
 | `grep -c '^### 11\.' spec/acpgen_and_monitor.spec` (AC-09) | `5` |
 | `grep -cE '^- \*\*13\.[0-9]' spec/acpgen_and_monitor.spec` (AC-39) | `6`, unchanged: no `13.7` |
@@ -362,7 +387,7 @@ The code, spec and design landings, each command with its value:
 | the absent-package form (AC-11, AC-49) | `git ls-files 'orchweb/*'` reads `0`, `git status --porcelain -- orchweb/` is empty, and the socket importer set is `acpgen/gui.py` alone - never a count over a missing operand |
 | `git diff --stat e3a06b0..HEAD -- pyproject.toml` (AC-14) | empty - nothing is packaged this cycle |
 | `grep -c 'executescript' orchestration/state.py` (AC-20) | `1`, the pre-existing base-schema call |
-| `grep -c 'PRAGMA application_id' orchestration/state.py`; `grep -c 'PRAGMA user_version' orchestration/state.py` (AC-23) | `2` - one presence read and one write; `0` |
+| `grep -c 'PRAGMA application_id' orchestration/state.py`; `grep -c 'PRAGMA user_version' orchestration/state.py` (AC-23) | `3` - the docstring, the presence read and the write; `0`. The pin is one **write**, which the abbreviation test asserts line by line rather than by this count |
 
 ### Advisory consultation
 
@@ -372,10 +397,19 @@ scope. The stamps are the instants of this landing's queries; a record's own
 
 | Identifier | Feed and query | UTC stamp | Scope and disposition |
 | --- | --- | --- | --- |
-| `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fix published**, in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
-| `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is pinned without an implementation and **no mitigation is claimed**. |
-| `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range, **unreachable**: `0` `ssl` imports measured across `acpgen/`, `orchestration/` and `achat/`. Not closed on unreachability alone. |
+| `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fixed release at the stamp** - upstream references list the fixes in `pypa/setuptools` PR #5375 and #5398, which is not the same statement as "no fix exists" - in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
+| `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is **held**, not pinned - it is absent from the authority by design and lands with the reader - and **no mitigation is claimed**. |
+| `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range. **No first-party TLS call site**: `0` `ssl` imports and no `wrap_socket`/`wrap_bio` use across `acpgen/`, `orchestration/` and `achat/`; an `import http.server` does load `ssl` transitively, so the claim is scoped to what was measured and the CVE stays open. |
 | `CVE-2026-12890` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-12890`, `totalResults 0` | `09:27:22.512Z` (the instant the figure was recorded) and re-queried at `2026-12-07T11:56:14.788Z`, still `totalResults 0` | **STRUCK in writing.** NVD returns no record, and a third-party advisory names the identifier. The row asserts that **no NVD record was returned**, never that the identifier does not exist. |
+
+| `ruamel.yaml` `0.19.1` | PyPI release index and the third-party indexes the review reached | `2026-12-07T12:17Z`-`12:18Z` | **No in-range advisory returned**; the installed version is the latest non-vulnerable release. A zero result is a row, not an omission. |
+| `oracledb` `4.0.1` | same indexes | same window | **Not installed** (optional `db` extra) and no in-range advisory returned for the released line; nothing in this landing reaches it, because `orchestration` imports no database driver. |
+
+**One gap the review closed and one it could not.** The PSF security-announce page
+was reached by the review (the 2026-09-30 post carrying `CVE-2026-19553`), so the
+earlier "three sources refused" was one source too many. CISA KEV and the GitHub
+advisory API were refused again, by the review as by the writer, so KEV
+membership stays **unknown** rather than clean.
 
 **The consultation gap.** CISA KEV, the GitHub advisory API and the PSF page all
 refused automated access in this cycle's consultation. No KEV membership is
