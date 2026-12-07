@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The `achat` web-purchase component's frozen contract (source:
+  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
+  increment `I2a`): `achat_web` now exists as six of its fifteen declared modules
+  — the two key sets (`OFFER_FIELDS`, fourteen names, and `JSON_KEYS`, eleven),
+  the nine step names, `SCHEMA_VERSION`, the exit surface with `EXIT_DECLINED`
+  reading `3` and no base code re-declared, the `achat-web` console script and
+  `python -m achat_web`, and the closed exit table in the parser's epilog. The
+  declared-module literal is fifteen and carries no `actions` module: the
+  purchase stops at gate 2. `tests/support/staticscan.py` gains an additive
+  `import_triples` and one shared `closure` resolver, its three legacy helpers
+  unchanged, and `tests/test_web_models.py` with
+  `tests/test_web_static_scans.py` assert the literals, the containment of the
+  created set, the empty network-import set and the reverse equality over the
+  complete fifteen-name universe, each with a planted control. Task note:
+  `docs/tasks/achat-web-cli-i2a.md`.
+
 - The `achat` web-purchase component's governing specification (source:
   `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
   increment `I1`): `spec/achat-web.spec` lands as the component's one live text —

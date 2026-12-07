@@ -615,3 +615,109 @@ def fixture_modules(directory):
     docstring_module.write_text(DOCSTRING_FIXTURE, encoding="utf-8")
     real_module.write_text(REAL_IMPORT_FIXTURE, encoding="utf-8")
     return docstring_module, real_module
+
+
+class ImportClosure(NamedTuple):
+    """The import closure of a root set: its dotted names and the files they name."""
+
+    modules: frozenset
+    paths: tuple
+
+
+def import_triples(path):
+    """The ``(level, module, name)`` triples imported by ``path``, untruncated.
+
+    ``import achat.monitoring.record`` yields ``(0, "achat.monitoring.record",
+    None)``, ``from achat.monitoring.record import Store`` yields ``(0,
+    "achat.monitoring.record", "Store")`` and ``from .fetch import page`` yields
+    ``(1, "fetch", "page")``. Keeping the dotted name whole is the point:
+    :func:`imported_modules` truncates ``achat.monitoring.record`` to ``achat``,
+    so an import-set equality written through it is silently wrong on correct
+    code. This reader is additive and the three older helpers stay unchanged,
+    because ten test modules read them as their oracle.
+    """
+
+    triples = set()
+    for node in ast.walk(parse(path)):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                triples.add((0, alias.name, None))
+        elif isinstance(node, ast.ImportFrom):
+            level = node.level or 0
+            for alias in node.names:
+                triples.add((level, node.module, alias.name))
+    return triples
+
+
+def _under(dotted, prefix):
+    """True when ``dotted`` is ``prefix`` or one of its submodules."""
+
+    return bool(dotted) and (dotted == prefix or dotted.startswith(prefix + "."))
+
+
+def _module_file(root, dotted):
+    """The file a dotted module name denotes under ``root``'s parent, or ``None``."""
+
+    base = Path(root).parent.joinpath(*dotted.split("."))
+    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _package_of(dotted, path):
+    """The package a module belongs to: itself for an ``__init__``, else its parent."""
+
+    if Path(path).name == "__init__.py":
+        return dotted
+    return dotted.rsplit(".", 1)[0] if "." in dotted else ""
+
+
+def _candidate_names(level, module, name, package, prefix):
+    """The dotted names one import triple can denote, everything outside dropped."""
+
+    if level:
+        anchor = package
+        for _ in range(level - 1):
+            anchor = anchor.rsplit(".", 1)[0] if "." in anchor else ""
+        base = anchor if not module else (anchor + "." + module if anchor else module)
+    else:
+        base = module or ""
+    candidates = [base] if base else []
+    if name and base:
+        candidates.append(base + "." + name)
+    return [candidate for candidate in candidates if _under(candidate, prefix)]
+
+
+def closure(root, roots):
+    """The import closure of ``roots`` inside the package rooted at ``root``.
+
+    One resolver, so that two assertions needing a closure cannot derive it twice
+    and neither re-implements name-to-path resolution. ``roots`` are dotted module
+    names of the package (``"achat_web"``, ``"achat_web.cli"``); every name is
+    resolved to a file under ``root``'s parent, its triples are read with
+    :func:`import_triples`, and only names under that package are followed - so a
+    standard-library or foreign import terminates the walk instead of pulling in
+    a tree the caller never asked for.
+    """
+
+    base = Path(root)
+    prefix = base.name
+    pending = list(roots)
+    seen = set()
+    paths = set()
+    while pending:
+        dotted = pending.pop()
+        if dotted in seen:
+            continue
+        path = _module_file(base, dotted)
+        if path is None:
+            continue
+        seen.add(dotted)
+        paths.add(path)
+        package = _package_of(dotted, path)
+        for level, module, name in import_triples(path):
+            for candidate in _candidate_names(level, module, name, package, prefix):
+                if candidate not in seen:
+                    pending.append(candidate)
+    return ImportClosure(frozenset(seen), tuple(sorted(paths)))

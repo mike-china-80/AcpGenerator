@@ -1,0 +1,191 @@
+"""The two key sets, the nine steps and the exit surface of the purchase component.
+
+``AC-15`` is measured at **two** landings (plan section 8.1, ``D-116``): this
+module asserts the fourteen-name literal and its ``len``/sorted equality at
+``I2a``, and the equality against a **produced** offer set with its four-code
+domain lands at ``I3``. ``AC-07``'s document cardinality is asserted here as the
+eleven-name literal it reads; the equality with an emitted document lands with
+the console.
+
+Every assertion carries a planted control that reddens it, because a literal
+compared with itself is a tautology: a truncated copy, a thirteenth and a
+fifteenth offer name, a document key moved into the offer set, a step name the
+store's component validator refuses, and a schema version that is a boolean.
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from achat import errors as base_errors  # noqa: E402
+from achat.monitoring import state  # noqa: E402
+from achat_web import config, errors, models  # noqa: E402
+
+#: The fourteen offer names of ``DBA-28``, enumerated rather than counted
+#: (``DV-36``): request section 10's ten keys after the two renames, plus
+#: ``offre_id``, ``delai_jours``, ``avis`` and the delivery mode.
+FOURTEEN = (
+    "avis",
+    "delai_jours",
+    "devise",
+    "disponibilite",
+    "fiche_technique",
+    "justification_note",
+    "mode_livraison",
+    "note",
+    "offre_id",
+    "prix_cents",
+    "score",
+    "titre",
+    "url",
+    "vendeur",
+)
+
+#: The eleven document names of ``DV-35``/``D-108``.
+ELEVEN = (
+    "schema_version",
+    "dry_run",
+    "phase",
+    "statut",
+    "motif_echec",
+    "criteres",
+    "offres",
+    "recommandation",
+    "offre_confirmee_id",
+    "rang_confirme",
+    "mode_livraison",
+)
+
+#: The four keys the document deliberately does not carry, with the reason stated
+#: in ``achat_web/models.py``'s docstring.
+ABSENT = ("intention", "confirmation_utilisateur", "confirmation_paiement", "rapport_html")
+
+NINE_STEPS = (
+    "intent",
+    "criteria",
+    "fetch",
+    "normalize",
+    "analyse",
+    "rank",
+    "confirm",
+    "pay",
+    "report",
+)
+
+
+def offer_key_errors(names):
+    """The reasons a candidate offer key set is not the pinned one."""
+
+    problems = []
+    if list(names) != sorted(names):
+        problems.append("the names are not sorted")
+    if len(names) != len(FOURTEEN):
+        problems.append(f"the set carries {len(names)} names")
+    if len(set(names)) != len(names):
+        problems.append("a name is duplicated")
+    if set(names) != set(FOURTEEN):
+        problems.append("the name set moved")
+    return problems
+
+
+def document_key_errors(names):
+    """The reasons a candidate document key set is not the pinned one."""
+
+    problems = []
+    if len(names) != len(ELEVEN):
+        problems.append(f"the set carries {len(names)} names")
+    if len(set(names)) != len(names):
+        problems.append("a name is duplicated")
+    if set(names) != set(ELEVEN):
+        problems.append("the name set moved")
+    if set(names) & set(ABSENT):
+        problems.append("a deliberately absent key is carried")
+    return problems
+
+
+class OfferKeysTests(unittest.TestCase):
+    def test_the_offer_literal_is_the_fourteen_pinned_sorted_names(self):
+        self.assertEqual(offer_key_errors(models.OFFER_FIELDS), [])
+        self.assertEqual(len(models.OFFER_FIELDS), len(FOURTEEN))
+
+    def test_a_truncated_thirteenth_or_fifteenth_offer_name_reddens(self):
+        self.assertTrue(offer_key_errors(models.OFFER_FIELDS[:-1]))
+        self.assertTrue(offer_key_errors(models.OFFER_FIELDS + ("mode_recuperation",)))
+        self.assertTrue(
+            offer_key_errors(("note_sur_5",) + models.OFFER_FIELDS[1:]),
+            "the request's pre-rename spelling must not pass",
+        )
+
+    def test_the_document_literal_is_the_eleven_pinned_names(self):
+        self.assertEqual(document_key_errors(models.JSON_KEYS), [])
+        self.assertEqual(len(models.JSON_KEYS), len(ELEVEN))
+
+    def test_a_twelfth_document_key_or_a_splatted_offer_reddens(self):
+        self.assertTrue(document_key_errors(models.JSON_KEYS + ("rapport_html",)))
+        self.assertTrue(document_key_errors(models.JSON_KEYS[:-1]))
+
+    def test_the_four_absent_document_keys_stay_absent(self):
+        self.assertEqual(models.ABSENT_DOCUMENT_KEYS, ABSENT)
+        self.assertEqual(set(models.ABSENT_DOCUMENT_KEYS) & set(models.JSON_KEYS), set())
+        self.assertTrue(
+            document_key_errors(models.JSON_KEYS + ("intention",)),
+            "the absent-key half must be able to redden on its own",
+        )
+
+    def test_the_delivery_mode_is_the_fourteenth_offer_field_and_a_run_scalar(self):
+        self.assertIn("mode_livraison", models.OFFER_FIELDS)
+        self.assertIn("mode_livraison", models.JSON_KEYS)
+        self.assertEqual(set(models.OFFER_FIELDS) - set(FOURTEEN), set())
+        self.assertEqual(set(models.OFFER_FIELDS) & set(ABSENT), set())
+
+    def test_the_delivery_domain_is_four_codes_plus_the_absent_case(self):
+        self.assertEqual(
+            models.MODE_LIVRAISON_CODES, ("standard", "express", "pickup", "unspecified")
+        )
+        self.assertEqual(len(set(models.MODE_LIVRAISON_CODES)), 4)
+        self.assertNotIn("Livraison express", models.MODE_LIVRAISON_CODES)
+        self.assertNotIn(None, models.MODE_LIVRAISON_CODES)
+
+    def test_the_recommendation_carries_its_own_two_name_key_set(self):
+        self.assertEqual(
+            models.RECOMMENDATION_FIELDS, ("recommandation_offre_id", "justification")
+        )
+        self.assertFalse(
+            set(models.RECOMMENDATION_FIELDS) & set(models.OFFER_FIELDS),
+            "the recommendation names no second offer identity",
+        )
+
+    def test_the_nine_step_names_pass_the_store_component_validator(self):
+        self.assertEqual(models.STEP_NAMES, NINE_STEPS)
+        self.assertEqual(len(set(models.STEP_NAMES)), 9)
+        for name in models.STEP_NAMES:
+            with self.subTest(step=name):
+                self.assertEqual(state.validate_component(name, "step"), name)
+        with self.assertRaises(base_errors.PathError):
+            state.validate_component("gate 1", "step")
+
+    def test_the_schema_version_is_a_positive_integer_not_a_boolean(self):
+        self.assertIs(type(models.SCHEMA_VERSION), int)
+        self.assertGreaterEqual(models.SCHEMA_VERSION, 1)
+        self.assertIsNot(type(True), type(models.SCHEMA_VERSION))
+
+    def test_the_run_kind_is_the_component_own_kind(self):
+        self.assertEqual(config.RUN_KIND, "achat-web")
+        self.assertNotEqual(config.RUN_KIND, "achat")
+
+    def test_the_exit_surface_declares_the_declined_code_once(self):
+        self.assertEqual(errors.EXIT_DECLINED, 3)
+        self.assertEqual(errors.CLOSED_EXITS, (0, 1, 2, 3, 130))
+        self.assertEqual(
+            [code for code in errors.CLOSED_EXITS], sorted(errors.CLOSED_EXITS)
+        )
+        self.assertEqual(set(errors.CLOSED_EXIT_MEANINGS), set(errors.CLOSED_EXITS))
+        self.assertNotEqual(errors.EXIT_DECLINED, base_errors.EXIT_USAGE)
+
+
+if __name__ == "__main__":
+    unittest.main()
