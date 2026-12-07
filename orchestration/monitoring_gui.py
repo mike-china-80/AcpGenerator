@@ -1,18 +1,25 @@
 """Thin tkinter view over MonitorModel (spec section 16).
 
-Layering rule (static test): this module imports only tkinter/ttk and
+Layering rule (static test): this module imports only tkinter/ttk/font and
 .monitor — never state/acp/agents/control/transcripts. All untrusted content
 (transcripts, scanned argv) is inserted into widgets as data only; no Tcl
 eval/subst/call with script strings, no images. No sockets, no signals.
+
+Since v1.15 the live tail shows the rendered lines the model produces
+(`R-A-02`, Part A section 16.8), fitted to the pane's column width; the pane
+owns no display shape of its own.
 """
 
-import json
-
 from .monitor import MonitorModel, WorkflowError
+
 
 AGENT_COLUMNS = ("id", "tag", "kind", "pid", "source", "last_seen", "running", "command")
 
 CONSTRUCTOR = "FPS Mobility and Transports - DBBI"
+
+# §16.8 (v1.15): the floor of the pane's column count, so a narrow window still
+# renders a readable line instead of clipping the preserved head away.
+PANE_MIN_COLUMNS = 20
 
 
 def about_text(version: str) -> str:
@@ -27,6 +34,7 @@ def about_text(version: str) -> str:
 def run(workspace, interval=2.0) -> int:
     try:
         import tkinter as tk
+        from tkinter import font as tkfont
         from tkinter import messagebox, ttk
     except ImportError as exc:
         raise WorkflowError(f"tkinter is not available in this Python build: {exc}")
@@ -110,7 +118,7 @@ def run(workspace, interval=2.0) -> int:
     detail_scroll.pack(side="right", fill="y")
     left_paned.add(detail_frame, weight=1)
     tail_frame = ttk.Frame(left_paned)
-    tail_header = ttk.Label(tail_frame, text="Live tail (raw) — No transcript selected.")
+    tail_header = ttk.Label(tail_frame, text="Live tail — No transcript selected.")
     tail_header.pack(side="top", fill="x")
     tail_indicator = ttk.Label(tail_frame, text="following")
     tail_indicator.pack(side="top", fill="x")
@@ -274,6 +282,20 @@ def run(workspace, interval=2.0) -> int:
         widget.configure(state="disabled")
 
     tail_state = {"gen": 0, "key": None, "elided": 0, "following": True}
+    # §16.8 (v1.15): the panes fit rendered lines to the live tail's column
+    # count. TkFixedFont is monospace, so one glyph measure is one column; a
+    # new width re-reads the tail at that width in the model.
+    tail_font = tkfont.Font(root=root, font="TkFixedFont")
+    pane_state = {"columns": None}
+
+    def sync_pane_width():
+        pixels = tail.winfo_width()
+        if pixels <= 1:  # not mapped yet
+            return
+        columns = max(PANE_MIN_COLUMNS, pixels // max(1, tail_font.measure("0")))
+        if columns != pane_state["columns"]:
+            pane_state["columns"] = columns
+            model.set_tail_width(columns)
 
     def tail_mutate(fn):
         # Tk ignores insert/delete on a disabled Text: toggle around each mutation.
@@ -282,21 +304,6 @@ def run(workspace, interval=2.0) -> int:
             fn()
         finally:
             tail.configure(state="disabled")
-
-    def format_tail_line(line):
-        # §16.10 (v1.11 display format): backend diagnostics render in the
-        # live-tail pane as `HH:MM:SS <- <classified message>`, newest at the
-        # bottom; classification prefix for error/warn, plain message for info.
-        try:
-            record = json.loads(line)
-        except ValueError:
-            return line
-        if isinstance(record, dict) and record.get("dir") == "stderr":
-            stamp = str(record.get("ts", ""))[11:19]
-            level = record.get("level", "info")
-            prefix = {"error": "ERROR ", "warn": "WARN "}.get(level, "")
-            return f"{stamp} <- {prefix}{record.get('payload', '')}"
-        return line
 
     def format_tail_key(key):
         if key is None:
@@ -311,9 +318,9 @@ def run(workspace, interval=2.0) -> int:
             if tail_state["key"] is not None:
                 tail_state.update(gen=0, key=None, elided=0)
                 tail_mutate(lambda: tail.delete("1.0", "end"))
-                tail_header.configure(text="Live tail (raw) — No transcript selected.")
+                tail_header.configure(text="Live tail — No transcript selected.")
             return
-        tail_header.configure(text="Live tail (raw) — " + format_tail_key(status["key"]))
+        tail_header.configure(text="Live tail — " + format_tail_key(status["key"]))
         # Sample following BEFORE this tick's inserts (yview()[1] == 1.0 = at end).
         following = tail.yview()[1] == 1.0
         if following != tail_state["following"]:
@@ -325,13 +332,13 @@ def run(workspace, interval=2.0) -> int:
         for msg in model.tail_messages():
             if msg["kind"] == "reset":
                 tail_state.update(gen=msg["gen"], key=msg["key"], elided=0)
-                lines = [format_tail_line(line) for line in msg["lines"]]
+                lines = msg["lines"]
                 tail_mutate(lambda: (tail.delete("1.0", "end"),
                                      [tail.insert("end", line + "\n") for line in lines]))
                 tail.yview_moveto(1.0)
             elif msg["gen"] == tail_state["gen"] and msg["key"] == tail_state["key"]:
                 if msg["kind"] == "append":
-                    lines = [format_tail_line(line) for line in msg["lines"]]
+                    lines = msg["lines"]
                     tail_mutate(lambda: [tail.insert("end", line + "\n") for line in lines])
                     if tail_state["following"]:
                         tail.yview_moveto(1.0)
@@ -408,6 +415,29 @@ def run(workspace, interval=2.0) -> int:
         step_box.configure(values=snap.get("steps") or [])
         attempt_box.configure(values=[str(a) for a in snap.get("attempts") or []])
         thread_box.configure(values=snap.get("sessions") or [])
+        # v1.13: the selected console-run agent drives the Runs tab selection
+        # and the Transcript selectors — echo the model state into the widgets
+        # (user edits are pushed to the model first, so this echo is a no-op
+        # for them and only materializes the agent-driven follow).
+        selected_run = snap.get("selected_run")
+        if selected_run and runs_tree.selection() != (selected_run,):
+            runs_tree.selection_set(selected_run)
+        request = snap.get("transcript_request") or {}
+        if request.get("mode") == "run":
+            want = ("run", request.get("run") or "", request.get("step") or "",
+                    str(request["attempt"]) if request.get("attempt") is not None else "")
+            if (mode_var.get(), run_var.get(), step_var.get(), attempt_var.get()) != want:
+                mode_var.set(want[0])
+                run_var.set(want[1])
+                step_var.set(want[2])
+                attempt_var.set(want[3])
+        elif request.get("mode") == "external":
+            if mode_var.get() != "external":
+                mode_var.set("external")
+            if source_var.get() != request.get("source", "vibe"):
+                source_var.set(request.get("source", "vibe"))
+            if thread_var.get() != (request.get("thread") or ""):
+                thread_var.set(request.get("thread") or "")
         if snap.get("status"):
             set_text(status_text, snap["status"])
         if snap.get("transcript"):
@@ -423,6 +453,7 @@ def run(workspace, interval=2.0) -> int:
             if transcript_following:
                 transcript_text.yview_moveto(1.0)
         apply_tail_messages(snap)
+        sync_pane_width()
         managed = sum(1 for row in snap["agents"] if row.get("managed"))
         status_var.set(
             f"{workspace}  last refresh {snap.get('updated_at') or '—'}  "

@@ -1,0 +1,36 @@
+version: 1
+source:
+  schema: CDC_VIEW
+  record_source_pattern: "CDC_VIEW.{table}"
+target:
+  rdv_schema: RDV
+  bv_schema: BV
+conventions:
+  hash_algorithm: SHA256
+  bk_delimiter: "||"
+  null_replacement: "^^"
+  normalize: [TRIM, UPPER]
+  prefixes: {hub: HUB_, link: LNK_, sat: SAT_, msat: MSAT_, esat: ESAT_, rtsat: RTS_, pit: PIT_, bridge: BRG_}
+cdc:
+  change_ts_column: CDC_TS
+  operation_column: CDC_OP
+  delete_values: [D]
+  excluded_from_hashdiff: [CDC_TS, CDC_OP, CDC_SCN]
+
+tables:
+  - name: CUSTOMER_V
+    selected: true
+    origin: user
+    confidence: 0.92
+    hubs:
+      - name: HUB_CUSTOMER
+        business_key: [CUSTOMER_NO]
+    links: []
+    satellites:
+      - name: SAT_CUSTOMER_CDC
+        parent: HUB_CUSTOMER
+        type: standard
+        columns: [FIRST_NAME, LAST_NAME, BIRTH_DATE, EMAIL]
+
+pits: []
+bridges: []

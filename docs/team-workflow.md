@@ -2,18 +2,24 @@
 
 How to use the AcpGenerator team workflow from each supported AI client. The
 normative policy lives in [AGENTS.md](../AGENTS.md) ("Team workflow"); this
-page is the usage guide. The workflow sequence is: plan, plan-review, explicit
-user approval, implement, review, validate.
+page is the usage guide. Before that sequence, a clarification loop runs: the
+Project Lead frames the request with the `spec_specialist`, then the `analyst`
+poses every open question to the operator as multiple-choice questions (via the
+Project Lead) until the analyst has none. The workflow sequence then starts as
+before: plan, plan-review, explicit user approval, implement, review, validate.
 
 ## Canonical model
 
 - One shared profile per role in `agents/` at the repository root: `team_lead`,
-  `analyst`, `architect`, `dba_dwh_specialist`, `itso`, `developer`, `tester`,
-  `documentalist`, `product_designer`.
-- No per-client copies of the profiles are kept in the repository. This is
-  enforced by `tests/test_orchestration.py`
-  (`test_shared_roles_have_no_provider_specific_copies`). To change a role,
-  edit only its `agents/<id>.md` file.
+  `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`,
+  `developer`, `tester`, `documentalist`, `product_designer`,
+  `operator_delegate`.
+- No per-client copies of the profiles are kept in the repository: `agents/`
+  holds the only profiles, one `agents/<id>.md` per role, and no client
+  configuration (`.codex/`, `.claude/`, `.vibe/`) carries a copy. The rule is
+  enforced by review against [AGENTS.md](../AGENTS.md) ("Team workflow") and
+  against this canonical list; no test asserts it today. To change a role, edit
+  only its `agents/<id>.md` file.
 - Delegation recipe, identical in every client: give the subagent the role ID,
   the worktree, the scope, and the exact profile path `agents/<id>.md`. The
   subagent reads `AGENTS.md` and that profile from the assigned worktree before
@@ -68,15 +74,16 @@ When the Project Lead delegates a sub-task to a specialist:
 3. **Integration and verification.** The sub-task lead defines the
    integration point (how sub-sub-task results compose into a small runnable
    increment/preview), merges the sub-sub-task branches sequentially — one Git
-   integration at a time, never directly to `master` — into **one synchronized
-   commit**, runs the acceptance checks per sub-sub-task commit (fail fast)
-   and fully re-runs them on the integrated commit, recording per-criterion
-   status, method, evidence, and the exact commit SHAs in `docs/tasks/<id>.md`,
-   and reports completion to the primary thread. Blocking findings (ITSO
-   Critical/High, tester release-blocking) are escalated immediately and
-   directly to the primary thread **in parallel with** the sub-task lead, which
-   must forward all unresolved findings; the tester and ITSO integration
-   reviews of the synchronized commit remain in sessions independent of the
+   integration at a time, never directly to the default branch — into **one
+   synchronized commit**, runs the acceptance checks per sub-sub-task commit
+   (fail fast) and fully re-runs them on the integrated commit, recording
+   per-criterion status, method, evidence, and the exact commit SHAs in
+   `docs/tasks/<id>.md`, and reports completion to the primary thread. Blocking
+   findings (ITSO Critical/High, tester release-blocking) are escalated
+   immediately and directly to the primary thread **in parallel with** the
+   sub-task lead, which must forward all unresolved findings; the tester and
+   ITSO integration reviews of the synchronized commit remain in sessions
+   independent of the
    sub-task lead and its children (gatekeeping unchanged — see
    [Role gatekeeping](#role-gatekeeping)). Note: agents spawned inside a client
    session (not by the console) appear as `external` in `agents list` and are
@@ -117,10 +124,15 @@ When the Project Lead delegates a sub-task to a specialist:
 ## Orchestration console and ACP manifests
 
 - `python -m orchestration create acp manifest.json` runs named `acpgen` steps.
-  Allowed commands are the `spec/acpgen.spec (Part B)` section 5 set: `discover`, `select`,
-  `suggest`, `validate`, `generate`, `deploy`, `diff`. At the L1 stage only
-  `discover` and `select` are implemented; the remaining commands are
-  whitelisted for later increments and exit non-zero if invoked now.
+  Allowed commands are the
+  [spec/acpgen_and_monitor.spec (Part B)](../old_spec/acpgen_and_monitor.spec)
+  section 5 set: `discover`, `select`, `suggest`, `validate`, `generate`,
+  `deploy`, `diff`. All eight commands of that section are registered in the
+  CLI and all eight resolve to a real handler in this build, so none answers
+  with `Error: <cmd> is not implemented in this build` (that fallback exists
+  for a handler module that is absent, and a step that named one would fail
+  cleanly). The eighth command, `gui`, is loopback-only and is not a console
+  step.
 - ACP runs require only `AGENTS.md` at the workspace root and `acpgen` on
   `PATH`. Codex runs additionally require `.codex/config.toml` and a trusted
   project. See [README.md](../README.md#workflow-console) for the full console
@@ -140,6 +152,7 @@ profile in `agents/` ("Governance and Escalation" section).
 | --- | --- |
 | [Functional Analyst](../agents/analyst.md) | Requirement quality |
 | [Architect](../agents/architect.md) | Architecture quality |
+| [Spec Specialist](../agents/spec_specialist.md) | Specification quality |
 | [ITSO](../agents/itso.md) | Security & compliance |
 | [Database & DWH Specialist](../agents/dba_dwh_specialist.md) | Data integrity & platform reliability |
 | [Product Designer](../agents/product_designer.md) | UX & UI (product design) |
@@ -171,4 +184,5 @@ model unless the agent profile sets its own `active_model`.
 - [Orchestration console](orchestration.md) — run the team workflow with `python -m orchestration`.
 - [AGENTS.md](../AGENTS.md) — shared policy (roles, planning, delivery).
 - [README.md](../README.md#team-workflow) — quick start and role table.
-- [spec/acpgen.spec (Part B)](../spec/acpgen.spec) — the `acpgen` specification.
+- [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec) — the release
+  authority: Part A is the control plane, Part B is `acpgen`.

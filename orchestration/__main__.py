@@ -11,10 +11,11 @@ from . import __version__
 from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
+from . import sandbox as sandbox_module
 from . import views
 from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp
 from .mcp import serve
-from .state import Store, WorkflowError
+from .state import PHASES, Store, WorkflowError
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
 
@@ -24,9 +25,52 @@ from .transcripts import TranscriptWriter, transcript_path
 # -> review -> ...). The retry budget still bounds the whole loop.
 FIX_LOOP_TARGET = {"review": "implement"}
 
+# v1.17 (§11.2): the run entry phase. One domain (state.PHASES), one derived
+# metavar, one help constant for the six actions that carry the flag, and five
+# refusals - each a fixed literal, because a refusal that echoed the value would
+# write an arbitrary operand into the operator's terminal.
+PHASE_METAVAR = "{" + ",".join(PHASES) + "}"
+PHASE_HELP = (
+    "Phase recorded on the run entry and fixed afterwards: dev (default) records "
+    "that the team_lead may bypass non-critical issues (agents/team_lead.md rule "
+    "8); prod records that no bypass is taken. The phase gates no step. Refused "
+    "on an existing run. A sandbox token is spent by the attempt that presents "
+    "it, including one whose phase is refused."
+)
+PHASE_GLOSS = (
+    "A run whose value is absent prints 'phase -'; a value outside dev and prod "
+    "prints 'phase unknown'."
+)
+PHASE_REFUSAL = "Error: --phase must be dev or prod."
+PHASE_FIXED_REFUSAL = "Error: --phase is set when the run is created; create a new run to change it."
+PHASE_OPERAND_REFUSAL = "Error: --phase is required for sandbox_run and forbidden otherwise."
+
+
+class _PinnedFormatter(argparse.HelpFormatter):
+    """Render every help page at 80 columns, whatever COLUMNS says (§11.2).
+
+    A page that followed the terminal width could not be byte-identical at 40,
+    80 and 200 columns, and a line above 80 would break §5.2 item 8.
+    """
+
+    def __init__(self, prog, indent_increment=2, max_help_position=24, width=None):
+        super().__init__(prog, indent_increment, max_help_position, width=80)
+
+
+class _PinnedParser(argparse.ArgumentParser):
+    """A parser whose formatter is pinned once, for itself and its subparsers.
+
+    `add_subparsers` derives the subparser class from the parent, so this one
+    seam covers every page and the module names the formatter once (`AC-30`).
+    """
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("formatter_class", _PinnedFormatter)
+        super().__init__(*args, **kwargs)
+
 
 def parser():
-    cli = argparse.ArgumentParser(description=__doc__)
+    cli = _PinnedParser(description=__doc__)
     cli.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = cli.add_subparsers(dest="action", required=True)
     create = commands.add_parser("create", help="Create a run without executing it.")
@@ -34,7 +78,11 @@ def parser():
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
     kinds.add_parser("codex").add_argument("request")
     kinds.add_parser("acp").add_argument("manifest", type=Path)
-    commands.add_parser("list", help="List existing runs.")
+    for kind_parser in kinds.choices.values():
+        kind_parser.add_argument(
+            "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
+        )
+    commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
     drop.add_argument("--transcripts", action="store_true",
@@ -49,7 +97,8 @@ def parser():
         ("show", "Show the result and attempt history for a step."),
         ("approve", "Approve the current reviewed Codex plan."),
     ):
-        command = commands.add_parser(name, help=help_text)
+        command = commands.add_parser(name, help=help_text,
+                                      description=PHASE_GLOSS if name == "status" else None)
         command.add_argument("run")
         if name in ("retry", "show"):
             command.add_argument("step")
@@ -62,8 +111,11 @@ def parser():
             command.add_argument("--watch", action="store_true")
         if name == "start":
             command.add_argument(
-                "--max-retries", type=int, default=3, metavar="N",
-                help="Auto-retry a failed step up to N times in-process; each previous "
+                "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
+            )
+            command.add_argument(
+                "--max-retries", type=int, default=50, metavar="N",
+                help="Auto-retry a failed step up to N times (default 50); each previous "
                      "failure is fed back to the agent in the next attempt. Also "
                      "auto-approves a passed plan-review and continues into implement.",
             )
@@ -75,6 +127,11 @@ def parser():
             command.add_argument(
                 "--no-deliver", action="store_true",
                 help="Do not auto-deliver (merge to master + push + release) when the run completes.",
+            )
+            command.add_argument(
+                "--stdin", action="store_true",
+                help="Prompt on a terminal for operator decisions. Without it the console "
+                     "never reads stdin: decisions are printed and the run exits 1.",
             )
     transcript = commands.add_parser(
         "transcript",
@@ -107,14 +164,23 @@ def parser():
     prune.add_argument("--json", action="store_true", help="Print the prune report as JSON.")
     issue = commands.add_parser("issue-token", help="Issue a one-time token for an MCP control action (phase 1 of 2).")
     issue.add_argument("run", nargs="?", help="Run id (run actions), or omit with --sandbox NAME (v1.7 sandbox actions).")
-    issue.add_argument("operation", choices=("stop", "resume", "retry",
-                                             "sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove"))
+    issue.add_argument("operation", metavar="OPERATION",
+                       choices=("stop", "resume", "retry",
+                                "sandbox_create", "sandbox_run", "sandbox_stop", "sandbox_remove"),
+                       help="One of stop, resume, retry, sandbox_create, sandbox_run, "
+                            "sandbox_stop, sandbox_remove.")
     issue.add_argument("--sandbox", default=None, metavar="NAME",
                        help="Issue the token for a v1.7 sandbox action on sandbox NAME instead of a run.")
     issue.add_argument("--step", default=None, help="Step name (required for retry, forbidden otherwise).")
     issue.add_argument("--ttl", type=int, default=300, help="Token lifetime in seconds (default 300).")
+    issue.add_argument("--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP)
     issue.add_argument("--acknowledge-uncertain", action="store_true",
                        help="Retry only: confirm partial effects were checked.")
+    questions = commands.add_parser(
+        "questions",
+        help="Print a run's open operator questions, in the block of §11.5 (`R-A-24`).",
+    )
+    questions.add_argument("run")
     rotate = commands.add_parser("rotate-transcripts", help="Gzip oversized transcripts (0600) and truncate them.")
     rotate.add_argument("--max-bytes", type=int, default=10_485_760)
     rotate.add_argument("--dry-run", action="store_true", help="List would-rotate files without writing.")
@@ -128,6 +194,12 @@ def parser():
     sb_run = sandbox_sub.add_parser("run", help="Spawn the ACP agent in the sandbox and start a run.")
     sb_run.add_argument("name")
     sb_run.add_argument("request")
+    sb_run.add_argument("--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP)
+    sb_run.add_argument("--display", action="store_true",
+                        help="Grant this one run the console's display variables "
+                             "(DISPLAY, WAYLAND_DISPLAY, XAUTHORITY) so a forwarded GUI "
+                             "under ssh -X/-Y or WSLg can render. The grant dies with the "
+                             "run; without it the child gets the static allowlist only.")
     sb_stop = sandbox_sub.add_parser("stop", help="Interrupt the sandbox's managed agent (§9.3).")
     sb_stop.add_argument("name")
     sb_remove = sandbox_sub.add_parser("remove", help="Remove the sandbox worktree (destructive; containment re-checked).")
@@ -141,8 +213,8 @@ def parser():
     )
     deliver_cmd.add_argument("--release", action="store_true",
                              help="Also create the release branch and annotated tag at the published "
-                                  "commit; the version is read from the spec header (spec/acpgen.spec), "
-                                  "never passed as an argument.")
+                                  "commit; the version is read from the release authority's Version "
+                                  "row (delivery.spec_release), never passed as an argument.")
     deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
     commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
     gui_cmd = commands.add_parser("agent-monitoring", help="Open the local desktop agent-monitoring GUI (tkinter, stdlib only).")
@@ -195,7 +267,17 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         backend = VibeAcp if kind == "vibe" else Codex
-        with backend(workspace, transcript=transcript) as agent:
+        # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
+        # worktree and gets the default-deny allowlist plus this run's display
+        # grant, handed here and then to Popen's cwd and env; any other run keeps
+        # the console's workspace and inherits the console's environment.
+        child_env = None
+        child_workspace = workspace
+        sandbox_row = store.sandbox_for_run(run_id)
+        if sandbox_row is not None:
+            child_env = sandbox_module.spawn_env(store.run_env(run_id))
+            child_workspace = sandbox_module.resolve_contained(workspace, sandbox_row["path"])
+        with backend(child_workspace, transcript=transcript, env=child_env) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),
@@ -253,13 +335,20 @@ def ask_operator(questions):
     return answers
 
 
-def print_questions(questions):
-    print("The agent needs operator decisions (rerun in an interactive terminal to answer):", flush=True)
-    for index, question in enumerate(questions, 1):
-        line = f"  {index}) {question['question']}"
-        if question["choices"]:
-            line += " [choices: " + " | ".join(question["choices"]) + "]"
-        print(line, flush=True)
+def print_questions(store, run_id, attempt_id, questions):
+    """Persist a step's open questions, then print the block of §11.5.
+
+    The write comes first, so the case that prints them is the case that records
+    them: a run that blocks leaves a register a later `questions RUN_ID` reads,
+    and `R-A-20`'s printed sentence stays the one a person sees. `R-A-24`'s form
+    is `views.questions_text`, so the console and the verb print the same bytes.
+    """
+    try:
+        store.record_questions(run_id, attempt_id, questions)
+    except (WorkflowError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+    print("The agent needs operator decisions (rerun start with --stdin to answer):", flush=True)
+    print(views.questions_text(store, run_id), flush=True)
 
 
 def run_steps(store, workspace, args):
@@ -279,6 +368,10 @@ def run_steps(store, workspace, args):
 
         run = store.run(run_id)
         max_retries = max(0, getattr(args, "max_retries", 0) or 0)
+        # R-A-20: the console never waits on stdin unless asked to. Open operator
+        # decisions are printed and the run exits 1; only --stdin, on a
+        # terminal, prompts.
+        prompting = getattr(args, "stdin", False) and sys.stdin.isatty()
         retries_used = 0
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
@@ -297,13 +390,18 @@ def run_steps(store, workspace, args):
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
-                    if questions and not sys.stdin.isatty():
-                        print_questions(questions)
-                        return 1
+                    if questions and not prompting:
+                        print_questions(store, run_id, attempt_id, questions)
+                        # In dev nothing blocks: the step runs again and decides.
+                        if run["phase"] != "dev":
+                            return 1
                     if retries_used < max_retries:
                         retries_used += 1
                         if questions:
-                            operator_answers = ask_operator(questions)
+                            operator_answers = (
+                                ask_operator(questions) if prompting
+                                else [(q["question"], None) for q in questions]
+                            )
                         fix_target = FIX_LOOP_TARGET.get(step["name"])
                         store.retry(run_id, fix_target or step["name"], True)
                         if fix_target:
@@ -323,7 +421,7 @@ def run_steps(store, workspace, args):
                     # Retries exhausted: the problem is not solvable by retry
                     # alone — escalate once to the operator for guidance, then
                     # run one final operator-guided attempt before giving up.
-                    if max_retries > 0 and escalated_for is None and sys.stdin.isatty():
+                    if max_retries > 0 and escalated_for is None and prompting:
                         escalated_for = step["name"]
                         if not questions:
                             questions = [{
@@ -348,8 +446,8 @@ def run_steps(store, workspace, args):
                             flush=True,
                         )
                         continue
-                    if questions:
-                        print_questions(questions)
+                    if questions and prompting:
+                        print_questions(store, run_id, attempt_id, questions)
                     return 1
                 if status == "stopped" or args.action == "retry":
                     return 0
@@ -406,6 +504,25 @@ def main(argv=None, workspace=None):
     try:
         if not (workspace / "AGENTS.md").is_file():
             raise WorkflowError("Run the orchestrator from the AcpGenerator repository root.")
+        # v1.17 (§11.2): the phase refusals land before a Store is opened, so a
+        # refused operand creates no .acp-orchestrator/ directory. Each prints one
+        # line and returns - never `cli.error`, which would print the usage block
+        # and break the one-line rule of §5.2 item 2. They come before the
+        # backend-availability guards, so a mistyped value is reported as itself
+        # rather than as a missing executable.
+        if getattr(args, "phase", None) is not None and args.phase not in PHASES:
+            print(PHASE_REFUSAL, file=sys.stderr)
+            return 2
+        if args.action == "start" and args.phase is not None and not Path(args.run).is_file():
+            # Triggered by flag presence, so an explicit `dev` refuses too, and it
+            # never consults the run: a typo cannot depend on a lookup succeeding.
+            print(PHASE_FIXED_REFUSAL, file=sys.stderr)
+            return 1
+        if args.action == "issue-token":
+            bound = args.operation == "sandbox_run"
+            if bound != (args.phase is not None):
+                print(PHASE_OPERAND_REFUSAL, file=sys.stderr)
+                return 2
         if args.action == "create" and args.kind == "codex" and not (workspace / ".codex/config.toml").is_file():
             raise WorkflowError("Codex runs require .codex/config.toml at the repository root.")
         if args.action == "create" and args.kind == "vibe" and agent_server_command("vibe") is None:
@@ -425,7 +542,7 @@ def main(argv=None, workspace=None):
         if args.action == "deliver":
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
-                print("delivery: no Version found in spec/acpgen.spec header; skipping release", flush=True)
+                print("delivery: no Version found in the release authority header; skipping release", flush=True)
             delivery_module.deliver(workspace, release=release, push=not args.no_push)
             return 0
         if args.action == "mcp":
@@ -448,33 +565,24 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
-                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS])
+                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
                 print(args.run)
             if args.action == "create":
                 if args.kind in ("vibe", "codex"):
                     if not args.request.strip():
                         raise WorkflowError(f"Provide the {args.kind} task request.")
                     # §18 resume-not-duplicate: a request that already has a local
-                    # run reports it and asks resume vs fresh (separate gesture);
-                    # the non-interactive default is a fresh run.
+                    # run reports it and prints the resume command; `create` never
+                    # asks, resuming is the separate `start RUN_ID` gesture.
                     existing = store.find_runs_by_request(args.kind, args.request)
                     if existing:
                         ids = ", ".join(row["id"] for row in existing)
                         print(f"Existing run(s) for this request: {ids}")
-                        if sys.stdin.isatty():
-                            try:
-                                answer = input("Resume the existing run? [y/N] ").strip().lower()
-                            except (EOFError, OSError):
-                                answer = ""
-                            if answer in ("y", "yes"):
-                                print(f"Use: python -m orchestration start {existing[0]['id']}")
-                                return 0
-                            print("Starting a fresh run (operator chose fresh over resume).")
-                        else:
-                            print("Starting a fresh run (non-interactive default).")
-                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS])
+                        print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
+                        print("Starting a fresh run.")
+                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
                 else:
-                    run_id = store.create("acp", "", acp_steps(args.manifest))
+                    run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
                 print(run_id)
             elif args.action == "drop":
                 store.drop_run(args.run)
@@ -491,13 +599,18 @@ def main(argv=None, workspace=None):
                 show_status(store, args.run, args.watch)
             elif args.action == "show":
                 show_history(store, args.run, args.step)
+            elif args.action == "questions":
+                print(views.questions_text(store, args.run))
             elif args.action == "transcript":
                 if args.external is not None:
-                    print(views.external_text(args.external, args.thread, args.raw, args.last))
+                    print(views.external_text(args.external, args.thread, args.raw, args.last,
+                                              width=transcripts.TRANSCRIPT_WIDTH))
                 elif args.follow:
-                    views.follow_transcript(store, args.run, args.step, args.attempt, args.last)
+                    views.follow_transcript(store, args.run, args.step, args.attempt, args.last,
+                                            width=transcripts.TRANSCRIPT_WIDTH)
                 else:
-                    print(views.transcript_text(store, args.run, args.step, args.attempt, args.raw, args.last))
+                    print(views.transcript_text(store, args.run, args.step, args.attempt, args.raw,
+                                                args.last, width=transcripts.TRANSCRIPT_WIDTH))
             elif args.action == "agents":
                 if args.agents_action == "detect":
                     report = agents_module.detect_agents(store)
@@ -515,7 +628,6 @@ def main(argv=None, workspace=None):
                 else:
                     print(control.kill(store, args.agent))
             elif args.action == "sandbox":
-                from . import sandbox as sandbox_module
                 if args.sandbox_action == "create":
                     row = sandbox_module.sandbox_create(store, workspace, args.name, base=args.base)
                     print(f"Created sandbox {row['name']} at {row['path']} (base {row['base']}).")
@@ -525,8 +637,12 @@ def main(argv=None, workspace=None):
                     else:
                         print(sandbox_module.sandbox_text(store))
                 elif args.sandbox_action == "run":
-                    result = sandbox_module.sandbox_run(store, workspace, args.name, args.request)
-                    print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}")
+                    result = sandbox_module.sandbox_run(
+                        store, workspace, args.name, args.request,
+                        display=args.display, phase=args.phase)
+                    granted = ", ".join(result["granted"]) or "none"
+                    print(f"Sandbox {args.name}: run {result['run_id']}  agent {result['agent_id']}"
+                          f"  display grant {granted}")
                 elif args.sandbox_action == "stop":
                     print(sandbox_module.sandbox_stop(store, workspace, args.name))
                 elif args.sandbox_action == "remove":
@@ -551,7 +667,8 @@ def main(argv=None, workspace=None):
                 if args.ttl < 1:
                     cli.error("--ttl must be a positive number of seconds.")
                 if args.sandbox:
-                    print(store.issue_sandbox_token(args.sandbox, args.operation, args.ttl))
+                    print(store.issue_sandbox_token(
+                        args.sandbox, args.operation, args.ttl, phase=args.phase))
                 else:
                     print(store.issue_token(
                         args.run, args.operation, args.step, args.ttl, args.acknowledge_uncertain

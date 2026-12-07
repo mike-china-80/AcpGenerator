@@ -126,8 +126,13 @@ def parse_outcome(text):
 def outcome_questions(outcome):
     """Normalize the optional OUTCOME "questions" list for operator prompting.
 
-    Each entry becomes {"question": str, "choices": [str, ...]}; plain strings
-    are accepted as questions without choices.
+    Each entry becomes {"question": str, "choices": [str, ...], "recommended":
+    int | None}; plain strings are accepted as questions without choices. The
+    endorsement is the one-based ordinal of the option the agent marks, and it is
+    kept only when it names an option the question actually carries (`R-A-24`):
+    an out-of-range or non-integer value is dropped, so a producer's mistake
+    leaves the question unmarked rather than failing the run that asked it, and a
+    free-text question can never be marked (`R-A-25`).
     """
     raw = outcome.get("questions")
     if not isinstance(raw, list):
@@ -135,15 +140,22 @@ def outcome_questions(outcome):
     questions = []
     for item in raw:
         if isinstance(item, str) and item.strip():
-            questions.append({"question": item.strip(), "choices": []})
+            questions.append({"question": item.strip(), "choices": [], "recommended": None})
         elif isinstance(item, dict) and isinstance(item.get("question"), str):
             choices = item.get("choices")
+            labels = (
+                [str(choice) for choice in choices if isinstance(choice, (str, int))]
+                if isinstance(choices, list) else []
+            )
+            endorsed = item.get("recommended")
+            if isinstance(endorsed, bool) or not isinstance(endorsed, int):
+                endorsed = None
+            if endorsed is None or not labels or not 1 <= endorsed <= len(labels):
+                endorsed = None
             questions.append({
                 "question": item["question"].strip(),
-                "choices": (
-                    [str(choice) for choice in choices if isinstance(choice, (str, int))]
-                    if isinstance(choices, list) else []
-                ),
+                "choices": labels,
+                "recommended": endorsed,
             })
     return questions
 
@@ -175,7 +187,9 @@ def run_acp(workspace, args, executable=None):
     executable = executable or shutil.which("acpgen.exe" if os.name == "nt" else "acpgen")
     if executable is None:
         return "failed", "The acpgen executable is not installed or is not on PATH."
-    result = subprocess.run([executable, *args], cwd=workspace, check=False)
+    result = subprocess.run(
+        [executable, *args], cwd=workspace, stdin=subprocess.DEVNULL, check=False
+    )
     if result.returncode:
         return "failed", f"acpgen exited with code {result.returncode}. Check for partial effects."
     return "passed", "acpgen exited successfully."
@@ -203,6 +217,17 @@ def step_prompt(store, run, step, operator_answers=None):
         "Database verification may use approved application entry points only.",
         f"Operator request:\n{run['request']}",
     ]
+    if run["phase"] == "dev":
+        sections.append(
+            "This run is in phase dev, where nothing blocks (agents/team_lead.md rule 10). "
+            "Do not return questions, and do not set ok to false for an open decision, a "
+            "withheld verdict or an advisory, security included. Take the most prudent "
+            f"reversible option, record it in docs/tasks/run-{run['id']}-decisions.md (choice, "
+            "reason, question for the operator; open findings as reservations with owner and "
+            "reopen condition), commit it and continue. Answers the operator wrote in that "
+            "file are binding. A defect that implement can fix still fails review. Never "
+            "commit a secret."
+        )
     if step["status"] == "stopped" and step["thread_id"]:
         sections.append(
             "The operator resumed this interrupted step. Continue with the existing context "

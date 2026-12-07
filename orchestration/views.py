@@ -2,21 +2,160 @@
 
 Every function returns a plain-ASCII string; the CLI prints it and MCP tools
 wrap the same text into content blocks, so both surfaces render identically.
+
+The transcript producers call the shared renderer of `transcripts` (`R-A-01`,
+`R-A-02`, `R-A-03` in Part A section 5.2 and 16.8): they redact what they read
+and pass the console width, so the CLI pretty mode, `--follow`, the MCP tool
+and the GUI live tail print the same bytes for the same record.
 """
 
 import json
+import sys
 
 from . import agents as agents_module
-from .state import WorkflowError
+from .state import PHASES, WorkflowError
 from .transcripts import (
-    backing_file, check_transcript_path, read_transcript, read_transcript_from, redact, render,
-    transcript_path,
+    ELLIPSIS, TRANSCRIPT_WIDTH, backing_file, check_transcript_path, clip,
+    read_transcript_details, read_transcript_from, redact, redact_text,
+    render_stream, transcript_path, truncate,
 )
+
+# v1.17 (§11.2, `R-A-12`): the closed render set of the run entry phase.
+PHASE_UNKNOWN = "unknown"
+PHASE_ABSENT = "-"
+# The provenance marker prints on `status` line 1 only, and only for these
+# sources: an `explicit` operand carries no marker because the phase value alone
+# already says what the operator chose.
+MARKED_SOURCES = ("default", "unrecorded")
+
+# v2.3.0 (§11.5 `R-A-24`, `PD-R-15`/`PD-R-40`): the questions block. One width
+# for every line the console prints in that block, one header that fills it
+# exactly, one literal marker, and one closing line that says where an answer is
+# given - the operator delegate in the primary thread, never this command.
+QUESTIONS_WIDTH = TRANSCRIPT_WIDTH
+QUESTIONS_HEADER = "Open operator questions".ljust(QUESTIONS_WIDTH, "-")
+RECOMMENDED_MARKER = " (recommended)"
+QUESTIONS_CLOSING = (
+    "Answer through the operator_delegate in the primary thread; nothing is "
+    "answered from this command."
+)
+QUESTIONS_EMPTY = "No open questions for {}."
+
+
+def phase_label(value) -> str:
+    """Map a stored phase to the printed value; the stored value is never echoed.
+
+    A value outside `PHASES` renders `unknown` and a NULL or empty value renders
+    `-`, so a forged, newline-bearing or 200-byte value changes no line and no
+    line count.
+    """
+    if value is None or not str(value).strip():
+        return PHASE_ABSENT
+    return value if value in PHASES else PHASE_UNKNOWN
+
+
+def phase_token(run, marker=False) -> str:
+    """The `  phase <value>` token, plus ` (<source>)` where the marker is allowed."""
+    value = phase_label(run["phase"])
+    token = f"  phase {value}"
+    if marker and value in PHASES and run["phase_source"] in MARKED_SOURCES:
+        token += f" ({run['phase_source']})"
+    return token
+
+
+def _empty_state(run_id, step_name, attempt_id) -> str:
+    """The empty-transcript sentence of Part A §5.2 (present, nothing captured)."""
+    return f"No transcript for {run_id} {step_name} attempt {attempt_id}."
+
+
+def _warn(message: str) -> None:
+    """Write one warning line to stderr; the rendered text stays on stdout."""
+    print(f"Warning: {message}", file=sys.stderr)
+
+
+def _redacted(entry) -> dict:
+    """Redact one stored entry: a record through `redact()`, a raw line unchanged.
+
+    One redaction invariant (`R-A-03`): the reset load, every delta, the CLI, the
+    MCP tool and the GUI pane mask alike, so no surface prints a line whose
+    fields redaction would change.
+    """
+    if "record" in entry:
+        return {"record": redact(entry["record"])}
+    return entry
+
+
+def _ascii_only(text) -> str:
+    """Printable ASCII only: a non-ASCII character renders `?` (§11.5 `R-A-24`).
+
+    The authority binds plain ASCII with no ANSI escapes for every console line,
+    so a French question prints its accents as `?` - measured and accepted as a
+    cost of that rule, never silently transliterated.
+    """
+    return "".join(
+        character if 32 <= ord(character) <= 126 else "?" for character in text
+    )
+
+
+def _fit(text, budget) -> str:
+    """Mask, then clip, then truncate to `budget`; then ASCII (§11.5 `R-A-24`).
+
+    The order is the clause's: the mask runs first so a shaped secret is masked
+    before any cut can split it, `clip()` collapses whitespace and drops control
+    bytes so one field stays one line, and only then is the field truncated - so
+    the marker a caller appends afterwards is never the part that gets cut. The
+    cut goes through `transcripts.truncate`, which is the tree's one truncation
+    rule: a cut landing inside `***REDACTED***` keeps the masked value whole, so
+    no line this block prints shows a fragment of a masked value.
+    """
+    return _ascii_only(truncate(clip(redact_text(text)), budget))
+
+
+def _wrap(text, width) -> list:
+    """Wrap `text` on spaces so no returned line exceeds `width`."""
+    lines, current = [], ""
+    for word in str(text).split():
+        candidate = f"{current} {word}".strip()
+        if len(candidate) <= width:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def questions_text(store, run_id) -> str:
+    """The open questions of one run, in the block of §11.5 `R-A-24`.
+
+    One question line prefixed `Q{j}/{n} `, one option row per option shaped
+    `  {j}) {label}`, the endorsed row (and only it) appending the literal ASCII
+    marker, and the closing line naming the operator delegate. A register with
+    nothing open prints the empty-state sentence and no header.
+    """
+    questions = store.questions(run_id)
+    if not questions:
+        return QUESTIONS_EMPTY.format(run_id)
+    lines = [QUESTIONS_HEADER]
+    total = len(questions)
+    for index, item in enumerate(questions, 1):
+        prefix = f"Q{index}/{total} "
+        lines.append(prefix + _fit(item["question"]["text"], QUESTIONS_WIDTH - len(prefix)))
+        for option in item["options"]:
+            option_prefix = f"  {option['option_ordinal']}) "
+            marker = RECOMMENDED_MARKER if option["recommended"] else ""
+            budget = QUESTIONS_WIDTH - len(option_prefix) - len(marker)
+            lines.append(option_prefix + _fit(option["label"], budget) + marker)
+    lines.extend(_wrap(QUESTIONS_CLOSING, QUESTIONS_WIDTH))
+    return "\n".join(lines)
 
 
 def runs_text(store):
     return "\n".join(
-        f"{run['id']}  {run['kind']}  {run['created']}" for run in store.list_runs()
+        f"{run['id']}  {run['kind']}  {run['created']}{phase_token(run)}"
+        for run in store.list_runs()
     )
 
 
@@ -43,7 +182,7 @@ def status_lines(store, run_id, recover=True):
         state = current["status"]
         if current["name"] == "approval":
             state = "awaiting approval"
-    lines = [f"{run_id}  {run['kind']}  {state}"]
+    lines = [f"{run_id}  {run['kind']}  {state}{phase_token(run, marker=True)}"]
     for step in steps:
         status = step["status"]
         if step["name"] == "approval" and current is not None and current["name"] == "approval":
@@ -74,7 +213,15 @@ def history_text(store, run_id, step):
     return "\n".join(lines)
 
 
-def transcript_text(store, run_id, step_name, attempt, raw, last):
+def transcript_text(store, run_id, step_name, attempt, raw, last, width=TRANSCRIPT_WIDTH):
+    """The pretty timeline, or the stored redacted JSONL under `raw`.
+
+    Four states stay distinguishable and no message names a filesystem path: an
+    absent transcript raises `WorkflowError` (stderr, exit 1), a present but
+    empty one returns the empty-state sentence (stdout, exit 0), a present but
+    unparsable one adds a stderr warning, and a stored line that is not JSON is
+    labelled `RAW` by the renderer.
+    """
     if attempt is not None and attempt < 1:
         raise WorkflowError("--attempt must be a positive attempt id.")
     if last is not None and last < 1:
@@ -87,13 +234,32 @@ def transcript_text(store, run_id, step_name, attempt, raw, last):
     if attempt is not None and attempt_id not in {row["id"] for row in history}:
         raise WorkflowError(f"Unknown attempt {attempt_id} for step {step_name}.")
     path = transcript_path(store.directory, run_id, step_name, attempt_id)
-    records = read_transcript(path)
+    details = read_transcript_details(path)
+    if not details["present"]:
+        raise WorkflowError(
+            f"No transcript for {run_id} {step_name} attempt {attempt_id}: nothing was captured."
+        )
     if raw:
-        return "\n".join(json.dumps(record) for record in records)
+        # `--raw` prints the stored JSONL through the same gate as the pretty path
+        # (`R-A-03`): a transcript written before a rule landed still carries its
+        # secret in its record, and no surface may print a line whose fields
+        # `redact()` would change. For a file the current writer produced the
+        # masking is already stored and `redact()` is idempotent on it, so this
+        # output stays byte-identical to the stored text - dict order and default
+        # `json.dumps` separators included. A stored line that is not JSON is not a
+        # record and goes through `redact_text()` for the same reason: an
+        # unparsable line is exactly the shape no capture path vouches for; a torn
+        # trailing line is not a line yet and is not printed.
+        return "\n".join(json.dumps(redact(entry["record"])) if "record" in entry
+                         else redact_text(entry["raw"])
+                         for entry in details["entries"])
+    if details["unparsed"]:
+        _warn(f"{details['unparsed']} stored line(s) of this transcript are not JSON; "
+              f"they render as RAW.")
     header = f"{run_id}  {step_name}  attempt {attempt_id}"
-    lines = render(records, last)
+    lines = render_stream([_redacted(entry) for entry in details["entries"]], last, width)
     if not lines:
-        return f"{header}\nNo transcript for {run_id} {step_name} attempt {attempt_id}."
+        return f"{header}\n{_empty_state(run_id, step_name, attempt_id)}"
     return header + "\n" + "\n".join(lines)
 
 
@@ -111,14 +277,16 @@ def resolve_transcript_attempt(store, run_id, step_name, attempt):
     return attempt_id
 
 
-def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=None):
+def follow_transcript(store, run_id, step_name, attempt, last, width=TRANSCRIPT_WIDTH,
+                      poll=1.0, sleep=None):
     """`transcript --follow` (spec §5.2/§16.9.2): print the tail, then stream new lines.
 
     Prints the header plus the last 10 rendered lines (or --last N), then polls
     the backing file every `poll` seconds and prints each new complete line
-    (pretty-rendered, redacted at read time). A torn trailing line is held back
-    by the offset reader; truncation/rotation triggers a full reload of the last
-    10 lines. KeyboardInterrupt propagates to the CLI, which exits 130.
+    (rendered by the same shared renderer at the same width, redacted at read
+    time). A torn trailing line is held back by the offset reader;
+    truncation/rotation triggers a full reload of the last 10 lines.
+    KeyboardInterrupt propagates to the CLI, which exits 130.
     """
     if sleep is None:
         import time
@@ -128,11 +296,15 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
         raise WorkflowError("--last must be a positive record count.")
     window = last if last is not None else 10
     path = transcript_path(store.directory, run_id, step_name, attempt_id)
+    details = read_transcript_details(path)
+    if not details["present"]:
+        raise WorkflowError(
+            f"No transcript for {run_id} {step_name} attempt {attempt_id}: nothing was captured."
+        )
     header = f"{run_id}  {step_name}  attempt {attempt_id}"
-    records = [redact(record) for record in read_transcript(path)]  # redacted at read time
-    lines = render(records, window)
+    lines = render_stream([_redacted(entry) for entry in details["entries"]], window, width)
     if not lines:
-        print(f"{header}\nNo transcript for {run_id} {step_name} attempt {attempt_id}.", flush=True)
+        print(f"{header}\n{_empty_state(run_id, step_name, attempt_id)}", flush=True)
     else:
         print(header + "\n" + "\n".join(lines), flush=True)
     offset = backing_file(check_transcript_path(path)).stat().st_size
@@ -141,8 +313,8 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
         text, new_offset, truncated = read_transcript_from(path, offset)
         if truncated:
             # Rotation/truncation: full reload of the last window lines.
-            records = [redact(record) for record in read_transcript(path)]
-            lines = render(records, window)
+            reloaded = read_transcript_details(path)["entries"]
+            lines = render_stream([_redacted(entry) for entry in reloaded], window, width)
             if lines:
                 print("\n".join(lines), flush=True)
             offset = backing_file(check_transcript_path(path)).stat().st_size
@@ -156,15 +328,15 @@ def follow_transcript(store, run_id, step_name, attempt, last, poll=1.0, sleep=N
                     new_records.append(json.loads(line))
                 except ValueError:
                     continue
-            lines = render(new_records)
+            lines = render(new_records, width=width)
             if lines:
                 print("\n".join(lines), flush=True)
             offset = new_offset
 
 
-def external_text(source, thread, raw, last, home=None):
+def external_text(source, thread, raw, last, home=None, width=TRANSCRIPT_WIDTH):
     from . import external as external_module  # lazy: L3 module, absent in an L2-only tree
-    return external_module.external_text(source, thread, raw, last, home)
+    return external_module.external_text(source, thread, raw, last, home, width)
 
 
 def detect_text(report):

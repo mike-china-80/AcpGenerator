@@ -1,4 +1,10 @@
+> Evidence status: not evidenced in this history. The files, branches, commits and test counts cited below are absent from this repository's history and cannot be reproduced. Read this document as a description of intent, not as verification evidence.
+
 # Task acpgen-v2.2 — Part B v2.2 table-discovery delta (T2) with D-N/D-O
+
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
 
 Implements the normative v2.2 amendment of `spec/acpgen.spec` Part B §6.1
 (table discovery) plus operator decisions D-N and D-O on branch

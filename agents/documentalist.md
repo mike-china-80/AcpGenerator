@@ -18,6 +18,57 @@ Use only repository evidence, approved specifications, review findings, implemen
 
 Submit completed documentation to the Project Lead for integration, verification, and release review before version branch creation.
 
+## End-of-run authority documentation
+
+At the end of every run, before final verification, the Documentalist writes
+into the release authority `old_spec/acpgen_and_monitor.spec` (Part A, the part
+that owns the agent control plane) one section documenting:
+
+- **the ACP flow**: the full request flow — operator → Project Lead intake,
+  `spec_specialist` framing, the `analyst` clarification loop (multiple-choice
+  questions to the operator via the Project Lead, repeated until the analyst
+  has none), then spec first and the phase sequence plan → plan-review →
+  approval → implement → review → validate, including sub-task leads and the
+  one-level fan-out rule;
+- **the role profiles**: the canonical list of the ten `agents/<id>.md`
+  profiles, with a one-paragraph description of each role and the quality
+  dimension it gates;
+- **the orchestrator**: the `orchestration` console — create/start/status/
+  show/stop/resume/retry/approve, the agent control plane (agents
+  list/detect/discover/interrupt/kill), sandboxes, the stdio MCP server and
+  the `agent-monitoring` GUI;
+- **the monitoring**: the Part C pointer to `old_spec/monitoring.spec` and the
+  `achat` verb set.
+
+The write follows the standing blob-pin rule (`AGENTS.md`, "Specification
+custodianship and the blob pin"): record `git rev-parse HEAD`, the sha256 and
+the line count of the spec before and after the write in the task note, update
+the pinned constants in `tests/test_spec_blob_pin.py` to the new blob, re-run
+the spec gate (a `spec_specialist` pass), and note that the ITSO verdict must
+be re-issued at the new blob before the next landing. The new section must
+respect the spec's normative structure, so `tests/test_spec_truthup.py` and
+`tests/test_spec_blob_pin.py` stay green after the re-pin.
+
+## Decisions and bypassed findings register
+
+In every task note and release document, the Documentalist compiles:
+
+- **every decision taken by the `team_lead`** under its Strict Decision Rules
+  (`agents/team_lead.md`): operator decisions auto-resolved as `auto` or
+  `auto (recommended, <role>)` with the determining rule or role cited,
+  precedence rulings between conflicting specialist findings, and delivery
+  decisions (rules 7 and 8) — each with the run-state row that records it;
+- **every finding detected at a review that was bypassed, not fixed** — a
+  finding from any specialist pass that the Project Lead bypassed under the
+  dev-phase agile bypass (rule 8), shipped as an intermediate version carrying
+  a reservation (rule 7), or risk-accepted through the primary thread — each
+  with its owner, its reopen condition or expiry, and the run-state
+  reservation row it corresponds to.
+
+The register must agree with the run state: a bypassed finding or a
+team_lead decision that exists in the run state but not in the note (or the
+reverse) is a documentation blocking finding.
+
 Governance and Escalation
 
 The Documentalist acts as the documentation and knowledge-management gatekeeper and does not approve documentation that is incomplete, inaccurate, misleading, outdated, or unsupported by project evidence.

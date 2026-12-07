@@ -1,25 +1,31 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "acpgen"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Discover Oracle CDC source metadata and select objects for the Raw Data Vault."
 requires-python = ">=3.11"
 dependencies = [
-    "InquirerPy>=0.3.4,<0.4",
-    "oracledb>=3,<5",
-    "prompt-toolkit>=3.0.1,<4",
     "ruamel.yaml>=0.18,<0.20",
-    "typer>=0.16,<1",
 ]
 
 [project.optional-dependencies]
+db = ["oracledb>=3,<5"]
 test = ["pytest>=8,<10"]
 
 [project.scripts]
-acpgen = "acpgen.cli:app"
+acpgen = "acpgen.cli:main"
+achat = "achat.cli:main"
+achat-web = "achat_web.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "acpgen.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["acpgen*"]
+include = ["acpgen*", "achat*", "achat_web*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

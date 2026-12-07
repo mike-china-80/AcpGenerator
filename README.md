@@ -32,12 +32,16 @@ next time you run `acpgen`.
 
 ### Build and install a wheel
 
-Use this option to build an installable package. The wheel name includes the
-project version. Use the name produced by the build if it differs from the example.
+Use this option to build an installable package. The wheel filename carries the
+version `acpgen.__version__` declares, which the packaging test ties to the
+first `Version` row of `spec/acpgen_and_monitor.spec` (`2.3.0` here), so the
+commands below use a wildcard instead of a fixed filename. If your shell passes
+the pattern through unchanged, list `build\wheels\` and install the
+`acpgen-*.whl` file it contains.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip wheel --no-deps --wheel-dir .\build\wheels .
-.\.venv\Scripts\python.exe -m pip install .\build\wheels\acpgen-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\build\wheels\acpgen-*.whl
 ```
 
 ### Launch the commands
@@ -107,11 +111,15 @@ case, remove the sampling setting to run full profiling. Pass
 to `acpgen.log`.
 
 `select` reads the snapshot offline and saves selections to `acp_model.yaml`. It
-uses the current model's source schema or the only available snapshot. Use
-`--schema` to choose a snapshot when starting a model with multiple snapshots
-available. In `selection.yaml`, an omitted `include` matches everything. An empty
+uses the current model's source schema or the only available snapshot: the
+snapshot is the one named by `source.schema` in `acp_model.yaml`, or the only
+file in `metadata/`. When `metadata/` holds several snapshots and the model
+names none, `select` refuses with
+`Error: 2 snapshots in metadata/; name one in acp_model.yaml`, exit 1.
+In `selection.yaml`, an omitted `include` matches everything. An empty
 `include` list matches nothing. `exclude` takes precedence, and the console can
-adjust the file's preselection.
+adjust the file's preselection. Without a terminal, `--interactive` refuses with
+one `Error: ` line before reading any input.
 
 ```yaml
 include:
@@ -176,11 +184,15 @@ criterion to evidence or explains the gap. [Shared workflow](AGENTS.md#team-work
 
 Agents use synthetic fixtures for offline checks. Approved database-backed tests go through the application in a test environment. The application owns the Oracle connection and credentials.
 
-Each implementation task starts on a branch from `origin/master`. The tester
-and ITSO approve the same commit after it incorporates the latest `master`.
-Corrections stay on the task branch. After integration and global verification,
-the Project Lead creates the local `vX.Y.Z` branch at the verified commit on
-`origin/master`. The console operator handles Git operations for console runs.
+Each implementation task starts on a branch from the repository's default
+branch (`main` here). The tester and ITSO approve the same commit after it
+incorporates the latest state of that branch. Corrections stay on the task
+branch. After integration and global verification, the Project Lead creates the
+local `vX.Y.Z` branch at the verified commit on the default branch. The default
+branch is resolved, never assumed: an explicit branch argument, then
+`git ls-remote --symref origin HEAD`, then
+`symbolic-ref refs/remotes/origin/HEAD`, then a coded `DeliveryError`. The
+console operator handles Git operations for console runs.
 [Task branches and releases](AGENTS.md#task-branches-and-releases)
 
 ## Workflow console
@@ -188,10 +200,17 @@ the Project Lead creates the local `vX.Y.Z` branch at the verified commit on
 Run the console from the repository root with Python 3.11 or later. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the virtual environment is inactive. Vibe runs (the default) require `vibe-acp` on `PATH`; Codex runs require an authenticated Codex CLI on `PATH`, a trusted project, and `.codex/config.toml` at the repository root. ACP runs require only `AGENTS.md` at the repository root and `acpgen` on `PATH` (`acpgen.exe` on Windows).
 
 ACP manifest steps may only invoke the `acpgen` commands defined in
-[spec/acpgen.spec (Part B)](spec/acpgen.spec) section 5: `discover`, `select`, `suggest`,
-`validate`, `generate`, `deploy`, `diff`. At the L1 stage only `discover` and
-`select` are implemented; the remaining commands are whitelisted for later
-increments and exit non-zero if invoked now. Run database-backed commands such
+[spec/acpgen_and_monitor.spec (Part B)](old_spec/acpgen_and_monitor.spec) section 5
+and allowlisted by the console: `discover`, `select`, `suggest`, `validate`,
+`generate`, `deploy`, `diff`. The eighth command of that section, `gui`, is not
+a console step: it serves a loopback-only web front end and the operator
+launches it (see [command-line monitoring](docs/monitoring.md)).
+
+All eight commands are registered in the CLI, and all eight resolve to a real
+handler in this release, so none answers with the CLI's fallback line
+`Error: <cmd> is not implemented in this build`; the fallback remains for a
+handler module that is absent, and a manifest step that named one would fail
+cleanly instead of producing partial output. Run database-backed commands such
 as `deploy` only against an approved test environment.
 
 ```text
@@ -220,7 +239,7 @@ in a separate string. For example, with a local snapshot and a selection file:
 
 An ACP stop takes effect at the next step boundary. The application finishes the active command and records its result. `resume` starts from the first unfinished step after a clean stop. Before retrying an unsuccessful ACP command or any uncertain attempt, inspect possible partial effects and use `retry RUN_ID STEP --acknowledge-uncertain`. The console does not roll back changes. ACP commands receive their connection settings through the application. Keep credentials out of manifests and requests.
 
-Use `list` to find run IDs and `show RUN_ID STEP` to inspect the attempt history. Every ACP message exchanged with the Codex App Server is captured as a redacted JSONL transcript per attempt under `.acp-orchestrator/transcripts/`; inspect it with `transcript RUN_ID STEP [--attempt N] [--raw] [--last N]`. The `agents detect [--json]` and `agents list` commands read-only list the agent processes running on the machine (Codex App Server, `codex-acp`, `vibe-acp`, ACP runtimes) in a per-workspace registry; detected agents are never signaled, and control stays limited to runs the console started. `transcript --external {codex,vibe} [--thread ID]` reads the on-disk transcripts of agents the console does not drive, and `python -m orchestration mcp` exposes read-only tools over MCP (mutating tools need a one-time token from `issue-token RUN_ID {stop,resume,retry}`; without it they are refused — use the CLI). `agents discover [--command NAME=ARGV]` lists the threads of the configured ACP servers (`initialize` + `thread/list` only), `agents interrupt AGENT_ID` interrupts a managed console-run agent through ACP (never a signal), and `rotate-transcripts [--max-bytes N] [--dry-run]` gzips large transcripts while skipping running attempts. See [spec/acpgen.spec (Part A)](spec/acpgen.spec).
+Use `list` to find run IDs and `show RUN_ID STEP` to inspect the attempt history. Every ACP message exchanged with the Codex App Server is captured as a redacted JSONL transcript per attempt under `.acp-orchestrator/transcripts/`; inspect it with `transcript RUN_ID STEP [--attempt N] [--raw] [--last N]`. The `agents detect [--json]` and `agents list` commands read-only list the agent processes running on the machine (Codex App Server, `codex-acp`, `vibe-acp`, ACP runtimes) in a per-workspace registry; detected agents are never signaled, and control stays limited to runs the console started. `transcript --external {codex,vibe} [--thread ID]` reads the on-disk transcripts of agents the console does not drive, and `python -m orchestration mcp` exposes read-only tools over MCP (mutating tools need a one-time token from `issue-token RUN_ID {stop,resume,retry}`; without it they are refused — use the CLI). `agents discover [--command NAME=ARGV]` lists the threads of the configured ACP servers (`initialize` + `thread/list` only), `agents interrupt AGENT_ID` interrupts a managed console-run agent through ACP (never a signal), and `rotate-transcripts [--max-bytes N] [--dry-run]` gzips large transcripts while skipping running attempts. See [spec/acpgen_and_monitor.spec (Part A)](old_spec/acpgen_and_monitor.spec).
 The console stores state under the ignored `.acp-orchestrator/` directory. The
 console contract can be tested locally with synthetic commands using
 `python -m unittest discover -s tests`.

@@ -1,0 +1,20 @@
+PHASE  ARTIFACT                        OBJECT
+ddl    ddl/00_control.sql              RDV_LOAD_CONTROL
+ddl    ddl/10_hubs.sql                 HUB_CUSTOMER
+ddl    ddl/20_links.sql                LNK_ORDER_PRODUCT
+ddl    ddl/30_satellites.sql           SAT_CUSTOMER_CDC
+ddl    ddl/30_satellites.sql           SAT_ORDER_PRODUCT_LINE
+load   load/HUB_CUSTOMER.sql           HUB_CUSTOMER
+load   load/LNK_ORDER_PRODUCT.sql      LNK_ORDER_PRODUCT
+load   load/SAT_CUSTOMER_CDC.sql       SAT_CUSTOMER_CDC
+load   load/SAT_ORDER_PRODUCT_LINE...  SAT_ORDER_PRODUCT_LINE
+load   load/run_batch.sql              RUN_BATCH
+odt    odt/entities.py                 ENTITIES
+odt    odt/dataflows/HUB_CUSTOMER.py   HUB_CUSTOMER
+odt    odt/dataflows/LNK_ORDER_PRO...  LNK_ORDER_PRODUCT
+odt    odt/dataflows/SAT_CUSTOMER_...  SAT_CUSTOMER_CDC
+odt    odt/dataflows/SAT_ORDER_PRO...  SAT_ORDER_PRODUCT_LINE
+odt    odt/workflow.py                 WORKFLOW
+odt    odt/deploy.py                   DEPLOY
+meta   manifest.json                   manifest
+Generated 17 files in out for 1 hub, 1 link, 2 satellites.

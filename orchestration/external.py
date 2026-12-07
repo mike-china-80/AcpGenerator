@@ -17,7 +17,10 @@ from pathlib import Path
 
 from .agents import default_home
 from .state import WorkflowError
-from .transcripts import SAFE_COMPONENT, clip, read_lines_from, redact
+from .transcripts import (
+    MISSING, NO_TIMESTAMP, SAFE_COMPONENT, TRANSCRIPT_WIDTH, clip, fit, raw_line,
+    read_lines_from, redact, redact_text, render_text_line, update_line,
+)
 
 READER_NAMES = ("codex", "vibe")
 
@@ -216,19 +219,62 @@ READERS = {
 }
 
 
-def render_external(source, records):
-    """Plain-ASCII timeline for external records; tolerant of unknown shapes."""
+def _parse_line(line: str):
+    """The parsed JSON of one stored external line, or None when it is not JSON."""
+    try:
+        return json.loads(line)
+    except ValueError:
+        return None
+
+
+def _external_stamp(source, data) -> str:
+    """The stamp column of an external record: the codex timestamp, else the vibe sequence."""
+    if source == "codex":
+        text = str(data.get("timestamp") or "")
+        return text[11:19] if len(text) >= 19 else NO_TIMESTAMP
+    sequence = data.get("sequence")
+    return NO_TIMESTAMP if sequence is None else clip(sequence)
+
+
+def render_external(source, records, width=TRANSCRIPT_WIDTH):
+    """One rendered line per external-journal record, at one width.
+
+    Three cases, one shape family: a record carrying the console capture
+    envelope (`method`/`dir`) renders through the shared console renderer, so a
+    console line inside an external journal reads exactly as it does on the CLI;
+    a journal record of the journal's own kind takes the shared `UPDATE` shape
+    with its `type` as the kind; a line that is not JSON takes `RAW`. The reset
+    load, the delta, the CLI, the MCP tool and the GUI pane all call this
+    function, so they cannot diverge (`R-A-01`, `R-A-02`).
+    """
     lines = []
     for record in records:
-        data = record["data"]
-        if not isinstance(data, dict):
-            lines.append(clip(data))
-            continue
-        stamp = str(data.get("timestamp", ""))[11:19] if source == "codex" else str(data.get("sequence", ""))
-        label = str(data.get("type", "record")).upper()
-        payload = data.get("payload", data)
-        lines.append(f"{stamp} {label} {clip(json.dumps(payload, ensure_ascii=True))}")
+        data = redact(record.get("data"))
+        raw = record.get("raw") or ("" if data is None else json.dumps(data))
+        if data is None:
+            lines.append(fit(raw_line(raw), width))
+        elif not isinstance(data, dict):
+            lines.append(fit(update_line(MISSING, data), width))
+        elif "method" in data or "dir" in data:
+            lines.append(render_text_line(raw, width))
+        else:
+            payload = data.get("payload", data)
+            lines.append(fit(f"{_external_stamp(source, data)} <- "
+                             f"{update_line(data.get('type', 'record'), payload)}", width))
     return lines
+
+
+def render_external_text(source, text, last=None, width=TRANSCRIPT_WIDTH):
+    """Rendered lines for a raw external JSONL delta.
+
+    Each stored line becomes one record for `render_external`, so the delta and
+    the reset load run through the same shapes and the same width step.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    if last is not None:
+        lines = lines[-last:]
+    return [render_external(source, [{"raw": line, "data": _parse_line(line)}], width)[0]
+            for line in lines]
 
 
 def _format_session(source, session):
@@ -237,7 +283,7 @@ def _format_session(source, session):
     return f"{session['id']}  {session.get('name') or '-'}  {session.get('cwd') or '-'}"
 
 
-def external_text(source, thread, raw, last, home=None):
+def external_text(source, thread, raw, last, home=None, width=TRANSCRIPT_WIDTH):
     """Render an external transcript, or list sessions when thread is None."""
     if source not in READERS:
         raise WorkflowError(f"Unknown external source {source!r}.")
@@ -249,8 +295,13 @@ def external_text(source, thread, raw, last, home=None):
         return "\n".join(_format_session(source, session) for session in sessions)
     records = READERS[source]["read"](home, thread, last)
     if raw:
-        return "\n".join(record["raw"] for record in records)
-    lines = render_external(source, records)
+        # `--raw` prints the stored line through the same gate as the rendered
+        # path (`R-A-03`): the reader masks what it decodes, and this second pass
+        # is idempotent on a masked line, so a line whose secret survived the
+        # reader - written before a rule landed, or past a shape it did not
+        # implement - cannot print in the clear here either.
+        return "\n".join(redact_text(record["raw"]) for record in records)
+    lines = render_external(source, records, width)
     if not lines:
         return f"No records for {source} session {thread}."
     return f"{source}  {thread}\n" + "\n".join(lines)

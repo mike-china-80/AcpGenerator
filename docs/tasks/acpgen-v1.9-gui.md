@@ -1,4 +1,10 @@
+> Evidence status: not evidenced in this history. The files, branches, commits and test counts cited below are absent from this repository's history and cannot be reproduced. Read this document as a description of intent, not as verification evidence.
+
 # Task acp1 — Part A v1.9 GUI live-tail/transcript amendments
+
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
 
 Implements the three normative v1.9 amendments of `spec/acpgen.spec` Part A
 (§16.8 widget rule, §16.9.2, §16.9.3) on branch `task/acp1`, per the approved

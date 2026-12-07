@@ -1,0 +1,9 @@
+01-select-prompt exit=0
+02-select-filter-empty exit=0
+04-select-refusal exit=1
+05-generate-tree exit=0
+07-refusal-satellite-no-attribute.validate exit=1
+08-refusal-satellite-no-attribute.generate exit=1
+09-refusal-pit-multi-active.validate exit=1
+10-refusal-pit-multi-active.generate exit=1
+11-refusal-model-missing exit=1

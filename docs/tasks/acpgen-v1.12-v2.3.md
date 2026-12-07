@@ -1,4 +1,10 @@
+> Evidence status: not evidenced in this history. The files, branches, commits and test counts cited below are absent from this repository's history and cannot be reproduced. Read this document as a description of intent, not as verification evidence.
+
 # Task acpgen-v1.12-v2.3 — version embedding (Part A §16.12 / Part B §20) + Part B v2.3 CLI ergonomics
+
+Specification history: this note predates the merge of the two specification
+files into spec/acpgen.spec; section numbers are qualified by part where the
+mapping is known.
 
 Implements the normative v1.12/v2.3 delta of `spec/acpgen.spec` per the
 operator-approved revised plan (plan-review of the v1.12/v2.3 delta, tasks

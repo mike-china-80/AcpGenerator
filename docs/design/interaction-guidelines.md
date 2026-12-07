@@ -1,0 +1,251 @@
+# Interaction guidelines - keys, tone, timings
+
+**Quoted evidence, plus design intent for what is still open.** Four of the five
+surfaces ship today: the `select` prompt in `T6` (`6f8a69c`) and the two loopback
+pages in `T5` (`8f7dca8`), and the `generate` summary and its refusals with the
+generator. Every row below therefore says what exists, not what was planned; the
+byte-level as-built record stays `T10b`'s.
+
+Derived from: ### 5.1 Global options (v2.3 — normative)
+
+## 1. Keyboard shortcut map
+
+Three kinds of row, and the status column is the point of the table: a binding
+either exists in the authority's global options (and is quoted from the code), or
+is frozen in the authority's section 7 and shipped by `T6`, or belongs to the
+browser and cannot be observed in-process.
+
+| Key or gesture | Surface | Effect | Status |
+| --- | --- | --- | --- |
+| `-h`, `--help` | every console surface | prints the help page and exits 0; accepted at the top level and on every subcommand | exists: section 5.1; measured M2 |
+| `--version` | every console surface | prints `acpgen 2.3.0` and exits 0, running nothing | exists: section 5.1; measured M10 |
+| `--verbose` / `--no-verbose` | every console surface | raises the console level to DEBUG; accepted before and after the subcommand | exists: section 5.1 |
+| interrupt (Ctrl+C) | every console surface | the command stops and exits 130 | exists: `acpgen/cli.py` catches the interrupt and returns the 130 code; section 5 |
+| `text`, `Backspace` | the `select` prompt | the pattern line: a printable character narrows the listing to the objects whose name carries the pattern, `Backspace` deletes the last character | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Up` | the `select` prompt | moves the row cursor one row up, without changing the selection | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Down` | the `select` prompt | moves the row cursor one row down, without changing the selection | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Tab` | the `select` prompt | selects, or deselects, the row under the cursor | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Enter` | the `select` prompt | writes `tables[].selected` and returns | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| `Esc` | the `select` prompt | returns without writing `acp_model.yaml` | frozen: section 7 `R-A-11`; shipped in `T6` (`6f8a69c`) |
+| Tab, Shift+Tab | the two loopback pages | moves the browser's focus between the single link and the browser chrome | browser-side, `blocked (BLK-WEB-RENDER)` |
+| Enter | the two loopback pages | follows the focused link | browser-side, `blocked (BLK-WEB-RENDER)` |
+
+Reading rules:
+
+- The prompt's keys are **not decided on this page**: Part B section 7 is their
+  norm home and `R-A-11` froze them at `T1b-1a`, which is why the rows above
+  quote seven keys and describe the six gestures the prompt has. A key added
+  here and absent there, or the reverse, is a defect of this page.
+- The set-equality assertion "the map's keys equal the key set of Part B section
+  7" is therefore live: `tests/test_design_checklist.py` evaluates it in both
+  directions, and the skip that named `T1b-1a` is retired.
+- No row above binds a shortcut to a single printable character: the prompt's
+  first row is text entry into a focused field, and the other five are
+  `Backspace`, `Up`, `Down`, `Tab`, `Enter` and `Esc`. Section 2.1.4 of WCAG 2.2
+  (character key shortcuts) therefore has nothing to constrain today, and
+  `T10b`'s hands-on record observes the prompt itself, not this page.
+
+## 2. Keyboard-only operation and focus order
+
+- Console: every surface is driven by arguments and keystrokes only; there is no
+  pointer, so keyboard-only operation is complete by construction (measured M2:
+  `python -m acpgen --help` exits 0 with no input device involved).
+- The `select` prompt: one focus loop inside the prompt - the pattern line, the
+  table cursor and the footer. No nested mode, no dialog and no trap: cancel
+  leaves from any position.
+- Pages: two documents, one link each, no form and no script. The reading order
+  is the document order, and the navigation band precedes the main region so the
+  first thing the keyboard meets is the way to the other page.
+
+## 3. Error-message tone guide
+
+### 3.1 The shape
+
+Every console refusal of the two surfaces is one line, on stderr, and follows
+the same five rules, all anchored in the authority:
+
+1. it starts with `Error: ` - exactly one space after the colon (section 5.2
+   item 2), and never a doubled prefix;
+2. it is plain ASCII with no escape byte and no non-ASCII character, and
+   `presentation.sanitize` turns any offender into `?` (section 5.2 item 5);
+3. it is at most 80 display columns, clipped to 74 for the message part
+   (section 5.2 item 8);
+4. stdout stays empty, so a caller can pipe stdout without filtering prose
+   (section 5.2 item 1);
+5. it exits 1 for a reported failure and 2 for command-line misuse, whose
+   `usage:` pair is the one declared exception (section 5.2 item 3).
+
+### 3.2 The tone
+
+| # | Rule | Why |
+| --- | --- | --- |
+| T1 | name the missing thing, then the command that supplies it | the operator's next action is in the line, not in a document |
+| T2 | write the actor as the file or the value, never as the person | "acp_model.yaml is missing." names the fact, not a fault |
+| T3 | no blame, no surprise, no exclamation | a refusal is a normal outcome, not an incident |
+| T4 | never print a local path, a credential, a token or a driver message | section 14 bounds the one exception, `VERBOSE-DIAG`, to the verbose console stream |
+| T5 | keep the sentence in the present tense and the indicative mood | "is missing", not "could not be found" |
+| T6 | one sentence, one full stop, no trailing ellipsis | the line is clipped mechanically, never rhetorically |
+| T7 | a value in the message is quoted exactly as the code holds it, with no reformatting | the operator can search the tree for it |
+| T8 | a refusal that names a count names it as a numeral, never as a word | the count is data, and data is compared, not read aloud |
+
+### 3.3 Every template these surfaces emit, verbatim
+
+Seventeen template rows are emitted by the console surfaces at `0794e92`:
+fifteen raised inside the three console modules (nine by `select` - eight in
+`acpgen/selection.py`, one in `acpgen/presentation.py` - and six by `generate` in
+`acpgen/generate.py`), plus two carried by the shared refusal list of
+`acpgen/sqlgen.py` and raised with the same code and message by both `generate`
+and `validate`. Sixteen distinct texts, because one of them is used by both
+commands. Each is quoted below with the `Error: ` prefix the operator sees. A
+template in braces is a placeholder the code fills at run time; the "reachable"
+column says whether a CLI invocation can produce it today.
+
+| Code | Template as emitted on stderr | Reachable from the CLI today | Tone note |
+| --- | --- | --- | --- |
+| `GENERATE_MODEL_MISSING` | `Error: {MODEL_FILE} is missing.` | yes - measured M4 prints `Error: acp_model.yaml is missing.` | T2, T5: the file, then nothing else; the next step is obvious from the command the operator just ran |
+| `GENERATE_SNAPSHOT_MISSING` | `Error: {relative} is missing; run acpgen discover first` | yes, once a model exists | T1: names the file and the command in one line |
+| `GENERATE_SNAPSHOT_SCHEMA` | `Error: {relative} holds schema {found.schema}, not {schema}` | yes, once a model exists | T7: both values quoted as held, so the operator can compare them |
+| `GENERATE_TARGET` | `Error: unknown --target value: {name}` | no - the parser restricts `--target` to four values first and exits 2 with the `usage:` pair | T7: the offending value is quoted verbatim |
+| `GENERATE_TARGET` | `Error: no generation phase was requested` | no - no CLI path reaches it | T6: one sentence, no ellipsis |
+| `GENERATE_TARGET_UNBUILT` | `Error: --target {name} is not implemented in this build` | no - the unbuilt set is empty today | T5, T6: states the limit of the build, nothing more |
+| `SELECTION_FILE_MISSING` | `Error: {Path(str(selection_name)).name} is missing.` | yes | T2, T7: the base name only, never the resolved path |
+| `SELECTION_UNKNOWN_KEY` | `Error: selection file has an unknown key: {sorted(unknown)[0]}` | yes | T7: one key named, so the operator can fix one thing at a time |
+| `SELECTION_PATTERN_INVALID` | `Error: selection key {key} must be a list of patterns` | yes | T1: says which key and what shape it takes |
+| `SELECTION_PATTERN_INVALID` | `Error: selection key {key} holds an empty pattern` | yes | T1: the same shape, one level deeper |
+| `SELECTION_SNAPSHOT_MISSING` | `Error: {relative} is missing; run acpgen discover first` | yes | T1: identical wording to the generation surface, on purpose |
+| `SELECTION_SNAPSHOT_MISSING` | `Error: no metadata snapshot; run acpgen discover first` | yes | T1: the case where there is no name to give |
+| `SELECTION_SNAPSHOT_AMBIGUOUS` | `Error: {len(candidates)} snapshots in {METADATA_DIR}/; name one in {MODEL_FILE}` | yes | T8: the count is a numeral; the file to edit is named |
+| `SELECTION_KIND_INVALID` | `Error: unknown kind {kind}; use view, table or all` | no - the parser restricts `--kind` to three values first | T7: the accepted values are named in the line |
+| `SATELLITE_NO_ATTRIBUTE` | `Error: acp_model.yaml: satellite {name} has no attribute column` | yes - measured M12, and `validate` prints the identical line | T1, T7: the file, then the object, then the fact - the three things the operator needs to fix the model |
+| `PIT_MULTI_ACTIVE` | `Error: acp_model.yaml: multi-active {satellite} in pit {pit}` | yes - measured M13, and `validate` prints the identical line | T1, T7: both objects named, because either one may be the fix |
+| `INTERACTIVE_TTY_REQUIRED` | `Error: this command needs a terminal; run it without --interactive` | yes - measured M3 | T1: names the terminal and the alternative invocation |
+
+The row this guide carried for `SELECTION_INTERACTIVE_UNAVAILABLE` is gone:
+`T6` implemented the prompt, so the code no longer emits that line and a guide
+that quoted it would document a refusal nobody can meet.
+
+Two consequences worth knowing, both measured:
+
+- two of the seventeen are unreachable from a CLI invocation because the parser
+  refuses the value first (`--kind`, `--target`); they are still quoted here
+  because an in-process caller can raise them, and because the guide's rule is
+  that no emitted template is left undocumented;
+- the loopback pages emit **no** `Error: ` string at all: section 20.2 V13
+  returns a short generic body naming the status code. The `gui` command that
+  serves them emits one line of its own for a bad port,
+  `Error: --port must be between 1 and 65535; got 70000` (measured M11, exit 2),
+  and quotes it on `gui-root.md`; the CLI default that used to answer
+  `acpgen gui` with `Error: gui is not implemented in this build` no longer
+  answers that command.
+
+### 3.4 The console's questions block, three templates
+
+The block of section 11.5 `R-A-24` is the one console output here that is not a
+refusal: a run that blocks on an operator decision or a clarification question
+prints it, and the operator reads it before answering through the
+`operator_delegate`. Its line classes are frozen, so the drawings below are
+**templates**, not examples - every literal in them is the clause's, and this
+page decides none of them. The three tables of section 3.3 stay the only place
+where a refusal is quoted verbatim; this block is printed on standard output and
+refuses nothing.
+
+**Template 1 - the header line, printed once per invocation.** A constant line
+filling exactly 80 columns:
+
+```text
+{the constant header line, exactly 80 columns}
+```
+
+**Template 2 - one question line per question.** `j` runs from 1 and `n` is the
+number of open questions:
+
+```text
+Q{j}/{n} {question text, masked, clipped, truncated to this line's budget}
+```
+
+**Template 3 - one option row per option.** Two spaces, the option's own ordinal,
+`) `, then the label; the endorsed option appends the literal ASCII marker and
+the others do not:
+
+```text
+  {j}) {label, masked, clipped, truncated to the budget} (recommended)
+  {j}) {label, masked, clipped, truncated to the budget}
+```
+
+The rules the templates cannot draw, all quoted from the clause:
+
+- **The order is mask, then clip, then truncate.** `R-A-23` masks at write and
+  again at every print, so a shaped secret never reaches a cut; `R-A-24` fixes
+  the order, which is why a truncated label ends in the code's ASCII ellipsis and
+  never in half a masked token.
+- **The marker is reserved before truncation.** An endorsed label's budget is
+  `80 - len(prefix) - 14`, so the fourteen-character marker is never the part
+  that is cut, and the row still ends on its full stop.
+- **Plain ASCII, and no line above 80 columns.** A non-ASCII character - a French
+  accent, a typographic dash, a guillemet - renders `?`, so a label typed in any
+  language prints in one code page and one width.
+- **At most one marker per question.** `R-A-24` allows one ` (recommended)`, and
+  `R-A-25` says what the unmarked case is: no marker and no substitute for one,
+  because a colour, a weight, a glyph or a singled-out ordinal would each be a
+  claim the data does not carry.
+- **The closing line names the reader's next step**, and it is one line of the
+  block: `Answer through the operator_delegate in the primary thread; nothing is
+  answered from this command.`
+- **An empty register is its own sentence**, `No open questions for RUN.`, and
+  the verb exits 0 - there is no block, no header and no closing line to print.
+
+Measured, so the templates are not prose: a four-fixture probe (two questions
+with one endorsement; an unmarked question; a French question with a 300-column
+text and a 300-column endorsed label; an empty register) rendered through
+`orchestration.views.questions_text` under the acceptance host.
+
+| Id | Command | Observed |
+| --- | --- | --- |
+| MQ1 | the four-fixture probe over `views.questions_text(store, "RUN-1")` | header line 80 columns; longest line 80 and no line above it; exactly one ` (recommended)` in each endorsed fixture and 0 in the unmarked one; 0 bytes outside printable ASCII in all four, the French fixture rendering every accent and guillemet as `?`; the endorsed label given `80 - 5 - 14 = 61` columns plus the 14-character marker; the closing line wrapped at 80 and carrying `operator_delegate` exactly once; the empty register printing `No open questions for RUN.` |
+
+What this section does not claim: that a particular terminal paints those 80
+columns the same way, or that a font renders the ASCII marker as anything but the
+fourteen characters it is. The block's bytes are the clause's and MQ1's; the
+terminal's rendering is nobody's to promise from here.
+
+## 4. Animation timings
+
+**Not applicable.** There is no animation, no transition, no spinner and no
+progress indicator on any of the five surfaces, so no timing exists to specify.
+
+The evidence is a grep for the escape byte, which is what a terminal animation,
+a colour change or a spinner would need:
+
+```text
+$ grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py \
+      acpgen/generate.py docs/monitoring.md
+$ echo $?
+1
+```
+
+No file matched (M1), and the only mention of the byte under `acpgen/` is the
+guard that rejects it (`acpgen/presentation.py:49`, `if code == 0x1B or code >
+0x7E:`, the second command of M1). On the pages, section 20.2 V12 forbids a
+script and an image and V11 sends
+`Content-Security-Policy: default-src 'none'`, so the document cannot animate;
+whatever motion a browser adds is browser-side and recorded as
+`blocked (BLK-WEB-RENDER)`.
+
+If a later surface needs motion, this section gains a table of durations and an
+easing curve, and the ESC grep stops being the evidence.
+
+## 5. Fail-able check and honest limits
+
+- Checked by machine: every template of section 3.3 is present verbatim, so an
+  emitted refusal that the guide does not quote reddens
+  `tests/test_design_checklist.py`; the `surface:` and `Derived from:` checks of
+  this page; and the equality between section 1's key set and the key set of
+  Part B section 7, which that module evaluates in both directions.
+- Not checked by machine: whether the tone is good. T1 to T8 are review
+  criteria, bounded by the verbatim-template check above.
+- Checked by machine, in the other direction: this page may not call a surface
+  that ships unshipped, and the three shipped pages are pinned to the task that
+  landed them.
+- Not claimed: that the prompt's labels and empty sentences are decided on this
+  page. They are not; the authority's section 7 states them and `T6` implemented
+  them.
