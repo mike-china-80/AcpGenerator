@@ -344,6 +344,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `AC-21`'s retirement element is closed on its landed subject (source:
+  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
+  decision `D-120`): row `AC-21` and plan §7.1's last check line counted the
+  front-matter `**DEV environment` clause, which the release cut keeps as the
+  consignment register's pointer and which `AC-16` asserts at `1`, so the `0`
+  was unreachable without deleting a clause another approved plan forbids
+  deleting. The element
+  now reads the two counts the landed text supports — the surviving clause at
+  `1` as the register's pointer, the retired self-quoting check line at `0`
+  (`1` at `1aaa4e2`) — and `tests/test_spec_truthup.py` pins both with a planted
+  control each. No `spec/` byte moves, so the authority blob and the verdict
+  owed at it are unchanged. Task note: `docs/tasks/achat-web-cli-i0b.md`
+  section 5.
+
 - The `v2.3.0` release cut's record at the branch's delivery blob (source:
   `spec/acpgen_and_monitor.spec`, DEV environment; plan
   `docs/plans/acpgen-v2.3.0-release-cut-plan.md` revision v2, reconciled at the

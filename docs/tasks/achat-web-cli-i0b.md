@@ -137,8 +137,9 @@ Stated as fact, not as a revision of the plan:
   writes under `spec/` is the `SE-2` substitution and hunk C's `### 11.4`
   heading. Hunk A's retirement of the front-matter paragraph is **not**
   performed, and no later attempt repairs it either: the release cut decided
-  that the clause stays as the register's pointer, so the retirement is carried
-  as an owed plan revision, and section 5 records the resolution in full.
+  that the clause stays as the register's pointer, so the retirement was carried
+  as an owed plan revision until it landed as `D-120`, and section 5 records the
+  resolution in full.
 - **The register stays empty of items.** The region from `### 11.3` to
   `^## 12\.` carries no `CR-nn` item row, so `AC-29`'s `Evidence` claim is
   **one definition row and zero cells**: the `| Evidence |` row exists once, as
@@ -189,13 +190,17 @@ grep -cE '^\*\*R-A-15 \(' spec/acpgen_and_monitor.spec                       →
 grep -c '^### 11\.3 ' spec/acpgen_and_monitor.spec                           → 1
 sed -n '/^### 11\.3 /,/^## 12\./p' spec/acpgen_and_monitor.spec |
     grep -c '^| Reopen trigger |'                                            → 1
-grep -c '^\*\*DEV environment' spec/acpgen_and_monitor.spec                  → 1
+grep -c '^\*\*DEV environment — recommendations after implementation\.' \
+    spec/acpgen_and_monitor.spec                                             → 1
+grep -c "grep -c 'DEV environment — recommendations after implementation'" \
+    spec/acpgen_and_monitor.spec                                             → 0
 ```
 
-The last line is the retirement count, and it reads `1` where plan §7.1 asks
-`0`. It is not a violation left standing: the element is met **as amended**, in
-the shape the release authority landed, and the amendment is carried as an owed
-plan revision (below).
+These are plan §7.1's last two lines **as amended by `D-120`**: the clause the
+release cut keeps, at `1`, and the self-quoting check line the write retires, at
+`0`. The unanchored phrase reads `1` (it read `2` at `1aaa4e2`). Nothing is left
+open on `AC-21`: the element is met on its landed subject and the row states the
+same two counts.
 
 **`AC-21`'s retirement element, resolved in the landed shape.** The three other
 greps are met exactly as the plan states them; the fourth is met against the
@@ -219,8 +224,10 @@ greps are met exactly as the plan states them; the fourth is met against the
 - **The rule applied, quoted.** The operator's answer (i) on `REG-14`
   (section 2) reads: "Keep the landed register, and amend the acceptance row to
   it." Applied to this element: **the landed normative text stands and our row
-  moves to it.** The row is not edited in this attempt — a plan is outside this
-  note's write scope — so the amendment is recorded here, in full, as owed.
+  moves to it.** The row is not edited by the landing itself — a plan is outside
+  this note's write scope — so the amendment was recorded here, in full, as
+  owed; it has since landed as plan decision `D-120`, in the implement step that
+  closed `I0b`, and the bullet that stated it is now a record of the landed text.
 - **The landed shape is pinned, and the pin reddens.** This attempt appends
   exactly one test to [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py),
   `PostImplementationRegisterTests.test_the_retired_clause_survives_only_as_the_register_pointer`,
@@ -240,9 +247,9 @@ greps are met exactly as the plan states them; the fourth is met against the
   environment"` → `20:*Check:* … → 1.`). That count discriminates on the clause's
   own acceptance line — the part of hunk A the release cut did honour — instead
   of on a paragraph the cut decided to keep.
-- **The row amendment owed to the next plan revision.** Row `AC-21` of plan
-  §8.1 keeps every other element and reads, for this one: the front-matter
-  clause occurs **exactly once** and carries the `§11.3` pointer (`1`, with a
+- **The row amendment, landed as `D-120`.** Row `AC-21` of plan §8.1 now reads,
+  for this one element: the front-matter clause occurs **exactly once** and
+  carries the `§11.3` pointer (`1`, with a
   planted second occurrence as the `2` control), and the **retired self-quoting
   `*Check:*` line reads `0`**, with `1` at `1aaa4e2` as its positive control.
   No count is relaxed and no pattern is dropped: the element changes universe
@@ -252,9 +259,11 @@ greps are met exactly as the plan states them; the fourth is met against the
   at `3304` lines, and `tests/test_spec_blob_pin.py` is unchanged — `C2`'s
   re-pin to `a0354c3` still holds. The follow-up writes one test module and this
   note, nothing else.
-- **Reopen condition.** Any operator decision that retires the clause, any plan
-  revision that amends `AC-21`, or any landing that re-points the clause — at
-  which point the count and the pointer are re-measured together.
+- **Reopen condition.** Any operator decision that retires the clause, any later
+  plan revision that moves the row again, or any landing that re-points the
+  clause — at which point the count and the pointer are re-measured together.
+  The amendment itself is no longer open: it landed as `D-120`, and the reopen
+  trigger is the next write that touches either count.
 
 Everything else in `AC-21` is met and measured; the paragraphs below are that
 measurement.
