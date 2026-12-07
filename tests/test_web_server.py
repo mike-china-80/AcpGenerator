@@ -9,7 +9,9 @@ compared with the constant the module declares.
 
 import http.client
 import io
+import os
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -95,6 +97,17 @@ class PageTests(unittest.TestCase):
         self.assertEqual(body.count("Not in this build"), 1)
         self.assertIn("RS-01", body)
         self.assertNotIn("://", body)
+
+    def test_the_page_carries_the_in_process_accessibility_set(self):
+        """`R-OG-4.5`: the structure a keyboard and a screen reader need, in bytes."""
+
+        _, _, body = self.running.request("GET", "/")
+        self.assertIn('<html lang="en">', body)
+        self.assertIn("<h1>", body)
+        self.assertIn('scope="col"', body)
+        self.assertIn("<th", body)
+        self.assertNotIn("<script", body)
+        self.assertNotIn("style=", body)
 
     def test_the_five_headers_are_on_every_status(self):
         cases = [
@@ -187,6 +200,34 @@ class StartupTests(unittest.TestCase):
 
     def _args(self):
         return mock.Mock(root=self.root, port=0)
+
+    def test_help_exits_zero(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration", "web", "--help"],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--port", result.stdout)
+
+    def test_the_web_action_returns_before_any_store_and_needs_no_agents_md(self):
+        """The page reads the console state, never the repository guard or a Store."""
+
+        with tempfile.TemporaryDirectory() as cwd:
+            absent = Path(cwd) / "absent"
+            environment = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
+            result = subprocess.run(
+                [sys.executable, "-B", "-m", "orchestration", "web",
+                 "--root", str(absent), "--port", "0"],
+                cwd=cwd, capture_output=True, text=True, timeout=120, env=environment,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("UNMEASURED", result.stderr)
+            self.assertNotIn("AGENTS.md", result.stderr)
+            self.assertEqual(
+                [path.name for path in Path(cwd).iterdir()],
+                [],
+                "a refused start created nothing beside the root it was given",
+            )
 
     def test_a_non_loopback_bind_exits_one_without_a_socket(self):
         def forbidden(*args, **kwargs):
