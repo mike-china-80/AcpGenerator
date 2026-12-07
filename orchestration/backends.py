@@ -126,8 +126,13 @@ def parse_outcome(text):
 def outcome_questions(outcome):
     """Normalize the optional OUTCOME "questions" list for operator prompting.
 
-    Each entry becomes {"question": str, "choices": [str, ...]}; plain strings
-    are accepted as questions without choices.
+    Each entry becomes {"question": str, "choices": [str, ...], "recommended":
+    int | None}; plain strings are accepted as questions without choices. The
+    endorsement is the one-based ordinal of the option the agent marks, and it is
+    kept only when it names an option the question actually carries (`R-A-24`):
+    an out-of-range or non-integer value is dropped, so a producer's mistake
+    leaves the question unmarked rather than failing the run that asked it, and a
+    free-text question can never be marked (`R-A-25`).
     """
     raw = outcome.get("questions")
     if not isinstance(raw, list):
@@ -135,15 +140,22 @@ def outcome_questions(outcome):
     questions = []
     for item in raw:
         if isinstance(item, str) and item.strip():
-            questions.append({"question": item.strip(), "choices": []})
+            questions.append({"question": item.strip(), "choices": [], "recommended": None})
         elif isinstance(item, dict) and isinstance(item.get("question"), str):
             choices = item.get("choices")
+            labels = (
+                [str(choice) for choice in choices if isinstance(choice, (str, int))]
+                if isinstance(choices, list) else []
+            )
+            endorsed = item.get("recommended")
+            if isinstance(endorsed, bool) or not isinstance(endorsed, int):
+                endorsed = None
+            if endorsed is None or not labels or not 1 <= endorsed <= len(labels):
+                endorsed = None
             questions.append({
                 "question": item["question"].strip(),
-                "choices": (
-                    [str(choice) for choice in choices if isinstance(choice, (str, int))]
-                    if isinstance(choices, list) else []
-                ),
+                "choices": labels,
+                "recommended": endorsed,
             })
     return questions
 

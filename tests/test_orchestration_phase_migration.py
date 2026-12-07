@@ -30,7 +30,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import orchestration.__main__ as main_module  # noqa: E402
-from orchestration import backends, delivery, monitoring_gui, views  # noqa: E402
+from orchestration import backends, delivery, monitoring_gui, state, views  # noqa: E402
 from orchestration.state import (  # noqa: E402
     DEFAULT_PHASE, DEFAULT_PHASE_SOURCE, PHASE_SOURCES, Store, WorkflowError,
 )
@@ -307,6 +307,28 @@ class FrozenSurfaceTests(unittest.TestCase):
     def test_no_schema_version_pragma_is_used(self):
         for path in (REPO_ROOT / "orchestration").glob("*.py"):
             self.assertNotIn("PRAGMA user_version", path.read_text(encoding="utf-8"), path.name)
+
+    def test_the_identity_stamp_is_one_presence_read_and_one_write(self):
+        """§11.5 `R-A-26`: one `application_id` write, one presence read, no version.
+
+        The invariant above still forbids every `PRAGMA user_version` write **and
+        read** in this package; this case narrows the identity pragma instead of
+        leaving it unmentioned, so a second stamp - or a stamp that replaced the
+        presence read with a blind write - reddens here rather than in a reader.
+        """
+
+        source = (REPO_ROOT / "orchestration" / "state.py").read_text(encoding="utf-8")
+        writes = [line for line in source.splitlines() if "PRAGMA application_id =" in line]
+        reads = [line for line in source.splitlines() if "PRAGMA application_id\")" in line]
+        self.assertEqual(len(writes), 1, f"one application_id write: {writes}")
+        self.assertIn(f"APPLICATION_ID = 0x{state.APPLICATION_ID:X}", source,
+                      "the stamp names the module constant")
+        self.assertEqual(len(reads), 1, f"one presence read: {reads}")
+        self.assertNotEqual(state.APPLICATION_ID, 0x41434854,
+                            "the stamp must be distinct from `achat`'s identity")
+        for path in (REPO_ROOT / "orchestration").glob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("PRAGMA user_version", text, path.name)
 
     def test_the_check_list_is_derived_from_the_tuple(self):
         store = Store(Path(tempfile.mkdtemp(prefix="phase-check-")))

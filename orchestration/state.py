@@ -30,6 +30,87 @@ DEFAULT_PHASE = PHASES[0]
 PHASE_SOURCES = ("explicit", "default", "unrecorded")
 DEFAULT_PHASE_SOURCE = PHASE_SOURCES[2]
 
+# v2.3.0 (§11.5, `R-A-27`): the questions register - what a blocked run is
+# asked, its numbered options and the endorsement - and the audit row that
+# outlives it. The three names are declared once, here, so the table set a fresh
+# store carries is asserted equal to this declaration instead of being counted
+# from `sqlite_master` by hand; the register's DDL is a statement list, never one
+# script-mode call, because that call commits the enclosing `BEGIN` silently
+# (`R-A-27`).
+REGISTER_TABLES = ("questions", "question_options", "audit")
+
+# v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
+# `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
+# write it - and it is deliberately distinct from `achat`'s `0x41434854`, so
+# `achat.monitoring.state.check_identity` refuses this store with its own
+# "belongs to another application" sentence instead of reading it as its own.
+APPLICATION_ID = 0x41434F52
+# The seven tables the base schema owns, plus the register's three.
+STORE_TABLES = frozenset(
+    {"runs", "steps", "attempts", "agents", "tokens", "sandboxes", "run_env"}
+) | frozenset(REGISTER_TABLES)
+
+REGISTER_DDL = (
+    # One question per (run, attempt, ordinal): the ordinal is the question's
+    # place in the block a person reads, so it is part of the key and never a
+    # display detail. `state` is the lifecycle, and an answered row keeps the
+    # masked answer beside the actor the console recorded.
+    "CREATE TABLE IF NOT EXISTS questions ("
+    " run_id TEXT NOT NULL REFERENCES runs(id),"
+    " attempt_id INTEGER NOT NULL,"
+    " ordinal INTEGER NOT NULL,"
+    " text TEXT NOT NULL,"
+    " state TEXT NOT NULL DEFAULT 'open'"
+    " CHECK (state IN ('open', 'answered', 'withdrawn')),"
+    " created TEXT NOT NULL,"
+    " answered_at TEXT,"
+    " answered_by TEXT,"
+    " answer TEXT,"
+    " PRIMARY KEY (run_id, attempt_id, ordinal)"
+    ")",
+    # The option rows: `label` is masked at write, and `recommended` is the only
+    # carrier of the endorsement - never a colour, a weight or a glyph.
+    "CREATE TABLE IF NOT EXISTS question_options ("
+    " run_id TEXT NOT NULL,"
+    " attempt_id INTEGER NOT NULL,"
+    " ordinal INTEGER NOT NULL,"
+    " option_ordinal INTEGER NOT NULL,"
+    " label TEXT NOT NULL,"
+    " recommended INTEGER NOT NULL DEFAULT 0 CHECK (recommended IN (0, 1)),"
+    " PRIMARY KEY (run_id, attempt_id, ordinal, option_ordinal),"
+    " FOREIGN KEY (run_id, attempt_id, ordinal)"
+    " REFERENCES questions(run_id, attempt_id, ordinal)"
+    ")",
+    # At most one endorsed option per question, held by the store rather than by
+    # a convention: a second marker cannot be written.
+    "CREATE UNIQUE INDEX IF NOT EXISTS question_options_recommended"
+    " ON question_options (run_id, attempt_id, ordinal) WHERE recommended = 1",
+    # The audit row: no foreign key, so it outlives the run it records
+    # (`R-A-21`); `token_prefix` carries at most the eight hex characters the
+    # clause allows, never a token.
+    "CREATE TABLE IF NOT EXISTS audit ("
+    " id INTEGER PRIMARY KEY,"
+    " recorded TEXT NOT NULL,"
+    " action TEXT NOT NULL,"
+    " run_id TEXT,"
+    " question_ref TEXT,"
+    " actor TEXT,"
+    " token_prefix TEXT,"
+    " outcome TEXT NOT NULL"
+    ")",
+)
+
+
+def register_script():
+    """The register's DDL as one script fragment, from the one declaration.
+
+    A store created by this revision receives the three tables inside the base
+    schema script it already ran, so opening a fresh store still takes no write
+    lock; a store created before the revision receives them through
+    `_migrate_register`, statement by statement.
+    """
+    return ";\n".join(REGISTER_DDL) + ";"
+
 
 def phase_source_check():
     """The CHECK list of `runs.phase_source`, built from `PHASE_SOURCES`."""
@@ -74,6 +155,11 @@ class Store:
             os.chmod(directory / "state.sqlite3", 0o600)
         except OSError:
             pass
+        # A brand-new file receives the whole schema - the register included - in
+        # the one script it already runs, so opening a fresh store still takes no
+        # write lock; an existing store gains the register through
+        # `_migrate_register`, statement by statement (§11.5 `R-A-27`).
+        fresh = "runs" not in self._tables()
         self.db.executescript(f"""
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, request TEXT NOT NULL,
@@ -119,7 +205,7 @@ class Store:
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
                 value TEXT NOT NULL, PRIMARY KEY (run_id, name)
             );
-        """)
+        """ + (register_script() if fresh else ""))
         # v1.6 (§18): request identity key for resume-not-duplicate; added
         # idempotently because CREATE TABLE IF NOT EXISTS never alters a table.
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
@@ -130,6 +216,59 @@ class Store:
         # that opens this Store takes no write lock.
         if not {"phase", "phase_source"} <= columns:
             self._migrate_phase()
+        # v2.3.0 (§11.5, `R-A-27`): the questions register, added statement by
+        # statement in one write transaction, and only when it is absent.
+        if not set(REGISTER_TABLES) <= self._tables():
+            self._migrate_register()
+
+    def _tables(self):
+        """The user tables this file carries, as a set: never a count."""
+        return {
+            row[0]
+            for row in self.db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+                " AND name NOT LIKE 'sqlite_%'"
+            )
+        }
+
+    def _migrate_register(self):
+        """Add the questions register in one write transaction (`R-A-27`).
+
+        Additive only, statement by statement: the script-mode call is never used,
+        because it commits the enclosing `BEGIN` silently and would leave a
+        register no later open can detect. The snapshot is read inside the
+        transaction, and a **partial** register - one or two of the three tables
+        present - is refused with one sentence, the connection closed before the
+        raise so the refusal surfaces as itself rather than as a transaction
+        error.
+        """
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            present = self._tables()
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        found = present & set(REGISTER_TABLES)
+        if found and found != set(REGISTER_TABLES):
+            self.db.execute("ROLLBACK")
+            path = self.directory / "state.sqlite3"
+            self.db.close()
+            raise WorkflowError(
+                f"{path} carries a partial questions register - {len(found)} of "
+                f"{len(REGISTER_TABLES)} tables. Restore the file from a backup, "
+                "or re-create it."
+            )
+        try:
+            for statement in REGISTER_DDL:
+                self.db.execute(statement)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            # The store is unusable after a failed `__init__`, so the handle is
+            # released here rather than left to the garbage collector: the file
+            # must be free to be inspected, restored or deleted.
+            self.db.close()
+            raise
 
     def _migrate_phase(self):
         """Add `phase` then `phase_source` in one write transaction (§11.2, `R-A-13`).
@@ -177,7 +316,21 @@ class Store:
     def write(self):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            self._stamp_identity()
             yield
+
+    def _stamp_identity(self):
+        """Stamp `PRAGMA application_id` once, inside the caller's transaction.
+
+        `R-A-26`: idempotent by a presence read, so a second open moves neither
+        the mtime nor the digest of the file, and the stamp is written in the
+        same transaction as the change it accompanies - never by a separate
+        write that could commit alone.
+        """
+        if self.db.execute("PRAGMA application_id").fetchone()[0] == 0:
+            # A PRAGMA takes no bound parameter; the operand is this module's own
+            # integer constant, never a value read from anywhere.
+            self.db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
     def create(self, kind, request, steps, phase=None):
         """Create a run, resolving its phase and recording why it holds it.
@@ -232,6 +385,13 @@ class Store:
             self.db.execute("UPDATE agents SET run_id = NULL, attempt_id = NULL WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM tokens WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
+            # §11.5 `R-A-21`: every table that references `runs(id)` is emptied by
+            # an explicit statement inside this transaction, before the
+            # referenced row, so the deletion holds whatever `foreign_keys`
+            # reads. The options go before the questions they belong to; the
+            # audit row carries no foreign key and outlives the run by design.
+            self.db.execute("DELETE FROM question_options WHERE run_id = ?", (run_id,))
+            self.db.execute("DELETE FROM questions WHERE run_id = ?", (run_id,))
             # steps.current_attempt REFERENCES attempts(id): break the circular
             # reference before deleting attempts, or the FK check fails.
             self.db.execute("UPDATE steps SET current_attempt = NULL WHERE run_id = ?", (run_id,))
@@ -343,6 +503,84 @@ class Store:
         """Delete the run-scoped grant. Returns the number of variables removed."""
         with self.write():
             return self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,)).rowcount
+
+    def record_questions(self, run_id, attempt_id, questions):
+        """Persist a step's open questions with their numbered options (§11.5).
+
+        Each question's text and each option's label are masked **at write**
+        through the one mask of the tree (`R-A-23`, §16.8 `R-A-03`), so the store
+        never holds a shaped secret in the clear and no reader has to remember to
+        mask a column. The endorsement is data - the one-based ordinal of the
+        endorsed option, or `None` - and the store holds at most one per question
+        by its partial unique index, so a second marker cannot be written.
+        `R-A-25`'s unmarked state is the case where no ordinal is given.
+
+        The whole write is one transaction: a failure leaves no question row and
+        no option row, never a half-question whose options are missing.
+        """
+        from .transcripts import redact  # lazy: `transcripts` imports this module
+
+        self.run(run_id)  # unknown run -> WorkflowError
+        prepared = []
+        for ordinal, item in enumerate(questions, 1):
+            text = redact(str(item.get("question", "")))
+            labels = [redact(str(choice)) for choice in item.get("choices") or ()]
+            endorsed = item.get("recommended")
+            if endorsed is not None:
+                if not labels:
+                    raise WorkflowError(
+                        "A question with no options cannot carry a recommendation."
+                    )
+                if not isinstance(endorsed, int) or not 1 <= endorsed <= len(labels):
+                    raise WorkflowError(
+                        f"The recommended option of question {ordinal} must be one of "
+                        f"its {len(labels)} options."
+                    )
+            prepared.append((ordinal, text, labels, endorsed))
+        created = now()
+        with self.write():
+            for ordinal, text, labels, endorsed in prepared:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO questions"
+                    " (run_id, attempt_id, ordinal, text, state, created)"
+                    " VALUES (?, ?, ?, ?, 'open', ?)",
+                    (run_id, attempt_id, ordinal, text, created),
+                )
+                self.db.execute(
+                    "DELETE FROM question_options"
+                    " WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+                    (run_id, attempt_id, ordinal),
+                )
+                self.db.executemany(
+                    "INSERT INTO question_options"
+                    " (run_id, attempt_id, ordinal, option_ordinal, label, recommended)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (run_id, attempt_id, ordinal, index, label,
+                         1 if index == endorsed else 0)
+                        for index, label in enumerate(labels, 1)
+                    ],
+                )
+        return len(prepared)
+
+    def questions(self, run_id):
+        """The run's open questions, each with its options in ordinal order."""
+        self.run(run_id)
+        rows = self.db.execute(
+            "SELECT * FROM questions WHERE run_id = ? AND state = 'open'"
+            " ORDER BY attempt_id, ordinal",
+            (run_id,),
+        ).fetchall()
+        questions = []
+        for row in rows:
+            options = self.db.execute(
+                "SELECT option_ordinal, label, recommended FROM question_options"
+                " WHERE run_id = ? AND attempt_id = ? AND ordinal = ?"
+                " ORDER BY option_ordinal",
+                (row["run_id"], row["attempt_id"], row["ordinal"]),
+            ).fetchall()
+            questions.append({"question": dict(row), "options": [dict(option) for option in options]})
+        return questions
 
     def lock(self, run_id):
         self.run(run_id)

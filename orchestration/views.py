@@ -15,8 +15,9 @@ import sys
 from . import agents as agents_module
 from .state import PHASES, WorkflowError
 from .transcripts import (
-    TRANSCRIPT_WIDTH, backing_file, check_transcript_path, read_transcript_details,
-    read_transcript_from, redact, redact_text, render_stream, transcript_path,
+    ELLIPSIS, TRANSCRIPT_WIDTH, backing_file, check_transcript_path, clip,
+    read_transcript_details, read_transcript_from, redact, redact_text,
+    render_stream, transcript_path,
 )
 
 # v1.17 (§11.2, `R-A-12`): the closed render set of the run entry phase.
@@ -26,6 +27,19 @@ PHASE_ABSENT = "-"
 # sources: an `explicit` operand carries no marker because the phase value alone
 # already says what the operator chose.
 MARKED_SOURCES = ("default", "unrecorded")
+
+# v2.3.0 (§11.5 `R-A-24`, `PD-R-15`/`PD-R-40`): the questions block. One width
+# for every line the console prints in that block, one header that fills it
+# exactly, one literal marker, and one closing line that says where an answer is
+# given - the operator delegate in the primary thread, never this command.
+QUESTIONS_WIDTH = TRANSCRIPT_WIDTH
+QUESTIONS_HEADER = "Open operator questions".ljust(QUESTIONS_WIDTH, "-")
+RECOMMENDED_MARKER = " (recommended)"
+QUESTIONS_CLOSING = (
+    "Answer through the operator_delegate in the primary thread; nothing is "
+    "answered from this command."
+)
+QUESTIONS_EMPTY = "No open questions for {}."
 
 
 def phase_label(value) -> str:
@@ -69,6 +83,73 @@ def _redacted(entry) -> dict:
     if "record" in entry:
         return {"record": redact(entry["record"])}
     return entry
+
+
+def _ascii_only(text) -> str:
+    """Printable ASCII only: a non-ASCII character renders `?` (§11.5 `R-A-24`).
+
+    The authority binds plain ASCII with no ANSI escapes for every console line,
+    so a French question prints its accents as `?` - measured and accepted as a
+    cost of that rule, never silently transliterated.
+    """
+    return "".join(
+        character if 32 <= ord(character) <= 126 else "?" for character in text
+    )
+
+
+def _fit(text, budget) -> str:
+    """Mask, then clip, then truncate to `budget`; then ASCII (§11.5 `R-A-24`).
+
+    The order is the clause's: the mask runs first so a shaped secret is masked
+    before any cut can split it, `clip()` collapses whitespace and drops control
+    bytes so one field stays one line, and only then is the field truncated - so
+    the marker a caller appends afterwards is never the part that gets cut.
+    """
+    fitted = _ascii_only(clip(redact_text(text)))
+    if len(fitted) <= budget:
+        return fitted
+    return fitted[:max(0, budget - len(ELLIPSIS))] + ELLIPSIS
+
+
+def _wrap(text, width) -> list:
+    """Wrap `text` on spaces so no returned line exceeds `width`."""
+    lines, current = [], ""
+    for word in str(text).split():
+        candidate = f"{current} {word}".strip()
+        if len(candidate) <= width:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def questions_text(store, run_id) -> str:
+    """The open questions of one run, in the block of §11.5 `R-A-24`.
+
+    One question line prefixed `Q{j}/{n} `, one option row per option shaped
+    `  {j}) {label}`, the endorsed row (and only it) appending the literal ASCII
+    marker, and the closing line naming the operator delegate. A register with
+    nothing open prints the empty-state sentence and no header.
+    """
+    questions = store.questions(run_id)
+    if not questions:
+        return QUESTIONS_EMPTY.format(run_id)
+    lines = [QUESTIONS_HEADER]
+    total = len(questions)
+    for index, item in enumerate(questions, 1):
+        prefix = f"Q{index}/{total} "
+        lines.append(prefix + _fit(item["question"]["text"], QUESTIONS_WIDTH - len(prefix)))
+        for option in item["options"]:
+            option_prefix = f"  {option['option_ordinal']}) "
+            marker = RECOMMENDED_MARKER if option["recommended"] else ""
+            budget = QUESTIONS_WIDTH - len(option_prefix) - len(marker)
+            lines.append(option_prefix + _fit(option["label"], budget) + marker)
+    lines.extend(_wrap(QUESTIONS_CLOSING, QUESTIONS_WIDTH))
+    return "\n".join(lines)
 
 
 def runs_text(store):

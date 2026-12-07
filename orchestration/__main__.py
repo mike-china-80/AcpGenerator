@@ -176,6 +176,11 @@ def parser():
     issue.add_argument("--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP)
     issue.add_argument("--acknowledge-uncertain", action="store_true",
                        help="Retry only: confirm partial effects were checked.")
+    questions = commands.add_parser(
+        "questions",
+        help="Print a run's open operator questions, in the block of §11.5 (`R-A-24`).",
+    )
+    questions.add_argument("run")
     rotate = commands.add_parser("rotate-transcripts", help="Gzip oversized transcripts (0600) and truncate them.")
     rotate.add_argument("--max-bytes", type=int, default=10_485_760)
     rotate.add_argument("--dry-run", action="store_true", help="List would-rotate files without writing.")
@@ -330,13 +335,20 @@ def ask_operator(questions):
     return answers
 
 
-def print_questions(questions):
+def print_questions(store, run_id, attempt_id, questions):
+    """Persist a step's open questions, then print the block of §11.5.
+
+    The write comes first, so the case that prints them is the case that records
+    them: a run that blocks leaves a register a later `questions RUN_ID` reads,
+    and `R-A-20`'s printed sentence stays the one a person sees. `R-A-24`'s form
+    is `views.questions_text`, so the console and the verb print the same bytes.
+    """
+    try:
+        store.record_questions(run_id, attempt_id, questions)
+    except (WorkflowError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
     print("The agent needs operator decisions (rerun in an interactive terminal to answer):", flush=True)
-    for index, question in enumerate(questions, 1):
-        line = f"  {index}) {question['question']}"
-        if question["choices"]:
-            line += " [choices: " + " | ".join(question["choices"]) + "]"
-        print(line, flush=True)
+    print(views.questions_text(store, run_id), flush=True)
 
 
 def run_steps(store, workspace, args):
@@ -378,7 +390,7 @@ def run_steps(store, workspace, args):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
                     if questions and not stdin_tty:
-                        print_questions(questions)
+                        print_questions(store, run_id, attempt_id, questions)
                         return 1
                     if retries_used < max_retries:
                         retries_used += 1
@@ -429,7 +441,7 @@ def run_steps(store, workspace, args):
                         )
                         continue
                     if questions:
-                        print_questions(questions)
+                        print_questions(store, run_id, attempt_id, questions)
                     return 1
                 if status == "stopped" or args.action == "retry":
                     return 0
@@ -590,6 +602,8 @@ def main(argv=None, workspace=None):
                 show_status(store, args.run, args.watch)
             elif args.action == "show":
                 show_history(store, args.run, args.step)
+            elif args.action == "questions":
+                print(views.questions_text(store, args.run))
             elif args.action == "transcript":
                 if args.external is not None:
                     print(views.external_text(args.external, args.thread, args.raw, args.last,
