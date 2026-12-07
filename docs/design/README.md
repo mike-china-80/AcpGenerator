@@ -5,14 +5,18 @@ artifacts are **derivative** of the release authority: they state no key
 binding, no state string and no acceptance result that the authority does not
 state, and each names the single authority heading it derives from.
 
-Every page here is an **intent record**. Three of the five surfaces have shipped
-since it was written - the two loopback pages in `T5` (`8f7dca8`) and the
-`select` prompt in `T6` (`6f8a69c`) - so those pages say so and point at the
-as-built record instead of becoming one. `T10b` owns the as-built pages, the
-scripted demo and the hands-on review, in its own `as-built/` pages and its own
-`review.md`, and it never rewrites the pages below.
+Every operator-facing page here is an **intent record**; the component
+inventory, the interaction guidelines and the AA checklist record the parts of
+those surfaces rather than one surface, and `questions-block.md` records one
+console block. Four of the six surfaces have shipped since it was written - the
+two loopback pages in `T5` (`8f7dca8`), the `select` prompt in `T6` (`6f8a69c`)
+and the tkinter monitoring window, which shipped before its record and is
+registered here by `T1c` - so those pages say so and point at the as-built
+record instead of becoming one. `T10b` owns the as-built
+pages, the scripted demo and the hands-on review, in its own `as-built/` pages
+and its own `review.md`, and it never rewrites the pages below.
 
-## The five operator-facing surfaces
+## The six operator-facing surfaces
 
 | # | Surface | Intent page | What the operator does there |
 | --- | --- | --- | --- |
@@ -21,6 +25,7 @@ scripted demo and the hands-on review, in its own `as-built/` pages and its own
 | c | the two `generate` refusals | `generate-refusals.md` | reads why nothing was written and what to do next |
 | d | the GUI `/` page | `gui-root.md` | reaches the loopback front end and the About page |
 | e | the GUI `/about` page | `gui-about.md` | reads the application identity and version |
+| f | the monitoring GUI | `agent-monitoring.md` | watches the agents, the runs and the live tail of the run in progress |
 
 ## Files
 
@@ -31,19 +36,23 @@ scripted demo and the hands-on review, in its own `as-built/` pages and its own
 | `generate-refusals.md` | wireframe / intent page | `generate-refusals` | ships, same commits |
 | `gui-root.md` | wireframe / intent page | `gui-root` | ships: `T5`, `8f7dca8` |
 | `gui-about.md` | wireframe / intent page | `gui-about` | ships: `T5`, `8f7dca8` |
+| `agent-monitoring.md` | wireframe / intent page | `agent-monitoring` | ships before its record; registered by `T1c` |
+| `questions-block.md` | design record of one console block | none | registered by `T3a`: the block of section 11.5 `R-A-24` |
 | `component-inventory.md` | component inventory, seven states per row | none | mixed: console components ship, page states stay browser-rendered |
-| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings | none | live: the key map is frozen by Part B section 7 |
+| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings, the questions block's templates | none | live: the key map is frozen by Part B section 7 |
 | `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none | evidence classes only |
 | `README.md` | this index; states no design claim | none | this file |
 
 ## Conventions the checks rely on
 
-- **`surface:` marker.** Exactly five lines of the form `surface: <name>` exist
-  under this directory, one per intent page, and the five names are the ones in
-  the table above. The marker is **reserved for the five intent pages**: a page
-  that records as-built state uses `as-built:` instead, so a sixth surface
+- **`surface:` marker.** Exactly six lines of the form `surface: <name>` exist
+  under this directory, one per intent page, and the six names are the ones in
+  the table above. The marker is **reserved for the six intent pages**: a page
+  that records as-built state uses `as-built:` instead, so a seventh surface
   cannot appear by accident. A bare `surface:` inside prose does not count; the
-  marker must be alone on its line.
+  marker must be alone on its line. `questions-block.md`, which records the
+  console's questions block rather than an operator-facing surface, carries no
+  marker at all.
 - **`Derived from:` line.** Every artifact carries exactly one line
   `Derived from: <heading>`, and `<heading>` is one heading line of
   `spec/acpgen_and_monitor.spec` written with its `#` marks and with its inline
@@ -59,21 +68,26 @@ scripted demo and the hands-on review, in its own `as-built/` pages and its own
 - **One label per shipping state.** Every intent page carries the words "design
   intent", so a reader of one page alone cannot mistake it for an as-built
   record. A page whose surface ships must also name the task that landed it, and
-  may not carry the label "surface not shipped" - the check pins the three
-  shipped pages to `T5` and `T6` and reddens if one of them slips back into
-  claiming it is not shipped.
+  may not carry the label "surface not shipped" - the check pins the four
+  shipped pages to `T5`, `T6` and `T1c` and reddens if one of them slips back
+  into claiming it is not shipped.
 
 ## The checks
 
-`tests/test_design_checklist.py` asserts: exactly five surface markers naming
-the five surfaces; one `Derived from:` locator per artifact resolving to exactly
-one authority heading; the label rule above, with the three shipped pages pinned
+`tests/test_design_checklist.py` asserts: exactly six surface markers naming
+the six surfaces; one `Derived from:` locator per artifact resolving to exactly
+one authority heading; the label rule above, with the four shipped pages pinned
 to the task that landed them; the component-name set and the seven non-empty
 state cells; every `Error: ` template of the two console surfaces quoted
 verbatim in the tone guide; the key set of the keyboard map equal to the seven
 keys Part B section 7 freezes; one permitted verdict token per checklist row;
-the six blocked subjects pinned to `blocked (BLK-WEB-RENDER)`; and no
-conformance word on any line that carries a blocked token. Each has a
+the six blocked subjects pinned to `blocked (BLK-WEB-RENDER)`; no conformance
+word on any line that carries a blocked token; and, on `agent-monitoring.md`,
+the surface's own verdict table - one token per row, every rendered subject
+reading exactly `blocked (BLK-WEB-RENDER)`, and every `measured` row naming a
+measurement id that the page declares; the three questions-block components in
+the inventory's declared set of nineteen; and, on `questions-block.md`, its
+single locator with no `surface:` marker of its own. Each has a
 planted-violation control that must redden it.
 
 The key-set equality started life **skipped**, because section 7 did not exist
@@ -94,9 +108,9 @@ $ git show 0794e92:spec/acpgen_and_monitor.spec | wc -l
 ```
 
 The pin names a **committed blob**, not the working file: a later task may be
-writing `spec/` while these pages are read, and the eight locators below were
-re-resolved against the working text as well (each still resolves to exactly one
-heading).
+writing `spec/` while these pages are read, and the locators of the pages above
+were re-resolved against the working text as well (each still resolves to
+exactly one heading).
 
 The first pin of these pages was `247734af` / 2675 lines at `fed055d`. It moved
 when `T1b-1a` wrote Part B section 7 - the one change that made the key-set
@@ -109,8 +123,9 @@ locator, never a line number.
 ## What is not claimed here
 
 - No page in this directory is a record of what the application serves or prints
-  today. Three surfaces ship and the pages say so, but the bytes belong to
-  `T10b`'s as-built pages.
+  today. Four surfaces ship and the pages say so, but the bytes belong to
+  `T10b`'s as-built pages, and the monitoring window's capture belongs to
+  `as-built/agent-monitoring.md`.
 - WCAG 2.2 AA conformance is not claimed. The six blocked subjects of
   `BLK-WEB-RENDER` stay blocked and are recorded as such.
 - Alignment, spacing and the visual balance of the ASCII sketches are not

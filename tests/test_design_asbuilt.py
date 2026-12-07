@@ -1,13 +1,13 @@
-"""The as-built record: six pages, traced fences, and a review with its fields.
+"""The as-built record: eight pages, traced fences, and a review with its fields.
 
 Plan task ``T10b``, acceptance check section 4.12 and condition ``C13``. This
 module asserts the properties **this task's own record** claims, so that a
 record cannot drift into prose nobody can fail:
 
-* **markers** - exactly seven ``as-built:`` markers, one per page, each naming
-  its own page. ``surface:`` is reserved for the five intent pages of ``T10a`` and is
-  counted by ``tests/test_design_checklist.py``, so a marker of that shape under
-  ``docs/design/as-built/`` reddens here as well.
+* **markers** - exactly eight ``as-built:`` markers, one per page, each naming
+  its own page. ``surface:`` is reserved for the six intent pages of ``T10a`` and
+  ``T1c`` and is counted by ``tests/test_design_checklist.py``, so a marker of
+  that shape under ``docs/design/as-built/`` reddens here as well.
 * **derivation** - every page under ``docs/design/as-built/`` carries exactly one
   ``Derived from:`` locator, and that locator resolves to exactly one heading of
   ``spec/acpgen_and_monitor.spec``. The rule of condition ``C13`` therefore binds
@@ -45,10 +45,11 @@ EXPECTED_ROOT = DEMO_ROOT / "expected"
 REVIEW_PAGE = DESIGN_ROOT / "review.md"
 AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
 
-# The six pages, and the ``as-built:`` marker each one carries. A seventh page
+# The eight pages, and the ``as-built:`` marker each one carries. A ninth page
 # without a marker, or a marker naming another page, reddens.
 AS_BUILT_PAGES = {
     "index.md": "index",
+    "agent-monitoring.md": "agent-monitoring",
     "select-prompt.md": "select-prompt",
     "generate-summary.md": "generate-summary",
     "generate-refusals.md": "generate-refusals",
@@ -65,6 +66,29 @@ SOURCE_NOTES = (
     REPO_ROOT / "docs" / "tasks" / "sql-golden-defects.md",
     REPO_ROOT / "docs" / "tasks" / "L7.md",
     REPO_ROOT / "docs" / "tasks" / "transcript-renderer.md",
+)
+
+# The monitoring record is the one page whose evidence is an in-process capture
+# of the shipped window rather than a quoted console or document. It carries no
+# fence at all, and every rendered or traversal subject of it stays denied by the
+# registered block code. The measurement ids it cites are declared on its intent
+# page, so a record cannot mint an id of its own.
+MONITORING_PAGE = "agent-monitoring.md"
+MONITORING_INTENT_PAGE = DESIGN_ROOT / MONITORING_PAGE
+MEASUREMENT_HEADER = ("id", "command", "observed")
+BLOCKED_TOKEN = "blocked (BLK-WEB-RENDER)"
+VERDICT_CELL_RE = re.compile(r"^(?:measured|proxy|blocked \([A-Z][A-Z0-9-]+\))$")
+MEASUREMENT_RE = re.compile(r"\bM\d{1,2}\b")
+AS_BUILT_RENDERED = (
+    "contrast (1.4.3)",
+    "non-text contrast (1.4.11)",
+    "200 percent text (1.4.4)",
+    "focus visibility (2.4.7)",
+    "screen-reader traversal (4.1.2)",
+    "target size (2.5.8)",
+    "hover and press rendering",
+    "the live tail's painted lines",
+    "the modal's rendered form",
 )
 
 # The seventeen captured files the demo writes and diffs.
@@ -238,6 +262,34 @@ def split_row(line):
     return [cell.strip() for cell in text.split("|")]
 
 
+def table_rows(text, header):
+    """The body rows of the first table of ``text`` whose header equals ``header``.
+
+    The comparison is case-insensitive on the header only, so a capitalised
+    table header still resolves. An absent table returns an empty list, which
+    every caller asserts against first: a check that finds no table must redden
+    rather than pass over nothing.
+    """
+
+    lines = text.splitlines()
+    wanted = [cell.lower() for cell in header]
+    for index, line in enumerate(lines):
+        if not line.strip().startswith("|"):
+            continue
+        if [cell.lower() for cell in split_row(line)] != wanted:
+            continue
+        body = []
+        for follow in lines[index + 1:]:
+            if not follow.strip().startswith("|"):
+                break
+            cells = split_row(follow)
+            if cells and set("".join(cells)) <= set("-: "):
+                continue  # the alignment row under the header
+            body.append(cells)
+        return body
+    return []
+
+
 def friction_rows(text):
     """The rows of the friction table of the review record.
 
@@ -288,7 +340,7 @@ def copy_tree(source, workspace, name):
 
 
 class MarkerTests(unittest.TestCase):
-    def test_the_seven_pages_carry_one_marker_each_naming_itself(self):
+    def test_the_eight_pages_carry_one_marker_each_naming_itself(self):
         markers = markers_of()
         self.assertEqual(len(markers), len(AS_BUILT_PAGES), f"one per page: {markers}")
         self.assertEqual(
@@ -308,7 +360,7 @@ class MarkerTests(unittest.TestCase):
         self.assertEqual(
             surface_markers_of(),
             [],
-            "surface: is reserved for the five intent pages of T10a",
+            "surface: is reserved for the six intent pages of T10a and T1c",
         )
 
     def test_a_planted_surface_marker_reddens(self):
@@ -432,6 +484,99 @@ class FenceTraceTests(unittest.TestCase):
         text = read_text(demo)
         self.assertIn("differences(target, EXPECTED_ROOT)", text)
         self.assertIn("diff against docs/design/demo/expected", text)
+
+
+class MonitoringRecordTests(unittest.TestCase):
+    """The monitoring record: a capture, no fence, and a blocked rendered set.
+
+    ``docs/design/as-built/agent-monitoring.md`` records a surface whose evidence
+    is an in-process capture, so it quotes no console and no served document and
+    carries no fence. Its table rows carry the three evidence classes, every
+    rendered or traversal subject of it reads exactly ``blocked
+    (BLK-WEB-RENDER)``, and a ``measured`` row of it may only cite a measurement
+    id its own intent page declares - a record cannot mint an id.
+    """
+
+    def _verdicts(self, root=AS_BUILT_ROOT):
+        """``subject -> verdict cell`` for every row of the record that has one."""
+
+        verdicts = {}
+        for line in read_text(Path(root) / MONITORING_PAGE).splitlines():
+            if not line.strip().startswith("|"):
+                continue
+            cells = split_row(line)
+            if not cells or set("".join(cells)) <= set("-: "):
+                continue
+            if len(cells) >= 2 and VERDICT_CELL_RE.match(cells[-1]) and cells[0]:
+                verdicts[cells[0]] = cells[-1]
+        return verdicts
+
+    def _declared_measurements(self):
+        rows = table_rows(read_text(MONITORING_INTENT_PAGE), MEASUREMENT_HEADER)
+        self.assertTrue(rows, "the intent page must declare its measurement ids")
+        return {row[0] for row in rows}
+
+    def test_the_record_carries_no_fence_at_all(self):
+        self.assertEqual(
+            fences(read_text(AS_BUILT_ROOT / MONITORING_PAGE)),
+            [],
+            "the capture is a measurement table, not a quoted console or document",
+        )
+
+    def test_every_rendered_or_traversal_subject_reads_the_registered_code(self):
+        verdicts = self._verdicts()
+        self.assertTrue(verdicts, "the record must carry its verdict cells")
+        for subject in AS_BUILT_RENDERED:
+            with self.subTest(subject=subject):
+                self.assertIn(subject, verdicts, f"{subject} must have its own row")
+                self.assertEqual(
+                    verdicts[subject],
+                    BLOCKED_TOKEN,
+                    f"{subject} may carry nothing but the registered code",
+                )
+
+    def test_every_measured_row_cites_a_measurement_its_intent_page_declares(self):
+        declared = self._declared_measurements()
+        page = read_text(AS_BUILT_ROOT / MONITORING_PAGE)
+        cited = set(MEASUREMENT_RE.findall(page))
+        self.assertTrue(cited, "the record must cite the capture it rests on")
+        self.assertEqual(
+            sorted(cited - declared),
+            [],
+            "every measurement the record cites is declared on the intent page",
+        )
+
+    def test_a_planted_measured_rendered_row_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_tree(AS_BUILT_ROOT, temporary, "as-built")
+            page = root / MONITORING_PAGE
+            text = read_text(page)
+            planted = text.replace(
+                "| focus visibility (2.4.7) | the ring is painted by the theme "
+                "| blocked (BLK-WEB-RENDER) |",
+                "| focus visibility (2.4.7) | the ring is painted by the theme "
+                "| measured |",
+                1,
+            )
+            self.assertNotEqual(planted, text, "the planting must change the text")
+            write_text(page, planted)
+            verdicts = self._verdicts(root)
+            self.assertEqual(verdicts["focus visibility (2.4.7)"], "measured")
+            self.assertNotEqual(verdicts["focus visibility (2.4.7)"], BLOCKED_TOKEN)
+
+    def test_a_planted_fence_reddens_the_no_fence_rule(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_tree(AS_BUILT_ROOT, temporary, "as-built")
+            page = root / MONITORING_PAGE
+            with page.open("a", encoding="utf-8") as handle:
+                handle.write("\n```text\nnot a captured line\n```\n")
+            self.assertTrue(
+                fences(read_text(page)),
+                "a fence nobody can trace must redden this record's rule",
+            )
+            self.assertEqual(
+                fences(read_text(AS_BUILT_ROOT / MONITORING_PAGE)), [], "baseline"
+            )
 
 
 class ReviewRecordTests(unittest.TestCase):

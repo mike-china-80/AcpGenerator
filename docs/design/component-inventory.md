@@ -1,13 +1,17 @@
-# Component inventory - the reusable components of the five surfaces
+# Component inventory - the reusable components of the console and page surfaces
 
 **Design intent, and the shipped state of each row.** This page was committed
-before the surfaces existed (`T10a`). Fifteen of the sixteen components now ship:
-nine console components in `acpgen/presentation.py`, `acpgen/selection.py` and
-`acpgen/generate.py`, two prompt components in `T6` (`6f8a69c`) and four page
-components in `T5` (`8f7dca8`). The sixteenth, a leading selection-marker cell,
-never shipped: Part B section 7 refuses it, and section 5 records why. The
-byte-level as-built record is `T10b`'s (`docs/design/as-built/`); this page
-records the component set and its states.
+before the surfaces existed (`T10a`). Eighteen of the nineteen components now
+ship: nine console components in `acpgen/presentation.py`, `acpgen/selection.py`
+and `acpgen/generate.py`, two prompt components in `T6` (`6f8a69c`), four page
+components in `T5` (`8f7dca8`) and the three components of the console's
+questions block, registered by `T3a` against section 11.5. The one refused
+component, a leading selection-marker cell, never shipped: Part B section 7
+refuses it, and section 5 records why. The byte-level as-built record is `T10b`'s
+(`docs/design/as-built/`); this page records the component set and its states.
+The tkinter monitoring window is not inventoried here: its widget allowlist is
+section 16.4's and its capture belongs to
+[`agent-monitoring.md`](agent-monitoring.md).
 
 Derived from: ### 5.2 CLI presentation contract (v2.3 — normative)
 
@@ -33,7 +37,7 @@ and active come from the browser, and this inventory refuses to describe them as
 if we owned them. Contrast and focus-ring visibility of those states are
 `blocked (BLK-WEB-RENDER)` in the checklist.
 
-## 2. The sixteen components
+## 2. The nineteen components
 
 | Component | Shipped | Default | Hover | Focus | Active | Disabled | Error | Loading |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,13 +57,18 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | nav-link | yes (`T5`, `8f7dca8`) | one link inside `<nav aria-label="Main">`, labelled by the module that serves it | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | not applicable (the single link is never disabled) | not applicable (an unknown path returns 404 and a wrong method 405, per V10) | not applicable (no navigation happens in the document) |
 | about-entry | yes (`T5`, `8f7dca8`) | one identity block: application name, `__version__` and the constructor line, section 20.2 V12 | browser-rendered, unobservable in-process (plain text has no hover state) | not applicable (plain text is not focusable) | not applicable (plain text has no press state) | not applicable (the block is always shown) | not applicable (the block carries no error state; a refusal returns the generic body) | not applicable (the values are read before the page is served) |
 | refusal-body | yes (`T5`, `8f7dca8`) | a short generic body naming the status code and nothing else, section 20.2 V13 | browser-rendered, unobservable in-process (one short paragraph) | not applicable (there is nothing to focus) | not applicable (there is no action) | not applicable (a refusal is never disabled) | this component is the error state of both pages: 403, 404 or 405 and nothing else | not applicable (the body is the whole response) |
+| recommended-marker | yes (`T3a`) | the literal ASCII ` (recommended)` - fourteen characters - appended to the endorsed option row and to no other, and reserved before truncation so an endorsed label's budget is the width minus the prefix minus fourteen (`R-A-24`, `R-A-25`) | not applicable (plain ASCII, no pointer) | not applicable (the block is printed, not focused) | not applicable (plain ASCII, no pointer) | not applicable (a marker is printed or absent, never dimmed) | not applicable (a marker is not a failure of the block) | not applicable (the block is built in full, then printed once) |
+| option-row | yes (`T3a`) | one line per option, shaped `  {j}) {label}`: two spaces, the option ordinal, `) `, then the label masked, clipped and truncated to its budget (`R-A-24`) | not applicable (plain ASCII, no pointer) | not applicable (a printed row is not focusable) | not applicable (plain ASCII, no pointer) | not applicable (an option row is never dimmed) | not applicable (the refusal of a register is one `Error:` line, which `R-A-27` names, not a row state) | not applicable (the row is built with its block, then printed once) |
+| question-block | yes (`T3a`) | the whole block of `R-A-24`: the constant header line filling exactly 80 columns once per invocation, one question line per question prefixed `Q{j}/{n} `, one option row per option, and the closing line naming the `operator_delegate`; plain ASCII, a non-ASCII character rendered `?`, and no line above 80 columns | not applicable (plain ASCII, no pointer) | not applicable (the block prints to standard output and is not focusable) | not applicable (plain ASCII, no pointer) | not applicable (the block is never dimmed) | an empty register prints `No open questions for RUN.` and exits 0 (`R-A-24`); a half-created register is refused with one `Error:` line naming the file (`R-A-27`) | not applicable (the block is printed when the verb runs, with no progress state) |
 
 ## 3. Deliberate omissions
 
-The role profile names components that these five surfaces do not have, and
-listing them would invent interface: a button, a dialog, a modal confirmation, a
-toast, a command palette, a tab strip, a table sort control, a drag handle and a
-tooltip. None of the five surfaces carries one:
+The role profile names components that the surfaces inventoried here do not
+have, and listing them would invent interface: a button, a dialog, a modal
+confirmation, a toast, a command palette, a tab strip, a table sort control, a
+drag handle and a tooltip. None of the inventoried surfaces carries one (the
+monitoring window's buttons, tabs and modal confirmation are recorded on its own
+page, not invented here):
 
 - section 20.2 V10 serves two read-only routes and refuses every other method,
   so there is no form target and no action to confirm;
@@ -68,16 +77,17 @@ tooltip. None of the five surfaces carries one:
 - the console surfaces have no pointer, so no hover, press, drag or tooltip
   state can exist.
 
-Neither `T5` nor `T6` added a component: the seven rows recorded as intent shipped
-as the table describes them, except the marker cell, which the norm refused, so
-the count stays sixteen and the `T10b` as-built pages describe the states of the
-components that ship.
+`T5` and `T6` added no component of their own: the rows recorded as intent
+shipped as the table describes them, except the marker cell, which the norm
+refused. `T3a` is the one landing that grew the set, by the three components of
+the console's questions block, so the set is nineteen and the `T10b` as-built
+pages describe the states of the components that ship.
 
 ## 4. Fail-able check and honest limits
 
 - Checked by machine: the component names of this table equal the declared set
-  of sixteen, and none of the seven state cells is empty. Deleting a component,
-  adding one, or blanking a state cell reddens
+  of nineteen, and none of the seven state cells is empty. Deleting a
+  component, adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
 - Not checked by machine: the `Shipped` column. It is a statement of state, not
   an assertion, and the task id and commit in it were read from the tree rather
@@ -85,10 +95,12 @@ components that ship.
 - Not checked by machine: whether `not applicable` is the right verdict for a
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
-- Not claimed: that every state here was observed on a running surface. Fifteen
-  of the sixteen components ship; the console states are quoted from the code,
-  the page states stay `browser-rendered, unobservable in-process`, and the
-  sixteenth component is recorded as refused rather than shipped.
+- Not claimed: that every state here was observed on a running surface.
+  Eighteen of the nineteen components ship; the console states are quoted from
+  the code, the page states stay `browser-rendered, unobservable in-process`, and
+  the refused component is recorded as refused rather than shipped.
+  The three questions-block rows are quoted from section 11.5 and from the block
+  the `questions` verb prints; the rendered terminal is not claimed.
 
 ## 5. The one component the norm refused
 

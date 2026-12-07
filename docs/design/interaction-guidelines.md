@@ -138,6 +138,76 @@ Two consequences worth knowing, both measured:
   `acpgen gui` with `Error: gui is not implemented in this build` no longer
   answers that command.
 
+### 3.4 The console's questions block, three templates
+
+The block of section 11.5 `R-A-24` is the one console output here that is not a
+refusal: a run that blocks on an operator decision or a clarification question
+prints it, and the operator reads it before answering through the
+`operator_delegate`. Its line classes are frozen, so the drawings below are
+**templates**, not examples - every literal in them is the clause's, and this
+page decides none of them. The three tables of section 3.3 stay the only place
+where a refusal is quoted verbatim; this block is printed on standard output and
+refuses nothing.
+
+**Template 1 - the header line, printed once per invocation.** A constant line
+filling exactly 80 columns:
+
+```text
+{the constant header line, exactly 80 columns}
+```
+
+**Template 2 - one question line per question.** `j` runs from 1 and `n` is the
+number of open questions:
+
+```text
+Q{j}/{n} {question text, masked, clipped, truncated to this line's budget}
+```
+
+**Template 3 - one option row per option.** Two spaces, the option's own ordinal,
+`) `, then the label; the endorsed option appends the literal ASCII marker and
+the others do not:
+
+```text
+  {j}) {label, masked, clipped, truncated to the budget} (recommended)
+  {j}) {label, masked, clipped, truncated to the budget}
+```
+
+The rules the templates cannot draw, all quoted from the clause:
+
+- **The order is mask, then clip, then truncate.** `R-A-23` masks at write and
+  again at every print, so a shaped secret never reaches a cut; `R-A-24` fixes
+  the order, which is why a truncated label ends in the code's ASCII ellipsis and
+  never in half a masked token.
+- **The marker is reserved before truncation.** An endorsed label's budget is
+  `80 - len(prefix) - 14`, so the fourteen-character marker is never the part
+  that is cut, and the row still ends on its full stop.
+- **Plain ASCII, and no line above 80 columns.** A non-ASCII character - a French
+  accent, a typographic dash, a guillemet - renders `?`, so a label typed in any
+  language prints in one code page and one width.
+- **At most one marker per question.** `R-A-24` allows one ` (recommended)`, and
+  `R-A-25` says what the unmarked case is: no marker and no substitute for one,
+  because a colour, a weight, a glyph or a singled-out ordinal would each be a
+  claim the data does not carry.
+- **The closing line names the reader's next step**, and it is one line of the
+  block: `Answer through the operator_delegate in the primary thread; nothing is
+  answered from this command.`
+- **An empty register is its own sentence**, `No open questions for RUN.`, and
+  the verb exits 0 - there is no block, no header and no closing line to print.
+
+Measured, so the templates are not prose: a four-fixture probe (two questions
+with one endorsement; an unmarked question; a French question with a 300-column
+text and a 300-column endorsed label; an empty register) rendered through
+`orchestration.views.questions_text` under the acceptance host.
+
+| Id | Command | Observed |
+| --- | --- | --- |
+| MQ1 | the four-fixture probe over `views.questions_text(store, "RUN-1")` | header line 80 columns; longest line 80 and no line above it; exactly one ` (recommended)` in each endorsed fixture and 0 in the unmarked one; 0 bytes outside printable ASCII in all four, the French fixture rendering every accent and guillemet as `?`; the endorsed label given `80 - 5 - 14 = 61` columns plus the 14-character marker; the closing line wrapped at 80 and carrying `operator_delegate` exactly once; the empty register printing `No open questions for RUN.` |
+
+What this section does not claim: that a particular terminal paints those 80
+columns the same way, or that a font renders the ASCII marker as anything but the
+fourteen characters it is. The block's bytes are the clause's and MQ1's; the
+terminal's rendering is nobody's to promise from here.
+
 ## 4. Animation timings
 
 **Not applicable.** There is no animation, no transition, no spinner and no

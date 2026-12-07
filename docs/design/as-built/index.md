@@ -1,23 +1,26 @@
-# As built - the five operator-facing surfaces, recorded after they landed
+# As built - the operator-facing surfaces, recorded after they landed
 
 as-built: index
 
-**As-built record, not design intent.** These seven pages describe what the build
-at `0794e92` actually prints, byte for byte, and each one quotes a captured file
-of `docs/design/demo/expected/` or a frozen line of the task note that owns the
-surface. The intent pages of `docs/design/` (the five `surface:` pages, the
-component inventory, the interaction guidelines and the AA checklist) are
-`T10a`'s and are **not** edited here; where one of them is now factually stale,
-the review record `docs/design/review.md` carries the finding and its
-disposition instead.
+**As-built record, not design intent.** Seven of these eight pages describe what
+the build at `0794e92` actually prints, byte for byte, and each one quotes a
+captured file of `docs/design/demo/expected/` or a frozen line of the task note
+that owns the surface. The eighth, `agent-monitoring.md`, records the tkinter
+monitoring surface that shipped before it: its evidence is an in-process capture,
+it quotes no demo file, and `T1c` registers it. The intent pages of
+`docs/design/` (the six `surface:` pages, the component inventory, the
+interaction guidelines and the AA checklist) are `T10a`'s and are **not** edited
+here; where one of them is now factually stale, the review record
+`docs/design/review.md` carries the finding and its disposition instead.
 
 Derived from: ### 5.2 CLI presentation contract (v2.3 — normative)
 
-## 1. The seven pages
+## 1. The eight pages
 
 | As-built page | `as-built:` marker | Surface it records | Captured by |
 | --- | --- | --- | --- |
 | `index.md` | `index` | this index; states no surface of its own | n/a |
+| `agent-monitoring.md` | `agent-monitoring` | `python -m orchestration agent-monitoring`, the local tkinter monitoring window | an in-process capture, M14 to M17 of `../agent-monitoring.md` §4 |
 | `select-prompt.md` | `select-prompt` | `acpgen select --interactive` | `expected/01`, `02`, `03`, `04` |
 | `generate-summary.md` | `generate-summary` | `acpgen generate --target all` | `expected/05`, `06` |
 | `generate-refusals.md` | `generate-refusals` | the two `T4` refusals, and the missing-model precondition | `expected/07`-`11` |
@@ -33,11 +36,11 @@ console line, widget or page. `review.md` §1 records that judgement with
 
 ## 2. The marker convention
 
-`surface:` is reserved for the five intent pages: `tests/test_design_checklist.py`
-counts exactly five of those markers, so a sixth would redden it. A page that
+`surface:` is reserved for the six intent pages: `tests/test_design_checklist.py`
+counts exactly six of those markers, so a seventh would redden it. A page that
 records as-built state therefore carries `as-built: <name>` instead, alone on
-its line, one per page. `tests/test_design_asbuilt.py` asserts the seven markers,
-the seven page names, and the absence of a `surface:` marker anywhere under
+its line, one per page. `tests/test_design_asbuilt.py` asserts the eight markers,
+the eight page names, and the absence of a `surface:` marker anywhere under
 `docs/design/as-built/`.
 
 ## 3. Why a fence line is not designed here
@@ -58,6 +61,11 @@ to a line of one of two declared sources:
 must redden when one fence character changes. A wireframe that nobody can
 re-derive is not evidence, and a fence that the code cannot reproduce is a
 second source of truth, which condition `C13` forbids.
+
+`agent-monitoring.md` carries **no** fence at all: its evidence is a capture of
+the built window, printed as a measurement table, not a quoted line of a console
+or of a served document. A page with no fence is inside the rule rather than
+outside it.
 
 ## 4. The demo
 

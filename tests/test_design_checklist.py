@@ -8,8 +8,8 @@ one evidence class instead of a conformance result.
 
 What is asserted here, and what a planted violation proves:
 
-* **surfaces** - exactly five ``surface:`` markers, one per named surface, and
-  only on the five intent pages. A sixth marker, or a marker on another page,
+* **surfaces** - exactly six ``surface:`` markers, one per named surface, and
+  only on the six intent pages. A seventh marker, or a marker on another page,
   changes the count and reddens. Each page carries the words "design intent",
   and a page whose surface ships names the task that landed it and may not fall
   back to the unshipped label.
@@ -27,6 +27,20 @@ What is asserted here, and what a planted violation proves:
   ``blocked (BLK-WEB-RENDER)`` and nothing else; no conformance word appears on
   a line carrying a blocked token; and every ``measured`` row names a
   measurement id declared on the page.
+
+* **the surface's own verdict table** - ``CHECKLIST_HEADER`` has no surface
+  column and the six blocked subjects are criterion-keyed globally, so the
+  shipped monitoring surface carries its own scenario-to-verdict table on
+  ``agent-monitoring.md``. Every row of that table carries one permitted token,
+  every rendered subject of it reads ``blocked (BLK-WEB-RENDER)`` and nothing
+  else, and every ``measured`` row of it names an id the page declares. A
+  rendered subject that starts reading ``measured`` reddens.
+* **the questions block** - ``questions-block.md`` records one console block, so
+  it carries no ``surface:`` marker and its locator is section 11.5. The three
+  templates live in the interaction guidelines, and the guide is held to the
+  clause's own literals there: the marker, the question prefix, the budget
+  formula, the closing line and the empty register's sentence. A paraphrase of
+  any of them reddens.
 
 * **key map** - the shortcut map's keys for the ``select`` prompt equal the key
   set Part B section 7 freezes. That equality was skipped while ``T1b-1a`` had
@@ -66,13 +80,14 @@ CONSOLE_MODULES = (
 # page cannot dodge the check by looking like an index.
 INDEX_PAGE = "README.md"
 
-# The five operator-facing surfaces, and the page that carries each one.
+# The six operator-facing surfaces, and the page that carries each one.
 SURFACE_PAGES = {
     "select-prompt.md": "select-prompt",
     "generate-summary.md": "generate-summary",
     "generate-refusals.md": "generate-refusals",
     "gui-root.md": "gui-root",
     "gui-about.md": "gui-about",
+    "agent-monitoring.md": "agent-monitoring",
 }
 
 COMPONENT_PAGE = "component-inventory.md"
@@ -95,6 +110,7 @@ SHIPPED_SURFACES = {
     "select-prompt.md": "`T6`",
     "gui-root.md": "`T5`",
     "gui-about.md": "`T5`",
+    "agent-monitoring.md": "`T1c`",
 }
 UNSHIPPED_LABEL = "surface not shipped"
 
@@ -132,6 +148,9 @@ COMPONENT_NAMES = frozenset(
         "nav-link",
         "about-entry",
         "refusal-body",
+        "recommended-marker",
+        "option-row",
+        "question-block",
     }
 )
 
@@ -142,6 +161,28 @@ PERMITTED_VERDICT_RE = re.compile(r"^(?:measured|proxy|blocked \([A-Z][A-Z0-9-]+
 BLOCKED_TOKEN = "blocked (BLK-WEB-RENDER)"
 MEASUREMENT_HEADER = ("id", "command", "observed")
 MEASUREMENT_RE = re.compile(r"\bM\d{1,2}\b")
+
+# The shipped monitoring surface carries its own scenario-to-verdict table: the
+# checklist header has no surface column and the six blocked subjects below are
+# criterion-keyed globally, so one page cannot answer for a second surface.
+# ``SURFACE_HEADER`` is that table's header, and ``SURFACE_RENDERED`` names the
+# subjects no in-process capture can reach - each of them reads
+# ``blocked (BLK-WEB-RENDER)`` and nothing else. A rendered subject that starts
+# reading ``measured`` reddens.
+SURFACE_PAGE = "agent-monitoring.md"
+SURFACE_HEADER = ("subject", "what is rendered", "verdict", "evidence")
+SURFACE_VERDICT_INDEX = SURFACE_HEADER.index("verdict")
+SURFACE_EVIDENCE_INDEX = SURFACE_HEADER.index("evidence")
+SURFACE_RENDERED = (
+    "contrast (1.4.3)",
+    "non-text contrast (1.4.11)",
+    "200 percent text (1.4.4)",
+    "focus visibility (2.4.7)",
+    "screen-reader traversal (4.1.2)",
+    "target size (2.5.8)",
+    "hover and press rendering",
+    "the live tail's painted lines",
+)
 
 # The six subjects BLK-WEB-RENDER denies, and the row that carries each one.
 # Screen-reader traversal sits on 4.1.2, the criterion of the accessible name,
@@ -189,6 +230,18 @@ def design_pages(root=DESIGN_ROOT):
     """Every markdown page under ``root``, sorted, as absolute paths."""
 
     return sorted(path for path in Path(root).rglob("*.md") if path.is_file())
+
+
+def as_built_pages(root=DESIGN_ROOT):
+    """The as-built pages on disk, by file name.
+
+    Measured here rather than imported from `test_design_asbuilt`: a test module
+    may import the standard library and a first-party package, never a sibling
+    test module (`tests/test_suite_size.py`), so the registry this class asserts
+    is the directory's own, not the other module's tuple.
+    """
+
+    return sorted(path.name for path in (Path(root) / "as-built").glob("*.md") if path.is_file())
 
 
 def surface_markers(root=DESIGN_ROOT):
@@ -384,17 +437,17 @@ def rewrite(path, old, new):
 
 
 class SurfaceMarkerTests(unittest.TestCase):
-    def test_exactly_five_markers_name_the_five_surfaces(self):
+    def test_exactly_six_markers_name_the_six_surfaces(self):
         markers = surface_markers()
         self.assertEqual(
             len(markers),
-            5,
-            "docs/design/ carries exactly five surface: markers, one per surface",
+            6,
+            "docs/design/ carries exactly six surface: markers, one per surface",
         )
         self.assertEqual(
             {name for _page, name in markers},
             set(SURFACE_PAGES.values()),
-            "the five markers name the five declared surfaces",
+            "the six markers name the six declared surfaces",
         )
         for page_name, expected in SURFACE_PAGES.items():
             with self.subTest(page=page_name):
@@ -451,25 +504,25 @@ class SurfaceMarkerTests(unittest.TestCase):
                 "a shipped page that falls back to the unshipped label must redden",
             )
 
-    def test_a_planted_sixth_marker_reddens_the_count_and_the_set(self):
+    def test_a_planted_seventh_marker_reddens_the_count_and_the_set(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = copy_design(temporary)
-            self.assertEqual(len(surface_markers(root)), 5, "baseline before planting")
+            self.assertEqual(len(surface_markers(root)), 6, "baseline before planting")
             with (root / "gui-root.md").open("a", encoding="utf-8") as handle:
                 handle.write("\nsurface: extra-panel\n")
             planted = surface_markers(root)
-            self.assertEqual(len(planted), 6, "a sixth marker must redden the count")
+            self.assertEqual(len(planted), 7, "a seventh marker must redden the count")
             self.assertNotEqual(
                 {name for _page, name in planted},
                 set(SURFACE_PAGES.values()),
-                "a sixth surface must redden the set equality",
+                "a seventh surface must redden the set equality",
             )
 
     def test_a_planted_marker_on_another_page_reddens_the_set(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = copy_design(temporary)
             baseline = surface_markers(root)
-            self.assertEqual(len(baseline), 5, "baseline before planting")
+            self.assertEqual(len(baseline), 6, "baseline before planting")
             as_built = root / "as-built"
             as_built.mkdir(exist_ok=True)  # T10b may already have created it
             (as_built / "planted-surface.md").write_text(
@@ -479,7 +532,7 @@ class SurfaceMarkerTests(unittest.TestCase):
             self.assertEqual(
                 len(markers),
                 len(baseline) + 1,
-                "surface: is reserved for the five intent pages; an as-built page "
+                "surface: is reserved for the six intent pages; an as-built page "
                 "carries as-built: instead",
             )
             self.assertEqual(
@@ -804,6 +857,281 @@ class ChecklistTests(unittest.TestCase):
                 ["2.1.1"],
                 "a measured row with no declared measurement must redden",
             )
+
+
+class SurfaceVerdictTableTests(unittest.TestCase):
+    """The shipped monitoring surface answers for itself, not by the checklist.
+
+    ``CHECKLIST_HEADER`` has no surface column and the six ``BLOCKED_SUBJECTS``
+    are criterion-keyed globally, so a page that reads the checklist header
+    cannot record a second surface's evidence. ``agent-monitoring.md`` therefore
+    carries its own scenario-to-verdict table, and this class asserts it with
+    the same three evidence classes, the same registered block code and the same
+    planted-violation discipline as the checklist checks.
+    """
+
+    def _rows(self, root=DESIGN_ROOT):
+        rows = table_rows(read_text(Path(root) / SURFACE_PAGE), SURFACE_HEADER)
+        self.assertTrue(rows, "the surface verdict table must be found")
+        for row in rows:
+            self.assertEqual(
+                len(row),
+                len(SURFACE_HEADER),
+                f"a surface row carries one cell per column: {row[:1]}",
+            )
+        return rows
+
+    def _measurements(self, root=DESIGN_ROOT):
+        rows = table_rows(read_text(Path(root) / SURFACE_PAGE), MEASUREMENT_HEADER)
+        self.assertTrue(rows, "the page must declare its measurement ids")
+        return {row[0] for row in rows}
+
+    def _uncited_measured(self, root=DESIGN_ROOT):
+        declared = self._measurements(root)
+        uncited = []
+        for row in self._rows(root):
+            if row[SURFACE_VERDICT_INDEX] != "measured":
+                continue
+            cited = set(MEASUREMENT_RE.findall(row[SURFACE_EVIDENCE_INDEX]))
+            if not cited or not cited <= declared:
+                uncited.append(row[0])
+        return uncited
+
+    def test_every_row_carries_exactly_one_permitted_verdict_token(self):
+        for row in self._rows():
+            with self.subTest(subject=row[0]):
+                tokens = VERDICT_TOKEN_RE.findall(" | ".join(row))
+                self.assertEqual(
+                    len(tokens), 1, f"one verdict token per row, found {tokens}"
+                )
+                self.assertTrue(
+                    PERMITTED_VERDICT_RE.match(row[SURFACE_VERDICT_INDEX]),
+                    f"the verdict cell is one permitted token: {row[SURFACE_VERDICT_INDEX]!r}",
+                )
+
+    def test_every_rendered_subject_is_pinned_to_the_registered_code(self):
+        verdicts = {row[0]: row[SURFACE_VERDICT_INDEX] for row in self._rows()}
+        for subject in SURFACE_RENDERED:
+            with self.subTest(subject=subject):
+                self.assertIn(subject, verdicts, f"{subject} must have its own row")
+                self.assertEqual(
+                    verdicts[subject],
+                    BLOCKED_TOKEN,
+                    f"{subject} is a rendered subject and may carry nothing else",
+                )
+
+    def test_the_page_declares_at_least_one_measured_row_and_one_proxy_row(self):
+        verdicts = [row[SURFACE_VERDICT_INDEX] for row in self._rows()]
+        self.assertIn("measured", verdicts, "the capture must be recorded as evidence")
+        self.assertIn("proxy", verdicts, "a structural stand-in is a proxy, not a claim")
+
+    def test_every_measured_row_names_a_declared_measurement(self):
+        self.assertTrue(self._measurements(), "the measurement ids must be declared")
+        self.assertEqual(
+            self._uncited_measured(),
+            [],
+            "every measured row of the surface table names a declared measurement",
+        )
+
+    def test_a_planted_measured_rendered_row_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / SURFACE_PAGE
+            rewrite(
+                page,
+                "| screen-reader traversal (4.1.2) | the name, role and value an "
+                "assistive technology announces | blocked (BLK-WEB-RENDER) |",
+                "| screen-reader traversal (4.1.2) | the name, role and value an "
+                "assistive technology announces | measured |",
+            )
+            verdicts = {row[0]: row[SURFACE_VERDICT_INDEX] for row in self._rows(root)}
+            self.assertEqual(
+                verdicts["screen-reader traversal (4.1.2)"],
+                "measured",
+                "the planting must change the verdict cell",
+            )
+            self.assertNotEqual(
+                verdicts["screen-reader traversal (4.1.2)"],
+                BLOCKED_TOKEN,
+                "a rendered subject that stops reading blocked must redden the pin",
+            )
+
+    def test_a_planted_measured_row_without_a_measurement_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / SURFACE_PAGE
+            rewrite(
+                page,
+                "| window and pane structure |",
+                "| window and pane structure (uncited) |",
+            )
+            rewrite(
+                page,
+                "| the title, the minimum size, the panes, the tabs and the action "
+                "strip as built | measured | M14 prints the title,",
+                "| the title, the minimum size, the panes, the tabs and the action "
+                "strip as built | measured | the capture prints the title,",
+            )
+            self.assertEqual(
+                self._uncited_measured(root),
+                ["window and pane structure (uncited)"],
+                "a measured row with no declared measurement must redden",
+            )
+
+    def test_a_planted_conformance_word_on_a_blocked_row_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / SURFACE_PAGE
+            rewrite(
+                page,
+                "| contrast (1.4.3) | the contrast of every label and pane surface "
+                "| blocked (BLK-WEB-RENDER) |",
+                "| contrast (1.4.3) | the contrast of every label and pane surface "
+                "| blocked (BLK-WEB-RENDER) | measured on the host, so the row is met |",
+            )
+            conflicts = conformance_conflicts(read_text(page))
+            self.assertTrue(
+                conflicts, "a conformance word on a blocked line must redden the scan"
+            )
+            self.assertEqual(
+                conformance_conflicts(read_text(DESIGN_ROOT / SURFACE_PAGE)),
+                [],
+            )
+
+
+class QuestionsBlockTests(unittest.TestCase):
+    """The questions block's registration: templates in the guide, rows in the set.
+
+    ``questions-block.md`` is a record of one console block, not an intent page
+    for a surface, so it carries no ``surface:`` marker and its locator is
+    section 11.5. The three templates live in the interaction guidelines, and
+    this class holds the guide to the clause's own literals: the marker, the
+    question prefix, the budget formula, the closing line and the empty
+    register's sentence. A guide that stops quoting one of them reddens.
+    """
+
+    BLOCK_SECTION = "### 3.4 "
+    BLOCK_LITERALS = (
+        " (recommended)",
+        "Q{j}/{n} ",
+        "80 - len(prefix) - 14",
+        "Answer through the operator_delegate in the primary thread; nothing is"
+        " answered from this command.",
+        "No open questions for RUN.",
+    )
+
+    def _flattened_section(self, root=DESIGN_ROOT):
+        text = read_text(Path(root) / GUIDELINE_PAGE)
+        return WHITESPACE_RE.sub(" ", section(text, self.BLOCK_SECTION))
+
+    def test_the_guide_draws_the_block_with_the_clause_literals(self):
+        flattened = self._flattened_section()
+        for literal in self.BLOCK_LITERALS:
+            with self.subTest(literal=literal):
+                self.assertIn(
+                    literal,
+                    flattened,
+                    "the guide quotes the clause's own literal, not a paraphrase",
+                )
+
+    def test_the_guide_draws_three_fenced_templates(self):
+        text = read_text(DESIGN_ROOT / GUIDELINE_PAGE)
+        block = section(text, self.BLOCK_SECTION)
+        self.assertEqual(
+            block.count("```text"),
+            3,
+            "three templates: the header, the question line and the option rows",
+        )
+
+    def test_the_block_page_carries_no_surface_marker_and_resolves_once(self):
+        page = DESIGN_ROOT / "questions-block.md"
+        self.assertEqual(
+            markers_of(page), [], "a surface: marker is reserved for intent pages"
+        )
+        found = locators(read_text(page))
+        self.assertEqual(len(found), 1, "one locator, and it is section 11.5")
+        self.assertEqual(resolve(found[0], authority_headings()), 1)
+
+    def test_the_three_block_components_are_declared(self):
+        for name in ("recommended-marker", "option-row", "question-block"):
+            with self.subTest(component=name):
+                self.assertIn(
+                    name,
+                    COMPONENT_NAMES,
+                    "the block's components are declared, not invented in prose",
+                )
+
+    def test_a_planted_paraphrase_of_the_marker_reddens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / GUIDELINE_PAGE
+            text = read_text(page)
+            self.assertIn("(recommended)", text, "baseline before planting")
+            Path(page).write_text(
+                text.replace("(recommended)", "[recommended]"), encoding="utf-8"
+            )
+            flattened = self._flattened_section(root)
+            missing = [
+                literal for literal in self.BLOCK_LITERALS if literal not in flattened
+            ]
+            self.assertEqual(
+                missing,
+                [" (recommended)"],
+                "a paraphrased marker must redden the literal check",
+            )
+
+
+class RegistryTests(unittest.TestCase):
+    """The three registries: one entry per surface, and the counts the plan moves.
+
+    The three dicts are the only machine-readable list of what this directory
+    covers, so their sizes are asserted rather than left to prose: a surface that
+    lands without its entry, or an entry that names a page nobody wrote, reddens
+    here as well as in the checks above.
+    """
+
+    def test_the_three_registries_carry_the_declared_sizes(self):
+        self.assertEqual(
+            len(SURFACE_PAGES), 6, "six intent pages, one per operator-facing surface"
+        )
+        self.assertEqual(
+            len(as_built_pages()), 8, "eight as-built pages, one marker each"
+        )
+        self.assertEqual(
+            len(SHIPPED_SURFACES), 4, "four of the six surfaces ship today"
+        )
+
+    def test_every_registered_page_is_a_written_page(self):
+        for page_name in SURFACE_PAGES:
+            with self.subTest(page=page_name):
+                self.assertTrue(
+                    (DESIGN_ROOT / page_name).is_file(), f"{page_name} must exist"
+                )
+        for page_name in as_built_pages():
+            with self.subTest(page=f"as-built/{page_name}"):
+                self.assertTrue(
+                    (DESIGN_ROOT / "as-built" / page_name).is_file(),
+                    f"as-built/{page_name} must exist",
+                )
+
+    def test_every_pinned_and_recorded_page_is_a_declared_surface(self):
+        self.assertEqual(
+            sorted(set(SHIPPED_SURFACES) - set(SURFACE_PAGES)),
+            [],
+            "a pin on a page no registry declares is a dead claim",
+        )
+        # The index and the renderer record are as-built pages without an intent
+        # page of their own, and they are excluded by name rather than by
+        # pattern, so a new page cannot dodge the check by looking like one.
+        self.assertEqual(
+            sorted(
+                set(as_built_pages())
+                - set(SURFACE_PAGES)
+                - {"index.md", "transcript-renderer.md"}
+            ),
+            [],
+            "every other as-built page answers for a declared surface",
+        )
 
 
 class KeyMapEqualityTests(unittest.TestCase):
