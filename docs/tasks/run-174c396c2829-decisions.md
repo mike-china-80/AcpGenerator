@@ -4,16 +4,18 @@
 
 This file is the carrier rule 10 admits (`agents/team_lead.md` rule 10, `AGENTS.md`, `agents/itso.md` §6, plan `P-OG2-05` corrected by `OG3-TL-04`). In a `dev` run nothing blocks: an open decision, a withheld verdict or an advisory — security included — is recorded here as a **reservation** with an owner and a reopen condition, and stops neither a step nor a landing. This file replaces the "request text + closure note" pair the previous record named, which no longer carries the rule.
 
+Every `RD` and `RS` row is attributed to the **Project Lead** (rule 10 names the lead as the recorder); the `documentalist` edits presentation only (`OG4-DOC-06`, plan `D-46`).
+
 What this file never authorises: committing a secret, signing a security acceptance on the operator's behalf, lowering an operator decision, claiming a gate green, or writing under `spec/`/`old_spec/` outside `T1`, `T2`, `T3`.
 
 | Key | Value |
 | --- | --- |
 | Run | `174c396c2829`, kind `vibe`, request: implement `spec/orchestrator_gui.spec` (component v2.0), apply the operator answers, reuse the committed plan work, deliver fast in small increments |
 | Phase | **`dev`** (recorded in `runs.phase`, provenance `runs.phase_source`) |
-| Branch, commit | `task/orchestrator-gui`, `61122b2` at the time this carrier was written; `main` carries `d01f3b0` (merge, identical tree) |
+| Branch, commit | `task/orchestrator-gui`; the plan step wrote at `61122b2` and committed `53e9050`; this review commit is the row of §4 |
 | Blobs | component `spec/orchestrator_gui.spec` `2f38e053c3b6ccc497aa1c5891f9262e70890e75333aa45938d9633256e4374c` / 268 lines; authority `old_spec/acpgen_and_monitor.spec` `6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f` / 3753 lines, pin `09a9e73` |
-| Plan of record | [`docs/plans/orchestrator-gui-v3-plan.md`](../plans/orchestrator-gui-v3-plan.md), contributions [`-v3-contributions.md`](../plans/orchestrator-gui-v3-contributions.md) |
-| Operator answers in force | [`docs/tasks/orchestrator-gui-decisions.md`](orchestrator-gui-decisions.md) — binding |
+| Plan of record | [`docs/plans/orchestrator-gui-v3-plan-review.md`](../plans/orchestrator-gui-v3-plan-review.md), which supersedes [`-v3-plan.md`](../plans/orchestrator-gui-v3-plan.md) wherever the two differ; contributions [`-v3-contributions.md`](../plans/orchestrator-gui-v3-contributions.md) |
+| Operator answers in force | [`docs/tasks/orchestrator-gui-decisions.md`](orchestrator-gui-decisions.md) — binding, not edited by this file |
 
 ---
 
@@ -26,37 +28,57 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RD-01` | The container half is **not built** this cycle: no `Dockerfile`, no compose, no healthcheck, no `docker stop` claim. Previews run the server on `127.0.0.1` on the host | operator answer 1 confirms it; the alternative costs a digest-pinned image and a scan record no host tool can produce here, and `CVE-2026-19553` no longer grounds it | "Confirm again that the image waits for the next cycle, or authorise the supply-chain work now?" |
 | `RD-02` | `RS-09` is **closed as an event**: the interpreter lift is paid at CPython 3.14.10 (`sqlite3` 3.50.4), measured by the operator as `Ran 1569 OK (skipped=11)` and by this run as `Ran 231, OK` on the guard set | `R-A-36`'s first lift act is satisfied; re-measuring the same blob is the whole condition | "None — but the WSL interpreters (3.11.16, 3.14.4) are refused as evidence, and a future landing measured there reopens it." |
 | `RD-03` | Residual in-range identifiers are **reserved, not accepted**: `sqlite3` 3.50.4 (6.8 Medium), `setuptools` 84.2.1 (5.7 Medium), `pip` 26.2.1 (7.8 High, disputed, no fix). No six-field acceptance is signed | the pip High has no upgrade path, so only the operator can sign it; a critical would have stopped the step even in `dev` and none is in range | "Accept the pip High at the landed blob in six fields with a UTC expiry, or withhold and keep the reservation?" |
-| `RD-04` | The degraded-store opt-in is **implemented exactly** as the ITSO admitted it: literal `1` only, `DEGRADED` only, refuse before bind, one `WARNING` on stderr, refused when containerised, never lifting `UNMEASURED` or the `0600`-at-write refusal | operator answer 3 keeps it; narrowing it to the admitted form is the prudent reversible reading | "None — but note `ENFORCED` is unreachable on this mount, so the opt-in is the host's standing mode, not an exception (`RD-05`)." |
+| `RD-04` | The degraded-store opt-in is **implemented exactly** as the ITSO admitted it: literal `1` only, `DEGRADED` only, refuse before bind, one `WARNING` on stderr, never lifting `UNMEASURED` or the `0600`-at-write refusal | operator answer 3 keeps it; narrowing it to the admitted form is the prudent reversible reading | "None — but note `ENFORCED` is unreachable on this mount, so the opt-in is the host's standing mode, not an exception (`RD-05`)." |
 | `RD-05` | `ENFORCED` is **not claimed** on this host: root `0777`, files `0666`, `chmod` inert, so the honest verdict is `DEGRADED` with the opt-in and every mode claim is withheld (`RS-02`) | measured; claiming `ENFORCED` would be a false security statement | "Provide a mode-honouring volume if you want `ENFORCED` evidence, or keep the degraded mode as the operating state." |
-| `RD-06` | The ITSO verdict stays **`WITHHELD` at `6a43e5a8…`/3753** and is recorded as a reservation, not as a gate the step waits on | `R-A-33`/`S1-29` make §21 a `prod` gate; the blob moved after `bc5dcca`, so no earlier verdict carries over | "None this cycle — a `prod` promotion would need the verdict re-issued plus `R-A-34`'s six-source record." |
+| `RD-06` | The ITSO verdict stays **`WITHHELD` at `6a43e5a8…`/3753** and is recorded as a reservation, not as a gate the step waits on | §21's preamble and `S1-29` make §21 a `prod` gate (`R-A-33` is the monitoring pointer and is **not** the dev rule); the blob moved after `bc5dcca`, so no earlier verdict carries over | "None this cycle — a `prod` promotion would need the verdict re-issued plus `R-A-34`'s six-source record." |
 | `RD-07` | The specification acts come **before** the code: `T1` at the component text, `T2a`/`T2b` at the authority, `T3` after the increments | `AGENTS.md` "Pin findings into the requirements before review" and rule 11, which `09a9e73` re-engaged by writing under `spec/` | "None — landing code first is the alternative, and it is the defect this ordering prevents." |
 | `RD-08` | Rule 11 and `R-A-30` are read as **the spec set** (`spec/` ∪ `old_spec/`) | the authority now lives outside `spec/`, so the literal wording would leave the gate without a trigger | "Say so if you want the literal wording changed in `AGENTS.md` instead of this reading." |
 | `RD-09` | The two stash entries stay **in place and unpopped**, cited by SHA (`337f3c9`, `a13c4ac`) | a pop would conflict with work that already landed as `09a9e73`; dropping is destructive and needs the operator | "Authorise dropping `a13c4ac` (superseded by `09a9e73`) and `337f3c9` (superseded by `3f197b8`), or keep them?" |
-| `RD-10` | `12.4`–`12.6`, `13.3`/`13.4` and Ollama's real stop/start stay **refused**, rendered as `not in this build` rows | egress and process spawns; the no-egress rule binds any landing that implements them | "Name the increment if you want the usage probes wired, and the egress they need." |
-| `RD-11` | The generated pins are **measured**, `AUTHORITY_SPEC_PATH` stays in `orchestration/delivery.py`, and no served module imports it | Part B §20.1 `V4` names that home and sits in `T2`'s *MUST NOT change* set, so moving it would owe a seventh authority locus | "None — supersedes `OD-11` of the previous cycle, whose premise (`V4` unread) did not hold." |
-| `RD-12` | The plan artefacts are **new files** (`-v3-plan.md`, `-v3-contributions.md`); the `v2-*` records stay as history | the previous run's record is a landed fact, not a draft to overwrite | "None." |
+| `RD-10` | `12.4`–`12.6`, `13.3`, `13.4` and Ollama's real stop/start stay **refused**, rendered as `not in this build` rows; `13.3`'s model list is refused too, because no model store exists in `orchestration.state` | egress and process spawns for the probes; the list itself has no source of record (`D-40`) | "Name the increment if you want the usage probes wired, and the egress they need." |
+| `RD-11` | **Superseded by `RD-17`.** The previous reading kept the single authority-path literal in `delivery.py` | the review measured **two** literals (`orchestration/delivery.py:43`, `orchestration/transcripts.py:61`), so the premise ("one literal, in `delivery.py`") did not hold; Part B §20.1 `V4` pins the constant's **value**, not its home | — |
+| `RD-12` | The plan artefacts are **new files** (`-v3-plan.md`, `-v3-contributions.md`, `-v3-plan-review.md`); the `v2-*` records stay as history | the previous run's record is a landed fact, not a draft to overwrite | "None." |
+| `RD-13` | `T2` splits into **two pairs of commits**: `T2a-1`/`T2b-1` (the loci the first landing needs) before the code, `T2a-2`/`T2b-2` (the remaining loci) after it, each blob with its own gate row | halves the distance to the first runnable preview without striking a clause; reversible, and rule 11 is satisfied at every blob (`D-30`) | "None — say so if you prefer one authority write before any code." |
+| `RD-14` | The cycle's minimum deliverable is **`L1` = `W1a` + `W1b`**: two commits, one landing, one owner, one preview, the seeder in its first commit; `W2`…`W10` and `T3` are returned as `RS-20` if the cycle stops early | the developer's own stopping rule and the operator's "as fast as possible, small increments"; the first runnable artefact is five landings from the plan commit, not two (`D-29`) | "None — but the first thing you can see arrives after the two spec acts, not before." |
+| `RD-15` | The console serves **its own** CSP literal, pinned at `T1`, admitting `script-src 'self'`, `style-src 'self'`, `img-src 'self'` and `connect-src 'self'`; `acpgen gui`'s `default-src 'none'` is untouched | three seats measured that the only delivered literal is `default-src 'none'` (`acpgen/gui.py:85`), which blocks the console's own assets and poll while the check still reads green | "None — a security control that makes the page unrenderable is not a control." |
+| `RD-16` | `Host` is mandatory and equal to the bound authority; `Origin`, when present, must be same-origin; an **absent** `Origin` is admissible on `GET`/`HEAD` and refused on every other method | the draft's "Origin on every request" contradicts `R-OG-8.5` ("state-changing routes SHALL require same-origin requests") and made `curl /` a `403`; the web tier reads exactly three environment names, each literal-`1` only (`D-32`) | "None." |
+| `RD-17` | **One** authority-path literal, `pins.AUTHORITY_PATH`; `delivery.AUTHORITY_SPEC_PATH` aliases it and `transcripts.py:61`'s literal folds into it; no served module imports `delivery`. Supersedes `RD-11` | Part B §20.1 `V4` pins the value and is corrected at `T2a-2`; two literals under `orchestration/` are what `V4`'s "no second path literal" forbids (architect ruling, `D-33`) | "None — this supersedes the previous cycle's `OD-11` as well." |
+| `RD-18` | The read path is read-only **including the MCP mirrors**: `orchestration/mcp.py:168,240` call `views.status_lines` without the flag, so a mirrored status of a `running` run takes a lock and writes; no `achat` verb is evidence for an orchestration item | measured: `views.status_lines(store, run_id, recover=True)` and `achat` reads `.achat-cli/state.sqlite3`, not `.acp-orchestrator/` (`D-35`, `D-36`) | "None." |
+| `RD-19` | The 41-carrier correction sweep lands **after** `T3`, which is the last write of the spec set, and records its selector | the draft put the sweep after the last `spec/` write while `T3` still writes `old_spec/`, so `T3` would re-create citations the sweep had just corrected (`D-45`) | "None." |
 
 ---
 
 ## 2. Reservations (owner · reopen condition)
 
+`RS-01`…`RS-15` stand as written; `RS-16`…`RS-24` are added by the plan-review step. A reservation whose evidence this host cannot produce names exactly one blocked-word code (`D-44`).
+
 | # | Reservation | Owner | Reopen condition |
 | --- | --- | --- | --- |
-| `RS-01` | Container half out of cycle (`4.1`, `4.2` publication, `4.4`, container limbs of `4.3`/`4.8`/`4.10`/`14.5`) | `itso` + `developer` | next cycle's digest-pinned image with its scan record |
-| `RS-02` | `0600`/`0700` unevidenced; mode is not a control on this mount | `developer` + `itso` | a mode-honouring host, or any non-loopback publication |
-| `RS-03` | `4.4`'s clean SIGTERM unobservable (`os.kill` raises `WinError 5`; `terminate()` never enters the handler) | `tester` | a platform where delivery is observable |
-| `RS-04` | Rendered-pixel and AT criteria blocked (`BLK-WEB-RENDER`); in-process structure asserted instead | `product_designer` | the first measurement of a rendered surface |
+| `RS-01` | Container half out of cycle (`4.1`, `4.2` publication, `4.4`, container limbs of `4.3`/`4.8`/`4.10`/`14.5`); the opt-in's "refused when containerised" limb is **dropped** with it (no predicate, no image) | `itso` + `developer` | next cycle's digest-pinned image with its scan record |
+| `RS-02` | `0600`/`0700` unevidenced; mode is not a control on this mount. Code `BLK-POSIX-MODE` | `developer` + `itso` | a mode-honouring host, or any non-loopback publication |
+| `RS-03` | `4.4`'s clean SIGTERM unobservable (`os.kill` raises `WinError 5`; `terminate()` never enters the handler). Code `BLK-SIGTERM` | `tester` | a platform where delivery is observable |
+| `RS-04` | Rendered-pixel and AT criteria blocked. Code `BLK-WEB-RENDER`; in-process structure asserted instead | `product_designer` | the first measurement of a rendered surface |
 | `RS-05` | No seventh `surface:` marker, no ninth as-built page | `product_designer` | a rendered surface of its own |
-| `RS-06` | Provider usage, "Test", Ollama download/uninstall and real stop/start refused | `developer` | the increment that cuts a usage or Measure/Test action |
+| `RS-06` | Provider usage, "Test", Ollama download/uninstall, `13.3`'s list and real stop/start refused. Code `BLK-EGRESS` | `developer` | the increment that cuts a usage or Measure/Test action |
 | `RS-07` | Hub boundary has no identity, issuance or transport model; the answer route is struck | `architect` + `developer` | any proposal of a hub token route |
 | `RS-08` | Design registry pin stale (`0794e92`/2907 against 3753) and contrast rows declared, not verified | `documentalist` | the commit that next touches `docs/design/README.md` |
 | `RS-09` | **Closed as an event** (`RD-02`); WSL interpreters stay refused as evidence | `tester` | any landing measured under a WSL interpreter |
 | `RS-10` | Write service's container-reachability limb untestable without an image | `architect` + `itso` | the first landing of an image |
-| `RS-11` | Residual in-range identifiers with no fix (`OG3-R-1`, `-2`), and `R-A-34`'s six-source record owed for this blob (`OG3-R-3`) | `itso` | one row per source and identifier at the landed blob, or the operator's acceptance |
+| `RS-11` | Residual in-range identifiers with no fix (`OG3-R-1`, `-2`), and `R-A-34`'s six-source record owed for this blob (`OG3-R-3`). Any acceptance of the pip High must carry identifier, component, installed version, landed blob, a **UTC expiry** and the **earlier event** that lifts it; the record itself is lifted by one act only, the written table | `itso` | one row per source and identifier at the landed blob, or the operator's six-field acceptance |
 | `RS-12` | Both stash entries (`337f3c9`, `a13c4ac`) never restored | `team_lead` | `git stash list` no longer naming them, or the operator's authorisation |
 | `RS-13` | Rule 11 / `R-A-30` read as the spec set (`RD-08`) | `team_lead` | the operator asks for `prod` standing or an `AGENTS.md` wording change |
 | `RS-14` | The ITSO verdict is `WITHHELD` at every blob this cycle writes; it gates `prod`, not this run | `itso` | a `prod` phase, or a landing that changes the security clause set in `prod` |
 | `RS-15` | `SE-2`'s earlier-event trigger names the retired `spec/acpgen_and_monitor.spec` path, so it cannot fire (`OG3-ITSO-06`) | `spec_specialist` + `itso` | the re-anchored acceptance in both carriers |
+| `RS-16` | The channel stays one declared `AF_UNIX` socket and is **unexercised** on this host (`AF_UNIX` on `nt`/9p unmeasured); the loopback bridge is the only transport the checks prove (`OG4-AR-02`) | `architect` + `developer` | the `W6` landing, or the first non-loopback publication |
+| `RS-17` | Token custody is proven by **containment** (no route or asset reads the state root, one path constructor, `..` refused), not by mode, on a `0777` mount (`OG4-AR-01`, `-03`) | `developer` + `itso` | the `W6` landing |
+| `RS-18` | The loopback read is UID-agnostic — named debt, recorded because the draft dropped it (`OG4-AR-04`) | `itso` | with `RS-02`'s reopen condition |
+| `RS-19` | `R-A-36` carries no CISA KEV limb (`SEC-A-05`); no identifier in range is KEV-listed on the reviewer's reading (`OG4-ITSO-10`) | `itso` | the KEV limb written into `R-A-36` and approved by the operator |
+| `RS-20` | If the cycle stops after `L1`, `W2`…`W10` and `T3` return with this row and their acceptance checks unproven (`RD-14`) | `team_lead` | the next run's plan adopts or re-cuts them |
+| `RS-21` | The ownership predicate covers `spec/` only (`tests/test_web_ownership.py:28`), so an unnamed component spec under `old_spec/` cannot redden until `T2b-2` widens the universe (`OG4-SS-07`) | `spec_specialist` | the `T2b-2` landing |
+| `RS-22` | `orchestration/delivery.py:64` still cites "(spec Part A section 20 V4)"; `V4` lives in Part B §20.1 and is corrected at `T2a-2` (`OG4-SS-06`) | `spec_specialist` | the next edit of `orchestration/delivery.py` |
+| `RS-23` | The design checklist's rows that forbid what this cycle builds (14 rows, not 11; `4.1.3`'s "no live region may be introduced" against `W2`'s poll) are corrected at `W10` (`OG4-PD-03`, `-10`) | `product_designer` + `documentalist` | the `W10` commit |
+| `RS-24` | Documentation owed late: the task note's `§9` register, the CHANGELOG notice, the path-bounded citation guard, the `v2.3.0.md` correction line and the selector-bearing sweep (`OG4-DOC-01`…`-05`) | `documentalist` | the `W10` and `T3` commits |
+
+**Local numbering of the review's seats** maps onto the rows above: `architect` `RS-16/17/18` → `RS-16/17/18`; `itso` `RS-16` (KEV) → `RS-19`; `spec_specialist` `RS-16/17` → `RS-21/22`; `analyst` `RS-16/17` → `RS-20` (cut line) and closed in the plan text (one carrier per item); `developer` `RS-16` → closed by `RD-16`; `product_designer` `RS-16`…`RS-19` → `RS-23` and the design rows of `RS-04`; `dba_dwh_specialist` `RS-16/17` → closed by `RD-18`, `D-35` and `D-37`; `tester` `RS-16`…`RS-19` → `RS-23` (checklist), `RS-24` (documentation) and closed in the plan text by `D-41`, `D-42`; `documentalist` `RS-16`…`RS-19` → `RS-24`.
 
 ---
 
@@ -64,7 +86,7 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 
 Restated from [`orchestrator-gui-decisions.md`](orchestrator-gui-decisions.md), which is binding and is not edited by this file: (1) the container half is out of this cycle, UI and service on the host on loopback only, the image in the next cycle; (2) CPython upgraded to 3.14.10 with `sqlite3` 3.50.4, full suite `Ran 1569 tests`, `OK (skipped=11)`, WSL unchanged at 3.11.16 and 3.14.4; (3) `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` kept as the ITSO admits it.
 
-No operator decision is open, so no `operator_delegate` seat was taken and **no question is returned to the console** by this step.
+No operator decision (OD) is open, so no `operator_delegate` seat was taken and **no question blocks the console**. Three questions are recorded above (`RD-03`, `RD-05`, `RD-09`) with their choices; none of them gates this step, and none is posed as an OD.
 
 ---
 
@@ -74,4 +96,20 @@ One row per step that takes a bypass. Extended by the implement, review and vali
 
 | Step | Commit | Bypass taken | Carried by |
 | --- | --- | --- | --- |
-| plan | (this commit) | none: the step wrote three documents and touched no protected path | §1, §2 |
+| plan | `53e9050` | none: the step wrote three documents and touched no protected path | §1, §2 |
+| plan-review | (this commit) | none: read-only; ten consultations, no byte outside `docs/plans/` and this file | §1 `RD-13`…`RD-19`, §2 `RS-16`…`RS-24` |
+
+## 5. Gate rows
+
+One row per specification write, at that commit's blob (`AGENTS.md`, rule 11; `OG4-TL-02`). Filled by the steps that write; a row is never written at a blob that does not exist yet.
+
+| Act | Commit | Path | sha256 | Lines | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| plan-review (read-only) | this commit | `spec/orchestrator_gui.spec` | `2f38e053…e4374c` | 268 | unchanged; no spec gate owed |
+| plan-review (read-only) | this commit | `old_spec/acpgen_and_monitor.spec` | `6a43e5a8…a70e0f` | 3753 | unchanged; ITSO `WITHHELD` (`RS-14`) |
+| `T1` | — | `spec/orchestrator_gui.spec` | — | — | owed at `T1` |
+| `T2a-1` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; ITSO re-issue as a reservation in `dev` |
+| `T2b-1` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; re-pin pair recorded |
+| `T2a-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; `RS-21`, `RS-22` close here |
+| `T2b-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; re-pin pair recorded |
+| `T3` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; ITSO re-review at the new blob |
