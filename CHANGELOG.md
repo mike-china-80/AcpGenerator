@@ -10,6 +10,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The second implementation review of act A: the withdrawal is right, the
+  record's cells are not** (source: `spec/acpgen_and_monitor.spec`, act A of the
+  orchestrator-GUI remediation plan, `R-5`):
+  `docs/plans/orchestrator-gui-remediation-act-a-review-2.md` records the
+  read-only review over `5b4e5b0..e16bc7e` with two fresh independent
+  contributions, the `tester`'s (`TEST-PASS` on act A's declared criteria,
+  `T-01`…`T-11`) and the `itso`'s (`ITSO-WITHHELD` at blob `58cd2caf…`/3733,
+  `SEC-A-24` blocking, `SEC-A-25`…`SEC-A-30`). The previous review's two
+  blocking findings are closed **in fact**: `SEC-A-01` on the withdrawal rather
+  than on a signature, `SEC-A-07` on the restoration of `2027-02-06T00:00:00Z`,
+  which puts `spec/achat-web.spec`'s `IS-SEC-11` pair back at `1`/`1` without a
+  byte written under that file. The step reproduces every figure the range
+  claims — guard set `Ran 189, OK`, full suite `Ran 1566, OK (skipped=11)`, the
+  per-module census `28/12/46/28/21/54`, parity `34 == 34`, the six `SE-2`
+  fields equal in all three carriers, and the withdrawal's byte-identical
+  restoration of the cell at `5b4e5b0`. What blocks now was created by the
+  withdrawal itself: the `SE-2` record's cells still assert the re-issue its own
+  narrative says was withdrawn, in all three carriers, so the table alone reads
+  as a live acceptance to `2027-02-06`; and `R-A-34`, one of the twelve texts
+  act A lands, carries an own-`*Check:*` that reads false at this blob because
+  the consultation record it obliges, with its `REFUSED` rows and its in-range
+  table, is absent. Five record figures no longer reproduce and are named, and
+  closing the blocking finding collides with two greps of a component spec
+  outside act A's path set. No gate is lifted: the spec gate, the design gate
+  and the ITSO verdict are owed at `58cd2caf…`/3733, act B stays held, and no
+  verdict of this review carries over to any later blob.
+
 - **The implementation review of act A, and what it withholds** (source:
   `spec/acpgen_and_monitor.spec`, act A of the orchestrator-GUI remediation
   plan, `R-5`): `docs/plans/orchestrator-gui-remediation-act-a-review.md` records
