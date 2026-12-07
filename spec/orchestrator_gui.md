@@ -1,14 +1,17 @@
 # Orchestrator GUI — human-readable mirror (English)
 
-> **Not in force:** this mirror is not the authority. The governing text is `spec/acpgen_and_monitor.spec`, and the component it described was withdrawn at `bf2a923`.
+> **Not in force:** this mirror is not the authority. The component text it mirrors, `spec/orchestrator_gui.spec`, is **component version v2.1**, a draft not in force; the governing authority is `old_spec/acpgen_and_monitor.spec`.
 >
-> Derived from `spec/acpgen_and_monitor.spec` — the governing authority; this mirror states no rule it does not state.
+> Derived from `spec/orchestrator_gui.spec` — the .spec file is the single authority; this mirror states no rule the .spec does not state.
+>
+> History: the text of versions v1.0 to v1.2 was withdrawn from `spec/` at `bf2a923`. It was restored at v2.0 and is now at v2.1, still a draft, not in force.
 
 ## What this is
 
-A web interface, served from a Docker container, to manage the ACP (agent
-control plane) run flow and the agent role profiles in `agents/`. It replaces
-the earlier idea of a local tkinter window.
+A web interface over the ACP (agent control plane) run flow and the agent role
+profiles in `agents/`. It replaces the earlier idea of a local tkinter window.
+This cycle the page and the host-side write service run on the host on loopback
+only; the container limb was deferred to the next cycle (R-OG-14.5).
 
 ## What you can do with it
 
@@ -60,13 +63,13 @@ the earlier idea of a local tkinter window.
   `recommended` option clearly marked. The page only displays them — answers go
   through the `operator_delegate` in the primary thread.
 - **Browse the profiles**: every `agents/*.md` role profile with the quality
-  dimension it gates; edit a profile only through a draft pane behind an
-  explicit confirmation.
+  dimension it gates. The surface is read-only: no edit, save, upload or draft
+  control (R-OG-7.5).
 - **Drive the hub**: a REST API (`/api/hub/*`) so an external hub can read the
-  aggregated status, fetch the pending interrogations, deliver their answers
-  under a single-use hub token, and monitor the jobs (steps, attempts, retries,
-  elapsed time, decisions register). Every hub call is audit-logged and
-  redacted.
+  aggregated status, fetch the pending interrogations, and monitor the jobs
+  (steps, attempts, retries, elapsed time, decisions register). The hub reads
+  only: no served route answers a question and none mints or consumes a token
+  (R-OG-6.2, R-OG-10.7), and every hub call is logged and redacted (R-OG-10.5).
 
 ## Agent key subscription management
 
@@ -81,10 +84,11 @@ a common project.
 - **Two authentication modes**:
   - **Subscription**: no key field — the Codex CLI is "subscription only", it
     takes no API key.
-  - **API key**: masked field (`…FwAA`) with "Replace key", "Save", "Remove
-    key". The key stays on this machine, in a file reserved for your account
-    (or in the CLI's config file); it is never re-displayed nor shared with a
-    project, and no secret enters the container (R-OG-4.3).
+  - **API key**: the key area holds no key character and no control — a
+    constant masked form (`********`) and, as inert text, the host command that
+    sets the key. The key stays on this machine, in a file reserved for your
+    account (or in the CLI's config file); it is never re-displayed nor shared
+    with a project, and no secret enters the container (R-OG-12.3, R-OG-4.3).
 - **Usage tracking**: percentage consumed and reset date (session,
   `weekly_all`, 7-day window, monthly subscription); an exhausted quota
   shows the refusal date and the timestamp of the CLI's last call; when the
@@ -112,16 +116,32 @@ a common project.
   OpenCode — slower and less capable than an online model, for simple tasks
   only.
 
+**Not in this build.** Five provider controls are refused this cycle and
+render one `not in this build` row naming their clause: the usage percentages
+(R-OG-12.4), the hub's own measurement (R-OG-12.5), the "Test" button
+(R-OG-12.6), "Measure" / "Download" / "Uninstall" (R-OG-13.3) and the native
+tool-call probe (R-OG-13.4). The rule that renders them is R-OG-13.5; the
+clauses stay in the component text.
+
 ## How it runs
 
-`docker build` from the Dockerfile next to the spec, then `docker run` with the
-console state mounted read-only and the port published on loopback only
-(`127.0.0.1`). A non-loopback bind is refused. No secret ever enters the image
-or its environment. Clean shutdown on SIGTERM.
+This cycle the page and the host-side write service run on the host on loopback
+only (`127.0.0.1`), and a non-loopback bind is refused. Every read opens the
+console state read-only; the one write service is the only writable opener
+(R-OG-14.1, R-OG-14.4). No secret enters a response, a log line, an audit row
+or a tracked file (R-OG-8.7).
+
+The container limb — `docker build` from the Dockerfile next to the spec,
+`docker run` with the console state mounted read-only and the port published on
+loopback only, and the clean shutdown on SIGTERM — was deferred to the next
+cycle, which reopens with a digest-pinned image and its vulnerability-scan
+record (R-OG-14.5).
 
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec) and
-[AGENTS.md](../AGENTS.md) for the project build team workflow and the blob pin.
-The monitoring.spec GUI is not built.
+checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec), component
+version v2.1, a draft not in force. That text cites the governing authority
+[acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec), and
+[AGENTS.md](../AGENTS.md) carries the project build team workflow and the blob
+pin. The monitoring.spec GUI is not built.
