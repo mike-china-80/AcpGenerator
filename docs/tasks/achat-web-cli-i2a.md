@@ -104,7 +104,7 @@ python3 -B -m unittest test_web_models -k OfferKeys
 python3 -B -m unittest test_web_static_scans -k ImportBoundary
 ```
 
-Expected: `Ran 26 tests … OK` for the pair, and `Ran 13 tests … OK` for each of
+Expected: `Ran 30 tests … OK` for the pair, and `Ran 13 tests … OK` for each of
 the two filtered commands `AC-15` and `AC-12` name.
 
 ## 4. Verification evidence
@@ -115,7 +115,7 @@ correction commit of section 8.
 
 | Command | Result |
 | --- | --- |
-| `python3 -B -m unittest test_web_models test_web_static_scans` | `Ran 26 tests`, `OK` |
+| `python3 -B -m unittest test_web_models test_web_static_scans` | `Ran 30 tests`, `OK` |
 | `python3 -B -m unittest test_web_models -k OfferKeys` (`AC-15`) | `Ran 13 tests`, `OK` |
 | `python3 -B -m unittest test_web_static_scans -k ImportBoundary` (`AC-12`, `I2a` half) | `Ran 13 tests`, `OK` |
 | `python3 -m achat_web --help` | rc `0`, the closed exit table printed |
@@ -214,8 +214,9 @@ as its carrier, and this landing neither opens nor closes a `CR-nn` consignment.
 
 The landing commit `d6539bd` was reviewed independently by the `tester` (verdict
 REJECT, one blocking finding) and the `itso` (verdict APPROVE, no blocking
-finding). Every accepted finding is corrected in the commit that carries this
-section; nothing is argued away.
+finding), and the note by the `documentalist` (verdict REJECT). Every accepted
+finding is either corrected in this section's commit or recorded as a residual at
+the end of it, and each row says which.
 
 | Source | Finding | Correction |
 | --- | --- | --- |
@@ -229,12 +230,35 @@ section; nothing is argued away.
 | `tester` | containment was **stem**-based, so `achat_web/extra/models.py` escaped it | a new assertion compares the created **relative paths** with the declared file names, with a planted nested module |
 | `tester` | the declared-module site scan read `ast.Assign` only | `ast.AnnAssign` is read too |
 | `tester` | `test_every_declared_name_maps_to_one_module_path` was a tautology | renamed to `test_every_declared_name_is_a_flat_module_identifier` and it asserts identifier-hood and the parent directory |
-| `tester` | the network set named six roots | eleven transport families including `subprocess`, `smtplib`, `ftplib`, `httpx` and `requests` |
+| `tester` | the network set named six roots | sixteen transport families, including `subprocess`, `smtplib`, `ftplib`, `httpx` and `requests` |
 | `documentalist` | `config.py` carries four literals beyond the two the note named | all four enumerated in §1 and §2 |
 | `documentalist`, `itso` | the note hard-coded a host path | repository-relative steps and one host line in §4 only |
 | `tester`, `itso`, documentalist | "two hunks" for `pyproject.toml` reads as two git hunks; git shows one, because the edit sites are adjacent | stated as two changes in one contiguous hunk |
+| `itso` | the no-traceback guarantee had no execution behind it, so a later edit could restore the leak silently | `EntryPointTests` drives every branch of `main` with a raising oracle: the generic failure (one line, no traceback, no path, `rc 1`), the broken pipe (`rc 0`), a base refusal (`rc 2`) and a missing intention (`rc 2`) |
 
-Recorded, not repaired: the fourteen-row `REG-nn` restatement (`D-58`) is a
-note-set convention that `i1` and `i1a` already deviate from identically, and the
-landing commit's message says "eleven governance modules" where the note names
-ten — the number here is ten, all ten green.
+Recorded, not repaired:
+
+- the fourteen-row `REG-nn` restatement (`D-58`) is a note-set convention that
+  `i1` and `i1a` already deviate from identically;
+- the landing commit's message says "eleven governance modules" where the note
+  names ten — the number here is ten, all ten green;
+- **`DV-32`'s check command reads `0` on correct code**: it greps
+  `grep -c "'pay'" achat_web/models.py` and the tuple is double-quoted, so the
+  rule's own command, not the code, needs amending. The property it states holds:
+  `pay` is in the nine-name tuple and the step constructs nothing. Owner:
+  `spec_specialist`, in the next write under `spec/achat-web.spec`; this landing
+  does not edit another role's carrier;
+- **the generic refusal discards the cause.** `achat`'s base CLI logs the
+  traceback to the state log; this component has no log sink yet, so the branch
+  prints one line and nothing else. The sink arrives with run persistence at
+  `I7`, and until then an unexpected failure leaves no diagnostic trail. Owner:
+  `developer`, reopen at `I7`;
+- **`BrokenPipeError` exits `0`**, inherited from the base CLI. Correct today,
+  because the only writer is stdout; at `I5` and `I6b` a truncated report or
+  console write must not be able to exit `0`, so the branch is the report
+  writer's reopen trigger.
+
+Every branch of `main` is now executed by a raising oracle rather than asserted
+by eye: `EntryPointTests` drives the unexpected-failure branch (one line, no
+`Traceback`, no path, `rc 1`), the broken pipe (`rc 0`), a base refusal
+(`rc 2`) and a missing intention (`rc 2`, and `--help` exiting `0`).

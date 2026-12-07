@@ -13,9 +13,12 @@ fifteenth offer name, a document key moved into the offer set, a step name the
 store's component validator refuses, and a schema version that is a boolean.
 """
 
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -23,7 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from achat import errors as base_errors  # noqa: E402
 from achat.monitoring import state  # noqa: E402
-from achat_web import config, errors, models  # noqa: E402
+from achat_web import cli, config, errors, models  # noqa: E402
 
 #: The fourteen offer names of ``DBA-28``, enumerated rather than counted
 #: (``DV-36``): request section 10's ten keys after the two renames, plus
@@ -218,6 +221,51 @@ class OfferKeysTests(unittest.TestCase):
         )
         self.assertEqual(set(errors.CLOSED_EXIT_MEANINGS), set(errors.CLOSED_EXITS))
         self.assertNotEqual(errors.EXIT_DECLINED, base_errors.EXIT_USAGE)
+
+
+class EntryPointTests(unittest.TestCase):
+    """The entry point's four exits, each executed rather than asserted by eye.
+
+    ``main`` promises never to print a traceback and never to print a local path.
+    A promise with no execution behind it is a comment, so each branch is driven
+    by a raising oracle: an unexpected failure must render one line naming only
+    the exception type, a broken pipe must exit ``0``, a base refusal must keep
+    its own code, and a missing intention must exit ``2``.
+    """
+
+    def _failure(self, error):
+        stream = io.StringIO()
+        with mock.patch.object(cli, "run", side_effect=error):
+            with contextlib.redirect_stderr(stream):
+                code = cli.main(["aspirateur"])
+        return code, stream.getvalue()
+
+    def test_an_unexpected_failure_prints_one_line_and_no_local_path(self):
+        code, printed = self._failure(RuntimeError("C:/Users/secret/private/page.html"))
+        self.assertEqual(code, base_errors.EXIT_FAILURE)
+        self.assertEqual(printed.count("\n"), 1)
+        self.assertIn("RuntimeError", printed)
+        self.assertNotIn("Traceback", printed)
+        self.assertNotIn("secret", printed)
+        self.assertNotIn("page.html", printed)
+
+    def test_a_broken_pipe_exits_zero(self):
+        code, _printed = self._failure(BrokenPipeError())
+        self.assertEqual(code, base_errors.EXIT_OK)
+
+    def test_a_base_refusal_keeps_its_own_code(self):
+        code, printed = self._failure(base_errors.UsageError("misuse"))
+        self.assertEqual(code, base_errors.EXIT_USAGE)
+        self.assertEqual(printed, "ERROR: misuse\n")
+
+    def test_a_missing_intention_exits_two_and_reads_nothing(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main([]), base_errors.EXIT_USAGE)
+            self.assertEqual(cli.main(["aspirateur"]), base_errors.EXIT_FAILURE)
+        with self.assertRaises(SystemExit) as raised:
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli.main(["--help"])
+        self.assertEqual(raised.exception.code, base_errors.EXIT_OK)
 
 
 if __name__ == "__main__":
