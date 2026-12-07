@@ -263,6 +263,18 @@ class DropRunTests(Fixture):
                 )
                 store.close()
 
+    def test_drop_run_clears_the_sandbox_reference_too(self):
+        with self.store.write():
+            self.store.db.execute(
+                "INSERT INTO sandboxes (name, path, base, created, run_id)"
+                " VALUES ('sb', '/tmp/sb', 'HEAD', '2026-12-07T00:00:00+00:00', ?)",
+                (self.run_id,),
+            )
+        self.store.drop_run(self.run_id)
+        rows = self.store.db.execute("SELECT run_id FROM sandboxes").fetchall()
+        self.assertEqual([row["run_id"] for row in rows], [None],
+                         "a sandbox row names no run that no longer exists")
+
     def test_a_dropped_run_is_gone_and_an_unknown_run_is_refused(self):
         self.record([{"question": "Choose", "choices": ["a"]}])
         self.store.drop_run(self.run_id)
@@ -312,6 +324,47 @@ class MaskingTests(Fixture):
         self.assertIn(b"hunter2", (planted / "state.sqlite3").read_bytes(),
                       "an unmasked write leaves the seed in the store, so the "
                       "masked-form assertion is not vacuous")
+
+
+class MaskIntegrityTests(Fixture):
+    """`R-A-23` and `R-A-24` together: a masked value is never split, and a row
+    written before the mask still prints masked."""
+
+    def test_a_cut_inside_a_masked_value_keeps_it_whole(self):
+        # 60 columns of text then the shaped assignment, so the block's cut lands
+        # inside `***REDACTED***` - the case `transcripts._mask_safe_ends` exists
+        # for, and the one a raw slice gets wrong.
+        self.record([{"question": "b" * 60 + SEED, "choices": ["c" * 60 + SEED]}])
+        for line in views.questions_text(self.store, self.run_id).splitlines():
+            with self.subTest(line=line[:32]):
+                self.assertLessEqual(len(line), views.QUESTIONS_WIDTH)
+                if transcripts.REDACTED in line:
+                    self.assertNotIn("***...", line, "the masked value is whole, not split")
+                    self.assertNotIn("***", line.replace(transcripts.REDACTED, ""),
+                                     "no fragment of the masked token survives a cut")
+
+    def test_the_one_truncation_rule_is_the_module_that_owns_it(self):
+        source = (REPO_ROOT / "orchestration" / "views.py").read_text(encoding="utf-8")
+        self.assertIn("truncate(", source, "the block routes its cut through `transcripts`")
+        self.assertNotIn("fitted[:max(0, budget", source, "no second truncator beside it")
+        for name in ("clip", "fit", "truncate"):
+            self.assertIn(name, (REPO_ROOT / "orchestration" / "transcripts.py")
+                          .read_text(encoding="utf-8"))
+
+    def test_a_row_written_before_the_mask_still_prints_masked(self):
+        # A direct SQL write, exactly as a row written by an earlier revision
+        # reads: the store never saw the mask, and the block must apply it.
+        with self.store.write():
+            self.store.db.execute(
+                "INSERT INTO questions (run_id, attempt_id, ordinal, text, state, created)"
+                " VALUES (?, 1, 1, ?, 'open', ?)",
+                (self.run_id, f"which scope? {SEED}", "2026-12-07T00:00:00+00:00"),
+            )
+        self.assertIn(b"hunter2", (self.directory / "state.sqlite3").read_bytes(),
+                      "the fixture planted the unmasked row")
+        block = views.questions_text(self.store, self.run_id)
+        self.assertNotIn("hunter2", block, "the print path re-masks")
+        self.assertIn(transcripts.REDACTED, block)
 
 
 class MigrationTests(Fixture):

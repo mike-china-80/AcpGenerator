@@ -392,6 +392,9 @@ class Store:
             # audit row carries no foreign key and outlives the run by design.
             self.db.execute("DELETE FROM question_options WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM questions WHERE run_id = ?", (run_id,))
+            # `sandboxes.run_id` carries no foreign key, so the explicit statement
+            # above is what keeps no row naming a run that no longer exists.
+            self.db.execute("UPDATE sandboxes SET run_id = NULL WHERE run_id = ?", (run_id,))
             # steps.current_attempt REFERENCES attempts(id): break the circular
             # reference before deleting attempts, or the FK check fails.
             self.db.execute("UPDATE steps SET current_attempt = NULL WHERE run_id = ?", (run_id,))

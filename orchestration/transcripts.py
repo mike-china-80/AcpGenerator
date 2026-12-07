@@ -721,6 +721,25 @@ def _mask_safe_ends(text: str, cut: int) -> tuple[str, str]:
         walked = True
 
 
+def truncate(text, budget) -> str:
+    """Truncate already-masked text to `budget`, never splitting a masked value.
+
+    The third caller of `_mask_safe_ends`, beside `clip` and `fit`, so no surface
+    that cuts a line to a width can quietly write a fourth rule: a cut landing
+    inside `***REDACTED***` walks back to the token's own length and prints it
+    whole after the ellipsis. A caller that also has a hard width (the questions
+    block prints nothing above 80 columns) gets the token kept whole **and** the
+    width respected, because the head is shortened again rather than the tail.
+    """
+    collapsed = str(text)
+    if len(collapsed) <= budget:
+        return collapsed
+    head, tail = _mask_safe_ends(collapsed, max(0, budget - len(ELLIPSIS)))
+    if len(head) + len(tail) > budget:
+        head = head[:max(0, budget - len(tail))]
+    return head + tail
+
+
 def clip(text) -> str:
     """Collapse whitespace, drop control bytes, truncate with an ASCII ellipsis.
 

@@ -17,7 +17,7 @@ from .state import PHASES, WorkflowError
 from .transcripts import (
     ELLIPSIS, TRANSCRIPT_WIDTH, backing_file, check_transcript_path, clip,
     read_transcript_details, read_transcript_from, redact, redact_text,
-    render_stream, transcript_path,
+    render_stream, transcript_path, truncate,
 )
 
 # v1.17 (§11.2, `R-A-12`): the closed render set of the run entry phase.
@@ -103,12 +103,12 @@ def _fit(text, budget) -> str:
     The order is the clause's: the mask runs first so a shaped secret is masked
     before any cut can split it, `clip()` collapses whitespace and drops control
     bytes so one field stays one line, and only then is the field truncated - so
-    the marker a caller appends afterwards is never the part that gets cut.
+    the marker a caller appends afterwards is never the part that gets cut. The
+    cut goes through `transcripts.truncate`, which is the tree's one truncation
+    rule: a cut landing inside `***REDACTED***` keeps the masked value whole, so
+    no line this block prints shows a fragment of a masked value.
     """
-    fitted = _ascii_only(clip(redact_text(text)))
-    if len(fitted) <= budget:
-        return fitted
-    return fitted[:max(0, budget - len(ELLIPSIS))] + ELLIPSIS
+    return _ascii_only(truncate(clip(redact_text(text)), budget))
 
 
 def _wrap(text, width) -> list:
