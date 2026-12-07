@@ -49,7 +49,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from orchestration import delivery, transcripts  # noqa: E402
+from orchestration import delivery, pins, transcripts  # noqa: E402
 
 # The two files the pin covers, derived from the single authority path constant
 # `T1a` landed: no third literal names the authority.
@@ -187,9 +187,25 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # given, and `--max-retries` defaults to 50. No id is minted and no declared
 # security heading moves. The spec gate and the ITSO verdict are owed at this
 # blob.
-PINNED_COMMIT = "09a9e73f4c33ec659daa39ae57ebc2963c0a3fa1"
-AUTHORITY_SHA256 = "6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f"
-AUTHORITY_LINE_COUNT = 3753
+# The move to `2621e1b` / `47d2e0b8…` / 3964 is `T2a-1` of the orchestrator GUI's
+# component v2.1 landing: Part A section 2 narrows the web-interface bullet to one
+# loopback HTTP listener and one declared `AF_UNIX` socket, section 4 names the web
+# tier's eight modules and admits its three assets, and the new section 22
+# (`R-A-42`…`R-A-53`, `S1-30`) states the surface, the two listeners and their two
+# rules, token custody, the delivered CSP literal and the five headers, with the
+# container deferred and its reopen condition recorded. One declared heading joins
+# the set in the same blob, so both sides of the set equality move together.
+# **No verdict taken at any earlier blob carries over to this one**: the spec gate,
+# the design gate and the ITSO review are owed here, and `T2a-1`'s own commit is
+# red on this pin by construction - a commit cannot carry its own digest.
+#
+# The three authority constants are **read** from `orchestration.pins`, which holds
+# the tree's one authority-path literal and the measured pins (`D-33`, `Part B
+# §20.1 V4`). A value typed here would be a second declaration, and the next
+# re-pin would have to edit the test that is supposed to catch the move.
+PINNED_COMMIT = pins.PINNED_COMMIT
+AUTHORITY_SHA256 = pins.AUTHORITY_SHA256
+AUTHORITY_LINE_COUNT = pins.AUTHORITY_LINE_COUNT
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 

@@ -29,6 +29,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import pins
+
 
 class DeliveryError(Exception):
     pass
@@ -39,8 +41,9 @@ RELEASE_RE = re.compile(r"release\s+v(\d+\.\d+\.\d+)", re.IGNORECASE)
 SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE | re.MULTILINE)
 
 # The release authority: the one file under `spec/` that carries the `Version`
-# row. Its path is written here once and nowhere else (spec Part A section 20 V4).
-AUTHORITY_SPEC_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
+# row. The path literal lives in `pins.py` and is aliased here, so the tree holds
+# **one** literal and not two (`Part B §20.1 V4`, plan `D-33`).
+AUTHORITY_SPEC_PATH = pins.AUTHORITY_PATH
 
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
