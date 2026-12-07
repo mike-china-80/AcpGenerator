@@ -614,7 +614,7 @@ five headers, the CSP literal and the seeded runs carrying their phase.
 | --- | --- |
 | interpreter, driver, working directory, skip set | CPython `3.14.10` (`.venv/Scripts/python.exe -B`), `sqlite3` `3.50.4`, cwd `tests/`, skip set empty |
 | the plan's eleven guard modules at `fbc9f0c` | `Ran 232 tests`, `OK`, exit `0`, `38.954 s` — the developer's measurement at that commit, not re-run here (a run at `fbc9f0c` needs that tree) |
-| `git show 93fc0ae:tests/test_web_gate.py \| grep -cE '^    def test_'`, and the same over `test_web_reader.py`, `test_web_server.py` and `test_orchestration_module_manifest.py` | `13`, `13`, `17`, `7` at `93fc0ae`. **Corrected by the review (`TS-4-12`):** `test_web_server.py` carried `20` items at `f34021a`, because `c65a2d9` added three, and `24` after this landing's fix commit (section 12) |
+| `git show 93fc0ae:tests/test_web_gate.py \| grep -cE '^    def test_'`, and the same over `test_web_reader.py`, `test_web_server.py` and `test_orchestration_module_manifest.py` | `13`, `13`, `17`, `7` at `93fc0ae`. **Corrected by the review (`TS-4-12`):** `test_web_server.py` carried `20` items at `f34021a`, because `c65a2d9` added three, `24` after this landing's fix commit (section 12), and `29` after section 13's; `test_web_reader.py` carries `17` since section 13 |
 | `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_web_gate test_web_reader test_orchestration_module_manifest` | `Ran 33 tests`, `OK` — re-measured while this note was written, against the landed `13`/`13`/`7` |
 | the landed `test_web_server.py`, read from the commit (`git show 93fc0ae:tests/test_web_server.py`) | `Ran 17 tests`, `OK`, `1.298 s`; the working-tree copy carried another writer's uncommitted edit while this note was written, so the figure is the landed text's. **Corrected by the review (`TS-4-12`):** the note's summary row read this figure against `f34021a`, where the file has `20` items |
 | the read path's invariance | a full crawl leaves the store's `sha256`, its `.lock` set and its attempt statuses unchanged, while the paired `recover=True` control on a copy creates one lock and finishes the running attempt — measured, not asserted |
@@ -689,10 +689,16 @@ here, and the ITSO verdict stays `WITHHELD` at `47d2e0b8…`/`3964` (`RS-14`).
   exits `1` with one `Error: ` sentence before the bind, the reader exits `1`
   with one `Error: ` sentence, and a read that fails after a good open answers
   `503` with the console's own fixed body.
-- **A held store answers in a quarter-second.** The gate's own read of
-  `application_id` carries the read tier's 250 ms budget; it waited on the
-  library default before: measured 15.0 s against the pre-fix gate and 0.25 s
-  against this one, the read tier's own budget (`gate.BUSY_TIMEOUT_SECONDS`).
+- **A held store answers within the read tier's budget.** The gate's own read of
+  `application_id` carries the read tier's 250 ms budget instead of the library's
+  5 s default, which is what it waited before. Measured on a seeded root held by
+  a `BEGIN EXCLUSIVE` writer, timing `gate.measure(root)` end to end: `0.77 s`
+  against the shipped `gate.BUSY_TIMEOUT_SECONDS = 0.25` and `7.49 s` with the
+  library's default restored — the budget bounds the wait, and the rest of the
+  elapsed time is the fixture's own open. **Corrected (`TS-5-04`, section 13):**
+  this bullet read "measured 15.0 s against the pre-fix gate and 0.25 s against
+  this one". Neither absolute reproduces; `0.25 s` is the budget, not a
+  measurement, and the bounded wait is about ten times shorter, not sixty.
 
 ### 12.3 How to try it
 
@@ -745,3 +751,105 @@ again — that is the control the tests assert.
   provider probe is claimed**; sections 1, 4, 6, 7, 8, 10 and Annex A of this
   note remain the record of an earlier landing and stay owed to `W10`/`W11`
   (`RS-24`).
+
+## 13. The second fix the review returned: the error path, and three checks that could not fail (`d46cd40`)
+
+The review of `3c874a8` returned this landing to implement a second time on four
+blocking findings (`RD-32`): one defect on the error path, which reproduced, and
+three checks that could not fail. This section is their closure. Two modules and
+two test modules were touched; nothing under `spec/`, `old_spec/`, `agents/`,
+`docs/design/` or `CHANGELOG.md` was written, so no specification gate row and no
+re-pin is owed, and the ITSO verdict stays `WITHHELD` at `47d2e0b8…`/`3964`
+(`RS-14`).
+
+### 13.1 The four findings, and what closed each
+
+| # | Was | Now |
+| --- | --- | --- |
+| `TS-5-01` (also `ISO-4-03`) | a store stamped with the console `application_id` whose `runs` table lacks a column measured `DEGRADED`, was admitted, and `render_page` raised `IndexError`; the catch tuple was an enumerated class list, so the client received **no status line** and stderr carried a traceback naming local paths | the read path is **total** (`RD-33`): `_dispatch` catches by outcome (`READ_FAILURES = (Exception,)`, a named seam so a test can narrow it), `ConsoleServer.handle_error` replaces `socketserver`'s traceback printer, and `reader.masked` prints an exception's **class name** rather than its text, so no line can carry a path. Proved on a drifted-schema fixture: `503`, the five headers, the fixed body, exactly one `warning` line naming no path and no traceback — and the same check reddens under the pre-fix catch list, where the client gets `RemoteDisconnected` again |
+| `TS-5-02` | the masking limb could not fail: the fixture's SQLite text was `no such table: runs`, which carries no path, so "the line names no path" was satisfied by the unmasked text too | the fixture now raises `sqlite3.OperationalError` whose text **is** the state file's own path; the line must name neither the root nor `state.sqlite3`, and the check carries its own control — demoting `masked` to `str` puts the path back, which is what reddens it |
+| `TS-5-03` | `html.escape` is the page's only injection defence behind the CSP and nothing locked it; an identity `_escape` left all items green | a seeded store carries `<script>alert(1)</script>` as a run id and `<img src=x onerror=alert(1)>` as its kind: the page must contain both escaped forms and neither raw tag, and the control replaces `_escape` with the identity function, which puts the tags back and reddens the check |
+| `TS-5-04` | the note's `§12.2` and `RD-29` said "measured 15.0 s against the pre-fix gate and 0.25 s against this one" | both figures are corrected in this note and in `RD-29` (section 13.2): the budget is `0.25 s` and the measured wait is `0.77 s` against it, `7.49 s` with the library's 5 s default restored |
+
+The same commit closes `RS-34`: the mask moved to `reader.masked`, so the
+reader's own CLI line (`Error: …`) is masked on the page's terms, and a test
+plants an `OSError` whose text is the state file's path, with its demotion as the
+control. What `masked` keeps verbatim is a `WorkflowError`'s own sentence — the
+read tier's module literals — because each names the cause the operator needs and
+none carries a path; that assumption is `RS-39`.
+
+### 13.2 User-visible changes
+
+- **A failed read always answers, and never explains itself with a path.** Any
+  exception raised after a good open — the schema drifted, a column missing, an
+  asset unreadable — answers `503` with the console's fixed body and the five
+  headers, and writes exactly one `warning the console state could not be read
+  (IndexError)`-shaped line naming the class. Before this fix a drifted schema
+  answered nothing at all: the client saw the connection close, and the operator
+  saw a traceback naming local paths.
+- **The reader's error line is masked too.** `python -m
+  orchestration.web.reader --root <path>` still prints one `Error: ` line for a
+  refusal, and now prints no path when the failure is not one of its own
+  refusals: `Error: the console state could not be read (OSError)`.
+- **A held store waits the budget, not the library default.** `0.25 s` of budget,
+  measured `0.77 s` end to end against a held store and `7.49 s` with the
+  library's 5 s default restored — roughly ten times shorter.
+
+### 13.3 How to try it
+
+A drifted schema is the shortest way to see the fix:
+
+```
+python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]+'/state.sqlite3'); c.execute('PRAGMA application_id = 1094930258'); c.execute('CREATE TABLE runs (id TEXT, created TEXT)'); c.execute(\"INSERT INTO runs VALUES ('run-1','2026-01-01T00:00:00Z')\"); c.commit()" <root>
+ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1 python -m orchestration web --root <root> --port 0
+curl -i http://127.0.0.1:<port>/
+```
+
+`1094930258` is the console's own `orchestration.state.APPLICATION_ID`
+(`0x41434F52`), written here as a decimal because the pragma takes no hex
+literal.
+
+Expected: `503`, the five fixed headers and the body `The console state is
+unavailable.`; the terminal shows one `warning the console state could not be
+read (IndexError)` line and no traceback.
+
+### 13.4 Verification evidence
+
+| Check | Value |
+| --- | --- |
+| interpreter, driver, working directory, skip set | CPython `3.14.10` (`.venv/Scripts/python.exe -B`), `sqlite3` `3.50.4`, cwd `tests/`, skip set empty |
+| the landing's four modules (`test_web_gate`, `test_web_reader`, `test_web_server`, `test_orchestration_module_manifest`) | `Ran 69 tests`, `OK`, `5.530 s` — items per module `16`, `17`, `29`, `7`, against `16`, `16`, `24`, `7` at `3c874a8` |
+| the plan's eleven guard modules | `Ran 232 tests`, `OK`, exit `0`, `41.879 s` |
+| the full suite | `Ran 1640 tests`, `OK (skipped=11)`, `77.221 s` — against `1634` at `3c874a8`, the six new items being this section's |
+| falsifiability, four plants | the pre-fix catch list (the client loses the status line — measured as `RemoteDisconnected`), the mask demoted to `str` (the path returns), `_escape` replaced by the identity function (both raw tags return), a handle raising before routing (one masked line, no traceback) — each reddens the check that names it |
+| the pre-fix defect, reproduced | with `orchestration/web/server.py` at `3c874a8` and this section's tests, `TotalErrorPathTests.test_a_drifted_schema_answers_503_with_one_masked_line` fails as the review reported: `http.client.RemoteDisconnected: Remote end closed connection without response` |
+| the corrected timing | a seeded root held by a `BEGIN EXCLUSIVE` writer, `gate.measure(root)` timed end to end: `0.77 s` at `gate.BUSY_TIMEOUT_SECONDS = 0.25`, `7.49 s` with `5.0` restored; the released store measures `DEGRADED` again |
+
+### 13.5 Known limitations, and what this section does not claim
+
+- **`masked` still prints a `WorkflowError`'s own sentence.** Those sentences are
+  module literals in `reader.py` and `gate.py`, written to carry no path; a future
+  `WorkflowError` carrying a value would reach the log. Recorded as `RS-39`, not
+  waived.
+- **`ConsoleServer.handle_error` cannot send a status line.** It prints the one
+  masked line for a request that was never routable — a request line the parser
+  rejects, a socket that went away. The answer stays absent by design; the log
+  no longer carries a traceback. The library's own `400`, `414`, `431`, `501` and
+  `505` still carry no headers (`RS-26`, unchanged).
+- **Unchanged and still open** (`RS-28`…`RS-33`, `RS-35`…`RS-38`): the second
+  bind, the raw target on stdout, `mode=ro` unasserted, `serve()` unexercised,
+  the four MCP mirrors still writing until `W2`, the dependency register, the
+  unconsulted KEV feed, the unenumerated `F1`…`F13` ids, the protocol-relative
+  asset the crawl cannot see. None is waived here.
+- **The review's six tester conditions (`C1`…`C6`) are not claimed closed.** They
+  are additive test work, recorded in the carrier's `§8.1` with four of them
+  already carried by `RS-30`/`RS-31`; the review enumerated them outside this
+  note, so this section neither restates nor closes them. They keep their owners
+  and reopen at `W2`/`W10` as the carrier records.
+- **No version document is written** — the cycle cuts no version (`RD-23`), so
+  `docs/releases/vX.Y.Z.md` is not in the approved plan and this section does
+  not reach it. `CHANGELOG.md`'s existing `Added` bullet already claims this
+  behaviour, so it is left untouched now that the claim holds.
+- **No rendered surface, no POSIX mode, no SIGTERM delivery, no image and no
+  provider probe is claimed**; sections 1, 4, 6, 7, 8, 10 and Annex A remain the
+  record of an earlier landing and stay owed to `W10`/`W11` (`RS-24`).
