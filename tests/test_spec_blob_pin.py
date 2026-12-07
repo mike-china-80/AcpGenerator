@@ -98,6 +98,15 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # and the ITSO re-review are re-issued at this blob, and nothing may be called
 # delivered before both name it.
 #
+# The move past `af15a06` / `cd6c25ba…` / 3486 is the landing's **correction
+# write**, made after the independent `itso` review found two defects in the text
+# this landing had just pinned: `R-A-30`'s check grepped a phrase whose only
+# occurrence in the file was the check line itself, and `R-A-23` asserted an
+# answer limb that no code writes. `R-A-30`'s check now names a predicate over the
+# section's seven bolded stage markers, and `R-A-23` records the answer and
+# `answered_by` limb as unenforced rather than met. Same two-commit shape: `C1`
+# the text, `C2` this pin.
+#
 # The move to `af15a06` / `cd6c25ba…` / 3486 is `C1` of `I7`, the same landing's
 # **second** write: Part A section 20 with `R-A-30`..`R-A-33` - the ACP flow, the
 # eleven profiles with the dimension each gates, the console cited by identifier
@@ -105,9 +114,9 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # the two range moves (`S1` to 26, requirement ids to `R-A-33`, `R-A-22`, `R-A-28`
 # and `R-A-29` still held). No declared security heading is added or moved, so
 # `DECLARED_HEADINGS` stays at its eight authority locators.
-PINNED_COMMIT = "af15a06f7a3567a19225847a49c29d1c7ad91921"
-AUTHORITY_SHA256 = "cd6c25ba361777b00b54d3391e5b9ccfd99eeca7a1954b2172a9b272e839d22f"
-AUTHORITY_LINE_COUNT = 3486
+PINNED_COMMIT = "72407505b938bab902410d788433aaa3032c05d6"
+AUTHORITY_SHA256 = "c4755aebe8f219540f866d7cd58a299843fe25607e779c830bdd5a787265eb9f"
+AUTHORITY_LINE_COUNT = 3491
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
