@@ -29,7 +29,7 @@ CLOSED_EXITS = (
 CLOSED_EXIT_MEANINGS = {
     base_errors.EXIT_OK: "success",
     base_errors.EXIT_FAILURE: "failure, one `ERROR:` line on stderr",
-    base_errors.EXIT_USAGE: "misuse, one usage line and no effect",
+    base_errors.EXIT_USAGE: "misuse, one `ERROR:` line and no effect",
     EXIT_DECLINED: "a gate was declined or refused; the report is kept",
     base_errors.EXIT_INTERRUPTED: "the run was interrupted",
 }

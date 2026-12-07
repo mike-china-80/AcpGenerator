@@ -24,15 +24,18 @@ is a local filesystem location, which no stored document carries.
 #: is the version of the emitted document's shape, and it moves when a key moves.
 SCHEMA_VERSION = 1
 
-#: The nine steps of one purchase run, in pipeline order. ``pay`` keeps its name
-#: across the whole increment set (``DV-32``): it records the read outcome of
-#: gate 2 and constructs nothing.
+#: The nine steps of one purchase run, in pipeline order, as `D-64` pins them -
+#: `criteria`, `plan`, `fetch`, `normalize`, `extract`, `rank`, `confirm`, `pay`,
+#: `report`. The tuple is the run record's step vocabulary, so it is quoted from
+#: the decision rather than invented here, and `pay` keeps its name across the
+#: whole increment set (`DV-32`): it records the read outcome of gate 2 and
+#: constructs nothing.
 STEP_NAMES = (
-    "intent",
     "criteria",
+    "plan",
     "fetch",
     "normalize",
-    "analyse",
+    "extract",
     "rank",
     "confirm",
     "pay",

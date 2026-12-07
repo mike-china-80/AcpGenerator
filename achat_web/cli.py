@@ -62,6 +62,15 @@ def main(argv=None):
         return run(argv)
     except KeyboardInterrupt:
         return base_errors.EXIT_INTERRUPTED
+    except BrokenPipeError:
+        return base_errors.EXIT_OK
     except base_errors.AchatError as error:
         print(base_errors.failure_line(error), file=sys.stderr)
         return error.exit_code
+    except Exception as error:  # noqa: BLE001 - the cause never reaches stderr
+        print(
+            "ERROR: the command failed "
+            f"({type(error).__name__}); no local path is printed.",
+            file=sys.stderr,
+        )
+        return base_errors.EXIT_FAILURE

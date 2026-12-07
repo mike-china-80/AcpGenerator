@@ -20,15 +20,17 @@ own row; no other row moves (section 6).
 
 Increment `I2a` is a **gate**, not a demoable slice: its evidence is a green
 module set and a measured predicate, and no user outcome is claimed before `I2b`
-(plan §4). It is one commit and a **single writer**, because every path below is
-the `developer`'s.
+(plan §4). It is one commit. Every path below is the `developer`'s except the
+`CHANGELOG.md` bullet, which is the `documentalist`'s carrier and is folded into
+this commit as `D-80` folds the two carriers of `C1` — one writer per file, and
+the landing is never split.
 
 | Path | What it carries |
 | --- | --- |
 | [`achat_web/__init__.py`](../../achat_web/__init__.py) | the package document, the `0.1.0` component version and the fifteen-module statement |
 | [`achat_web/__main__.py`](../../achat_web/__main__.py) | `python -m achat_web`, reaching the same `main` as the console script |
 | [`achat_web/errors.py`](../../achat_web/errors.py) | `EXIT_DECLINED = 3`, the closed exit table and its meanings; the four base codes are imported, never re-declared |
-| [`achat_web/config.py`](../../achat_web/config.py) | `RUN_KIND`, the one `DECLARED_MODULES` literal (fifteen), the provider variable and the two defaults |
+| [`achat_web/config.py`](../../achat_web/config.py) | `RUN_KIND`, the one `DECLARED_MODULES` literal (fifteen), `PROVIDER_VARIABLE`, `DEFAULT_PROVIDER`, `DEFAULT_SOURCES` and `RETAINED_OFFERS` |
 | [`achat_web/models.py`](../../achat_web/models.py) | `SCHEMA_VERSION`, the nine `STEP_NAMES`, the fourteen `OFFER_FIELDS`, the eleven `JSON_KEYS`, the recommendation's two names, the four delivery codes and the four deliberately absent document keys |
 | [`achat_web/cli.py`](../../achat_web/cli.py) | the parser, the intention argument and the exit table it emits |
 | [`pyproject.toml`](../../pyproject.toml) | **two hunks**: `[project.scripts]` gains exactly `achat-web = "achat_web.cli:main"`, and the packaging include gains `"achat_web*"` |
@@ -38,11 +40,12 @@ the `developer`'s.
 | [`CHANGELOG.md`](../../CHANGELOG.md) | one `Added` bullet |
 | this note | the landing record |
 
-Twelve of the fifteen declared modules do not exist yet, on purpose: `AC-12` is
-staged, and this landing asserts **containment** (`set(created) ⊆ set(declared)`,
-`len(created) ≥ 1`) rather than the file-set equality, which is `I7`'s. Six
-modules are created: `__init__`, `__main__`, `cli`, `config`, `errors` and
-`models`.
+Nine of the fifteen declared modules do not exist yet — `console`, `extract`,
+`fetch`, `normalize`, `pipeline`, `providers`, `rank`, `report` and `sources` —
+on purpose: `AC-12` is staged, and this landing asserts **containment**
+(`set(created) ⊆ set(declared)`, `len(created) ≥ 1`) rather than the file-set
+equality, which is `I7`'s. Six modules are created: `__init__`, `__main__`,
+`cli`, `config`, `errors` and `models`.
 
 ## 2. The frozen contract, value by value
 
@@ -55,7 +58,7 @@ never counted.
 | `DECLARED_MODULES` | `config` | fifteen, sorted: `__init__`, `__main__`, `cli`, `config`, `console`, `errors`, `extract`, `fetch`, `models`, `normalize`, `pipeline`, `providers`, `rank`, `report`, `sources` — `actions` absent by design (`D-78`, `D-85`) |
 | `RUN_KIND` | `config` | `achat-web` |
 | `SCHEMA_VERSION` | `models` | `1`, the document's shape version, distinct from the store's `USER_VERSION` |
-| `STEP_NAMES` | `models` | nine, in pipeline order: `intent`, `criteria`, `fetch`, `normalize`, `analyse`, `rank`, `confirm`, `pay`, `report`; each passes `state.validate_component` |
+| `STEP_NAMES` | `models` | nine, in pipeline order as `D-64` pins them: `criteria`, `plan`, `fetch`, `normalize`, `extract`, `rank`, `confirm`, `pay`, `report`; each passes `state.validate_component`, and `test_the_step_tuple_is_the_one_the_plan_pins` reads the tuple out of the `D-64` row rather than out of a copy of itself |
 | `OFFER_FIELDS` | `models` | fourteen, sorted: `avis`, `delai_jours`, `devise`, `disponibilite`, `fiche_technique`, `justification_note`, `mode_livraison`, `note`, `offre_id`, `prix_cents`, `score`, `titre`, `url`, `vendeur` |
 | `JSON_KEYS` | `models` | eleven: `schema_version`, `dry_run`, `phase`, `statut`, `motif_echec`, `criteres`, `offres`, `recommandation`, `offre_confirmee_id`, `rang_confirme`, `mode_livraison` |
 | `RECOMMENDATION_FIELDS` | `models` | `recommandation_offre_id`, `justification` |
@@ -63,6 +66,9 @@ never counted.
 | `ABSENT_DOCUMENT_KEYS` | `models` | `intention`, `confirmation_utilisateur`, `confirmation_paiement`, `rapport_html` — each with its reason in the module docstring |
 | `EXIT_DECLINED` | `errors` | `3`, the component's only `EXIT_*` declaration |
 | `CLOSED_EXITS` | `errors` | `(0, 1, 2, 3, 130)`, built from the four imported base codes |
+| `CLOSED_EXIT_MEANINGS` | `errors` | one line per code, emitted in the parser's epilog |
+| `PROVIDER_VARIABLE`, `DEFAULT_PROVIDER` | `config` | `ACHAT_LLM_PROVIDER`, `mock` |
+| `DEFAULT_SOURCES`, `RETAINED_OFFERS` | `config` | `5`, `5` |
 
 **The two pyproject hunks are the whole packaging change** (`D-18`): the script
 entry the request's §6 invocation was narrowed to (`DEV-WEB-2`), and the include
@@ -87,10 +93,10 @@ that asserts their set (`AC-01`, `AC-07`).
 ## 3. How to try it
 
 ```
-cd /mnt/c/DEV/AcpGenerator
+# from the repository root
 python3 -m achat_web --help            # rc 0, the exit table in the epilog
 python3 -m achat_web "aspirateur"      # rc 1, one ERROR: line, nothing searched
-python3 -m achat_web                   # rc 2, one usage line
+python3 -m achat_web                   # rc 2, one ERROR: line, nothing written
 
 cd tests
 python3 -B -m unittest test_web_models test_web_static_scans
@@ -98,25 +104,26 @@ python3 -B -m unittest test_web_models -k OfferKeys
 python3 -B -m unittest test_web_static_scans -k ImportBoundary
 ```
 
-Expected: `Ran 24 tests … OK` for the pair, and `Ran 12 tests … OK` for each of
+Expected: `Ran 26 tests … OK` for the pair, and `Ran 13 tests … OK` for each of
 the two filtered commands `AC-15` and `AC-12` name.
 
 ## 4. Verification evidence
 
 Measured on this working tree, `python3` = **CPython 3.11.16 on Linux (POSIX)**,
-repository `/mnt/c/DEV/AcpGenerator`, at `cfd6b8a` plus the paths of section 1.
+at `cfd6b8a` plus the paths of section 1, and re-measured at `d6539bd` and at the
+correction commit of section 8.
 
 | Command | Result |
 | --- | --- |
-| `python3 -B -m unittest test_web_models test_web_static_scans` | `Ran 24 tests`, `OK` |
-| `python3 -B -m unittest test_web_models -k OfferKeys` (`AC-15`) | `Ran 12 tests`, `OK` |
-| `python3 -B -m unittest test_web_static_scans -k ImportBoundary` (`AC-12`, `I2a` half) | `Ran 12 tests`, `OK` |
+| `python3 -B -m unittest test_web_models test_web_static_scans` | `Ran 26 tests`, `OK` |
+| `python3 -B -m unittest test_web_models -k OfferKeys` (`AC-15`) | `Ran 13 tests`, `OK` |
+| `python3 -B -m unittest test_web_static_scans -k ImportBoundary` (`AC-12`, `I2a` half) | `Ran 13 tests`, `OK` |
 | `python3 -m achat_web --help` | rc `0`, the closed exit table printed |
 | `python3 -m achat_web "aspirateur robot"` | rc `1`, one `ERROR:` line |
 | `python3 -m achat_web` | rc `2` |
 | `ls achat_web/*.py \| wc -l` | `6` created against `15` declared |
 | `git diff --stat tests/support/staticscan.py` | `106` insertions, `0` deletions |
-| `git diff pyproject.toml` | `2` insertions, `1` deletion, **two** hunks |
+| `git diff pyproject.toml` | `2` insertions, `1` deletion — **two changes** in **one contiguous git hunk**, because the file is thirty lines and the two edit sites are eight lines apart |
 
 The governance modules that this landing could disturb are green, each measured
 on its own (a module-selective run of `test_suite_size` is not admissible, `T-12`):
@@ -124,7 +131,7 @@ on its own (a module-selective run of `test_suite_size` is not admissible, `T-12
 | Module | Result |
 | --- | --- |
 | `test_achat_static_scans` | `OK` — `achat/` untouched, its three oracles still read the old helpers |
-| `test_web_ownership` | `OK` — the component-spec set still reads three |
+| `test_web_ownership` | `OK` — the component-spec set reads **two** (`spec/achat-web.spec`, `spec/monitoring.spec`); `D-86`'s "3 after `I1`" is stale, because `spec/orchestrator_gui.spec` is out of `spec/` |
 | `test_achat_web_spec` | `OK` — `Ran 19`, the rule set unmoved |
 | `test_spec_authority`, `test_spec_blob_pin`, `test_spec_truthup`, `test_release_docs` | `OK` each |
 | `test_static_scans`, `test_acpgen_packaging`, `test_orchestration_phase_migration` | `OK` each |
@@ -138,11 +145,11 @@ moving.
 
 | Item | Value |
 | --- | --- |
-| `git rev-parse HEAD` | `cfd6b8a8d8eb1266261b2c6fc074ec59aa17f6c8` |
+| `git rev-parse HEAD` at the measurement | `cfd6b8a8d8eb1266261b2c6fc074ec59aa17f6c8`, the landing's parent; the landing itself is `d6539bd` and the pin is unchanged at both |
 | authority `sha256` / lines, committed and on disk | `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` / `3304` — **identical**, `git show HEAD:` and `sha256sum` agree |
 | blob differs from the previous pin | **no** — no byte under `spec/` moves with this landing |
 | component document | `spec/achat-web.spec`, `329f723f…` / `1124`, unmoved |
-| verdict owed | **none** — a landing that writes nothing under `spec/` leaves both verdicts where they are |
+| verdict owed by this landing | **none** — it writes no byte under `spec/`, so it produces no new blob and voids nothing. Two standing obligations are untouched by it and are **not** discharged here: the authority's withheld verdict at `2df8299c…` / `3304`, and the review owed for `spec/achat-web.spec` at `329f723f…` / `1124` |
 
 The worktree also carries another request's **unstaged** edits to the release
 documents and to the four human-readable mirrors (`D-119`). None of them is
@@ -155,7 +162,7 @@ are clean, which is why the pin reads the same on both sides.
 | --- | --- | --- |
 | [`REG-13`](../plans/achat-web-cli-intake.md) — the staticscan residual `DB-WEB-6` closes at `I2a` | **its work lands here**: `import_triples` and the one `closure(root, roots)` are added beside the three legacy helpers, and both consumers read the resolver | section 2; `test_the_triple_reader_keeps_a_dotted_name_whole`, `test_the_one_closure_resolver_reaches_the_entry_chain`, `test_the_closure_follows_relatives_and_stops_at_a_foreign_import` |
 | `DB-WEB-6`, restated by `D-118` | **stays open as a residual**, owner `developer`, reopen on any fourth import-family assertion written through a legacy helper instead of `import_triples` | the positive control asserting that `imported_modules` returns `achat` for `import achat.monitoring.record` |
-| [`REG-02`](../plans/achat-web-cli-intake.md) — the entry point is `achat-web` plus `python -m achat_web` | **its carrier lands here** (`__main__.py` and the first pyproject hunk); the row's own equality is asserted at `I2b` by `AC-01` | section 3, the three measured exit codes |
+| [`REG-02`](../plans/achat-web-cli-intake.md) — the entry point is `achat-web` plus `python -m achat_web` | **its carrier lands here** (`__main__.py` and the `[project.scripts]` change); the row's own equality is asserted at `I2b` by `AC-01` | section 3, the three measured exit codes |
 
 **No other `REG-nn` row moves.** None of the remaining twelve cites this landing
 as its carrier, and this landing neither opens nor closes a `CR-nn` consignment.
@@ -166,10 +173,11 @@ as its carrier, and this landing neither opens nor closes a `CR-nn` consignment.
   of inventing an offer: no search, no criteria, no report. A reader who tries
   `python -m achat_web "…"` gets `rc 1` by design, and no acceptance row claims
   otherwise.
-- **Twelve declared modules do not exist yet.** `AC-12`'s file-set equality, the
-  reachability of every declared module and the network set of exactly
-  `fetch.py` are `I3` and `I7`; this landing asserts containment, so a module
-  added without being declared still reddens.
+- **Nine declared modules do not exist yet** — `console`, `extract`, `fetch`,
+  `normalize`, `pipeline`, `providers`, `rank`, `report` and `sources`.
+  `AC-12`'s file-set equality, the reachability of every declared module and the
+  network set of exactly `fetch.py` are `I3` and `I7`; this landing asserts
+  containment, so a module added without being declared still reddens.
 - **The reverse equality is non-vacuous but not yet symmetric.** It reads zero
   over `achat/`'s complete file set against the full fifteen-name universe, which
   is why it can run here; `test_achat_static_scans`' own reverse half still names
@@ -185,9 +193,48 @@ as its carrier, and this landing neither opens nor closes a `CR-nn` consignment.
   host-dependent.
 - **Two upstream defects stay registered, not repaired** (`D-57`):
   `orchestration/views.py:249` and `achat/monitoring/redact.py:150`.
-- **`docs/README.md` does not index this note yet.** The documentation index row
-  is the `documentalist`'s carrier and is owed to the next documentation landing;
-  this note states the gap rather than writing another role's file.
+- **Two steady-state checks read `0` here and are not claimed.** `IS-SEC-18`'s
+  audit hook is owed at `I6b` (`grep -c addaudithook` over `tests/` → `0`), and
+  `IS-SEC-01`'s `urllib.request` parsed in exactly `achat_web/fetch.py` is owed at
+  `I3` (`grep -l urllib.request achat_web` → nothing). Both read `Not Tested`,
+  never a pass.
+- **The transport set this gate scans is broader than the six modules it has.**
+  `NETWORK_MODULES` names the socket, HTTP-client, browser and subprocess
+  families, so a future `httpx`, `requests` or `subprocess` import in a component
+  module reddens before `I3` re-scopes the assertion; `I3` then asserts the
+  equality with `fetch.py` instead of an empty set.
+- **`docs/README.md` did not index this note in the landing commit.** The
+  `documentalist` holds that file and lands its row in the correction commit of
+  section 8; the note states the seam rather than writing another role's file.
 - **`CHANGELOG.md` carries this landing's bullet only.** The file also holds
   another request's unstaged `### Security` and `### Fixed` bullets (`D-119`);
   the staged hunk is the `### Added` entry of this increment and nothing else.
+
+## 8. Correction record — the two independent reviews
+
+The landing commit `d6539bd` was reviewed independently by the `tester` (verdict
+REJECT, one blocking finding) and the `itso` (verdict APPROVE, no blocking
+finding). Every accepted finding is corrected in the commit that carries this
+section; nothing is argued away.
+
+| Source | Finding | Correction |
+| --- | --- | --- |
+| `tester`, blocking | `STEP_NAMES` diverged from `D-64`, which pins `criteria`, `plan`, `fetch`, `normalize`, `extract`, `rank`, `confirm`, `pay`, `report`: the landing shipped `intent` for `plan` and `analyse` for `extract`, and its test compared the tuple with a copy of itself | the tuple is now `D-64`'s, verbatim; `test_the_step_tuple_is_the_one_the_plan_pins` reads it out of the plan's `D-64` row with a planted control, so a future divergence reddens instead of passing |
+| `tester`, `itso`, documentalist | the note said **twelve** declared modules were absent, and the test docstring repeated it | **nine**, enumerated in both places; the note's own evidence read six created of fifteen |
+| `tester`, `itso` | "the component-spec set still reads three" | **two**, with the reason `D-86`'s value is stale |
+| `tester`, `itso`, documentalist | "`rc 2`, one usage line" | `rc 2` with one `ERROR:` line, and `CLOSED_EXIT_MEANINGS` now says exactly that |
+| `itso` | `main` caught only `KeyboardInterrupt` and `AchatError`, so an unexpected error would print a traceback with a local path once the pipeline lands | a generic branch prints one `ERROR:` line naming the exception type and returns `EXIT_FAILURE`; `BrokenPipeError` returns `0` as the base CLI does |
+| `itso` | transport and egress sentence without its reservation in the same sentence (`IS-SEC-02`, `IS-SEC-03`, `IS-SEC-13`) | `achat_web/__init__.py` and `achat_web/config.py` name `BLK-WEB-EGRESS`, `BLK-WEB-LLM` and `BLK-WEB-PAY` in the sentence that makes the claim |
+| `itso` | the exit-surface proof counted **names**, not sites, so a second `EXIT_DECLINED` in an earlier-sorting module was overwritten | the reader returns a list and the test asserts one site, with a planted double assignment as its control |
+| `tester` | containment was **stem**-based, so `achat_web/extra/models.py` escaped it | a new assertion compares the created **relative paths** with the declared file names, with a planted nested module |
+| `tester` | the declared-module site scan read `ast.Assign` only | `ast.AnnAssign` is read too |
+| `tester` | `test_every_declared_name_maps_to_one_module_path` was a tautology | renamed to `test_every_declared_name_is_a_flat_module_identifier` and it asserts identifier-hood and the parent directory |
+| `tester` | the network set named six roots | eleven transport families including `subprocess`, `smtplib`, `ftplib`, `httpx` and `requests` |
+| `documentalist` | `config.py` carries four literals beyond the two the note named | all four enumerated in §1 and §2 |
+| `documentalist`, `itso` | the note hard-coded a host path | repository-relative steps and one host line in §4 only |
+| `tester`, `itso`, documentalist | "two hunks" for `pyproject.toml` reads as two git hunks; git shows one, because the edit sites are adjacent | stated as two changes in one contiguous hunk |
+
+Recorded, not repaired: the fourteen-row `REG-nn` restatement (`D-58`) is a
+note-set convention that `i1` and `i1a` already deviate from identically, and the
+landing commit's message says "eleven governance modules" where the note names
+ten — the number here is ten, all ten green.

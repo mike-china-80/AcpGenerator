@@ -65,16 +65,39 @@ ELEVEN = (
 ABSENT = ("intention", "confirmation_utilisateur", "confirmation_paiement", "rapport_html")
 
 NINE_STEPS = (
-    "intent",
     "criteria",
+    "plan",
     "fetch",
     "normalize",
-    "analyse",
+    "extract",
     "rank",
     "confirm",
     "pay",
     "report",
 )
+
+#: The decision that pins the step tuple, and the carrier this module reads it
+#: from: the plan's `D-64` row, so the tuple is never compared only against a
+#: copy of itself (``D-112``, `T-12`).
+PLAN_PATH = REPO_ROOT / "docs" / "plans" / "achat-web-cli-plan.md"
+D64_ROW = "| `D-64` |"
+
+
+def steps_pinned_by_d64(text):
+    """The nine step names the plan's `D-64` row pins, or an empty tuple."""
+
+    for line in text.splitlines():
+        if not line.startswith(D64_ROW):
+            continue
+        marker = "literal nine-tuple ("
+        if marker not in line:
+            return ()
+        body = line.split(marker, 1)[1]
+        if ")" not in body:
+            return ()
+        inner = body.split(")", 1)[0]
+        return tuple(part.strip().strip("`") for part in inner.split(","))
+    return ()
 
 
 def offer_key_errors(names):
@@ -167,6 +190,16 @@ class OfferKeysTests(unittest.TestCase):
                 self.assertEqual(state.validate_component(name, "step"), name)
         with self.assertRaises(base_errors.PathError):
             state.validate_component("gate 1", "step")
+
+    def test_the_step_tuple_is_the_one_the_plan_pins(self):
+        text = PLAN_PATH.read_text(encoding="utf-8")
+        pinned = steps_pinned_by_d64(text)
+        self.assertEqual(len(pinned), 9, "the D-64 row is not readable as nine names")
+        self.assertEqual(models.STEP_NAMES, pinned)
+        mutated = text.replace(
+            "`criteria`, `plan`, `fetch`", "`intent`, `plan`, `fetch`", 1
+        )
+        self.assertNotEqual(steps_pinned_by_d64(mutated), models.STEP_NAMES)
 
     def test_the_schema_version_is_a_positive_integer_not_a_boolean(self):
         self.assertIs(type(models.SCHEMA_VERSION), int)

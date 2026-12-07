@@ -2,14 +2,16 @@
 
 ``DECLARED_MODULES`` is the one literal of its kind (``AR-20``, ``AR-21``): the
 fifteen modules of the component, ``actions`` among the names it does not carry,
-because no action surface exists at all (``DEV-WEB-1``). The literal is declared
-here and nowhere else, and the file-set equality is measured at the greatest
-landing that creates a member of the set - so a landing that adds a module moves
-the measurement, never this tuple.
+because no action surface exists at all - the purchase ends at gate 2, the rail
+staying reserved by ``BLK-WEB-PAY`` (``DEV-WEB-1``). The literal is declared here
+and nowhere else, and the file-set equality is measured at the greatest landing
+that creates a member of the set - so a landing that adds a module moves the
+measurement, never this tuple.
 
 The provider is chosen by environment variable and defaults to ``mock`` while no
 key is supplied (``D-24``): the whole suite runs without an API key and without a
-live call.
+live call, and real calls stay reserved by ``BLK-WEB-LLM`` until that bound is
+re-decided.
 """
 
 #: The run kind the purchase persists under. One run of this kind carries the

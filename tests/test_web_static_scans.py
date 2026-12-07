@@ -5,7 +5,7 @@
 module; everything the component has created so far is a **subset** of it; its
 network-import set is empty; and the reverse equality - no file under ``achat/``
 names the purchase component - reads zero over the **complete** fifteen-name
-universe, which is why it is non-vacuous here even though twelve of the fifteen
+universe, which is why it is non-vacuous here even though nine of the fifteen
 modules do not exist yet. The file-set equality, the reachability of every
 declared module and the network set of exactly ``fetch.py`` are ``I3`` and ``I7``.
 
@@ -53,7 +53,24 @@ FIFTEEN = (
     "sources",
 )
 
-NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowser")
+NETWORK_MODULES = (
+    "socket",
+    "socketserver",
+    "http",
+    "ssl",
+    "urllib",
+    "urllib3",
+    "webbrowser",
+    "subprocess",
+    "ftplib",
+    "smtplib",
+    "xmlrpc",
+    "httpx",
+    "requests",
+    "aiohttp",
+    "playwright",
+    "selenium",
+)
 
 BASE_EXIT_NAMES = ("EXIT_OK", "EXIT_FAILURE", "EXIT_USAGE", "EXIT_INTERRUPTED")
 
@@ -82,29 +99,41 @@ def declared_errors(names):
 
 
 def declared_names_of(path):
-    """The module-level ``DECLARED_MODULES`` names assigned in ``path``."""
+    """The module-level ``DECLARED_MODULES`` names assigned in ``path``.
+
+    ``ast.Assign`` and ``ast.AnnAssign`` alike: an annotated second declaration
+    is still a second declaration site (``AR-21``).
+    """
 
     found = []
     for node in staticscan.parse(path).body:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
                 if isinstance(target, ast.Name) and target.id == "DECLARED_MODULES":
                     found.append((path, node.lineno))
     return found
 
 
 def exit_bindings_of(path):
-    """The module-level ``EXIT_*`` bindings of ``path``: name -> literal value."""
+    """Every module-level ``EXIT_*`` binding of ``path``, as ``(name, value)``.
 
-    found = {}
+    A list rather than a mapping, because the assertion this feeds is a **site**
+    count (``AR-22``, ``T-20``): two assignments of the same name in one module,
+    or in two modules, must both be visible, and a dict keyed by name would hide
+    the first one silently.
+    """
+
+    found = []
     for node in staticscan.parse(path).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = node.targets[0]
             if isinstance(target, ast.Name) and target.id.startswith("EXIT_"):
                 value = node.value
-                found[target.id] = (
+                literal = (
                     value.value if isinstance(value, ast.Constant) else ast.unparse(value)
                 )
+                found.append((target.id, literal))
     return found
 
 
@@ -166,12 +195,33 @@ class ImportBoundaryTests(unittest.TestCase):
         self.assertEqual(sorted({path.name for path, _line in sites}), ["config.py"])
         self.assertEqual(len(sites), 1, "a second assignment reddens")
 
-    def test_every_declared_name_maps_to_one_module_path(self):
+    def test_every_declared_name_is_a_flat_module_identifier(self):
         for name in config.DECLARED_MODULES:
             with self.subTest(module=name):
-                self.assertNotIn("/", name)
-                self.assertNotIn(".", name)
-                self.assertEqual((ACHAT_WEB_ROOT / f"{name}.py").name, f"{name}.py")
+                self.assertTrue(name.isidentifier(), "a declared name is not an identifier")
+                self.assertEqual((ACHAT_WEB_ROOT / f"{name}.py").parent, ACHAT_WEB_ROOT)
+
+    def test_no_nested_module_hides_behind_a_declared_stem(self):
+        self.assertGreaterEqual(len(created_modules()), 1, "the universe is empty")
+        relatives = sorted(
+            path.relative_to(ACHAT_WEB_ROOT).as_posix()
+            for path in ACHAT_WEB_ROOT.rglob("*.py")
+            if path.is_file()
+        )
+        self.assertEqual(relatives, sorted(f"{name}.py" for name in created_modules()))
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory) / "planted"
+            (package / "extra").mkdir(parents=True)
+            (package / "models.py").write_text("VALUE = 1\n", encoding="utf-8")
+            (package / "extra" / "models.py").write_text("VALUE = 2\n", encoding="utf-8")
+            planted = sorted(
+                path.relative_to(package).as_posix()
+                for path in package.rglob("*.py")
+                if path.is_file()
+            )
+            stems = sorted(path.stem for path in package.rglob("*.py") if path.is_file())
+            self.assertEqual(planted, ["extra/models.py", "models.py"])
+            self.assertEqual(stems, ["models", "models"], "the stems collide, the paths do not")
 
     def test_the_created_set_is_a_non_empty_subset_of_the_declared_set(self):
         self.assertEqual(subset_errors(created_modules(), config.DECLARED_MODULES), [])
@@ -258,22 +308,25 @@ class ImportBoundaryTests(unittest.TestCase):
             )
 
     def test_the_exit_surface_has_one_declaration_and_reads_three(self):
-        bindings = {}
+        sites = []
         for name in created_modules():
             path = ACHAT_WEB_ROOT / f"{name}.py"
-            for key, value in exit_bindings_of(path).items():
-                bindings[key] = (path.name, value)
-        self.assertEqual(sorted(bindings), ["EXIT_DECLINED"])
-        self.assertEqual(bindings["EXIT_DECLINED"], ("errors.py", 3))
-        self.assertEqual(set(BASE_EXIT_NAMES) & set(bindings), set())
+            for binding, value in exit_bindings_of(path):
+                sites.append((binding, value, path.name))
+        self.assertEqual(len(sites), 1, "a second declaration site reddens")
+        self.assertEqual(sites[0], ("EXIT_DECLINED", 3, "errors.py"))
+        self.assertEqual(set(BASE_EXIT_NAMES) & {name for name, _v, _p in sites}, set())
         self.assertEqual(errors.EXIT_DECLINED, 3)
         self.assertEqual(errors.CLOSED_EXITS, (0, 1, 2, 3, 130))
         with tempfile.TemporaryDirectory() as directory:
             planted = Path(directory) / "planted.py"
             planted.write_text("EXIT_DECLINED = 2\nEXIT_OK = 0\n", encoding="utf-8")
             self.assertEqual(
-                exit_bindings_of(planted), {"EXIT_DECLINED": 2, "EXIT_OK": 0}
+                exit_bindings_of(planted), [("EXIT_DECLINED", 2), ("EXIT_OK", 0)]
             )
+            twice = Path(directory) / "twice.py"
+            twice.write_text("EXIT_DECLINED = 3\nEXIT_DECLINED = 4\n", encoding="utf-8")
+            self.assertEqual(len(exit_bindings_of(twice)), 2, "a name-keyed map hides one")
 
     def test_the_document_key_set_is_not_derived_from_the_offer_set(self):
         self.assertEqual(set(models.OFFER_FIELDS) & set(models.JSON_KEYS), {"mode_livraison"})
