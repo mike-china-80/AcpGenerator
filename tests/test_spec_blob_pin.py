@@ -126,9 +126,24 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # the two range moves (`S1` to 26, requirement ids to `R-A-33`, `R-A-22`, `R-A-28`
 # and `R-A-29` still held). No declared security heading is added or moved, so
 # `DECLARED_HEADINGS` stays at its eight authority locators.
-PINNED_COMMIT = "56687472359a9afd610cfbd71ae8c74ce765118e"
-AUTHORITY_SHA256 = "c607f6d626e31751b60258b11e8afd70fab909a69da2b7fd12f29e9b8ec4a3d0"
-AUTHORITY_LINE_COUNT = 3498
+#
+# The move to `4465c30` / `facba013…` / 3704 is **act A** of the orchestrator-GUI
+# remediation plan (`R-5`, revision v4, recorded as `S1-27`): four amendments -
+# `R-A-20`'s refusal limb, `R-A-24`'s fold, ordinal rule, marker immunity and
+# two-line closing pair, `R-A-27`'s per-object presence read, and `R-A-32`'s
+# token predicate - and eight mints: `R-A-34`..`R-A-38` in the new Part A section
+# 21 and `R-A-39`..`R-A-41` in section 11.5. `DECLARED_HEADINGS` gains the section
+# 21 locator in the same blob, so the set equality is unmoved because both sides
+# move together: eight authority locators become nine. The write also re-issues
+# `SE-2` with one field changed, `Expiry (UTC)` to `2027-02-20T00:00:00Z`, in
+# the three carriers `AC-27` compares. Two commits, as the earlier writes: `A1`
+# carries the text and `A2` this pin, so `PINNED_COMMIT` names `A1` - a commit
+# cannot carry its own digest. **No verdict taken at any earlier blob carries
+# over to this one**: the spec gate, the ITSO and the design gate are re-issued
+# at this blob, and nothing may be called delivered before each names it.
+PINNED_COMMIT = "4465c30b6e2c99e278828ccb3118503a6981eccf"
+AUTHORITY_SHA256 = "facba013a5566e408467fad0fc075b35dbfcf7fbf9c02ba4b3796a21fa922c25"
+AUTHORITY_LINE_COUNT = 3704
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
