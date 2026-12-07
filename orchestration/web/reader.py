@@ -23,6 +23,11 @@ Four properties make the read path read-only, and each is proved by a check:
 The reader never calls ``views.status_lines(store, run_id)`` with its default:
 that default is ``recover=True``, which takes a worker lock and finishes a dead
 worker's attempt. Every call from here passes ``recover=False``.
+
+The failure path is total on both surfaces this tier serves - the page and the
+command line below: a read that raises answers one masked line whatever class it
+raised, because a class list is a promise to name the next subclass in advance
+and `IndexError` on a drifted `runs` row is that next subclass (`TS-6-01`).
 """
 
 import argparse
@@ -57,6 +62,14 @@ READ_NAMES = (
 # The three names that would mutate. Each refuses; none is silently absent,
 # because an `AttributeError` would be reported as a bug rather than a refusal.
 WRITE_NAMES = ("lock", "recover", "write")
+
+# The read tier's error path is total on both of its surfaces (`RD-33`,
+# `TS-6-01`): the page catches the read by outcome, and so does this command
+# line. An enumerated tuple lets the next subclass - `IndexError` from a `runs`
+# row without its `kind` - reach the interpreter's traceback printer, which
+# names local paths. Named so a test can narrow it back to the previous class
+# list and watch the check redden.
+READ_FAILURES = (Exception,)
 
 REFUSAL_NO_ROOT = "No console state at the given root: state.sqlite3 is absent."
 REFUSAL_JOURNAL = "The console state is not in journal mode delete; refusing to serve it."
@@ -244,7 +257,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         print(runs_text(args.root))
-    except (WorkflowError, sqlite3.Error, OSError) as exc:
+    except READ_FAILURES as exc:
         print(f"Error: {masked(exc)}", file=sys.stderr)
         return 1
     return 0

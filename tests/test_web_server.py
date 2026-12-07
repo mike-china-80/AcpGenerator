@@ -31,6 +31,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+from orchestration import views  # noqa: E402
 from orchestration.state import APPLICATION_ID  # noqa: E402
 from orchestration.web import gate, reader, server  # noqa: E402
 
@@ -111,19 +112,29 @@ def drifted_schema_store(root):
         connection.close()
 
 
-#: The two injections the page's escaping check plants: a run id the page prints
-#: as a table cell, and a kind the page prints beside it.
+#: What the page prints, one hostile value per field and a quote in two of them:
+#: a field is a limb, so dropping `_escape` from one of them reddens this file
+#: (`TS-6-03`), and `html.escape`'s `quote=True` argument has a subject
+#: (`ISO-5-01`).
 HOSTILE_ID = "<script>alert(1)</script>"
 HOSTILE_KIND = "<img src=x onerror=alert(1)>"
+HOSTILE_CREATED = "2026-01-01\" onmouseover='x'"
+HOSTILE_PHASE = "<b>dev</b>"
+HOSTILE_AUTHORITY = "127.0.0.1:1\" onload=\"x"
+HOSTILE_VERDICT = "<script>alert(2)</script>"
+PRINTED_STORE_FIELDS = (HOSTILE_ID, HOSTILE_KIND, HOSTILE_CREATED)
 
 
 def seeded_with_hostile_values(root):
-    """A console store whose run id and kind carry two markup injections."""
+    """A console store whose printed fields each carry markup and two quotes."""
 
     seeder.seed(root, runs=1, running=False, questions=False)
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
-        connection.execute("UPDATE runs SET id = ?, kind = ?", (HOSTILE_ID, HOSTILE_KIND))
+        connection.execute(
+            "UPDATE runs SET id = ?, kind = ?, created = ?, phase = ?",
+            (HOSTILE_ID, HOSTILE_KIND, HOSTILE_CREATED, HOSTILE_PHASE),
+        )
         connection.commit()
     finally:
         connection.close()
@@ -388,19 +399,44 @@ class TotalErrorPathTests(unittest.TestCase):
         try:
             with redirect_stderr(io.StringIO()) as captured:
                 status, received, body = running.request("GET", "/")
+            self.assertEqual(status, 503)
+            self.assertEqual(body, server.BODY_UNAVAILABLE)
+            self.assertEqual(header_problems(received), [])
+            text = captured.getvalue()
+            lines = [line for line in text.splitlines() if line.strip()]
+            self.assertEqual(len(lines), 1, lines)
+            self.assertTrue(lines[0].startswith("warning "), lines[0])
+            self.assertIn("IndexError", lines[0])
+            self.assertNotIn("Traceback", text)
+
+            # The same class, its text carrying the state file's path. This
+            # store's own message (`No item with that key`) names no path, so the
+            # no-path limbs below need a plant that does - otherwise a demoted
+            # mask leaves them green (`TS-6-04`).
+            failure = IndexError(str(running.root / gate.STATE_FILE_NAME))
+            with mock.patch.object(server, "render_page", side_effect=failure), \
+                 redirect_stderr(io.StringIO()) as pathed:
+                status, received, body = running.request("GET", "/")
+            self.assertEqual(status, 503)
+            self.assertEqual(body, server.BODY_UNAVAILABLE)
+            self.assertEqual(header_problems(received), [])
+            path_text = pathed.getvalue()
+            path_lines = [line for line in path_text.splitlines() if line.strip()]
+            self.assertEqual(len(path_lines), 1, path_lines)
+            self.assertTrue(path_lines[0].startswith("warning "), path_lines[0])
+            self.assertIn("IndexError", path_lines[0])
+            self.assertNotIn(str(running.root), path_text)
+            self.assertNotIn("state.sqlite3", path_text)
+            self.assertNotIn("Traceback", path_text)
+            # The control: the raw text puts the path back on the line.
+            with mock.patch.object(server, "render_page", side_effect=failure), \
+                 mock.patch.object(server, "masked", str), \
+                 redirect_stderr(io.StringIO()) as demoted:
+                status, _, _ = running.request("GET", "/")
+            self.assertEqual(status, 503)
+            self.assertIn("state.sqlite3", demoted.getvalue())
         finally:
             running.close()
-        self.assertEqual(status, 503)
-        self.assertEqual(body, server.BODY_UNAVAILABLE)
-        self.assertEqual(header_problems(received), [])
-        text = captured.getvalue()
-        lines = [line for line in text.splitlines() if line.strip()]
-        self.assertEqual(len(lines), 1, lines)
-        self.assertTrue(lines[0].startswith("warning "), lines[0])
-        self.assertIn("IndexError", lines[0])
-        self.assertNotIn("Traceback", text)
-        self.assertNotIn(str(running.root), text)
-        self.assertNotIn("state.sqlite3", text)
 
     def test_narrowing_the_catch_back_to_a_class_list_reddens_the_check(self):
         """The control: the pre-fix class list answers no status line at all."""
@@ -450,12 +486,18 @@ class TotalErrorPathTests(unittest.TestCase):
             running.close()
 
     def test_a_failure_outside_the_dispatch_prints_one_line_and_no_traceback(self):
-        """`RD-33`: the library's printer is replaced, not only the catch tuple."""
+        """`RD-33`: the library's printer is replaced, not only the catch tuple.
+
+        The plant's text carries the state file's path, so the no-path assertion
+        is a property this item can prove (`TS-6-04`): with `masked` demoted the
+        path reaches the line and the control below reddens.
+        """
 
         running = RunningServer(runs=1)
         try:
+            failure = RuntimeError(str(running.root / gate.STATE_FILE_NAME))
             with mock.patch.object(
-                server.ConsoleHandler, "_dispatch", side_effect=RuntimeError("planted")
+                server.ConsoleHandler, "_dispatch", side_effect=failure
             ), redirect_stderr(io.StringIO()) as captured:
                 with self.assertRaises(http.client.RemoteDisconnected):
                     running.request("GET", "/")
@@ -466,39 +508,108 @@ class TotalErrorPathTests(unittest.TestCase):
             self.assertIn("RuntimeError", lines[0])
             self.assertNotIn("Traceback", text)
             self.assertNotIn(str(running.root), text)
+            self.assertNotIn("state.sqlite3", text)
+            # The control: the raw text puts the path back on the line.
+            with mock.patch.object(server.ConsoleHandler, "_dispatch", side_effect=failure), \
+                 mock.patch.object(server, "masked", str), \
+                 redirect_stderr(io.StringIO()) as demoted:
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    running.request("GET", "/")
+            self.assertIn("state.sqlite3", demoted.getvalue())
         finally:
             running.close()
 
 
 class EscapingTests(unittest.TestCase):
-    """`R-OG-4.6`: every value the page prints is escaped, and the check can fail.
+    """`R-OG-4.6`: every value the page prints is escaped - field by field, quotes too.
 
-    A hostile run id and a hostile kind reach the page through the read-only
-    opener, so the escaping is the page's only defence behind the CSP. The
-    control replaces `_escape` with the identity function: the raw tag comes back
-    and this check reddens (`TS-5-03`).
+    A hostile value reaches the page through the read-only opener, so the escaping
+    is the page's only defence behind the CSP. Each printed field is its own limb,
+    so dropping `_escape` from one of them reddens this file instead of passing on
+    a sibling's escaping (`TS-6-03`), and the two quote characters are asserted in
+    their escaped form because `html.escape`'s default would leave them raw
+    (`ISO-5-01`). The controls demote the escaper in both ways those defects take.
     """
 
-    def test_a_hostile_run_id_and_kind_are_escaped_and_the_raw_tag_is_absent(self):
+    def test_every_printed_store_field_is_escaped(self):
         running = RunningServer(build=seeded_with_hostile_values)
         try:
             status, received, body = running.request("GET", "/")
-            self.assertEqual(status, 200)
-            self.assertEqual(header_problems(received), [])
-            self.assertIn(html.escape(HOSTILE_ID), body)
-            self.assertIn(html.escape(HOSTILE_KIND), body)
-            self.assertNotIn(HOSTILE_ID, body)
-            self.assertNotIn(HOSTILE_KIND, body)
-            self.assertNotIn("<script", body)
-            self.assertNotIn("<img", body)
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        self.assertEqual(header_problems(received), [])
+        for value in PRINTED_STORE_FIELDS:
+            with self.subTest(field=value):
+                self.assertIn(html.escape(value), body)
+                self.assertNotIn(value, body, "the raw value reached the page")
+        self.assertNotIn("<script", body)
+        self.assertNotIn("<img", body)
+        # The quote limb: this row prints both characters, so `quote=True` is
+        # observable and `quote=False` is not.
+        self.assertIn("&quot;", body)
+        self.assertIn("&#x27;", body)
+        # The phase is not escaped into safety, it is whitelisted: a forged value
+        # renders the fixed label and never its own text, escaped or not.
+        self.assertIn(views.PHASE_UNKNOWN, body)
+        self.assertNotIn(HOSTILE_PHASE, body)
+        self.assertNotIn(html.escape(HOSTILE_PHASE), body)
+
+    def test_the_identity_escaper_returns_every_printed_field_raw(self):
+        """The control for the limb above: one field per assertion, all demoted."""
+
+        running = RunningServer(build=seeded_with_hostile_values)
+        try:
             with mock.patch.object(
                 server, "_escape", lambda value: "" if value is None else str(value)
             ):
-                _, _, planted = running.request("GET", "/")
-            self.assertIn(HOSTILE_ID, planted)
-            self.assertIn(HOSTILE_KIND, planted)
+                status, _, planted = running.request("GET", "/")
         finally:
             running.close()
+        self.assertEqual(status, 200)
+        for value in PRINTED_STORE_FIELDS:
+            with self.subTest(field=value):
+                self.assertIn(value, planted)
+
+    def test_the_quote_free_escaper_leaves_the_quotes_raw(self):
+        """`ISO-5-01`'s control: `quote=False` puts the quote and apostrophe back."""
+
+        running = RunningServer(build=seeded_with_hostile_values)
+        try:
+            with mock.patch.object(
+                server,
+                "_escape",
+                lambda value: html.escape("" if value is None else str(value), quote=False),
+            ):
+                status, _, planted = running.request("GET", "/")
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        self.assertIn(HOSTILE_CREATED, planted, "the raw quote and apostrophe came back")
+        self.assertNotIn("&quot;", planted)
+        self.assertNotIn("&#x27;", planted)
+
+    def test_the_authority_and_the_verdict_are_escaped_too(self):
+        """`TS-6-03`: the two values the page prints from the server, not the store."""
+
+        running = RunningServer(runs=1)
+        try:
+            store = reader.ReadOnlyStore(running.root)
+            try:
+                body = server.render_page(store, HOSTILE_AUTHORITY, HOSTILE_VERDICT)
+                with mock.patch.object(
+                    server, "_escape", lambda value: "" if value is None else str(value)
+                ):
+                    planted = server.render_page(store, HOSTILE_AUTHORITY, HOSTILE_VERDICT)
+            finally:
+                store.close()
+        finally:
+            running.close()
+        for value in (HOSTILE_AUTHORITY, HOSTILE_VERDICT):
+            with self.subTest(value=value):
+                self.assertIn(html.escape(value), body)
+                self.assertNotIn(value, body, "the raw value reached the page")
+                self.assertIn(value, planted)
 
 
 class StartupTests(unittest.TestCase):
@@ -566,6 +677,42 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertTrue(built.called)
         self.assertTrue(served.called)
+
+    def test_the_bind_plants_intercept_the_class_that_opens_the_socket(self):
+        """`TS-6-06`: the two refusal plants above patch `ConsoleServer`.
+
+        A plant that names a class the module no longer instantiates intercepts
+        nothing and stays green - the defect class `RD-37` was written to avoid.
+        On a store the gate admits, this patch is reached exactly once, and the
+        module constructs no second server class for a plant to name instead.
+        """
+
+        with mock.patch.dict("os.environ", {gate.DEGRADED_ENV: "1"}, clear=False), \
+             mock.patch.object(server, "ConsoleServer", autospec=True) as planted, \
+             mock.patch.object(server, "serve", return_value=0), \
+             redirect_stdout(io.StringIO()):
+            planted.return_value.server_address = (gate.HOST_ADDRESS, 1)
+            status = server.main(self._args(), self.root.parent)
+        self.assertEqual(status, 0)
+        planted.assert_called_once()
+
+        source = (REPO_ROOT / "orchestration" / "web" / "server.py").read_text(encoding="utf-8")
+        self.assertEqual(source.count("class ConsoleServer(HTTPServer)"), 1)
+        self.assertEqual(
+            source.count("HTTPServer"),
+            2,
+            "the library's class arrives once as an import and once as this base",
+        )
+        self.assertEqual(source.count("ConsoleServer(("), 1, "one bind, through ConsoleServer")
+
+        # The static limb, for the two plants above: retargeting them to the
+        # library's own alias is exactly the mutation this file must not survive.
+        # The needle is assembled, so this item's own text is not its subject.
+        module_source = Path(__file__).read_text(encoding="utf-8")
+        stale = 'patch.object(server, ' + '"HTTPServer"'
+        planted_name = 'patch.object(server, ' + '"ConsoleServer"'
+        self.assertNotIn(stale, module_source, "a plant names the library's alias")
+        self.assertIn(planted_name, module_source)
 
     def test_a_degraded_store_without_the_opt_in_is_refused_before_the_bind(self):
         def forbidden(*args, **kwargs):

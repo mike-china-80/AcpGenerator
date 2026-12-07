@@ -29,7 +29,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 from orchestration import views  # noqa: E402
-from orchestration.state import Store, WorkflowError  # noqa: E402
+from orchestration.state import APPLICATION_ID, Store, WorkflowError  # noqa: E402
 from orchestration.web import gate, reader  # noqa: E402
 
 WEB_SOURCE = REPO_ROOT / "orchestration" / "web"
@@ -37,6 +37,29 @@ WEB_SOURCE = REPO_ROOT / "orchestration" / "web"
 #: SQLite's journal header magic: the fixture is an image of the file an
 #: unfinished writer leaves behind, not an arbitrary blob (`TS-4-02`).
 JOURNAL_MAGIC = b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"
+
+
+def drifted_store(root):
+    """A console-stamped store whose `runs` table lacks the columns a read prints.
+
+    The stamp satisfies the gate and the open succeeds; ``kind`` is missing, so
+    `views.runs_text` raises `IndexError` - the class the command line's old catch
+    tuple did not name, which reached `sys.excepthook` and printed a traceback
+    naming local paths (`TS-6-01`). The schema cannot be written through `Store`,
+    which is the point of the fixture.
+    """
+
+    connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
+    try:
+        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.execute("CREATE TABLE runs (id TEXT, created TEXT)")
+        connection.execute(
+            "INSERT INTO runs (id, created) VALUES (?, ?)",
+            ("run-1", "2026-01-01T00:00:00Z"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def digest(path):
@@ -329,6 +352,66 @@ class ReaderDifferentialTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--root", result.stderr)
+
+
+class CliErrorPathTests(unittest.TestCase):
+    """`TS-6-01`: the command line's error path is total, on a drifted store.
+
+    The `IndexError` `views.runs_text` raises on a `runs` row without its `kind`
+    escaped the enumerated tuple and reached the interpreter's printer: measured
+    on this fixture, 25 non-empty stderr lines and a traceback naming the module's
+    local path. The narrowed tuple is the control that proves the first item can
+    redden.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.root.mkdir()
+        drifted_store(self.root)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_class_the_cli_never_met_is_one_error_line(self):
+        with redirect_stderr(io.StringIO()) as captured:
+            status = reader.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        text = captured.getvalue()
+        lines = [line for line in text.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertIn("IndexError", lines[0])
+        self.assertNotIn(str(self.root), text)
+        self.assertNotIn("state.sqlite3", text)
+        self.assertNotIn("Traceback", text)
+
+    def test_narrowing_the_catch_back_to_a_class_list_reddens_the_check(self):
+        """The control: the pre-fix tuple prints no `Error: ` line at all."""
+
+        previous = (WorkflowError, sqlite3.Error, OSError)
+        with mock.patch.object(reader, "READ_FAILURES", previous), \
+             redirect_stderr(io.StringIO()) as captured:
+            with self.assertRaises(IndexError):
+                reader.main(["--root", str(self.root)])
+        self.assertNotIn("Error: ", captured.getvalue())
+
+    def test_the_cli_process_prints_no_traceback_on_a_drifted_store(self):
+        """The reviewer's reproduction, end to end: same store, same command."""
+
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration.web.reader", "--root", str(self.root)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "")
+        lines = [line for line in result.stderr.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertIn("IndexError", lines[0])
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn(str(self.root), result.stderr)
+        self.assertNotIn("state.sqlite3", result.stderr)
 
 
 class WebTierSourceTests(unittest.TestCase):
