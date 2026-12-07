@@ -1,0 +1,266 @@
+"""The read-only opener: nine names, `mode=ro`, and a store a read cannot move.
+
+The instrument is self-measuring: a full crawl is taken over a seeded root, and
+the store's bytes, its `.lock` set and its attempt statuses are compared before
+and after. The paired control is the **same crawl on a copy** through the
+console's own ``recover=True`` default - which creates one lock and finishes the
+running attempt - so a snapshot that could not see a write would redden here.
+"""
+
+import ast
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+from orchestration import views  # noqa: E402
+from orchestration.state import Store, WorkflowError  # noqa: E402
+from orchestration.web import reader  # noqa: E402
+
+WEB_SOURCE = REPO_ROOT / "orchestration" / "web"
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def snapshot(root):
+    """Bytes, lock set and attempt statuses: the three a write would move."""
+
+    root = Path(root)
+    store = reader.ReadOnlyStore(root)
+    try:
+        statuses = sorted(
+            (row["id"], row["status"])
+            for row in store.db.execute("SELECT id, status FROM attempts")
+        )
+        run_count = store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    finally:
+        store.close()
+    return {
+        "sha256": digest(root / "state.sqlite3"),
+        "locks": sorted(path.name for path in root.glob("*.lock")),
+        "attempts": statuses,
+        "runs": run_count,
+    }
+
+
+def crawl(root):
+    """Every read the page makes, in one call, with no write in it."""
+
+    store = reader.ReadOnlyStore(root)
+    try:
+        run_id = store.list_runs()[0]["id"]
+        step = store.steps(run_id)[0]["name"]
+        return {
+            "runs": views.runs_text(store),
+            "status": "\n".join(views.status_lines(store, run_id, recover=False)),
+            "history": views.history_text(store, run_id, step),
+            "questions": views.questions_text(store, run_id),
+            "agents": views.agents_list_text(store.list_agents()),
+            "current": store.current(run_id)["name"],
+            "attempt": store.attempt(store.current(run_id)["current_attempt"]),
+        }
+    finally:
+        store.close()
+
+
+class ReadOnlyCrawlTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_ids = seeder.seed(self.root, runs=2, running=True, questions=True)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_full_crawl_moves_no_byte_and_takes_no_lock(self):
+        before = snapshot(self.root)
+        crawled = crawl(self.root)
+        after = snapshot(self.root)
+        self.assertTrue(crawled["runs"], "the crawl must read something to be a crawl")
+        self.assertEqual(after, before)
+
+    def test_the_paired_control_sees_a_write_on_a_copy(self):
+        copy = Path(self.directory.name) / "copy"
+        shutil.copytree(self.root, copy)
+        before = snapshot(copy)
+        store = Store(copy)
+        try:
+            views.status_lines(store, self.run_ids[0])  # the recover=True default
+        finally:
+            store.close()
+        after = snapshot(copy)
+        self.assertNotEqual(after["sha256"], before["sha256"], "recover=True writes the store")
+        self.assertEqual(len(after["locks"]), len(before["locks"]) + 1)
+        self.assertIn(
+            ("uncertain",),
+            [(status,) for _, status in after["attempts"]],
+            "the running attempt is finished by the recovery the read tier never asks for",
+        )
+
+    def test_the_connection_is_read_only_and_patient(self):
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            self.assertEqual(store.db.execute("PRAGMA query_only").fetchone()[0], 1)
+            self.assertEqual(store.db.execute("PRAGMA busy_timeout").fetchone()[0],
+                             reader.BUSY_TIMEOUT_MS)
+            self.assertEqual(store.db.execute("PRAGMA journal_mode").fetchone()[0], "delete")
+        finally:
+            store.close()
+
+    def test_the_three_writing_names_refuse_instead_of_vanishing(self):
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            for name in reader.WRITE_NAMES:
+                with self.subTest(name=name):
+                    with self.assertRaises(WorkflowError):
+                        if name == "write":
+                            getattr(store, name)()
+                        else:
+                            getattr(store, name)(self.run_ids[0])
+        finally:
+            store.close()
+
+    def test_the_nine_read_names_are_all_available(self):
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            for name in reader.READ_NAMES:
+                with self.subTest(name=name):
+                    self.assertTrue(hasattr(store, name))
+            self.assertTrue(hasattr(store, "transcript_path"))
+        finally:
+            store.close()
+
+    def test_the_status_read_passes_recover_false(self):
+        seen = {}
+
+        def spy(store, run_id, recover=True):
+            seen["recover"] = recover
+            return ["line"]
+
+        with mock.patch.object(views, "status_lines", side_effect=spy):
+            reader.status_lines(self.root, self.run_ids[0])
+        self.assertIs(seen["recover"], False)
+
+    def test_unknown_run_and_unknown_step_refuse(self):
+        store = reader.ReadOnlyStore(self.root)
+        try:
+            with self.assertRaises(WorkflowError):
+                store.run("no-such-run")
+            with self.assertRaises(WorkflowError):
+                store.history(self.run_ids[0], "no-such-step")
+        finally:
+            store.close()
+
+    def test_a_root_without_a_state_file_and_an_unstamped_file_are_refused(self):
+        empty = Path(self.directory.name) / "empty"
+        empty.mkdir()
+        with self.assertRaises(WorkflowError) as refused:
+            reader.ReadOnlyStore(empty)
+        self.assertNotIn(str(empty), str(refused.exception))
+
+        other = Path(self.directory.name) / "unstamped"
+        other.mkdir()
+        import sqlite3
+
+        connection = sqlite3.connect(other / "state.sqlite3")
+        connection.execute("CREATE TABLE runs (id TEXT)")
+        connection.commit()
+        connection.close()
+        with self.assertRaises(WorkflowError):
+            reader.ReadOnlyStore(other)
+
+
+class ReaderDifferentialTests(unittest.TestCase):
+    """W1a's preview: the reader prints what the console prints, row for row."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_ids = seeder.seed(self.root, runs=3, running=False, questions=False)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_the_cli_equals_the_second_read_only_handle(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration.web.reader", "--root", str(self.root)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        second = reader.ReadOnlyStore(self.root)
+        try:
+            expected = views.runs_text(second)
+        finally:
+            second.close()
+        self.assertEqual(result.stdout.rstrip("\n"), expected)
+        self.assertIn(self.run_ids[-1], result.stdout)
+
+    def test_the_cli_refuses_an_absent_root_with_one_sanitized_line(self):
+        absent = Path(self.directory.name) / "absent"
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration.web.reader", "--root", str(absent)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        lines = [line for line in result.stderr.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertNotIn(str(absent), lines[0])
+
+    def test_the_reader_requires_its_root(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orchestration.web.reader"],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--root", result.stderr)
+
+
+class WebTierSourceTests(unittest.TestCase):
+    """The tier holds no writable opener and no network client of its own."""
+
+    def test_no_module_under_web_opens_a_writable_store(self):
+        scanned = sorted(WEB_SOURCE.glob("*.py"))
+        self.assertTrue(scanned, "the scan needs a non-empty path set")
+        writable = re.compile(r"(?<!ReadOnly)\bStore\(")
+        for path in scanned:
+            with self.subTest(path=path.name):
+                source = path.read_text(encoding="utf-8")
+                self.assertIsNone(writable.search(source), "a writable opener is imported here")
+                self.assertNotIn("worker_lock", source)
+                for node in ast.walk(ast.parse(source)):
+                    if isinstance(node, ast.ImportFrom):
+                        names = {alias.name for alias in node.names}
+                        self.assertNotIn("Store", names, node.module)
+                    elif isinstance(node, ast.Import):
+                        names = {alias.name for alias in node.names}
+                        self.assertNotIn("orchestration.state", names)
+
+    def test_only_the_server_imports_the_network_stack(self):
+        import support.staticscan as staticscan
+
+        with_network = {
+            path.name
+            for path in WEB_SOURCE.glob("*.py")
+            if staticscan.absolute_modules(path) & {"socket", "http", "socketserver", "ssl", "urllib"}
+        }
+        self.assertEqual(with_network, {"server.py"})
+
+
+if __name__ == "__main__":
+    unittest.main()
