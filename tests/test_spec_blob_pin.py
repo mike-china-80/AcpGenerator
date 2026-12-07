@@ -146,13 +146,23 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # `R-A-34` cited a section of `docs/dependency-advisories.md` that enumerates one
 # source, and `R-A-36` cited the OSV chapter for a list that document does not
 # carry - and four clause defects the design gate and the ITSO measured. No id
-# is minted, so the id walk, the `S1` range and the item/keyword parity are
+# is mined, so the id walk, the `S1` range and the item/keyword parity are
 # unmoved. **No verdict taken at any earlier blob carries over to this one**:
 # the spec gate, the ITSO and the design gate are re-issued at this blob, and
 # nothing may be called delivered before each names it.
-PINNED_COMMIT = "97a0653c0a406d4f7cbc4dd637978faac1ed17e2"
-AUTHORITY_SHA256 = "17287ba7f73126abc862e996454dbd7e875fb5bbc42db8e851fad84cc391f8c5"
-AUTHORITY_LINE_COUNT = 3715
+#
+# The move to `b7f19d8` / `fd7cd8ad…` / 3728 is act A's **second correction
+# write** (`A5`), and this pin (`A6`) closes it. It answers the spec gate's one
+# remaining blocking finding at `17287ba7…`: `R-A-36` defined an in-range
+# component by a table that existed nowhere, so with "and no other" the landed
+# predicate would have blocked nothing. `R-A-36` now fails closed - an absent
+# table puts every enumerated identifier in range - `R-A-34` orders the table,
+# the plan-row citations the mints carry name their document, four mints gain
+# the bearers they lacked, and `R-A-24`'s marker limb names its operand. No id
+# is minted and no keyword is added.
+PINNED_COMMIT = "b7f19d8cf7398c391f98456940956f7c87d25a94"
+AUTHORITY_SHA256 = "fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3"
+AUTHORITY_LINE_COUNT = 3728
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
