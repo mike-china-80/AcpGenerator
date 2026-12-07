@@ -157,8 +157,8 @@ class MutantConstructorControlTests(unittest.TestCase):
         shutil.copytree(REPO_ROOT / "orchestration", root / "orchestration")
         # The copy carries its own `spec/`: `transcripts` resolves the redaction
         # authority from the package's parent directory, and the copy must import.
-        (root / "spec").mkdir()
-        shutil.copy(AUTHORITY, root / "spec" / AUTHORITY.name)
+        (root / "old_spec").mkdir()
+        shutil.copy(AUTHORITY, root / "old_spec" / AUTHORITY.name)
         self.root = root
 
     def _mutate(self, value):

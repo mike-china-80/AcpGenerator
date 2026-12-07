@@ -40,7 +40,7 @@ SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.I
 
 # The release authority: the one file under `spec/` that carries the `Version`
 # row. Its path is written here once and nowhere else (spec Part A section 20 V4).
-AUTHORITY_SPEC_PATH = Path("spec") / "acpgen_and_monitor.spec"
+AUTHORITY_SPEC_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"

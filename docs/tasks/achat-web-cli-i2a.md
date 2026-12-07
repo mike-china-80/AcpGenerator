@@ -3,9 +3,9 @@
 Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
 v7, increment `I2a` of §4, ownership of §5, decisions `D-78`, `D-106`, `D-117`,
 `D-118` and row `AC-12`'s first landing of §8.1.
-Request: [spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), the operator's
+Request: [spec/achat-web-cli.spec](../../old_spec/achat-web-cli.spec), the operator's
 French request, byte-unchanged and non-normative (`D-10`).
-Binding text: [`spec/achat-web.spec`](../../spec/achat-web.spec) — rules `AR-20`
+Binding text: [`spec/achat-web.spec`](../../old_spec/achat-web.spec) — rules `AR-20`
 to `AR-30`, `DBA-28`, `DBA-29`, `DV-30` to `DV-36` and `IS-SEC-01`.
 Authoring rules: plan §4 (`I2a`), §5, §6.4 `D-85`, `D-117`, `D-118`, §8.1
 `AC-12` and `AC-15`, §8.3.

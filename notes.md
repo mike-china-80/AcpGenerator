@@ -13,6 +13,7 @@ REQUEST='Implement spec/orchestrator_gui.spec (component v2.0).
 Goal: deliver as fast as possible, small increments, more iterations follow.
 Apply the operator answers in docs/tasks/orchestrator-gui-decisions.md and reuse
 the plan work already committed on this branch.
+The release authority and the older specs live in old_spec/; leave them there.
 Work on branch task/orchestrator-gui and leave the worktree committed.'
 
 RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)

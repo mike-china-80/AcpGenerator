@@ -58,7 +58,7 @@ STDERR_NOISE = re.compile(r"unrecognized|deprecated", re.I)
 # the authority therefore reaches the detector at the next import - there is no
 # second literal to keep in step - and a disagreement raises `WorkflowError`
 # instead of masking less in silence.
-AUTHORITY_SPEC_PATH = Path(__file__).resolve().parents[1] / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY_SPEC_PATH = Path(__file__).resolve().parents[1] / "old_spec" / "acpgen_and_monitor.spec"
 AUTHORITY_REDACTION_ITEM = "**R-A-03 ("
 
 # The masked form of a value in a transcript: `key: ***REDACTED***`. A stored

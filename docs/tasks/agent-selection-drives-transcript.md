@@ -1,6 +1,6 @@
 # Agent selection drives the run and transcript selection (Part A v1.13 amendment, next version)
 
-Specification: [spec/acpgen_and_monitor.spec (Part A)](../../spec/acpgen_and_monitor.spec)
+Specification: [spec/acpgen_and_monitor.spec (Part A)](../../old_spec/acpgen_and_monitor.spec)
 v1.13 amendment — §16.9.1 (new bullet), §16.9.4 ("one selection drives all
 panes"), §13 increments row.
 

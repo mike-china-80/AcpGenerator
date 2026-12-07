@@ -4,7 +4,7 @@ Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.m
 revision v7, task `T1b-3` (plan §3 row `T1b-3`, acceptance checks §4.7, condition
 `C11` in §4.3, host scope §4.0). Test module:
 [tests/test_orchestration_component_version.py](../../tests/test_orchestration_component_version.py).
-Authority: [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
+Authority: [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 **Hosts.** Every Python row below is win64 CPython 3.14.7
 (`.venv/Scripts/python.exe`, `MSC v.1944 64-bit`, Windows 11 on WSL2), `unittest`

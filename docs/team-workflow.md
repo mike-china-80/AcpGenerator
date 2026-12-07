@@ -125,7 +125,7 @@ When the Project Lead delegates a sub-task to a specialist:
 
 - `python -m orchestration create acp manifest.json` runs named `acpgen` steps.
   Allowed commands are the
-  [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec)
+  [spec/acpgen_and_monitor.spec (Part B)](../old_spec/acpgen_and_monitor.spec)
   section 5 set: `discover`, `select`, `suggest`, `validate`, `generate`,
   `deploy`, `diff`. All eight commands of that section are registered in the
   CLI and all eight resolve to a real handler in this build, so none answers
@@ -184,5 +184,5 @@ model unless the agent profile sets its own `active_model`.
 - [Orchestration console](orchestration.md) — run the team workflow with `python -m orchestration`.
 - [AGENTS.md](../AGENTS.md) — shared policy (roles, planning, delivery).
 - [README.md](../README.md#team-workflow) — quick start and role table.
-- [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) — the release
+- [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec) — the release
   authority: Part A is the control plane, Part B is `acpgen`.

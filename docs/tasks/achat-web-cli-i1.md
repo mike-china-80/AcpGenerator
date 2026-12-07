@@ -3,9 +3,9 @@
 Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
 v7, increment `I1` of §4, the identifier list of §8.2, the gate row of §8.3 and
 row `AC-24`'s derived set of §8.1.
-Request: [spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), the operator's
+Request: [spec/achat-web-cli.spec](../../old_spec/achat-web-cli.spec), the operator's
 French request, byte-unchanged and non-normative (`D-10`).
-Binding text: [`spec/achat-web.spec`](../../spec/achat-web.spec) — the one live
+Binding text: [`spec/achat-web.spec`](../../old_spec/achat-web.spec) — the one live
 text of the component, reached from `spec/acpgen_and_monitor.spec` §11.4, which
 `I0b` landed.
 Authoring rules: plan §5, §6.4 `D-103`, `D-104`, `D-106`, §8.2, §8.3.
@@ -21,7 +21,7 @@ plus its discipline test, and no user outcome is claimed before `I2b`. It is
 
 | Commit | File | Writer | What it carries |
 | --- | --- | --- | --- |
-| `R1` | [`spec/achat-web.spec`](../../spec/achat-web.spec) | `spec_specialist` | 296 rule items over the ten families of plan §8.2, one RFC 2119 keyword and one `*Check:*` each, with a `Component version` row and no `Version` row |
+| `R1` | [`spec/achat-web.spec`](../../old_spec/achat-web.spec) | `spec_specialist` | 296 rule items over the ten families of plan §8.2, one RFC 2119 keyword and one `*Check:*` each, with a `Component version` row and no `Version` row |
 | `R1` | [`tests/test_achat_web_spec.py`](../../tests/test_achat_web_spec.py) | `spec_specialist` | the discipline test: the identifier set, the keyword and check parity, the header rule, the literal and bare-token prohibitions, and one planted control per assertion |
 | `R1` | [`CHANGELOG.md`](../../CHANGELOG.md) | `documentalist` | one `Added` bullet |
 | `R1` | this note | `spec_specialist` | the landing record |

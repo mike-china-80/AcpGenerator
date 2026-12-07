@@ -125,18 +125,18 @@ with the Functional Analyst:
 - Every implementation task contributes `docs/tasks/<id>.md` on its task branch. Record the user-visible changes, how to try them, the available verification evidence, and known limitations. Use repository-relative links and synthetic or redacted examples.
 - The Project Lead assigns one writer per task note. Specialists supply their findings and test evidence. The Documentalist reviews the note and prepares it for integration with the task. Include the reviewed note in the synchronized commit submitted to the tester and ITSO. Continue independent approved work while documentation is reviewed.
 - For an agreed version, the Documentalist selects useful material from the task notes and writes `docs/releases/vX.Y.Z.md`. Include usage guidance, links to relevant work, verification results, and known limitations. Use fenced Mermaid diagrams where they clarify the documentation. Integrate the version document before final verification and creation of the version branch.
-- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them), the orchestrator console, and the monitoring pointer — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
+- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `old_spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them), the orchestrator console, and the monitoring pointer — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
 
 ### Specification custodianship and the blob pin
 
 - **One release authority.** The release version is read from one specification
   file, named once by the module constant `AUTHORITY_SPEC_PATH` in
   `orchestration/delivery.py`. Today that file is
-  `spec/acpgen_and_monitor.spec`. Every other file under `spec/` declares a
+  `old_spec/acpgen_and_monitor.spec`. Every other file under `spec/` declares a
   `Component version` row and never a `Version` row, so exactly one file in
   `spec/` can answer the version question.
 - **Part C ownership.** Part C of the release authority (the `achat` monitoring
-  component, whose normative home is `spec/monitoring.spec`) has one accountable
+  component, whose normative home is `old_spec/monitoring.spec`) has one accountable
   owner: the **developer**, accountable for its content and for the agreement
   between that content and the code. The **ITSO** is the redaction reviewer for
   its security clauses. Neither role settles a clause of the other's dimension
@@ -145,7 +145,7 @@ with the Functional Analyst:
   `Component version` row and no `Version` row gets exactly one accountable
   owner — content by the **developer**, security redaction by the **itso**,
   verdict by the **spec_specialist** — and the owner is named here by path:
-  `spec/monitoring.spec` (Part C) and `spec/achat-web.spec` (the `achat`
+  `old_spec/monitoring.spec` (Part C) and `old_spec/achat-web.spec` (the `achat`
   web-purchase component). `spec/orchestrator_gui.spec` (the orchestrator web
   UI, a draft not in force) is named on the same terms. A component spec MUST NOT carry a `Version` row, MUST
   NOT be named by `AUTHORITY_SPEC_PATH`, and MUST be reviewed by a role other
@@ -160,8 +160,8 @@ with the Functional Analyst:
   over to it.
 - **Re-pin procedure.** Before and after any write under `spec/`, the writer
   records in the task note: `git rev-parse HEAD`, the sha256 and the line count
-  of `spec/acpgen_and_monitor.spec` measured on the committed or on-disk text
-  (`sha256sum` over `git show <rev>:spec/acpgen_and_monitor.spec`, and
+  of `old_spec/acpgen_and_monitor.spec` measured on the committed or on-disk text
+  (`sha256sum` over `git show <rev>:old_spec/acpgen_and_monitor.spec`, and
   `wc -l`), and whether the blob differs from the previous pin. When it differs,
   the specification gate is re-run and its verdict re-issued at the new blob
   before the next landing, and every citation in flight is re-anchored by

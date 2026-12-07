@@ -16,7 +16,7 @@ The file it names as its authority, `spec/orchestrator_gui.spec`, is **absent**:
 it was withdrawn at `bf2a923`, and `git ls-tree --name-only HEAD spec/ | grep -c
 orchestrator_gui.spec` reads `0`. Nothing in this landing re-creates it.
 
-The governing text is [the release authority](../../spec/acpgen_and_monitor.spec)
+The governing text is [the release authority](../../old_spec/acpgen_and_monitor.spec)
 at the blob this work starts from: sha256
 `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304` lines,
 byte-identical since `95e5796`. The specification gate record taken at that blob

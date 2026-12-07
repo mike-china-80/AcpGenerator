@@ -43,7 +43,7 @@ AS_BUILT_ROOT = DESIGN_ROOT / "as-built"
 DEMO_ROOT = DESIGN_ROOT / "demo"
 EXPECTED_ROOT = DEMO_ROOT / "expected"
 REVIEW_PAGE = DESIGN_ROOT / "review.md"
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
 # The eight pages, and the ``as-built:`` marker each one carries. A ninth page
 # without a marker, or a marker naming another page, reddens.

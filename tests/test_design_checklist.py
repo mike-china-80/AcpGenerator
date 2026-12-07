@@ -66,7 +66,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 DESIGN_ROOT = REPO_ROOT / "docs" / "design"
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
 # The three console modules whose ``Error: `` templates the tone guide quotes.
 CONSOLE_MODULES = (

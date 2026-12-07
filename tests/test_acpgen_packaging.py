@@ -31,7 +31,7 @@ import support.collection as collection
 import support.staticscan as staticscan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SPEC_PATH = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+SPEC_PATH = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 INIT_PATH = REPO_ROOT / "acpgen" / "__init__.py"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LOCK_PATH = REPO_ROOT / "requirements.lock"

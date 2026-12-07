@@ -43,7 +43,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 MODULE = REPO_ROOT / "orchestration" / "__init__.py"
 
 # The header row key, the two annotations that tell the two rows apart, and the

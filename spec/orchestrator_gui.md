@@ -122,6 +122,6 @@ or its environment. Clean shutdown on SIGTERM.
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) and
+checks are in [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec) and
 [AGENTS.md](../AGENTS.md) for the project build team workflow and the blob pin.
 The monitoring.spec GUI is not built.

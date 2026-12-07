@@ -4,7 +4,7 @@ Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.m
 revision v7, task `T1b-2` (plan §3 row `T1b-2`, acceptance checks §4.6, conditions
 `C4`, `C5` and `C11` in §4.3, host scope §4.0, decision `Q3 = A` in §5.1, blocked
 items §6, identifier table §1.4). Authority after this task:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 **Role note.** This note is written by the `documentalist` under the norm text of
 `agents/spec_specialist.md`, applied by the same session: **no separate

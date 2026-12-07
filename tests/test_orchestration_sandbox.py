@@ -56,7 +56,7 @@ from orchestration import mcp, sandbox  # noqa: E402
 from orchestration.backends import AGENT_STEPS, Codex  # noqa: E402
 from orchestration.state import Store, WorkflowError  # noqa: E402
 
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 SANDBOX_SECTION = "## 19. Dev sandboxes over ACP"
 ALLOWLIST_OPEN = "The normative allowlist (`sandbox.ENV_ALLOWLIST`) is exactly:"
 ALLOWLIST_CLOSE = "any other variable to it is a defect"

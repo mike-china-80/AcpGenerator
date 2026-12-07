@@ -3,7 +3,7 @@
 Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md)
 revision v7, task `T2c` (plan §3, acceptance checks in §4.8, `OD-17` in §5.1,
 `C13` in §4.3 for the review seats). Authority after this task:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec), Part A §19.
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec), Part A §19.
 
 **Role note — the ITSO's position is applied as written.** `agents/itso.md` states
 the position and `OD-17` closes it: the three display variables are a **run-scoped

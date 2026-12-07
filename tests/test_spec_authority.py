@@ -36,11 +36,11 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 from orchestration import delivery  # noqa: E402
 
-SPEC_DIR = REPO_ROOT / "spec"
+SPEC_DIR = REPO_ROOT / "old_spec"
 
 # The authority, written here the way the acceptance check writes it: a path
 # under `spec/`, no token, no line number (spec Part A section 20 V1/V4).
-AUTHORITY_RELATIVE = Path("spec") / "acpgen_and_monitor.spec"
+AUTHORITY_RELATIVE = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # The uniqueness pattern of T1a's acceptance check, `grep -rl '^| *Version' spec/`,
 # in Python: the row must begin the line, so a `Component version` header cannot
@@ -81,7 +81,7 @@ def _authority_only_copy(spec_dir, workspace):
     position would pass for the wrong reason.
     """
 
-    target = workspace / "spec"
+    target = workspace / "old_spec"
     shutil.copytree(spec_dir, target)
     for name in _carrying_files(target):
         if Path(name) != AUTHORITY_RELATIVE:

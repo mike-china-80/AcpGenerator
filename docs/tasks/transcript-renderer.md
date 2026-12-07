@@ -4,7 +4,7 @@ Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.m
 revision v7, task `T2` (plan §3 row `T2`, acceptance checks §4.8, measured
 properties §1.5, host scope §4.0.3, the "could not fail" substitutions §4.13).
 
-Norm: [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec) —
+Norm: [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec) —
 Part A §5.2 `R-A-01` (closed label set, one shape per label), Part A §16.8
 `R-A-02` (one renderer) and `R-A-03` (one redaction invariant). The three
 `R-A-01` consequences that are visible behaviour changes are enumerated in

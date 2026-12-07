@@ -23,7 +23,7 @@ from orchestration import delivery
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DELIVERY_PATH = REPO_ROOT / "orchestration" / "delivery.py"
-SPEC_PATH = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+SPEC_PATH = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
 TASK_BRANCH = "task/acpgen-v2.3.0"
 MERGED_SHA = "3f8a1c4d9e2b7a05c6d1e8f4b9a07c3d5e2f1a6b"

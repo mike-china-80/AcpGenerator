@@ -8,7 +8,7 @@
 | Scope | Documentation, plus one test module. No file under `spec/`, `orchestration/`, `acpgen/` or `agents/` is edited by this task. The one `tests/` path it adds is `tests/test_release_docs.py`, whose subject is the documentation this note and the release document carry (`AC-27`'s carrier agreement): the plan assigned it to `C2b`, and it lands here because the text it asserts lands here - an ordering change, not a scope change, recorded in section 2 and section 10.1 |
 | Measurement frame | win64 CPython **3.14.7** (`MSC v.1944 64-bit`, `Windows-11-10.0.26300-SP0`), sqlite **3.50.4**, repository `.venv`; every figure below is quoted with its command and the commit it was measured at, and today's commit is `17f18a4` (`git rev-parse HEAD`), tree clean (`git status --porcelain` -> 0 lines) at the moment of measurement |
 | Authority pin | `sha256` `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines, at commit `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` (section 9) |
-| Request | the release authority [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec); plan sections 2, 3, 4 and 5 |
+| Request | the release authority [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec); plan sections 2, 3, 4 and 5 |
 
 Every numeral in this note names the **model** that produced it - host,
 interpreter and commit - or is labelled *manual* with its reviewer. A derivation

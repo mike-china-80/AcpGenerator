@@ -2,7 +2,7 @@
 
 | Key | Value |
 | --- | --- |
-| Task | `achat-monitoring`: the twelve-verb monitoring layer of [spec/monitoring.spec](../../spec/monitoring.spec) |
+| Task | `achat-monitoring`: the twelve-verb monitoring layer of [spec/monitoring.spec](../../old_spec/monitoring.spec) |
 | Plan | [Reviewed plan, revision 4](../plans/achat-monitoring-plan.md) (approved; §4 increments I1–I6, §5 rulings, §5a register, §6 matrix) |
 | Branch | `task/acpgen-v2.3.0` (delivery ruling OD-5: commits on this branch, non-default-branch push, **no default-branch integration in this task**) |
 | Base of record | `cd3191a`, immutable cut point. Every baseline measurement is taken on a `git archive` extraction of a commit, never on a live worktree |

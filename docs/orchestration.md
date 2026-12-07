@@ -163,14 +163,14 @@ python -m orchestration status RUN_ID          # line 1: "phase dev (default)" w
   provenance, and `tokens.used = 1` cannot prove what ran. Rule 8's reservation
   record is a record an operator writes, not a control the console enforces.
 
-Spec: [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec)
+Spec: [spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec)
 §11.2, `R-A-12` to `R-A-14`.
 
 ## Generating from a specification file## Open operator questions (v2.3.0)
 
 When a step ends with open operator decisions, the console writes them to the
 run's questions register and prints the block of
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.5.
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §11.5.
 The verb reads that register back, so the questions survive the terminal that
 showed them.
 
@@ -206,7 +206,7 @@ python -m orchestration start RUN_ID
 ```
 
 Generation is incremental and resumes from existing local state
-([spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §18):
+([spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §18):
 `list` shows the runs already present in `.acp-orchestrator/`, `start RUN_ID`
 resumes the existing ACP thread instead of spawning a new one, attempts and
 transcripts append to the existing history, and both the GUI's live tail (v1.5,
@@ -256,7 +256,7 @@ python -m orchestration create acp path/to/manifest.json
 python -m orchestration start RUN_ID
 ```
 
-- Allowed step commands are the [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec) section 5
+- Allowed step commands are the [spec/acpgen_and_monitor.spec (Part B)](../old_spec/acpgen_and_monitor.spec) section 5
   set: `discover`, `select`, `suggest`, `validate`, `generate`, `deploy`,
   `diff`. All eight commands of that section are registered in the CLI, and all
   eight resolve to a real handler in this build; the CLI's fallback line
@@ -304,7 +304,7 @@ an ordered signature table (`codex-app-server`, `codex-acp`, `vibe-acp`,
 `acp-runtime`, …) and marked `external`: they are never signaled, and any
 control action on them is refused (`require_managed`). App Server workers
 spawned by this console are registered as `managed` `console-run` rows, one per
-run. See [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec).
+run. See [spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec).
 
 ## MCP server (L2)
 
@@ -400,7 +400,7 @@ preserved); attempts still running are skipped and `--dry-run` only reports.
 ## Agent control plane, transcripts, and MCP
 
 Since the agent-control-plane increments (see
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec)), the console
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec)), the console
 also exposes monitoring commands: `agents list` / `agents detect [--json]` /
 `agents discover [--json]` / `agents interrupt AGENT_ID`,
 `transcript RUN_ID STEP` and `transcript --external {codex,vibe}`,
@@ -429,7 +429,7 @@ managed console-run row, behind a modal confirmation dialog that defaults to
 tkinter or a display is missing, the command exits 1 with `Error: …` and no
 traceback. No network listener, no credentials, no signaling of foreign
 processes; snapshots never expose the spawn argv (`endpoint`) or token hashes.
-See [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §16 incl. §16.8 (v1.5)
+See [spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §16 incl. §16.8 (v1.5)
 and [command-line monitoring](monitoring.md).
 
 ## Keeping the machine awake during long runs
@@ -462,4 +462,4 @@ The console contract is covered by offline synthetic tests:
 - [Command-line monitoring](monitoring.md) — full monitoring command reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
 - [AGENTS.md](../AGENTS.md#team-workflow) — normative workflow policy.
-- [spec/acpgen_and_monitor.spec (Part B)](../spec/acpgen_and_monitor.spec) — the `acpgen` specification.
+- [spec/acpgen_and_monitor.spec (Part B)](../old_spec/acpgen_and_monitor.spec) — the `acpgen` specification.

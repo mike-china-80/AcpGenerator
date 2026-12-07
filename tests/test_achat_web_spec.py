@@ -29,7 +29,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SPEC = REPO_ROOT / "spec" / "achat-web.spec"
+SPEC = REPO_ROOT / "old_spec" / "achat-web.spec"
 
 # --- The required identifier set, family by family (plan section 8.2) --------
 

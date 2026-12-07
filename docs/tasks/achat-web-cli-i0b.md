@@ -2,7 +2,7 @@
 
 Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
 v7, increment `I0b` of §4 and the rows `AC-21`, `AC-29` and `AC-30` of §8.1.
-Request: [spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), 186 lines,
+Request: [spec/achat-web-cli.spec](../../old_spec/achat-web-cli.spec), 186 lines,
 French, sha256 `64d175dc17e0266397b5861cb4cd552c791171cd1ce509a6f49679c8411f2229`,
 **GRANTED as request scope only** and byte-unchanged
 (`git diff --quiet 1aaa4e2 -- spec/achat-web-cli.spec` → exit `0`).
@@ -37,7 +37,7 @@ tree. `C2` exists because a commit cannot carry its own SHA.
 
 | Commit | File | Writer | What the file carries |
 | --- | --- | --- | --- |
-| `C1` | [`spec/acpgen_and_monitor.spec`](../../spec/acpgen_and_monitor.spec) | `spec_specialist` | the `SE-2` re-issue, value for value, in its two expiry cells; and hunk C, the `### 11.4` pointer heading naming `spec/achat-web.spec` as the purchase component's one live text |
+| `C1` | [`spec/acpgen_and_monitor.spec`](../../old_spec/acpgen_and_monitor.spec) | `spec_specialist` | the `SE-2` re-issue, value for value, in its two expiry cells; and hunk C, the `### 11.4` pointer heading naming `spec/achat-web.spec` as the purchase component's one live text |
 | `C1` | [`tests/test_spec_truthup.py`](../../tests/test_spec_truthup.py) | `spec_specialist` | the register's landed six-field definition asserted by name, the `### 11.4` heading, and the empty register region `AC-29` reads |
 | `C1` | [docs/releases/v2.3.0.md](../releases/v2.3.0.md) | `documentalist` | the `SE-2` expiry rows, cell for cell; and the `Security status` row's appended void sentence |
 | `C1` | [docs/tasks/acpgen-v2.3.0-closure.md](acpgen-v2.3.0-closure.md) | `documentalist` | section 12.1's `SE-2` expiry rows, cell for cell, as the third carrier |

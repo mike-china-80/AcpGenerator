@@ -3,7 +3,7 @@
 Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md)
 revision v7, task `T1b-1a` (plan §3, acceptance checks in §4.5, conditions `C2`
 and `C3` in §4.3, identifier record `S1-21` in §1.4). Authority after this task:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 **Role note.** This note is written by the `documentalist` under the norm text of
 `agents/spec_specialist.md`, applied by the same session: no separate

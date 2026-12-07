@@ -41,7 +41,7 @@ life of the run. `dev` records that the Project Lead may bypass a non-critical
 issue to prove the concept (rule 8 of [agents/team_lead.md](../agents/team_lead.md));
 `prod` records that no bypass is taken. **The phase gates no step**: the steps and
 their order are the same in both phases. Spec:
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.2,
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §11.2,
 `R-A-12` to `R-A-14`.
 
 | Where | What it prints |
@@ -91,7 +91,7 @@ record an operator writes, not a control the console enforces.
 A step that ends with open operator decisions or clarification questions has them
 **persisted**, not merely printed: the run's `questions` verb reads them back, and
 the console writes them before it prints them. Spec:
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.5,
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §11.5,
 `R-A-21` and `R-A-23` to `R-A-27`.
 
 ```text
@@ -148,7 +148,7 @@ operator confirmation.
 Sandbox agents are managed rows, so control stays in ACP: never a signal. The
 worktree is code-tree isolation, not credential isolation: a sandbox agent
 runs as the same OS user as the operator. Spec:
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §19.
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §19.
 
 ## Transcripts
 
@@ -217,7 +217,7 @@ listener, no credentials, no signaling of foreign processes; WCAG 2.2 AA target
 with keyboard operability (F5 refresh, Ctrl+I interrupt). v1.5 adds a **live
 tail** of the selected transcript in the left pane (append-only, 1000-line cap,
 rotation reset, redaction at read time). Spec:
-[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §16
+[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §16
 incl. §16.8 (v1.5). The console keeps no web interface of its own: the loopback
 front end belongs to the application, as `acpgen gui` (Part B §20.2).
 
@@ -238,7 +238,7 @@ figures and the skip set are in
 
 - [Orchestration console](orchestration.md) — full guide with examples and manifests.
 - [Documentation index](README.md) — all project documentation.
-- [spec/acpgen_and_monitor.spec](../spec/acpgen_and_monitor.spec) — the release
+- [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec) — the release
   authority: Part A is the control plane and the L5 GUI, Part B is `acpgen`.
 - [README.md](../README.md#workflow-console) — console quick reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.

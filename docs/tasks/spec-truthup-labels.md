@@ -5,7 +5,7 @@ revision v7, task `T1b-1` (plan §3, condition list in §4.3, checks in §4.4).
 Decision applied: **Q1 = A** - Part C leaves the release authority,
 `spec/monitoring.spec` is its normative home, and that file's §0 is rewritten
 there. Authority after this task:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 **Role note.** This note is written by the `documentalist` under the norm text of
 `agents/spec_specialist.md`, authored by the same session: no separate

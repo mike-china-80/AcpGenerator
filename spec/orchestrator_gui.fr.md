@@ -134,5 +134,5 @@ n'entre dans l'image ni dans son environnement. Arrêt propre sur SIGTERM.
 ## Où sont les règles
 
 Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
-critères d'acceptation sont dans [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec)
+critères d'acceptation sont dans [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec)
 [AGENTS.md](../AGENTS.md) pour le flux de l'équipe de construction de se projet et le pin du blob. On ne construit pas le gui de monitoring.spec

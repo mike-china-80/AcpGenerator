@@ -69,7 +69,7 @@ from achat.monitoring import redact as achat_redact  # noqa: E402
 from orchestration import agents, mcp, monitor, transcripts, views  # noqa: E402
 from orchestration.state import Store  # noqa: E402
 
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 AUTHORITY_ITEM_HEADING = "**R-A-03 ("
 
 # The literal this module asserts. It is written here on purpose: the entry
@@ -961,8 +961,8 @@ def mutant_package(testcase):
     testcase.addCleanup(shutil.rmtree, root, True)
     package = root / "orchestration"
     shutil.copytree(REPO_ROOT / "orchestration", package)
-    (root / "spec").mkdir()
-    shutil.copy(AUTHORITY, root / "spec" / AUTHORITY.name)
+    (root / "old_spec").mkdir()
+    shutil.copy(AUTHORITY, root / "old_spec" / AUTHORITY.name)
     return root, package
 
 

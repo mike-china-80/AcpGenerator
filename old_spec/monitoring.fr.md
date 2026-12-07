@@ -38,8 +38,8 @@ Toutes les clauses normatives et leurs checks sont dans
 [spec/monitoring.spec](monitoring.spec). La spécification `orchestrator_gui` de
 la surface web/Docker est **retirée** de `spec/` et n'est **pas en vigueur** :
 aucune clause de ce build n'en provient. Il reste son miroir lisible par un
-humain [orchestrator_gui.md](orchestrator_gui.md) (français :
-[orchestrator_gui.fr.md](orchestrator_gui.fr.md)). Le composant ne revient que
+humain [orchestrator_gui.md](../spec/orchestrator_gui.md) (français :
+[orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md)). Le composant ne revient que
 par la porte d'approbation de l'autorité, comme amendement de la partie A
 section 2 revu au blob qu'il crée (trace :
 [la note de coupe de release v2.3.0](../docs/tasks/acpgen-v2.3.0-release-cut.md)

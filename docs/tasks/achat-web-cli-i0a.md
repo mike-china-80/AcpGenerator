@@ -2,7 +2,7 @@
 
 Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
 v7, increment `I0a` of §4 and the row `AC-33` of §8.1. Request:
-[spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), 186 lines, French,
+[spec/achat-web-cli.spec](../../old_spec/achat-web-cli.spec), 186 lines, French,
 sha256 `64d175dc…`, **GRANTED as request scope only** and byte-unchanged.
 Artefact: [docs/plans/achat-web-cli-intake.md](../plans/achat-web-cli-intake.md).
 Contributions that write the rules this increment lands:

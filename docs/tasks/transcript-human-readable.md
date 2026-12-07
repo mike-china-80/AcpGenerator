@@ -1,6 +1,6 @@
 # Human-readable transcript lines (Part A v1.12 amendment, next version)
 
-Specification: [spec/acpgen_and_monitor.spec (Part A)](../../spec/acpgen_and_monitor.spec)
+Specification: [spec/acpgen_and_monitor.spec (Part A)](../../old_spec/acpgen_and_monitor.spec)
 v1.12 amendment — §5.2 (pretty mode / `--follow`), §16.8 (GUI live tail),
 §13 increments row.
 

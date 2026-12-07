@@ -155,7 +155,7 @@ class ComponentSpecOwnershipPredicateTests(unittest.TestCase):
 
     def test_deleting_the_part_c_owner_row_reddens(self):
         planted = self.bullet.replace(
-            "  `spec/monitoring.spec` (Part C) and ", "  ", 1
+            "  `old_spec/monitoring.spec` (Part C) and ", "  ", 1
         )
         self.assertNotEqual(planted, self.bullet, "the planting must change the text")
         self.assertIn(

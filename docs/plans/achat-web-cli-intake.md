@@ -10,11 +10,11 @@ Written by the `documentalist` at increment `I0a` of
 | Key | Value |
 | --- | --- |
 | Run | The orchestration run of the `implement` step, branch `task/acpgen-v2.3.0`, tree `c3723b3` (`git rev-list --left-right --count origin/task/acpgen-v2.3.0...HEAD` → `0 8`). The branch is shared: another request's thread commits on it. |
-| Request | [`spec/achat-web-cli.spec`](../../spec/achat-web-cli.spec) — 186 lines, French, sha256 `64d175dc17e0266397b5861cb4cd552c791171cd1ce509a6f49679c8411f2229`, **GRANTED as request scope only** and byte-unchanged (`D-10`). |
+| Request | [`spec/achat-web-cli.spec`](../../old_spec/achat-web-cli.spec) — 186 lines, French, sha256 `64d175dc17e0266397b5861cb4cd552c791171cd1ce509a6f49679c8411f2229`, **GRANTED as request scope only** and byte-unchanged (`D-10`). |
 | Deliverable type | A command-line application: one console script `achat-web` plus `python -m achat_web`, one run of the existing monitoring store, and one standalone HTML report file opened through `file://`. Not a service, not a GUI, not an MCP surface (request §3). |
 | Affected components | New package `achat_web/` (fifteen modules, no `actions.py`); `pyproject.toml` (two hunks, one commit); `achat/` **byte-unchanged**; `spec/acpgen_and_monitor.spec` (`C1`/`C2`); `AGENTS.md` (`I1a`); new `spec/achat-web.spec` (`I1`); `docs/**`; `tests/test_web_*.py` and `tests/fixtures/web/**`. |
-| Governing spec | [`spec/acpgen_and_monitor.spec`](../../spec/acpgen_and_monitor.spec) is the release authority for procedure and version, at the committed blob `5364a72a…` / 3251 lines. The normative home of this component's rules, `spec/achat-web.spec`, does **not exist yet**: `I1` lands it, and `DEV-WEB-4` records that ordering departure. |
-| Reference | [`spec/monitoring.spec`](../../spec/monitoring.spec) — `8140ed22…` / 127 lines, gate **GRANTED**, unchanged by this work. |
+| Governing spec | [`spec/acpgen_and_monitor.spec`](../../old_spec/acpgen_and_monitor.spec) is the release authority for procedure and version, at the committed blob `5364a72a…` / 3251 lines. The normative home of this component's rules, `spec/achat-web.spec`, does **not exist yet**: `I1` lands it, and `DEV-WEB-4` records that ordering departure. |
+| Reference | [`spec/monitoring.spec`](../../old_spec/monitoring.spec) — `8140ed22…` / 127 lines, gate **GRANTED**, unchanged by this work. |
 | Plan | [docs/plans/achat-web-cli-plan.md](achat-web-cli-plan.md) revision v7, approved by the operator through the orchestration console with the six consequences of its §10.4. |
 | Contributions | [docs/plans/achat-web-cli-contributions.md](achat-web-cli-contributions.md) — the rule bodies and the ten consultations of `§34`–`§55`. |
 

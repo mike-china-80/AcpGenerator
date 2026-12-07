@@ -4,7 +4,7 @@ Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.m
 revision v7, task `T1a` (plan §4.2). Decisions applied: **OD-1 = B** (repoint the
 readers and amend the frozen seam clause) and **Q2 = A** (`spec/acpgen.spec` is
 deleted). Authority after this task:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 **Two commits, one unpushed window.** Commit 1 switches the reader, amends the
 two specification clauses, repoints the three path constants, rewrites the two

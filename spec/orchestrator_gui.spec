@@ -16,7 +16,7 @@ Ollama model (R-OG-13) and the points still open (§13).
 
 This text is a draft. It binds no build until it re-enters through the approval
 gate as an amendment of Part A section 2 of
-[acpgen_and_monitor.spec](acpgen_and_monitor.spec). Where it and that authority
+[acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec). Where it and that authority
 disagree, the authority wins. The console's own rules are defined there and are
 cited here, not restated.
 
@@ -46,7 +46,7 @@ default; every mutating action requires a separate operator confirmation.
 
 **Out of scope.**
 
-- Building a GUI for [monitoring.spec](monitoring.spec): the local `achat
+- Building a GUI for [monitoring.spec](../old_spec/monitoring.spec): the local `achat
   monitor` tkinter window stays what that component defines.
 - Docker traffic monitoring and inspection for Ollama: refused, because a second
   control would spend the single mutating action of the local surface
@@ -263,6 +263,6 @@ NOT be shared with a common project.
 ## 15. References
 
 - [orchestrator_gui.fr.md](orchestrator_gui.fr.md): the text this version follows.
-- [acpgen_and_monitor.spec](acpgen_and_monitor.spec): the governing authority.
-- [monitoring.spec](monitoring.spec): the `achat` verbs mirrored in §5.
+- [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec): the governing authority.
+- [monitoring.spec](../old_spec/monitoring.spec): the `achat` verbs mirrored in §5.
 - [AGENTS.md](../AGENTS.md): team workflow and the blob pin.

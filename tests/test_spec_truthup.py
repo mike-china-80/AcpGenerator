@@ -42,7 +42,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 from orchestration import delivery, transcripts  # noqa: E402
 
-SPEC_DIR = REPO_ROOT / "spec"
+SPEC_DIR = REPO_ROOT / "old_spec"
 AUTHORITY = SPEC_DIR / "acpgen_and_monitor.spec"
 MONITORING = SPEC_DIR / "monitoring.spec"
 

@@ -50,7 +50,7 @@ METADATA_FIXTURES = TESTS_DIR / "fixtures" / "metadata"
 MODEL_FIXTURES = TESTS_DIR / "fixtures" / "models"
 GOLDEN = METADATA_FIXTURES / "CDC_VIEW.json"
 MODEL_FIXTURE = MODEL_FIXTURES / "acp_model.yaml"
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
 HEADER = "name                        columns  rows      status\n"
 PINNED_FILE_RUN = (

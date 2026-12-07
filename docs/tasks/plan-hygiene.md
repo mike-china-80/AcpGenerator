@@ -2,7 +2,7 @@
 
 Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md)
 revision v7, tasks `T0` and `T1a`. Authority:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec),
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec),
 `authority@c688a1b4` = 2667 lines (measurement M1). Owner of this note: the
 Documentalist, as `T0`'s single writer.
 

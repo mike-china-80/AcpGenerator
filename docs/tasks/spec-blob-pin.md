@@ -8,8 +8,8 @@ procedure: [AGENTS.md](../../AGENTS.md), "Specification custodianship and the
 blob pin" (landed by `T0`).
 
 Test module: [tests/test_spec_blob_pin.py](../../tests/test_spec_blob_pin.py).
-Authority: [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec).
-Component spec: [spec/monitoring.spec](../../spec/monitoring.spec).
+Authority: [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
+Component spec: [spec/monitoring.spec](../../old_spec/monitoring.spec).
 
 Host for every measurement in this note: **win64, CPython 3.14.7**
 (`3.14.7 (tags/v3.14.7:823f032, Aug 5 2026, 10:51:32) [MSC v.1944 64 bit

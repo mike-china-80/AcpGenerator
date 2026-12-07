@@ -1,7 +1,7 @@
 # Task note: the console never waits on stdin
 
 Source: direct operator request. Governing text:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec) Part A,
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec) Part A,
 `R-A-20`, §18 and `S1-28`.
 
 ## What changes for the user

@@ -21,7 +21,7 @@ Submit completed documentation to the Project Lead for integration, verification
 ## End-of-run authority documentation
 
 At the end of every run, before final verification, the Documentalist writes
-into the release authority `spec/acpgen_and_monitor.spec` (Part A, the part
+into the release authority `old_spec/acpgen_and_monitor.spec` (Part A, the part
 that owns the agent control plane) one section documenting:
 
 - **the ACP flow**: the full request flow — operator → Project Lead intake,
@@ -37,7 +37,7 @@ that owns the agent control plane) one section documenting:
   show/stop/resume/retry/approve, the agent control plane (agents
   list/detect/discover/interrupt/kill), sandboxes, the stdio MCP server and
   the `agent-monitoring` GUI;
-- **the monitoring**: the Part C pointer to `spec/monitoring.spec` and the
+- **the monitoring**: the Part C pointer to `old_spec/monitoring.spec` and the
   `achat` verb set.
 
 The write follows the standing blob-pin rule (`AGENTS.md`, "Specification

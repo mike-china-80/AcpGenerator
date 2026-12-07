@@ -4,7 +4,7 @@ Record of the three commits (four SHAs) that landed on `task/acpgen-v2.3.0` whil
 the plan was under review, and the operator's decision **O-1 = RATIFY** (plan
 §1.3, §5.1). Content owner: `tester`; reviewer: `itso` (plan §3, §4.1). Written
 by the Documentalist as `T0`'s single writer. Authority at the time of writing:
-[spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec),
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec),
 `authority@c688a1b4` = 2667 lines.
 
 Host for every suite figure: win64, CPython 3.14.7 (MSC v.1944 64-bit,

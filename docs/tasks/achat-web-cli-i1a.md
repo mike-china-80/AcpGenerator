@@ -2,7 +2,7 @@
 
 Plan: [docs/plans/achat-web-cli-plan.md](../plans/achat-web-cli-plan.md) revision
 v7, increment `I1a` of §4, the text of §7.4 and row `AC-24` of §8.1.
-Request: [spec/achat-web-cli.spec](../../spec/achat-web-cli.spec), the operator's
+Request: [spec/achat-web-cli.spec](../../old_spec/achat-web-cli.spec), the operator's
 French request, byte-unchanged (`git diff --quiet 1aaa4e2 --
 spec/achat-web-cli.spec` exits `0`).
 Authoring rules: plan §5 (ownership), §6.2 `D-46`, §6.4 `D-86`, §7.4.

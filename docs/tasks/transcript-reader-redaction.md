@@ -28,7 +28,7 @@ Plan: [docs/plans/acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.m
 revision v7, task `T2b` (plan §3 row `T2b`, acceptance checks §4.8, condition
 `C4` in §4.3, residues register §6).
 
-Norm: [spec/acpgen_and_monitor.spec](../../spec/acpgen_and_monitor.spec) —
+Norm: [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec) —
 Part A §16.8 `R-A-03`, quoted here by heading:
 
 > **`R-A-03` (one redaction invariant, one masked form, two closed sets).**

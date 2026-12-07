@@ -1,7 +1,7 @@
 # `achat` monitoring and control — operator guide
 
 Everything an operator needs to watch, inspect, rotate and (with a token) control achat runs. The
-layer is the twelve verbs of [spec/monitoring.spec](../spec/monitoring.spec), delivered by the
+layer is the twelve verbs of [spec/monitoring.spec](../old_spec/monitoring.spec), delivered by the
 [achat-monitoring task note](tasks/achat-monitoring.md); its conformance register lives there and not
 here.
 
@@ -361,7 +361,7 @@ flowchart LR
 
 - [achat-monitoring task note](tasks/achat-monitoring.md) — the authoritative conformance register, the
   acceptance evidence and the known limitations.
-- [spec/monitoring.spec](../spec/monitoring.spec) — the request this layer implements.
+- [spec/monitoring.spec](../old_spec/monitoring.spec) — the request this layer implements.
 - [Command-line monitoring](monitoring.md) — the `orchestration` console this layer duplicates
   conventions from, and the differences are deliberate: the log location, the `ERROR:`/`Error:` split
   and the missing `Next:` line on refusals.

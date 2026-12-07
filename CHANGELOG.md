@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Every file of `spec/` except `orchestrator_gui.*` moved to `old_spec/`
+  (source: operator request), contents unchanged. The release authority is
+  still in force, now read from `old_spec/acpgen_and_monitor.spec`.
+
 - **Nothing blocks in a `dev` run** (source: operator decision;
   `spec/acpgen_and_monitor.spec` `S1-29`): open decisions and findings, security
   included, are recorded as reservations in `docs/tasks/run-<RUN_ID>-decisions.md`

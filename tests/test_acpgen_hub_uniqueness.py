@@ -43,7 +43,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
 
 GOLDEN = TESTS_DIR / "fixtures" / "golden"
-AUTHORITY = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 NOTE = REPO_ROOT / "docs" / "tasks" / "hub-key-uniqueness.md"
 
 HUB_DDL = (

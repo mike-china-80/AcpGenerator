@@ -32,7 +32,7 @@ from pathlib import Path
 import support.staticscan as staticscan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SPEC_PATH = REPO_ROOT / "spec" / "acpgen_and_monitor.spec"
+SPEC_PATH = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
 TITLE_RE = re.compile(r"<title>([^<]*)</title>")
 H1_RE = re.compile(r"<h1>([^<]*)</h1>")
