@@ -102,8 +102,11 @@ jamais partagés avec un projet commun.
 - **Bouton « Tester »** : nombre de modèles détectés (0 modèle quand rien
   n'est branché).
 - **Agents pas encore branchés** (Qwen Code, Kimi Code) : connexion dans un
-  terminal WSL via `./host_bridge/agent_clis_setup.sh` (ou directement `qwen`,
-  puis `kimi login --region global`) ; une fois connectés, le hub peut s'en
+  terminal WSL avec vos propres CLI de fournisseur (ou un script d'assistance
+  côté hôte nommé `./host_bridge/agent_clis_setup.sh` si vous en gardez un sur
+  la machine — ce dépôt ne le porte pas, donc son absence est un prérequis côté
+  hôte et non un livrable manquant), ou directement `qwen`, puis
+  `kimi login --region global` ; une fois connectés, le hub peut s'en
   servir comme les autres. Pour Kimi, l'abonnement Kimi for Coding
   (kimi.com) n'est pas lu ici ; le mode clé API montrerait le solde Moonshot.
 - **Ollama (modèle local)** : carte « Activé » — image

@@ -164,6 +164,11 @@ DECLARED_HEADINGS = (
     # phase carries the rendering, the stored provenance and the token binding.
     (DOCUMENT_AUTHORITY, "A", "11.2", "Run entry phase"),
     (DOCUMENT_AUTHORITY, "B", "13", "Connections and secrets"),
+    # Appended by the remediation plan's act A (`S1-27`): Part A section 21, the
+    # security review record and the release gate. The set equality moves with
+    # the heading in the same blob, so `DECLARED_HEADINGS` goes from eight
+    # authority locators to nine and stays the whole security clause set.
+    (DOCUMENT_AUTHORITY, "A", "21", "Security review record and the release gate"),
     # Part C's normative home, located by its **translated** title: `T1b-1`
     # replaced the French heading with the English one under AGENTS.md's
     # Language rule, and this module pins the English title and rejects the

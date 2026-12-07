@@ -101,15 +101,20 @@ AMENDED_BLOCKS = (
     # recommendation register of §11.3 and its one keyed requirement `R-A-15`.
     ("### 11.3 Post-implementation recommendation register (normative)", 1),
     # Added by the orchestrator-GUI re-entry landing (`I2a`): the console's
-    # questions, its mask and its writer identity, seven ids. The count is a
+    # questions, its mask and its writer identity. Ten ids since the remediation
+    # plan's act A (`S1-27`) mints `R-A-39`..`R-A-41` here. The count is a
     # non-vacuity condition, never a red: an absent block raises on the heading
     # lookup first.
-    ("### 11.5 Console questions, masking and writer identity (normative)", 7),
+    ("### 11.5 Console questions, masking and writer identity (normative)", 10),
     # Added by the same landing's second write (`I7`): the end-of-run
     # documentation `AGENTS.md` owes - the flow, the eleven profiles and the
     # console - four ids. The heading is Part A's, and the lookup takes the
     # first match in the file, so Part B's `## 20` is never read here.
     ("## 20. The ACP flow, the eleven profiles and the console", 4),
+    # Added by the remediation plan's act A (`S1-27`): Part A's security review
+    # record and the release gate, five ids. The heading sits in Part A, before
+    # `## Part B`, so the part letter the pin declares is `A`.
+    ("## 21. Security review record and the release gate (normative)", 5),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -480,6 +485,10 @@ class RequirementDisciplineTests(unittest.TestCase):
         declared = [f"R-A-{number:02d}" for number in range(1, 16)]
         declared += [f"R-A-{number:02d}" for number in (20, 21, 23, 24, 25, 26, 27)]
         declared += [f"R-A-{number:02d}" for number in (30, 31, 32, 33)]
+        # The remediation plan's act A (`S1-27`): four amendments carried by
+        # existing ids, and eight mints - `R-A-34`..`-38` in the new section 21
+        # and `R-A-39`..`-41` in section 11.5.
+        declared += [f"R-A-{number:02d}" for number in range(34, 42)]
         self.assertEqual(ids, declared)
         for held in ("R-A-22", "R-A-28", "R-A-29"):
             self.assertNotIn(held, ids, "a held id is not a landed id")
@@ -500,7 +509,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 27)]
+        expected = [f"S1-{number:02d}" for number in range(1, 28)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)

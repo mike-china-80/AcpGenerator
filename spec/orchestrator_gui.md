@@ -93,8 +93,11 @@ a common project.
 - **"Test" button**: the number of detected models (0 models when nothing is
   connected).
 - **Not-yet-connected agents** (Qwen Code, Kimi Code): connect them in a WSL
-  terminal via `./host_bridge/agent_clis_setup.sh` (or `qwen` directly, then
-  `kimi login --region global`); once connected, the hub can use them like the
+  terminal with your own provider CLIs (or a host-side helper script named
+  `./host_bridge/agent_clis_setup.sh` if you keep one on the host — this
+  repository does not carry it, so its absence is a host-side prerequisite and
+  not a missing deliverable), or directly with `qwen`, then
+  `kimi login --region global`; once connected, the hub can use them like the
   others. For Kimi, the Kimi for Coding subscription (kimi.com) is not read
   here; API-key mode would show the Moonshot balance.
 - **Ollama (local model)**: an "Enabled" card — image

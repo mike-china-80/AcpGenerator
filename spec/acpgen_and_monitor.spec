@@ -1079,9 +1079,21 @@ to stay put.
 | Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
 | Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
 | Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
-| Expiry (UTC) | `2027-02-06T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
+| Expiry (UTC) | `2027-02-20T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
 | Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) the first write under the authority **file** `spec/acpgen_and_monitor.spec` after the landing that writes this cell, touching `R-A-12`, `R-A-13` or `R-A-14`, or that file's security clause set - the landing that carries this re-issue is consumed and does not count; (c) the first bypass taken with no recorded reservation. |
 | Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
+
+The acceptance `SE-2` records expired before the write that follows this
+paragraph, and the write re-issues it under a new operator decision with exactly
+one field changed, `Expiry (UTC)`. Under the content reading its earlier event
+(b) fired at `af15a06`, the first authority write after the landing that wrote
+the cell (`a0354c3`) that touches `R-A-12`, `R-A-13` or `R-A-14`; because the
+landing that carries the re-issue is consumed by it and does not count, that
+landing is the last write at which the security clause set can widen without
+firing the widened event the same landing creates, `DECLARED_HEADINGS` moving
+from eight authority locators to nine with `## 21`. `SE-2` reads neither live nor
+discharged: an acceptance not re-reviewed at its boundary reads
+`EXPIRED — re-decision required`, and a delegate signs no formal acceptance.
 
 **`SE-1`, six fields.** Quoted verbatim in the release document (§14.1), with a
 separately labelled registration row carrying these same six field names,
@@ -1149,10 +1161,17 @@ SHALL NOT read standard input when `--no-stdin` is given: a step that ends with
 open operator decisions has them printed - the sentence `The agent needs
 operator decisions …` followed by the block of `R-A-24` - and the run exits `1`,
 exactly as on a non-TTY, even in an interactive terminal, so a scripted or
-supervised run can never hang on a prompt it cannot answer.
-*Check:* `grep -c no-stdin spec/acpgen_and_monitor.spec` reads `>=1` and
+supervised run can never hang on a prompt it cannot answer; the block is printed
+whether or not the register write succeeds, because a decision stored is not a
+decision shown; where the write is refused, the block is composed from the
+questions the step reports and the store is read for nothing.
+*Check:* `grep -c no-stdin spec/acpgen_and_monitor.spec` reads `>=1`,
 `tests/test_orchestration_no_stdin.py` drives a fixture in which the decisions
-are printed and the process exits `1` with `--no-stdin` on a TTY-shaped stdin.
+are printed and the process exits `1` with `--no-stdin` on a TTY-shaped stdin,
+and the same suite drives the printed-decisions path with a refused register
+write - planted as a `BEFORE INSERT … RAISE(ABORT)` trigger on the fixture's
+store - which prints the sentence, every question, the block and exactly one
+`Error:` line on stderr with exit `1`.
 
 **R-A-21 (the register is deleted with its run).** `drop run` SHALL clear,
 statement by statement inside the same write transaction and before the
@@ -1195,16 +1214,38 @@ prefixed `Q{j}/{n} ` with `j` from 1 and `n` the number of questions; one option
 row per option, indented two spaces and shaped `  {j}) {label}`; the endorsed
 option appending the literal ASCII ` (recommended)`, that marker reserved before
 truncation so an endorsed label's budget is `80 - len(prefix) - 14`; the order
-mask, then clip, then truncate; plain ASCII, a non-ASCII character rendered `?`;
-no line above 80 columns; and one closing line reading `Answer through the
-operator_delegate in the primary thread; nothing is answered from this
-command.` At most one ` (recommended)` appears per question, and an empty
-register prints `No open questions for RUN.` and exits `0`.
+mask, then clip, then truncate; plain ASCII, every character above code point
+126 rendered through the enumerated fold of this clause before the budget is
+measured, and any character the fold does not map rendered `?`; no line above 80
+columns; and the closing sentence printed as exactly two lines at column 0, of
+widths `59` and `38`: `Answer through the operator_delegate in the primary
+thread;` and `nothing is answered from this command.` At most one
+` (recommended)` appears per question, and an empty register prints
+`No open questions for RUN.` and exits `0`. An ordinal that is not an integer in
+`1..999` is printed `-`, and a stored ordinal is never echoed unvalidated; the
+literal ` (recommended)` is removed from a label at print, after masking and
+before the budget, every occurrence and never by truncation. The fold is
+enumerated, it maps only code points above 126, and it may lengthen a value:
+
+| From | To |
+| --- | --- |
+| `é è ê à â ç ô î û ù ë ï ü` | `e e e a a c o i u u e i u` |
+| `« »` | `"` |
+| `— –` | `-` |
+| `…` | `...` |
+| `→` | `->` |
+| `§` | `Sec.` |
+| any character above 126 not in the table | `?` |
+
 *Check:* in-module `max(len(line)) <= 80` and one ` (recommended)` per endorsed
 question, plus an artefact probe under a temporary working directory where
 `awk 'length>80'` reads `0`, `LC_ALL=C grep -c '[^ -~]'` reads `0` on a French
 fixture, and a 300-column label, a 300-column question text and a French label
-each keep the marker and the budget.
+each keep the marker and the budget; the count of characters above code point
+126 reads `0` on the mapped fixtures and `1` for one unmappable character, the
+two closing lines are read from the module constants and their widths sum with
+the separator to the sentence's length, a `TEXT` ordinal prints `-`, and the
+marker count reads `1` on an endorsed row and `0` on an unmarked one.
 
 **R-A-25 (no endorsement, no marker).** When the producer set no endorsement the
 block SHALL print no marker and no substitute for one: no colour, no weight, no
@@ -1229,9 +1270,65 @@ additive only: it never calls `executescript`, because that call commits the
 enclosing `BEGIN` silently and leaves a half-created register that no later open
 can detect; a register found half-created is refused with one `Error:` line
 naming the file, and the seven tables of the store are untouched by that refusal.
+At the open, before the migration is decided, the writer reads `sqlite_master`
+once and compares it with the full guarded-register object set - the three
+register tables, the endorsement index and every guard object - and enters the
+migration when any object of that set is absent; inside its `BEGIN IMMEDIATE`
+the migration re-reads the same snapshot, while the partial-register refusal
+above counts tables only, so a store carrying the register tables and lacking a
+guard object is migrated and never refused.
 *Check:* an injected failure before the commit leaves the store at its previous
-table set, a half-register fixture is refused with the named sentence, and
-`grep -c executescript orchestration/state.py` reads the pre-existing count only.
+table set, a half-register fixture is refused with the named sentence,
+`grep -c executescript orchestration/state.py` reads the pre-existing count only,
+with `set_trace_callback` recording every statement of one open none of them
+names a stored object's body, a pre-guard population reads `0` triggers before
+the open and exactly `1` after, a third open still reads `1` with
+`foreign_key_check` empty and `PRAGMA application_id` unchanged, and a partial
+register still refuses with the named sentence.
+
+**R-A-39 (a recorded answer is not rewritten).** A recording that would replace a
+question row whose `state` is not `open` SHALL raise one `WorkflowError` carrying
+the sentence `A recorded answer is not rewritten.`, inside the write transaction
+and before any delete, so that no `sqlite3.IntegrityError` reaches the operator
+and no row is left half-replaced; the migration creates one guard object, a
+`BEFORE INSERT` trigger on `questions` that raises the same sentence when
+`NEW.state` is not `open`, and that trigger is a backstop over insert-shaped
+rewrites only, because the delete path this contract also governs is guarded by
+no object in the store.
+*Check:* a fixture that records an answered question again reads one
+`WorkflowError` with the sentence, the row and its options intact and
+`foreign_key_check` empty; one open leaves exactly one trigger, which refuses
+both a guarded upsert and a bare `INSERT OR REPLACE`; a plant that drops the
+code-side refusal while keeping the trigger reddens the refusal limb, and a plant
+that erases by delete-then-insert with the pre-read removed reddens the delete
+limb.
+
+**R-A-40 (the register is replaced as a set).** One recording for a
+`(run, attempt)` SHALL replace that attempt's register as a set rather than merge
+it: inside one write transaction it deletes the attempt's option rows first and
+its question rows second, then inserts, because `question_options` references
+`questions` with `ON DELETE NO ACTION` and the constructor sets
+`foreign_keys = ON`, so the reverse order raises an integrity error and a plain
+question delete leaves orphan option rows. A question the producer no longer
+reports is gone, and so is an option it no longer reports; the delete never
+reaches an answered row, because the refusal of `R-A-39` precedes it in the same
+transaction.
+*Check:* recording `[a,b,c]` then `[z]` reads `['z']` for the questions and for
+the options, one transaction is observable, `foreign_key_check` is empty under
+`foreign_keys=ON`, and two plants redden the row - the reversed delete order, and
+a recorder that keeps the per-ordinal upsert.
+
+**R-A-41 (the block prints the attempt the step holds).** The `questions` verb
+SHALL print only the rows of the attempt the run's current step holds; `retry()`
+marks the superseded attempts' `open` rows `withdrawn` inside its own
+transaction, before it releases the step's current attempt, so the retry window
+prints the empty register rather than a stale question. Selection alone is not
+enough and this clause says so: between the withdrawal and the next claim there
+is no current attempt, and a join-only implementation prints the empty state
+while rows are open.
+*Check:* a fixture with two open attempts reads one attempt's questions; after
+`retry()` the superseded rows read `withdrawn` and the window prints the empty
+state; a plant that deletes the withdrawal statement reddens the row.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
@@ -2239,14 +2336,104 @@ budget, marker text or truncation order, states no refresh cadence for any
 surface, and claims no accessibility conformance: the console prints plain ASCII
 with no ANSI escapes (§2), and every rendered or traversed subject stays
 `blocked (BLK-WEB-RENDER)` until a surface that renders one is measured.
-*Check:* the section carries `R-A-24` and `R-A-25`, carries no width figure, no
-refresh cadence and no conformance word, and a planted width figure reddens.
+*Check:* a token predicate over this section's own window - from its heading to
+the next level-2 heading - reads `0` occurrences of the claim-bearing vocabulary
+this clause forbids, and the clause names that vocabulary without writing the
+literal the section itself is asserted to lack; the window it reads is stated
+here rather than implied.
 
 **R-A-33 (the monitoring pointer).** The monitoring of a run SHALL be reached
 through Part C and its own text, `spec/monitoring.spec`, which this section
 names once and whose behaviour it does not restate.
 *Check:* the file's own name appears once in this section, the section carries no
 `achat` verb, and the Part C pointer of `R-A-07` remains the second carrier.
+
+---
+
+## 21. Security review record and the release gate (normative)
+
+Part A carried its security obligations in prose: the consultation table lived in
+a task note, a disclosure's preconditions were read out of a note's paragraphs,
+the gate an in-range advisory imposes was stated in a release document, and the
+two corpora an audit prefix and a verified backup add were recorded in no
+inventory at all. This section states those four subjects once, normatively, and
+it binds the landings that follow the blob which writes it rather than any
+landing before it.
+
+**R-A-34 (the consultation record and the refusal default).** The mandatory
+consultation set is the one enumerated in `docs/dependency-advisories.md` §1, and
+it is closed: a source enters it only by a dated row of that section. A security
+review SHALL record, in `docs/tasks/acpgen-v2.3.0-closure.md` §12, one row per
+source of that set carrying the source's name, its URL, its UTC stamp and its
+result; a source that refuses automated access is recorded `REFUSED` and never as
+a clean row; a dated consultation that already exists is cited by its catalogue
+version and its stamp rather than repeated; while any source of the set is
+unconsulted for the reviewed blob, the verdict issued at that blob reads
+`WITHHELD`; and no task note, plan, changelog entry or release document describes
+the consultation as clean, or a security identifier as closed. A gap is lifted by
+one act only - a written, time-bound acceptance by the operator that names the
+source, the blob, its UTC expiry and its earlier event - and an unconsulted
+source is lifted by none, because an unconsulted source is not a clean one; the
+gap stays visible in every later review, and the acceptance is quoted with its
+expiry wherever the verdict is read.
+*Check:* the record carries one row per source with its URL and a UTC stamp, a
+`REFUSED` row wherever a source refused, and one row per identifier of the
+in-range set; a verdict recorded at a blob whose set is incomplete reads
+`WITHHELD`; a `REFUSED` source carries either no acceptance or an acceptance with
+a UTC expiry and an earlier event; and a plant that replaces a dated row with
+`clean` reddens the test that reads the table.
+
+**R-A-35 (a disclosure names each precondition of the vector).** A record that
+discloses an in-range vulnerability SHALL name the vector's preconditions and
+state, per precondition, whether the tree meets it, on measured evidence; a
+scoping sentence rests on no call-site search alone where the vector's
+precondition is a file the tree opens, a mode the tree can be read from, or an
+artefact the tree can be handed.
+*Check:* each in-range identifier's row carries a precondition table with one
+measurement per precondition, and a plant that deletes one precondition clause
+reddens it.
+
+**R-A-36 (an in-range Critical, High or Medium blocks the landing).** A
+**landing** is the merge of a task branch into the default branch, and the blob
+that writes a clause does not bind its own landing. A confirmed vulnerability of
+Critical or High severity in an **in-range** component - one listed in
+`docs/dependency-advisories.md` §2 - SHALL block the landing that ships it,
+regardless of measured unreachability, and a confirmed Medium blocks on the same
+terms unless non-exploitability is demonstrated with evidence whose preconditions
+the tree meets. Closing an exploit precondition is a mitigation and never a lift.
+Three acts lift the block and no fourth: an upgrade that moves the component out
+of range, re-measured at the same blob; the Medium's demonstrated
+non-exploitability; and the operator's written, time-bound acceptance naming the
+identifier, the component, the version, the blob, its UTC expiry and its earlier
+event. A lift remains visible in every subsequent review, with its act and its
+expiry.
+*Check:* the release document's security-status row names each in-range
+identifier with one of the three dispositions and no bare `disclosed`, and a
+plant that removes one disposition reddens the row.
+
+**R-A-37 (the audit prefix is a prefix, and it binds its first writer).**
+`audit.token_prefix` SHALL carry at most eight hexadecimal characters of
+`tokens.id` and never the token's full digest; the column is bare `TEXT`, no
+schema constraint binds it, and no statement writes it today, so the bound binds
+the first statement that does and that writer enforces it.
+*Check:* today the row reads `PRAGMA table_info(audit)` as bare `TEXT` and
+`grep -c 'INSERT INTO audit' orchestration/*.py` as `0`, so the clause claims no
+enforcement it does not have; at the first producer the row reads the written
+value as hexadecimal and at most eight characters, and a plant that writes a
+sixty-four-character prefix reddens it.
+
+**R-A-38 (a landing names the corpora it puts at rest).** A landing that adds a
+corpus to the store, to the transcript tree or to the run environment - and a
+verified backup this document orders - SHALL name it in
+`docs/tasks/orchestrator-gui.md` with its mask, its lifetime and its fate:
+whether the bytes survive the deletion of the row that holds them, measured, and
+the act that clears them where one exists. A lifetime stated here is a bound a
+later landing may shorten but never extend silently.
+*Check:* the note carries one row per corpus with a mask cell, a lifetime cell and
+a bytes-survive cell, including `attempts.result`, `runs.request`, `steps.args`,
+`run_env.value`, `tokens.id`, `audit.token_prefix`, the rotation archives, the
+rollback journal, the whole-store copy and `questions.answer`; a plant that
+deletes one row reddens the test that reads the table.
 
 ---
 
@@ -3222,8 +3409,8 @@ clause that withdraws it, with its replacement named beside it - excepting a
 withdrawn *version value*, which also survives in the `S1` item that recorded it
 at its own landing, because a record is never rewritten to look live.
 *Check:* `tests/test_spec_truthup.py` asserts the item **markers**: `S1-01` to
-`S1-26` each appear exactly once as an item marker, the marker sequence is
-strictly increasing and its range is `1..26`; it also requires the withdrawn tool
+`S1-27` each appear exactly once as an item marker, the marker sequence is
+strictly increasing and its range is `1..27`; it also requires the withdrawn tool
 label of §5.2 clause (c) to be the file's only quotation of it. The obligation
 that each item names a decision token is registered unmet (owner
 `spec_specialist`) rather than asserted, because most items name their decision
@@ -3458,6 +3645,25 @@ in prose and the naive count does not reproduce.
     `R-A-33`. `R-A-22`, `R-A-28` and `R-A-29` stay held for the landing that
     implements the reader, so the id set carries the same gap it carried at
     `S1-25`.
+
+27. **S1-27 - the remediation write: the block's form, the register's semantics
+    and the release gate.** The orchestrator-GUI remediation plan's act A writes
+    twelve texts in one blob: four amendments - `R-A-20`'s refusal limb,
+    `R-A-24`'s fold, ordinal rule, marker immunity and two-line closing pair,
+    `R-A-27`'s per-object presence read, and `R-A-32`'s token predicate - and
+    eight mints, `R-A-34` to `R-A-38` in the new Part A section 21 (the
+    consultation record and its `WITHHELD` default, a disclosure's
+    preconditions, the landing gate an in-range advisory imposes, the bounded
+    audit prefix, and the at-rest census a landing owes) and `R-A-39` to
+    `R-A-41` in section 11.5 (an answer is not rewritten, the register is
+    replaced as a set, and the block prints the attempt the step holds). The
+    same landing re-issues the accepted risk `SE-2` with one field changed,
+    `Expiry (UTC)`, in the three carriers `AC-27` compares, and rewrites the
+    absent host script the two mirrors cite as a host-side prerequisite. The two
+    declared ranges move again: the markers run to 27 and the requirement ids to
+    `R-A-41`, with `R-A-22`, `R-A-28` and `R-A-29` still held for the landing
+    that implements the reader, so the id set carries the same gap it carried at
+    `S1-26`.
 
 Two consequences worth stating once, because they are easy to lose:
 

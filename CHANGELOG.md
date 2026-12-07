@@ -10,6 +10,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The authority pins the questions block's form, the register's semantics and
+  the security release gate** (source: `spec/acpgen_and_monitor.spec`, act A of
+  the orchestrator-GUI remediation plan, recorded as `S1-27`). One blob carries
+  twelve texts: four amendments — `R-A-20`'s refusal limb (the decisions block
+  prints whether or not the register write succeeds, so a stored decision is
+  never a hidden one), `R-A-24`'s enumerated character fold, ordinal totality
+  rule, marker immunity and two-line closing pair, `R-A-27`'s per-object
+  presence read, and `R-A-32`'s token predicate — and eight mints: `R-A-34` to
+  `R-A-38` in the new Part A section 21 (the consultation record and its
+  `WITHHELD` default, a disclosure's preconditions, the landing gate an
+  in-range advisory imposes, the bounded `audit.token_prefix`, and the at-rest
+  census a landing owes), and `R-A-39` to `R-A-41` in section 11.5 (a recorded
+  answer is not rewritten, the register is replaced as a set, and the block
+  prints the attempt the step holds). No code changes here: the clauses precede
+  the increments that implement them. `A1` writes the text and `A2` re-pins
+  `tests/test_spec_blob_pin.py`; `DECLARED_HEADINGS` moves from eight authority
+  locators to nine with its heading in the same blob, the id walk reaches
+  `R-A-41`, the `S1` range reaches `27`, and the parity predicates read 34
+  items and 34 keywords. Doc carriers: `docs/releases/v2.3.0.md` §6.1 and
+  `docs/tasks/acpgen-v2.3.0-closure.md` §12.1; the two `spec/orchestrator_gui*`
+  mirrors name their absent helper script as a host-side prerequisite.
+
 - The **plan-review step's fourth attempt** on that proposed plan
   (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v4**,
   superseding v3 without rewriting it), prepared read-only and again **not
@@ -1030,6 +1052,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stay as frozen history.
 
 ### Security
+
+- **The accepted risk `SE-2` is re-issued with exactly one field changed, and
+  the security clause set widens by one declared heading** (source:
+  `spec/acpgen_and_monitor.spec`, Part A §11.2 `R-A-14` and the new §21). The
+  acceptance had expired: under the content reading its earlier event (b) fired
+  at `af15a06`, the first authority write after the landing that wrote the cell
+  (`a0354c3`) touching `R-A-12`..`R-A-14`, so `Expiry (UTC)` moves to
+  `2027-02-20T00:00:00Z` — strictly later than the act A landing and strictly
+  earlier than `SE-1`'s `2027-03-06T00:00:00Z` ceiling. The other five fields are
+  transcribed byte-identically in the three carriers `AC-27` compares (the
+  authority, `docs/releases/v2.3.0.md` §6.1 and
+  `docs/tasks/acpgen-v2.3.0-closure.md` §12.1), which supersedes the ceiling
+  figure recorded in this section's `dev`-default bullet. `SE-2` reads neither
+  live nor discharged; its re-issue is the operator's decision and no delegate
+  signs one; and the security verdict stays `WITHHELD` at the new blob because
+  the consultation set is still incomplete, so no advisory is called closed and
+  no consultation clean.
 
 - The security verdict is re-issued at the blob this version ships, and it is
   `WITHHELD` (source: `spec/acpgen_and_monitor.spec`, the `v2.3.0` release cut;
