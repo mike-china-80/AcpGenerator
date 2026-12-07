@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The orchestrator GUI re-entry plan (source: the operator request whose named
+  authority `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`):
+  `docs/plans/orchestrator-gui-reentry-plan.md`, with the nine specialist
+  contributions in `docs/plans/orchestrator-gui-reentry-contributions.md`. It
+  records that the requested surface cannot be implemented under the authority
+  in force — Part A §2 excludes a web interface, Part B §20.2 `V7`–`V15` bounds
+  the only loopback surface, `orchestration/state.py` cannot be mounted
+  read-only, and no question or audit data exists — and it proposes three
+  increments that need no authority write plus four that need one. No
+  behaviour, specification or test is changed by it.
+
 - `orchestration start` gains `--no-stdin` (source: operator request on the
   workflow console): the console never reads stdin — when a step fails with
   open operator decisions they are printed (`The agent needs operator
