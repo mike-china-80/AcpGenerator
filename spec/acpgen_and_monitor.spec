@@ -1216,16 +1216,22 @@ option appending the literal ASCII ` (recommended)`, that marker reserved before
 truncation so an endorsed label's budget is `80 - len(prefix) - 14`; the order
 mask, then clip, then truncate; plain ASCII, every character above code point
 126 rendered through the enumerated fold of this clause before the budget is
-measured, and any character the fold does not map rendered `?`; no line above 80
-columns; and the closing sentence printed as exactly two lines at column 0, of
-widths `59` and `38`: `Answer through the operator_delegate in the primary
-thread;` and `nothing is answered from this command.` At most one
+measured, and any character above code point 126 that the fold does not map
+rendered `?`; no line above 80 columns; and the closing sentence printed as
+exactly two lines at column 0, of widths `59` and `38`: `Answer through the
+operator_delegate in the primary thread;` and `nothing is answered from this
+command.`, the two lines recovered from this clause by joining its own line break
+with one space, because a transcription that reads that break as a newline is a
+defect. At most one
 ` (recommended)` appears per question, and an empty register prints
 `No open questions for RUN.` and exits `0`. An ordinal that is not an integer in
 `1..999` is printed `-`, and a stored ordinal is never echoed unvalidated; the
 literal ` (recommended)` is removed from a label at print, after masking and
-before the budget, every occurrence and never by truncation. The fold is
-enumerated, it maps only code points above 126, and it may lengthen a value:
+before the budget, every occurrence and never by truncation, and a label that
+opens with the marker's own text is stripped of it as well, so an endorsed
+question's row carries one occurrence of the marker and an unendorsed one carries
+none. The fold is enumerated, it maps only code points above 126, and it may
+lengthen a value:
 
 | From | To |
 | --- | --- |
@@ -1243,8 +1249,9 @@ question, plus an artefact probe under a temporary working directory where
 fixture, and a 300-column label, a 300-column question text and a French label
 each keep the marker and the budget; the count of characters above code point
 126 reads `0` on the mapped fixtures and `1` for one unmappable character, the
-two closing lines are read from the module constants and their widths sum with
-the separator to the sentence's length, a `TEXT` ordinal prints `-`, and the
+two closing lines are read from the module constants and measure `59` and `38`
+columns, so that `59 + 1 + 38` equals the sentence's own `98` and a re-split at
+any other word boundary reddens, a `TEXT` ordinal prints `-`, and the
 marker count reads `1` on an endorsed row and `0` on an unmarked one.
 
 **R-A-25 (no endorsement, no marker).** When the producer set no endorsement the
@@ -2361,8 +2368,10 @@ it binds the landings that follow the blob which writes it rather than any
 landing before it.
 
 **R-A-34 (the consultation record and the refusal default).** The mandatory
-consultation set is the one enumerated in `docs/dependency-advisories.md` §1, and
-it is closed: a source enters it only by a dated row of that section. A security
+consultation set is the six sources of `agents/itso.md` §1 - NVD/CVE, the GitHub
+Advisory Database, OSV, CISA KEV, vendor advisories and EPSS - enumerated per
+source in `docs/dependency-advisories.md` §0, and it is closed: a source enters
+it only by a dated row of that table. A security
 review SHALL record, in `docs/tasks/acpgen-v2.3.0-closure.md` §12, one row per
 source of that set carrying the source's name, its URL, its UTC stamp and its
 result; a source that refuses automated access is recorded `REFUSED` and never as
@@ -2381,7 +2390,7 @@ expiry wherever the verdict is read.
 in-range set; a verdict recorded at a blob whose set is incomplete reads
 `WITHHELD`; a `REFUSED` source carries either no acceptance or an acceptance with
 a UTC expiry and an earlier event; and a plant that replaces a dated row with
-`clean` reddens the test that reads the table.
+`clean` reddens the test that reads the table. `AC-R27` carries this check.
 
 **R-A-35 (a disclosure names each precondition of the vector).** A record that
 discloses an in-range vulnerability SHALL name the vector's preconditions and
@@ -2391,13 +2400,14 @@ precondition is a file the tree opens, a mode the tree can be read from, or an
 artefact the tree can be handed.
 *Check:* each in-range identifier's row carries a precondition table with one
 measurement per precondition, and a plant that deletes one precondition clause
-reddens it.
+reddens it; `AC-R29` carries this check.
 
 **R-A-36 (an in-range Critical, High or Medium blocks the landing).** A
 **landing** is the merge of a task branch into the default branch, and the blob
 that writes a clause does not bind its own landing. A confirmed vulnerability of
-Critical or High severity in an **in-range** component - one listed in
-`docs/dependency-advisories.md` §2 - SHALL block the landing that ships it,
+Critical or High severity in an **in-range** component - one named in the
+reconciled in-range table the release document's security-status row carries, and
+no other - SHALL block the landing that ships it,
 regardless of measured unreachability, and a confirmed Medium blocks on the same
 terms unless non-exploitability is demonstrated with evidence whose preconditions
 the tree meets. Closing an exploit precondition is a mitigation and never a lift.
@@ -2409,7 +2419,7 @@ event. A lift remains visible in every subsequent review, with its act and its
 expiry.
 *Check:* the release document's security-status row names each in-range
 identifier with one of the three dispositions and no bare `disclosed`, and a
-plant that removes one disposition reddens the row.
+plant that removes one disposition reddens the row; `AC-R29` carries this check.
 
 **R-A-37 (the audit prefix is a prefix, and it binds its first writer).**
 `audit.token_prefix` SHALL carry at most eight hexadecimal characters of
@@ -2424,7 +2434,7 @@ sixty-four-character prefix reddens it.
 
 **R-A-38 (a landing names the corpora it puts at rest).** A landing that adds a
 corpus to the store, to the transcript tree or to the run environment - and a
-verified backup this document orders - SHALL name it in
+verified backup an operator decision orders - SHALL name it in
 `docs/tasks/orchestrator-gui.md` with its mask, its lifetime and its fate:
 whether the bytes survive the deletion of the row that holds them, measured, and
 the act that clears them where one exists. A lifetime stated here is a bound a
@@ -2433,7 +2443,8 @@ later landing may shorten but never extend silently.
 a bytes-survive cell, including `attempts.result`, `runs.request`, `steps.args`,
 `run_env.value`, `tokens.id`, `audit.token_prefix`, the rotation archives, the
 rollback journal, the whole-store copy and `questions.answer`; a plant that
-deletes one row reddens the test that reads the table.
+deletes one row reddens the test that reads the table; `AC-R24` and `AC-R13`
+carry this check.
 
 ---
 
