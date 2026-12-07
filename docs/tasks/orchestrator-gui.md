@@ -536,6 +536,121 @@ dependency closed, does not call the consultation clean, does not claim a
 conformance result, and does not carry any figure without its revision (tree) or
 its instant (live state).
 
+## 11. The first landing: `L1` (`W1a` + `W1b`)
+
+The cycle's minimum deliverable, as
+[the plan of record](../plans/orchestrator-gui-v3-plan-review.md) cuts it,
+landed on `task/orchestrator-gui` above base `88df1b9`: the two specification
+acts this landing needs (`T1`, `T2a-1`), the re-pin that binds them (`T2b-1`),
+then the two commits of `L1` (`W1a` and `W1b`). The consultations behind that
+plan are
+[the v3 contributions record](../plans/orchestrator-gui-v3-contributions.md) and
+the draft it supersedes is
+[the v3 plan](../plans/orchestrator-gui-v3-plan.md). **This section revises
+nothing above it.** Sections 1, 4, 6, 7, 8, 10 and Annex A are still false where
+the plan's section 6.1 says they are false; the revision that fixes them, the
+correction sweep and the design pin are `W10` and `W11`, owed (below,
+"Documentation still owed"). The gate rows and the reservation ids cited here
+live in [the run's decisions carrier](run-174c396c2829-decisions.md).
+
+### The chain
+
+| Artefact | Commit | What it is |
+| --- | --- | --- |
+| `T1` | `57833b4` | [the component text](../../spec/orchestrator_gui.spec) to v2.1: 63 items, 63 `*Check:*` limbs, the four withdrawn ids as table rows, 18 minted ids from one allocation table, the new section 14, Tests to section 15, References to section 16, section 13 decided, the header citing Part B §20.1 `V1`; both mirrors name v2.1 |
+| `T2a-1` | `2621e1b` | authority amendment, the loci `L1` needs: Part A section 2 narrowed to one loopback listener plus one declared `AF_UNIX` socket, section 4 naming the web tier's eight modules and admitting three assets (no `Dockerfile`), the new section 22 with `R-A-42`…`R-A-53` and `S1-30`, the declared ranges to `R-A-53`; `DECLARED_HEADINGS` gains one locator, and the truthup's landed-id and `S1` registers move with the act |
+| `T2b-1` | `fbc9f0c` | `orchestration/pins.py`: the tree's single `AUTHORITY_PATH` literal, the three pin constants, `measure()` and `verdict()`; delivery aliases it, transcripts folds into it, and the pin guard reads the constants from `pins`; re-pin to `T2a-1` = `47d2e0b8…` / `3964` lines |
+| `W1a` | `0224d75` | `orchestration/web/gate.py` (the store gate: `ENFORCED` / `DEGRADED` / `UNMEASURED`, fail closed, the opt-in admitting only the literal `1`, the bind refusal before any socket), `orchestration/web/reader.py` (nine read names plus `transcript_path` over `mode=ro` and `query_only`, `busy_timeout` 250 ms, journal `delete` required, the console `application_id` checked, `lock`/`recover`/`write` raising `WorkflowError`), `tests/support/seed_orchestration.py`, `tests/test_web_gate.py` (13 items) and `tests/test_web_reader.py` (13 items) |
+| `W1b` | `93fc0ae` | `orchestration/web/server.py` and its two assets (`index.html`, `app.css`), the `web` subcommand of `orchestration/__main__.py`, `tests/test_web_server.py` (17 items), the static-scan allowlist and the module-manifest guard |
+
+The two `spec/` writes of this landing carry their pin pair, and no verdict is
+given here: the component text measures `cc62a748…dd18f` / `549` lines at `T1`
+and is unchanged at this landing, and the authority measures `47d2e0b8…df323` /
+`3964` lines at `T2a-1`, which is the pair `orchestration/pins.py` now holds and
+`tests/test_spec_blob_pin.py` reads from it. The gate rows for those commits,
+and the `WITHHELD` ITSO verdict at this blob (`RS-14`), are recorded in
+[the run's decisions carrier](run-174c396c2829-decisions.md) section 5. Section
+6 above is not extended here — the chain's own extension is `W10`'s — and no
+verdict taken at an earlier blob carries over to this one.
+
+### User-visible changes
+
+- **The console's own output, from a copy of its state.** A person can point the
+  tool at a copy of the console state and read exactly what the console prints:
+  `python -m orchestration.web.reader --root PATH`.
+- **One page, on loopback, that says what it is.** A person can open
+  `http://127.0.0.1:PORT` and see every run with its recorded phase, on a page
+  that prints the sentence `This page is read-only in this build.` and loads
+  nothing from another address: the two assets are same-origin and the CSP
+  literal admits them alone.
+- **The page refuses what it should, before or without a socket.** A foreign or
+  absent `Host`, a foreign `Origin`, a wrong method (`405` with
+  `Allow: HEAD, GET`), an unknown path (`404`), an oversized header (`431`), a
+  store it cannot measure, and any bind that is not loopback — each refused
+  where the check says it is refused.
+
+### How to try it
+
+The preview artifact is local and not committed (`build/` is ignored):
+`build/previews/og2-w1/README.md` carries the three commands, the captured serve
+log, the response headers and the fetched page. In short: seed a throwaway root
+with [the seed helper](../../tests/support/seed_orchestration.py), print it with
+the reader, then serve it:
+
+```
+python -m orchestration web --root <root> --port 0
+```
+
+The opt-in `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` must be set in a **native
+Windows** shell: the store is `DEGRADED` on this mount (`RS-02`), and WSL
+interop does not pass the variable to a Windows process. Port `0` binds a free
+port, and the two banner lines name the port that was bound. Expected: the
+reader's output is the console's own rows, and `GET /` answers `200` with the
+five headers, the CSP literal and the seeded runs carrying their phase.
+
+### Verification evidence
+
+| Check | Value |
+| --- | --- |
+| interpreter, driver, working directory, skip set | CPython `3.14.10` (`.venv/Scripts/python.exe -B`), `sqlite3` `3.50.4`, cwd `tests/`, skip set empty |
+| the plan's eleven guard modules at `fbc9f0c` | `Ran 232 tests`, `OK`, exit `0`, `38.954 s` — the developer's measurement at that commit, not re-run here (a run at `fbc9f0c` needs that tree) |
+| `git show 93fc0ae:tests/test_web_gate.py \| grep -cE '^    def test_'`, and the same over `test_web_reader.py`, `test_web_server.py` and `test_orchestration_module_manifest.py` | `13`, `13`, `17`, `7` |
+| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_web_gate test_web_reader test_orchestration_module_manifest` | `Ran 33 tests`, `OK` — re-measured while this note was written |
+| the landed `test_web_server.py`, read from the commit (`git show 93fc0ae:tests/test_web_server.py`) | `Ran 17 tests`, `OK`, `1.298 s`; the working-tree copy carried another writer's uncommitted edit while this note was written, so the figure is the landed text's |
+| the read path's invariance | a full crawl leaves the store's `sha256`, its `.lock` set and its attempt statuses unchanged, while the paired `recover=True` control on a copy creates one lock and finishes the running attempt — measured, not asserted |
+| the page's headers and its CSP literal | byte-compared on `200`, `403`, `404` and `405` in process, the literal compared with the module constant, and the admitted limbs named, so a `default-src 'none'` literal reddens rather than passing |
+
+### Known limitations
+
+- **The page is the run list and the phase, and nothing else.** Status, steps,
+  the transcript behind a pause control, the four MCP mirrors, the questions
+  register, the profiles and the provider cards are `W2`…`W8` and are not in
+  this landing.
+- **Nothing on the page writes.** The host-side write service is `W6`; the page
+  prints the deferral in one line and offers no control that could be mistaken
+  for one.
+- **`ENFORCED` is unreachable on this 9p mount** (`0777`/`0666`, `chmod` inert),
+  so the standing verdict is `DEGRADED` with the opt-in (`RS-02`); the
+  restrictive branch is proved on a planted mode, not measured on this host.
+- **The preview probes did not run from WSL.** WSL cannot reach a Windows
+  process bound to `127.0.0.1`, and interop does not pass the opt-in variable to
+  a Windows process, so the probes ran from a `.cmd` file.
+- **The module-manifest guard lands with `W1b`, not with `T2b-1`**, because its
+  subject — Part A section 4's whole 23-file list — exists in the tree only once
+  the page's modules are committed. Recorded, not waived.
+- **`W2`…`W10`, `T3` and `W11` remain owed** if the cycle stops here (`RS-20`),
+  with their acceptance checks unproven.
+
+### Documentation still owed (not this landing)
+
+- **The revision of this note's sections 1, 4, 6, 7, 8, 10 and Annex A**, the
+  correction sweep and the design pin: `W10` and `W11` of the plan of record
+  (`RS-24`). Those sections are read here as the record of an earlier landing,
+  not as statements about this tree.
+- **No version document is written**: the cycle cuts no version, so
+  `docs/releases/vX.Y.Z.md` is not in the approved plan and this section does
+  not reach it.
+
 ### Annex A — the specification gate record at the blob this work starts from
 
 `spec/acpgen_and_monitor.spec`, sha256

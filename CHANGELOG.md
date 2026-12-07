@@ -1122,6 +1122,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `v1.17`:** the component now reads `1.17.0`, and the design corpus's own
   historical measurements are untouched by that move.
 
+- **The console's read tier is served on loopback, read-only** (source:
+  `spec/orchestrator_gui.spec` v2.1, section 14; plan of record
+  `docs/plans/orchestrator-gui-v3-plan-review.md`, artefact `L1` = `W1a` +
+  `W1b`): `python -m orchestration web --port 0` serves one page over the console
+  state on `127.0.0.1` only, behind a store gate that answers `ENFORCED`,
+  `DEGRADED` or `UNMEASURED`, fails closed and admits a degraded store only with
+  `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` (the literal `1`, refused before any
+  bind). `python -m orchestration.web.reader --root PATH` prints what the console
+  prints, through a `mode=ro`, `query_only` opener that takes no lock and
+  recovers nothing. Every response carries five fixed headers and the console's
+  own CSP literal; `Host` is mandatory, `Origin` is checked when present, a
+  non-loopback bind is refused before a socket exists, and the page shows each
+  run's recorded phase without any way to change it. See
+  `docs/tasks/orchestrator-gui.md`.
+
 ### Removed
 
 - `spec/orchestrator_gui.spec` is **withdrawn from `spec/`** by the `v2.3.0`

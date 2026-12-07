@@ -14,6 +14,7 @@ What this file never authorises: committing a secret, signing a security accepta
 | Phase | **`dev`** (recorded in `runs.phase`, provenance `runs.phase_source`) |
 | Branch, commit | `task/orchestrator-gui`; the plan step wrote at `61122b2` and committed `53e9050`; this review commit is the row of §4 |
 | Blobs | component `spec/orchestrator_gui.spec` `2f38e053c3b6ccc497aa1c5891f9262e70890e75333aa45938d9633256e4374c` / 268 lines; authority `old_spec/acpgen_and_monitor.spec` `6a43e5a892e7e6f39fcf720a70e43e24fe853c32161bdd51524a57d61aa70e0f` / 3753 lines, pin `09a9e73` |
+| Blobs after the implement landing | component `cc62a748d25ac688eb621cd0be6ea9dd574fc6c652ca1416ca70cc80356dd18f` / 549 lines, 63 items and 63 `*Check:*` limbs; authority `47d2e0b888b9802a8f5ad92b5660b6b8bb23bb34443614c22ae08aced04df323` / 3964 lines, pinned at `2621e1b` (`T2a-1`) and re-pinned at `T2b-1` (`fbc9f0c`) |
 | Plan of record | [`docs/plans/orchestrator-gui-v3-plan-review.md`](../plans/orchestrator-gui-v3-plan-review.md), which supersedes [`-v3-plan.md`](../plans/orchestrator-gui-v3-plan.md) wherever the two differ; contributions [`-v3-contributions.md`](../plans/orchestrator-gui-v3-contributions.md) |
 | Operator answers in force | [`docs/tasks/orchestrator-gui-decisions.md`](orchestrator-gui-decisions.md) — binding, not edited by this file |
 
@@ -44,6 +45,10 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RD-17` | **One** authority-path literal, `pins.AUTHORITY_PATH`; `delivery.AUTHORITY_SPEC_PATH` aliases it and `transcripts.py:61`'s literal folds into it; no served module imports `delivery`. Supersedes `RD-11` | Part B §20.1 `V4` pins the value and is corrected at `T2a-2`; two literals under `orchestration/` are what `V4`'s "no second path literal" forbids (architect ruling, `D-33`) | "None — this supersedes the previous cycle's `OD-11` as well." |
 | `RD-18` | The read path is read-only **including the MCP mirrors**: `orchestration/mcp.py:168,240` call `views.status_lines` without the flag, so a mirrored status of a `running` run takes a lock and writes; no `achat` verb is evidence for an orchestration item | measured: `views.status_lines(store, run_id, recover=True)` and `achat` reads `.achat-cli/state.sqlite3`, not `.acp-orchestrator/` (`D-35`, `D-36`) | "None." |
 | `RD-19` | The 41-carrier correction sweep lands **after** `T3`, which is the last write of the spec set, and records its selector | the draft put the sweep after the last `spec/` write while `T3` still writes `old_spec/`, so `T3` would re-create citations the sweep had just corrected (`D-45`) | "None." |
+| `RD-20` | The truthup's landed-id and `S1` registers move **with `T2a-1`**, not with the later pair | the twelve mints and `S1-30` redden those two literals at `T2a-1`'s own commit, and `T2b-1`'s predicate is six spec tests green with `skipped=0`; the move is two literals, reversible, and it records what landed (`D-49`) | "None — say so if you want the register to move only at `T2a-2`." |
+| `RD-21` | The module-manifest guard for Part A §4's closed list lands with **`W1b`**, not with `T2b-1` | its subject is the whole 23-file list, which exists in the tree only once the page's modules are committed; landing it earlier would ship a check whose "declared but absent" limb could not be green at the commit it names. Recorded, not waived (`D-42`) | "None." |
+| `RD-22` | The four withdrawn ids are **not renumbered**: `5.5`, `5.6`, `7.3` and `10.3` stay holes in their sections and appear as table rows | a renumber would move ids that `Covers` cells, plans and the CHANGELOG cite, and the spec's own stability rule outranks a cosmetic gap; the allocation table publishes the 18 mints per id (`D-39`) | "None." |
+| `RD-23` | **This cycle stops after `L1`**: `W2`…`W10`, `T3` and `W11` return with `RS-20` and their acceptance checks unproven | the plan's own cut line: `L1` is the cycle's minimum deliverable and the operator asked for the fastest first increment (`D-29`, `RD-14`). The next run adopts or re-cuts the rest | "None — the remaining increments are additive and independently landable." |
 
 ---
 
@@ -77,6 +82,7 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RS-22` | `orchestration/delivery.py:64` still cites "(spec Part A section 20 V4)"; `V4` lives in Part B §20.1 and is corrected at `T2a-2` (`OG4-SS-06`) | `spec_specialist` | the next edit of `orchestration/delivery.py` |
 | `RS-23` | The design checklist's rows that forbid what this cycle builds (14 rows, not 11; `4.1.3`'s "no live region may be introduced" against `W2`'s poll) are corrected at `W10` (`OG4-PD-03`, `-10`) | `product_designer` + `documentalist` | the `W10` commit |
 | `RS-24` | Documentation owed late: the task note's `§9` register, the CHANGELOG notice, the path-bounded citation guard, the `v2.3.0.md` correction line and the selector-bearing sweep (`OG4-DOC-01`…`-05`) | `documentalist` | the `W10` and `T3` commits |
+| `RS-25` | The design registration — the `docs/design/as-built/gui-root.md` extension with its eight named items (`D-17`, `D-48`) — is **not** in the commit that lands the page, as the plan's table has it; this landing lands the page without it | `product_designer` + `documentalist` | the `W10` commit, which the plan already owns the registration at; no rendered surface is claimed before it (`RS-04`, `RS-05`) |
 
 **Local numbering of the review's seats** maps onto the rows above: `architect` `RS-16/17/18` → `RS-16/17/18`; `itso` `RS-16` (KEV) → `RS-19`; `spec_specialist` `RS-16/17` → `RS-21/22`; `analyst` `RS-16/17` → `RS-20` (cut line) and closed in the plan text (one carrier per item); `developer` `RS-16` → closed by `RD-16`; `product_designer` `RS-16`…`RS-19` → `RS-23` and the design rows of `RS-04`; `dba_dwh_specialist` `RS-16/17` → closed by `RD-18`, `D-35` and `D-37`; `tester` `RS-16`…`RS-19` → `RS-23` (checklist), `RS-24` (documentation) and closed in the plan text by `D-41`, `D-42`; `documentalist` `RS-16`…`RS-19` → `RS-24`.
 
@@ -97,7 +103,10 @@ One row per step that takes a bypass. Extended by the implement, review and vali
 | Step | Commit | Bypass taken | Carried by |
 | --- | --- | --- | --- |
 | plan | `53e9050` | none: the step wrote three documents and touched no protected path | §1, §2 |
-| plan-review | (this commit) | none: read-only; ten consultations, no byte outside `docs/plans/` and this file | §1 `RD-13`…`RD-19`, §2 `RS-16`…`RS-24` |
+| plan-review | `88df1b9` | none: read-only; ten consultations, no byte outside `docs/plans/` and this file | §1 `RD-13`…`RD-19`, §2 `RS-16`…`RS-24` |
+| implement | `57833b4`, `2621e1b`, `fbc9f0c`, `0224d75`, `93fc0ae`, `c65a2d9`, then this record commit | `T2a-1`'s own commit is **red on the blob pin by construction** and `T2b-1` closes it in the next commit; the cycle stops after `L1` (`RD-23`); the module-manifest guard moves to `W1b` (`RD-21`); the truthup registers move at `T2a-1` (`RD-20`) | §1 `RD-20`…`RD-23`, §5 |
+
+Measured at this record's commit, `.venv/Scripts/python.exe -B`, cwd `tests/`, skip set ∅: the plan's eleven guard modules `Ran 232 tests, OK`, exit 0, 38.236 s; the four modules this landing adds `Ran 53 tests, OK`; the full suite `Ran 1624 tests, OK (skipped=11)`, exit 0, 69.942 s. CPython 3.14.10, `sqlite3` 3.50.4. Nothing wider is claimed: no rendered surface, no POSIX mode, no SIGTERM delivery, no image and no provider probe.
 
 ## 5. Gate rows
 
@@ -105,11 +114,11 @@ One row per specification write, at that commit's blob (`AGENTS.md`, rule 11; `O
 
 | Act | Commit | Path | sha256 | Lines | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| plan-review (read-only) | this commit | `spec/orchestrator_gui.spec` | `2f38e053…e4374c` | 268 | unchanged; no spec gate owed |
-| plan-review (read-only) | this commit | `old_spec/acpgen_and_monitor.spec` | `6a43e5a8…a70e0f` | 3753 | unchanged; ITSO `WITHHELD` (`RS-14`) |
-| `T1` | — | `spec/orchestrator_gui.spec` | — | — | owed at `T1` |
-| `T2a-1` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; ITSO re-issue as a reservation in `dev` |
-| `T2b-1` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; re-pin pair recorded |
-| `T2a-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; `RS-21`, `RS-22` close here |
-| `T2b-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; re-pin pair recorded |
-| `T3` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed; ITSO re-review at the new blob |
+| plan-review (read-only) | `88df1b9` | `spec/orchestrator_gui.spec` | `2f38e053…e4374c` | 268 | unchanged; no spec gate owed |
+| plan-review (read-only) | `88df1b9` | `old_spec/acpgen_and_monitor.spec` | `6a43e5a8…a70e0f` | 3753 | unchanged; ITSO `WITHHELD` (`RS-14`) |
+| `T1` | `57833b4` | `spec/orchestrator_gui.spec` | `cc62a748…dd18f` | 549 | *accept with conditions*: 63 items, 63 checks, unique ids, `§13` decided, one `Changelog: v2.1`, `Part B §20.1 V1` = 1; `test_web_ownership` green |
+| `T2a-1` | `2621e1b` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | owed and re-issued as a reservation in `dev`: blob moved, so the ITSO verdict is `WITHHELD` here (`RS-14`); the commit itself is red on the pin by construction |
+| `T2b-1` | `fbc9f0c` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | pin green (`test_spec_blob_pin`, `skipped=0`); the three constants live in `orchestration/pins.py` and this act recorded them |
+| `T2a-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed with `RS-20`; `RS-21`, `RS-22` close here |
+| `T2b-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed with `RS-20`; re-pin pair recorded |
+| `T3` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed with `RS-20`; ITSO re-review at the new blob |
