@@ -343,6 +343,26 @@ class MaskIntegrityTests(Fixture):
                     self.assertNotIn("***", line.replace(transcripts.REDACTED, ""),
                                      "no fragment of the masked token survives a cut")
 
+    def test_a_budget_below_the_mask_floor_keeps_the_token_and_says_so(self):
+        # The two rules - keep the mask whole, respect the width - cannot both
+        # hold under 20 columns, so the floor is stated: the ellipsis and the
+        # token alone, never a fragment of the mask.
+        straddling = "x" * 10 + transcripts.REDACTED + "y" * 100
+        for budget in (0, 14, 16, 17):
+            with self.subTest(budget=budget):
+                cut = transcripts.truncate(straddling, budget)
+                self.assertEqual(cut, transcripts.ELLIPSIS + transcripts.REDACTED)
+                self.assertNotIn("***...", cut)
+                self.assertEqual(cut.replace(transcripts.REDACTED, ""),
+                                 transcripts.ELLIPSIS, "no fragment survives")
+        self.assertEqual(len(transcripts.truncate(straddling, 17)),
+                         len(transcripts.ELLIPSIS) + len(transcripts.REDACTED),
+                         "and the floor is exactly the mask plus the ellipsis")
+        # Above the floor both rules hold again, so the head comes back.
+        self.assertEqual(transcripts.truncate(straddling, 19),
+                         "xx" + transcripts.ELLIPSIS + transcripts.REDACTED)
+        self.assertEqual(len(transcripts.truncate(straddling, 19)), 19)
+
     def test_the_one_truncation_rule_is_the_module_that_owns_it(self):
         source = (REPO_ROOT / "orchestration" / "views.py").read_text(encoding="utf-8")
         self.assertIn("truncate(", source, "the block routes its cut through `transcripts`")

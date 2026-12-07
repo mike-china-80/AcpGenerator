@@ -730,10 +730,17 @@ def truncate(text, budget) -> str:
     whole after the ellipsis. A caller that also has a hard width (the questions
     block prints nothing above 80 columns) gets the token kept whole **and** the
     width respected, because the head is shortened again rather than the tail.
+
+    Below the mask floor - `len(ELLIPSIS) + len(REDACTED)`, 17 columns - the two
+    rules cannot both hold: the result is the ellipsis and the token alone, so the
+    masked value stays intact and the budget is exceeded rather than the mask
+    split. No shipped caller asks for less than 60 (`views._fit`), so the floor is
+    a stated bound and not a live behaviour.
     """
     collapsed = str(text)
     if len(collapsed) <= budget:
         return collapsed
+    budget = max(budget, len(ELLIPSIS) + len(REDACTED))
     head, tail = _mask_safe_ends(collapsed, max(0, budget - len(ELLIPSIS)))
     if len(head) + len(tail) > budget:
         head = head[:max(0, budget - len(tail))]

@@ -182,7 +182,7 @@ and after:
 No bullet was deleted, no `## ` heading was added, and the ten occurrence lines
 the parent commit carried are all still present.
 
-## 6. The re-pin record, four lines per `spec/` write, on two writes
+## 6. The re-pin record, four lines per `spec/` write, on three writes
 
 Two writes touch `spec/` this cycle, `I2a` and `I7`, each on two commits (`C1`
 writes the text, `C2` re-pins), plus **one correction write** made after the
@@ -383,7 +383,7 @@ The code, spec and design landings, each command with its value:
 | the three design sizes (AC-17) | `SURFACE_PAGES 6`, `SHIPPED_SURFACES 4`, as-built pages `8` |
 | `grep -c '^surface:' docs/design/questions-block.md` (AC-52) | `0` |
 | `grep -c '^| ' docs/design/component-inventory.md` (AC-52) | `21` = 19 component rows + the header and the alignment row; `COMPONENT_NAMES` reads `19` |
-| locator resolution (AC-18, AC-52) | `agent-monitoring.md` and its as-built page reach `## 16. Monitoring GUI (L5 - implemented)`, one heading each; `questions-block.md` reaches `### 11.5 ...`, one heading |
+| locator resolution (AC-18, AC-52) | `agent-monitoring.md` and its as-built page reach `## 16. Monitoring GUI (L5 — implemented)`, one heading each; `questions-block.md` reaches `### 11.5 ...`, one heading |
 | the absent-package form (AC-11, AC-49) | `git ls-files 'orchweb/*'` reads `0`, `git status --porcelain -- orchweb/` is empty, and the socket importer set is `acpgen/gui.py` alone - never a count over a missing operand |
 | `git diff --stat e3a06b0..HEAD -- pyproject.toml` (AC-14) | empty - nothing is packaged this cycle |
 | `grep -c 'executescript' orchestration/state.py` (AC-20) | `1`, the pre-existing base-schema call |
@@ -398,11 +398,10 @@ scope. The stamps are the instants of this landing's queries; a record's own
 | Identifier | Feed and query | UTC stamp | Scope and disposition |
 | --- | --- | --- | --- |
 | `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fixed release at the stamp** - upstream references list the fixes in `pypa/setuptools` PR #5375 and #5398, which is not the same statement as "no fix exists" - in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
-| `CVE-2026-119371` (vector) | OSV record read at `2026-12-07T12:28:01Z`: the vector is a **`WITH` chain** exhausted in `selectExpander()`, not specifically a recursive one, so the reachable statement is not "no `WITH RECURSIVE` call site" but **no `WITH` construct in any SQLite-facing statement**: `orchestration/state.py` and `achat/monitoring/{state,record}.py` carry none, and the `sqlgen` CTEs target Oracle | the same stamp | Scopes the disclosure: the plan's `0` `WITH RECURSIVE` figure under-scoped the vector, and `acpgen/sqlgen.py` emits seven `WITH` constructs that never reach SQLite. No mitigation is claimed, before or after. |
 | `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is **held**, not pinned - it is absent from the authority by design and lands with the reader - and **no mitigation is claimed**. |
+| `CVE-2026-119371` (vector) | OSV record read at `2026-12-07T12:28:01Z`: the vector is a **`WITH` chain** exhausted in `selectExpander()`, not specifically a recursive one, so the reachable statement is not "no `WITH RECURSIVE` call site" but **no `WITH` construct in any SQLite-facing statement**: `orchestration/state.py` and `achat/monitoring/{state,record}.py` carry none, and the `sqlgen` CTEs target Oracle | the same stamp | Scopes the disclosure: the plan's `0` `WITH RECURSIVE` figure under-scoped the vector, and `acpgen/sqlgen.py` emits seven `WITH` constructs that never reach SQLite. No mitigation is claimed, before or after. |
 | `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range. **No first-party TLS call site**: `0` `ssl` imports and no `wrap_socket`/`wrap_bio` use across `acpgen/`, `orchestration/` and `achat/`; an `import http.server` does load `ssl` transitively, so the claim is scoped to what was measured and the CVE stays open. |
 | `CVE-2026-12890` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-12890`, `totalResults 0` | `09:27:22.512Z` (the instant the figure was recorded) and re-queried at `2026-12-07T11:56:14.788Z`, still `totalResults 0` | **STRUCK in writing.** NVD returns no record, and a third-party advisory names the identifier. The row asserts that **no NVD record was returned**, never that the identifier does not exist. |
-
 | `ruamel.yaml` `0.19.1` | PyPI release index and the third-party indexes the review reached | `2026-12-07T12:17Z`-`12:18Z` | **No in-range advisory returned**; the installed version is the latest non-vulnerable release. A zero result is a row, not an omission. |
 | `oracledb` `4.0.1` | same indexes | same window | **Not installed** (optional `db` extra) and no in-range advisory returned for the released line; nothing in this landing reaches it, because `orchestration` imports no database driver. |
 
@@ -440,10 +439,17 @@ mode, not a new census of the store.
 options **masked at write**, through the one masking function in
 `orchestration/transcripts.py`, so a shaped secret in a question never reaches the
 stored row in clear (`R-A-23`), and every line the console prints passes the same
-form. The audit row **outlives the run by design** — it is the record that the
-register existed and was answered — while the register tables themselves are
-deleted with the run, statement by statement inside the same transaction, before
-the referenced row (`R-A-21`). Nothing in this landing rewrites, rotates or
+form. The audit row **outlives the run by design** — it is intended as the record
+that the register existed and was answered — while the register tables themselves
+are deleted with the run, statement by statement inside the same transaction,
+before the referenced row (`R-A-21`). One limit on that sentence, measured by the
+tester: **no shipped code writes an audit row.** `grep -rn 'INTO audit' --include=*.py
+orchestration/ acpgen/ achat/` returns nothing, and the only insert is inside
+`DropRunTests`, so what `AC-20` verifies is that a row, **once written**, survives
+`drop run` — a proxy for the retention rule and not evidence of a producer.
+`R-A-21` imposes no producer, so no clause is violated; the sentence above is
+narrowed to what the tree supports, and the producer belongs to the increment that
+gives the register its first consumer. Nothing in this landing rewrites, rotates or
 scrubs a transcript written before the mask landed: that residue is disclosed
 above and carried by `OD-4`'s reservation and increment `I9`.
 
@@ -461,6 +467,26 @@ measured or claimed: traversal by assistive technology is unavailable and stays
 `blocked (BLK-WEB-RENDER)`. No `tester` and no `itso` has verified one
 synchronized commit carrying the whole cycle at this writing, so the evidence
 above is the documentation writer's own, taken on the tree it names.
+
+**Corrected against measurement, after the tester's report.** Four plan cells read
+red at the tip for reasons the plan could not have seen, and each is corrected
+where the measurement was taken rather than argued: `AC-21a`'s plant limb now
+names the test that gives it a mechanism (a fourth `REDACTED = ` definition fails
+`MaskedFormKnownersTest`; the grep alone stays green on the alias the tester
+planted); `AC-23`'s literal count is `3`, not `1`, because the presence read
+landed beside the docstring and the write; `AC-30`'s `clarification loop` count is
+`0`, because the correction write replaced the self-referential check with an
+assertion of its absence and a measured stage order; and `AC-19`'s `awk
+'length>80'` and artefact one-liners are method-bound on this host - the artefact
+is CRLF, so `awk` reads the `\r`, and the CLI needs a working directory carrying
+`AGENTS.md`, so the row is reproduced through `main(argv)` from a temp cwd rather
+than as one line. `transcripts.truncate` now states its floor: below 20 columns
+the ellipsis and the token alone, so the mask is never split and the budget is
+over-run rather than the mask cut. The note's own four defects the tester found -
+the section 6 title counting two writes for three, two advisory rows orphaned
+below the table, a hyphen where the authority prints an em dash, and an audit row
+described as written when no shipped code writes one - are fixed rather than
+recorded.
 
 **Carried, with an owner.** `R-A-21`'s enumeration does not yet name the sandbox
 row that `drop run` now clears: the behaviour is enforced and tested, the clause's

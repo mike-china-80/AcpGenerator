@@ -888,6 +888,54 @@ class MaskedFormDisciplineTest(unittest.TestCase):
 
 MASKED_FORM_NAMES = ("REDACTED", "SHAPE_PATTERNS")
 
+# The three files that define the masked form. `AC-21a` reads the same three with
+# a grep; this tuple is the mechanism its "a planted alias reddens" limb needs, so
+# a fourth definition cannot land without reddening a test.
+MASKED_FORM_DEFINERS = ("acpgen/log.py", "achat/monitoring/redact.py",
+                        "orchestration/transcripts.py")
+
+
+class MaskedFormKnownersTest(unittest.TestCase):
+    """One masked form means one set of definitions, and the set is measured."""
+
+    def test_exactly_three_files_define_the_masked_form(self):
+        self.assertEqual(sorted(masked_form_definers(REPO_ROOT)),
+                         sorted(MASKED_FORM_DEFINERS),
+                         "a fourth definition of the masked form must redden this")
+
+    def test_a_planted_alias_reddens_the_set(self):
+        root = Path(tempfile.mkdtemp(prefix="redaction-alias-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        for relative in MASKED_FORM_DEFINERS:
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO_ROOT / relative, target)
+        self.assertEqual(sorted(masked_form_definers(root)), sorted(MASKED_FORM_DEFINERS))
+        (root / "orchestration" / "views.py").write_text(
+            'REDACTED = "***REDACTED***"\n', encoding="utf-8", newline="\n")
+        self.assertNotEqual(sorted(masked_form_definers(root)),
+                            sorted(MASKED_FORM_DEFINERS),
+                            "the alias the tester planted must redden the set")
+
+
+MASKED_FORM_DEFINITION = re.compile(r'^\s*REDACTED\s*=\s*["\']')
+
+
+def masked_form_definers(root):
+    """Every file under the three shipped trees that defines the masked form.
+
+    Relative paths, sorted at the call site. `root` is a parameter so a plant can
+    be measured in a temp tree rather than by editing production code.
+    """
+
+    found = []
+    for tree in ("acpgen", "orchestration", "achat"):
+        for path in sorted((Path(root) / tree).rglob("*.py")):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if any(MASKED_FORM_DEFINITION.match(line) for line in text.splitlines()):
+                found.append(path.relative_to(root).as_posix())
+    return found
+
 
 def module_constant_reads(source):
     """Every read of the masked-form constant or pattern table, as `transcripts.<x>`."""
