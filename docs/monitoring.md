@@ -86,6 +86,37 @@ enforced at rest (`UPDATE runs SET phase = 'staging'` is accepted), and rule 8's
 reservation record has no machine-readable mechanism in this release: it stays a
 record an operator writes, not a control the console enforces.
 
+## Agent control plane (processes and ACP servers)## Open operator questions (v2.3.0)
+
+A step that ends with open operator decisions or clarification questions has them
+**persisted**, not merely printed: the run's `questions` verb reads them back, and
+the console writes them before it prints them. Spec:
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.5,
+`R-A-21` and `R-A-23` to `R-A-27`.
+
+```text
+python -m orchestration questions RUN_ID
+```
+
+The block is a constant header filling exactly 80 columns, one `Q{j}/{n} ` line
+per question, one `  {j}) {label}` row per option, the endorsed option - and only
+it - carrying the literal ASCII ` (recommended)`, and one closing line naming the
+`operator_delegate`, because **nothing is answered from this command**: the answer
+is given in the primary thread. An empty register prints
+`No open questions for RUN.` and exits `0`.
+
+- **Masked at write.** A question's text and each option's label are stored already
+  masked through the one mask of the tree (§16.8, `R-A-03`), so a shaped secret in
+  a question never reaches the stored row in the clear, and every printed line
+  passes the same form again.
+- **Plain ASCII.** A non-ASCII character renders `?`, because the console's
+  language rule binds plain ASCII with no ANSI escapes; a French question prints
+  without its accents by design, never silently transliterated.
+- **Deleted with the run.** `orchestration drop RUN_ID` empties the register in the
+  same transaction, before the run row. The `audit` table is the one exception:
+  it carries no foreign key and outlives the run, because the record that a
+  question was asked and answered is evidence about a run that no longer exists.
+
 ## Agent control plane (processes and ACP servers)
 
 Detection is read-only with respect to detected processes: it never signals or

@@ -164,6 +164,30 @@ python -m orchestration status RUN_ID          # line 1: "phase dev (default)" w
 Spec: [spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec)
 §11.2, `R-A-12` to `R-A-14`.
 
+## Generating from a specification file## Open operator questions (v2.3.0)
+
+When a step ends with open operator decisions, the console writes them to the
+run's questions register and prints the block of
+[spec/acpgen_and_monitor.spec (Part A)](../spec/acpgen_and_monitor.spec) §11.5.
+The verb reads that register back, so the questions survive the terminal that
+showed them.
+
+```text
+python -m orchestration questions RUN_ID
+```
+
+- **One block, 80 columns.** A constant header, one `Q{j}/{n} ` line per question,
+  one `  {j}) {label}` row per option, the endorsed row alone carrying
+  ` (recommended)`, and one closing line: the answer is given through the
+  `operator_delegate` in the primary thread, never from this command.
+- **`--no-stdin` and this verb agree.** With `--no-stdin` the console never reads
+  standard input: the decisions are printed, the run exits `1`, and
+  `questions RUN_ID` is how they are read again (`R-A-20`).
+- **The register is not a second log.** It is deleted with its run, statement by
+  statement in the drop's own transaction (`R-A-21`); only the `audit` row
+  outlives it. The register is created by the store's own migration, statement by
+  statement, never by a script-mode call (`R-A-27`).
+
 ## Generating from a specification file
 
 Per [AGENTS.md](../AGENTS.md), a request can be a path to a file in `./spec/`.
