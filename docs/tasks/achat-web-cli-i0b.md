@@ -411,6 +411,22 @@ specification gate's readings are unchanged from the landing: the authority is
 pinned at `2df8299c…` / `3304` in `tests/test_spec_blob_pin.py`, and this
 follow-up writes no byte under `spec/`.
 
+**Independent verification by the `tester` seat, at `bbb494c`.** The `tester`
+re-ran every command on that tree instead of reading the values above, and the
+verdicts below are its own.
+
+| Row or claim | Result | What the independent re-run read |
+| --- | --- | --- |
+| `AC-21` | **Partial** | the `R-A-15` item, the `### 11.3` heading and the region's `Reopen trigger` row read `1 / 1 / 1` and match the row; the fourth, the line-anchored `^\*\*DEV environment` count, reads `1` against the row's `0` with `1` at `1aaa4e2` as its control, so that pattern does not discriminate. The landing's own discriminator was re-measured on both sides: the retired self-quoting `*Check:*` line reads `1` at `1aaa4e2` (line 20) and `0` at the tip |
+| `AC-29` | **Pass** | one field-table header, one `Acceptance check` row, zero `CR-nn` items, zero `Residual scope` rows, zero `Expiry, earlier event` rows, zero `DEV-WEB-` identifiers, and the landed six field names. The row literal still says `Classification` where the landed register says `Acceptance check`, which is the same owed revision (plan §8.1, sections 5 and 8) |
+| `AC-30` | **Pass** | the pin module reports `Ran 26` with the summary line exactly `OK`, and `PINNED_COMMIT`, `AUTHORITY_SHA256` and `AUTHORITY_LINE_COUNT` equal the blob at `a0354c3` and the on-disk file |
+| the appended test | **discriminates** | the `tester` mutated a **copy** of the authority text in memory only — a doubled clause, a re-planted check line and a replaced pointer each redden it with the expected assertion message — and modified no repository file: `git status` empty after the run and the file still hashes `2df8299c…27dd` |
+| the suite at the tip | **Pass** | `Ran 1440`, `OK (skipped=11)`, the eleven skips all `achat` terminal, permission and platform cases and none in a spec, pin or release module; the four governance modules `Ran 119`, `OK` |
+| the file set | **Pass** | none of the three follow-up commits (`262da8a`, `7512a59`, `bbb494c`) writes a byte under `spec/` or to `tests/test_spec_blob_pin.py`, and the authority is **one object** at `a0354c3`, `e72aa40`, `341334d`, `262da8a`, `7512a59` and `bbb494c` (`2df8299c…27dd` / `3304` at each) |
+
+Three gaps the verification states plainly are recorded as limitations in
+section 8.
+
 **The specification gate and the verdict.** The write touches the authority's
 security clause set, so the blob this landing produces is a new blob, and the
 `spec_specialist` re-runs the specification gate there before the next landing.
@@ -618,6 +634,21 @@ its own (section 5).
   independent review's findings `ITSO-I0B-02`…`ITSO-I0B-05` (section 7.1). The
   element reopens on any operator decision that retires the clause, any plan
   revision that amends `AC-21`, or any landing that re-points the clause.
+- **Three gaps the independent verification states plainly** (section 5). None
+  of them reddens an acceptance row; each is owed or carried by review:
+  - (i) **The verdicts owed at the blob are not verified.** The ITSO redaction
+    review and the specification-gate verdict owed at `2df8299c…27dd` / `3304`
+    are reached by no acceptance row and remain **owed** (section 7.1,
+    `ITSO-I0B-06`).
+  - (ii) **Nothing reads the `Security status` void sentence.** No test reads
+    that cell — the limitation stated above — so its correctness rests on this
+    note and on review.
+  - (iii) **One plan-prose divergence stands measured.** The ceiling occurrences
+    fall from `5` to `4` in [docs/releases/v2.3.0.md](../releases/v2.3.0.md)
+    but stay `5` in
+    [docs/tasks/acpgen-v2.3.0-closure.md](acpgen-v2.3.0-closure.md), where plan
+    §7.1 says "each document" (section 4); nothing reddens because
+    `tests/test_release_docs.py` requires at least **two**.
 - **The three carriers are equal only as long as they are edited together.**
   Two of the three are documentation and one is normative text owned by another
   role; a later landing that touches one cell and not the other two reddens
