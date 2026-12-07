@@ -1,11 +1,14 @@
-# Specialist contributions — orchestrator GUI re-entry (plan step, revision v3)
+# Specialist contributions — orchestrator GUI re-entry
 
-These are the read-only contributions collected during the plan step, in the form
-the task note [`docs/tasks/orchestrator-gui.md`](../tasks/orchestrator-gui.md)
-will summarise after approval. Base `bbb494c`, branch `task/acpgen-v2.3.0`,
-authority pin `2df8299c…` / 3304 lines. Every figure carries the file, line or
-command that produced it. Nothing under the repository was written by a
-consulted role.
+Two collections, in the form the task note
+[`docs/tasks/orchestrator-gui.md`](../tasks/orchestrator-gui.md) will summarise
+after approval. **Part A** (below to the end of §11) is the plan step that
+produced revision v3: base `bbb494c`, branch `task/acpgen-v2.3.0`, authority pin
+`2df8299c…` / 3304 lines. **Part B** (after §11) is the plan step that produced
+revision v5: base `175c75b`, nine independent sessions in three waves, and the
+corrections measurement forced on Part A. Every figure carries the file, line or
+command that produced it, and the SHA it was measured at. Nothing under the
+repository was written by a consulted role.
 
 Waves: **wave 1** `analyst`, `architect`, `dba_dwh_specialist`, `itso`,
 `developer` (dispatched together, independent sessions) · **wave 2** `tester`,
@@ -289,4 +292,347 @@ Resolved without the operator, recorded as `auto` with the determining rule, in
 route surface, the refresh policy, the reader's placement, the store's read
 contract, mask-before-render, header-only tokens, `(recommended)` presentation,
 design registration timing, `--no-stdin`'s home, and the withdrawn component's
+non-resurrection.
+
+---
+
+# Part B — the plan-step consultations for revision v5
+
+Nine independent sessions, three waves, dispatched from the primary thread because
+the Project Lead's runtime exposed no delegation tool (record: §B.0). Every figure
+below was measured by the role that states it, at HEAD `175c75bb…` unless a
+different SHA is named. The authority blob is `2df8299c…` / 3304 at every commit
+from `623152e` to `175c75b`. Clause IDs are stable and continue each role's
+sequence; they are plan identifiers, not yet specification text.
+
+## B.0 Dispatch and independence
+
+- **Project Lead (`team_lead`)** was asked to coordinate the waves. It reported
+  `tools.agents.spawn` unavailable in its runtime and returned the verbatim
+  per-role briefs instead, with its consolidated pass and OD classification.
+- **The nine briefs were therefore dispatched from the primary thread**
+  (`AGENTS.md`: "If the client limits delegation to the primary thread, that
+  thread dispatches the Project Lead's assignments"). Each child received its
+  role ID, scope, worktree, the exact `agents/<id>.md` path, the instruction to
+  read `AGENTS.md` and that profile first, the read-only constraint and an
+  evidence standard.
+- **Waves were used, not one pass:** wave 1 (`analyst`, `architect`,
+  `spec_specialist`) framed wave 2 (`dba_dwh_specialist`, `itso`, `developer`),
+  which framed wave 3 (`tester`, `documentalist`, `product_designer`). Each later
+  brief pasted the earlier findings with an instruction to verify or refute them.
+- **No required role was unavailable.** Independence is real: nine separate
+  sessions, none sharing a context with another.
+- **Concurrency.** A second run committed four times during the step
+  (`a258dc7`, `5ef03cf`, `b82def9`, `175c75b`) and held ten uncommitted paths.
+  Each role re-stated its own base; the drift is recorded in the plan §0 and §1.
+
+## B.1 Functional Analyst (`analyst`)
+
+**Findings**
+
+| ID | Sev | Finding |
+| --- | --- | --- |
+| `AN-5-01` | BLOCKING | The French mirror is a **superset** of the English one: 130 vs 116 lines, 22 vs 20 bullets, no element present only in English. Three elements are French-only: the decisions log at `:27`, the `--phase` block at `:28-36`, the "Olloma" line at `:54`. |
+| `AN-5-02` | BLOCKING | `/docs/<spec_name>.spec` cannot exist: `git ls-files 'docs/**/*.spec'` → 0, the one-authority constant is `orchestration/delivery.py:42`, and the gate reads `spec/` only. The authority already says where decisions go (`R-A-06`, `:199-227`). |
+| `AN-5-03` | BLOCKING | The `--phase` block is **already delivered and normative** (`### 11.2`, `R-A-12`–`R-A-14`, `__main__.py:83,114,176,192`, refusal strings matching verbatim, 35 tests green). Only its documentation is owed. One accuracy defect: the French text omits `unrecorded` from the provenance set (`state.py:30`). |
+| `AN-5-04` | BLOCKING | No `R-OG` ID resolves anywhere: 41 unique in the withdrawn 261-line file (63 occurrences), 0 in the authority. |
+| `AN-5-05` | BLOCKING | Three increments lacked a user outcome (`I2b`, `I5`, `I6`), five lacked a preview (`I1b`, `I1c`, `I2b`, `I5`, `I6`), one lacked an acceptance check (`I6`). |
+| `AN-5-06` | material | Five request elements had no owner: the decisions log, the docker-traffic line, the `R-OG` citations, the French copy defects, and the `AGENTS.md` end-of-run authority documentation. |
+
+**Clauses**
+
+- `AM-OG-01` — A specification MUST live only under `spec/`; an operator decision
+  SHALL be recorded in the run state and the governing spec's OD annotation, then
+  folded into the authority under the blob pin. *Check:* `git ls-files | grep -cE
+  '^docs/.*\.spec$'` → 0.
+- `AM-OG-02` — A mirror SHALL NOT state a rule its authority does not state.
+  *Check:* `grep -cE 'Olloma|docs/<spec_name>|R-OG-4\.3' spec/orchestrator_gui.fr.md` → 0.
+- `AM-OG-03` — Every request element SHALL be carried by exactly one increment or
+  refused with its clause and owner. *Check:* the ledger and the refusal table
+  cover every French bullet; the orphan set is empty.
+- `AM-OG-04` — The plan SHALL carry the `AGENTS.md` end-of-run authority
+  documentation as an increment with owner, blob, gate and re-verdict. *Check:*
+  `grep -cE 'operator_delegate|clarification loop' spec/acpgen_and_monitor.spec` → ≥2.
+- `AM-OG-05` — Every increment SHALL state its user outcome before approval.
+  *Check:* `grep -c '\*\*User outcome:\*\*' docs/plans/orchestrator-gui-reentry-plan.md` ≥ increments.
+
+**Verdict:** REVISE AGAIN for the v4 baseline; the six no-write increments met
+Definition of Ready, and `I2b`/`I5`/`I6` did not. Recommended the seventh
+increment that became `I7`.
+
+## B.2 Architect (`architect`)
+
+**Rulings re-validated at HEAD**
+
+| Ruling | Status | Basis |
+| --- | --- | --- |
+| Local process, not a container | **Final (rule 1)** | the authority mentions `docker`/`container` 0 times; no tracked `Dockerfile`; `host_bridge/` does not exist |
+| Listener in `orchweb/` | **Final (rule 1)** | `tests/test_static_scans.py:81` asserts `_scanned("orchestration", NETWORK_MODULES) == set()` |
+| "Clone `ReadStore`" | **CORRECTED (material)** | `ReadStore` raises *"the state database carries no identity"* on this store (`application_id 0`, `user_version 0`); only the connect protocol is reusable |
+| The projection is side-effect free | **CORRECTED (material)** | `views.status_lines` defaults `recover=True` → `store.lock()` + `store.recover()` (`:81-88`); `lock()` creates a per-run lock file; `recover=False` is the seam (`monitor.py:335`) |
+| One masker | **CORRECTED** | three ship (`transcripts.py:67`, `achat/monitoring/redact.py:15`, `acpgen/log.py:27`) |
+| The route-shape inheritance | CONFIRMED | `V7`, `V10`, `V11`, `V12`, `V13`, `V14` read at HEAD, unchanged |
+| `V9`'s token model | **cannot be inherited verbatim** | `V9` mints one token per run with `token_hex`; `§9.4` mints per action with `token_urlsafe(32)` and consumes inside `Store.write()` |
+| `V10` and `V15` | **must be amended with `§2`** | `V10` admits no `POST`; `V15` names `acpgen/gui.py` as the single network importer |
+
+**Clauses**
+
+- `ARC-01` — The admission write SHALL amend Part A `§2`, the `§4` file list and
+  Part B `V10`/`V12`/`V15` in one blob. *Check:* the `V15` literal
+  `is the **single** module` → 0, and `orchweb/server.py` named → ≥1.
+- `ARC-02` — A listener SHALL NOT call the projection without `recover=False` and
+  SHALL NOT expose `lock`/`recover`/`write`. *Check:* `grep -rn 'status_lines('
+  orchweb/ | grep -vc 'recover=False'` → 0.
+- `ARC-03` — The reader SHALL assert its own identity and SHALL NOT import the
+  `achat` reader. *Check:* `grep -rc 'achat.monitoring.state' orchweb/` → 0, and a
+  foreign-schema fixture refused with the generic body.
+- `ARC-04` — No route SHALL consume a token or construct `Store`, and the answer
+  route SHALL NOT be planned until the authority names the transport. *Check:*
+  `grep -rc 'consume_token\|Store(' orchweb/` → 0.
+- `ARC-06` — Every static invariant SHALL be an AST set-equality over a named root
+  or a `*.py`-restricted grep, with a non-vacuity floor. *Check:* the `comm -3`
+  pair, floor ≥ 4.
+- `ARC-07` — The page SHALL mask through the one implementation bound to the
+  authority. *Check:* no `REDACTED` literal under `orchweb/`.
+
+**Verdict:** hold the surface. I0, I1a, I1b, I1c, I2a, I3 unaffected; I2b/I4/I5
+gated on `OD-1` plus `ARC-01/02/03/06/07`; **I6 blocked outright** by `ARC-04`.
+
+## B.3 Spec Specialist (`spec_specialist`) — the gate record
+
+**Gate at `2df8299c…` / 3304, HEAD `5956875`**
+
+| Field | Value |
+| --- | --- |
+| Files under `spec/` | 11, no `orchestrator_gui.spec` |
+| Pin declared | `tests/test_spec_blob_pin.py:89-91` → `a0354c3` / `2df8299c…` / 3304, monitoring `8140ed22…` / 127 |
+| Differs from previous pin | yes — previous `ce646b64…` / 3298 (`e24f168`); the immediately earlier pair `5364a72a…` / 3251 is **two** pins back |
+| Complete | pass for I0/I1a/I1b/I1c; fail for I3 (no clause exists) |
+| Unambiguous | pass for the clauses those increments read |
+| Consistent | fail — the two mirrors and one dead component pointer |
+| **Verdict** | **PASS for I0, I1a, I1b, I1c; WITHHELD for I2a, I2b, I3–I6 and the end-of-run write** |
+
+**Rulings:** `### 11.5` is the only admissible home for the new clauses
+(`### 11.2` is a declared security heading, `tests/test_spec_blob_pin.py:112`,
+three pinned members, `tests/test_spec_truthup.py:99`); the two authority writes
+are **two blobs, `11.5` first**, because I3 must implement a clause already in
+force, while the run-end record is owed only at the end; the minted IDs are
+`R-A-20`…`R-A-24` because `R-A-16` is the `achat` plan's start (`D-19`); forced
+test edits are `tests/test_spec_blob_pin.py:89-91` and
+`tests/test_spec_truthup.py:85-103`, `:467`, `:646-649`, with `:112` and `:99`
+untouched; `## 2. Scope` occurs twice (`:250`, `:2114`) so every citation names
+its part; the schema-version marker test pins `1..24` and moves with each write.
+
+**Finding** `SS-01` — the authority cited `spec/achat-web.spec` at `:1135`, absent
+at `623152e`/`5956875`; the file is tracked at `5ef03cf`, so the finding is
+historical. **Verdict per increment:** pass I0/I1a/I1b/I1c; write required for
+I2a and the run-end record; withheld for I2b and I4–I6.
+
+## B.4 Database and Data Warehouse Specialist (`dba_dwh_specialist`)
+
+**Data model (admissible, with a corrected key).** Tables `question`,
+`question_option`, `question_answer`, `question_audit`; key
+`(run_id, attempt_id, ordinal)` — `attempt_id` is in scope where answers are
+collected and v4's three-column key aliases two attempts of one step;
+`recommended` as `INTEGER CHECK (0,1)` with a **partial unique index** so "at most
+one" is an engine constraint; the audit row has **no foreign key** and survives
+the run; `answered_by` has no source at HEAD
+(`git grep -n "getuser\|getpass" -- orchestration/ achat/` → 0), so the clause
+must name the value it records.
+
+**`drop_run` measured** (`state.py:232-240`, `BEGIN IMMEDIATE`, `PRAGMA
+foreign_keys = ON`): seven statements, no cascade anywhere, no `unlink` of lock
+files. Reproduction of the same list with a `REFERENCES runs(id)` table:
+`FK=ON` + no delete → `IntegrityError`, the run **cannot be dropped**; `FK=OFF` +
+no delete → silent orphan; cascade alone → fires only with the pragma on;
+explicit delete → clean in both. **Therefore the explicit delete is mandatory and
+cascade is defence in depth.**
+
+**Reader.** `achat/monitoring/state.py:403-416` refuses the store. The reader must
+assert a fingerprint it measures: closed table set, `runs` column set,
+`application_id = 0`, `user_version = 0`, `journal_mode = delete`; a missing path
+must create nothing (measured), unlike `Store()`.
+
+**Pipeline:** `git grep -in "rdv\|cdc_view\|oracle" -- orchestration/ achat/` → 0.
+**Impact nil** — no Hub/Link/Satellite, no `CDC_view`, no dataflow, no Oracle
+transform, no dependency is touched; the control-plane store is not a DWH source.
+
+**Clauses:** `R-A-25` (explicit delete inside `drop_run`'s transaction, before the
+referenced row; `foreign_key_check` empty), `R-A-26` (reader fingerprint,
+`recover=False`, no `achat` import, no `Store`), `R-A-27` (one masked form, mask
+at write recorded as a retention decision). **Retracted:** "no seeded store,
+blocked". **Verdict:** withheld for I3–I6 until `R-A-25` lands; no data objection
+to I0, I1a, I1b, I1c, I2a.
+
+## B.5 ITSO (`itso`) — verdict re-issued
+
+**Verdict at `2df8299c…` / 3304, HEAD `5956875` (nothing under `spec/`, code or
+`tests/` changed between `623152e` and it):** ADMITTED — `I0`, `I1a` (`IT-C1`,
+`IT-C3`), `I1b` (`IT-C2`), `I1c`, `I2a` clause text (`IT-C4`–`IT-C8`), `I3` with
+conditions (`IT-C5`–`IT-C8`, gated at its commit). **WITHHELD** — `I2b`, `I4`,
+`I5`, `I6` and every blob not named in that row.
+
+**New and re-stated clauses**
+
+| ID | Wording (abridged) | Check |
+| --- | --- | --- |
+| `IT-N7` | A listener SHALL refuse to start unless the state directory is `0700` and the file `0600`, verified after any `chmod`, and SHALL fail closed. | start at `0777` → non-zero, no socket |
+| `IT-N8` | The world-readable store SHALL be disclosed before any listener is proposed, with the acceptance recorded nominally, time-bounded, with a host-fact reopen trigger. | the task note's Security section quotes it |
+| `IT-N9` | A decision or answer log SHALL NOT be written outside `.acp-orchestrator/`; the durable shareable record is a redacted task note. | `git ls-files 'docs/*.spec'` → 0 |
+| `IT-N10` | An answer SHALL NOT be accepted from any process but the single writer; no route mints, extends, lists or consumes a token; no spool carries an answer. | `grep -c 'do_POST\|consume_token' orchweb/` → 0 |
+| `IT-N11` | A reader SHALL resolve one path at startup, refuse a symlink or an escaping path, and verify a schema fingerprint before rendering. | a substituted file refused before render |
+| `IT-N12` | A new surface SHALL mask through the implementation bound to `§16.8 R-A-03` and SHALL NOT add a fourth. | `grep -rn 'REDACTED = ' orchweb/` → 0 |
+| `IT-N13` | No I3 commit SHALL be approved while an advisory naming an installed version is unresolved or unevidenced. | the note's advisory table |
+
+**Disclosures:** the store holds 8 `runs.request` texts (largest 204 317 bytes)
+and 16 `agents.command` lines, all unmasked; the mount answers `0777` for
+everything, so the `chmod` in `state.py:65-75` is inert and the clause's only
+reachable outcome here is a refusal; the answer route is withheld pending a
+transport that terminates inside the writer; `CVE-2026-12890` could not be
+evidenced this session, and `CVE-2026-145817` (setuptools ≤ 84.2.1) is in range
+but demonstrably unexploitable here.
+
+## B.6 Developer (`developer`)
+
+**Findings**
+
+| ID | Sev | Finding |
+| --- | --- | --- |
+| `DV5-01` | BLOCKING | `I0` as scoped owns no file, and `I1b` owned the task note the gate record needs; one file, two increments. |
+| `DV5-02` | BLOCKING | The mode gate cannot sit in I3's write path: it would refuse on this host. It binds the process that opens a listener. |
+| `DV5-03` | BLOCKING | `I6` is unbuildable: the only answer readers are three `input(` calls, and under `--no-stdin` the run exits 1 before an answer could arrive. |
+| `DV5-05` | BLOCKING | A scan over a new root is vacuous: `modules_importing(<missing root>, …)` → `set()`, so an equality assert passes. Prove it by a planted violation and a floor. |
+| `DV5-06` | BLOCKING | `V15` is falsified the day a listener lands; `V10`/`V12` forbid the shape; nothing reddens because the scan covers two roots. |
+| `DV5-07` | material | `drop_run`'s delete list plus `PRAGMA foreign_keys = ON` makes a new referencing table break `drop` — with nothing reddening today. |
+| `DV5-09` | advisory | `hub` already means a Data Vault hub (`acpgen/model.py:53`); the module is `orchweb/api.py`, the route prefix a request artefact. |
+| `DV5-11` | advisory | Previews must use a temporary root: `create`, `Store.__init__` and `status` (which recovers by default) all write. |
+
+**I3 split and preview.** `state.py` gains the DDL, the explicit delete and two
+functions; `views.questions_text` becomes the one renderer the console calls;
+one subparser; `backends.outcome_questions` gains one optional key. Smallest
+runnable preview: a temporary root, a seeded run, `PY -m orchestration questions
+RUN` → three `N) ` rows and one ` (recommended)`.
+
+**Command form.** 22 test modules match the `support` import pattern; 17 fail
+alone as `tests.<module>` from the root. The batch result is order-dependent:
+`tests.test_static_scans` alone fails, and passes when an earlier module put
+`tests/` on `sys.path`. Every acceptance command must name its working directory.
+
+**Verdict:** approved for scheduling — I1c, I2a, I3a; approved with conditions —
+I0, I1a, I1b, I2b, I4, I5, I7; **not implementable this cycle — I6.**
+
+## B.7 Tester (`tester`)
+
+**No implementation commit exists to verify**, and the section says so.
+
+| ID | Sev | Finding |
+| --- | --- | --- |
+| `TS-R-01` | BLOCKING | Rows said "at base" without a SHA; the base moved four times during the step. Every row MUST name SHA, cwd and interpreter. |
+| `TS-R-02` | BLOCKING | Sixteen rows stated commands that fail or mislead as written; every command SHALL name its working directory, and a batch result SHALL NOT be evidence for a member module. |
+| `TS-R-03` | BLOCKING | The green is stolen: `tests.test_static_scans` alone errors, and passes when a preceding module repairs `sys.path`. Capture the unpiped exit code per module. |
+| `TS-R-04` | BLOCKING | Nine rows were green at base and prove nothing (AC-01, AC-02, AC-05's heading count, AC-09, AC-11, AC-18, AC-19, AC-24); each needs a paired red at a named SHA or a `regression lock` label. |
+| `TS-R-05` | BLOCKING | AC-20 tested only the pragma-on world; the pragma-off case silently orphans. |
+| `TS-R-06` | BLOCKING | AC-21 fused a permanent host failure with a runnable guard; the mode outcome is a **permanent red**, not a blocked host fix. |
+| `TS-R-07` | BLOCKING | AC-03 could not fail — its parenthetical admitted the opposite state. |
+| `TS-R-08` | BLOCKING | Every new root's scan is vacuous unless it asserts a named inventory and reddens on a planted violation. |
+
+**Two-SHA evidence re-measured:** AC-01 `0` at `bf2a923`, `623152e`, `5956875`,
+`5ef03cf`; AC-18 exit `1`; AC-19 exit `2`; AC-24 exit `0`; AC-09 `1`; the
+`drop_run` reproduction `IntegrityError` / orphan / clean.
+
+**Verdict:** PLAN-REJECT for the table as written; **PLAN-ACCEPT for the staging
+set on condition** — I0, I1a, I1b, I1c, I2a, I3a and the run-end increment — once
+`TS-R-01`…`TS-R-08` are applied. Rejects I4/I5/I6 as unverifiable here and affirms
+the withheld security verdict.
+
+## B.8 Documentalist (`documentalist`)
+
+**The task note** `docs/tasks/orchestrator-gui.md`, single writer
+`documentalist`, ten sections: request/authority/ruling (citations by part and
+heading) · user-visible changes · how to try it · mirrors' disposition and dead
+links · changelog annotations quoted before and after · the re-pin record, four
+lines per `spec/` write, twice · the OD follow-up report · the `BLK-*` list ·
+decisions and bypassed findings · verification evidence, known limitations and
+the ceiling on claims.
+
+**Changelog.** One bullet, a single insert in the same `### Added` block after the
+v4 bullet and before the `--no-stdin` bullet, anchored by content. A concurrent
+edit is resolved by rebase, never by rewriting a sibling bullet. No new `## `
+heading.
+
+**Mirrors.** A banner alone leaves two truths (`DOC-19`): the notice goes with the
+page's other banner lines, the `Derived from` line is re-pointed rather than left
+asserting derivation from an absent file, the pasted authority paragraph is
+removed, and the `--phase` block is added to the English file. Rule-determined:
+the notice, its position, the re-point, the removal. Operator's: deletion (`OD-3`).
+
+**`I7`** — Part A gains the ACP flow, the eleven profiles with the dimension each
+gates, the console and the Part C pointer; owner: text by the documentalist,
+written and re-pinned by the spec specialist; two blobs, `11.5` first; a second
+gate pass and a second ITSO verdict.
+
+**Version documentation:** none owed — no version is agreed, and writing one now
+would name an unauthorised version and perturb a release document under
+assertion. **Verdict:** withhold documentation approval until its blocking items
+close; `DOC-22` (a stale verdict line in `docs/releases/v2.3.0.md`) does not block.
+
+## B.9 Product Designer (`product_designer`)
+
+**Design impact: MATERIAL in six of eleven increments** — `I1c`, `I2a`, `I2b`,
+`I3a`, `I3b`, `I4`; **none** in `I0`, `I1a`, `I1b`, `I5`, `I7`, each with its
+reason recorded.
+
+| ID | Sev | Finding |
+| --- | --- | --- |
+| `PD-R-01` | BLOCKING | The register's terminal form is unspecified, and the shipped one overflows: three choices render **219 columns** against an 80-column budget. |
+| `PD-R-02` | BLOCKING | `(recommended)` has **no producer** (`grep -rc recommended orchestration/*.py` → 0); v4's "matching `__main__.py:314`" is refuted — `:314` is the marker-free header. |
+| `PD-R-03` | BLOCKING | The two surfaces cannot share a commit: different dependencies, per-marker planted baselines, and an as-built page cannot precede the bytes it records. |
+| `PD-R-04` | BLOCKING | No lawful `Derived from:` locator exists for a web page before `I2b`: four headings are duplicated and the unique one governs a different surface. |
+| `PD-R-05` | BLOCKING | The page SHALL serve no script, form, input, button, `http-equiv="refresh"`, `Refresh:`/timer header or live region, and SHALL carry one `Status as of` line and one reload link; the 1-second cadence is the terminal's and SHALL NOT be claimed for the page. |
+
+**Exact terminal format** (header line unchanged at 80 columns; `Q{i}/{n}`
+prefix; `  {j}) ` options; the marker as literal ASCII reserved before
+truncation; mask → clip → truncate; plain ASCII only). **Registry:**
+`5 → 6 → 7` markers and `7 → 8 → 9` as-built pages, one surface per commit.
+**Answer route:** the page may read questions and must state, beside the options,
+that answers go through the operator delegate in the primary thread.
+
+**Verdict:** design gate **withheld** for `I3a`, `I3b`, `I4` until its clauses pin;
+**passed** for `I1c`, the only design change this cycle may land.
+
+## B.10 Cross-role corroborations and refutations
+
+| Claim | Status |
+| --- | --- |
+| The store is populated and readable read-only | confirmed independently by `architect`, `dba_dwh_specialist`, `developer`, `itso`, `product_designer` |
+| The `achat` reader refuses this store | confirmed by `architect`, `dba_dwh_specialist`, `tester` |
+| The projection has a write path by default | confirmed by `architect`, `dba_dwh_specialist`, `developer`, `product_designer` |
+| `I6` has no transport and no consumer | confirmed by `architect`, `itso`, `developer` |
+| The French mirror is a superset | confirmed by `analyst`, `documentalist`, `product_designer` |
+| `developer`: 7 unique `R-OG` IDs | **refuted** — 41 unique full IDs; its pattern matched only the section prefix |
+| `documentalist`: previous pin `5364a72a…`/3251 | **refuted** — `ce646b64…`/3298 (`e24f168`); the gate said so first |
+| `tester`: 22 modules fail from the root | **corrected** — 22 match the import pattern, 17 fail alone |
+| `architect`: `V15` is already false in the tree | **corrected** — the scan covers package roots; the sentence becomes false only when a second package imports the network stack |
+| `spec_specialist`: dead path at `:1135` | **narrowed** — true at `5956875`, resolved at `5ef03cf` |
+
+## B.11 OD follow-up report — determine before the next run
+
+Compiled for the `spec_specialist` once the operator answers the plan's §3.2.
+Three decisions carry **no** `recommended` option, because marking one would
+answer the question in the act of posing it (`agents/operator_delegate.md`).
+
+| OD | Question | Resolution so far | Determining rule or role | Clauses touched |
+| --- | --- | --- | --- | --- |
+| `OD-1` | Authorise the single write that opens a read-only local surface (Part A `§2` + `§4`, Part B `V10`/`V12`/`V15`) | **Awaiting the operator** | scope change; `ARC-01`, `SS-03` | Part A `§2`, `§4`; Part B `V10`, `V12`, `V15` |
+| `OD-2` | Accept the loopback-listener residual, nominally and time-bounded, and fix or accept the `0777` host modes | **Awaiting the operator** — the ITSO cannot accept it | `IT-N7`, `IT-N8` | the mask, bind and startup clauses |
+| `OD-3` | Keep the two repaired mirrors or delete them | **Awaiting the operator** — the repair is auto | `DOC-19`, `DOC-07` | `spec/orchestrator_gui.*.md` |
+| — | Provider, Ollama and "Olloma" pages | **auto — deferred by rule**, refusing clause and owner named | rule 4; `PD-R-09`, `SEC-03` | none today |
+| — | Version | **auto — none claimed** | `AGENTS.md` "Task branches and releases" step 4 | none |
+
+Resolved without the operator, recorded as `auto` with the determining rule in the
+plan §3.1: the carrier, the local process, the `orchweb/` placement, the route
+surface (read-only, no mutating route this cycle), the refresh policy, the
+reader's contract, mask-before-render, the explicit-delete rule for new tables,
+the `(recommended)` presentation, one surface per design commit, `--no-stdin`'s
+home, the two-blob order, the mirror repair, and the withdrawn component's
 non-resurrection.
