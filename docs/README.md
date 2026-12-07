@@ -17,6 +17,7 @@ rules that AI agents follow in this repository.
 | [Dependency-advisory consultation](dependency-advisories.md) | The committed consultation of the pinned dependency closure against the six sources `agents/itso.md` §1 makes mandatory — NVD/CVE, GitHub Advisory Database, OSV, CISA KEV, the vendor channels and EPSS: feed, UTC timestamp and one discriminating control row per source, and the one advisory in scope. Evidence for `IT-11`; no security verdict. |
 | [Dependency lock](tasks/dependency-lock.md) | `requirements.txt` as the input, the hash-pinned `requirements.lock` (console and test closure) and `requirements-db.lock` (the `db` extra), the install proof under `--require-hashes`, and the decisions behind them. |
 | [tasks/](tasks/) | Per-task notes `docs/tasks/<id>.md`: user-visible changes, how to try them, verification evidence, known limitations. |
+| [Orchestrator GUI re-entry note](tasks/orchestrator-gui.md) | The request, the authority and its ruling; the eight staged increments; the questions register and its `questions` verb; the mirrors' disposition and their dead links; the changelog annotations quoted before and after; the re-pin record of the two authority writes; the OD follow-up report; the `BLK-*` list; the decisions `AD-01` and `AD-02` with the bypassed findings; the verification evidence and the ceiling on claims, with the advisory table, the at-rest retention table and the specification gate record as Annex A. |
 | [`achat` web-purchase CLI — intake](plans/achat-web-cli-intake.md) | The clarification loop of the `achat` web-purchase CLI request: the framing, eleven questions with their numbered options and answers, the register seed `REG-01`…`REG-14`, the four deviation rows `DEV-WEB-1`…`DEV-WEB-4`, and the analyst's closure. Artefact `I0a` of plan revision v7. |
 | [`achat` web-purchase CLI — `I0a` note](tasks/achat-web-cli-i0a.md) | What the intake artefact lands, how to inspect it, the `AC-33` evidence with its commands and values, the blob-pin state, and the limits — including why `I0b` and every increment after it stay blocked while another request's unstaged write occupies the `R-A-15` region. |
 | [`achat` web-purchase CLI — `I0b` note](tasks/achat-web-cli-i0b.md) | The one release-authority write of that request: the `SE-2` re-issue, the `### 11.4` pointer, the release document's void-verdict cell, the re-pin, and the `AC-21` retirement element closed on its landed subject. |
@@ -114,3 +115,40 @@ separate specification file before the merge. Where the mapping to a numbered
 section is not established, keep the historical wording and add "(now Part A of
 spec/acpgen.spec)" or "(now Part B of spec/acpgen.spec)" instead of inventing a
 number.
+
+### Retired-component notice, markers and mirror banner
+
+A component specification retired from `spec/` leaves three texts behind: one
+notice at the head of the changelog block it governed, one marker line per bullet
+that claimed a rule from it, and one banner on each human-readable mirror. The
+three are frozen, and they are reproduced here as templates: a page that must
+carry one copies it verbatim, and **this subsection is changed first, never the
+page**. The note that applies them is
+[the orchestrator GUI re-entry note](tasks/orchestrator-gui.md).
+
+**N-1 — the changelog notice** (one blockquote line, in the `## [Unreleased]`
+body, above the first category heading):
+
+> **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
+
+**N-2 — the two marker forms** (each on its own line, indented exactly two
+spaces, appended as the last line of its bullet, and naming the withdrawn path
+once):
+
+      **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
+      **Citation corrected:** the `spec/orchestrator_gui.spec` source named above was withdrawn at `bf2a923`; the current authority is `spec/acpgen_and_monitor.spec`, cited by heading.
+
+**N-3 — the two mirror banners** (line 3 of each mirror, one line each, never
+reworded per page):
+
+> **Not in force:** this mirror is not the authority. The governing text is `spec/acpgen_and_monitor.spec`, and the component it described was withdrawn at `bf2a923`.
+> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte gouvernant est `spec/acpgen_and_monitor.spec`, et le composant qu'il décrivait a été retiré à `bf2a923`.
+
+Rules for the three texts: keep each on one line so that a single `grep` finds
+it; apply a marker as the last line of the bullet it annotates and apply a banner
+with the page's other banner lines; never delete the bullet, the block or the
+page the text annotates, because the annotation is what makes a historical claim
+readable — deleting a retired path's record is a separate decision, not a sweep;
+the sweep that applies the texts is the documentation task of the plan that
+retires the file. A marker whose bullet also cites a live rule states the
+current authority by heading, never by line.

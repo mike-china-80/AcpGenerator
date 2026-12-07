@@ -6,7 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+> **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
+
 ### Added
+
+- The orchestrator GUI re-entry: the eight staged increments `I0`, `I1a`, `I1b`,
+  `I1c`, `I2a`, `I3a`, `I3b` and `I7` land in the plan phase that
+  `docs/plans/orchestrator-gui-reentry-plan.md` revision v8 approves, and the two
+  authority writes that phase pays for enter the governing text: the `### 11.5`
+  block with the seven requirement ids `R-A-20`, `-21`, `-23`, `-24`, `-25`,
+  `-26` and `-27` — the console's no-stdin rule, the questions register's
+  deletion and creation contracts, masking at write, the block's form, the
+  unmarked state and the store's identity stamp — and Part A section 20, which
+  documents the ACP flow, the eleven role profiles with the dimension each gates,
+  the console's own surface and the monitoring pointer. The questions register and
+  its console verb `questions` print a run's open operator decisions inside 80
+  columns. Four increments are **deferred**, not refused, each by a recorded act
+  with one owner: `I2b`, the scope admission, is deferred by `OD-1`'s resolution
+  to the status quo (`auto`, `agents/team_lead.md` Governance), owner
+  `spec_specialist`; `I4` and `I5` are deferred by the same `OD-1` resolution,
+  owner `developer`; `I8` is deferred because no rendering surface lands and its
+  re-issue trigger has not fired, owner `itso`; and the hub answer route is
+  deferred by the `architect`'s route-set decision `AD-02`, owner `architect`. Two
+  elements are **refused**, not deferred: a decision log written under
+  `/docs/<spec_name>.spec`, refused by the one-release-authority rule, owner
+  `spec_specialist` with the `itso`, and an Ollama control, refused because the
+  single state-changing action is already spent, owner `itso`. (source:
+  spec/orchestrator_gui.fr.md, the operator request; plan
+  docs/plans/orchestrator-gui-reentry-plan.md revision v8; the governing authority
+  is spec/acpgen_and_monitor.spec)
 
 - The `achat` web-purchase component's frozen contract (source:
   `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
@@ -211,6 +239,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   would have failed a correct implementation. The specification gate stays
   withheld and the ITSO verdict stays withheld with six findings; no
   specification, code, test or design byte was written by this step.
+  **Citation corrected:** the `spec/orchestrator_gui.spec` source named above was withdrawn at `bf2a923`; the current authority is `spec/acpgen_and_monitor.spec`, cited by heading.
 - Proposed plan for the orchestrator GUI web console, component v1.2 (source:
   `spec/orchestrator_gui.spec`): `docs/plans/orchestrator-gui-plan.md` measures
   the tree at `d0341de`, re-cuts the request's six increments into nine tasks
@@ -223,6 +252,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   product_designer - every rule body and every `*Check:*` line, and the
   specification gate's withheld verdict with its thirteen amendments. No code,
   test or specification byte was written by this step.
+  **Citation corrected:** the `spec/orchestrator_gui.spec` source named above was withdrawn at `bf2a923`; the current authority is `spec/acpgen_and_monitor.spec`, cited by heading.
 - Revision v1 of the plan-step records for the DEV release cut of `v2.3.0`
   (source: the release authority `spec/acpgen_and_monitor.spec`):
   `docs/plans/acpgen-v2.3.0-release-cut-plan.md` measures the tree at
@@ -285,6 +315,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   confirmation for every mutating action, and read-only rendering of the
   team_lead's OD follow-up report ("determine before next run") destined to the
   spec_specialist's end-of-cycle spec write.
+  **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
 - Revision v5 of the plan-step records for the `achat` web-purchase CLI
   (source: `spec/achat-web-cli.spec`), prepared read-only at `78edab3` with ten
   seats: `docs/plans/achat-web-cli-plan.md` re-measures the base and the tree,
@@ -554,6 +585,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   token, `"recommended"` applies the endorsed option), `GET /api/hub/jobs`
   (per-run job monitoring: steps, attempts, retries, elapsed, register rows),
   all audit-logged (token sha256 prefix only) and redacted.
+  **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
 - `spec/orchestrator_gui.spec` moves to component v1.1: the local tkinter window
   becomes a **web interface served from a Docker container** (loopback bind by
   default, non-root image, read-only state mount, healthcheck, SIGTERM clean
@@ -563,6 +595,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   plus the ACP flow view, the OD panel with the `recommended` option marked,
   the `agents/` profile browser with confirmed draft edits, and the read-only
   OD follow-up report ("determine before next run").
+  **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
 - Operator-facing questions are written in French (source: `agents/team_lead.md`
   "Request intake and clarification", rule 6): every clarification question and
   every operator decision (OD-*) the Project Lead forwards to the operator is

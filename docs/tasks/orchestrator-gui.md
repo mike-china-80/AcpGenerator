@@ -1,0 +1,387 @@
+# Orchestrator GUI re-entry — task note
+
+This note records the documentation half of the orchestrator GUI re-entry
+landing: what a reader can see, how to try it, what was deferred and refused,
+what the record now says, and what the evidence does and does not support. It is
+a note, not a second specification: every rule it repeats is cited from the
+authority by part and heading, or from the approved plan by section, and nothing
+here adds one.
+Single writer: the `documentalist`. Repository-relative links only; every example
+in it is synthetic.
+
+## 1. Request, authority and ruling
+
+The request is [the French request document](../../spec/orchestrator_gui.fr.md).
+The file it names as its authority, `spec/orchestrator_gui.spec`, is **absent**:
+it was withdrawn at `bf2a923`, and `git ls-tree --name-only HEAD spec/ | grep -c
+orchestrator_gui.spec` reads `0`. Nothing in this landing re-creates it.
+
+The governing text is [the release authority](../../spec/acpgen_and_monitor.spec)
+at the blob this work starts from: sha256
+`2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304` lines,
+byte-identical since `95e5796`. The specification gate record taken at that blob
+is **Annex A**. It is cited here by **part and heading** — Part A `### 11.2` (the
+run entry phase), Part A `### 11.5` (the console's questions, mask and identity),
+Part A `## 20` (the ACP flow, the profiles and the console) and the Part C
+monitoring pointer — never by line, because a line number is not a stable
+citation across a blob.
+
+The approved plan is
+[the re-entry plan](../plans/orchestrator-gui-reentry-plan.md), **revision v8**;
+its consultations and its review record are
+[the contributions file](../plans/orchestrator-gui-reentry-contributions.md) and
+[the review file](../plans/orchestrator-gui-reentry-review.md).
+
+The ruling of that plan is: **eight staged increments** — `I0` (the gate pass at
+the blob we have), `I1a` (the mirrors stop claiming authority), `I1b` (the record
+tells one story, this note among its carriers), `I1c` (the shipped surface stops
+being invisible), `I2a` (what already ships gains its normative home), `I3a` (the
+questions a run is blocked on become data), `I3b` (the endorsed option and the
+identity a future reader will check), `I7` (the console, the flow and the eleven
+profiles enter the authority); **five deferred items and one route** — `I2b`,
+`I4`, `I5`, `I8` and the hub answer route, each deferred, not refused (section 7);
+and **the console's approval path** — the served surface's own approval is `OD-1`,
+it was not given, and this landing therefore ships no rendering surface and no
+listener.
+
+## 2. User-visible changes
+
+- **The console's no-stdin rule has a normative home.** The rule that
+  `orchestration start` does not read standard input, and that a step ending with
+  open operator decisions prints the operator-decisions sentence and exits `1`
+  exactly as on a non-TTY, shipped before this landing and had no clause a reader
+  could find. It is now `R-A-20`, in Part A `### 11.5`. The shipped behaviour does
+  not change; its home does.
+- **A run's open operator decisions are printed by one verb.** The questions
+  register stores a question with its numbered options, its endorsed option and
+  its lifecycle, and `python -m orchestration questions RUN_ID` prints them. The
+  block is the form `R-A-24` fixes: it stays inside 80 columns, it is plain ASCII
+  with `?` in place of a non-ASCII character, and the endorsed option carries the
+  literal ASCII ` (recommended)`. When the producer set no endorsement, `R-A-25`
+  prints no marker and no substitute for one. A run with nothing open prints
+  `No open questions for RUN.` and exits `0`.
+- **The identity stamp.** The writer stamps `PRAGMA application_id` inside
+  `write()`'s transaction, idempotent by a presence read, with a value distinct
+  from the `achat` component's id, so a second consumer's reader refuses the
+  store (`R-A-26`). A second open moves neither the file's mtime nor its sha256.
+- **The mirrors no longer claim authority.** Each of `spec/orchestrator_gui.md`
+  and `spec/orchestrator_gui.fr.md` opens with the frozen banner `N-3`, and no
+  live page cites the withdrawn path or states a rule the authority never
+  stated.
+
+## 3. How to try it
+
+From the repository root, with a run that exists in the local store:
+
+```
+python -m orchestration questions RUN_ID
+```
+
+The block it prints — synthetic run, synthetic questions, no line above 80
+columns. The header fills the width, each option row is two spaces and an
+ordinal, and the closing lines are the form's own sentence naming the
+`operator_delegate`, wrapped to the same width:
+
+```
+Open operator questions---------------------------------------------------------
+Q1/2 Which delivery mode should the next phase run in?
+  1) dev - land the increment and keep the version
+  2) cut - close the version document and defer this increment (recommended)
+  3) decide later - leave the question open
+Q2/2 Ou ranger le rapport de passation ? (accents print as ?)
+  1) docs/tasks/ - the note beside the plan (recommended)
+  2) nowhere - no carrier for the report
+Answer through the operator_delegate in the primary thread; nothing is answered
+from this command.
+```
+
+The tests of the register, the block and the stamp:
+
+```
+cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions
+```
+
+Measured while this note was written: a run with nothing open prints the one-line
+`No open questions for RUN.`, prints no header, and exits `0`; an identifier the
+store does not know is refused with one `Error: Unknown run <id>.` line and exits
+`1`, never a silent empty block. A run with two open questions prints two
+`Q1/2`-shaped lines in the order the register holds them, and at most one
+` (recommended)` per question.
+
+## 4. The mirrors' disposition and the dead links
+
+- **Four dead citations were repointed**, and none of them was deleted:
+  `agents/spec_specialist.md` (twice — its two citations of the withdrawn
+  component spec), `spec/achat-web-cli.md` and `spec/achat-web-cli.fr.md`. Each
+  now cites the authority by heading, and the check that measures the sweep is
+  `git grep -n 'orchestrator_gui\.spec' HEAD -- 'spec/*.md' 'agents/' | grep -vc
+  '^HEAD:spec/orchestrator_gui'`, which reads `0` at this landing and read `4`
+  before it.
+- **The banner.** Line 3 of each mirror is `N-3`, one line, in the file's own
+  language, and it is the template of
+  [the documentation conventions](../README.md), not a per-page wording.
+- **Two French-only claims were refused, each with its clause and its owner**
+  (see the plan's section 2.5). A decision and question log written to
+  `/docs/<spec_name>.spec` is refused: there is one release authority, named once
+  by `AUTHORITY_SPEC_PATH`, the gate reads `spec/`, and a pushed `.spec` is
+  irrevocable and unmaskable — owner `spec_specialist` with the `itso`, reopened
+  only by an amendment that moves `AUTHORITY_SPEC_PATH`. The `**Olloma**` line
+  (docker traffic monitoring and inspect) is refused: the authority spends a
+  single state-changing action and awards no second one — owner `itso`, reopened
+  only by a clause awarding one. Neither claim was silently dropped; each mirror
+  keeps the line with its refusal beside it.
+- **Reconciliation note, recorded rather than absorbed.** A concurrent run was
+  editing the same two mirrors in this worktree while the plan was approved, and
+  its in-flight edit carried an `OLLAMA_CONTEXT_LENGTH` paragraph that **neither
+  this request nor the approved plan contains**. It was withdrawn at `I1a`. It is
+  recorded here, and not only in the increment's log, because it is exactly the
+  landing hazard the plan's section 8.1 names: a dirty tree is not an
+  authorisation, and no acceptance row may be measured against edits no approved
+  text specifies.
+
+## 5. Changelog annotations, quoted before and after
+
+The notice `N-1`, which is the first non-blank line of the `## [Unreleased]`
+body, above the first category heading:
+
+> **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
+
+The five markers, each the last line of its bullet and indented exactly two
+spaces; the first form three times, the second twice:
+
+```
+  **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
+  **Citation corrected:** the `spec/orchestrator_gui.spec` source named above was withdrawn at `bf2a923`; the current authority is `spec/acpgen_and_monitor.spec`, cited by heading.
+```
+
+`**Not in force:**` sits after the bullets whose subject is a component that does
+not exist in this build; `**Citation corrected:**` sits after the two bullets
+whose facts are true but whose citation named the withdrawn file. The five bullets
+that already stated the withdrawal in their own words were left untouched — the
+entry that recommends withdrawing the file from `spec/`, the two whose text
+records the withdrawal as a past event, the `Fixed` entry that reports the four
+mirrors' dead link to it, and the `Removed` entry that withdraws it. A bullet
+that names the path and already says the file is not in force needs no second
+annotation, and the marker is not a substitute for reading the bullet.
+
+One bullet, before (its last two lines, in the parent of this landing):
+
+```
+  withheld and the ITSO verdict stays withheld with six findings; no
+  specification, code, test or design byte was written by this step.
+```
+
+and after:
+
+```
+  withheld and the ITSO verdict stays withheld with six findings; no
+  specification, code, test or design byte was written by this step.
+  **Citation corrected:** the `spec/orchestrator_gui.spec` source named above was withdrawn at `bf2a923`; the current authority is `spec/acpgen_and_monitor.spec`, cited by heading.
+```
+
+No bullet was deleted, no `## ` heading was added, and the ten occurrence lines
+the parent commit carried are all still present.
+
+## 6. The re-pin record, four lines per `spec/` write, on two writes
+
+Two writes touch `spec/` this cycle, `I2a` and `I7`, each on two commits (`C1`
+writes the text, `C2` re-pins). The four lines below are owed **before and after
+each** write, as `AGENTS.md` ("Re-pin procedure") requires: the revision, the
+sha256, the line count, and whether the blob differs from the previous pin. The
+`spec_specialist` is the single physical writer and fills the placeholders in a
+later pass.
+
+Write `I2a` — Part A `### 11.5`, the seven requirement ids:
+
+```
+git rev-parse HEAD:               PENDING: filled by the writer (C1, then C2)
+sha256 spec/acpgen_and_monitor.spec: PENDING: filled by the writer
+line count:                       PENDING: filled by the writer
+differs from the previous pin:    PENDING: filled by the writer
+```
+
+Write `I7` — Part A `## 20`, the flow, the eleven profiles and the console:
+
+```
+git rev-parse HEAD:               PENDING: filled by the writer (C1, then C2)
+sha256 spec/acpgen_and_monitor.spec: PENDING: filled by the writer
+line count:                       PENDING: filled by the writer
+differs from the previous pin:    PENDING: filled by the writer
+```
+
+State observed while this note was written (`2026-12-07T11:58Z`, worktree base
+`e58f12f`): the authority has already moved past the blob of Annex A — `git show
+HEAD:spec/acpgen_and_monitor.spec | sha256sum` reads
+`59de1d0e703e251fdf1ff2500cb8c15b0c34bee40a9e705effc9e7daa8e7b981` and `| wc -l`
+reads `3406`, at the two commits `24ccdaf` and `bd30d7c`. The figure is recorded
+as an observation with its instant and base, never as a re-pin: only the writer's
+four-line block carries that, and the specification gate is re-issued at each new
+blob (Annex A, last paragraph).
+
+## 7. The OD follow-up report
+
+The four operator decisions, as the plan resolves them. **None of the four was
+answered by the operator** — each question was answered "use your judgment", and
+a judgment that spends an irreversible act or a nominative risk acceptance would
+exceed what silence authorises. **No row below may be read as the operator's
+answer.**
+
+**Determine before next run**
+
+| Decision | Resolution | Determining rule or role | Open for the next run |
+| --- | --- | --- | --- |
+| `OD-1` — open the local web surface in the authority | **Deferred to the status quo** (`auto`, option 2): the eight increments run, `I2b`, `I4`, `I5`, `I8` and the hub answer route wait | `agents/team_lead.md` Governance and Escalation; rule 2 | **yes** — the question is not extinguished |
+| `OD-2` — accept the listening residue, and on what terms | **Withdrawn as moot**: no listener, so nothing to accept; the exposure that exists without a listener is `OD-4`'s | rule 2; the ITSO cannot accept it itself | no — it revives only with `OD-1` option 1 |
+| `OD-3` — the fate of the two mirrors | **Kept and repaired** (`auto`, option 1): the repair is rule-determined, and the **deletion stays the operator's** | rule 4; `AGENTS.md` "Autonomy" | **yes** — deletion only |
+| `OD-4` — the store readable by every local account | **A reservation, not an acceptance**: increment `I9`, owners `dba_dwh_specialist` and `itso`, a host-fact reopen condition, and a hard gate | rule 7(b)/8 and rule 2 | **yes** — the acceptance is the operator's to give or refuse |
+
+The `OD-4` reservation, as carried in
+[the run's closure note](acpgen-v2.3.0-closure.md) section 2: owner
+`dba_dwh_specialist` (relocation, migration, reconciliation) and `itso` (write
+path, access control); reopen condition is a **host fact** — a second local
+account reaching the tree, a `--network host` container, a proposed listener, or a
+mode a `stat` proves; **hard gate:** no listener opens until `I9` lands with a
+verified migration and its own ITSO review. A count over a `grep` whose operand
+is absent is not evidence of that gate holding: it exits `2`.
+
+## 8. The `BLK-*` list
+
+Ten distinct block codes are registered across the files under `spec/` at this
+landing: six in the authority — `BLK-ODT-07`, `BLK-ORACLE-05`, `BLK-ORACLE-06`,
+`BLK-POSIX-FIXTURE`, `BLK-TTY-INTERACTIVE` and `BLK-WEB-RENDER` — and four in the
+`achat` web-purchase component spec: `BLK-WEB-EGRESS`, `BLK-WEB-LLM`,
+`BLK-WEB-PAY` and `BLK-WEB-RENDER-ACHAT`. This note **mints no code** and asserts
+no registration that does not exist. The four codes below are reported with the
+state each one actually has, and that state is not the same for all four.
+
+| Code | Registered where | How it applies to this landing |
+| --- | --- | --- |
+| `BLK-WEB-RENDER` | the authority; the design checklist's blocked set | **Stays open.** No rendering surface lands, so every rendered and traversal row stays `blocked (BLK-WEB-RENDER)` and no conformance claim of any kind is made. It is not closed by this landing and must not be cited as evidence. |
+| `BLK-POSIX-MODE` | **no file under `spec/`**, so it is not a registered block code; the shape is carried by code comments (`acpgen/config.py`, `acpgen/log.py`, as `BLK-POSIX-MODE-01/02`) and by plan records | Not minted here. The state it describes is measured and carried instead: `.acp-orchestrator` and its `state.sqlite3` measure `777` on a 9p mount where `os.chmod(0o700)` is inert (section 10). The carrier is `OD-4`'s reservation and increment `I9`, not a block code. |
+| `BLK-SIGTERM` | **no file under `spec/`**, so it is not a registered block code; the shape is carried by the re-entry plan's own record | Not minted here. The measured fact is that literal `SIGTERM` delivery is not observable on this interpreter — the child returns `15` and the handler never runs — and the clean-stop obligation is transferred in writing to the deferred `I4` run. Nothing in this landing pins the delivery. |
+| `BLK-DOCKER` | **no file under `spec/`**, so it is not a registered block code; the shape is carried by the withdrawn component's plan records | Not minted here. No container is published by this landing: `git ls-files \| grep -ci docker` reads `0`. The container route is refused with its clause and its owner (the plan's section 2.3, owner `architect`), so the code blocks nothing this cycle. |
+
+## 9. Decisions and bypassed findings
+
+Two decision records are transcribed, both **accepted, not yet built**, and both
+carried in the plan's frozen texts:
+
+- **`AD-01`, the reader's surface.** The reader is described path-free: it names
+  no route, no file and no package, so the reader's placement is a decision that
+  is not a layout. Every later plan that touches the surface cites it by ID and
+  states that it **inherits it as written**.
+- **`AD-02`, the eight-path route set.** One enumeration of the routes, in one
+  place, so that no artefact outside `spec/` opens a second one. Every later plan
+  that touches the surface cites it by ID and states that it **inherits it as
+  written**; the two predecessor documents (six rows and eighteen rows, including
+  mutating routes this cycle refuses) are records of a withdrawn component, not
+  authorities.
+
+Each may be reopened **only by a recorded ruling of the `architect` that names
+the served renderer dereferencing a withheld name** — never by a later plan's
+silence, never by an operator decision that does not name them, never by the
+absence of a mint. **A deferral postpones the build, not the decision:** neither
+record lapses because the surface is deferred this cycle.
+
+**Bypassed findings.** The findings that were not fixed in this landing were not
+fixed by choice and not silently: the at-rest transcript residue, the store's
+`777` mode on a mount where `chmod` is inert, the two dependencies in range and
+the one identifier no NVD record answers are carried as the disclosed gaps their
+own records name (section 10), each with an owner and a reopen condition, and the
+three consultation sources that refused automated access are carried as a gap in
+the consultation, not as a clean result. **No rule-8 reservation was taken this
+cycle**: the only reservation this landing carries is the `OD-4` one above, and it
+is a reservation of scope with an owner and a reopen condition, not a bypass of a
+finding.
+
+## 10. Verification evidence, known limitations and the ceiling on claims
+
+Measured at this landing, each with its command and its value:
+
+| Check | Value |
+| --- | --- |
+| `grep -cE '^  \*\*(Not in force\|Citation corrected):' CHANGELOG.md` | `5` |
+| `grep -cE '^> \*\*Not in force' CHANGELOG.md` | `1` |
+| `grep -c '^## ' CHANGELOG.md` | `1` |
+| `grep -c 'orchestrator_gui\.spec' CHANGELOG.md` | `16` — the parent commit's `10`, plus `6` (the notice once, each of the five markers once) |
+| occurrence lines of the parent commit still present | `10` of `10`, none missing |
+| `grep -c '^### ' docs/README.md` | `4` |
+| `grep -c 'tasks/orchestrator-gui.md' docs/README.md` | `2` |
+| `git diff --numstat -- docs/tasks/acpgen-v2.3.0-closure.md` | `2  1` (`+2 -1`) |
+| `grep -c '^## ' docs/tasks/orchestrator-gui.md` | `10` |
+| `grep -c '^### Annex A' docs/tasks/orchestrator-gui.md` | `1` |
+| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_release_docs` | `Ran 21 tests`, `OK`, with the new case observed **red first** |
+| `git ls-files 'orchweb/*' \| wc -l` | `0` |
+| `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'` | `acpgen/gui.py` alone |
+| `git ls-files \| grep -ci docker` | `0` |
+
+### Advisory consultation
+
+One row per identifier, each with its feed, its query, its UTC stamp and its
+scope. The stamps are the instants of this landing's queries; a record's own
+`timestamp` field is quoted where it differs.
+
+| Identifier | Feed and query | UTC stamp | Scope and disposition |
+| --- | --- | --- | --- |
+| `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fix published**, in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
+| `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is pinned without an implementation and **no mitigation is claimed**. |
+| `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range, **unreachable**: `0` `ssl` imports measured across `acpgen/`, `orchestration/` and `achat/`. Not closed on unreachability alone. |
+| `CVE-2026-12890` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-12890`, `totalResults 0` | `09:27:22.512Z` (the instant the figure was recorded) and re-queried at `2026-12-07T11:56:14.788Z`, still `totalResults 0` | **STRUCK in writing.** NVD returns no record, and a third-party advisory names the identifier. The row asserts that **no NVD record was returned**, never that the identifier does not exist. |
+
+**The consultation gap.** CISA KEV, the GitHub advisory API and the PSF page all
+refused automated access in this cycle's consultation. No KEV membership is
+therefore claimed **or denied** for any identifier above, and the release verdict
+[the v2.3.0 release document](../releases/v2.3.0.md) is in the same state: this
+note does not convert it.
+
+### At-rest residue and retention
+
+An observation with its instant, **never asserted as a pinned literal**: a
+retention note that pins a live figure is a figure that is wrong on the next run.
+
+| Observation | Instant (UTC) |
+| --- | --- |
+| `.acp-orchestrator` measures `777`, and `state.sqlite3` measures `777`, on a 9p mount where `os.chmod(0o700)` is inert | `2026-12-07T11:53Z`, base `e3a06b0` |
+| the store holds `8` runs, `48` steps, `33` attempts, `1` agent, `0` tokens, `0` sandboxes, `application_id 0`, `user_version 0`, `journal_mode delete` | same instant and base |
+| `82` `*.jsonl` transcript files | same instant and base |
+| `125` lines in `12` files carry the literal `password=hunter2` (`432` occurrences), while `6266` occurrences are already `***REDACTED***` | same instant and base |
+| the read path re-masks at read time (`orchestration/views.py`), so nothing **served** leaks, but nothing **written** is fixed | same instant and base |
+
+The two `777` readings were re-measured while this note was written
+(`2026-12-07T11:59Z`) and are unchanged; that re-measurement is a spot check of a
+mode, not a new census of the store.
+
+**The retention decision.** The questions register stores a question and its
+options **masked at write**, through the one masking function in
+`orchestration/transcripts.py`, so a shaped secret in a question never reaches the
+stored row in clear (`R-A-23`), and every line the console prints passes the same
+form. The audit row **outlives the run by design** — it is the record that the
+register existed and was answered — while the register tables themselves are
+deleted with the run, statement by statement inside the same transaction, before
+the referenced row (`R-A-21`). Nothing in this landing rewrites, rotates or
+scrubs a transcript written before the mask landed: that residue is disclosed
+above and carried by `OD-4`'s reservation and increment `I9`.
+
+**Known limitations.** No listener exists, so nothing here is evidence about a
+served surface. No container is built or run. No accessibility conformance is
+measured or claimed: traversal by assistive technology is unavailable and stays
+`blocked (BLK-WEB-RENDER)`. No `tester` and no `itso` has verified one
+synchronized commit carrying the whole cycle at this writing, so the evidence
+above is the documentation writer's own, taken on the tree it names.
+
+**The ceiling on claims.** This note claims no security verdict above the scoped
+admission the `itso` re-issued at the blob of Annex A. It does not call a
+dependency closed, does not call the consultation clean, does not claim a
+conformance result, and does not carry any figure without its revision (tree) or
+its instant (live state).
+
+### Annex A — the specification gate record at the blob this work starts from
+
+`spec/acpgen_and_monitor.spec`, sha256
+`2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, `3304` lines,
+byte-identical since commit `95e5796`; **twelve** files under `spec/`. Verdict:
+**admits** `I0`, `I1a`, `I1b`, `I1c`, `I3a`, `I3b` and `I7`; **admits** `I2a` on
+the seven-id mint — `R-A-20`, `-21`, `-23`, `-24`, `-25`, `-26` and `-27`, with
+`R-A-22` held for the reader's fingerprint; and **withholds** `I2b`, `I4`, `I5`,
+`I6` and `I8`. The gate is re-issued at each new blob, and no earlier verdict
+carries over to one.

@@ -17,6 +17,7 @@ it red.
 """
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -291,6 +292,44 @@ class ChangelogTests(unittest.TestCase):
     def test_security_carries_the_accepted_risk(self):
         self.assertIn("spec/acpgen_and_monitor.spec", self.security)
         self.assertIn("SE-2", self.security)
+
+    def test_the_notice_and_the_five_markers_pin_the_withdrawal(self):
+        """`AC-05`: the record is annotated in place, and no occurrence line is lost.
+
+        The notice is the first non-blank line of the `## [Unreleased]` body, five
+        bullets carry exactly one marker line each, every marker names the
+        withdrawn path once, and no line the parent commit carried is gone: a
+        landing that deletes a record instead of annotating it reddens here, and
+        the parent floor of ten lines keeps the presence check from passing on an
+        empty set.
+        """
+
+        lines = self.changelog.splitlines()
+        body = self.changelog.split("## [Unreleased]", 1)[1]
+        first = next(line for line in body.splitlines() if line.strip())
+        self.assertTrue(first.startswith("> **Not in force:**"), first)
+
+        marker = re.compile(r"^  \*\*(Not in force|Citation corrected):")
+        markers = [line for line in lines if marker.match(line)]
+        self.assertEqual(len(markers), 5, markers)
+        withdrawn = "spec/orchestrator_gui.spec"
+        for line in markers:
+            with self.subTest(marker=line[:48]):
+                self.assertEqual(line.count(withdrawn), 1, line)
+
+        parent = subprocess.run(
+            ["git", "show", "e3a06b0:CHANGELOG.md"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        before = [line.strip() for line in parent.splitlines() if "orchestrator_gui.spec" in line]
+        self.assertGreaterEqual(len(before), 10,
+                                f"the parent carries ten occurrence lines: {len(before)}")
+        after = {line.strip() for line in lines}
+        missing = [line for line in before if line not in after]
+        self.assertEqual(missing, [], "an occurrence line of the parent was deleted")
 
 
 if __name__ == "__main__":
