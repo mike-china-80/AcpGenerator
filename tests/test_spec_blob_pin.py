@@ -138,12 +138,21 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # `SE-2` with one field changed, `Expiry (UTC)` to `2027-02-20T00:00:00Z`, in
 # the three carriers `AC-27` compares. Two commits, as the earlier writes: `A1`
 # carries the text and `A2` this pin, so `PINNED_COMMIT` names `A1` - a commit
-# cannot carry its own digest. **No verdict taken at any earlier blob carries
-# over to this one**: the spec gate, the ITSO and the design gate are re-issued
-# at this blob, and nothing may be called delivered before each names it.
-PINNED_COMMIT = "4465c30b6e2c99e278828ccb3118503a6981eccf"
-AUTHORITY_SHA256 = "facba013a5566e408467fad0fc075b35dbfcf7fbf9c02ba4b3796a21fa922c25"
-AUTHORITY_LINE_COUNT = 3704
+# cannot carry its own digest.
+#
+# The move on to `97a0653` / `17287ba7…` / 3715 is the same act's **correction
+# write** (`A3`), and this pin (`A4`) closes it. It answers the two blocking
+# findings the spec gate and the ITSO raised independently at `facba013…` -
+# `R-A-34` cited a section of `docs/dependency-advisories.md` that enumerates one
+# source, and `R-A-36` cited the OSV chapter for a list that document does not
+# carry - and four clause defects the design gate and the ITSO measured. No id
+# is minted, so the id walk, the `S1` range and the item/keyword parity are
+# unmoved. **No verdict taken at any earlier blob carries over to this one**:
+# the spec gate, the ITSO and the design gate are re-issued at this blob, and
+# nothing may be called delivered before each names it.
+PINNED_COMMIT = "97a0653c0a406d4f7cbc4dd637978faac1ed17e2"
+AUTHORITY_SHA256 = "17287ba7f73126abc862e996454dbd7e875fb5bbc42db8e851fad84cc391f8c5"
+AUTHORITY_LINE_COUNT = 3715
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
