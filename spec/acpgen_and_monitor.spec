@@ -1079,21 +1079,23 @@ to stay put.
 | Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
 | Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
 | Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
-| Expiry (UTC) | `2027-02-20T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
+| Expiry (UTC) | `2027-02-06T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
 | Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) the first write under the authority **file** `spec/acpgen_and_monitor.spec` after the landing that writes this cell, touching `R-A-12`, `R-A-13` or `R-A-14`, or that file's security clause set - the landing that carries this re-issue is consumed and does not count; (c) the first bypass taken with no recorded reservation. |
 | Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
 
-The acceptance `SE-2` records expired before the write that follows this
-paragraph, and the write re-issues it under a new operator decision with exactly
-one field changed, `Expiry (UTC)`. Under the content reading its earlier event
-(b) fired at `af15a06`, the first authority write after the landing that wrote
-the cell (`a0354c3`) that touches `R-A-12`, `R-A-13` or `R-A-14`; because the
-landing that carries the re-issue is consumed by it and does not count, that
-landing is the last write at which the security clause set can widen without
-firing the widened event the same landing creates, `DECLARED_HEADINGS` moving
-from eight authority locators to nine with `## 21`. `SE-2` reads neither live nor
-discharged: an acceptance not re-reviewed at its boundary reads
-`EXPIRED — re-decision required`, and a delegate signs no formal acceptance.
+The acceptance `SE-2` records expired before act A of the orchestrator-GUI
+remediation, and the re-issue that act proposed is withdrawn rather than made:
+no operator decision names a new instant, approving act A does not authorise the
+re-issue being made without one, and a delegate signs no formal acceptance, so
+the `Expiry (UTC)` cell keeps the instant a recorded decision set (`a0354c3`,
+the `achat` web-purchase `I0b` landing, which wrote it and is consumed by its own
+write). Under the content reading the earlier event (b) fired at `24ccdaf`, the
+first authority write after the landing that wrote the cell, and the write that
+widens this file's security clause set: `### 11.5` and its seven clauses enter
+there, while neither `R-A-12`, `R-A-13` nor `R-A-14` moves in it or in
+`af15a06`, which follows it. `SE-2` reads neither live nor discharged: an
+acceptance not re-reviewed at its boundary reads
+`EXPIRED — re-decision required`, and re-opening it is the operator's own act.
 
 **`SE-1`, six fields.** Quoted verbatim in the release document (§14.1), with a
 separately labelled registration row carrying these same six field names,
@@ -3681,9 +3683,12 @@ in prose and the naive count does not reproduce.
     audit prefix, and the at-rest census a landing owes) and `R-A-39` to
     `R-A-41` in section 11.5 (an answer is not rewritten, the register is
     replaced as a set, and the block prints the attempt the step holds). The
-    same landing re-issues the accepted risk `SE-2` with one field changed,
-    `Expiry (UTC)`, in the three carriers `AC-27` compares, and rewrites the
-    absent host script the two mirrors cite as a host-side prerequisite. The two
+    same landing rewrites the absent host script the two mirrors cite as a
+    host-side prerequisite, and does not re-issue the accepted risk `SE-2`: the
+    re-issue that plan owed as `OD-18` is withdrawn at the act's withdrawal
+    write, because no operator decision names a new instant, so the six-field
+    record keeps the `Expiry (UTC)` value a recorded decision set and stays
+    field-wise equal across the three carriers `AC-27` compares. The two
     declared ranges move again: the markers run to 27 and the requirement ids to
     `R-A-41`, with `R-A-22`, `R-A-28` and `R-A-29` still held for the landing
     that implements the reader, so the id set carries the same gap it carried at
