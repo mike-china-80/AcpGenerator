@@ -22,11 +22,13 @@ an absent ``Origin`` is admissible on ``GET`` and ``HEAD`` so that a local
 No response carries a `Server` banner (`R-A-51`), and a store that cannot be
 read is answered with one fixed `503` body and one masked stderr line: a failed
 read never reaches the client as a status-less reply or a traceback naming local
-paths.
+paths. That path is **total** (`RD-33`): the read is caught by outcome rather
+than by an enumerated class list, so a class this module has never met is
+answered and not escaped, and :class:`ConsoleServer` replaces the library's
+traceback printer, so no exception reaches stderr as a traceback either.
 """
 
 import html
-import sqlite3
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -34,7 +36,7 @@ from pathlib import Path
 from .. import views
 from ..state import WorkflowError
 from . import gate
-from .reader import ReadOnlyStore
+from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 PAGE_TEMPLATE = "index.html"
@@ -82,6 +84,13 @@ BODY_UNAVAILABLE = "The console state is unavailable."
 
 REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 
+# The error path is total (`RD-33`): a read that fails after a good open is
+# answered whatever class it raised, because a tuple of named classes lets the
+# next subclass - `IndexError` on a drifted schema - escape to a status-less
+# reply. The tuple is named so a test can narrow it to the previous class list
+# and watch the check redden.
+READ_FAILURES = (Exception,)
+
 
 def _route(method, path):
     """``(row, status)`` for one request: 404, 405 or the row itself."""
@@ -101,14 +110,6 @@ def allow_header(row):
 
 def _escape(value):
     return html.escape("" if value is None else str(value), quote=True)
-
-
-def _masked(error):
-    """The one stderr line a failed read prints: no path, no traceback, no SQL."""
-
-    if isinstance(error, sqlite3.Error):
-        return f"the console state could not be read ({type(error).__name__})"
-    return str(error)
 
 
 def render_page(store, authority, verdict):
@@ -240,11 +241,27 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return
         try:
             body = self._body(row)
-        except (WorkflowError, OSError, sqlite3.Error) as exc:
-            print(f"warning {_masked(exc)}", file=sys.stderr, flush=True)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
             self._send(503, BODY_UNAVAILABLE)
             return
         self._send(200, body, content_type=row[3])
+
+
+class ConsoleServer(HTTPServer):
+    """The loopback socket, with the library's traceback printer replaced.
+
+    A failure `ConsoleHandler` cannot answer - a request line the parser rejects
+    mid-way, a socket that went away, a handle that raised before routing - is
+    handed to :meth:`handle_error`, whose default writes a traceback naming the
+    local module path and leaves the client without a status line (`TS-5-01`).
+    This override keeps the process log on `R-OG-9`'s one-line discipline; it
+    sends no status line, because the request was not answerable in the first
+    place.
+    """
+
+    def handle_error(self, request, client_address):
+        print(f"warning {masked(sys.exc_info()[1])}", file=sys.stderr, flush=True)
 
 
 def build_server(root, port, allow_degraded=False, verbose=False):
@@ -252,7 +269,7 @@ def build_server(root, port, allow_degraded=False, verbose=False):
 
     verdict = gate.measure(root)
     gate.admit(verdict, allow_degraded)
-    server = HTTPServer((gate.HOST_ADDRESS, port), ConsoleHandler)
+    server = ConsoleServer((gate.HOST_ADDRESS, port), ConsoleHandler)
     server.root = Path(root)
     server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
     server.verdict = verdict.verdict

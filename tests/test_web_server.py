@@ -9,6 +9,7 @@ names and values **written out here from `R-A-50`/`R-A-51`**, never read from
 constant would stay green while the module dropped a header (`TS-4-01`).
 """
 
+import html
 import http.client
 import io
 import os
@@ -84,6 +85,45 @@ def stamped_store_without_tables(root):
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
         connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def drifted_schema_store(root):
+    """A console-stamped store whose `runs` table lacks the columns the page reads.
+
+    The stamp satisfies the gate and the open succeeds; ``kind`` is missing, so
+    `render_page` raises `IndexError` on the one row the page reads and no
+    enumerated catch tuple reaches it - the defect `TS-5-01` reproduced.
+    """
+
+    connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
+    try:
+        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.execute("CREATE TABLE runs (id TEXT, created TEXT)")
+        connection.execute(
+            "INSERT INTO runs (id, created) VALUES (?, ?)",
+            ("run-1", "2026-01-01T00:00:00Z"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+#: The two injections the page's escaping check plants: a run id the page prints
+#: as a table cell, and a kind the page prints beside it.
+HOSTILE_ID = "<script>alert(1)</script>"
+HOSTILE_KIND = "<img src=x onerror=alert(1)>"
+
+
+def seeded_with_hostile_values(root):
+    """A console store whose run id and kind carry two markup injections."""
+
+    seeder.seed(root, runs=1, running=False, questions=False)
+    connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
+    try:
+        connection.execute("UPDATE runs SET id = ?, kind = ?", (HOSTILE_ID, HOSTILE_KIND))
         connection.commit()
     finally:
         connection.close()
@@ -333,6 +373,134 @@ class UnreadableStoreTests(unittest.TestCase):
         self.assertIn("This page is read-only in this build.", body)
 
 
+class TotalErrorPathTests(unittest.TestCase):
+    """`TS-5-01`: a failed read answers a status line and one masked line, always.
+
+    Three limbs, one per way the defect showed: a real class the module had never
+    enumerated (`IndexError` on a drifted schema), the catch narrowed back to the
+    pre-fix class list - the control that proves the first check can redden - and
+    a failure raised outside `_dispatch`, which the library's own printer would
+    have written as a traceback naming local paths.
+    """
+
+    def test_a_drifted_schema_answers_503_with_one_masked_line(self):
+        running = RunningServer(build=drifted_schema_store)
+        try:
+            with redirect_stderr(io.StringIO()) as captured:
+                status, received, body = running.request("GET", "/")
+        finally:
+            running.close()
+        self.assertEqual(status, 503)
+        self.assertEqual(body, server.BODY_UNAVAILABLE)
+        self.assertEqual(header_problems(received), [])
+        text = captured.getvalue()
+        lines = [line for line in text.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("warning "), lines[0])
+        self.assertIn("IndexError", lines[0])
+        self.assertNotIn("Traceback", text)
+        self.assertNotIn(str(running.root), text)
+        self.assertNotIn("state.sqlite3", text)
+
+    def test_narrowing_the_catch_back_to_a_class_list_reddens_the_check(self):
+        """The control: the pre-fix class list answers no status line at all."""
+
+        running = RunningServer(build=drifted_schema_store)
+        try:
+            with mock.patch.object(server, "READ_FAILURES", (sqlite3.Error,)), \
+                 redirect_stderr(io.StringIO()) as captured:
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    running.request("GET", "/")
+            text = captured.getvalue()
+            lines = [line for line in text.splitlines() if line.strip()]
+            self.assertEqual(len(lines), 1, lines)
+            self.assertIn("IndexError", lines[0])
+            self.assertNotIn("Traceback", text, "the printer override still masks the backstop")
+        finally:
+            running.close()
+
+    def test_the_masked_line_names_no_path_when_the_error_text_carries_one(self):
+        """`TS-5-02`: the fixture's own text carries the root, so the check can fail."""
+
+        running = RunningServer(runs=1)
+        try:
+            failure = sqlite3.OperationalError(str(running.root / gate.STATE_FILE_NAME))
+            with mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+                with redirect_stderr(io.StringIO()) as captured:
+                    status, received, body = running.request("GET", "/")
+            self.assertEqual(status, 503)
+            self.assertEqual(body, server.BODY_UNAVAILABLE)
+            self.assertEqual(header_problems(received), [])
+            text = captured.getvalue()
+            lines = [line for line in text.splitlines() if line.strip()]
+            self.assertEqual(len(lines), 1, lines)
+            self.assertTrue(lines[0].startswith("warning "), lines[0])
+            self.assertNotIn(str(running.root), text)
+            self.assertNotIn("state.sqlite3", text)
+            self.assertNotIn("Traceback", text)
+            # The control: demoting the masking to the raw text puts the path back,
+            # which is what this check refuses.
+            with mock.patch.object(server, "masked", str), \
+                 mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+                with redirect_stderr(io.StringIO()) as demoted:
+                    status, _, _ = running.request("GET", "/")
+            self.assertEqual(status, 503)
+            self.assertIn("state.sqlite3", demoted.getvalue())
+        finally:
+            running.close()
+
+    def test_a_failure_outside_the_dispatch_prints_one_line_and_no_traceback(self):
+        """`RD-33`: the library's printer is replaced, not only the catch tuple."""
+
+        running = RunningServer(runs=1)
+        try:
+            with mock.patch.object(
+                server.ConsoleHandler, "_dispatch", side_effect=RuntimeError("planted")
+            ), redirect_stderr(io.StringIO()) as captured:
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    running.request("GET", "/")
+            text = captured.getvalue()
+            lines = [line for line in text.splitlines() if line.strip()]
+            self.assertEqual(len(lines), 1, lines)
+            self.assertTrue(lines[0].startswith("warning "), lines[0])
+            self.assertIn("RuntimeError", lines[0])
+            self.assertNotIn("Traceback", text)
+            self.assertNotIn(str(running.root), text)
+        finally:
+            running.close()
+
+
+class EscapingTests(unittest.TestCase):
+    """`R-OG-4.6`: every value the page prints is escaped, and the check can fail.
+
+    A hostile run id and a hostile kind reach the page through the read-only
+    opener, so the escaping is the page's only defence behind the CSP. The
+    control replaces `_escape` with the identity function: the raw tag comes back
+    and this check reddens (`TS-5-03`).
+    """
+
+    def test_a_hostile_run_id_and_kind_are_escaped_and_the_raw_tag_is_absent(self):
+        running = RunningServer(build=seeded_with_hostile_values)
+        try:
+            status, received, body = running.request("GET", "/")
+            self.assertEqual(status, 200)
+            self.assertEqual(header_problems(received), [])
+            self.assertIn(html.escape(HOSTILE_ID), body)
+            self.assertIn(html.escape(HOSTILE_KIND), body)
+            self.assertNotIn(HOSTILE_ID, body)
+            self.assertNotIn(HOSTILE_KIND, body)
+            self.assertNotIn("<script", body)
+            self.assertNotIn("<img", body)
+            with mock.patch.object(
+                server, "_escape", lambda value: "" if value is None else str(value)
+            ):
+                _, _, planted = running.request("GET", "/")
+            self.assertIn(HOSTILE_ID, planted)
+            self.assertIn(HOSTILE_KIND, planted)
+        finally:
+            running.close()
+
+
 class StartupTests(unittest.TestCase):
     """Refusals happen before a socket exists; the positive control binds one."""
 
@@ -380,7 +548,7 @@ class StartupTests(unittest.TestCase):
             raise AssertionError("a socket was constructed for a refused bind")
 
         with mock.patch.dict("os.environ", {gate.BIND_ENV: "0.0.0.0"}, clear=False), \
-             mock.patch.object(server, "HTTPServer", side_effect=forbidden):
+             mock.patch.object(server, "ConsoleServer", side_effect=forbidden):
             with redirect_stderr(io.StringIO()) as captured:
                 status = server.main(self._args(), self.root.parent)
         self.assertEqual(status, 1)
@@ -404,7 +572,7 @@ class StartupTests(unittest.TestCase):
             raise AssertionError("a socket was constructed for a refused store")
 
         with mock.patch.dict("os.environ", {}, clear=True), \
-             mock.patch.object(server, "HTTPServer", side_effect=forbidden), \
+             mock.patch.object(server, "ConsoleServer", side_effect=forbidden), \
              mock.patch.object(server, "serve", side_effect=forbidden):
             with redirect_stderr(io.StringIO()) as captured:
                 status = server.main(self._args(), self.root.parent)

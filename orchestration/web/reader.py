@@ -67,6 +67,22 @@ REFUSAL_UNREADABLE = "The console state cannot be opened read-only."
 REFUSAL_WRITE = "The console state is opened read-only; this name is not available here."
 
 
+def masked(error):
+    """The one line a failed read prints: no path, no traceback, no SQL.
+
+    Totality is the point (`RD-33`): a class this module has never met is masked
+    by its own name, never by its own text, because an exception's text can carry
+    an absolute path - SQLite's messages and the file system's both do (`RS-34`).
+    The refusals above are the one exception kept verbatim: they are module
+    literals written here and in :mod:`orchestration.web.gate`, and each names the
+    cause the operator needs to act on.
+    """
+
+    if isinstance(error, WorkflowError):
+        return str(error)
+    return f"the console state could not be read ({type(error).__name__})"
+
+
 def _connect(root):
     """Open ``root/state.sqlite3`` read-only, or raise a fixed refusal."""
 
@@ -229,7 +245,7 @@ def main(argv=None):
     try:
         print(runs_text(args.root))
     except (WorkflowError, sqlite3.Error, OSError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {masked(exc)}", file=sys.stderr)
         return 1
     return 0
 

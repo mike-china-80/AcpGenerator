@@ -9,6 +9,7 @@ running attempt - so a snapshot that could not see a write would redden here.
 
 import ast
 import hashlib
+import io
 import re
 import shutil
 import sqlite3
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
@@ -298,6 +300,27 @@ class ReaderDifferentialTests(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("Error: "), lines[0])
         self.assertNotIn(str(absent), lines[0])
+
+    def test_a_read_that_fails_prints_one_line_naming_no_path(self):
+        """`RS-34`: the CLI's own error line is masked on the page's terms (`RD-33`)."""
+
+        failure = OSError(str(self.root / gate.STATE_FILE_NAME))
+        with mock.patch.object(reader, "runs_text", side_effect=failure):
+            with redirect_stderr(io.StringIO()) as captured:
+                status = reader.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        lines = [line for line in captured.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertIn("OSError", lines[0])
+        self.assertNotIn(str(self.root), lines[0])
+        self.assertNotIn("state.sqlite3", lines[0])
+        # The control: the unmasked text is what this check refuses.
+        with mock.patch.object(reader, "runs_text", side_effect=failure), \
+             mock.patch.object(reader, "masked", str):
+            with redirect_stderr(io.StringIO()) as demoted:
+                reader.main(["--root", str(self.root)])
+        self.assertIn("state.sqlite3", demoted.getvalue())
 
     def test_the_reader_requires_its_root(self):
         result = subprocess.run(
