@@ -530,18 +530,27 @@ class RequirementDisciplineTests(unittest.TestCase):
         stages = ("intake", "clarification", "specification", "planning",
                   "implementation", "verification", "delivery")
 
-        def markers(text):
+        def positions(text):
             body = _block(text, "## 20. The ACP flow, the eleven profiles and the console")
-            return [name for name in stages if f"**{name}**" in body], body
+            return [body.index(f"**{name}**") if f"**{name}**" in body else -1
+                    for name in stages], body
 
-        found, body = markers(self.text)
-        self.assertEqual(found, list(stages), "the seven stages, in the declared order")
+        found, body = positions(self.text)
         for name in stages:
             with self.subTest(stage=name):
                 self.assertEqual(body.count(f"**{name}**"), 1, "once each, as a marker")
-        swapped = self.text.replace("**verification**", "**checks**", 1)
-        self.assertNotEqual(markers(swapped)[0], list(stages),
-                            "a dropped stage must redden the sequence")
+                self.assertNotEqual(found[stages.index(name)], -1, "and present at all")
+        self.assertEqual(found, sorted(found),
+                         "the seven stages appear in the declared order, not merely present")
+        dropped = self.text.replace("**verification**", "**checks**", 1)
+        self.assertEqual(positions(dropped)[0][5], -1, "a dropped stage reddens")
+        # A re-ordering plant: the order limb must redden, so the claim is measured
+        # rather than asserted. `delivery` is moved in front of `intake`.
+        reordered = self.text.replace("**delivery**", "**movable**", 1)
+        reordered = reordered.replace("**intake**", "**delivery**", 1)
+        reordered = reordered.replace("**movable**", "**intake**", 1)
+        self.assertNotEqual(positions(reordered)[0], sorted(positions(reordered)[0]),
+                            "a swapped pair of stages must redden the order limb")
         self.assertNotIn(
             "clarification loop", self.text,
             "no check may name a phrase whose only occurrence is the check line itself",

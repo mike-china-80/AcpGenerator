@@ -263,9 +263,9 @@ C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `7240750`
 All three writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
 mechanism, not an accident, and the two SHAs of each write are recorded above
 before the landing. No verdict taken at an earlier blob carries over: the
-specification gate and the ITSO review are re-issued at `59de1d0e…`/3406 and
-again at `cd6c25ba…`/3486, and nothing may be called delivered before both name
-the blob they were taken at.
+specification gate and the ITSO review are re-issued at `59de1d0e…`/3406, again
+at `cd6c25ba…`/3486, and again at `c4755aeb…`/3491 after the correction write, and
+nothing may be called delivered before both name the blob they were taken at.
 
 ## 7. The OD follow-up report
 
@@ -398,6 +398,7 @@ scope. The stamps are the instants of this landing's queries; a record's own
 | Identifier | Feed and query | UTC stamp | Scope and disposition |
 | --- | --- | --- | --- |
 | `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fixed release at the stamp** - upstream references list the fixes in `pypa/setuptools` PR #5375 and #5398, which is not the same statement as "no fix exists" - in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
+| `CVE-2026-119371` (vector) | OSV record read at `2026-12-07T12:28:01Z`: the vector is a **`WITH` chain** exhausted in `selectExpander()`, not specifically a recursive one, so the reachable statement is not "no `WITH RECURSIVE` call site" but **no `WITH` construct in any SQLite-facing statement**: `orchestration/state.py` and `achat/monitoring/{state,record}.py` carry none, and the `sqlgen` CTEs target Oracle | the same stamp | Scopes the disclosure: the plan's `0` `WITH RECURSIVE` figure under-scoped the vector, and `acpgen/sqlgen.py` emits seven `WITH` constructs that never reach SQLite. No mitigation is claimed, before or after. |
 | `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is **held**, not pinned - it is absent from the authority by design and lands with the reader - and **no mitigation is claimed**. |
 | `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range. **No first-party TLS call site**: `0` `ssl` imports and no `wrap_socket`/`wrap_bio` use across `acpgen/`, `orchestration/` and `achat/`; an `import http.server` does load `ssl` transitively, so the claim is scoped to what was measured and the CVE stays open. |
 | `CVE-2026-12890` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-12890`, `totalResults 0` | `09:27:22.512Z` (the instant the figure was recorded) and re-queried at `2026-12-07T11:56:14.788Z`, still `totalResults 0` | **STRUCK in writing.** NVD returns no record, and a third-party advisory names the identifier. The row asserts that **no NVD record was returned**, never that the identifier does not exist. |
@@ -411,8 +412,9 @@ earlier "three sources refused" was one source too many. CISA KEV and the GitHub
 advisory API were refused again, by the review as by the writer, so KEV
 membership stays **unknown** rather than clean.
 
-**The consultation gap.** CISA KEV, the GitHub advisory API and the PSF page all
-refused automated access in this cycle's consultation. No KEV membership is
+**The consultation gap.** CISA KEV and the GitHub advisory API refused automated
+access in this cycle's consultation and again in the review's, so the gap is
+**two** sources and not three: the PSF page was reached. No KEV membership is
 therefore claimed **or denied** for any identifier above, and the release verdict
 [the v2.3.0 release document](../releases/v2.3.0.md) is in the same state: this
 note does not convert it.
@@ -459,6 +461,12 @@ measured or claimed: traversal by assistive technology is unavailable and stays
 `blocked (BLK-WEB-RENDER)`. No `tester` and no `itso` has verified one
 synchronized commit carrying the whole cycle at this writing, so the evidence
 above is the documentation writer's own, taken on the tree it names.
+
+**Carried, with an owner.** `R-A-21`'s enumeration does not yet name the sandbox
+row that `drop run` now clears: the behaviour is enforced and tested, the clause's
+list is one table short, and the correction belongs to the increment that next
+writes that clause rather than to a fourth authority write for one word (owner
+`spec_specialist`; the finding is recorded here so it is not lost).
 
 **The ceiling on claims.** This note claims no security verdict above the scoped
 admission the `itso` re-issued at the blob of Annex A. It does not call a
