@@ -196,10 +196,12 @@ class ImportBoundaryTests(unittest.TestCase):
         self.assertEqual(len(sites), 1, "a second assignment reddens")
 
     def test_every_declared_name_is_a_flat_module_identifier(self):
+        self.assertGreaterEqual(len(config.DECLARED_MODULES), 1, "the universe is empty")
         for name in config.DECLARED_MODULES:
             with self.subTest(module=name):
                 self.assertTrue(name.isidentifier(), "a declared name is not an identifier")
-                self.assertEqual((ACHAT_WEB_ROOT / f"{name}.py").parent, ACHAT_WEB_ROOT)
+                self.assertFalse(Path(name).suffix, "a declared name carries an extension")
+        self.assertFalse("extra/models".isidentifier(), "a path would pass a length check")
 
     def test_no_nested_module_hides_behind_a_declared_stem(self):
         self.assertGreaterEqual(len(created_modules()), 1, "the universe is empty")

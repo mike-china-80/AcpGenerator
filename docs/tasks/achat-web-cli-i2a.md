@@ -20,10 +20,14 @@ own row; no other row moves (section 6).
 
 Increment `I2a` is a **gate**, not a demoable slice: its evidence is a green
 module set and a measured predicate, and no user outcome is claimed before `I2b`
-(plan §4). It is one commit. Every path below is the `developer`'s except the
-`CHANGELOG.md` bullet, which is the `documentalist`'s carrier and is folded into
-this commit as `D-80` folds the two carriers of `C1` — one writer per file, and
-the landing is never split.
+(plan §4). It is **three commits on the shared task branch**: `d6539bd` the
+landing, `5b89b56` the corrections the independent reviews required, and
+`724e01c` the executed oracle for the entry point's failure branches — the last
+two are the record of the verification procedure, not extra scope. Every path
+below is the `developer`'s except the `CHANGELOG.md` bullet and the
+`docs/README.md` index row, which are the `documentalist`'s carriers (the seat
+wrote the index row) and are folded into the same landing as `D-80` folds the two
+carriers of `C1` — one writer per file, and the landing is never split.
 
 | Path | What it carries |
 | --- | --- |
@@ -33,7 +37,8 @@ the landing is never split.
 | [`achat_web/config.py`](../../achat_web/config.py) | `RUN_KIND`, the one `DECLARED_MODULES` literal (fifteen), `PROVIDER_VARIABLE`, `DEFAULT_PROVIDER`, `DEFAULT_SOURCES` and `RETAINED_OFFERS` |
 | [`achat_web/models.py`](../../achat_web/models.py) | `SCHEMA_VERSION`, the nine `STEP_NAMES`, the fourteen `OFFER_FIELDS`, the eleven `JSON_KEYS`, the recommendation's two names, the four delivery codes and the four deliberately absent document keys |
 | [`achat_web/cli.py`](../../achat_web/cli.py) | the parser, the intention argument and the exit table it emits |
-| [`pyproject.toml`](../../pyproject.toml) | **two hunks**: `[project.scripts]` gains exactly `achat-web = "achat_web.cli:main"`, and the packaging include gains `"achat_web*"` |
+| [`pyproject.toml`](../../pyproject.toml) | **two changes**: `[project.scripts]` gains exactly `achat-web = "achat_web.cli:main"`, and the packaging include gains `"achat_web*"` |
+| [`docs/README.md`](../../docs/README.md) | the `I2a` index row, written by the `documentalist` in the correction commit |
 | [`tests/support/staticscan.py`](../../tests/support/staticscan.py) | **additive only**: `import_triples`, the one `closure(root, roots)` resolver and its `ImportClosure` result |
 | [`tests/test_web_models.py`](../../tests/test_web_models.py) | `AC-15`'s `I2a` half: both literals, the step names, the exit surface, each with planted controls |
 | [`tests/test_web_static_scans.py`](../../tests/test_web_static_scans.py) | `AC-12`'s `I2a` half: the declared literal, the subset, the empty network set, the reverse equality and the two resolver proofs |
@@ -123,7 +128,7 @@ correction commit of section 8.
 | `python3 -m achat_web` | rc `2` |
 | `ls achat_web/*.py \| wc -l` | `6` created against `15` declared |
 | `git diff --stat tests/support/staticscan.py` | `106` insertions, `0` deletions |
-| `git diff pyproject.toml` | `2` insertions, `1` deletion — **two changes** in **one contiguous git hunk**, because the file is thirty lines and the two edit sites are eight lines apart |
+| `git diff pyproject.toml` | `2` insertions, `1` deletion — **two changes** (`[project.scripts]` at line 21, the include at line 27 of a 31-line file) in **one contiguous git hunk**, because the two edit sites are six lines apart |
 
 The governance modules that this landing could disturb are green, each measured
 on its own (a module-selective run of `test_suite_size` is not admissible, `T-12`):
