@@ -721,6 +721,13 @@ def _mask_safe_ends(text: str, cut: int) -> tuple[str, str]:
         walked = True
 
 
+def _straddles_mask(text: str, cut: int) -> bool:
+    """Whether a masked value has `cut` strictly inside it."""
+
+    return any(match.start() < cut < match.end()
+               for match in REDACTED_TOKEN.finditer(text))
+
+
 def truncate(text, budget) -> str:
     """Truncate already-masked text to `budget`, never splitting a masked value.
 
@@ -732,15 +739,19 @@ def truncate(text, budget) -> str:
     width respected, because the head is shortened again rather than the tail.
 
     Below the mask floor - `len(ELLIPSIS) + len(REDACTED)`, 17 columns - the two
-    rules cannot both hold: the result is the ellipsis and the token alone, so the
-    masked value stays intact and the budget is exceeded rather than the mask
-    split. No shipped caller asks for less than 60 (`views._fit`), so the floor is
-    a stated bound and not a live behaviour.
+    rules cannot both hold: the masked value stays intact and the budget is
+    exceeded rather than the mask split, so the result is the ellipsis and the
+    token alone. The widening is conditional on a masked value straddling the cut,
+    so a request under the floor for text carrying no mask is honoured: this is a
+    bound on the tie-break, not a raise of every narrow budget. No shipped caller
+    asks for less than 61 (`views._fit`), so the floor never binds in the block.
     """
     collapsed = str(text)
     if len(collapsed) <= budget:
         return collapsed
-    budget = max(budget, len(ELLIPSIS) + len(REDACTED))
+    if budget < len(ELLIPSIS) + len(REDACTED) and _straddles_mask(
+            collapsed, max(0, budget - len(ELLIPSIS))):
+        budget = len(ELLIPSIS) + len(REDACTED)
     head, tail = _mask_safe_ends(collapsed, max(0, budget - len(ELLIPSIS)))
     if len(head) + len(tail) > budget:
         head = head[:max(0, budget - len(tail))]

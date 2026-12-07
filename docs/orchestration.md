@@ -185,7 +185,9 @@ python -m orchestration questions RUN_ID
   `questions RUN_ID` is how they are read again (`R-A-20`).
 - **The register is not a second log.** It is deleted with its run, statement by
   statement in the drop's own transaction (`R-A-21`); only the `audit` row
-  outlives it. The register is created by the store's own migration, statement by
+  outlives it. A `sandboxes` row names its run without a foreign key, so the same
+  transaction clears that reference: the row survives, `run_id` becomes `NULL`,
+  and `sandbox_for_run` stops resolving a dropped run. The register is created by the store's own migration, statement by
   statement, never by a script-mode call (`R-A-27`).
 
 ## Generating from a specification file

@@ -182,13 +182,15 @@ and after:
 No bullet was deleted, no `## ` heading was added, and the ten occurrence lines
 the parent commit carried are all still present.
 
-## 6. The re-pin record, four lines per `spec/` write, on three writes
+## 6. The re-pin record, four lines per `spec/` write, on four writes
 
-Two writes touch `spec/` this cycle, `I2a` and `I7`, each on two commits (`C1`
-writes the text, `C2` re-pins), plus **one correction write** made after the
-independent `ITSO` review found two defects in the text `I7` had just pinned: a
-check that named a phrase whose only occurrence was itself, and a mask limb with
-no writer. The correction has the same two-commit shape and is recorded below. The four lines below are owed **before and after
+Two writes touch `spec/` this cycle by plan, `I2a` and `I7`, each on two commits
+(`C1` writes the text, `C2` re-pins), plus **two correction writes**: the first
+after the independent `ITSO` review found two defects in the text `I7` had just
+pinned (a check that named a phrase whose only occurrence was itself, and a mask
+limb with no writer), the second after the same review refused the first one's
+`R-A-21`, whose subject excluded the table `drop run` also has to clear. Each
+correction has the same two-commit shape and is recorded below. The four lines below are owed **before and after
 each** write, as `AGENTS.md` ("Re-pin procedure") requires: the revision, the
 sha256, the line count, and whether the blob differs from the previous pin. The
 `spec_specialist` is the single physical writer and fills the placeholders in a
@@ -260,12 +262,35 @@ C2  sha256 / line count:              unchanged from `C1`
 C2  differs from the previous pin:    no — `PINNED_COMMIT` now names `7240750`
 ```
 
-All three writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
+**Second correction write** — `R-A-21`'s predicate and Check. Before it, at
+`ac197d5` on disk:
+
+```
+git rev-parse HEAD:                  ac197d5e3832c971c177a766a17e6fd665f3197a
+sha256 spec/acpgen_and_monitor.spec: c4755aebe8f219540f866d7cd58a299843fe25607e779c830bdd5a787265eb9f
+line count:                          3491
+differs from the previous pin:       no - the first correction's pin still named it
+```
+
+After it, at `C1` (`5668747`) and at `C2` (this commit's parent chain):
+
+```
+C1  git rev-parse HEAD:               56687472359a9afd610cfbd71ae8c74ce765118e
+C1  sha256 spec/acpgen_and_monitor.spec: c607f6d626e31751b60258b11e8afd70fab909a69da2b7fd12f29e9b8ec4a3d0
+C1  line count:                       3498
+C1  differs from the previous pin:    yes - `c4755aeb…`/3491 → `c607f6d6…`/3498 (`+7`)
+C2  git rev-parse HEAD:               the re-pin commit recorded beside this line
+C2  sha256 / line count:              unchanged from `C1`
+C2  differs from the previous pin:    no - `PINNED_COMMIT` now names `5668747`
+```
+
+All four writes were **red at `C1` and green at `C2`**: `test_spec_blob_pin` is the
 mechanism, not an accident, and the two SHAs of each write are recorded above
 before the landing. No verdict taken at an earlier blob carries over: the
 specification gate and the ITSO review are re-issued at `59de1d0e…`/3406, again
-at `cd6c25ba…`/3486, and again at `c4755aeb…`/3491 after the correction write, and
-nothing may be called delivered before both name the blob they were taken at.
+at `cd6c25ba…`/3486, again at `c4755aeb…`/3491 after the correction write, and
+again at `c607f6d6…`/3498 after the second correction write, and nothing may be
+called delivered before both name the blob they were taken at.
 
 ## 7. The OD follow-up report
 
@@ -368,11 +393,11 @@ The code, spec and design landings, each command with its value:
 
 | Check | Value |
 | --- | --- |
-| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions` | `Ran 38 tests`, `OK` |
+| `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_orchestration_questions` | `Ran 40 tests`, `OK` (38 at the landing; the truncate floor and the sandbox clearing plant add one each) |
 | `… -m unittest test_orchestration_phase_migration` | `Ran 20 tests`, `OK`, the identity-stamp case observed **red before** its amendment |
 | `… -m unittest test_design_checklist test_design_asbuilt` | `Ran 74 tests`, `OK` |
 | `… -m unittest test_spec_blob_pin test_static_scans test_design_checklist test_design_asbuilt test_release_docs test_spec_truthup` | `Ran 189 tests`, `OK` - the guard set, at `bb69a4a` |
-| `… -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1562 tests`, `OK` (skipped=11), 80.9 s |
+| `… -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1566 tests`, `OK` (skipped=11), 79.4 s (1562 at the landing; the review's corrections add four) |
 | `grep -c no-stdin spec/acpgen_and_monitor.spec` (AC-09) | `3` |
 | `grep -c '^### 11\.' spec/acpgen_and_monitor.spec` (AC-09) | `5` |
 | `grep -cE '^- \*\*13\.[0-9]' spec/acpgen_and_monitor.spec` (AC-39) | `6`, unchanged: no `13.7` |
@@ -480,19 +505,30 @@ assertion of its absence and a measured stage order; and `AC-19`'s `awk
 'length>80'` and artefact one-liners are method-bound on this host - the artefact
 is CRLF, so `awk` reads the `\r`, and the CLI needs a working directory carrying
 `AGENTS.md`, so the row is reproduced through `main(argv)` from a temp cwd rather
-than as one line. `transcripts.truncate` now states its floor: below 20 columns
-the ellipsis and the token alone, so the mask is never split and the budget is
-over-run rather than the mask cut. The note's own four defects the tester found -
+than as one line. `transcripts.truncate` now states its floor: below 17 columns
+the ellipsis and the token alone when a masked value straddles the cut, so the
+mask is never split and the budget is over-run rather than the mask cut; a
+maskless text under the floor keeps its budget, which is what makes this a bound
+on the tie-break and not a raise of every narrow request. The note's own four defects the tester found -
 the section 6 title counting two writes for three, two advisory rows orphaned
 below the table, a hyphen where the authority prints an em dash, and an audit row
 described as written when no shipped code writes one - are fixed rather than
 recorded.
 
-**Carried, with an owner.** `R-A-21`'s enumeration does not yet name the sandbox
-row that `drop run` now clears: the behaviour is enforced and tested, the clause's
-list is one table short, and the correction belongs to the increment that next
-writes that clause rather than to a fourth authority write for one word (owner
-`spec_specialist`; the finding is recorded here so it is not lost).
+**Discharged, not carried.** The first version of this paragraph carried
+`R-A-21`'s sandbox gap as "one table short ... one word", and the independent
+review refused that reading, correctly: the clause's subject was *every table that
+references `runs(id)`*, and `sandboxes.run_id` deliberately carries no foreign key,
+so naming the table in an enumeration would have contradicted the predicate, and
+the Check - "no row in the three tables and an empty `foreign_key_check`" - could
+not see a table with no foreign key at all. The duty is now written: the predicate
+is conjunctive over the tables **and** the rows that name a run without a foreign
+key, clearing is defined as deleting the row or setting its reference to `NULL`,
+the audit row is the named exception, and the Check gains the limb that reads
+`sandboxes.run_id` back and reddens on a plant that removes the statement. The
+plant is in `DropRunTests.test_removing_the_sandbox_clearing_statement_reddens_the_reference`,
+which removes `UPDATE sandboxes ...` through the connection so the production
+method runs unchanged around it.
 
 **The ceiling on claims.** This note claims no security verdict above the scoped
 admission the `itso` re-issued at the blob of Annex A. It does not call a

@@ -385,11 +385,13 @@ class Store:
             self.db.execute("UPDATE agents SET run_id = NULL, attempt_id = NULL WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM tokens WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
-            # §11.5 `R-A-21`: every table that references `runs(id)` is emptied by
-            # an explicit statement inside this transaction, before the
-            # referenced row, so the deletion holds whatever `foreign_keys`
-            # reads. The options go before the questions they belong to; the
-            # audit row carries no foreign key and outlives the run by design.
+            # §11.5 `R-A-21`: every table that references `runs(id)` - and every
+            # row that names it without a foreign key, `sandboxes.run_id`
+            # included - is cleared by an explicit statement inside this
+            # transaction, before the referenced row, so the clearing holds
+            # whatever `foreign_keys` reads. The options go before the questions
+            # they belong to; the audit row is the clause's named exception and
+            # outlives the run by design.
             self.db.execute("DELETE FROM question_options WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM questions WHERE run_id = ?", (run_id,))
             # `sandboxes.run_id` carries no foreign key, so the explicit statement

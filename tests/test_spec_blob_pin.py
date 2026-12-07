@@ -98,6 +98,18 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # and the ITSO re-review are re-issued at this blob, and nothing may be called
 # delivered before both name it.
 #
+# The move to `5668747` / `c607f6d6…` / 3498 is the landing's **second
+# correction write**, made after the independent `itso` review refused the
+# previous one: `R-A-21`'s subject was "every table that references `runs(id)`"
+# and `sandboxes.run_id` deliberately carries no foreign key, so the clause
+# excluded the one table `drop run` also has to clear and its Check - "no row in
+# the three tables and an empty `foreign_key_check`" - could not see it. The
+# predicate is now conjunctive, clearing is defined as delete-or-null, and the
+# Check gains the limb that reads `sandboxes.run_id` back and reddens on a plant
+# that removes the statement. Authored by the `spec_specialist`; two commits, the
+# text (`5668747`) and this pin, and the spec gate and the verdict are re-issued
+# at this blob.
+#
 # The move past `af15a06` / `cd6c25ba…` / 3486 is the landing's **correction
 # write**, made after the independent `itso` review found two defects in the text
 # this landing had just pinned: `R-A-30`'s check grepped a phrase whose only
@@ -114,9 +126,9 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # the two range moves (`S1` to 26, requirement ids to `R-A-33`, `R-A-22`, `R-A-28`
 # and `R-A-29` still held). No declared security heading is added or moved, so
 # `DECLARED_HEADINGS` stays at its eight authority locators.
-PINNED_COMMIT = "72407505b938bab902410d788433aaa3032c05d6"
-AUTHORITY_SHA256 = "c4755aebe8f219540f866d7cd58a299843fe25607e779c830bdd5a787265eb9f"
-AUTHORITY_LINE_COUNT = 3491
+PINNED_COMMIT = "56687472359a9afd610cfbd71ae8c74ce765118e"
+AUTHORITY_SHA256 = "c607f6d626e31751b60258b11e8afd70fab909a69da2b7fd12f29e9b8ec4a3d0"
+AUTHORITY_LINE_COUNT = 3498
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 

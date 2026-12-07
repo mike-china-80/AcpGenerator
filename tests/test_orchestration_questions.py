@@ -275,11 +275,64 @@ class DropRunTests(Fixture):
         self.assertEqual([row["run_id"] for row in rows], [None],
                          "a sandbox row names no run that no longer exists")
 
+    def test_removing_the_sandbox_clearing_statement_reddens_the_reference(self):
+        """The control the amended `R-A-21` Check names.
+
+        `sandboxes.run_id` carries no foreign key, so `foreign_key_check` cannot
+        see it: without this plant the assertion above could pass on a `drop run`
+        that simply never touched the row. The statement is removed through the
+        connection, so the production method runs unchanged around it.
+        """
+
+        with self.store.write():
+            self.store.db.execute(
+                "INSERT INTO sandboxes (name, path, base, created, run_id)"
+                " VALUES ('sb', '/tmp/sb', 'HEAD', '2026-12-07T00:00:00+00:00', ?)",
+                (self.run_id,),
+            )
+        original = self.store.db
+        self.store.db = _WithoutTheSandboxClearing(original)
+        try:
+            self.store.drop_run(self.run_id)
+        finally:
+            self.store.db = original
+        rows = self.store.db.execute("SELECT run_id FROM sandboxes").fetchall()
+        self.assertEqual([row["run_id"] for row in rows], [self.run_id],
+                         "with the statement removed the reference survives, so "
+                         "the clearing assertion is not vacuous")
+
     def test_a_dropped_run_is_gone_and_an_unknown_run_is_refused(self):
         self.record([{"question": "Choose", "choices": ["a"]}])
         self.store.drop_run(self.run_id)
         with self.assertRaises(WorkflowError):
             self.store.questions(self.run_id)
+
+
+class _WithoutTheSandboxClearing:
+    """The store's connection with one statement removed.
+
+    Everything else delegates, so `drop run` executes as written and only the
+    `UPDATE sandboxes ...` line is dropped - the plant the amended `R-A-21`
+    Check requires.
+    """
+
+    def __init__(self, connection):
+        self._connection = connection
+
+    def execute(self, sql, *args):
+        if sql.lstrip().startswith("UPDATE sandboxes"):
+            return self._connection.execute("SELECT 1")
+        return self._connection.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+    def __enter__(self):
+        self._connection.__enter__()
+        return self
+
+    def __exit__(self, *exception):
+        return self._connection.__exit__(*exception)
 
 
 class MaskingTests(Fixture):
@@ -345,10 +398,11 @@ class MaskIntegrityTests(Fixture):
 
     def test_a_budget_below_the_mask_floor_keeps_the_token_and_says_so(self):
         # The two rules - keep the mask whole, respect the width - cannot both
-        # hold under 20 columns, so the floor is stated: the ellipsis and the
-        # token alone, never a fragment of the mask.
+        # hold under 17 columns, so the floor is stated: the ellipsis and the
+        # token alone, never a fragment of the mask. A maskless text under the
+        # floor keeps its budget, so the floor binds only where a mask straddles.
         straddling = "x" * 10 + transcripts.REDACTED + "y" * 100
-        for budget in (0, 14, 16, 17):
+        for budget in (14, 16, 17):
             with self.subTest(budget=budget):
                 cut = transcripts.truncate(straddling, budget)
                 self.assertEqual(cut, transcripts.ELLIPSIS + transcripts.REDACTED)
@@ -362,6 +416,12 @@ class MaskIntegrityTests(Fixture):
         self.assertEqual(transcripts.truncate(straddling, 19),
                          "xx" + transcripts.ELLIPSIS + transcripts.REDACTED)
         self.assertEqual(len(transcripts.truncate(straddling, 19)), 19)
+        # And the widening is the tie-break, not a raise of every narrow budget:
+        # a maskless text under the floor is cut to the budget it was given.
+        self.assertEqual(transcripts.truncate("abcdefghij", 5), "ab...")
+        self.assertEqual(len(transcripts.truncate("abcdefghij", 5)), 5)
+        # A zero budget cuts nothing, so no mask is printed and nothing is split.
+        self.assertEqual(transcripts.truncate(straddling, 0), transcripts.ELLIPSIS)
 
     def test_the_one_truncation_rule_is_the_module_that_owns_it(self):
         source = (REPO_ROOT / "orchestration" / "views.py").read_text(encoding="utf-8")
