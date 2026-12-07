@@ -1228,7 +1228,8 @@ defect. At most one
 `1..999` is printed `-`, and a stored ordinal is never echoed unvalidated; the
 literal ` (recommended)` is removed from a label at print, after masking and
 before the budget, every occurrence and never by truncation, and a label that
-opens with the marker's own text is stripped of it as well, so an endorsed
+opens with the marker's text, with or without its leading space, is stripped of
+that text as well, so an endorsed
 question's row carries one occurrence of the marker and an unendorsed one carries
 none. The fold is enumerated, it maps only code points above 126, and it may
 lengthen a value:
@@ -1308,7 +1309,7 @@ no object in the store.
 both a guarded upsert and a bare `INSERT OR REPLACE`; a plant that drops the
 code-side refusal while keeping the trigger reddens the refusal limb, and a plant
 that erases by delete-then-insert with the pre-read removed reddens the delete
-limb.
+limb; the remediation plan's `AC-R08` carries this check.
 
 **R-A-40 (the register is replaced as a set).** One recording for a
 `(run, attempt)` SHALL replace that attempt's register as a set rather than merge
@@ -1323,7 +1324,8 @@ transaction.
 *Check:* recording `[a,b,c]` then `[z]` reads `['z']` for the questions and for
 the options, one transaction is observable, `foreign_key_check` is empty under
 `foreign_keys=ON`, and two plants redden the row - the reversed delete order, and
-a recorder that keeps the per-ordinal upsert.
+a recorder that keeps the per-ordinal upsert; the remediation plan's `AC-R06`
+carries this check.
 
 **R-A-41 (the block prints the attempt the step holds).** The `questions` verb
 SHALL print only the rows of the attempt the run's current step holds; `retry()`
@@ -1335,7 +1337,8 @@ is no current attempt, and a join-only implementation prints the empty state
 while rows are open.
 *Check:* a fixture with two open attempts reads one attempt's questions; after
 `retry()` the superseded rows read `withdrawn` and the window prints the empty
-state; a plant that deletes the withdrawal statement reddens the row.
+state; a plant that deletes the withdrawal statement reddens the row; the
+remediation plan's `AC-R07` carries this check.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
@@ -2384,13 +2387,17 @@ one act only - a written, time-bound acceptance by the operator that names the
 source, the blob, its UTC expiry and its earlier event - and an unconsulted
 source is lifted by none, because an unconsulted source is not a clean one; the
 gap stays visible in every later review, and the acceptance is quoted with its
-expiry wherever the verdict is read.
+expiry wherever the verdict is read. The same record carries the in-range table
+`R-A-36` reads: one row per identifier, giving the identifier, the component, the
+pinned version the tree installs and the severity, and a landing that writes a
+security record writes that table with it.
 *Check:* the record carries one row per source with its URL and a UTC stamp, a
 `REFUSED` row wherever a source refused, and one row per identifier of the
 in-range set; a verdict recorded at a blob whose set is incomplete reads
 `WITHHELD`; a `REFUSED` source carries either no acceptance or an acceptance with
 a UTC expiry and an earlier event; and a plant that replaces a dated row with
-`clean` reddens the test that reads the table. `AC-R27` carries this check.
+`clean` reddens the test that reads the table; the remediation plan's `AC-R27`
+carries this check.
 
 **R-A-35 (a disclosure names each precondition of the vector).** A record that
 discloses an in-range vulnerability SHALL name the vector's preconditions and
@@ -2400,14 +2407,17 @@ precondition is a file the tree opens, a mode the tree can be read from, or an
 artefact the tree can be handed.
 *Check:* each in-range identifier's row carries a precondition table with one
 measurement per precondition, and a plant that deletes one precondition clause
-reddens it; `AC-R29` carries this check.
+reddens it; the remediation plan's `AC-R29` carries this check.
 
 **R-A-36 (an in-range Critical, High or Medium blocks the landing).** A
 **landing** is the merge of a task branch into the default branch, and the blob
-that writes a clause does not bind its own landing. A confirmed vulnerability of
-Critical or High severity in an **in-range** component - one named in the
-reconciled in-range table the release document's security-status row carries, and
-no other - SHALL block the landing that ships it,
+that writes a clause does not bind its own landing. An **in-range** component is
+one the security record of the landing's blob names, in the in-range table the
+consultation record above orders, as present in the tree at a pinned version; an
+absent or unreadable table puts every identifier the review enumerates in range,
+so a missing table blocks a landing and never unblocks one. A confirmed
+vulnerability of Critical or High severity in an in-range component SHALL block
+the landing that ships it,
 regardless of measured unreachability, and a confirmed Medium blocks on the same
 terms unless non-exploitability is demonstrated with evidence whose preconditions
 the tree meets. Closing an exploit precondition is a mitigation and never a lift.
@@ -2418,8 +2428,10 @@ identifier, the component, the version, the blob, its UTC expiry and its earlier
 event. A lift remains visible in every subsequent review, with its act and its
 expiry.
 *Check:* the release document's security-status row names each in-range
-identifier with one of the three dispositions and no bare `disclosed`, and a
-plant that removes one disposition reddens the row; `AC-R29` carries this check.
+identifier with one of the three dispositions and no bare `disclosed`, a plant
+that removes one disposition reddens the row, and a plant that deletes the
+in-range table leaves the set unabridged rather than empty; the remediation
+plan's `AC-R29` carries this check.
 
 **R-A-37 (the audit prefix is a prefix, and it binds its first writer).**
 `audit.token_prefix` SHALL carry at most eight hexadecimal characters of
@@ -2430,7 +2442,8 @@ the first statement that does and that writer enforces it.
 `grep -c 'INSERT INTO audit' orchestration/*.py` as `0`, so the clause claims no
 enforcement it does not have; at the first producer the row reads the written
 value as hexadecimal and at most eight characters, and a plant that writes a
-sixty-four-character prefix reddens it.
+sixty-four-character prefix reddens it; the remediation plan's `AC-R28` and
+`AC-R24` carry this check.
 
 **R-A-38 (a landing names the corpora it puts at rest).** A landing that adds a
 corpus to the store, to the transcript tree or to the run environment - and a
@@ -2443,8 +2456,8 @@ later landing may shorten but never extend silently.
 a bytes-survive cell, including `attempts.result`, `runs.request`, `steps.args`,
 `run_env.value`, `tokens.id`, `audit.token_prefix`, the rotation archives, the
 rollback journal, the whole-store copy and `questions.answer`; a plant that
-deletes one row reddens the test that reads the table; `AC-R24` and `AC-R13`
-carry this check.
+deletes one row reddens the test that reads the table; the remediation plan's
+`AC-R24` and `AC-R13` carry this check.
 
 ---
 
