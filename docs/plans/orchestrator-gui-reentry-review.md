@@ -168,3 +168,216 @@ Four decisions, in French, in the plan's `§3.2`: `OD-1` (authorise the `§2` am
 ### 8.4 Handed to the operator
 
 **Five** decisions, in French, in the plan's §3.2, none carrying a `recommended` option: `OD-1` (authorise the `§2`/`§4`/`V10`/`V12`/`V15` amendment), `OD-2` (the loopback residual, nominally and time-bounded), `OD-3` (the two repaired mirrors; the French-only option is withdrawn as unlawful), `OD-4` (**new**: the `0777` store and its unmasked request texts, independent of `OD-1`), `OD-5` (**new**: pin `I2a`'s clauses before approval, or authorise the deferral in writing). The plan is approvable as a **staging** plan; implementation authorisation is not granted by it.
+
+---
+
+## 9. Third plan-review — v6 → v7
+
+| Key | Value |
+| --- | --- |
+| Step | plan-review, read-only. Base `95e5796ded63acd573c89cd910077453c8da65b8`, branch `task/acpgen-v2.3.0`, tree clean. |
+| Reviewed artefact | [`orchestrator-gui-reentry-plan.md`](orchestrator-gui-reentry-plan.md) revision v6 → **v7** |
+| Reused input | [`orchestrator-gui-reentry-contributions.md`](orchestrator-gui-reentry-contributions.md) Part B — the nine plan-step consultations — and this record's §8 (the eight v5 → v6 consultations). Not repeated. |
+| Consultations this step | **Wave 1** `team_lead` (the `AGENTS.md`-mandated Lead review) and `product_designer` (the scope check on its own recorded contribution), in parallel. **Wave 2** `architect`, `analyst`, `spec_specialist`, `tester`, `dba_dwh_specialist`, `itso`, `developer`, `documentalist`, in parallel, each briefed with wave 1's findings. **Follow-ups** `team_lead` (seven arbitration items, the record form, the ID space) and `spec_specialist` (clause count, `SE-2`, the freeze) — two further turns, because wave 2 produced two authority-level conflicts and one open clause-count question. |
+| Roles not consulted again | none — every role was consulted. `analyst` and `architect` were **re-opened** because material gaps existed (the analyst's own orphan check failed against the request; the architect's rulings did not cover two interfaces the review touched). |
+| Independence | Ten separate sessions, each with its role ID, profile path and `AGENTS.md`; none shared a context with another or with the earlier steps' seventeen. |
+| Availability gaps | (1) The `team_lead`'s runtime exposes **no delegation tool** — third session, recorded; its briefs and its arbitration were dispatched from the primary thread, the case `AGENTS.md` names. (2) The `itso` could not consult **CISA KEV** or the **GitHub advisory API** (both refused automated access), so no KEV membership is claimed or denied and the gap is recorded as a finding rather than a clean pass. |
+| Files written | this record, the plan, one `CHANGELOG.md` bullet. Nothing under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `docs/design/` or `pyproject.toml`. |
+
+### 9.1 Wave 1
+
+**`team_lead` — verdict REVISE AGAIN.** The deciding reason is `TL-R-27`: the plan pins a reader contract the projection it also mandates cannot run against. Its walk of `TL-R-01`…`TL-R-26` scored **20 closed, 1 closed with a residue, 4 re-opened, 1 uncertifiable**, which corrects this record's own arithmetic (§8.1 claimed "9 of 12").
+
+| ID | Sev | Finding |
+| --- | --- | --- |
+| TL-R-27 | BLOCKING | The reader's surface omits `directory`, which `views.py:155`/`:217` and `monitor.py:449` need; the two eight-name lists in v6 are different sets with the same cardinality. |
+| TL-R-28 | BLOCKING | `AC-05`'s expected `9` is falsified (measured `10`), "insertions only" is already false over the range it names (`54 1`), and its anchors are stale. |
+| TL-R-29 | material | Live-store figures are unanchorable by git SHA; two have moved (`attempts` 28 → 30, transcripts 78 → 80). |
+| TL-R-30 | BLOCKING | `OD-5` is rule-determined and must be resolved `auto`, not posed. |
+| TL-R-31 | material | `OD-4` option 1 is not deliverable inside this plan (the root is hard-coded at five sites). |
+| TL-R-32 | material | `AC-36` reinstates the very grep v6 dismisses. |
+| TL-R-33 | advisory | Errata: `modules_importing` returns a list; `AC-21` exits `2` before `orchweb/` exists; the pragma test's lines. |
+| TL-R-34 | material | The record compresses `TL-R-16`…`TL-R-26` into one row and `TL-R-26` has no text at all. |
+| TL-R-35 | material | "Arrêt propre sur SIGTERM" has 0 occurrences in the plan; `SEC-07` is neither carried nor refused. |
+| TL-R-36 | advisory | The base drifted again after `e4ae175`. |
+
+**`product_designer` — scope check: MATCHES SCOPE, application PARTLY APPLIED.** The impact classification is right in all eleven increments (six material, two narrow, three none-with-reason); what v6 gets wrong is the deliverable and the checkpoint. Findings `PD-R-20`…`PD-R-34`, of which four are blocking: a minted block code, a `pass` on subjects the repository pins blocked, an unenumerated route set, and missing design gates on `T-2a`/`T-3b`/`T-5`. It also measured that `I3a` would repeat, one increment later, the very defect `I1c` exists to repair.
+
+### 9.2 Wave 2
+
+| Role | Ruling |
+| --- | --- |
+| `architect` | `ARC-08` the reader is **path-free** (eight names, `transcript()` in, `directory` out) — re-ruled; `ARC-09` **eight enumerated paths** in `V10`; `ARC-10` the amendment set is **six** clauses (`V9`, `V10`, `V11`, `V12`, `V14`, `V15`); `ARC-11` the pasteable `V15` text; `ARC-12` **no packaging**; `ARC-13` an access line on stderr, not an audit row; `ARC-14` refusal parity (`404`, never a `StopIteration`); `ARC-15` the profile reader and the "gates" source; `ARC-16` errata — and the refutation of the Lead's `modules_importing` claim. |
+| `analyst` | `AM-OG-06`…`AM-OG-11`: **two request orphans** — "Arrêt propre sur SIGTERM" and "aucun secret n'entre dans l'image" — plus the stop row's platform split, the exit-code contract, `SEC-07` unledgered, and two bookkeeping defects. Re-measured the superset relation: 3 French-only elements, **0** English-only. |
+| `spec_specialist` | `SS-11` the title must not begin with a security prefix; `SS-12` the surface; `SS-13` **two commits** for `I2a`; `SS-14`/`SS-30` `S1-25`; `SS-15` the `AMENDED_BLOCKS` entry is a non-vacuity condition, **not** a red; `SS-16` citations by test name; `SS-17` no `questions` line in `§11`; `SS-18` `D-19` by file only; `SS-19` 14 moving citations; `SS-20` no minted code; `SS-21` AC-05's figures; `SS-22` the refutation; `SS-23` `## 21`. Follow-up: `SS-24` **eight** clauses with `R-A-27`; `SS-25` three store shapes; `SS-26` read-then-skip; `SS-27` the `13.7` cost; `SS-28` the surface leaves `I2a` and is minted as `R-A-28` in `I2b`; `SS-29` `R-A-23` cites `§16.8` and amends nothing; `SS-30` the moved ranges. |
+| `tester` | PLAN-ACCEPT for the staging set conditional on eight row corrections; **PLAN-REJECT for `I4` as written**, accepted on the replacements. `TS-R-13`…`TS-R-25`: AC-05's base and the withdrawal of "insertions only", the marker form and floor `== 5`, AC-04 re-paired, AC-35 derived, AC-36 unsound as a count, AC-33 split, AC-21's exit status and form, AC-19's unnamed file, the path pairing, `test_release_docs.py` has no writer, and the stale count strings. |
+| `dba_dwh_specialist` | `DBA-07` **three** store shapes (`S0`/`S1`/`S2`); `DBA-08` the register is a migration and `executescript` inside a transaction silently commits; `DBA-09` the stamp needs a presence read; `DBA-10` the relocation is undeliverable **and** a `st_mode` gate cannot pass under this interpreter on any host; `DBA-11` the true cost of a move (149 MB, 15 orphan trees, 24 locks, five call sites, 16 spec occurrences); `DBA-12` the at-rest residue; `DBA-13` the audit row's retention; `DBA-14` the register cannot express "open"; `DBA-15` two documents unwritten; `DBA-16` `AC-24`'s racy row; `DBA-17` errata. Pipeline impact nil, re-measured. |
+| `itso` | Verdict re-issued: admitted with conditions `I0`/`I1a`/`I1b`/`I1c`/`I2a`/`I3a`/`I3b`/`I7`; withheld `I2b`/`I4`/`I5`/`I6`. `IT-N17` **`SE-1` is reopened by `I4`** (raised by no earlier consultant); `IT-N18` `SE-2`; `IT-N19` the surface; `IT-N20` the fixed statement set with `CVE-2026-119371`; `IT-N21` `CVE-2026-19553` (7.6 HIGH, in range, unreachable); `IT-N22` the advisory discipline (`CVE-2026-12890` struck with its query); `IT-N23` the read surface must not write; `IT-N24` termination; `IT-N25` served lines; `IT-N26` codes; `IT-N27` `OD-4`; `IT-N28` live figures. `IT-C1`…`IT-C12` re-worded. |
+| `developer` | `DV6-01` the path-free reader costs 17 lines and produces byte-identical output; `DV6-02` the AST walk needs a floor; `DV6-03` the `\.write(` half is a guaranteed false red (`self.wfile.write` is in every handler); `DV6-04` the bare-token masking rows cannot pass on real data; `DV6-05` the packaging derivation; `DV6-06` `--port 0` is outside the enforced range and `V9`/`V14` are inherited silently; `DV6-07` `comm -3` cannot be empty where it is scheduled; `DV6-08` refusal fidelity and `dir()` hygiene; `DV6-09` the root is `<cwd>/.acp-orchestrator`, so a preview needs no flag; `DV6-10` `absolute_modules` is blind to `ImportFrom`; `DV6-11` the stop path is ~8 lines; `DV6-12` errata. |
+| `documentalist` | `DOC-28` the notice and marker convention (one notice under `[Unreleased]`, one two-space marker per present-tense bullet, `3` + `2`); `DOC-29` AC-05's four assertions, and the bullet census command; `DOC-30` the v5 gap and the v7 bullet; `DOC-31` the note's contract and the commit-disjointness check; `DOC-32` the per-ID register form; `DOC-33` the two `DOC-*` spaces; `DOC-34` AC-03's seven instances; `DOC-35` template ownership and `docs/README.md`'s shape; `DOC-36`/`DOC-37`. |
+
+### 9.3 Follow-ups — arbitration and clause freeze
+
+**`team_lead`, second turn (seven rulings):**
+
+| Item | Ruling |
+| --- | --- |
+| The reader's surface | **Ruled now, path-free**: `ARC-08` stands; rule 1 precedes rule 2 in the precedence order, so the architect's interface wins over `SS-12`'s wording while `IT-N19`'s security object is *stronger* without a path to hand out. **No `OD-6`.** |
+| Packaging | `ARC-12` confirmed: `pyproject.toml` leaves `T-4`; `orchweb` joins `UNINSTALLED_FIRST_PARTY`; `AC-14` re-derived; `TL-R-19` restated. |
+| `SE-1` | Obligation accepted; lands in `I2b`'s blob by default, its own blob only if the `spec_specialist` rules a re-issue may not share a blob; conditional on `OD-1`; `T-4` does not fall. |
+| `SE-2` | Disposition accepted: the `I2a` blob carries the quoted exclusion or the re-issue, defaulting to "treat as security clause set". |
+| Access record | Reconciled to **stderr only, no file**, with `total_changes == 0` asserted in `AC-24`. |
+| `OD-4` | Option 1 **struck**; re-posed over three honest choices. |
+| `OD-5` | Ladder confirmed: two-commit pre-submission pin, gate and verdict re-issued at the new blob; and `v7` must quote the ruling before `C1` may be written. |
+
+**Record questions:** `DOC-32` accepted as binding, with the duty to say so where an ID has no text (`TL-R-26`); `DOC-33` confirmed — qualify cross-document citations inline, **do not re-mint**.
+
+**`spec_specialist`, second turn (the freeze):** the mint is **eight** (`R-A-20`…`R-A-27`, the register's creation contract as `R-A-27`, **not** `R-A-13` member `13.7`, which would fire `SE-2`); a `### 11.5` that adds none of the nine pinned locators does **not** fire `SE-2` limb (b), so `R-A-23` cites `§16.8` rather than amending it; and the reader's method-name list **cannot** be frozen — it leaves `R-A-22` and is minted as **`R-A-28`** in `I2b`, so `I2a` does not wait on the operator and `AC-35` is withheld until `R-A-28` lands.
+
+### 9.4 Disagreements reconciled
+
+| Disagreement | Resolution |
+| --- | --- |
+| `architect` `ARC-08` (path-free eight) vs `itso` `IT-N19` and `spec_specialist` `SS-12` (nine, with `directory`) | **Rule 1 prevails on the form**, and rule 2's object is carried in full: one path resolved at startup, every transcript read through `check_transcript_path`, nothing rendered. The Lead ruled it; the record keeps `IT-N19`'s row with the reinforcement, not as a deletion. |
+| `architect` `ARC-12` (no packaging) vs `developer` `DV6-05` (the append is green) | `ARC-12` stands — packaging is an architecture decision and the developer is a feasibility witness. `DV6-05`'s measurement is kept as the rejected alternative's evidence. |
+| `architect` `ARC-13` (stderr) vs `itso` `IT-N23` (a separate 0600 file, if kept) | Reconciled: **stderr only this cycle, no file**, `total_changes == 0`. Both agree the store must not be written; only one form can be asserted today. |
+| `itso` `IT-N19` vs `spec_specialist` `SS-12` on the count of names | Moot after the surface left `I2a`; `R-A-28` carries one list. |
+| `team_lead` "the reader exposes `attempt` **and** eight names" vs `architect`'s derivation | Resolved by the derivation: `attempt` is dereferenced only by `monitor.py:519/566`, which `orchweb/` does not serve, so it is out; the check derives the set, so a future renderer re-adds it. Recorded as the one place where the plan reads a ruling through a clause. |
+| `dba` `DBA-07` three shapes vs `spec_specialist` `SS-25` two-of-three admitted | Reconciled in `R-A-22`/`AC-22`: **three admitted**, two refused. |
+| `dba` `DBA-14` (the register cannot express "open") vs `I3a`'s column list | Accepted: lifecycle columns added, and `AC-37` names the state field. |
+| `documentalist` `DOC-19` vs `team_lead` on `5364a72a…` | Settled earlier (§8.3) and re-measured: the pin is a digest; `5364a72a…`/3251 is carried at `1aaa4e2`. |
+
+### 9.5 Primary-thread verification (independent of the consultations)
+
+Re-measured at `95e5796` by the thread that ran this step: authority `2df8299c…`/3304; `spec/` = 12 files; `spec/orchestrator_gui.spec` absent; guard suite `Ran 165`, `OK`, per module `28 / 12 / 31 / 23 / 20 / 51`; 4 live dead citations (`agents/spec_specialist.md:69`, `:77`, `spec/achat-web-cli.md:47`, `.fr.md:50`); `CHANGELOG.md` 10 occurrences, `1` `## `, `17` `### `, markers `0`; design `5` markers, `7` as-built pages; literals `5/5/6/5`, floor `8`; `### 11.` = `4`; `grep -c no-stdin` = `0`; `BLK-AT-TRAVERSAL` occurs only in the plan (`2`), `BLK-WEB-RENDER` in `spec` `3`, checklist doc `13`, tests `7`; `store.directory` at `views.py:155`, `:217`, `monitor.py:449`; `docs/README.md` `3` `### ` subsections; live store `runs 8 / steps 48 / attempts 30 / agents 16`, 7 tables, `schema_version 11`, `journal_mode delete`, modes `777`/`777`, 24 locks, 80 transcript files, tree `149 030 559` B; `sqlite 3.50.4`; request texts: 4 of 8 contain the **word** `password`, 0 `hunter2`, 0 shaped assignment with a value; transcripts: **125 lines in 12 files** carry a literal `password=hunter2`, and `redact_text` on those lines would change them — so the "masked at write" claim is falsified for the live store, while the read path re-masks before rendering.
+
+### 9.6 The register — one row per ID (`DOC-32`)
+
+Every ID below carries its own row. Severity: B = blocking, m = material, a = advisory. Disposition names the acceptance row that now holds it, or the reason it is retired.
+
+| ID | Sev | Measurement (command → value @ `95e5796`) | Disposition |
+| --- | --- | --- | --- |
+| TL-R-16 | B | six-module suite → `Ran 165` (`28/12/31/23/20/51`) | closed — `AC-28` |
+| TL-R-17 | B | `DerivationTests.test_every_artifact_carries_one_locator_resolving_to_one_heading` → `Ran 1`, OK | closed — `AC-18` |
+| TL-R-18 | m | `CHANGELOG.md` occurrences `9` at `d6539bd`, **`10`** at HEAD | re-opened as `TL-R-28`; closed by `AC-05` |
+| TL-R-19 | m | `pyproject.toml:27` include; `test_suite_size.py:27` declaration | re-opened by `ARC-12`; closed by `AC-14` |
+| TL-R-20 | m | `.acp-orchestrator` `drwxrwxrwx`, db `777` | closed as a finding; the **disposition** is `OD-4` |
+| TL-R-21 | m | mirror lines: H1 `1`, blank `2`, blockquote `3-4` | closed — `AC-02` |
+| TL-R-22 | a | `"11.2"` at `tests/test_spec_blob_pin.py:131` | closed (errata applied) |
+| TL-R-23 | m | three v6 sets of live figures, none with an instant | re-opened as `TL-R-29`; closed by §1.1/§1.2 and `AC-40` |
+| TL-R-24 | m | `V15`'s sentence false literally (`tests/test_acpgen_gui.py:26`) | closed — `ARC-11` text, `AC-31` |
+| TL-R-25 | m | `5364a72a…`/3251 carried at `1aaa4e2` | closed (record §8.2) |
+| TL-R-26 | — | **no text exists anywhere in `docs/`** (`grep -rn 'TL-R-26' docs/` → 0 rows) | **uncertifiable**; recorded as such, never re-used (`TL-R-34`, `DOC-32`) |
+| TL-R-27 | B | `views.py:155`/`:217`, `monitor.py:449` need `store.directory`; v6's two lists differ | closed — `ARC-08`, `R-A-28`, `AC-35` |
+| TL-R-28 | B | 10 occurrences, `5+5`, `numstat 54 1` | closed — `AC-05` |
+| TL-R-29 | m | `attempts 30`, transcripts `80`, no anchor | closed — §1.1 convention, `AC-40` |
+| TL-R-30 | B | `AGENTS.md` "Planning"; `:1083`; rule 6 | closed — `OD-5` deleted, §3.1 row |
+| TL-R-31 | m | five hard-coded roots; `chmod` inert | closed — §2.2 row 18, `OD-4` |
+| TL-R-32 | m | count form measures 5 vs 2 on live code and passes on an absent root | closed — `AC-36` |
+| TL-R-33 | a | `modules_importing` returns `set()`; `AC-21` exits `2`; pragma `def` `:307` | first limb **refuted and withdrawn** (§8.2); others closed |
+| TL-R-34 | m | `review.md:143` one row for eleven IDs | closed — this §9.6 |
+| TL-R-35 | m | `grep -c SIGTERM` in the plan → `0` | closed — §2.3 row, `AC-41` |
+| TL-R-36 | a | base moved `02afa0b`/`0b5420a`/`95e5796` after `e4ae175` | closed — base restated, §1.1 |
+| PD-R-20 | B | `BLK-AT-TRAVERSAL` `0` outside the plan; `BLK-WEB-RENDER` `3/13/7` | closed — `I1c`/`AC-33b` |
+| PD-R-21 | B | `BLOCKED_TOKEN` `:142`, six subjects `:150-157`, conformance regex `:102` | closed — `AC-33a/b/c` |
+| PD-R-22 | B | five views (`fr:60-70`), one `GET /` tested | closed — `ARC-09` route table, `AC-45` |
+| PD-R-23 | B | `T-2a`/`T-3b`/`T-5` had no design slot | closed — §5 column, §3.1 row |
+| PD-R-24 | B | `COMPONENT_NAMES` 16, unchanged by `I3a` | closed — `I3a`'s change set, `AC-19` |
+| PD-R-25 | m | nine negative greps, four positive obligations unchecked | closed — `AC-15`/`AC-19`/`AC-44` positive rows |
+| PD-R-26 | m | constant header `__main__.py:334` = 80 columns | closed — §3.1 block row, `AC-19` |
+| PD-R-27 | m | `V12` fixes `lang="en"`; the plan fixed none | closed — `I2b`/`I4` clause |
+| PD-R-28 | m | `V9 :2994`, `V14 :3020` contradicted the build | closed — `ARC-10`, `AC-31` |
+| PD-R-29 | m | gatekeeping table `9` rows for `11` profiles | closed — `ARC-15`, `AC-44` |
+| PD-R-30 | a | `PD-R-06`/`07`/`09` cited without wording | closed — §9.6 rows, `DOC-32` |
+| PD-R-31 | a | longest OD line `506`, choices `522`, option `281` | closed — §8.2 correction |
+| PD-R-32 | a | `AC-03` measured 2 of 7 instances | closed — `AC-03` |
+| PD-R-33 | a | template owner unspecified; `T-1a`/`T-1b` siblings | closed — `DOC-35`, `AC-02` |
+| PD-R-34 | a | `SHIPPED_SURFACES` `3`, not named by `I1c` | closed — `I1c`, `AC-17` |
+| SS-11 | B | nine declared headings, `found_headings` claims by prefix | closed — `AC-09` |
+| SS-12 | B | three surfaces in three declarations | superseded by `ARC-08`/`R-A-28`; closed |
+| SS-13 | B | `e72aa40` states a commit cannot carry its own SHA | closed — `AC-08` |
+| SS-14 | B | `S1` `range(1, 25)` at `:485`; `R-A-10` check `1..24` | closed — `I2a`, `AC-39` |
+| SS-15 | m | `AMENDED_BLOCKS` entry removed → still `OK` | closed — `I2a`, `AC-39` |
+| SS-16 | m | tuple form shifts `:467→:469`, `:485→:487`, `:645→:647` | closed — note records both |
+| SS-17 | B | `add_parser('questions')` → `0`; the inventory omits ten verbs | closed — `I2a` |
+| SS-18 | m | `R-A-1[6-9]`/`R-A-2[0-9]` → `0` in `spec/`; `D-19` at release-cut `:210` | closed — §3.1 row |
+| SS-19 | m | 14 citations move past `:1136` | closed — `AC-38` |
+| SS-20 | B | identical evidence to `PD-R-20` | closed — `AC-33c` |
+| SS-21 | a | `10`; anchors `:171/:189/:252/:506/:514`; markers `0` | closed — `AC-05` |
+| SS-22 | a | `staticscan.py:237/241` (`set()`) | closed as a refutation (§8.2) |
+| SS-23 | m | `## 21` free; `## 20` taken (`:2924`) | closed — `I7`, `AC-30` |
+| SS-24 | B | `13.[0-9]` members `6`; docstring-only carrier | closed — `R-A-27`, `AC-39` |
+| SS-25 | B | live `(0,0,11,7)`; after DDL `(0,0,16,11)` | closed — `R-A-22`, `AC-22` |
+| SS-26 | B | re-stamp dirties page 1, moves mtime | closed — `AC-23` |
+| SS-27 | m | keyword in a `13.7` member reddens 2 tests | closed — route not taken |
+| SS-28 | B | the surface cannot be frozen while contested | closed — `R-A-28` in `I2b`, `AC-35` |
+| SS-29 | m | §16.8 is one of the nine pinned headings | closed — §3.1 row |
+| SS-30 | a | `S1-25` range wording; `R-A-10`'s check | closed — `I2a` |
+| TS-R-13 | B | `numstat d6539bd..95e5796` = `54 1`; two runs in one range | closed — `AC-05` |
+| TS-R-14 | B | `^\*\*` count `0`; the marker is a two-space continuation | closed — `AC-05` |
+| TS-R-15 | B | `4` at HEAD, `8` at `d6539bd`; title wider than the pathspec | closed — `AC-04` |
+| TS-R-16 | B | derived set `{close,current,directory,history,list_runs,questions,run,steps}` | closed — `AC-35` (surface re-derived by `ARC-08`) |
+| TS-R-17 | B | grep count `5` vs `recover=False` `2`; absent root `0 == 0` | closed — `AC-36` |
+| TS-R-18 | B | five cells `blocked (BLK-WEB-RENDER)` at `:86/87/89/90/126` | closed — `AC-33a/b/c` |
+| TS-R-19 | B | `grep … orchweb/` exits `2`; `REDACTED = ` measures a name | closed — `AC-21` |
+| TS-R-20 | B | `awk 'length>80'` with no operand reads stdin | closed — `AC-19` |
+| TS-R-21 | m | `transcript_path` guarantees containment, never injectivity | closed — `R-A-28` inline validation |
+| TS-R-22 | m | `test_release_docs.py:279-284` discards the notice's region; no writer | closed — §5 `T-1b` |
+| TS-R-23 | a | `modules_importing` → `set()` | closed as a refutation (§8.2) |
+| TS-R-24 | a | `Ran 165`, `OK` at `95e5796` | closed — `AC-28` unchanged |
+| TS-R-25 | a | four stale "five" strings `:387/:392/:397/:482` | closed — `I1c` |
+| DBA-07 | B | three shapes measured, `schema_version` `11` vs fresh `9` | closed — `R-A-22`, `AC-22` |
+| DBA-08 | B | `executescript` inside `write()` commits; partial schema survives | closed — `R-A-27`, `I3a` |
+| DBA-09 | B | second open moves mtime; presence read required | closed — `AC-23` |
+| DBA-10 | B | `chmod 0o700` → `0o777` on `v9fs` and on ext4-over-UNC | closed — `OD-4` option 1 struck |
+| DBA-11 | m | `149 030 559` B; 15 orphan trees; 24 locks; 16 spec occurrences | closed — `OD-4` text, §8.1 |
+| DBA-12 | m | 1 039 records outside the masker's fixed point; 774 would change | closed — §1.2 row, `AC-40` |
+| DBA-13 | m | `question_audit` `1` after drop; `foreign_key_check` empty | closed — `R-A-21`, `AC-20` |
+| DBA-14 | B | no lifecycle column; 300-column label round-trips at `300` | closed — `I3a` columns, `AC-37` |
+| DBA-15 | m | `docs/monitoring.md:70`, `docs/orchestration.md:155` document self-migration | closed — §5 writer slots |
+| DBA-16 | a | every write creates `<db>-journal` for its duration | closed — `AC-24` wording |
+| DBA-17 | a | `80` files; `def` `:307`; chmod pair `:66`/`:74` | closed — §1.1/§1.2 |
+| IT-N17 | B | `SE-1` `:1090-1097`, expiry `2027-03-06`, reopen trigger "any rendering…" | closed — `I8`, `AC-42` |
+| IT-N18 | B | `SE-2` limb (b) at `:1083` | closed — §3.1 row, `SS-29` |
+| IT-N19 | B | `views.py:155/:217`, `monitor.py:449`; `check_transcript_path` `:566` | closed — `ARC-08`/`R-A-28` carry its object |
+| IT-N20 | B | SQLite `3.50.4` < `3.54.0`; CTE probes bounded | closed — `R-A-22`, `AC-22`, `AC-34` |
+| IT-N21 | B | `0` `ssl` imports; interpreter `3.14.7` in range | closed — `AC-34`, note's advisory table |
+| IT-N22 | B | `CVE-2026-12890` → NVD `totalResults 0` at `09:27:22.512Z` | closed — `AC-34` |
+| IT-N23 | B | `journal_mode delete`; any write leaves a journal | closed — `AC-24`, `AC-43` |
+| IT-N24 | B | plan `SIGTERM` `0`; `V15` sentence is the analogue | closed — `AC-41` |
+| IT-N25 | B | `R-A-03` binds transcripts only; `SEC-01` is a contribution | closed — `R-A-23`, `AC-15` |
+| IT-N26 | B | code register measured above | closed — `AC-33b` |
+| IT-N27 | B | five roots; `state.py:65-77` swallows `OSError` | closed — `OD-4`, `AC-29` |
+| IT-N28 | m | `attempts 30`, transcripts `80` | closed — §1.1, `AC-40` |
+| DV6-01 | B | reader probe: `AttributeError: 'Reader' object has no attribute 'directory'`; adapter output byte-identical (`2010` lines) | closed — `R-A-28` |
+| DV6-02 | B | eight planted fixtures: 1 green / 7 red | closed — `AC-36` |
+| DV6-03 | B | `acpgen/gui.py:360` `self.wfile.write` | closed — `AC-36` |
+| DV6-04 | B | `1 331` bare `hunter2`, `430` shaped, in `33` files | closed — `AC-15`, `AC-21`, `AC-40` |
+| DV6-05 | m | `first_party_packages()` derives; append adds `{"orchweb"}` | closed — `AC-14` (route changed by `ARC-12`) |
+| DV6-06 | B | `MIN_PORT = 1`; `validate_port(0)` exit `2` | closed — `I2b` `V7`, `AC-29` |
+| DV6-07 | B | `git ls-files 'orchweb/*.py'` → `0` at `T-2b` | closed — §4 `I2b`, `AC-31` |
+| DV6-08 | m | probe's reader exposed `db` → `dir()` returned `9` | closed — `AC-35` |
+| DV6-09 | m | `__main__.py:485` `Path.cwd()` | closed — §4 conventions |
+| DV6-10 | m | `absolute_modules` on a planted import → `{"orchestration"}` | closed — `AC-11` |
+| DV6-11 | m | `acpgen/gui.py:435-437` lifecycle precedent | closed — `AC-41` |
+| DV6-12 | a | three errata | closed — §8.2 |
+| DOC-28 | B | `awk 'NR>7 && NF'` → line 9 `### Added`; markers `0` | closed — `AC-05` |
+| DOC-29 | B | `^\*\*` `0`; `54 1`; `9`→`10` | closed — `AC-05` |
+| DOC-30 | B | `02afa0b` `20 0`; `cfd6b8a` no `CHANGELOG.md` | closed — v7 bullet, §8.1 |
+| DOC-31 | B | note absent; `git log` on an absent path exits `0` | closed — `AC-06` |
+| DOC-32 | B | `review.md:143` one row for eleven IDs | closed — this §9.6 |
+| DOC-33 | B | six colliding `DOC-*` IDs across two live plans | closed — §7.5 qualification |
+| DOC-34 | B | 7 instances, `AC-03` measures 2 | closed — `AC-03` |
+| DOC-35 | B | `docs/README.md` `3` `### `; `I1a` referenced an unregistered template | closed — §3.1 row, `AC-02` |
+| DOC-36 | m | `DOC-23`…`DOC-27` in two cells | closed — rows above |
+| DOC-37 | a | `[Unreleased]` is `1 454` lines over 17 blocks | recorded in the note as a limitation |
+| AM-OG-06 | B | plan ledger `15` rows for 24 request members; two orphans | closed — §2.2/§2.3 |
+| AM-OG-07 | B | plan `no live thread` `0` | closed — `I4`, `AC-41` |
+| AM-OG-08 | B | SIGTERM `rc 15`, handler never run | closed — `AC-41`, §2.2 row 19 |
+| AM-OG-09 | m | exit-code table `:2205-2207` | closed — `I4` (`130`), `AC-41` |
+| AM-OG-10 | m | `SEC-07` `0` in the plan | closed — §3.1 row, §2.2 row 1 |
+| AM-OG-11 | a | "three French-only" table had 4 rows; superset `1` unmeasured | closed — §2.4 |
+
+### 9.7 Handed to the operator
+
+**Four** decisions, in French, in the plan's §3.2, none carrying a `recommended` option: `OD-1` (authorise the `§2`/`§4`/`V9`–`V15` amendment, in its amended form), `OD-2` (the loopback residual, nominally and time-bounded — re-cut on the corrected exposure evidence), `OD-3` (the two repaired mirrors; the French-only option stays withdrawn), `OD-4` (**re-posed**: separate task, or a written nominally-owned acceptance — option 1 is struck as undeliverable). `OD-5` is gone, resolved `auto`. No sixth question exists: the reader surface was ruled, not posed. The plan is approvable as a **staging** plan; implementation authorisation is not granted by it.

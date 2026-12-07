@@ -93,6 +93,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exposure without any listener, plus a fifth on whether the clause write precedes
   approval. No behaviour, specification or test is changed by it.
 
+- The plan-review step revised that same plan to v7 after ten further
+  consultations in two waves and two follow-up turns — the Project Lead
+  (verdict: revise again, then seven arbitration rulings), the Product Designer
+  (scope check: matches scope, partly applied), the Architect, the Functional
+  Analyst, the Spec Specialist, the Tester, the DBA/DWH Specialist, the ITSO,
+  the Developer and the Documentalist (source: the same request; plan-review
+  step of the workflow console; record in
+  `docs/plans/orchestrator-gui-reentry-review.md` section 9). Revision v5, the
+  plan step of `cfd6b8a`, whose entry was withheld while a concurrent run held
+  this file, is recorded here. v7 settles the reader's surface **path-free** (the
+  architect's ruling, no `directory` handed to a page) and mints it as a separate
+  clause in the amendment that precedes the page, so the pin no longer freezes a
+  contested list; resolves the clause count at eight with the register's
+  creation contract as its own requirement; admits three store shapes and a fixed
+  statement set in the reader's fingerprint, because the authority's world-writable
+  store can carry an object its writer never created; replaces "insertions only"
+  and the nine-occurrence changelog expectation with the two invariants that can
+  pass (no occurrence line deleted, ten occurrences plus the notice); withdraws
+  the packaging expectation, since the package it imports is itself unpackaged;
+  splits the accessibility row three ways so that no row asks for a `pass` on a
+  subject the release pins blocked; makes the clauses ordered before approval
+  rather than a fifth question; strikes the undeliverable state-root move and
+  re-poses the store decision; and requires the accepted risk behind the loopback
+  surface to be re-issued before anything renders. No behaviour, specification or
+  test is changed by it.
+
 - `orchestration start` gains `--no-stdin` (source: operator request on the
   workflow console): the console never reads stdin — when a step fails with
   open operator decisions they are printed (`The agent needs operator
