@@ -894,7 +894,7 @@ of this release, and it is not re-derived.
 | Subject | The declared default of `runs.phase`, `dev`, as shipped in `orchestration/state.py` and declared normatively here, for `v2.3.0` only, at a landing where `DB-04`'s presence-inference trigger fires for the third time; it authorises no bypass act and waives no finding. |
 | Residual scope (8 items) | (1) every run created without an operand is bypass-enabled; (2) pre-landing rows carry `dev` with `unrecorded` provenance; (3) rule 8's reservation record has no machine-readable mechanism; (4) the domain is unenforced at rest (`DB-08`); (5) a stored `explicit` proves no act - a direct `UPDATE` can forge it; (6) the bound phase lives in `tokens.step`, a column named for a step (`DB-13`); (7) a sandbox token stays live from issue to presentation for its `ttl` (300 s default), so one token buys one phase choice, and a token spent by a refused mismatch is indistinguishable from one consumed by a successful call (`DB-18`); (8) every open of a `v2.3.0` database is a presence-inferred migration (`DB-04`). |
 | Owner | accountable `itso` (currency, and re-review at every commit); authorising operator, quoted verbatim in the release document; mechanism debts `developer` (`DB-04`, `DB-07`, `DB-08`, `DB-13`, `DB-18`). |
-| Expiry (UTC) | `2027-02-20T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
+| Expiry (UTC) | `2027-02-06T00:00:00Z` - re-issued at the landing that writes this cell, and strictly earlier than the one ceiling this release delegates to its accepted risks, which `SE-1` keeps, so the re-issue adds a bound instead of inheriting one. The landing that writes this cell is consumed by it: its own write does not fire the earlier event below. |
 | Expiry, earlier event | The acceptance also ends at the first of: (a) the first landing whose authority `Version` row is not `v2.3.0` (executable: `orchestration.delivery.spec_release()`); (b) the first write under the authority **file** `spec/acpgen_and_monitor.spec` after the landing that writes this cell, touching `R-A-12`, `R-A-13` or `R-A-14`, or that file's security clause set - the landing that carries this re-issue is consumed and does not count; (c) the first bypass taken with no recorded reservation. |
 | Reopen trigger | The `DB-04` schema-versioning landing; a forged `phase` or `phase_source`; either expiry above; a re-issued `SE-2` requiring a new operator decision. An acceptance not re-reviewed at the boundary reads `EXPIRED — re-decision required`. |
 
@@ -945,9 +945,13 @@ Act A's instance of the gate record `D-18` declares
 ([the remediation plan](../plans/orchestrator-gui-remediation-plan.md) §3.18,
 `R-5`). It is read on committed objects, it names the blob it certifies, and it
 lies outside every commit it certifies, because a commit cannot carry its own
-digest. The three verdicts are the three gate sessions' own, re-issued at the
-last blob after two correction writes produced two further blobs; no verdict
-taken at an earlier blob is carried over, and nothing here lifts one.
+digest. The three verdicts are the three gate sessions' own, taken at
+`fd7cd8ad…` / 3728, the blob of act A's second correction write. The withdrawal
+write below is a third correction write and produced a fourth blob,
+`58cd2caf…` / 3733, at which no verdict has been taken: the three verdicts stand
+as their sessions stated them, at the blob each names, and no verdict taken at an
+earlier blob - none of those three - carries over to `58cd2caf…` / 3733. Nothing
+here lifts one.
 
 **A reader must not take the three verdicts as artefacts.** None of them has a
 carrier of its own: measured, the `SG-*` and `DG-*` identifiers occur in one file
@@ -967,24 +971,63 @@ here rather than left silent, and act B's re-base of `D-18` owns the path.
 
 | Field | Value |
 | --- | --- |
-| The authority blob | `spec/acpgen_and_monitor.spec`, `sha256` `fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3`, **3728** lines - `git show b7f19d8:spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`, the same two readings at `62481f3` and on the tree this record lands in |
-| Commit `A1`, the text | `4465c30b6e2c99e278828ccb3118503a6981eccf` - twelve texts, the new `## 21. Security review record and the release gate (normative)`, the `SE-2` re-issue, the two `spec/orchestrator_gui*` mirrors and `CHANGELOG.md`; first blob `facba013…` / 3704, refused |
+| The authority blob | `spec/acpgen_and_monitor.spec`, `sha256` `58cd2caf42d2d87e8cf5cdf1e477c30d2520194d3f840498418d37cd13a469aa`, **3733** lines at `18774c64271e442f51a8fd56ebaa30a86284accd` - `git show 18774c6:spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`, plus the same two readings on the tree this record lands in. It differs from the previous pin, `fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3` / **3728** at `b7f19d8`, and that previous blob is the one the three verdicts below certify |
+| Commit `A1`, the text | `4465c30b6e2c99e278828ccb3118503a6981eccf` - twelve texts, the new `## 21. Security review record and the release gate (normative)`, the `SE-2` re-issue as `A1` proposed it and `B1` later withdrew, the two `spec/orchestrator_gui*` mirrors and `CHANGELOG.md`; first blob `facba013…` / 3704, refused |
 | Commit `A2`, its pin | `da711c31984b68b7a747ac437fb44d686057a6dc` - `tests/test_spec_blob_pin.py` alone |
 | Commit `A3`, first correction write | `97a0653c0a406d4f7cbc4dd637978faac1ed17e2` - two operands no document carried (`R-A-34`'s consultation set, `R-A-36`'s in-range list) and four clause defects; second blob `17287ba7…` / 3715, still refused |
 | Commit `A4`, its pin | `7422517d6cbe804fa8fc23e4dc845c2d544a9694` - `tests/test_spec_blob_pin.py` alone |
-| Commit `A5`, second correction write | `b7f19d8cf7398c391f98456940956f7c87d25a94` - the in-range operand made fail-closed, the plan-row citations qualified, four mints given their bearers; third and final blob `fd7cd8ad…` / 3728 |
+| Commit `A5`, second correction write | `b7f19d8cf7398c391f98456940956f7c87d25a94` - the in-range operand made fail-closed, the plan-row citations qualified, four mints given their bearers; third blob `fd7cd8ad…` / 3728, admitted, and the blob the three verdicts below certify |
 | Commit `A6`, its pin | `62481f36760178f9757d53e4e540afb0b6e1662d` - `tests/test_spec_blob_pin.py` alone |
+| Commit `B1`, the withdrawal write | `18774c64271e442f51a8fd56ebaa30a86284accd` - `spec/acpgen_and_monitor.spec` alone (`git show --name-status --format='' 18774c6` reads one path, one `M`): the `SE-2` `Expiry (UTC)` cell returns to `2027-02-06T00:00:00Z`, the paragraph under the record states the withdrawal and corrects the firing write to `24ccdaf`, and the `S1-27` item records what the landing did instead of claiming a re-issue it withdrew. Fourth blob `58cd2caf…` / 3733, stamped `2026-12-07T18:53:41+01:00` (`git log -1 --format=%cI 18774c6`) |
+| Commit `B2`, its pin | the follow-up commit that carries the re-pin of `tests/test_spec_blob_pin.py` to `B1`'s blob, the two carrier cells (§12.1 below and [the release document](../releases/v2.3.0.md) §6.1), this record and `CHANGELOG.md`. It carries no authority byte, so the blob it pins stays `58cd2caf…` / 3733, and its own stamp is read back with `git log -1 --format=%cI`, because a text cannot name its own landing's instant |
 | Issuer role and UTC instant | `documentalist` for the block's form and its transcription, which is the declarant `D-18` names for both, issuing on 2026-12-07 after `A6`'s own stamp and before the stamp of the commit that carries this section - the carrying commit's stamp is read back with `git log -1 --format=%cI`, because a text cannot name its own landing's instant |
 | Spec gate verdict | **`ADMIT`** at `fd7cd8ad…` / 3728, by the `spec_specialist`: `SG-A1` and `SG-A2` closed, `SG-B1` and `SG-B2` closed, the id walk, the `S1` walk, the per-block counts and the `DECLARED_HEADINGS` equality unmoved, 34 items and 34 keywords. Two reservations travel with the admission and withhold nothing: `SG-A3` (material, open in part - the sixteen spans tabled below) and `SG-C1`/`SG-C2` (advisory) |
 | ITSO verdict | **`WITHHELD`** at `fd7cd8ad…` / 3728, by the `itso`: redaction of every added line is clean, `SEC-A-03`, `SEC-A-04` and `SEC-A-09` are closed, and the verdict is withheld because the mandatory consultation set is incomplete for this blob - the digest is named by no consultation record, and the CISA KEV and PSF sources are still refused. It states that its verdict does not gate the approval of a plan and gates every landing of this blob |
 | Design gate verdict | **`ADMIT` the text, `WITHHOLD` the behaviour** at `fd7cd8ad…` / 3728, by the `product_designer`: `F-1` is exactly the shipped sentence at widths `59` and `38` (`59 + 1 + 38 = 98`), and `DG-01`, `DG-02`, `DG-03` and `DG-07` are closed. No byte a person sees is approved until `C5`, `C6` and `C8` print and carry it |
-| `SE-2`'s new `Expiry (UTC)` | `2027-02-20T00:00:00Z` - the one field of `SE-2`'s six that moved, the other five byte-identical across the authority, [the release document](../releases/v2.3.0.md) §6.1 and §12.1 above, which is the equality `AC-27` holds. The bound closes on both sides: `A2`'s UTC stamp is earlier than this instant and the instant is strictly earlier than `SE-1`'s `2027-03-06T00:00:00Z` |
-| The operator's act the re-issue rests on | **Unsigned, and not determined here.** No artefact carries an operator statement naming `2027-02-20T00:00:00Z`: measured, the instant occurs in six files and eleven lines - `spec/acpgen_and_monitor.spec:1082`, `docs/releases/v2.3.0.md:626`, this note's `:897`, `:981` and this row, `CHANGELOG.md:926` and `:1104`, `tests/test_spec_blob_pin.py:138`, and the review record's `:30`, `:46` and `:83` - and nowhere among them is the operator speaking. Approving act A is not the `OD-18` decision: the plan's §9 `OD-18` row lists, among the acts it does **not** authorise, that the re-issue be made without a new decision of the operator's, that a delegate sign it, and that `SE-2` be described as discharged or as live. `SEC-A-01` therefore stands, and `SE-2` reads `EXPIRED - re-decision required` until a signed acceptance exists. Of `AC-R34`'s five limbs, 1 and 4 are **green** (measured: `A2`'s `2026-12-07T17:50:21+01:00` is earlier than the instant, the instant is earlier than `2027-03-06T00:00:00Z`, and the other five `SE-2` fields are byte-identical in the three carriers); limb 5 is green on this record's own cells after the `:110` and operator-row corrections and on nothing else; limbs 2 and 3 are **not** green - the signatory cell names no operator and no delegate signed, and four authority writes landed between `a0354c3` (`2026-12-07T00:20:07+01:00`) and the re-issue `4465c30` (`17:48:26+01:00`): `24ccdaf` (`12:56:37+01:00`, which lands `### 11.5` and seven security clauses with it), `af15a06` (`13:03:12+01:00`), `7240750` (`13:23:00+01:00`) and `5668747` (`13:43:16+01:00`), with two further act-A writes after it (`97a0653`, `b7f19d8`). `AC-R34` is red on that limb and stays red |
+| `SE-2`'s `Expiry (UTC)`, and the withdrawal | `2027-02-06T00:00:00Z` - the one field `A1` had moved *keeps* the instant a recorded decision set: `a0354c3`, the `achat` web-purchase `I0b` landing, wrote it (`2026-12-07T00:20:07+01:00`). `B1` returns the cell to its state at `5b4e5b0` byte-identically - `git show 5b4e5b0:spec/acpgen_and_monitor.spec \| sed -n 1082p` and the same reading at `HEAD` compare equal - and the other five fields are untouched, because the only line of the six-field block that the diff between `b7f19d8` and `18774c6` touches is this one. The three carriers `AC-27` compares move in one landing and read the same instant field for field: the authority, §12.1 above and [the release document](../releases/v2.3.0.md) §6.1. The re-issue the plan owes as `OD-18` is **withdrawn, not made** - the paragraph under the record says so in the authority's own words and so does §12.1 - and `SE-2` still reads `EXPIRED - re-decision required`, with its earlier event (b) firing at `24ccdaf`, the first authority write after `a0354c3` and the one that widens the security clause set by landing `### 11.5` and its seven clauses |
+| The operator's act the re-issue rested on | **Asked, unanswered, and the re-issue is withdrawn.** The operator was asked - at `2027-02-20T00:00:00Z`, the instant `A1` had written - to sign the re-issue, to name another instant inside `(A2, 2027-03-06)`, to defer it, or to withdraw the section and the re-issue, and gave no answer; the course therefore fell to this step. Approving act A is not the `OD-18` decision: the plan's §3.1.1 and its §9 `OD-18` row reserve the re-issue to the operator, print no instant of their own, list among the acts approving act A does **not** authorise that the re-issue be made without a new decision of the operator's and that a delegate sign it, and state that a delegate signs no formal acceptance. The fail-closed course was taken: the re-issue is withdrawn, the instant a recorded decision set is restored, and `SEC-A-01` closes **on the withdrawal, not on a signature and not by a delegate**. `AC-R34`'s five limbs, restated with what is measurable now: (1) the ordering bound holds and is measurable - `A2`'s stamp `2026-12-07T17:50:21+01:00` is earlier than `2027-02-06T00:00:00Z`, and that instant is strictly earlier than `SE-1`'s `2027-03-06T00:00:00Z` - so the limb is green, on the instant in force rather than on a new one; (2) the signatory cell is **moot**, because no re-issue is claimed and no signatory is owed one, and this record does **not** call the limb green: a re-issue made later would owe the operator's signature exactly as this one did; (3) "the re-issue is the next security-set write after its issuing landing" is measured and **red** - four authority writes landed between `a0354c3` (`00:20:07+01:00`) and the withdrawal write: `24ccdaf` (`12:56:37+01:00`, which lands `### 11.5` and seven security clauses with it), `af15a06` (`13:03:12+01:00`), `7240750` (`13:23:00+01:00`) and `5668747` (`13:43:16+01:00`), with two act-A writes after them (`97a0653`, `b7f19d8`); (4) the other five fields are byte-identical across the three carriers, measurable and measured field by field - what `tests/test_release_docs.py` compares, and the guard set reads `OK` - so the limb is green; (5) no artefact describes `SE-2` as live or as discharged - green on this record's own cells and on nothing else. `AC-R34` stays red on limb 3, and none of the other four limbs turns it green |
 | The `C10` instance, act B's record | **Owed and not written.** `D-18` puts it in [`docs/tasks/orchestrator-gui.md`](orchestrator-gui.md) under a `Gate record` section, appended at `C10` with the ten increments' verdicts, because a verdict on an increment cannot precede its bytes. Measured at `62481f3`: `grep -c 'Gate record' docs/tasks/orchestrator-gui.md` reads `0` |
 
-**Measured evidence the block rests on.** Both figures are read on the tree this
-correction is written in, HEAD `01ff0fb` plus this documentation diff, with
-CPython **3.14.7**, win64, `Windows-11-10.0.26300-SP0`, in the repository
+**Journal of the two commits of the withdrawal write.** `B1`,
+`18774c64271e442f51a8fd56ebaa30a86284accd`, carries the text and nothing else -
+one path, `spec/acpgen_and_monitor.spec`, three changes and no fourth - and takes
+the authority from `fd7cd8ad…` / 3728 to
+**`58cd2caf42d2d87e8cf5cdf1e477c30d2520194d3f840498418d37cd13a469aa` / 3733**,
+stamped `2026-12-07T18:53:41+01:00` (`git log -1 --format=%cI 18774c6`). **The
+pin is red at `B1` by design**, for the reason this record already states: a
+commit cannot carry its own digest, so `tests/test_spec_blob_pin.py` still names
+`b7f19d8`'s blob until `B2` writes the re-pin. `B2` is the follow-up commit that
+carries that re-pin, the two carrier cells (this note's §12.1 below and
+[the release document](../releases/v2.3.0.md) §6.1), this note, the release
+document and `CHANGELOG.md`; it carries no authority byte, so **both commits pin
+one blob, `58cd2caf…` / 3733**, and `B2`'s own stamp is read back with
+`git log -1 --format=%cI` rather than written here. **No verdict taken at an
+earlier blob carries over to this one:** the three verdicts tabled above were
+taken at `fd7cd8ad…` / 3728 - the `WITHHELD` ITSO verdict among them - and the
+spec gate, the design gate and the ITSO re-review are owed at `58cd2caf…` / 3733
+before any landing of it.
+
+**The readings this write leaves behind**, each named with its probe so that no
+figure is pinned without one, all taken in this worktree on CPython **3.14.7**,
+win64, `Windows-11-10.0.26300-SP0`, from `tests/` with
+`../.venv/Scripts/python.exe -B`: the guard set (`test_spec_blob_pin`
+`test_static_scans` `test_design_checklist` `test_design_asbuilt`
+`test_release_docs` `test_spec_truthup`) reads `Ran 189 tests`, `OK`, and per
+module `28 / 12 / 46 / 28 / 21 / 54`; the full suite reads `Ran 1566 tests`,
+`OK (skipped=11)`; `cd tests && ../.venv/Scripts/python.exe -B -m unittest
+test_release_docs test_spec_truthup` reads `Ran 75 tests`, `OK`, which is the
+carrier equality `AC-27` holds; `spec/achat-web.spec`'s `IS-SEC-10` pair reads
+`grep -c 'consumed and does not count' spec/acpgen_and_monitor.spec` → `1` and
+`grep -c 'write under the authority' …` → `1`, and its `IS-SEC-11` pair reads
+`grep -c '2027-02-06T00:00:00Z' spec/acpgen_and_monitor.spec` → `1` and
+`grep -c '2027-03-06T00:00:00Z' …` → `1` (the first read `0` between `4465c30`
+and `B1`); and the item/keyword parity reads **34** requirement items and **34**
+uppercase keywords over the whole authority.
+
+**Measured evidence the block rested on when the act-A documentation correction
+was written**, kept as that correction stated it. Both figures are read on the
+tree that correction was written in, HEAD `01ff0fb` plus that documentation diff,
+with CPython **3.14.7**, win64, `Windows-11-10.0.26300-SP0`, in the repository
 worktree (`.venv/Scripts/python.exe -B`): the guard set reads `Ran 189 tests`,
 `OK`, and the full suite reads `Ran 1566 tests`, `OK (skipped=11)`. The second
 reading is the review's own, at `f8572b6`, the same two figures under the same
@@ -1040,41 +1083,79 @@ act-A review). The plan is not edited here: its change control is act B's, and
 | `R-A-27`'s `*Check:*` | The plan prints semicolons in its insertion ("… unchanged; a partial register still refuses …") and "none names"; the authority prints commas ("… unchanged, and a partial register still refuses …"), fuses the insertion into the pre-existing comma-separated check, and reads "none of them names", the comma after "open" dropped. There are no colons on either side. **This is not a neutral typographic change**: dropping that comma leaves the authority's sentence ungrammatical - "… recording every statement of one open none of them names a stored object's body …" - which is a defect of the clause, owed a repair by the `spec_specialist`, with no limb added or removed |
 | `R-A-32`'s `*Check:*` | The plan's "over the `## 20` window" became "over this section's own window - from its heading to the next level-2 heading -", and "the window it reads is stated" became "the window it reads is stated here rather than implied". The vocabulary is named without writing the literal the section is asserted to lack, which is what `AC-R26` measures |
 
-**What this correction closes, and what it does not.** It closes four findings of
+**What the act-A documentation correction closed, and what it did not.** It
+closed four findings of
 [the act-A review](../plans/orchestrator-gui-remediation-act-a-review.md) and
 nothing else, each at a named line: `F1` of that review, the span census, at
-`:1002` and in the table below it; `F4` of that review, the `R-A-27` `*Check:*`
-cell, at `:1040`; `F5` of that review, the `L7` cell of this note, at `:110`;
-and `F6` of that review, the three gate verdicts' missing carrier, at `:952`. It
-closes no security finding: `SEC-A-01` and `SEC-A-07` stand, `SEC-A-18` and
-`SEC-A-19` are recorded and unpaid, `F3`, `F7`, `SEC-A-20`, `SEC-A-21`,
-`SEC-A-22` and `SEC-A-23` of that review are carried open below, and `AC-R34`'s
-second and third limbs stay red.
+`:1045` and in the table below it; `F4` of that review, the `R-A-27` `*Check:*`
+cell, at `:1083`; `F5` of that review, the `L7` cell of this note, at `:110`;
+and `F6` of that review, the three gate verdicts' missing carrier, at `:956`. It
+closed no security finding: `SEC-A-01` and `SEC-A-07` stood, `SEC-A-18` and
+`SEC-A-19` were recorded and unpaid, `F3`, `F7`, `SEC-A-20`, `SEC-A-21`,
+`SEC-A-22` and `SEC-A-23` of that review were carried open below, and `AC-R34`'s
+second and third limbs stayed red. The four findings that paragraph left
+standing are the four the withdrawal write settles next.
 
-**Open findings, each with the role that closes it.** All of them but `SEC-A-01`
-are handed to act B, none of them is act A's to close, and the blocking one is
-the operator's alone. They are
-recorded, not paid.
+**What the withdrawal write closes, and what it does not.** It closes four
+findings of that review, and no fifth. `SEC-A-01`, its one blocking finding,
+closes on the withdrawal rather than on a signature: the operator was asked and
+gave no answer, no artefact ever carried an operator statement naming a new
+instant, and a delegate signs no formal acceptance, so the fail-closed course was
+taken - the re-issue is withdrawn and the instant a recorded decision set stands.
+`SEC-A-07` closes with it, measured: `spec/achat-web.spec`'s `IS-SEC-11` check
+requires one `2027-02-06T00:00:00Z` and one `2027-03-06T00:00:00Z` in the
+authority, both greps read `1` again (the first read `0` from `4465c30` to
+`B1`), and **no byte under `spec/achat-web.spec` was written** -
+`git diff --name-status b7f19d8 18774c6` names one path, the authority, so that
+file stays outside act A's path set. `SEC-A-18` closes as corrected on both
+carriers: the authority's paragraph and `CHANGELOG.md`'s `Security` bullet name
+`24ccdaf` as the first authority write after `a0354c3` and the one that widens
+the security clause set by landing `### 11.5` and its seven clauses, and the
+conclusion (expired) is unmoved. `SEC-A-19` closes for the self-contradiction
+only: §6.1's `SE-2` cell again carries the instant the shipped blob `2df8299c…` /
+3304 carries, so the release document no longer contradicts itself; the separate
+`C9` re-pin of the thirteen cells that still name a stale shipped blob was
+**not** done and stays open with the `documentalist`.
+
+**What this write does not close, exhaustively.** Act B is held, not approved:
+`D-22` requires act B to be sought on a revision re-based over the blob act A
+pins, and that re-base is the operator's authorisation, not this write's. `F3`
+stays open (`DECLARED_HEADINGS` is one-directional, and `### 11.5` is declared by
+no locator); `F7` stays open (the plan's own H1 still reads revision v3);
+`SEC-A-20`, `SEC-A-21`, `SEC-A-22` and `SEC-A-23` stay open; `RV4-AR-12`,
+`RV4-AR-13` and `RV4-AR-14` stay open; `RV4-TS-05` and `RV4-PD-06` stay open (the
+"reading" labels and `R-10`'s four literals); `RV4-ITSO-13` stays open, because
+no external consultation was made this session and the ITSO verdict therefore
+stays `WITHHELD`; and `PR-OD-06`, the `OD` follow-up report the `team_lead` owes,
+stays owed. **No gate is green** after this write: the spec gate, the design gate
+and the ITSO re-review are owed at `58cd2caf…` / 3733, each re-issued at that
+blob, and nothing may be called delivered before each names it.
+
+**Open findings, each with the role that closes it.** Most of them are handed to
+act B, and none of them was act A's to close - except the four the withdrawal
+write advances: `SEC-A-01`, `SEC-A-07`, `SEC-A-18` and `SEC-A-19` carry their
+closing event in their own row below. The rest are recorded, not paid; no row is
+deleted, and no row is called green that the measurements do not support.
 
 | Finding | What it decides | Owner |
 | --- | --- | --- |
-| `SEC-A-01` | **BLOCKING, and the only blocking finding of the act-A review.** The `SE-2` re-issue rests on an operator decision no artefact records: the plan reserves the signature to the operator and prints no expiry of its own, no artefact quotes the operator beside the re-issued `Expiry (UTC)`, and `SE-2` therefore reads `EXPIRED - re-decision required`. No delegate may lift it | the operator signs; `itso` records the quotation beside the instant; `spec_specialist` folds it into whichever carrier the signature names |
+| `SEC-A-01` | **BLOCKING, and the only blocking finding of the act-A review - closed by the withdrawal, not by a signature.** The `SE-2` re-issue rested on an operator decision no artefact recorded: the plan reserves the signature to the operator and prints no expiry of its own, no artefact quotes the operator beside the re-issued `Expiry (UTC)`, and `SE-2` therefore reads `EXPIRED - re-decision required`. The operator was asked to sign it, to name another instant inside `(A2, 2027-03-06)`, to defer it, or to withdraw the section and the re-issue, and gave no answer; the re-issue is withdrawn at `B1` and the cell keeps `2027-02-06T00:00:00Z`. The finding closes on that act, and on nothing else. No delegate lifted it, and no delegate may | closed at `B1` (`18774c6`). Re-opening stays the operator's own act (`OD-18`); `itso` records the quotation beside whatever instant a signature names; `spec_specialist` folds it into the carriers the signature names |
 | `F3`, `F7`, `SEC-A-20`, `SEC-A-21`, `SEC-A-22`, `SEC-A-23` (all of the act-A review) | `F3`: `DECLARED_HEADINGS` is one-directional, and `### 11.5` (10 ids, three new security obligations) is declared by no locator. `F7`: the plan's own H1 still reads revision v3, so `AC-R19` is unsatisfied in the plan. `SEC-A-20`: `R-A-32`'s amended check lost its reddening plant and infers its operand from prose. `SEC-A-21`: §21 and `R-A-36` exempt the blob that writes them from binding its own landing. `SEC-A-22`: the audit-prefix bound has no producer, and the row it bounds outlives the run. `SEC-A-23`: the at-rest census covers only corpora a landing adds, and its carrier sits outside every pin | `tester` and `spec_specialist` at act B's re-base, `itso` writing and `spec_specialist` folding `SEC-A-20`..`SEC-A-23`, and `documentalist` for the plan's H1 |
 | `SEC-A-05` | `R-A-36` carries no CISA KEV limb, so a KEV-listed Medium can be lifted on demonstrated non-exploitability where `agents/itso.md` §3 makes a KEV entry blocking whatever its CVSS | `itso` writes the limb, `spec_specialist` folds it, **the operator approves the write** |
 | `SEC-A-15` | The fail-closed fallback reads "every identifier the review enumerates", so a review that enumerates nothing leaves the set empty | `itso` and `spec_specialist`, in the same write as `SEC-A-05` |
 | `SEC-A-06`, `SEC-A-13`, `SEC-A-16`, `SEC-A-17` | The consultation record, the marker limb and the in-range table have no executable bearer yet, and one check reads two artefacts | `tester` at `C7`/`C8` |
-| `SEC-A-07` | `spec/achat-web.spec`'s `IS-SEC-11` check requires `grep -c '2027-02-06T00:00:00Z'` in the authority, which now reads `0`: a pinned component spec carries a check the re-issue falsifies | `developer` writes the component-spec re-pin, `itso` verifies it |
+| `SEC-A-07` | `spec/achat-web.spec`'s `IS-SEC-11` check requires `grep -c '2027-02-06T00:00:00Z'` in the authority, which read `0` after `A1` and stayed `0` through the re-issue: a pinned component spec carried a check the re-issue falsified. **Closed by this write, with the measured greps:** the check's pair reads `1` and `1` again (`2027-02-06T00:00:00Z`, `2027-03-06T00:00:00Z`), and no byte under `spec/achat-web.spec` was written - the write restores the requirement rather than editing the check, so a component spec under another owner's pin is left untouched | closed at `B1` (`18774c6`); `itso` verifies it in the verdict it re-issues at `58cd2caf…` / 3733 |
 | `SEC-A-08`, `F-DOC-04`, `F-DOC-05`, `F-DOC-07` | The release document still names `2df8299c…` / 3304 as the blob it ships, and still says the accepted risks "remain unchanged in scope" | `documentalist` at `R-7` (`C9`) |
 | `SEC-A-10`, `SEC-A-12` | No currency bound on a cited consultation, and the expiry window has no executing assertion. `SEC-A-11` is the `itso`'s identifier for the `L7` cell of this note reading the acceptance as discharged: it is the same defect `F5` of the act-A review names, this correction closes it at `:110`, and the identifier stays in this row so the register does not count one defect twice | `itso`, `tester` |
 | `DG-04`, `DG-05` | Four carriers still state the one-line pair and the `?` policy, and the design guard cannot see them | `documentalist` at `C6`, `product_designer` at `C8` |
 | `DG-06` | The interactive prompt has no pinned form: today it prints non-ASCII in the clear, 223 columns, no marker, and `R-A-24` binds the `questions` verb only. **This blocks the `C2` design gate** | `developer` at `C1`/`C2`, `product_designer` gates |
 | `SG-A3`, `SG-A4`, `SG-A6`, `SG-C1`, `SG-C2`, `DG-08`, `DG-09`, `DG-10`, `DG-11` | The plan's printed spans, its typography, its two false promises of movement, the dropped cross-carrier reconciliation, the terminology debt, and two design advisories | the plan's re-base at act B's revision, `documentalist` and `spec_specialist` |
 | An invented `PINNED_COMMIT` value | A digest no commit answers makes the module **skip** its two cross-commit assertions instead of reddening them; the constant was corrected against `git rev-parse` before `A4` and again before `A6` | `tester` at act B |
-| `F-DOC-06`, `F-DOC-09`, `F-DOC-10` | The three live counts of `D-20`/`AC-R33` are still uncorrected (`docs/tasks/orchestrator-gui.md:185` `on four writes`, `:297` `The four operator decisions`, `docs/README.md:20` `two authority writes`) and act A's write is recorded in that note nowhere; the `CHANGELOG.md` Security bullet reads "`SE-2` reads neither live nor discharged" and names `af15a06` as the first write after `a0354c3` where `24ccdaf` (`12:56:37+01:00`) precedes it; the release document's `Security status` row holds its only `2027-02-06T00:00:00Z`, which reads as the current ceiling | `documentalist` at `R-7` (`C9`); `itso` for the token row |
+| `F-DOC-06`, `F-DOC-09`, `F-DOC-10` | The three live counts of `D-20`/`AC-R33` are still uncorrected (`docs/tasks/orchestrator-gui.md:185` `on four writes`, `:297` `The four operator decisions`, `docs/README.md:20` `two authority writes`) and act A's write is recorded in that note nowhere; the `CHANGELOG.md` Security bullet's `af15a06` and the release document's `Security status` row, which read as if `2027-02-06T00:00:00Z` were a ceiling, are settled by `B1` - the bullet names `24ccdaf`, and the release document states the withdrawal and why the cell is again the shipped one. **The row stays open on the three live counts and on the absent act-A record**, measured at this tree: `docs/tasks/orchestrator-gui.md` still reads `on four writes` at `:185` and `The four operator decisions` at `:297`, `docs/README.md:20` still reads `two authority writes`, that note names act A's write nowhere, and `grep -c 'Gate record' docs/tasks/orchestrator-gui.md` reads `0` - which is also the `C10` instance the row above records as owed | `documentalist` at `R-7` (`C9`); `itso` for the token row |
 | `F-DOC-03` | Act A landed **six** commits where plan §4 prices **two**, and `D-18` still reads "with `A2`"; `git diff --name-only 4465c30~1..62481f3` names eight paths and none under `orchestration/`, `acpgen/` or `tests/test_orchestration_*`, so `D-22`'s check holds over the real range while the plan's commit census does not | `team_lead` and `spec_specialist`, at act B's re-base |
-| `SEC-A-18` | The authority's `SE-2` cell and `CHANGELOG.md`'s `Security` bullet name `af15a06` and `R-A-12`..`R-A-14` as the firing event; measured, `24ccdaf` (`2026-12-07T12:56:37+01:00`) precedes `af15a06` (`13:03:12+01:00`) and is the first authority write after `a0354c3` that adds security clauses - it lands `### 11.5` and seven of them - while neither write edits `R-A-12`, `R-A-13` or `R-A-14` (`af15a06` only cites the three in a parenthetical). The conclusion (expired) survives; the stated fact does not | `itso` writes the correction, `spec_specialist` folds it, **the operator approves that write** |
-| `SEC-A-19` | Act A made `docs/releases/v2.3.0.md` contradict itself: §6.1's `SE-2` cell (`:626`) carries the re-issued `Expiry (UTC)`, an instant the authority has carried since `4465c30` (`facba013…` / 3704, and still at `97a0653` `17287ba7…` / 3715 and `b7f19d8` `fd7cd8ad…` / 3728), while **thirteen lines** still name `2df8299c…` / 3304 at `a0354c3` as the shipped blob: `:6`, `:13`, `:54`, `:378`, `:381`, `:420`, `:448`, `:467`, `:470`, `:482`, `:486`, `:704`, `:798`. The blob the release document names carries no such instant, and before the write those cells agreed. The re-pin splits: eight cells can carry the new pin at `R-7`/`C9` (`:6`, `:54`, `:373`, `:378`, `:420`, `:448`, `:467`, `:482`), and five cannot until the `itso` re-issues its verdict at `fd7cd8ad…` / 3728 (`:13`, `:470`, `:486`, `:704`, `:798`), with `:381` keeping the old blob because no consultation record names the new one. **That re-issued verdict is the precondition, and this correction invents none** | `documentalist` at `R-7` (`C9`) for the eight cells; the `itso`'s re-issued verdict at `fd7cd8ad…` / 3728 first, for the five |
-| `F1` (act-A review) | The divergent-span census of §12.3 was false as written - "the plan's §3.2.1 prints nine operable spans; five are transcribed verbatim or with a stated ground, and these four" - and this correction replaces it with the measured one: twelve texts, sixteen tabled spans, three of them verbatim at fragment granularity. The remaining obligation is the plan's own, at act B's revision: §3.2.1's transcription rule `W-2` says each mint "lands verbatim", which the measurement contradicts for thirteen of the sixteen spans, and `AC-R32` still prices the twelve texts without a census | this correction, `spec_specialist`; the plan's re-base at act B, `team_lead` |
+| `SEC-A-18` | The authority's `SE-2` cell and `CHANGELOG.md`'s `Security` bullet named `af15a06` and `R-A-12`..`R-A-14` as the firing event; measured, `24ccdaf` (`2026-12-07T12:56:37+01:00`) precedes `af15a06` (`13:03:12+01:00`) and is the first authority write after `a0354c3` that adds security clauses - it lands `### 11.5` and seven of them - while neither write edits `R-A-12`, `R-A-13` or `R-A-14` (`af15a06` only cites the three in a parenthetical). The conclusion (expired) survives; the stated fact did not. **Corrected on both carriers in this withdrawal write**: the authority's paragraph at `B1` names `24ccdaf` directly, and the `CHANGELOG.md` bullet in `B2` carries a superseding sentence appended beside the bullet it corrects rather than a rewrite of it. | corrected by `B1` (`18774c6`) in the authority and in `CHANGELOG.md`; `itso` verifies both carriers in the verdict it re-issues at `58cd2caf…` / 3733 |
+| `SEC-A-19` | Act A made `docs/releases/v2.3.0.md` contradict itself: §6.1's `SE-2` cell (`:626`) carried the re-issued `Expiry (UTC)`, an instant the authority carried from `4465c30` (`facba013…` / 3704, and still at `97a0653` `17287ba7…` / 3715 and `b7f19d8` `fd7cd8ad…` / 3728), while **thirteen lines** still name `2df8299c…` / 3304 at `a0354c3` as the shipped blob: `:6`, `:13`, `:54`, `:378`, `:381`, `:420`, `:448`, `:467`, `:470`, `:482`, `:486`, `:749`, `:843` - the last two read at the tree this record lands in, where the withdrawal narrative the release document now carries moved them from `:704` and `:798`. The blob the release document names carries no such instant, and before the write those cells agreed. **Closed for the self-contradiction at `B1`**: the withdrawn re-issue puts §6.1's cell back on the instant the shipped blob carries, so the document no longer contradicts itself. The re-pin splits, and stays open: eight cells can carry the new pin at `R-7`/`C9` (`:6`, `:54`, `:373`, `:378`, `:420`, `:448`, `:467`, `:482`), and five cannot until the `itso` re-issues its verdict at the current blob (`:13`, `:470`, `:486`, `:749`, `:843`), with `:381` keeping the old blob because no consultation record names the new one. **That re-issued verdict is the precondition, this write invents none, and the thirteen cells were not re-pinned here** | `documentalist` at `R-7` (`C9`) for the eight cells, still owed; the `itso`'s re-issued verdict at `58cd2caf…` / 3733 first, for the five |
+| `F1` (act-A review) | The divergent-span census of §12.3 was false as written - "the plan's §3.2.1 prints nine operable spans; five are transcribed verbatim or with a stated ground, and these four" - and the act-A documentation correction replaced it with the measured one: twelve texts, sixteen tabled spans, three of them verbatim at fragment granularity. The remaining obligation is the plan's own, at act B's revision: §3.2.1's transcription rule `W-2` says each mint "lands verbatim", which the measurement contradicts for thirteen of the sixteen spans, and `AC-R32` still prices the twelve texts without a census | this correction, `spec_specialist`; the plan's re-base at act B, `team_lead` |
 
 `F-DOC-08` is discharged: `SE-1` keeps §12.2, so
 `docs/tasks/achat-web-cli-i0b.md:321`'s reproduction and its `n == a` limb both
@@ -1084,11 +1165,16 @@ still hold.
 gate admits a text and lifts nothing the `itso` withheld, the design gate admits
 a form and withholds every byte a person sees, and the security verdict is
 `WITHHELD`, so no landing of this blob may occur until the consultation set is
-completed or the operator accepts the gap in writing. It does not claim the
+completed or the operator accepts the gap in writing - and all three verdicts
+were taken at `fd7cd8ad…` / 3728, so none of them carries over to
+`58cd2caf…` / 3733, where each of the three is owed afresh. It does not claim the
 in-range table exists - it does not, and `R-A-36` was corrected precisely so that
 its absence blocks a landing instead of unblocking one. It does not claim act B,
-whose ten increments are unapproved, and it does not claim that `SE-2` is settled:
-the operator's separate signature, if required, is still owed.
+whose ten increments are unapproved. And it does not claim that `SE-2` is
+*accepted*: the re-issue is withdrawn, the record stands on the instant a
+recorded decision set at `a0354c3`, and it reads `EXPIRED - re-decision
+required`; re-opening it is the operator's own act, and a delegate signs no
+formal acceptance.
 
 ## 13. The decision register and the governance landings
 

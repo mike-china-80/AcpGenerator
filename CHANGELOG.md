@@ -1101,6 +1101,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **The `SE-2` re-issue is withdrawn rather than made, and the instant a
+  recorded decision set stands** (source: `spec/acpgen_and_monitor.spec`, Part A
+  `R-A-14`; the remediation plan's §3.1.1 and §9; the act-A review's blocking
+  finding `SEC-A-01`). Act A had written `Expiry (UTC)` as
+  `2027-02-20T00:00:00Z`. The plan reserves that re-issue to the operator,
+  prints no instant of its own, and lists, among the acts approving act A does
+  not authorise, that the re-issue be made without a new decision of the
+  operator's; no artefact ever carried one. The operator was asked to sign it,
+  name another instant inside `(A2, 2027-03-06)`, defer it or withdraw it and
+  gave no answer, and a delegate signs no formal acceptance, so the fail-closed
+  course was taken at `18774c6`: the cell returns to `2027-02-06T00:00:00Z`,
+  byte-identical to its state at `5b4e5b0`, in the three carriers `AC-27`
+  compares, with the other five fields untouched. The paragraph under the
+  record states the withdrawal and corrects a fact the bullet below records:
+  the firing write is `24ccdaf`, not `af15a06` — it is the first authority
+  write after `a0354c3` and the one that widens the security clause set by
+  landing `### 11.5` and its seven clauses, while neither write edits
+  `R-A-12` to `R-A-14`. Two review findings close on the withdrawal rather than
+  on a signature: the missing authorisation (`SEC-A-01`) and the regression the
+  component specification `spec/achat-web.spec` carried, whose `IS-SEC-11`
+  check requires one `2027-02-06T00:00:00Z` in the authority and had read `0`:
+  both of its greps read `1` again, and no byte under that file was written.
+  `SE-2` still reads neither live nor discharged, and re-opening it stays the
+  operator's own act. Authority blob `58cd2caf…` / 3733 lines; the spec gate,
+  the design gate and the ITSO verdict are owed at that blob, the verdict stays
+  `WITHHELD`, and plan act B is held, not approved. No id is minted and no
+  keyword is added by the write.
+
 - **The accepted risk `SE-2` is re-issued with exactly one field changed, and
   the security clause set widens by one declared heading** (source:
   `spec/acpgen_and_monitor.spec`, Part A §11.2 `R-A-14` and the new §21). The
@@ -1116,7 +1144,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   live nor discharged; its re-issue is the operator's decision and no delegate
   signs one; and the security verdict stays `WITHHELD` at the new blob because
   the consultation set is still incomplete, so no advisory is called closed and
-  no consultation clean.
+  no consultation clean. **Superseded in part by the `Security` entry above
+  (`18774c6`):** the re-issue this bullet records is withdrawn rather than made,
+  `Expiry (UTC)` returns to `2027-02-06T00:00:00Z` in the three carriers, and
+  the firing write is `24ccdaf`, not `af15a06`.
 
 - The security verdict is re-issued at the blob this version ships, and it is
   `WITHHELD` (source: `spec/acpgen_and_monitor.spec`, the `v2.3.0` release cut;

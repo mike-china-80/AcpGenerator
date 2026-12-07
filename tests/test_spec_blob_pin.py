@@ -160,9 +160,30 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # the plan-row citations the mints carry name their document, four mints gain
 # the bearers they lacked, and `R-A-24`'s marker limb names its operand. No id
 # is minted and no keyword is added.
-PINNED_COMMIT = "b7f19d8cf7398c391f98456940956f7c87d25a94"
-AUTHORITY_SHA256 = "fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3"
-AUTHORITY_LINE_COUNT = 3728
+#
+# The move to `18774c6` / `58cd2caf…` / 3733 is act A's **withdrawal write**
+# (`B1`), and this pin (`B2`) closes it. The implementation review left one
+# blocking finding, `SEC-A-01`: `A1` had written `SE-2`'s expiry as
+# `2027-02-20T00:00:00Z`, and the plan reserves that re-issue to the operator,
+# prints no instant, and lists, among the acts approving act A does not
+# authorise, that the re-issue be made without a new decision of the operator's.
+# The console operator, asked to sign it, name another instant, defer it or
+# withdraw it, gave none; a delegate signs no formal acceptance, so the re-issue
+# is **withdrawn rather than made** and the cell keeps the instant a recorded
+# decision set (`a0354c3`). The paragraph under the record states the withdrawal
+# and corrects the firing write from `af15a06` to `24ccdaf`, the first authority
+# write after the landing that wrote the cell and the one that widens the
+# security clause set (`SEC-A-18`); `S1-27` records what the landing did. No id
+# is minted, no keyword is added, and the id walk, the `S1` range,
+# `DECLARED_HEADINGS` and the per-block keyword counts are unmoved. The write
+# also restores the `2027-02-06T00:00:00Z` occurrence `spec/achat-web.spec`'s
+# `IS-SEC-11` reads, which had been 0 since `A1` (`SEC-A-07`). **No verdict taken
+# at any earlier blob carries over to this one**: the spec gate, the design gate
+# and the ITSO re-review are owed at this blob, and nothing may be called
+# delivered before each names it.
+PINNED_COMMIT = "18774c64271e442f51a8fd56ebaa30a86284accd"
+AUTHORITY_SHA256 = "58cd2caf42d2d87e8cf5cdf1e477c30d2520194d3f840498418d37cd13a469aa"
+AUTHORITY_LINE_COUNT = 3733
 MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
 MONITORING_LINE_COUNT = 127
 
