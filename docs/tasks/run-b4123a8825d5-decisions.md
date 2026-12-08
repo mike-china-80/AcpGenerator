@@ -823,7 +823,7 @@ two, only the `STALL_PAUSE` comment and the carriers changed, never an assertion
 
 | Measurement | Result |
 | --- | --- |
-| Full discover, project driver | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 both: 167.785 s, 167.069 s — floor 1860 met 2 of 2 (`RD-80`) |
+| Full discover, project driver | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 each: 167.785 s, 167.069 s, and 169.792 s at the commit (`68652a9`, clean tree before and after) — floor 1860 met 3 of 3 (`RD-80`) |
 | Twelve-module guard set | `Ran 197 tests`, `OK`, no skip line (88.902 s); `test_static_scans`, `test_web_static_scans`, `test_orchestration_module_manifest`, `test_suite_size`, `test_web_ownership`, `test_spec_authority`, `test_spec_blob_pin`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs`, `test_runner_parity`, `test_achat_static_scans` |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **51** = **316**, every module `OK`; the one added item is `RG-37`'s |
 | `RG-37` red-first | before the fix: `GET /`, `GET / HTTP/0.9` and `POST /api/transcripts/rotate HTTP/0.9` each answered `Forbidden.` alone — `AssertionError: False is not true : Forbidden.`, ten bytes, no status line, none of the five headers; after: `400` with all five and no `Server:`, and the library's `parse_request` planted back on the handler restores the bare body, so the item reddens if the override goes |

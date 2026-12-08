@@ -264,7 +264,7 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 on two runs at the seventh-review-fixes code (167.8 s, 167.1 s — the second at this tree, §17.2), after `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
+| 2 | full discover | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), after `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
@@ -573,7 +573,7 @@ green at both ends of the round). The decisions are `RD-177`…`RD-181`; `RS-193
 
 | Measurement | Result |
 | --- | --- |
-| Full discover, project driver, two runs at this code | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 both: **167.785 s**, **167.069 s** — floor 1860 met 2 of 2 (`RD-80`); the second run is at the tree committed here, and between the two only the `STALL_PAUSE` comment and the carriers changed, never an assertion |
+| Full discover, project driver, three runs at this code | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 each: **167.785 s**, **167.069 s**, and **169.792 s** at the commit itself (`68652a9`, clean tree before and after) — floor 1860 met 3 of 3 (`RD-80`); between the first two only the `STALL_PAUSE` comment and the carriers changed, never an assertion |
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (88.902 s) — unchanged by this round |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **51** = **316**, every module `OK` |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip decorator in the eight modules (`RS-89`) |
