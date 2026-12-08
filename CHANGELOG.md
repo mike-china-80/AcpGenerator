@@ -41,6 +41,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The planning steps receive what earlier runs were refused for in `review` and
+  `validate` (`R-A-57`).
 - A `dev` run no longer loops on a refused check: the third `review` or `validate`
   refusal in a row is accepted and recorded as a reservation (`R-A-56`).
 

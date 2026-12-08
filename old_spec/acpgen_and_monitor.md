@@ -26,7 +26,8 @@ parts, each with its own section numbering:
   split into increments continues until `validate` lists none left, and is
   delivered only then; a cycle that does not shorten the list costs a retry.
   §11.8: in `dev`, the third refusal in a row of `review` or `validate` is
-  accepted, with its findings recorded as reservations.
+  accepted, with its findings recorded as reservations. §11.9: planning receives
+  what earlier runs were refused for.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
 - **Part C** — a pointer only: the `achat` monitoring component lives in
