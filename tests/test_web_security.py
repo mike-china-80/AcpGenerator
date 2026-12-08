@@ -29,6 +29,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -797,6 +798,236 @@ class MutatingRouteTests(unittest.TestCase):
             self.assertEqual(status, 431, text)
             self.assertIn(server.BODY_TOO_LARGE, text)
 
+    # -- `RG-23` and `RG-24`: the budget, the drip and the unread body ----------
+
+    @staticmethod
+    def per_call_read(handler, count, deadline=None):
+        """The pre-fix read (`RG-23`'s plant): one `stream.read` per call.
+
+        It recomputes the budget once per **call** while one ``rfile.read(count)``
+        spans many socket operations that each re-arm the socket timeout, so a peer
+        that keeps sending is never timed out. ``deadline`` is accepted and ignored
+        so the plant can stand in for the shipped reader.
+        """
+
+        stream = getattr(handler, "rfile", None)
+        if stream is None:
+            return b""
+        if handler.body_deadline is None:
+            handler.body_deadline = time.monotonic() + server.BODY_TIMEOUT_SECONDS
+        remaining = handler.body_deadline - time.monotonic()
+        if remaining <= 0:
+            return b""
+        connection = getattr(handler, "connection", None)
+        if connection is not None:
+            connection.settimeout(max(remaining, server.MIN_READ_SECONDS))
+        try:
+            return stream.read(count)
+        except OSError:
+            return b""
+
+    @staticmethod
+    def pre_fix_body_read(handler):
+        """The pre-fix body reader (`RG-24`'s plant): a short read becomes `{}`."""
+
+        try:
+            length = int(handler.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            return None
+        if length < 0 or length > server.MAX_BODY_BYTES:
+            return None
+        raw = b""
+        while len(raw) < length:
+            chunk = handler._body_read(length - len(raw))
+            if not chunk:
+                break
+            raw += chunk
+        handler.body_consumed = len(raw) >= length
+        if not raw:
+            return {}
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return payload if isinstance(payload, dict) else None
+
+    def drip(self, head, count, interval, answers):
+        """Send ``head``, then one byte every ``interval``: the drip shape."""
+
+        with socket.create_connection(("127.0.0.1", self.running.port), timeout=30) as connection:
+            connection.sendall(head)
+            sent = 0
+            while sent < count:
+                try:
+                    connection.sendall(b"x")
+                except OSError:
+                    break
+                sent += 1
+                time.sleep(interval)
+            answers["sent"] = sent
+
+    def test_a_drip_cannot_extend_the_inbound_budget(self):
+        """`RG-23`: progress cannot extend the one deadline, and the item now exists.
+
+        Measured before this check: the remaining budget was recomputed only
+        *between* `_body_read` calls, while one `rfile.read(count)` spans many
+        socket operations that each re-arm the socket timeout - so a 25-byte drip
+        at 400 ms held the single serving thread for 9.13 s against a 1.0 s budget
+        and kept a concurrent `GET /` waiting exactly that long. The drip also
+        reaches a cross-origin page, because the drain runs before the `403`. The
+        plant below restores the per-call read and is what proves this can redden.
+        """
+
+        budget = server.BODY_TIMEOUT_SECONDS
+        head = (
+            b"POST /api/runs/" + self.run_id.encode() + b"/control HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: http://evil.example\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: 25000\r\n\r\n"
+        )
+        for label, patcher in (
+            ("shipped", None),
+            ("planted", mock.patch.object(server.ConsoleHandler, "_body_read",
+                                          self.per_call_read)),
+        ):
+            with self.subTest(state=label):
+                answers = {}
+                if patcher is not None:
+                    patcher.start()
+                try:
+                    worker = threading.Thread(
+                        target=self.drip,
+                        args=(head, 10, budget / 2, answers),
+                        daemon=True,
+                    )
+                    worker.start()
+                    time.sleep(0.3)
+                    started = time.monotonic()
+                    status, _headers, _body = self.running.get("/")
+                    waited = time.monotonic() - started
+                    worker.join(timeout=60)
+                finally:
+                    if patcher is not None:
+                        patcher.stop()
+                self.assertEqual(status, 200)
+                if label == "shipped":
+                    self.assertLess(
+                        waited, 2 * budget,
+                        f"a drip held a concurrent client {waited:.2f} s against a "
+                        f"{budget:.1f} s budget",
+                    )
+                else:
+                    self.assertGreater(
+                        waited, 2 * budget,
+                        "the plant, not the tier, is what bounds the wait",
+                    )
+
+    def stalled(self, head, tail, stall):
+        """Send ``head``, wait ``stall``, send ``tail``, then read the answer.
+
+        The pause before the read is deliberate: an answer written into a reset is
+        discarded before the client reads it, and reading late is what makes
+        "the answer was lost" a deterministic observation rather than a race.
+        """
+
+        with socket.create_connection(("127.0.0.1", self.running.port), timeout=30) as connection:
+            connection.sendall(head)
+            time.sleep(stall)
+            try:
+                connection.sendall(tail)
+            except OSError:
+                pass
+            time.sleep(0.2)
+            chunks = []
+            while True:
+                try:
+                    chunk = connection.recv(65536)
+                except (ConnectionResetError, ConnectionAbortedError):
+                    break
+                if not chunk:
+                    break
+                chunks.append(chunk)
+        text = b"".join(chunks).decode("latin-1")
+        status_line = text.split("\r\n", 1)[0]
+        status = int(status_line.split(" ")[1]) if status_line.startswith("HTTP/") else 0
+        return status, text
+
+    def test_a_body_that_outlives_the_budget_is_a_400_and_keeps_its_answer(self):
+        """`RG-24`: a body the tier did not read is a body it may not forward.
+
+        Measured before this check, on the same fixture at two commits: a 466-byte
+        body whose second half arrived at 1.5 s was forwarded as
+        `{"action": "rotate", "confirm": false}` - `confirm` silently flipped, a
+        field dropped - and the answer never arrived (0 bytes, where the pre-budget
+        code delivered 477). The plant restores both pre-fix halves and is what
+        proves each limb can redden.
+        """
+
+        payload = json.dumps({"action": "rotate", "confirm": True, "max_bytes": 1}).encode()
+        half = len(payload) // 2
+        head = (
+            b"POST /api/transcripts/rotate HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: " + self.running.origin.encode() + b"\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(payload)).encode() + b"\r\n\r\n" + payload[:half]
+        )
+        planted = (
+            mock.patch.object(server.ConsoleHandler, "_body_read", self.per_call_read),
+            mock.patch.object(server.ConsoleHandler, "_read_body", self.pre_fix_body_read),
+        )
+        with mock.patch("orchestration.web.client.request",
+                        return_value={"code": bridge.OK, "action": "rotate"}) as called:
+            status, text = self.stalled(head, payload[half:], 1.5)
+        self.assertEqual(status, 400, text)
+        self.assertIn(server.BODY_MALFORMED, text)
+        self.assertEqual(called.call_count, 0, "an unread body reached the service")
+        for patcher in planted:
+            patcher.start()
+        try:
+            with mock.patch("orchestration.web.client.request",
+                            return_value={"code": bridge.OK, "action": "rotate"}) as called:
+                self.stalled(head, payload[half:], 1.5)
+        finally:
+            for patcher in planted:
+                patcher.stop()
+        self.assertEqual(
+            called.call_count, 1,
+            "the plant did not forward the body: this item could not redden",
+        )
+        self.assertIs(called.call_args[0][1]["confirm"], False, "the plant rewrote confirm")
+        self.assertNotIn("max_bytes", called.call_args[0][1], "the plant dropped a field")
+
+    def test_a_refused_route_whose_body_outlives_the_budget_keeps_its_answer(self):
+        """`RG-24`'s second shape: `403` decided from the headers, body still inbound.
+
+        The same fixture as the shipped `403` item, with the declared body arriving
+        in two halves a budget apart: measured before this check, the answer was
+        lost to the reset (0 bytes) where the all-at-once shape answers `403`.
+        """
+
+        payload = json.dumps({"verb": "stop", "confirm": True}).encode()
+        head = (
+            b"POST /api/runs/" + self.run_id.encode() + b"/control HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: http://evil.example\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(payload)).encode() + b"\r\n\r\n" + payload[:10]
+        )
+        with mock.patch("orchestration.web.client.request",
+                        side_effect=AssertionError("a service call")) as called:
+            status, text = self.stalled(head, payload[10:], 1.5)
+        self.assertEqual(status, 403, text)
+        self.assertIn(server.BODY_FORBIDDEN, text)
+        self.assertEqual(called.call_count, 0)
+        with mock.patch.object(server.ConsoleHandler, "_body_read", self.per_call_read):
+            with mock.patch("orchestration.web.client.request",
+                            side_effect=AssertionError("a service call")):
+                planted_status, planted_text = self.stalled(head, payload[10:], 1.5)
+        self.assertEqual(planted_status, 0, planted_text[:40])
+        self.assertEqual(planted_text, "", "the plant kept an answer the reset discards")
+
 
 class TierAgreementTests(unittest.TestCase):
     """`RG-20`: the gate, the opener and the write service answer one root one way.
@@ -884,6 +1115,36 @@ class TierAgreementTests(unittest.TestCase):
         self.assertIsNone(opener)
         self.assertIsNone(service)
         self.assertTrue(gate.admit(gate.measure(self.seeded), allow_degraded=True))
+
+    def test_all_three_tiers_name_a_lone_wal_index_and_not_a_hot_journal(self):
+        """`RG-25`, `R-OG-4.9`: one cause per sidecar, and the same one at each tier.
+
+        Measured before this check: a healthy `delete`-mode store carrying only a
+        32 768-byte `-shm` was refused as "carrying a hot journal" - a transaction
+        a wal-index cannot hold - at every tier that names a cause. The refusal
+        itself is `RD-147`'s to re-take (`RS-171`); this item pins the *cause*, on
+        the three tiers the shared predicate feeds, plus the paired control that
+        the same root is served once the residual index is gone.
+        """
+
+        root = self.workspace / "wal-index"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        sidecar = root / gate.SHM_SIDECAR
+        sidecar.write_bytes(b"\0" * 32768)
+        before = fixtures.census(root)
+        verdict, opener, service = self.verdicts(root)
+        self.assertEqual(verdict, gate.UNMEASURED)
+        self.assertEqual(gate.measure(root).reason, gate.REFUSAL_STALE_WAL_INDEX)
+        self.assertNotEqual(gate.measure(root).reason, gate.REFUSAL_HOT_JOURNAL)
+        self.assertEqual(opener, reader.REFUSAL_STALE_WAL_INDEX)
+        self.assertIsNotNone(service, "the write service served a root the gate refuses")
+        self.assertEqual(fixtures.census(root), before, "a refusal created a byte")
+        # The control: one file fewer, and all three tiers serve the same store.
+        sidecar.unlink()
+        verdict, opener, service = self.verdicts(root)
+        self.assertEqual(verdict, gate.DEGRADED)
+        self.assertIsNone(opener)
+        self.assertIsNone(service)
 
 
 if __name__ == "__main__":

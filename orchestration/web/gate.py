@@ -60,12 +60,18 @@ FLAG_VALUE = "1"
 
 STATE_FILE_NAME = "state.sqlite3"
 # A journal beside the state file is a transaction a writer did not finish. The
-# read tier never rolls one back, so a non-empty sidecar is refused (`RD-27`).
+# read tier never rolls one back, so a non-empty one is refused (`RD-27`).
 JOURNAL_SIDECAR = f"{STATE_FILE_NAME}-journal"
-# A WAL store leaves two sidecars beside it, and SQLite **creates** the wal-index
-# when any connection meets a stale `-wal` - even a `mode=ro` one (`RG-16`). The
-# three names are refused before the store is opened, so a refusal creates no byte.
-WAL_SIDECARS = (f"{STATE_FILE_NAME}-wal", f"{STATE_FILE_NAME}-shm")
+# A WAL file is the same transaction in the other journal mode: frames a writer
+# had not checkpointed, which the read tier may not replay either (`RG-16`).
+WAL_SIDECAR = f"{STATE_FILE_NAME}-wal"
+# The wal-index beside it is **derived, disposable state** and carries no frame
+# (`RG-25`): SQLite recreates it from the `-wal`, so it is named as a wal-index
+# and never as an unfinished transaction (`R-OG-4.9`). It is still refused while
+# `RD-147`'s limb stands - the refusal is the operator's to re-take, its *cause*
+# is this module's to name straight (`RS-171`).
+SHM_SIDECAR = f"{STATE_FILE_NAME}-shm"
+WAL_SIDECARS = (WAL_SIDECAR, SHM_SIDECAR)
 SIDECARS = (JOURNAL_SIDECAR,) + WAL_SIDECARS
 # The one journal mode a store may be read in: a WAL or memory store carries a
 # sidecar a read could bring into existence.
@@ -94,10 +100,22 @@ PROBE_ABSENT = "absent"
 PROBE_SYMLINK = "symlink"
 PROBE_NOT_A_FILE = "not-a-file"
 PROBE_HOT_JOURNAL = "hot-journal"
+PROBE_UNFINISHED_WAL = "unfinished-wal"
+PROBE_STALE_WAL_INDEX = "stale-wal-index"
 PROBE_JOURNAL_MODE = "journal-mode"
 PROBE_NOT_A_DATABASE = "not-a-database"
 PROBE_APPLICATION = "application-id"
 PROBE_NO_SCHEMA = "no-schema"
+
+#: One cause per sidecar name (`R-OG-4.9`, `RG-25`): a refusal names the file it
+#: met. Before this tuple the three names collapsed into :data:`PROBE_HOT_JOURNAL`,
+#: so a healthy `delete`-mode store carrying a residual 32 768-byte `-shm` was
+#: refused as "carrying a hot journal" - a transaction it does not have.
+SIDECAR_CAUSES = (
+    (JOURNAL_SIDECAR, PROBE_HOT_JOURNAL),
+    (WAL_SIDECAR, PROBE_UNFINISHED_WAL),
+    (SHM_SIDECAR, PROBE_STALE_WAL_INDEX),
+)
 # Beyond the owner, in the POSIX permission sense the mode records.
 GROUP_AND_OTHER_BITS = 0o077
 # The gate waits no longer than the read tier before it calls a held store
@@ -109,6 +127,8 @@ LOCKED_WORDS = ("locked", "busy")
 REFUSAL_ABSENT = "The console state is absent (UNMEASURED); refusing to serve it."
 REFUSAL_UNSTAMPED = "The console state carries no console application id (UNMEASURED); refusing to serve it."
 REFUSAL_HOT_JOURNAL = "The console state carries a hot journal (UNMEASURED); refusing to serve it."
+REFUSAL_UNFINISHED_WAL = "The console state carries an abandoned write-ahead log (UNMEASURED); refusing to serve it."
+REFUSAL_STALE_WAL_INDEX = "The console state carries a residual wal-index (UNMEASURED); refusing to serve it."
 REFUSAL_NOT_A_STORE = "The console state cannot be read as a console store (UNMEASURED); refusing to serve it."
 REFUSAL_LOCKED = "The console state is held by a writer (UNMEASURED); refusing to serve it."
 REFUSAL_DEGRADED = (
@@ -128,6 +148,8 @@ PROBE_REFUSAL_REASONS = {
     PROBE_SYMLINK: REFUSAL_NOT_A_STORE,
     PROBE_NOT_A_FILE: REFUSAL_NOT_A_STORE,
     PROBE_HOT_JOURNAL: REFUSAL_HOT_JOURNAL,
+    PROBE_UNFINISHED_WAL: REFUSAL_UNFINISHED_WAL,
+    PROBE_STALE_WAL_INDEX: REFUSAL_STALE_WAL_INDEX,
     PROBE_JOURNAL_MODE: REFUSAL_NOT_A_STORE,
     PROBE_NOT_A_DATABASE: REFUSAL_NOT_A_STORE,
     PROBE_APPLICATION: REFUSAL_UNSTAMPED,
@@ -184,26 +206,33 @@ def is_locked(error):
     return any(word in text for word in LOCKED_WORDS)
 
 
-def unfinished_sidecar(root):
-    """The first non-empty sidecar beside the state file, or ``None``.
+def sidecar_cause(root):
+    """The ``PROBE_*`` reason a sidecar beside the state file gives, or ``None``.
 
-    Three sidecars mean a writer did not finish: the rollback journal, and the two
-    files WAL mode leaves behind. A non-empty one of **any** of the three is
-    refused before the store is opened (`RG-16`): with only `-journal` covered, a
-    stale 256-byte `-wal` beside a `delete`-mode store passed the header limb, the
-    `mode=ro` open promoted the connection to WAL because of the leftover file,
-    and SQLite wrote a 32 768-byte `-shm` - on every tier's refusal path. An empty
-    sidecar is what a clean writer leaves behind and cannot be rolled back; an
-    unreadable one is measured as unfinished, because a refusal is the safe answer.
+    Three sidecars, three causes, each named for the file it met (`R-OG-4.9`,
+    `RG-25`): an abandoned rollback journal, an abandoned write-ahead log, and a
+    residual wal-index. A non-empty one of the three is still refused before the
+    store is opened (`RG-16`): with only `-journal` covered, a stale 256-byte
+    `-wal` beside a `delete`-mode store passed the header limb, the `mode=ro` open
+    promoted the connection to WAL because of the leftover file, and SQLite wrote
+    a 32 768-byte `-shm` - on every tier's refusal path.
+
+    The wal-index's *cause* is derived state, not a transaction: it holds no frame
+    and SQLite recreates it, so a root whose only sidecar is a `-shm` is named a
+    residual wal-index and never a hot journal. Whether such a root is refused at
+    all is `RD-147`'s opt-in limb (`RS-171`); this function only names it straight.
+    An empty sidecar is what a clean writer leaves behind and cannot be rolled
+    back; an unreadable one is measured as unfinished, because a refusal is the
+    safe answer.
     """
 
-    for name in SIDECARS:
+    for name, cause in SIDECAR_CAUSES:
         sidecar = Path(root) / name
         try:
             if sidecar.is_file() and sidecar.stat().st_size > 0:
-                return name
+                return cause
         except OSError:
-            return name
+            return cause
     return None
 
 
@@ -248,8 +277,9 @@ def probe_refusal(root):
         return PROBE_ABSENT
     if not state_file.is_file():
         return PROBE_NOT_A_FILE
-    if unfinished_sidecar(root) is not None:
-        return PROBE_HOT_JOURNAL
+    cause = sidecar_cause(root)
+    if cause is not None:
+        return cause
     try:
         with open(state_file, "rb") as stream:
             stream.seek(JOURNAL_HEADER_OFFSET)
@@ -347,8 +377,9 @@ def measure(root):
         return Gate(root, UNMEASURED, reason=REFUSAL_ABSENT)
     # A store a writer did not close is refused before its header is read, and a
     # store a writer still holds is refused rather than waited on.
-    if unfinished_sidecar(root) is not None:
-        return Gate(root, UNMEASURED, reason=REFUSAL_HOT_JOURNAL)
+    cause = sidecar_cause(root)
+    if cause is not None:
+        return Gate(root, UNMEASURED, reason=PROBE_REFUSAL_REASONS[cause])
     try:
         refusal = probe_refusal(root)
     except StateLocked:

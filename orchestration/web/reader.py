@@ -87,6 +87,8 @@ READ_FAILURES = (Exception,)
 REFUSAL_NO_ROOT = "No console state at the given root: state.sqlite3 is absent."
 REFUSAL_JOURNAL = "The console state is not in journal mode delete; refusing to serve it."
 REFUSAL_HOT_JOURNAL = "The console state carries a hot journal; refusing to serve it."
+REFUSAL_UNFINISHED_WAL = "The console state carries an abandoned write-ahead log; refusing to serve it."
+REFUSAL_STALE_WAL_INDEX = "The console state carries a residual wal-index; refusing to serve it."
 REFUSAL_LOCKED = "The console state is held by a writer; refusing to serve it."
 REFUSAL_APPLICATION = "The console state carries no console application id; refusing to serve it."
 REFUSAL_SCHEMA = "The console state carries no console schema; refusing to serve it."
@@ -102,6 +104,8 @@ PROBE_REFUSALS = {
     gate.PROBE_SYMLINK: REFUSAL_UNREADABLE,
     gate.PROBE_NOT_A_FILE: REFUSAL_UNREADABLE,
     gate.PROBE_HOT_JOURNAL: REFUSAL_HOT_JOURNAL,
+    gate.PROBE_UNFINISHED_WAL: REFUSAL_UNFINISHED_WAL,
+    gate.PROBE_STALE_WAL_INDEX: REFUSAL_STALE_WAL_INDEX,
     gate.PROBE_JOURNAL_MODE: REFUSAL_JOURNAL,
     gate.PROBE_NOT_A_DATABASE: REFUSAL_UNREADABLE,
     gate.PROBE_APPLICATION: REFUSAL_APPLICATION,

@@ -349,11 +349,11 @@ class SidecarRefusalTests(unittest.TestCase):
     def test_a_stale_wal_is_refused_by_the_gate_and_creates_no_byte(self):
         sidecar = write_stale_wal(self.root)
         before = census(self.root)
-        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_UNFINISHED_WAL)
         self.assertEqual(census(self.root), before, "the probe created a sidecar")
         measured = gate.measure(self.root)
         self.assertEqual(measured.verdict, gate.UNMEASURED)
-        self.assertEqual(measured.reason, gate.REFUSAL_HOT_JOURNAL)
+        self.assertEqual(measured.reason, gate.REFUSAL_UNFINISHED_WAL)
         self.assertNotIn(str(self.root), measured.reason)
         self.assertEqual(census(self.root), before, "the gate created a sidecar")
 
@@ -362,25 +362,61 @@ class SidecarRefusalTests(unittest.TestCase):
         self.assertIsNone(gate.probe_refusal(self.root))
         self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
 
-    def test_a_non_empty_shm_alone_is_refused_and_creates_no_byte(self):
-        sidecar = Path(self.root) / gate.WAL_SIDECARS[1]
+    def test_a_non_empty_shm_alone_names_the_wal_index_and_not_the_journal(self):
+        """`RG-25`: three sidecars, three causes, and the wal-index is derived state.
+
+        Measured before this check: a healthy `delete`-mode store carrying nothing
+        but a 32 768-byte `-shm` answered `hot-journal` - a transaction the file
+        cannot hold, since a wal-index carries no frame - and the same root was
+        served before the sidecar limb widened. The refusal stands while `RD-147`'s
+        limb does (`RS-171`); what is asserted here is the *cause* and that the
+        three names do not collapse into one reason, which is `R-OG-4.9`'s wording.
+        """
+
+        sidecar = Path(self.root) / gate.SHM_SIDECAR
         sidecar.write_bytes(b"\0" * 32768)
+        store_before = self.root.joinpath(gate.STATE_FILE_NAME).read_bytes()
         before = census(self.root)
-        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
-        self.assertEqual(gate.measure(self.root).verdict, gate.UNMEASURED)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_STALE_WAL_INDEX)
+        self.assertNotEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_STALE_WAL_INDEX)
+        self.assertNotIn("journal", measured.reason.lower())
+        self.assertIn("wal-index", measured.reason)
         self.assertEqual(census(self.root), before)
+        self.assertEqual(self.root.joinpath(gate.STATE_FILE_NAME).read_bytes(), store_before)
         sidecar.unlink()
         self.assertIsNone(gate.probe_refusal(self.root))
+
+    def test_the_collapsed_cause_is_what_reddens_the_wal_index_item(self):
+        """The plant for `RG-25`: the pre-fix tuple named all three a hot journal.
+
+        Without it the item above would only be reading a constant. Patched back to
+        the three-to-one collapse, the very argument that is refused above is
+        reported as an unfinished transaction again.
+        """
+
+        sidecar = Path(self.root) / gate.SHM_SIDECAR
+        sidecar.write_bytes(b"\0" * 32768)
+        collapsed = (
+            (gate.JOURNAL_SIDECAR, gate.PROBE_HOT_JOURNAL),
+            (gate.WAL_SIDECAR, gate.PROBE_HOT_JOURNAL),
+            (gate.SHM_SIDECAR, gate.PROBE_HOT_JOURNAL),
+        )
+        with mock.patch.object(gate, "SIDECAR_CAUSES", collapsed):
+            self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+            self.assertNotEqual(gate.probe_refusal(self.root), gate.PROBE_STALE_WAL_INDEX)
 
     def test_a_zero_length_wal_is_not_an_unfinished_writer(self):
         """The limb is *non-empty*, so a clean writer's empty leftover is tolerated."""
 
-        empty = Path(self.root) / gate.WAL_SIDECARS[0]
+        empty = Path(self.root) / gate.WAL_SIDECAR
         empty.write_bytes(b"")
         self.assertIsNone(gate.probe_refusal(self.root))
         self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
         write_stale_wal(self.root)
-        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_UNFINISHED_WAL)
 
 
 class SchemaForgeryTests(unittest.TestCase):

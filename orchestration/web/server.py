@@ -135,13 +135,26 @@ MAX_HEADER_COUNT = 40
 MAX_DRAIN_BYTES = 65536
 
 # The one budget a request's inbound body may spend, measured from its first byte
-# (`RG-18`). A per-operation socket timeout cannot bound a read: every successful
-# `recv` re-arms it, so a peer that declared 60 000 bytes and sent ten of them
-# held the single serving thread for the full 10 s connect timeout, and a peer
-# dripping one byte per interval held it without limit. The drain and the body
-# read share this deadline and shrink the socket timeout to what is left of it,
-# so inbound progress cannot extend it.
+# (`RG-18`, `RG-23`). A per-operation socket timeout cannot bound a read:
+# every successful `recv` re-arms it, so a peer that declared 60 000 bytes and
+# sent ten of them held the single serving thread for the full 10 s connect
+# timeout, and a peer dripping one byte per interval held it without limit. The
+# drain and the body read share this deadline and it is recomputed **before every
+# socket read** - one `read1` per pass - so a peer that keeps sending cannot
+# extend it any more than a peer that stops (`RG-23`): the earlier code recomputed
+# it once per `_body_read` call while one `rfile.read(count)` spanned many socket
+# operations, so a 25-byte drip at 400 ms held a concurrent client for 9.13 s.
 BODY_TIMEOUT_SECONDS = 1.0
+# The second, fixed allowance a request may spend on the **remainder** of a body
+# it could not finish reading, spent only to consume that remainder before the
+# answer is written (`RG-24`): closing a socket with declared bytes
+# still inbound makes Windows answer with a reset, and a reset discards the answer
+# the client has not read yet - measured as 0 delivered bytes where the pre-budget
+# code delivered 477. It is measured from the call, never from peer progress, and
+# the two allowances together hold the serving thread for 1.75 x the budget, inside
+# the twice-the-budget ceiling the inbound-deadline rule owes the next spec
+# write (`RD-161`).
+CLOSE_DRAIN_SECONDS = 0.75
 # Never hand the socket a zero timeout: that makes it non-blocking and a legal
 # zero-byte read would surface as `BlockingIOError` rather than `timeout`.
 MIN_READ_SECONDS = 0.01
@@ -772,39 +785,89 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # The one deadline this request's inbound body shares, set by the first read
     # and never moved forward (`RG-18`).
     body_deadline = None
+    # How many body bytes this request has read, so the drain knows what is left
+    # of the declaration rather than re-reading it.
+    body_read = 0
+    # Whether a read ended because the budget was spent rather than because the
+    # peer stopped sending (`RG-23`); the drain's second phase and the body
+    # reader's refusal both read it.
+    body_expired = False
 
-    def _body_read(self, count):
-        """Read at most ``count`` bytes of the request body under one deadline.
+    def _reopen_body_stream(self):
+        """Reopen the body stream after a socket timeout spent this one.
 
-        The deadline is set on the first read of this request and shrunk before
-        every later one, so a peer cannot extend the budget by making progress: a
-        per-operation socket timeout re-arms on each successful read, which is
-        what let a declared 60 000 bytes with ten sent hold the serving thread for
-        the whole connect timeout. The shrunken timeout is left on the connection,
-        which this tier closes after one answer (`HTTP/1.0`), so nothing after the
-        body inherits it. A read that times out returns what arrived rather than
-        raising: the caller decides - the drain answers anyway, the body reader
-        treats a short body as unusable.
+        Measured on this host: a buffered read that raised `TimeoutError` marks the
+        **stream object**, and every later call on it answers ``OSError: cannot
+        read from timed out object``, while ``recv`` on the socket underneath still
+        delivers (`RG-23`). The buffer is empty at that moment by construction - a
+        ``read1`` returns buffered bytes without a socket operation, so a timeout
+        can only fire once the buffer is spent - so reopening the stream loses no
+        body byte. Without the reopen the drain's close allowance could never be
+        spent on the connection the budget expired on, and the answer would go out
+        into a reset (`RG-24`).
+        """
+
+        connection = getattr(self, "connection", None)
+        factory = getattr(connection, "makefile", None)
+        if factory is None:
+            return
+        try:
+            self.rfile = factory("rb", getattr(self, "rbufsize", -1))
+        except OSError:
+            return
+
+    def _body_read(self, count, deadline=None):
+        """Read at most ``count`` body bytes, one socket read per pass.
+
+        The remaining budget is recomputed **before every** socket read and the
+        socket timeout is set to what is left of it, so neither a peer that stops
+        sending nor one that keeps sending can extend it (`RG-23`, `RD-161`). That
+        per-read recomputation is the whole point: one ``rfile.read(count)`` spans
+        an unbounded number of socket operations that each re-arm the socket
+        timeout, which is how a 25-byte drip at 400 ms held a concurrent client
+        for 9.13 s against a 1 s budget (`RG-23`). ``read1`` performs at most one
+        socket read, so the loop below is the only place time is spent and the
+        deadline is re-read at the top of every pass.
+
+        A read that times out returns what arrived, never a discarded prefix, and
+        sets :attr:`body_expired`: the caller decides - the drain answers anyway
+        under its close allowance, and the body reader treats a short body as
+        unusable (`RG-24`, `RD-162`). ``deadline`` is the drain's second-phase
+        allowance; ``None`` is the request's one body budget.
         """
 
         stream = getattr(self, "rfile", None)
         if stream is None:
             return b""
-        if self.body_deadline is None:
-            self.body_deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
-        remaining = self.body_deadline - time.monotonic()
-        if remaining <= 0:
-            return b""
-        connection = getattr(self, "connection", None)
-        if connection is not None:
+        if deadline is None:
+            if self.body_deadline is None:
+                self.body_deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
+            deadline = self.body_deadline
+        read = getattr(stream, "read1", None) or stream.read
+        gotten = b""
+        while len(gotten) < count:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.body_expired = True
+                break
+            connection = getattr(self, "connection", None)
+            if connection is not None:
+                try:
+                    connection.settimeout(max(remaining, MIN_READ_SECONDS))
+                except OSError:
+                    self.body_expired = True
+                    break
             try:
-                connection.settimeout(max(remaining, MIN_READ_SECONDS))
+                chunk = read(count - len(gotten))
             except OSError:
-                return b""
-        try:
-            return stream.read(count)
-        except OSError:
-            return b""
+                self.body_expired = True
+                self._reopen_body_stream()
+                break
+            if not chunk:
+                break
+            gotten += chunk
+        self.body_read += len(gotten)
+        return gotten
 
     def _drain_body(self):
         """Read and discard the declared request body before an early refusal.
@@ -815,10 +878,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         reset, and a reset can discard the answer the client has not read yet
         (`RG-07`). The drain is bounded by the declared length, by
         :data:`MAX_DRAIN_BYTES` and by **one** deadline shared with the body
-        reader (`RG-18`); its outcome is never reported, because a body this tier
-        cannot read is a body the refusal does not need. A request whose body an
-        earlier call already read is skipped, because reading past the declared
-        length would wait for bytes no client is sending.
+        reader (`RG-18`).
+
+        What the budget did not reach is consumed under :data:`CLOSE_DRAIN_SECONDS`,
+        a second allowance measured from that point and spent on one thing only:
+        leaving no declared byte behind, so the answer stays readable (`RG-24`,
+        `RD-162`). Without it a request whose body outlived the budget was
+        answered into a reset and delivered 0 bytes where the pre-budget code
+        delivered 477. Its outcome is never reported, and it is skipped when an
+        earlier call already read the declaration - reading past it would wait for
+        bytes no client is sending.
         """
 
         if self.body_consumed:
@@ -827,15 +896,43 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if headers is None or getattr(self, "rfile", None) is None:
             return
         try:
-            remaining = min(int(headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
+            declared = min(int(headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
         except (TypeError, ValueError):
             return
+        remaining = declared - self.body_read
+        if remaining <= 0:
+            self.body_consumed = True
+            return
         while remaining > 0:
-            chunk = self._body_read(min(remaining, MAX_DRAIN_BYTES))
+            chunk = self._body_read(remaining)
             if not chunk:
-                return
+                break
             remaining -= len(chunk)
-        self.body_consumed = True
+        if remaining > 0:
+            close_deadline = time.monotonic() + CLOSE_DRAIN_SECONDS
+            while remaining > 0:
+                chunk = self._body_read(remaining, deadline=close_deadline)
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        self.body_consumed = remaining <= 0
+
+    def _restore_timeout(self):
+        """Give the connection its connect timeout back before the answer.
+
+        The body read and the drain shrink the socket timeout to what is left of
+        the budget and leave it there; an answer written under that leftover is
+        written under as little as :data:`MIN_READ_SECONDS` (`RS-174`). This tier
+        closes the connection after one answer, so one restore is enough.
+        """
+
+        connection = getattr(self, "connection", None)
+        if connection is None:
+            return
+        try:
+            connection.settimeout(self.timeout)
+        except OSError:
+            return
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).
@@ -863,6 +960,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.close_connection = True
         self.matched = UNMATCHED_TEMPLATE
         self._drain_body()
+        self._restore_timeout()
         payload = BODY_MALFORMED.encode("utf-8")
         self.send_response(code)
         for name, value in HEADERS:
@@ -926,6 +1024,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         return origin == f"http://{self.server.authority}"
 
     def _send(self, status, body, content_type=HTML_TYPE, extra=()):
+        self._restore_timeout()
         payload = body.encode("utf-8")
         self.send_response(status)
         for name, value in HEADERS:
@@ -1114,7 +1213,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._send(status, views_json.as_json(body), content_type=JSON_TYPE)
 
     def _read_body(self):
-        """The one JSON object a mutating row accepts, or ``None`` when unusable."""
+        """The one JSON object a mutating row accepts, or ``None`` when unusable.
+
+        A body the tier did not read in full is **not** a body it may forward
+        (`RG-24`, `RD-162`): the truncated prefix of `{"action": "rotate", "confirm":
+        true}` is not JSON, and substituting an empty payload for it turned the
+        call into an unconfirmed rotate the client never asked for (`RG-24`). So a
+        short read answers ``None`` - the route answers `400` and the service is
+        handed nothing - and no body at all answers ``{}``, which is the shape the
+        contract admits: a mutating row without a payload is the unconfirmed call.
+        """
 
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -1128,7 +1236,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if not chunk:
                 break
             raw += chunk
-        self.body_consumed = len(raw) >= length
+        if len(raw) < length:
+            return None
+        self.body_consumed = True
         if not raw:
             return {}
         try:

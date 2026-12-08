@@ -361,6 +361,8 @@ class ProbeSharingTests(unittest.TestCase):
         Measured before this check: the opener's own open met the stale `-wal`,
         SQLite promoted the connection to WAL and wrote a 32 768-byte `-shm`
         beside a store it then refused - a byte on a refusal path (`R-OG-4.7`).
+        The sentence names the abandoned write-ahead log, not a hot journal: one
+        cause per sidecar (`RG-25`, `R-OG-4.9`).
         """
 
         root = self.workspace / "stale-wal"
@@ -369,7 +371,7 @@ class ProbeSharingTests(unittest.TestCase):
         before = fixtures.census(root)
         with self.assertRaises(WorkflowError) as refused:
             reader.ReadOnlyStore(root)
-        self.assertEqual(str(refused.exception), reader.REFUSAL_HOT_JOURNAL)
+        self.assertEqual(str(refused.exception), reader.REFUSAL_UNFINISHED_WAL)
         self.assertNotIn(str(root), str(refused.exception))
         self.assertEqual(fixtures.census(root), before, "the refusal created a sidecar")
         # The control: the same store opens once the abandoned file is gone.
