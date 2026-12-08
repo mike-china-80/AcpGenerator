@@ -43,7 +43,7 @@ GATE_INTERPRETER = "3.14"
 FLOOR = contracts.SUITE_FLOOR
 
 
-def test_methods(directory):
+def scan_test_methods(directory):
     """``(count, files)``: every ``def test_*`` a ``test_*.py`` under ``directory`` carries."""
 
     total = 0
@@ -67,7 +67,7 @@ class SuiteFloorTests(unittest.TestCase):
     """The tree carries at least the release's floor of tests."""
 
     def setUp(self):
-        self.total, self.files = test_methods(TESTS_DIR)
+        self.total, self.files = scan_test_methods(TESTS_DIR)
 
     def test_the_floor_is_the_release_figure(self):
         self.assertEqual(FLOOR, 1723, "the floor is the release's own count")
@@ -97,12 +97,12 @@ class SuiteFloorTests(unittest.TestCase):
                 "    def test_two(self):\n        pass\n",
                 encoding="utf-8",
             )
-            before, _ = test_methods(copy)
+            before, _ = scan_test_methods(copy)
             (copy / "test_plant.py").write_text(
                 "import unittest\n\n\nclass T(unittest.TestCase):\n"
                 "    def test_one(self):\n        pass\n",
                 encoding="utf-8",
             )
-            after, _ = test_methods(copy)
+            after, _ = scan_test_methods(copy)
         self.assertEqual(before, 2, "the planted module carries two tests")
         self.assertEqual(after, 1, "removing one lowers the census by one")

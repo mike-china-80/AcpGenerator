@@ -107,6 +107,33 @@ closed by measurement, never by a later review's opinion.
 
 ---
 
+## 3a. What this attempt did not deliver
+
+The plan's ten increments are listed in section 4 of
+[the run's plan](../plans/run-0f551bf6afd1-plan.md). This attempt delivered `P0`
+and `I1`; the rest stay owed, in the operator's priority order, and each one is
+listed here so the next attempt starts from a list rather than from a reading of
+the whole plan:
+
+| Increment | What it owes | Why it is not delivered |
+| --- | --- | --- |
+| `I2a` | the service half of `R-OG-17.1`-`17.3`, `R-OG-12.4`-`12.6` and `R-OG-13.3`-`13.4`: the CLI status probe, the reading sidecar at `<root>/usage/<provider>.json`, `LAUNCH_ENV_KEYS` set equality, the loopback-only egress | not started: this attempt's capacity was spent on `P0` and `I1` |
+| `I2b` | the served half: gauges, the estimate, "Test", the Ollama model actions and the five retired refusal rows | not started (`I2a` first) |
+| `I3` | `R-OG-19.1`-`19.4`, `orchestration/web/document.py` and `S1-47` with re-pin #2 | not started |
+| `I4a` | the storage and console operands of `R-OG-20.2`/`20.3`: `steps.agent`/`steps.model`, the attempt snapshot and the literal validation of `R-A-60` | not started |
+| `I4b` | the page fields and the per-attempt display | not started |
+| `I5` | `R-OG-20.1`/`20.4`: the launch surface, the five pickers and the reflow checks | not started |
+| `I6` | `R-OG-18.1`-`18.3`: ten theme blocks and the per-block token parser | not started |
+| `I7` | the release record and the third authority write, with re-pin #3 and ITSO verdict #3 | not started |
+
+No release document (`docs/releases/v2.5.0.md`) is written by this attempt, so no
+version-documentation input is handed to the documentalist: a release record
+whose figures describe features this branch does not carry would be the defect
+`L1` names. `CHANGELOG.md`, `docs/README.md` and the release note stay owed with
+`I7`.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
