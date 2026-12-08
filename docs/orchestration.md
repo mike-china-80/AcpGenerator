@@ -95,7 +95,7 @@ and feeds the answers into the next attempt's prompt
 
 ## Delivery (merge, push, release)
 
-The console delivers finished work itself — it never commits (the agent
+The console delivers finished work itself — it commits only the run plan, `docs/plans/run-<RUN_ID>-plan.md` (the agent
 commits on the `task/*` branch with the Mistral Vibe trailer), but when a run
 completes on a `task/*` branch, `start` automatically merges the branch into
 the repository's default branch (`main` here, resolved as described in

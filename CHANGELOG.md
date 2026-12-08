@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The orchestration console writes the plan of each run to
+  `docs/plans/run-<RUN_ID>-plan.md` after the `plan` and `plan-review` steps and
+  commits that file alone on the task branch (`R-A-54`).
+- The orchestrator web component specification is now Part D of
+  `old_spec/acpgen_and_monitor.spec` (`S1-32`), with the same `R-OG-*` ids and
+  the same standing (draft, not in force). The separate component file under
+  `spec/` is removed; its two readable mirrors point to Part D.
 - Every file of `spec/` except `orchestrator_gui.*` moved to `old_spec/`
   (source: operator request), contents unchanged. The release authority is
   still in force, now read from `old_spec/acpgen_and_monitor.spec`.

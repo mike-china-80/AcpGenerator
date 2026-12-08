@@ -310,6 +310,11 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     session_id, prompt, stopped=lambda: store.run(run_id)["paused"],
                     record_turn=lambda turn_id: store.record_context(attempt_id, session_id, turn_id),
                 )
+                if step["name"] in ("plan", "plan-review") and status != "stopped":
+                    delivery_module.record_plan(
+                        child_workspace, run, step["name"], status,
+                        getattr(agent, "last_message", ""),
+                    )
                 return status, result, getattr(agent, "last_questions", [])
             finally:
                 store.clear_worker_agent(worker_agent)

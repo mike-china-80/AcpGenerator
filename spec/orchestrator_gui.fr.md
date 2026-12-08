@@ -1,8 +1,8 @@
 # Orchestrator GUI — miroir lisible par un humain (français)
 
-> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte de composant qu'il reflète, `spec/orchestrator_gui.spec`, est en **version de composant v2.1**, un brouillon non en vigueur ; l'autorité gouvernante est `old_spec/acpgen_and_monitor.spec`.
+> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte de composant qu'il reflète, la partie D de `old_spec/acpgen_and_monitor.spec`, est en **révision v2.1**, un brouillon non en vigueur.
 >
-> Dérivé de `spec/orchestrator_gui.spec` — le fichier .spec est l'autorité unique ; ce miroir n'énonce aucune règle qu'il n'énonce pas.
+> Dérivé de la partie D de `old_spec/acpgen_and_monitor.spec` — cette partie est l'autorité unique ; ce miroir n'énonce aucune règle qu'elle n'énonce pas.
 >
 > Historique : le texte des versions v1.0 à v1.2 a été retiré de `spec/` à `bf2a923`. Il a été restauré en v2.0 et se trouve désormais en v2.1, toujours à l'état de brouillon, non en vigueur.
 
@@ -155,7 +155,7 @@ relevé de vulnérabilités (R-OG-14.5).
 ## Où sont les règles
 
 Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
-critères d'acceptation sont dans [spec/orchestrator_gui.spec](orchestrator_gui.spec),
+critères d'acceptation sont dans la partie D de [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
 version de composant v2.1, un brouillon non en vigueur. Ce texte cite
 l'autorité gouvernante [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
 et [AGENTS.md](../AGENTS.md) porte le flux de l'équipe de construction de ce

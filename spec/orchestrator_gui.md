@@ -1,8 +1,8 @@
 # Orchestrator GUI — human-readable mirror (English)
 
-> **Not in force:** this mirror is not the authority. The component text it mirrors, `spec/orchestrator_gui.spec`, is **component version v2.1**, a draft not in force; the governing authority is `old_spec/acpgen_and_monitor.spec`.
+> **Not in force:** this mirror is not the authority. The component text it mirrors, Part D of `old_spec/acpgen_and_monitor.spec`, is **revision v2.1**, a draft not in force.
 >
-> Derived from `spec/orchestrator_gui.spec` — the .spec file is the single authority; this mirror states no rule the .spec does not state.
+> Derived from Part D of `old_spec/acpgen_and_monitor.spec` — that part is the single authority; this mirror states no rule it does not state.
 >
 > History: the text of versions v1.0 to v1.2 was withdrawn from `spec/` at `bf2a923`. It was restored at v2.0 and is now at v2.1, still a draft, not in force.
 
@@ -140,7 +140,7 @@ record (R-OG-14.5).
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec), component
+checks are in Part D of [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec), component
 version v2.1, a draft not in force. That text cites the governing authority
 [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec), and
 [AGENTS.md](../AGENTS.md) carries the project build team workflow and the blob
