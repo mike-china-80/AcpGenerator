@@ -23,6 +23,9 @@ mkdir -p build/previews
 
 tmux new-session -d -s acpgen \
   "python -u -m orchestration start $RUN_ID --acknowledge-uncertain 2>&1 | tee -a build/previews/run-$RUN_ID.log"
+
+sleep 3   # the log appears once the tmux session has started
+tail -F build/previews/run-$RUN_ID.log   # Ctrl+C leaves the run alone
 ```
 
 In phase `dev` nothing blocks: open points, security included, are recorded in
