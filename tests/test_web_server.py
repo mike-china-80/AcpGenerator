@@ -464,6 +464,39 @@ class FixtureStoreOpenTests(unittest.TestCase):
         self.assertTrue(fixtures.sweep_tree(tree), "after the handle is closed")
         self.assertFalse(tree.exists(), tree)
 
+    def test_the_survivor_line_names_a_tree_without_its_absolute_path(self):
+        """`RG-64`: the residue line printed the whole path, account name included.
+
+        The controls this module keeps for the sweep use trees in the system
+        temporary directory, so printing the tree verbatim put the local account
+        name on the channel an unattended run reads - `RS-206`'s class - and the
+        plan's own red-first practice invites pasting that line into a carrier. A
+        tree inside `FIXTURE_TREE` is named relative to it; any other tree is named
+        by its own directory name. The two counts are untouched.
+        """
+
+        inside = fixtures.FIXTURE_TREE / "4242-survivor"
+        outside = Path(tempfile.gettempdir()) / "held-tree-4242"
+        planted = [(inside, 1, 1), (outside, 2, 3)]
+        fixtures.SWEEP_SURVIVORS.extend(planted)
+        captured = io.StringIO()
+        try:
+            with redirect_stderr(captured):
+                fixtures._report_survivors()
+        finally:
+            fixtures.SWEEP_SURVIVORS[:] = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry not in planted
+            ]
+        printed = captured.getvalue()
+        self.assertIn("4242-survivor (1 entries, 1 bytes)", printed)
+        self.assertIn("held-tree-4242 (2 entries, 3 bytes)", printed)
+        self.assertNotIn(str(fixtures.FIXTURE_TREE), printed,
+                         "a tree the fixture owns is named relative to it")
+        self.assertNotIn(str(Path(tempfile.gettempdir())), printed,
+                         "a tree outside it is named by its own name")
+        self.assertNotRegex(printed, r"[A-Za-z]:[\\/]",
+                            "the line carries no absolute path at all")
+
     def test_a_refused_restore_still_names_the_store_and_its_facts(self):
         """`RG-59`: a restorer that raises must not replace the named refusal.
 

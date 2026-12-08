@@ -207,6 +207,23 @@ def sweep_process_roots():
     _report_survivors()
 
 
+def _survivor_label(tree):
+    """How a survivor is named: relative inside :data:`FIXTURE_TREE`, else its name.
+
+    `RG-64`: the line printed the tree verbatim, so a control that keeps its tree
+    in the system temporary directory put the local account name on the channel an
+    unattended run reads (`RS-206`). A tree this module owns is named relative to
+    the tree that owns it; any other tree is named by its own directory name, which
+    is what a reader needs to recognise it.
+    """
+
+    tree = Path(tree)
+    try:
+        return str(tree.relative_to(FIXTURE_TREE))
+    except ValueError:
+        return tree.name
+
+
 def _report_survivors():
     """One line per tree the sweep could not remove: a residue is not silent.
 
@@ -218,7 +235,7 @@ def _report_survivors():
 
     for tree, entries, size in SWEEP_SURVIVORS:
         print(
-            f"web_fixtures: the sweep could not remove {tree} "
+            f"web_fixtures: the sweep could not remove {_survivor_label(tree)} "
             f"({entries} entries, {size} bytes)",
             file=sys.stderr,
         )

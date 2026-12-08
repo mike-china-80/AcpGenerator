@@ -798,8 +798,59 @@ review named and in its own carriers, and **two items are added** and none remov
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin pair owed, no `spec/` or `old_spec/` write (`RD-63`) |
 | Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `orchestration/`, `acpgen/` and `achat/` byte-identical to `9286db3` |
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
-| Redaction | a `git grep` for the account-name prefix → **3** occurrences in **2** files, every one written before this run; the three occurrences this round and the round before added are redacted (`RD-230`) |
+| Redaction | a `git grep` for the account-name prefix, quoted with the placeholder the register writes it as (`<user>_`) → **3** occurrences in **2** files, every one written before this run; the occurrences this round and the round before added are redacted, and the two that quoted the bare prefix are among them (`RD-230`, `RG-63`) |
 | Not claimed | the handles a caller opens outside the fixtures' own funnel are not in the registry (`RS-225`); the sweep is still `atexit`-only, so a killed interpreter keeps its tree (`RS-212`); the actor that clears fixture trees is still **not** attributed, and this round does not attribute it |
+
+## 23. The thirteenth review's six defects, and their closure
+
+Six findings, every one **Low**: four are carrier text, one is a diagnostic sentence in
+`tests/support/web_fixtures.py`, and one is a stale echo in the plan's own acceptance. All six
+are closed here and none is carried as a defect. `RS-226`…`RS-229` and `RS-232` are discharged,
+`RS-230` (the `deliver-stale-*` family, outside this run's diff) and `RS-231` (an unattributed
+red) stay open with their owners, and `RS-233` is opened by `RG-64`'s fix. No increment moves
+and no clause changes bucket, so coverage stays 55 behavioural + 5 refusal-rendered + 3 deferred
+of 63 (`RS-88`). Findings: [`run-b4123a8825d5-review-13.md`](../plans/run-b4123a8825d5-review-13.md).
+
+| Finding | Closure |
+| --- | --- |
+| `RG-61` — register §5.13 counted its own run set as **four** over its five timings, and printed 172 / 167 as rows | the introduction reads **five**, and the census row prints the counting rule beside both readings: rows at line start, and ids anywhere — the difference being the five ids cited but never given a row plus `RD-92`, which the same sentence declares absent (`RD-242`) |
+| `RG-62` — the release's Limitations counted this round's run set as **three** where the same document printed five twice | **five** at the Limitations, against the gate row and Status that already read five (`RD-243`) |
+| `RG-63` — the row that closes the account-name finding quoted the bare prefix and stated a census its own command refuted | the placeholder the repository already uses (`<user>_`) is what all three rows quote — `RD-230`, §5.13 and §22.2 here — so the stated **3 occurrences in 2 files** is what the command returns, and the two bare names are removed by construction (`RD-244`) |
+| `RG-64` — the survivor diagnostic printed an absolute account path whenever the tree lived outside the fixture tree | `web_fixtures._survivor_label` names a tree inside `FIXTURE_TREE` relative to it and any other tree by its own directory name, the entry and byte counts untouched; one new item proves both limbs, red first (`RD-245`, `RS-233`) |
+| `RG-65` — the release stated that nothing accumulates in the system temporary directory, over 1008 `deliver-stale-*` roots beside it | the sentence is scoped to the **console roots**, as `CHANGELOG.md` already scoped it, and the `deliver-stale-*` family gets its own Limitations bullet with the census and `RS-230` (`RD-246`) |
+| `RG-66` — plan `W1`'s acceptance named **twelve** declared names against the delivered fourteen | plan §6.1 now reads **fourteen**; `RD-84`, `RD-190`, plan §4.1 and `test_the_public_set_is_the_declared_fourteen_names` were already right (`RD-247`) |
+
+### 23.1 The red-first line measured in the thirteenth-review fix round
+
+The survivor line, before the fix (`RG-64`; the second tree's parent is elided here as `C:\…\Temp`,
+and the line as printed carried the OS account name at that position):
+
+```
+AssertionError: 'C:\\DEV\\AcpGenerator\\build\\tmp\\console-fixtures' unexpectedly found in
+'web_fixtures: the sweep could not remove C:\\DEV\\AcpGenerator\\build\\tmp\\console-fixtures\\4242-survivor (1 entries, 1 bytes)
+web_fixtures: the sweep could not remove C:\…\Temp\held-tree-4242 (2 entries, 3 bytes)
+' : a tree the fixture owns is named relative to it
+```
+
+Green shipped: the same two entries print `4242-survivor (1 entries, 1 bytes)` and
+`held-tree-4242 (2 entries, 3 bytes)`, the assertions on the absolute path pass, and the item
+stays as the control. No plant is left applied.
+
+### 23.2 Gate rows measured at this commit
+
+| Measurement | Result |
+| --- | --- |
+| Full discover, project driver | **three green of three** at this code: `Ran 2012 tests in 177.310s`, `207.544s` and `201.856s`, each `OK (skipped=11)`, exit 0 — floor 1860 met; `2011 + 1 = 2012` |
+| Twelve-module guard set, one run | `Ran 197 tests in 99.166s` and `107.323s`, `OK`, no skip line, exit 0, both |
+| Documentation and static-scan modules, one run | the named seven: `Ran 146 tests in 2.454s` and `3.022s`, `OK`, exit 0, both |
+| Eight verification modules, from the loader | 24 / 44 / 30 / 40 / 24 / 29 / 74 / 55 = **320**, unchanged; `test_web_server` **46** (was 45), `FixtureStoreOpenTests` **13** (was 12) |
+| The round's items | **1** added `def test_`, **0** removed; `0` removed lines matching `assert` and `0` matching `skip` |
+| The fixture's population, after the run | `build/tmp/console-fixtures`: **0** trees, **0** files, **0** bytes; `%TEMP%\console-fixture-*`: **0**; `grep -c "could not remove"` over the run's stderr → **0** |
+| Register census at this commit | **186** distinct `RD-` rows at line start (`RD-62`–`RD-248`, `RD-92` absent), **172** `RS-` rows at line start (`RS-01`…`RS-233`), **12** `DBA-OG-` rows; ids anywhere: **189** / **175**. The rule is printed with the figure (`RD-242`) |
+| Redaction | the placeholder pattern `<user>_` → **3** occurrences in **2** files, both pre-dating this run. The round's first draft of its own `RS-228` row quoted the bare prefix and was corrected before the commit: the census read 4 in 3 files then and reads 3 in 2 now (`RD-244`) |
+| Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin pair owed, no `spec/` or `old_spec/` write |
+| Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `git grep -n docker -- tests/ orchestration/web/` → 0; `orchestration/`, `acpgen/`, `achat/` untouched |
+| Not claimed | the `deliver-stale-*` leak (`RS-230`), the unattributed red (`RS-231`) and the standing limitations of §5 are unchanged: no browser, rendered pixel, contrast, focus traversal or AT pass; no real `AF_UNIX` bind; no `0600`/`0700` evidence; no container; no live Ollama |
 
 ## Annex — the eight modules and their floors
 
@@ -818,7 +869,8 @@ The eight modules now total **320** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 55): the
 added by the ninth-review fixes are `RG-44`'s empty-request-line item and `RG-42`'s
 early-tail item, and the tenth-review fix adds none to these eight — its three items are in
 `test_web_server`. `RG-41`'s two fixture items live in `test_web_server`, which belongs to the
-increments' lane but not to this table's eight. The twelve-module guard set, read as one
-run, re-measured `Ran 197 tests`, `OK`, `skipped=0` at this commit, re-measured after each round of carrier edits (92.270 s, 87.192 s, 90.264 s, 92.702 s, 88.228 s), unchanged
+increments' lane but not to this table's eight — so `test_web_server` reads **46** at this
+commit, the last item being the survivor-line control of §23.1. The twelve-module guard set, read as one
+run, re-measured `Ran 197 tests`, `OK`, `skipped=0` at this commit, re-measured after each round of carrier edits (92.270 s, 87.192 s, 90.264 s, 92.702 s, 88.228 s, 97.098 s, 99.166 s), unchanged
 (§10 item 4); it is not a row of this table, which counts the eight verification modules of
 the increments.

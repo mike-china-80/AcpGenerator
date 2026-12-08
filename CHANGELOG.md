@@ -209,6 +209,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   five full discovers at this code, `Ran 2011 tests`, `OK (skipped=11)`, exit 0, and `0`
   trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after each of
   them (`RD-225`…`RD-230`).
+- **The survivor line names a tree and not a path, and the carriers count one run set and
+  one pattern** (source: `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`,
+  `RG-61`…`RG-66`): `web_fixtures._survivor_label` prints a tree inside the fixture tree
+  relative to it and any other tree by its own directory name, so a residue left in the system
+  temporary directory no longer prints the local account name, and one new item proves both
+  limbs red first (`RG-64`). The carriers agree with the runs they describe: the register's
+  gate section opens on the five full discovers it measured and prints the counting rule
+  beside its census, the release's Limitations reads **five** and scopes its accumulation
+  claim to the console roots — naming, in its own bullet, the `deliver-stale-*` family that
+  still writes in that directory (`RS-230`) — and the account-name pattern is quoted with the
+  placeholder `<user>_` in all three places that state its census, so the stated three
+  occurrences in two files is what the command returns (`RG-61`…`RG-63`, `RG-65`). Measured:
+  one full discover at this commit, `Ran 2012 tests`, `OK (skipped=11)`, exit 0, and `0`
+  trees, `0` files and `0` bytes under `build/tmp/console-fixtures` after it (`RD-242`…`RD-248`).
 
 ### Added
 
