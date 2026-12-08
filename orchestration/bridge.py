@@ -313,6 +313,11 @@ def rotate(root, request):
     (`RD-95`), a running attempt answers `409`-in-protocol `running_attempts`, and
     an archive is created `O_EXCL` so a second rotation raises rather than
     overwrites (`DBA-OG-12`).
+
+    **The dry run is the default** (`R-OG-14.2`): a request that carries no
+    ``dry_run`` moves no byte, so a caller that forgot the field cannot truncate a
+    transcript. ``dry_run`` admits the two booleans only; any other value is
+    ``bad_request`` rather than a truthiness guess.
     """
 
     try:
@@ -321,7 +326,9 @@ def rotate(root, request):
         return {"code": BAD_REQUEST, "reason": "max_bytes must be an integer."}
     if max_bytes < 0:
         return {"code": BAD_REQUEST, "reason": "max_bytes must not be negative."}
-    dry_run = bool(request.get("dry_run", False))
+    dry_run = request.get("dry_run", True)
+    if not isinstance(dry_run, bool):
+        return {"code": BAD_REQUEST, "reason": "dry_run must be true or false."}
     store = Store(Path(root))
     try:
         if store.running_attempt_ids():

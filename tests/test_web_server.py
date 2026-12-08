@@ -229,7 +229,7 @@ class PageTests(unittest.TestCase):
         self.assertIn('scope="col"', body)
         self.assertIn("<th", body)
         self.assertNotIn("<script>", body, "no inline script")
-        self.assertNotIn(" style=", body, "no inline style")
+        self.assertNotIn("style=", body, "no inline style")
         self.assertEqual(body.count("<script "), 1, "one script element")
         self.assertIn('<script src="/app.js" defer></script>', body)
         self.assertNotIn("onclick", body)
@@ -563,7 +563,8 @@ class EscapingTests(unittest.TestCase):
             with self.subTest(field=value):
                 self.assertIn(html.escape(value), body)
                 self.assertNotIn(value, body, "the raw value reached the page")
-        self.assertNotIn("<script>alert", body)
+        self.assertNotIn("<script>", body, "a printed value rendered as an inline script")
+        self.assertEqual(body.count("<script"), 1, "one script element, and no second one")
         self.assertNotIn("<img", body)
         # The quote limb: this row prints both characters, so `quote=True` is
         # observable and `quote=False` is not.

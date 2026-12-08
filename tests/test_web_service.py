@@ -6,12 +6,13 @@ Six subjects, each with its paired control:
   fails leaves no audit row, no change and no spend while its paired success
   leaves all three (`R-OG-14.1`);
 * the **token** discipline, proved against the store's own API: issued, held,
-  spent once, and refused when expired or reused (`R-OG-14.3`, `RS-96`);
+  spent once, and refused when expired or reused (`R-OG-14.3`, `RS-98`);
 * the **transport seam** (`RD-66`): a round trip at `socket.socketpair()` and the
   named refusal when the family is absent, with no endpoint byte created and the
   store digest unchanged on both branches (`RS-72`), and a wedged peer on either
   side ending in the one unavailability rather than a hang (`RD-68`);
-* **rotation** (`R-OG-14.2`): the dry run moves nothing, a running attempt answers
+* **rotation** (`R-OG-14.2`): the dry run is the default and moves nothing, the
+  clause's own query shape reaches it (`R-OG-5.7`), a running attempt answers
   `running_attempts`, a second rotation creates a distinct archive, a symlink is
   skipped, runs are enumerated first and a held lock is skipped rather than
   mistaken for an unknown run (`RD-71`, `RD-95`, `DBA-OG-03`, `DBA-OG-12`);
@@ -418,19 +419,49 @@ class RotationTests(unittest.TestCase):
 
     def test_a_live_rotation_gzips_the_oversized_file_and_empties_it(self):
         reply = bridge.handle(
-            self.root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": False, "confirm": True}
         )
         self.assertEqual(reply["code"], bridge.OK, reply)
         archives = list(self.path.parent.glob("*.gz"))
         self.assertEqual(len(archives), 1, archives)
         self.assertEqual(self.path.read_text(encoding="utf-8"), "")
 
+    def test_the_dry_run_is_the_default_when_the_field_is_absent(self):
+        """`R-OG-14.2`: "the dry run SHALL be the default and SHALL move no byte"."""
+
+        before = fixtures.snapshot(self.root)
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertIs(reply["dry_run"], True, "the answer reports the default it applied")
+        self.assertTrue(reply["rotated"], "the oversized transcript is named")
+        self.assertEqual(fixtures.snapshot(self.root), before, "a call that omits dry_run moved a byte")
+        self.assertEqual(list(self.path.parent.glob("*.gz")), [], "the default wrote no archive")
+
+    def test_a_dry_run_value_that_is_not_a_boolean_is_a_bad_request(self):
+        """A truthiness guess would make `dry_run: 0` a live rotation."""
+
+        before = fixtures.snapshot(self.root)
+        for value in (1, 0, "yes", "0", None):
+            with self.subTest(value=value):
+                reply = bridge.handle(
+                    self.root,
+                    {"action": "rotate", "max_bytes": 1, "dry_run": value, "confirm": True},
+                )
+                self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertEqual(fixtures.snapshot(self.root), before)
+
     def test_a_second_rotation_creates_a_distinct_archive(self):
-        bridge.handle(self.root, {"action": "rotate", "max_bytes": 1, "confirm": True})
+        bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": False, "confirm": True}
+        )
         renderer_fixtures.write_transcript(
             self.root, self.run_id, "plan", 1, entries=renderer_fixtures.records()
         )
-        bridge.handle(self.root, {"action": "rotate", "max_bytes": 1, "confirm": True})
+        bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": False, "confirm": True}
+        )
         archives = sorted(path.name for path in self.path.parent.glob("*.gz"))
         self.assertEqual(len(archives), 2, archives)
         self.assertNotEqual(archives[0], archives[1])
@@ -472,7 +503,8 @@ class RotationTests(unittest.TestCase):
         try:
             with store.lock(run_ids[0]):
                 reply = bridge.handle(
-                    self.root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+                    self.root,
+                    {"action": "rotate", "max_bytes": 1, "dry_run": False, "confirm": True},
                 )
         finally:
             store.close()
@@ -516,6 +548,90 @@ class RotationTests(unittest.TestCase):
             with self.subTest(pattern=row[0]):
                 self.assertNotIn("delete", row[0])
                 self.assertNotIn("prune", row[0])
+
+
+class RotationRequestShapeTests(unittest.TestCase):
+    """`R-OG-5.7`: `POST /api/transcripts/rotate?max_bytes=&dry_run=`.
+
+    The clause names its two parameters in the query string. The served tier reads
+    the query first and the JSON body second, so the clause's own shape and the
+    page's own shape reach the service as one request - and a call that names
+    neither leaves the service's default in force, the dry run (`R-OG-14.2`).
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=False, questions=False)[0]
+        self.path = renderer_fixtures.write_transcript(
+            self.root, self.run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_the_query_carries_the_two_declared_parameters(self):
+        from orchestration.web import server
+
+        self.assertEqual(
+            server.rotation_request({"confirm": True}, {"max_bytes": "1", "dry_run": "1"}),
+            {"max_bytes": "1", "dry_run": True},
+        )
+        self.assertEqual(
+            server.rotation_request({"confirm": True}, {"max_bytes": "1", "dry_run": "0"}),
+            {"max_bytes": "1", "dry_run": False},
+        )
+        self.assertEqual(
+            server.rotation_request({"confirm": True}, {"max_bytes": "1", "dry_run": "false"}),
+            {"max_bytes": "1", "dry_run": False},
+        )
+
+    def test_the_body_stays_admitted_and_the_query_wins(self):
+        from orchestration.web import server
+
+        self.assertEqual(
+            server.rotation_request({"max_bytes": 2, "dry_run": False, "confirm": True}, {}),
+            {"max_bytes": 2, "dry_run": False},
+        )
+        self.assertEqual(
+            server.rotation_request({"dry_run": False}, {"dry_run": "1"})["dry_run"], True
+        )
+        self.assertEqual(server.rotation_request({"confirm": True}, {}), {})
+
+    def test_an_unreadable_literal_reaches_the_service_and_is_refused(self):
+        from orchestration.web import server
+
+        request = server.rotation_request({"confirm": True}, {"dry_run": "yes"})
+        self.assertEqual(request, {"dry_run": "yes"}, "no truthiness guess in the served tier")
+        reply = bridge.handle(self.root, {"action": "rotate", "confirm": True, **request})
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+
+    def test_the_clause_shape_renders_the_dry_run_and_moves_no_byte(self):
+        from orchestration.web import server
+
+        before = fixtures.snapshot(self.root)
+        request = server.rotation_request(
+            {"confirm": True}, {"max_bytes": "1", "dry_run": "1"}
+        )
+        reply = bridge.handle(self.root, {"action": "rotate", "confirm": True, **request})
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertIs(reply["dry_run"], True)
+        self.assertTrue(reply["rotated"])
+        self.assertEqual(fixtures.snapshot(self.root), before)
+
+    def test_a_bare_clause_call_is_the_dry_run(self):
+        """The `W6` preview: `POST /api/transcripts/rotate?max_bytes=1&dry_run=1`."""
+
+        from orchestration.web import server
+
+        before = fixtures.snapshot(self.root)
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "confirm": True,
+                        **server.rotation_request({"confirm": True}, {"max_bytes": "1"})}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertIs(reply["dry_run"], True, "a query that names only max_bytes still dry-runs")
+        self.assertEqual(fixtures.snapshot(self.root), before)
 
 
 class LaunchTests(unittest.TestCase):
@@ -591,6 +707,45 @@ class LaunchTests(unittest.TestCase):
                     self.root, self.request(spec=spec), workspace=self.workspace, spawn=stub
                 )
                 self.assertEqual(reply["code"], bridge.PATH_OUTSIDE_SPEC, reply)
+        self.assertIsNone(stub.argv, "nothing was spawned")
+        self.assertEqual(fixtures.snapshot(self.root)["runs"], 1)
+
+    def test_a_symlink_resolving_outside_spec_creates_no_run(self):
+        """`R-OG-11.4`: the containment check reads the **resolved** path.
+
+        The same plant the rotation check uses: a real symlink where the host can
+        make one, and the resolved path planted where it cannot, so the branch is
+        measured on both kinds of host rather than skipped on one.
+        """
+
+        outside = self.workspace / "outside.md"
+        outside.write_text("# x\n", encoding="utf-8")
+        link = self.workspace / "spec" / "linked.md"
+        stub = self.Stub()
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            link.write_text("# x\n", encoding="utf-8")
+            real_resolve = Path.resolve
+            with mock.patch.object(
+                Path,
+                "resolve",
+                lambda candidate, *args, **kwargs: (
+                    outside.resolve()
+                    if candidate.name == "linked.md"
+                    else real_resolve(candidate, *args, **kwargs)
+                ),
+            ):
+                reply = bridge.handle(
+                    self.root, self.request(spec="spec/linked.md"),
+                    workspace=self.workspace, spawn=stub,
+                )
+        else:
+            reply = bridge.handle(
+                self.root, self.request(spec="spec/linked.md"),
+                workspace=self.workspace, spawn=stub,
+            )
+        self.assertEqual(reply["code"], bridge.PATH_OUTSIDE_SPEC, reply)
         self.assertIsNone(stub.argv, "nothing was spawned")
         self.assertEqual(fixtures.snapshot(self.root)["runs"], 1)
 

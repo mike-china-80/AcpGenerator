@@ -5,7 +5,8 @@ Three subjects:
 * **parity** - every id set and every count the served tier answers equals the
   console verb's on the same seeded root (`R-OG-5.9`), with the transcript
   compared byte for byte because it is literally the same function;
-* **no side effect** - one crawl over every read route leaves the store, the
+* **no side effect** - one crawl over every read route, derived from
+  `server.ROUTE_TABLE` so no read row escapes it, leaves the store, the
   transcripts, the `.lock` set and the `audit` count identical (`R-OG-5.10`), and
   the paired `recover=True` read of the same run on a copy creates one `.lock`
   and moves the digest, so the crawl cannot pass by having nothing to move;
@@ -250,15 +251,6 @@ class RedactionTests(unittest.TestCase):
 class NoSideEffectTests(unittest.TestCase):
     """One crawl over every read route moves no byte (`R-OG-5.10`)."""
 
-    READ_ROUTES = (
-        "/api/runs",
-        "/api/od-report",
-        "/api/hub/status",
-        "/api/hub/questions",
-        "/api/hub/jobs",
-        "/api/mcp/runs_list",
-    )
-
     @classmethod
     def setUpClass(cls):
         def build_with_transcript(root):
@@ -277,13 +269,47 @@ class NoSideEffectTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
+    @classmethod
+    def read_routes(cls, table=server.ROUTE_TABLE):
+        """Every read pattern of the route table, its placeholders filled.
+
+        `R-OG-5.10` asks for one crawl over **every** served read route, so the
+        patterns are read from `server.ROUTE_TABLE` - a row whose method set
+        carries no `POST` is a read row - rather than from a hand-written tuple a
+        new row could escape. `{id}` is the seeded run, `{step}` one of its steps
+        and `{slug}` the mirror slug that needs no query, so pages, the two
+        assets and every `json:` row are asked for.
+        """
+
+        bare_slug = next(
+            slug for slug, parameters in views_json.MIRROR_SLUGS.items() if not parameters
+        )
+        fills = {"id": cls.run_id, "step": "plan", "slug": bare_slug}
+        return [
+            server.PLACEHOLDER.sub(lambda slot: fills[slot.group(1)], pattern)
+            for pattern, methods, _target, _content_type in table
+            if "POST" not in methods
+        ]
+
+    def test_the_crawl_covers_every_read_row_of_the_route_table(self):
+        rows = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
+        # `R-OG-5.10`: the read rows of the closed set, pinned once so a row
+        # added to `ROUTE_TABLE` reddens here instead of escaping the crawl.
+        self.assertEqual(len(rows), 23, [row[0] for row in rows])
+        self.assertEqual(len(self.read_routes()), len(rows), "one path per read row")
+        # The control: the crawl is derived, so a planted read row joins it and a
+        # hand-written list would answer 23 here.
+        planted = server.ROUTE_TABLE + (
+            ("/api/planted", ("HEAD", "GET"), "json:runs", server.JSON_TYPE),
+        )
+        self.assertEqual(len(self.read_routes(table=planted)), len(rows) + 1)
+
     def test_the_crawl_leaves_store_transcripts_locks_and_audit_identical(self):
         before = fixtures.snapshot(self.running.root)
-        paths = list(self.READ_ROUTES) + [
-            f"/api/runs/{self.run_id}",
-            f"/api/runs/{self.run_id}/steps/plan",
+        # The derived crawl, plus the query forms `R-OG-5` reads on top of it.
+        paths = self.read_routes() + [
             f"/api/runs/{self.run_id}/transcript?raw=1",
-            f"/api/questions/{self.run_id}",
+            f"/api/runs/{self.run_id}/transcript?last=2",
             f"/api/mcp/status?run={self.run_id}",
             f"/api/mcp/show?run={self.run_id}&step=plan",
             f"/api/mcp/transcript?run={self.run_id}&step=plan",

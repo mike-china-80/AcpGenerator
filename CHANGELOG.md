@@ -85,6 +85,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A confirmed rotation could truncate a transcript without being asked to**
+  (source: `spec/orchestrator_gui.md` `R-OG-14.2`, phase `dev` of run
+  `b4123a8825d5`): `bridge.rotate` defaulted `dry_run` to `False`, so
+  `POST /api/transcripts/rotate` with `confirm` and no `dry_run` emptied every
+  oversized transcript. The dry run is now the default: a call that omits the
+  field moves no byte, writes no archive and reports `dry_run: true`, and a
+  `dry_run` that is not a boolean is a `bad_request` rather than a truthiness
+  guess.
+- **The rotate row now accepts the query shape its clause declares**
+  (`R-OG-5.7`): `POST /api/transcripts/rotate?max_bytes=&dry_run=` reaches the
+  service instead of declining, the JSON body stays admitted for the page's own
+  call, and a request naming neither leaves the service's default — the dry run —
+  in force.
+- **Two assertions that had been narrowed measure their subject again**: the
+  route-table check asserts the closed set of `R-OG-10.6` — 23 read rows and 26
+  rows in all — instead of a floor of 14 over 23 rows, and the served pages'
+  markup scan is broader again: `style=` verbatim, an identity of exactly one
+  `<script` (the same-origin `app.js` element `R-OG-4.6` requires) and no inline
+  `<script>`, in place of the narrowed `<script>alert` and ` style=` literals.
 - **Delivery could leave a run's commits behind** (source: operator report;
   `spec/acpgen_and_monitor.spec` §11.1, `S1-31`): it merged `origin/<branch>`, so
   unpushed commits were neither merged nor released, yet the run read as

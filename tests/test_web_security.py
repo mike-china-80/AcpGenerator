@@ -149,11 +149,14 @@ class RouteShapeTests(unittest.TestCase):
             with self.subTest(row=row[0]):
                 self.assertNotIn("answer", row[0])
 
-    def test_the_route_table_is_a_closed_set_of_twelve_reads_and_three_writes(self):
+    def test_the_route_table_is_a_closed_set_of_twenty_three_reads_and_three_writes(self):
+        """`R-OG-10.6`: a closed set, so the row count is an identity, not a floor."""
+
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(len(writes), 3)
-        self.assertGreaterEqual(len(reads), 14)
+        self.assertEqual(len(reads), 23)
+        self.assertEqual(len(server.ROUTE_TABLE), 26)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)
@@ -528,6 +531,29 @@ class MutatingRouteTests(unittest.TestCase):
                 self.assertIn("host-side write service", failures[0])
         self.assertEqual(fixtures.snapshot(self.running.root), before)
 
+    def test_a_refused_mutation_writes_no_warning_line(self):
+        """`R-OG-9.1`'s `WARNING` limb is not run: `RS-113`, `RD-108`.
+
+        The clause's check asks that "a refused mutation writes one `WARNING`
+        line", while `R-OG-8.4` and `R-OG-8.6` impose one sanitised `Error: `
+        line. The seven-clause-correction register carries the demotion, so this
+        item measures what the landed discipline actually is: the `Error: ` line,
+        and no `WARNING` on the refusal path.
+        """
+
+        request = {"verb": "stop", "confirm": True}
+        before = fixtures.snapshot(self.running.root)
+        stream = io.StringIO()
+        with redirect_stderr(stream):
+            status, _headers, _body = self.post(
+                f"/api/runs/{self.run_id}/control", json.dumps(request)
+            )
+        self.assertEqual(status, 503)
+        lines = stream.getvalue().splitlines()
+        self.assertEqual([line for line in lines if line.startswith("WARNING")], [])
+        self.assertEqual(len([line for line in lines if line.startswith("Error: ")]), 1)
+        self.assertEqual(fixtures.snapshot(self.running.root), before)
+
     def test_a_foreign_origin_answers_403_without_a_service_call(self):
         before = fixtures.snapshot(self.running.root)
         with mock.patch("orchestration.web.client.request",
@@ -555,6 +581,30 @@ class MutatingRouteTests(unittest.TestCase):
         self.assertEqual(called.call_count, 1)
         payload = json.loads(body)
         self.assertEqual(payload["code"], bridge.OK)
+
+    def test_the_clause_query_shape_reaches_the_service_over_http(self):
+        """`R-OG-5.7`: `POST /api/transcripts/rotate?max_bytes=1&dry_run=1`.
+
+        The route is exercised on the wire with the clause's own query string and
+        with no body field, so the plumbing between `parse_query` and the service
+        request is measured, not inferred: the request the connector receives
+        carries both parameters, and `dry_run` arrives as a boolean.
+        """
+
+        with mock.patch(
+            "orchestration.web.client.request",
+            return_value={"code": bridge.OK, "dry_run": True},
+        ) as called:
+            status, _headers, body = self.post(
+                "/api/transcripts/rotate?max_bytes=1&dry_run=1",
+                json.dumps({"confirm": True}),
+            )
+        self.assertEqual(status, 200, body)
+        sent = called.call_args[0][1]
+        self.assertEqual(sent["action"], "rotate")
+        self.assertEqual(sent["max_bytes"], "1")
+        self.assertIs(sent["dry_run"], True)
+        self.assertEqual(json.loads(body)["code"], bridge.OK)
 
     def test_a_declined_request_is_refused_and_moves_nothing(self):
         with mock.patch(

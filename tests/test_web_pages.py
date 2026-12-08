@@ -158,8 +158,9 @@ class DocumentMatrixTests(unittest.TestCase):
             with self.subTest(document=pattern):
                 _path, body = self.body(pattern)
                 self.assertNotIn("<form", body)
-                self.assertNotIn(" style=", body)
-                self.assertNotIn("<script>", body)
+                self.assertNotIn("style=", body)
+                self.assertEqual(body.count("<script"), 1, "one script element, and no second one")
+                self.assertNotIn("<script>", body, "no inline script")
                 self.assertNotIn("onclick", body)
                 self.assertNotIn("type=\"password\"", body)
 

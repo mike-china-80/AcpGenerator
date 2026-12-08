@@ -23,10 +23,12 @@ What is asserted here, and what a planted violation proves:
   verbatim in the interaction guidelines, so an emitted refusal that the guide
   does not quote reddens.
 * **checklist** - every row carries exactly one verdict token from
-  {``measured``, ``proxy``, ``blocked (<CODE>)``}; the six blocked subjects read
+  {``measured``, ``proxy``, ``blocked (<CODE>)``}; the page carries the 55
+  criterion rows it declares; the six blocked subjects read
   ``blocked (BLK-WEB-RENDER)`` and nothing else; no conformance word appears on
   a line carrying a blocked token; and every ``measured`` row names a
-  measurement id declared on the page.
+  measurement id declared on the page. A criterion row added or dropped reddens
+  the count.
 
 * **the surface's own verdict table** - ``CHECKLIST_HEADER`` has no surface
   column and the six blocked subjects are criterion-keyed globally, so the
@@ -171,6 +173,15 @@ PERMITTED_VERDICT_RE = re.compile(r"^(?:measured|proxy|blocked \([A-Z][A-Z0-9-]+
 BLOCKED_TOKEN = "blocked (BLK-WEB-RENDER)"
 MEASUREMENT_HEADER = ("id", "command", "observed")
 MEASUREMENT_RE = re.compile(r"\bM\d{1,2}\b")
+
+# The page's own scope section states it: "One row per success criterion of WCAG
+# 2.2 at level A or AA: 55 rows". The count was measured by inspection and
+# asserted nowhere, so it is pinned here (`RV-09`), and a planted criterion row
+# reddens it. The `n/a` row carrying browser-side rebinding is not a criterion
+# row, which is why the count selects on a digit-leading script column rather
+# than on the table's length.
+CRITERION_ROW_COUNT = 55
+CRITERION_SC_RE = re.compile(r"^\d")
 
 # The shipped monitoring surface carries its own scenario-to-verdict table: the
 # checklist header has no surface column and the six blocked subjects below are
@@ -738,6 +749,34 @@ class ChecklistTests(unittest.TestCase):
         rows = table_rows(read_text(Path(root) / CHECKLIST_PAGE), MEASUREMENT_HEADER)
         self.assertTrue(rows, "the measurement table must be found")
         return {row[0] for row in rows}
+
+    def _criterion_rows(self, root=DESIGN_ROOT):
+        """The criterion rows of the checklist; the `n/a` rebinding row is not one."""
+
+        return [row for row in self._rows(root) if CRITERION_SC_RE.match(row[0])]
+
+    def test_the_checklist_carries_the_declared_criterion_rows(self):
+        self.assertEqual(
+            len(self._criterion_rows()),
+            CRITERION_ROW_COUNT,
+            "the page declares 55 criterion rows; one added or dropped reddens here",
+        )
+        # The control: the `4.1.1` row the page deliberately omits, planted back,
+        # moves the count, so the equality above reads the table and not a literal.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            rewrite(
+                root / CHECKLIST_PAGE,
+                "\n\n## 4. What this page is not",
+                "\n| 4.1.1 | Parsing | A | proxy | WCAG 2.2 removed this criterion, "
+                "so this row is a plant |\n\n## 4. What this page is not",
+            )
+            self.assertEqual(
+                len(self._criterion_rows(root)),
+                CRITERION_ROW_COUNT + 1,
+                "a criterion row the page does not carry must redden the count",
+            )
+            self.assertIn("4.1.1", [row[0] for row in self._criterion_rows(root)])
 
     def test_every_row_carries_exactly_one_permitted_verdict_token(self):
         for row in self._rows():

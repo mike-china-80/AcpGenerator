@@ -201,6 +201,34 @@ def flag_value(query, name):
     return str(query.get(name, "")).lower() in ("1", "true")
 
 
+#: The rotate row's two declared parameters (`R-OG-5.7`).
+ROTATION_PARAMETERS = ("max_bytes", "dry_run")
+
+#: The two admitted query spellings of a boolean, in the clause's own shape.
+ROTATION_FLAGS = {"1": True, "true": True, "0": False, "false": False}
+
+
+def rotation_request(payload, query):
+    """The rotate row's parameters, query first and JSON body second (`R-OG-5.7`).
+
+    The clause names them in the query string (`?max_bytes=&dry_run=`), so a
+    ``curl -X POST ".../api/transcripts/rotate?max_bytes=1&dry_run=1"`` renders the
+    dry run; the JSON body stays admitted so the page's own JavaScript has one
+    shape and the two forms agree. A value the served tier cannot read is passed
+    through unchanged, so the service's own validation answers `bad_request`
+    rather than this tier guessing a truth value.
+    """
+
+    fields = {}
+    for name in ROTATION_PARAMETERS:
+        if name in query:
+            value = query[name]
+            fields[name] = ROTATION_FLAGS.get(value.lower(), value) if name == "dry_run" else value
+        elif name in payload:
+            fields[name] = payload[name]
+    return fields
+
+
 def last_value(query):
     """The `last` count, `None` when absent; anything not positive is a misuse."""
 
@@ -908,7 +936,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._read_line(200)
         self._send(200, views_json.as_json(payload), content_type=JSON_TYPE)
 
-    def _serve_mutation(self, row, params):
+    def _serve_mutation(self, row, params, query):
         """One mutating row: one service call, one status, and nothing for writing.
 
         The surface never opens the store. It reads one bounded JSON object, hands
@@ -916,6 +944,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         the service is absent - no socket family, no endpoint, a refused
         connection - the row answers `503`, writes exactly one sanitised `Error: `
         line and leaves the store byte-identical (`R-OG-8.6`).
+
+        The rotate row's two parameters are read from the query first
+        (`R-OG-5.7`'s own shape) and from the body second; `dry_run` is forwarded
+        only in the two admitted booleans, so a call that omits it leaves the
+        service's default in force - the dry run (`R-OG-14.2`).
         """
 
         target = row[2].split(":", 1)[1]
@@ -937,9 +970,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if "acknowledge_uncertain" in payload:
                 request["acknowledge_uncertain"] = payload.get("acknowledge_uncertain")
         elif target == "rotate":
-            for name in ("max_bytes", "dry_run"):
-                if name in payload:
-                    request[name] = payload[name]
+            request.update(rotation_request(payload, query))
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")
@@ -1000,7 +1031,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._serve_json(row, params, parse_query(self.path))
             return
         if row[2].startswith("mutate:"):
-            self._serve_mutation(row, params)
+            self._serve_mutation(row, params, parse_query(self.path))
             return
         if row[2].startswith("page"):
             self._serve_page(row, params)

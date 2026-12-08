@@ -16,7 +16,8 @@ Numbering continues the precedent file's single cross-run series: that file ends
 closed at `RD-77` and `RS-85`; the plan-review adds **`RD-78`–`RD-95`** and
 **`RS-86`–`RS-97`**; the implement step adds **`RD-96`–`RD-101`** and
 **`RS-98`–`RS-112`**; the review step adds **`RD-102`–`RD-107`** and
-**`RS-113`–`RS-124`**, and re-bases the store findings the plan step imported by
+**`RS-113`–`RS-124`**; the implement step's review fixes add **`RD-108`–`RD-112`** and
+**`RS-125`**, **`RS-126`**, and re-bases the store findings the plan step imported by
 reference as **`DBA-OG-01`–`DBA-OG-12`** (`RD-78`). Rows already in force keep their own
 (`RS-01`, `RS-02`, `RS-03`, `RS-04`, `RS-06`, `RS-14`, `RS-64`, `RS-66`, `RS-68`).
 
@@ -34,7 +35,7 @@ under `spec/` or `old_spec/` outside an authorised landing.
 | Blobs | working spec `spec/orchestrator_gui.md` sha256 `efceb487681a5ad4843f65b39ffcb490fb8cbd16f1da269fda4be764889c49ea`, 626 lines; authority `old_spec/acpgen_and_monitor.spec` sha256 `1f72127240b1c2b6e16748ba5d87c04d43616049d9447b7687a7d8d0f94c5420`, 4572 lines. **Both unchanged this run**, so no re-pin pair and no gate row is owed (§5) |
 | Baseline suite | project driver, re-measured at `ccaf880` for this review: `Ran 1660 tests`, `OK (skipped=11)`, 93.1 s (plan step measured 89.8 s at `98cee4a`) |
 | Clauses | 67 `R-OG-*` ids, 63 live + 4 withdrawn (`R-OG-5.5`, `5.6`, `7.3`, `10.3`); coverage is **55 behavioural + 5 refusal-rendered + 3 deferred**, never "63/63 demonstrated" (`RS-88`) |
-| Rows | 45 `RD-*` (`RD-62`–`RD-95`, `RD-96`–`RD-101`, `RD-102`–`RD-107`), 48 `RS-*` (`RS-72`–`RS-97`, `RS-98`–`RS-112`, `RS-113`–`RS-124`, plus 9 carried), 12 `DBA-OG-*` |
+| Rows | 50 `RD-*` (`RD-62`–`RD-95`, `RD-96`–`RD-101`, `RD-102`–`RD-107`, `RD-108`–`RD-112`), 64 `RS-*` (`RS-72`–`RS-97`, `RS-98`–`RS-112`, `RS-113`–`RS-124`, `RS-125`, `RS-126`, plus 9 carried), 12 `DBA-OG-*` |
 
 ---
 
@@ -100,6 +101,11 @@ reversible option, per rule 10.
 | `RD-105` | **`R-OG-9.1`'s "a refused mutation writes one `WARNING` line" limb becomes the seventh spec defect** (`RS-113`) instead of a code change: the refusal path is `R-OG-8.4`/`R-OG-8.6`'s one `Error: ` line, and a second `WARNING` line would break that count | two clauses cannot both be satisfied on one path; the pinned correction belongs in the next `spec/` write, which already owes six | « Autorisez-vous la septième correction de clause dans l'écriture de spec séparée ? » |
 | `RD-106` | **The documentation defects are corrected in this review commit** — the duplicate `### Changed` block in `CHANGELOG.md` (`RV-06`), the `RS-96`/`RS-98` citation in `bridge.py`'s docstring and the register's `line 518` citation (`RV-07`) — and no code byte is touched by the reviewer | a carrier that misquotes its own register misleads the next cycle, and this review is the step that already owns the register's rows | — |
 | `RD-107` | **Coverage stays 55 behavioural + 5 refusal-rendered + 3 deferred of 63** (`RS-88`), with the five evidence gaps of §4 named inside the 55 rather than moving a clause between buckets; no percentage is introduced | moving a clause out of "behavioural" would understate the landed assertions; the deployed shape is "asserted with a named gap", which is what the note already promises | — |
+| `RD-108` | **`R-OG-9.1`'s `WARNING` limb is demoted and, from now on, measured.** `RS-113` carries the seventh clause correction (the refusal path owes `R-OG-8.4`/`R-OG-8.6`'s one `Error: ` line, not a second `WARNING` line), and one item asserts the refused mutation writes exactly one `Error: ` line and **zero** `WARNING` lines | a demotion that nothing measures is an unrecorded absence; a `WARNING` on that path would break the one-line count two clauses impose | « Autorisez-vous la septième correction de clause (`RS-113`) dans l'écriture de spec séparée ? » |
+| `RD-109` | **`R-OG-5.7`'s query form lands, superseding `RD-103`'s body-only landing.** `rotation_request()` reads `max_bytes` and `dry_run` from the query first and from the JSON body second; `dry_run` admits the literals `1`/`true`/`0`/`false` and passes any other spelling through so the service answers `bad_request` rather than the served tier guessing a truth value. Measured over HTTP with the connector mocked: the request the service receives carries `max_bytes: "1"` and `dry_run: True` from the query alone | the clause names its parameters in the query, so the body-only shape declined the plan's own `W6` preview; the two-line fallback is reversible and keeps both callers working | « La rotation doit-elle accepter les paramètres en query (`?max_bytes=&dry_run=`) comme la clause les nomme, ou le corps JSON suffit-il ? » |
+| `RD-110` | **The bare `<script` literal is restored as an identity, not as a substring.** Measured: every served document carries exactly one `<script` — the same-origin `app.js` element `R-OG-4.6` requires — so `RV-04`'s broader form is `assertEqual(body.count("<script"), 1)` plus `assertNotIn("<script>", body)`. `style=` is restored verbatim at both sites, where nothing legitimate carries it | the bare literal cannot coexist with the page the spec requires; an identity over the count catches exactly the regression the narrowed `<script>alert` literal let through, and a second script element still reddens | — |
+| `RD-111` | **The five evidence gaps of the review close in this commit** (`RV-08`…`RV-12`): the read crawl is derived from `ROUTE_TABLE` and covers 23 of 23 rows, the checklist count is pinned at 55 with a planted row as its control, the launch symlink plant mirrors the rotation plant (real link, planted `resolve` fallback), and the widened `os.stat_result` plant sits below the `mode_of` seam with the narrow plant beside it | each gap was a claim in the note with no assertion behind it; deriving the crawl from the table means a new read row cannot escape the crawl again | — |
+| `RD-112` | **`RV-03` and `RV-05`'s new assertions were green at `8b9d103`** — the code was right and the assertion was weak or absent — so they are recorded as a strengthening and a measurement, not as red-first fixes. `RV-01` and `RV-02` do carry red-first lines, reproduced in a throwaway worktree at `8b9d103` | the note's §11 distinguishes a guard move from a measurement; claiming a red state that never existed would be the same defect the review returned | — |
 
 ---
 
@@ -249,6 +255,30 @@ recorded here. None stops the step in `dev`.
 | `RS-123` | The **confirmation is decided in the service, after the connection**: with the service absent a withheld confirmation, a `confirm: false` and a path outside `spec/` all answer `503`, so `403`/`400` are unreachable on this host. The property that matters — nothing acts unconfirmed — holds | `architect` + `developer` | the commit that decides the `confirm` precondition in the served tier before the connection (`RS-112`'s sibling) |
 | `RS-124` | **Any local process can drive all three mutating routes unauthenticated**: the `Host` and `Origin` checks are set freely by a non-browser client. The request accepts this (`spec/orchestrator_gui.md` §15, "No authentication is offered: one operator, loopback only") and no operator answer overrides it; the register did not carry the plain statement | `itso` + `architect` | the container cycle (`R-OG-14.5`), or the first multi-user host |
 
+### 2.6 Reservations opened at the implement step's review fixes (rule 10, phase `dev`)
+
+| # | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-125` | The `R-OG-4.6` no-`<script` guard is an **identity over the count** (`assertEqual(body.count("<script"), 1)`) plus `assertNotIn("<script>")`, not the bare substring `RV-04` names: measured, every served document carries exactly one `<script`, the same-origin `app.js` element the clause requires, so a bare-literal scan cannot pass on the page the spec asks for (`RD-110`) | `developer` + `tester` | the commit that serves a second script element, or one whose markup is parsed rather than scanned |
+| `RS-126` | `R-OG-5.7`'s query form is measured at `rotation_request()` and over HTTP with `client.request` mocked; on this host the service cannot bind (`RS-72`), so the round trip from a query string to a live rotation is never measured end to end | `tester` | a host where `AF_UNIX` binds, or the container cycle (`R-OG-14.5`) |
+
+### 2.7 Reservations closed at the implement step's review fixes
+
+Each row's reopen condition was met by this commit; the row above stays as written so
+the record of what was open is not rewritten.
+
+| # | Closed by | Evidence |
+| --- | --- | --- |
+| `RS-114` | the commit that reads the query as a fallback (`RD-109`) | `rotation_request()` reads the query first; one HTTP item asserts the service request carries both parameters; four items compose it into `bridge.handle` |
+| `RS-115` | the crawl iterated over `ROUTE_TABLE`'s GET rows (`RV-08`) | 23 read rows, 23 crawl paths, a planted row taking it to 24 |
+| `RS-116` | one `assertEqual(len(rows), 55)` in `test_design_checklist` (`RV-09`) | the item plus its planted `4.1.1` row, which moves the count to 56 |
+| `RS-117` | the note's §11 corrected to one line per §6.3 move (`RV-10`) | seven rows in the plan's order, the four non-§6.3 lines in their own table, and the four creations (`W0`'s golden pin, `W1`'s `views_json.py`, `W5`'s `bridge.py`, `W7`'s three design documents) labelled "new file, no red state" |
+| `RS-118` | the plant the rotation check already uses, applied to `launch` (`RV-11`) | a real symlink to a file outside `spec/` where the host allows one, a planted `Path.resolve` where it does not — the branch this host can take is exercised and the other is planted, the same two-branch shape the rotation check uses — and the reply is `path_outside_spec` with no spawn and the run count unchanged |
+| `RS-119` | the widened-mode plant below the `mode_of` seam (`RV-12`) | a real `os.stat_result` with a group bit → `DEGRADED` and `admit` refusing; the narrow plant → `ENFORCED` and admitted; the plant's own read proved |
+
+`RS-113` stays open to the next `spec/` write, as `RD-105` and `RD-108` record; its
+measured limb (zero `WARNING` lines on the refusal path) lands here.
+
 ---
 
 ## 3. Operator answers in force
@@ -270,6 +300,7 @@ stands. This run adds no operator answer of its own (§1 rows are questions, not
 | `implement` | `1ca7bd9` … `8835a4a`, then this file and the carriers | eight increments `W0`…`W7`; `RD-96`…`RD-101` and `RS-98`…`RS-105` added; suite green at 1931 items, 11 skips |
 | `implement` (review fixes) | this commit | the designer and ITSO findings of this step closed: socket timeouts on both ends of the service, the symlink check moved before `resolve()`, the audit row as the injection point, `414`/`501`/`505` measured with the five headers, no-positive-`tabindex` and the recommended marker on `/`, the checklist `2.4.3`, inventory `§3` and provider-card wording, the guidelines' confirmation copy and service sentences; `RS-106`…`RS-112` added |
 | `review` | `1cc2ec0` reviewed; this file and [`run-b4123a8825d5-review.md`](../plans/run-b4123a8825d5-review.md) landed | tester and ITSO verified the same commit independently; suite, floor, skip census, per-module counts and guard set reproduced; verdict **fail** on five defects (`RV-01`…`RV-05`) and two documentation defects (`RV-06`, `RV-07`) returned to the developer, plus five missing-evidence gaps (`RV-08`…`RV-12`); `RD-102`…`RD-107`, `RS-113`…`RS-124` added, `RS-111` amended, the second `### 2.3` heading renumbered and the plan-path citation corrected (`RD-106`) |
+| `implement` (review defects) | this commit | `RV-01`…`RV-05` closed on the code and `RV-08`…`RV-12` closed on the evidence: rotation's dry run is the default (`bridge.rotate`), the rotate row reads `R-OG-5.7`'s query shape (query first, body second), the route table is a closed set of 23 reads and 3 writes, the two narrowed markup literals are restored (`RD-110`), the `WARNING` limb is measured and demoted (`RD-108`), the read crawl is derived from `ROUTE_TABLE`, the checklist count is pinned at 55, and the launch-symlink and widened-`stat` plants land; also corrected the residual `RS-96`/`RS-98` citation in `tests/test_web_service.py`'s docstring (`RV-07`'s class, missed by the review); `RD-108`…`RD-112` and `RS-125`, `RS-126` added, `RS-114`…`RS-119` closed; suite green at 1944 items, 11 skips, guard set 197 `skipped=0` |
 
 ---
 

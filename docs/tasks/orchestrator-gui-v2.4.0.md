@@ -68,7 +68,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1931 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
+| Project driver, full discover | `Ran 1944 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
@@ -110,6 +110,22 @@ the landed code:
   itself, so `R-A-48`'s equality stays a measured equality (`RD-81`) rather than
   the plan's predicted three paths.
 
+The review-defect fix round adds `RD-108`…`RD-112`. The three that change what a
+reader should expect:
+
+- `RD-109` — `R-OG-5.7`'s query form lands and supersedes `RD-103`'s body-only
+  landing: the rotate row reads `max_bytes` and `dry_run` from the query first and
+  the JSON body second, and any spelling of `dry_run` outside `1`/`true`/`0`/`false`
+  is passed through so the service answers `bad_request` rather than the served
+  tier guessing.
+- `RD-110` — the bare `<script` literal `RV-04` asks for cannot pass on the page
+  the spec requires, so it is restored as an identity (exactly one `<script`, the
+  same-origin `app.js` element) plus `assertNotIn("<script>")`; `style=` is
+  restored verbatim.
+- `RD-112` — `RV-01` and `RV-02` carry red-first lines; `RV-03` and `RV-05` were
+  green at `8b9d103` because the code was right and the assertion was weak or
+  absent, so they are a strengthening and a measurement, not a guard move.
+
 ## 7. Reservations opened by this step
 
 Load-bearing only; the register carries the rest.
@@ -120,6 +136,23 @@ Load-bearing only; the register carries the rest.
 | `RS-101` | the served page exposes Stop/Resume/Retry behind one dialog; rotate and launch are reachable as rows with an explicit `confirm` field and no rendered button | `product_designer` | the next cycle renders a rotate or launch control |
 | `RS-102` | the pin banner renders on the profile pages only, so it never shares a page with the polling live region | `product_designer` | a page carries both |
 | `RS-98` | `R-OG-8.1`'s "token withheld" limb is proved against the store's API: the service token never crosses the protocol by design | `itso` | the protocol admits a caller-supplied token |
+| `RS-113` | `R-OG-9.1`'s check asks for one `WARNING` line on a refused mutation, where the landed discipline is one `Error: ` line (`R-OG-8.4`, `R-OG-8.6`); the limb is demoted to the seventh clause correction and measured as zero `WARNING` lines (`RD-108`) | `spec_specialist` | the next `spec/` write |
+| `RS-125` | the `R-OG-4.6` no-`<script` guard is an identity over the count rather than the bare substring, because every served document carries the one same-origin `app.js` element (`RD-110`) | `developer` + `tester` | a second script element, or a markup parser replacing the scan |
+| `RS-126` | `R-OG-5.7`'s query form is measured at the projection and over HTTP with the connector mocked; the service cannot bind here (`RS-72`), so the query-to-live-rotation round trip is not measured end to end | `tester` | a host where `AF_UNIX` binds, or the container cycle |
+
+### 7.1 Reservations discharged in this step
+
+Each row was opened at the review step and is discharged by an assertion the fix
+round landed; the register's own reopen conditions are the ones met here.
+
+| Row | Reservation | Discharged by |
+| --- | --- | --- |
+| `RS-114` | `R-OG-5.7` names its parameters in the query (`?max_bytes=&dry_run=`); the served row read both from a JSON body and ignored the query, so the plan's own `W6` preview declined instead of rendering the dry run (`RV-02`, `RD-103`) | `server.rotation_request()` reads the query first and the body second (`RD-109`): `?max_bytes=1&dry_run=1` reaches `bridge.handle` as `max_bytes: "1"`, `dry_run: True`, a spelling the tier cannot read is passed through so the service answers `bad_request`, and a request naming neither leaves the dry run in force |
+| `RS-115` | `R-OG-5.10`'s crawl covers 13 of the 23 read rows, so the pages, the two assets and the four remaining JSON routes are never snapshotted (`RV-08`) | `NoSideEffectTests.read_routes` derives every read path from `server.ROUTE_TABLE`, so a read row cannot escape it: `test_the_crawl_covers_every_read_row_of_the_route_table` pins the 23 rows and a planted read row moves the count, and the crawl walks all 23 plus the five query forms the clause reads on top of them |
+| `RS-116` | the validate checklist's "the checklist's 55 rows" is measured by inspection, not asserted (`RV-09`) | `tests/test_design_checklist.py` pins `CRITERION_ROW_COUNT = 55` over the digit-leading criterion rows, and planting the deliberately omitted `4.1.1` row reddens the count |
+| `RS-117` | plan §6.3 lists seven guard moves and the note's §11 recorded seven failure lines, but not the same seven: the `W0` golden pin and the `W5` `TIER_NETWORK_ALLOWLIST` gain for `bridge.py` carried no line, and four recorded lines are not §6.3 rows (`RV-10`) | §11 rewritten: one row per §6.3 move in the plan's order, the label `new file, no red state` where the move creates a file, and the four other observations kept in their own table of measurements outside the guard-move set |
+| `RS-118` | `R-OG-11.4`'s "a symlink resolving outside `spec/`" limb has no reproducer (`RV-11`) | `test_a_symlink_resolving_outside_spec_creates_no_run` plants the rotation check's own symlink for `launch` - a real link where the host makes one, the resolved path planted where it does not - and asserts the refusal, an unspawned stub and the seeded root's one run, so the plant is what decides the answer (`R-OG-11.3`'s item stays the positive case) |
+| `RS-119` | `R-OG-8.3`'s "a planted `os.stat_result` with a widened mode makes the refusal check redden" is asserted through the `gate.mode_of` seam only (`RV-12`) | `plant_stat_modes` patches `os.stat` one level below that seam with a real `os.stat_result` whose permission bits are replaced: with a group bit the gate measures `DEGRADED` and `admit` refuses it, the narrow plant beside it measures `ENFORCED` and is admitted, and the list of paths the plant served proves the gate read the planted `os.stat_result` rather than the mount |
 
 ## 8. Documentation
 
@@ -140,22 +173,26 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | Module | Increment | Items |
 | --- | --- | --- |
 | `test_web_routes` | `W0` | 24 |
-| `test_web_read_api` | `W1` | 43 |
+| `test_web_read_api` | `W1` | 44 |
 | `test_web_pages` | `W2` | 28 |
 | `test_web_hygiene` | `W2` | 37 |
 | `test_web_profiles` | `W3` | 24 |
 | `test_web_providers` | `W4` | 29 |
-| `test_web_service` | `W5` | 45 |
-| `test_web_security` | `W6` | 38 |
+| `test_web_service` | `W5` | 53 |
+| `test_web_security` | `W6` | 40 |
+
+The twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
+`skipped=0` after this fix round (§10 item 4); it is not a row of this table,
+which counts the eight verification modules of the increments.
 
 ## 10. The validate checklist, item by item
 
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1931 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
+| 2 | full discover | `Ran 1944 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
-| 4 | the twelve-module guard set, re-measured | `Ran 196 tests`, `OK`, `skipped=0` (the plan's review measured 193 on the set as it stood then) |
+| 4 | the twelve-module guard set, re-measured | `Ran 197 tests`, `OK`, `skipped=0` (the plan's review measured 193 on the set as it stood then) |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
 | 6 | byte identity across the read crawl | asserted in `test_web_read_api`, with the paired `recover=True` control |
 | 7 | `git grep -n docker -- tests/ orchestration/web/` | 0 |
@@ -166,29 +203,66 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | 12 | five refusal rows on `/providers` in order, one `14.5` row on `/` | confirmed |
 | 13 | one matrix row per document | seven rows, the live subset equal to the route table's page rows |
 | 14 | the checklist's 55 rows, the six blocked subjects, no conformance word | confirmed by `test_design_checklist` |
-| 15 | a red-first failure line for every guard move | recorded in §11 |
+| 15 | a red-first failure line for every guard move | one row per plan §6.3 move in §11, in the plan's order, with the label `new file, no red state` where the move creates a file |
 | 16 | clean tree after the suite | confirmed |
 
 ## 11. Red-first evidence
 
-Every widening was written against the code as it stood, and the line below is
-what the check printed before the change landed.
+One row per guard move of the plan's §6.3, in the plan's own order. A move that
+creates a file carries the label **new file, no red state**, because a creation
+cannot be red; every other row carries the line the check printed before the
+change landed. A move whose red-first intermediate state was not retained says so
+rather than wearing a line it did not print (`RS-117`).
 
-| Guard move | Observed failure line |
+Two further tables follow the §6.3 one: the review-defect fixes of this step, and
+the observations made while landing the increments that belong to no §6.3 move.
+
+| Plan §6.3 move | Evidence |
 | --- | --- |
-| `W2`, the no-`<script` assertions become "one same-origin `app.js`" (`RD-86`) | `AssertionError: '<script' unexpectedly found in '<!DOCTYPE html>…<script src="/app.js" defer></script>…'` |
-| the manifest's `PENDING` transition (`RD-97`) | `AssertionError: Lists differ: ['orchestration/web/client.py'] != [] : a landed module is still listed as pending` |
-| the refusal-literal predicate (`RS-80`) | `AssertionError: 'not in this build' unexpectedly found in …` on `/` and on `/providers` — the prose paragraph and the `<h2>` both violated it |
-| the reference scan (`R-OG-4.6`) | `AssertionError: 'stop' and 'resume' are not local paths` — a `data-action` matched an `action=` scan, so the scan was tightened to a reference attribute with a lookbehind and a test now asserts the difference |
-| the MCP mirror set (`R-OG-5.8`) | `AssertionError: 11 != 10` — the four read tools are `orchestration_*`-prefixed, so the mirror table gained `MIRROR_TOOL_NAMES` |
+| `W0` - the golden fixture is created and pinned | **new file, no red state**: the four rendered texts are captured into a fixture this commit creates, so there is no earlier state for the check to redden (`RD-91`, `RS-91`) |
+| `W1` - `PENDING` loses `web/views_json.py`; the opener's public-set assertion lands with its plant | **new file, no red state**: `web/views_json.py` is created in the same commit that drops its `PENDING` row, so the guard reddened and was satisfied inside one commit and no line was retained for it (`RD-84`) |
+| `W2` - the per-document matrix and the three asset rows; the no-`<script>` assertions become "no inline script, one same-origin `app.js`" (`RS-92`) | `AssertionError: '<script' unexpectedly found in '<!DOCTYPE html>…<script src="/app.js" defer></script>…'` |
+| `W4` - the network equality is split; the refusal-row scan lands in `test_web_hygiene.py` | `AssertionError: 'not in this build' unexpectedly found in …` on `/` and on `/providers` - the prose paragraph and the `<h2>` both violated the predicate (`RS-80`) |
+| `W5` - `TIER_NETWORK_ALLOWLIST` gains `orchestration/bridge.py`; `PENDING` loses the same path | **new file, no red state**: `orchestration/bridge.py` is created in this commit, so the move's own state is a creation and the allowlist entry lands with the file. The plan schedules the set naming the absent file first; the line that intermediate state printed was not retained (`RS-117`) |
+| `W6` - `PENDING` becomes empty; `TIER_NETWORK_ALLOWLIST` gains `orchestration/web/client.py` | `AssertionError: Lists differ: ['orchestration/web/client.py'] != [] : a landed module is still listed as pending` (`RD-97`) |
+| `W7` - the design substrate: the five checklist rows, the counts in `tests/test_design_checklist.py` and the `docs/design/README.md` row (`RD-86`) | **new file, no red state** for the three documents this commit creates; the widening that is not a creation is the `test_design_checklist` set, whose red state is the component-set line of the table below |
+
+### Red-first evidence of the review-defect fixes
+
+The review defects (`RV-01`…`RV-05`, `RV-08`…`RV-12`) are not plan §6.3 moves, so
+they sit in their own table. `RV-01` and `RV-02` carry a line the check printed
+against `8b9d103` in a throwaway worktree; the rest were green there and say so
+(`RD-112`).
+
+| Fix | Evidence at or after `8b9d103` |
+| --- | --- |
+| `RV-01` — the dry run is the default (`R-OG-14.2`) | `AssertionError: False is not True : the answer reports the default it applied`, with the paired snapshot of the same run showing `1.jsonl` emptied to `e3b0c44…` (the sha256 of no bytes) and a `.gz` archive beside it |
+| `RV-02` — the query shape (`R-OG-5.7`) | `AttributeError: module 'orchestration.web.server' has no attribute 'rotation_request'` |
+| `RV-03` — the closed set (`R-OG-10.6`) | green at `8b9d103`: the table already held 23 read rows while the assertion said `>= 14`, so it could not tell a closed set from a floor. Strengthening, not a red-first fix |
+| `RV-04` — the two narrowed literals | green at `8b9d103`; the `style=` form is restored verbatim. The bare `<script` form measured `"<script" in body` → `True` on every served document, which is why it is restored as an identity (`RD-110`, `RS-125`) |
+| `RV-05` — the `WARNING` limb (`R-OG-9.1`) | green at `8b9d103`, because the limb was neither implemented nor asserted; the item measures the landed discipline - one `Error: ` line, zero `WARNING` lines (`RD-108`, `RS-113`) |
+| `RV-08` — the derived crawl (`R-OG-5.10`) | `AssertionError: 6 != 23 : one path per read row`, observed with a hand-written six-path list |
+| `RV-09` — the 55 criterion rows | `AssertionError: 55 != 54 : the page declares 55 criterion rows; one added or dropped reddens here`, observed with the constant one short |
+| `RV-12` — the widened `os.stat_result` (`R-OG-8.3`) | `WindowsPath(…)/state, WindowsPath(…)/state.sqlite3 : the gate must read the planted stat results, or this item proves nothing`, observed with the plant neutered |
+
+
+
+Four red-first observations were made while landing the increments and belong to
+no §6.3 move. They are kept because each is a real failure line, and none of them
+is a guard move.
+
+| Measure | Observed failure line |
+| --- | --- |
+| the reference scan (`R-OG-4.6`) | `AssertionError: 'stop' and 'resume' are not local paths` - a `data-action` matched an `action=` scan, so the scan was tightened to a reference attribute with a lookbehind and a test now asserts the difference |
+| the MCP mirror set (`R-OG-5.8`) | `AssertionError: 11 != 10` - the four read tools are `orchestration_*`-prefixed, so the mirror table gained `MIRROR_TOOL_NAMES` |
 | the component set (`RD-86`) | `test_design_checklist` compares the inventory's names with a declared frozenset, so the seven web rows reddened it until the set was widened in the same commit |
 | the index's recommended marker (`R-OG-6.1`) | the served `/` carried no `(recommended)` at all - `AssertionError: 0 != 1` - because `render_page` did not render the questions block, so the block landed together with the assertion |
 
 Four assertions added at the review's close-out were green on their first run -
 the no-positive-`tabindex` scan, the `414`/`501`/`505` statuses, the wedged peer
 and the audit row as the injection point. They measure behaviour that was already
-there, so they are measurements rather than guard moves. The two code changes
-they accompany are `SOCKET_TIMEOUT_SECONDS` on both ends of the connection (so a
-peer that accepts and never answers becomes the one unavailability) and the
-symlink check moved ahead of `resolve()` in the rotation walk; neither alters a
-served byte.
+there, so they are measurements and not guard moves, and none of them is a §6.3
+move. The two code changes they accompany are `SOCKET_TIMEOUT_SECONDS` on both
+ends of the connection (so a peer that accepts and never answers becomes the one
+unavailability) and the symlink check moved ahead of `resolve()` in the rotation
+walk; neither alters a served byte.

@@ -4,10 +4,13 @@ Every assertion here is paired with the control that would make it redden. The
 ``ENFORCED`` branch is proved on a **planted** mode, because this mount reports
 ``0777`` and ``0666`` and ignores ``chmod``: an honest test on this host can only
 reach ``DEGRADED``, so the restrictive branch is read through the ``mode_of``
-seam (`D-43`, `RS-02`).
+seam (`D-43`, `RS-02`), and, for `R-OG-8.3`, through a planted
+``os.stat_result`` at the ``os.stat`` seam below it.
 """
 
+import os
 import sqlite3
+import stat
 import sys
 import tempfile
 import unittest
@@ -37,6 +40,44 @@ def write_hot_journal(root):
     return sidecar
 
 
+def plant_stat_modes(modes):
+    """Patch ``os.stat`` so the named paths report the given permission bits.
+
+    The plant is a real :class:`os.stat_result` - the file's own type, inode,
+    sizes and times, with the permission bits replaced - so `gate.measure` reads
+    it through the same ``stat.S_IMODE(os.stat(...).st_mode)`` it applies to the
+    mount. It sits one level below the ``mode_of`` seam, which is what `R-OG-8.3`
+    asks for. The returned list is appended to for every planted path, so a test
+    can prove the plant was read instead of the mount's own mode.
+    """
+
+    real_stat = os.stat
+    sampled = []
+
+    def planted(path, *args, **kwargs):
+        result = real_stat(path, *args, **kwargs)
+        target = Path(path)
+        if target not in modes:
+            return result
+        sampled.append(target)
+        return os.stat_result(
+            (
+                stat.S_IFMT(result.st_mode) | modes[target],
+                result.st_ino,
+                result.st_dev,
+                result.st_nlink,
+                result.st_uid,
+                result.st_gid,
+                result.st_size,
+                result.st_atime,
+                result.st_mtime,
+                result.st_ctime,
+            )
+        )
+
+    return mock.patch.object(gate.os, "stat", new=planted), sampled
+
+
 class GateVerdictTests(unittest.TestCase):
     """F1: a seeded root on this mount is DEGRADED, and the facts are measured."""
 
@@ -62,6 +103,62 @@ class GateVerdictTests(unittest.TestCase):
         self.assertEqual(measured.verdict, gate.ENFORCED)
         # The control: the same store without the plant is DEGRADED, so the
         # assertion above is reading the planted mode and not the mount.
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+
+    def test_a_planted_stat_result_widens_the_refusal_and_narrows_to_enforced(self):
+        """`R-OG-8.3`: the verdict is drawn from the ``os.stat`` the gate calls.
+
+        The item above moves ``gate.mode_of``; this one moves ``os.stat`` itself,
+        below that seam, and hands back a real :class:`os.stat_result`. The
+        widened plant - one group bit over this mount's own owner bits - measures
+        ``DEGRADED`` and makes the refusal limb redden, and the narrow plant
+        beside it stays ``ENFORCED`` and admitted, so neither half is reading the
+        mount's ``0777``/``0666``.
+        """
+
+        state_file = self.root / gate.STATE_FILE_NAME
+        owner_only = gate.GROUP_AND_OTHER_BITS
+        widened = {
+            self.root: (gate.mode_of(self.root) & ~owner_only) | 0o040,
+            state_file: (gate.mode_of(state_file) & ~owner_only) | 0o040,
+        }
+
+        patcher, sampled = plant_stat_modes(widened)
+        with patcher:
+            measured = gate.measure(self.root)
+        self.assertEqual(
+            set(sampled),
+            {self.root, state_file},
+            "the gate must read the planted stat results, or this item proves nothing",
+        )
+        self.assertEqual(
+            (measured.facts["directory_mode"], measured.facts["file_mode"]),
+            (widened[self.root], widened[state_file]),
+            "the measured facts are the planted modes, not the mount's",
+        )
+        self.assertEqual(measured.verdict, gate.DEGRADED)
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(measured, allow_degraded=False)
+        self.assertIn(gate.DEGRADED_ENV, str(refused.exception))
+        self.assertTrue(gate.admit(measured, allow_degraded=True))
+
+        narrow = {
+            self.root: widened[self.root] & ~owner_only,
+            state_file: widened[state_file] & ~owner_only,
+        }
+        patcher, sampled = plant_stat_modes(narrow)
+        with patcher:
+            measured = gate.measure(self.root)
+        self.assertEqual(set(sampled), {self.root, state_file})
+        self.assertEqual(
+            (measured.facts["directory_mode"], measured.facts["file_mode"]),
+            (narrow[self.root], narrow[state_file]),
+            "the narrow plant is the mode the gate measured",
+        )
+        self.assertEqual(measured.verdict, gate.ENFORCED)
+        self.assertTrue(gate.admit(measured, allow_degraded=False))
+
+        # The honest read of the mount, once the plant is gone, is unchanged.
         self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
 
     def test_an_absent_root_is_unmeasured_and_never_admitted(self):
