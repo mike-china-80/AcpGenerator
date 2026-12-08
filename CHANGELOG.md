@@ -206,7 +206,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the run count once, as **five** for the code they measure, and the red-first row for the
   previous round's items names the plant each item has (`RG-56`, `RG-57`), and one bare
   local account name is redacted from the carriers that carried it (`RG-60`). Measured:
-  four full discovers at this code, `Ran 2011 tests`, `OK (skipped=11)`, exit 0, and `0`
+  five full discovers at this code, `Ran 2011 tests`, `OK (skipped=11)`, exit 0, and `0`
   trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after each of
   them (`RD-225`…`RD-230`).
 
