@@ -29,6 +29,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import pins
+
 
 class DeliveryError(Exception):
     pass
@@ -39,8 +41,9 @@ RELEASE_RE = re.compile(r"release\s+v(\d+\.\d+\.\d+)", re.IGNORECASE)
 SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE | re.MULTILINE)
 
 # The release authority: the one file under `spec/` that carries the `Version`
-# row. Its path is written here once and nowhere else (spec Part A section 20 V4).
-AUTHORITY_SPEC_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
+# row. The path literal lives in `pins.py` and is aliased here, so the tree holds
+# **one** literal and not two (`Part B §20.1 V4`, plan `D-33`).
+AUTHORITY_SPEC_PATH = pins.AUTHORITY_PATH
 
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
@@ -227,17 +230,16 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
 
     log(f"delivery: fetching origin and merging {task} into {integration} (--no-ff)")
     git(workspace, "fetch", "origin")
-    remote_ref = f"origin/{task}"
-    if git(workspace, "rev-parse", "--verify", "--quiet", remote_ref, check=False).returncode != 0:
-        log(f"delivery: {remote_ref} not found on origin; merging the local branch {task} "
-            f"(push the task branch first to deliver the remote one)")
-        merge_ref = task
-    else:
-        merge_ref = remote_ref
+    if push:
+        # What is delivered is the local branch. It is published first, so a
+        # commit nobody pushed cannot be left out; a diverged remote refuses
+        # here, before anything else changes.
+        git(workspace, "push", "origin", task)
+        log(f"delivery: {task} pushed")
     tmp = tempfile.mkdtemp(prefix="acp-deliver-")
     try:
         git(workspace, "worktree", "add", tmp, f"origin/{integration}")
-        git(tmp, "merge", "--no-ff", merge_ref, "-m", MERGE_MESSAGE.format(branch=task))
+        git(tmp, "merge", "--no-ff", task, "-m", MERGE_MESSAGE.format(branch=task))
         delivered = git(tmp, "rev-parse", "HEAD").stdout.strip()  # tmp is detached: HEAD is the merge
         if push:
             git(tmp, "push", "origin", f"HEAD:{integration}")

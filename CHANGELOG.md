@@ -26,6 +26,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Delivery could leave a run's commits behind** (source: operator report;
+  `spec/acpgen_and_monitor.spec` §11.1, `S1-31`): it merged `origin/<branch>`, so
+  unpushed commits were neither merged nor released, yet the run read as
+  delivered. The local task branch is now pushed, then merged.
 - **The console no longer waits on stdin** (source: operator request;
   `spec/acpgen_and_monitor.spec` `R-A-20`, §18, `S1-28`): `orchestration start`
   prints open operator decisions and exits 1 unless `--stdin` is given on a
@@ -1121,6 +1125,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   host, and one dead specification link in `L0.md` was repointed. **Superseded by
   `v1.17`:** the component now reads `1.17.0`, and the design corpus's own
   historical measurements are untouched by that move.
+
+- **The console's read tier is served on loopback, read-only** (source:
+  `spec/orchestrator_gui.spec` v2.1, section 14; plan of record
+  `docs/plans/orchestrator-gui-v3-plan-review.md`, artefact `L1` = `W1a` +
+  `W1b`): `python -m orchestration web --port 0` serves one page over the console
+  state on `127.0.0.1` only, behind a store gate that answers `ENFORCED`,
+  `DEGRADED` or `UNMEASURED`, fails closed and admits a degraded store only with
+  `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` (the literal `1`, refused before any
+  bind). `python -m orchestration.web.reader --root PATH` prints what the console
+  prints, through a `mode=ro`, `query_only` opener that takes no lock and
+  recovers nothing. Every response carries exactly five fixed security headers
+  and the console's own CSP literal, reads them off a literal set rather than the
+  module's own constant, and carries no `Server` banner; `Host` is mandatory,
+  `Origin` is checked when present, a non-loopback bind is refused before a
+  socket exists, and the page shows each run's recorded phase without any way to
+  change it. A store it cannot read - a hot journal, a writer past
+  `busy_timeout`, a schema it cannot parse - is refused closed with one fixed
+  `503` body and one masked stderr line. See
+  `docs/tasks/orchestrator-gui.md`.
 
 ### Removed
 

@@ -1,0 +1,225 @@
+"""The store gate: presence before verdict, three verdicts, fail closed (`R-OG-4.9`).
+
+Every assertion here is paired with the control that would make it redden. The
+``ENFORCED`` branch is proved on a **planted** mode, because this mount reports
+``0777`` and ``0666`` and ignores ``chmod``: an honest test on this host can only
+reach ``DEGRADED``, so the restrictive branch is read through the ``mode_of``
+seam (`D-43`, `RS-02`).
+"""
+
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+from orchestration.state import APPLICATION_ID, WorkflowError  # noqa: E402
+from orchestration.web import gate  # noqa: E402
+
+#: SQLite's own journal header magic, so the hot-journal fixture is an image of
+#: the file a writer leaves behind and not an arbitrary blob.
+JOURNAL_MAGIC = b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"
+
+
+def write_hot_journal(root):
+    """Lay a journal sidecar beside the state file, as an unfinished writer does."""
+
+    sidecar = Path(root) / gate.JOURNAL_SIDECAR
+    sidecar.write_bytes(JOURNAL_MAGIC + b"\0" * 8712)
+    return sidecar
+
+
+class GateVerdictTests(unittest.TestCase):
+    """F1: a seeded root on this mount is DEGRADED, and the facts are measured."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        seeder.seed(self.root, runs=1)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_seeded_root_measures_degraded_with_its_own_modes(self):
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.DEGRADED)
+        self.assertEqual(measured.facts["directory_mode"], gate.mode_of(self.root))
+        self.assertEqual(measured.facts["file_mode"], gate.mode_of(self.root / "state.sqlite3"))
+
+    def test_a_restrictive_mode_is_the_enforced_branch(self):
+        with mock.patch.object(
+            gate, "mode_of", side_effect=lambda path: 0o700 if path == self.root else 0o600
+        ):
+            measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.ENFORCED)
+        # The control: the same store without the plant is DEGRADED, so the
+        # assertion above is reading the planted mode and not the mount.
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+
+    def test_an_absent_root_is_unmeasured_and_never_admitted(self):
+        absent = Path(self.directory.name) / "never-created"
+        measured = gate.measure(absent)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        with self.assertRaises(gate.GateError):
+            gate.admit(measured, allow_degraded=True)
+        self.assertNotIn(str(absent), measured.reason)
+
+    def test_an_absent_state_file_is_unmeasured(self):
+        (self.root / "state.sqlite3").unlink()
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        with self.assertRaises(gate.GateError):
+            gate.admit(measured, allow_degraded=True)
+
+    def test_an_unstamped_file_is_unmeasured_and_a_stamped_one_is_not(self):
+        unstamped = Path(self.directory.name) / "other" / "state.sqlite3"
+        unstamped.parent.mkdir()
+        connection = sqlite3.connect(unstamped)
+        connection.execute("CREATE TABLE runs (id TEXT)")
+        connection.commit()
+        connection.close()
+        measured = gate.measure(unstamped.parent)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(gate.application_id_of(unstamped), 0)
+
+        # Positive control: the seeded store carries the console's application id,
+        # so the same measurement returns it rather than a zero.
+        self.assertEqual(gate.application_id_of(self.root / "state.sqlite3"), APPLICATION_ID)
+
+
+class GateAdmissionTests(unittest.TestCase):
+    """F2/F5: the opt-in admits exactly DEGRADED, and exactly the literal 1."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        seeder.seed(self.root, runs=1)
+        self.degraded = gate.measure(self.root)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_degraded_is_refused_without_the_opt_in_and_admitted_with_it(self):
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(self.degraded, allow_degraded=False)
+        self.assertNotIn(str(self.root), str(refused.exception))
+        self.assertIn(gate.DEGRADED_ENV, str(refused.exception))
+        self.assertTrue(gate.admit(self.degraded, allow_degraded=True))
+
+    def test_enforced_needs_no_opt_in(self):
+        enforced = gate.Gate(self.root, gate.ENFORCED, facts={})
+        self.assertTrue(gate.admit(enforced, allow_degraded=False))
+
+    def test_the_flag_admits_only_the_literal_one(self):
+        self.assertTrue(gate.allow_degraded({gate.DEGRADED_ENV: "1"}))
+        self.assertFalse(gate.allow_degraded({}))
+        for value in ("0", "true", "yes", "", " 1", "1 ", "2"):
+            with self.subTest(value=value):
+                with self.assertRaises(gate.GateError):
+                    gate.allow_degraded({gate.DEGRADED_ENV: value})
+
+    def test_the_verbose_flag_admits_only_the_literal_one(self):
+        self.assertTrue(gate.verbose({gate.VERBOSE_ENV: "1"}))
+        self.assertFalse(gate.verbose({}))
+        with self.assertRaises(gate.GateError):
+            gate.verbose({gate.VERBOSE_ENV: "on"})
+
+    def test_a_refusal_is_one_fixed_sentence_with_no_value_in_it(self):
+        for value in ("0.0.0.0", "::", "example.test", "10.0.0.1"):
+            with self.subTest(value=value):
+                with self.assertRaises(gate.GateError) as refused:
+                    gate.bind_address({gate.BIND_ENV: value})
+                self.assertNotIn(value, str(refused.exception))
+
+
+class UnclosedWriterTests(unittest.TestCase):
+    """`F10`/`F12`: a hot journal and a held lock each fail closed, and say so.
+
+    Both fixtures are paired with the control that makes them readable: the same
+    store without the sidecar, and the same store once the writer released it,
+    measures `DEGRADED` again - so neither assertion is reading the mount.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        seeder.seed(self.root, runs=1)
+        self.state_file = self.root / "state.sqlite3"
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_hot_journal_is_unmeasured_with_its_own_reason(self):
+        sidecar = write_hot_journal(self.root)
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_HOT_JOURNAL)
+        self.assertNotEqual(measured.reason, gate.REFUSAL_UNSTAMPED, "a refusal names its own cause")
+        self.assertNotIn(str(self.root), measured.reason)
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(measured, allow_degraded=True)
+        self.assertIn("hot journal", str(refused.exception))
+
+        # The control: the same store without the sidecar is DEGRADED and admitted.
+        sidecar.unlink()
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+
+    def test_an_empty_sidecar_is_not_a_hot_journal(self):
+        """A zero-byte sidecar is a clean writer's leftover, and is not refused."""
+
+        (self.root / gate.JOURNAL_SIDECAR).write_bytes(b"")
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+        write_hot_journal(self.root)
+        self.assertEqual(gate.measure(self.root).verdict, gate.UNMEASURED)
+
+    def test_a_writer_past_busy_timeout_is_unmeasured_and_named_locked(self):
+        digest = self.state_file.read_bytes()
+        writer = sqlite3.connect(self.state_file, timeout=gate.BUSY_TIMEOUT_SECONDS)
+        writer.execute("BEGIN EXCLUSIVE")
+        try:
+            measured = gate.measure(self.root)
+        finally:
+            writer.rollback()
+            writer.close()
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_LOCKED)
+        self.assertNotEqual(measured.reason, gate.REFUSAL_UNSTAMPED, "locked is not unstamped")
+        self.assertNotEqual(measured.reason, gate.REFUSAL_ABSENT)
+        self.assertNotIn(str(self.root), measured.reason)
+        with self.assertRaises(gate.GateError) as refused:
+            gate.admit(measured, allow_degraded=True)
+        self.assertIn("held by a writer", str(refused.exception))
+
+        # Two controls: the released store measures again, and the fixture moved
+        # no byte of it.
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+        self.assertEqual(self.state_file.read_bytes(), digest)
+
+
+class BindAddressTests(unittest.TestCase):
+    """F7: the address is a module literal; the variable can only take it away."""
+
+    def test_unset_and_loopback_keep_the_literal(self):
+        self.assertEqual(gate.bind_address({}), gate.HOST_ADDRESS)
+        self.assertEqual(gate.bind_address({gate.BIND_ENV: "127.0.0.1"}), "127.0.0.1")
+
+    def test_any_other_value_is_refused_before_any_bind(self):
+        for value in ("0.0.0.0", "localhost", "127.0.0.1:8080", " 127.0.0.1"):
+            with self.subTest(value=value):
+                with self.assertRaises(gate.GateError):
+                    gate.bind_address({gate.BIND_ENV: value})
+
+    def test_a_gate_error_is_a_workflow_error(self):
+        self.assertTrue(issubclass(gate.GateError, WorkflowError))
+
+
+if __name__ == "__main__":
+    unittest.main()

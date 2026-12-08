@@ -489,6 +489,10 @@ class RequirementDisciplineTests(unittest.TestCase):
         # existing ids, and eight mints - `R-A-34`..`-38` in the new section 21
         # and `R-A-39`..`-41` in section 11.5.
         declared += [f"R-A-{number:02d}" for number in range(34, 42)]
+        # The console GUI's component v2.1 landing (`T2a-1`, `S1-30`): twelve mints
+        # in the new section 22, `R-A-42`..`-53`, one web surface and its two
+        # declared listeners.
+        declared += [f"R-A-{number:02d}" for number in range(42, 54)]
         self.assertEqual(ids, declared)
         for held in ("R-A-22", "R-A-28", "R-A-29"):
             self.assertNotIn(held, ids, "a held id is not a landed id")
@@ -509,7 +513,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 30)]
+        expected = [f"S1-{number:02d}" for number in range(1, 32)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -972,7 +976,7 @@ class TranslatedComponentSpecTests(unittest.TestCase):
                 continue
             for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
                 matches.append((path.name, found.group(1)))
-        self.assertEqual(matches, [(AUTHORITY.name, "2.3.0")])
+        self.assertEqual(matches, [(AUTHORITY.name, "2.3.1")])
 
     def test_a_planted_version_row_reddens_the_uniqueness(self):
         with tempfile.TemporaryDirectory() as temporary:

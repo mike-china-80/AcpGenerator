@@ -1,0 +1,319 @@
+"""The loopback page: one route table, five headers, one CSP literal (`R-OG-4.8`).
+
+The server serves exactly the rows of :data:`ROUTE_TABLE`. A path outside it is
+``404``; a known path with a method outside its own row is ``405`` with an
+``Allow`` built from that row's method set and no other. There is no route that
+writes, no route that names the state root, and no asset fetched from anywhere
+but this directory.
+
+Every response carries the same five headers, and the ``Content-Security-Policy``
+value is :data:`CSP_LITERAL` byte for byte - the console's own literal, not the
+``default-src 'none'`` that ``acpgen gui`` serves for a page that loads nothing.
+A literal that admitted no stylesheet, no script and no poll would pass a
+byte-comparison while making this page unrenderable, so the pinned value is the
+one that admits the two same-origin assets and nothing else: no wildcard, no
+``unsafe-*``, no ``data:``, no nonce.
+
+``Host`` is mandatory and equal to the bound authority. ``Origin``, when present,
+is equal to this page's own origin; it is required on every non-safe method, and
+an absent ``Origin`` is admissible on ``GET`` and ``HEAD`` so that a local
+``curl /`` is answered rather than refused (`R-OG-8.5`).
+
+No response carries a `Server` banner (`R-A-51`), and a store that cannot be
+read is answered with one fixed `503` body and one masked stderr line: a failed
+read never reaches the client as a status-less reply or a traceback naming local
+paths. That path is **total** (`RD-33`): the read is caught by outcome rather
+than by an enumerated class list, so a class this module has never met is
+answered and not escaped, and :class:`ConsoleServer` replaces the library's
+traceback printer, so no exception reaches stderr as a traceback either.
+"""
+
+import html
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from .. import views
+from ..state import WorkflowError
+from . import gate
+from .reader import ReadOnlyStore, masked
+
+ASSETS = Path(__file__).resolve().parent / "assets"
+PAGE_TEMPLATE = "index.html"
+
+# The console's own literal. It admits the page's two same-origin assets and the
+# poll a later increment adds; it admits nothing else, and `acpgen gui`'s own
+# literal is untouched by this module.
+CSP_LITERAL = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+# The five headers, on every response, in this order.
+HEADERS = (
+    ("Content-Security-Policy", CSP_LITERAL),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cache-Control", "no-store"),
+    ("X-Frame-Options", "DENY"),
+)
+
+HTML_TYPE = "text/html; charset=utf-8"
+CSS_TYPE = "text/css; charset=utf-8"
+
+# One row per route: the path, its own method set, what it serves and its type.
+ROUTE_TABLE = (
+    ("/", ("HEAD", "GET"), "page", HTML_TYPE),
+    ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
+)
+METHOD_ORDER = ("HEAD", "GET", "POST")
+
+# The connect timeout and the header cap, both enforced before any route runs.
+CONNECT_TIMEOUT_SECONDS = 10
+MAX_HEADER_BYTES = 8192
+MAX_HEADER_COUNT = 40
+
+BANNER_FIRST = "orchestrator web console - read-only, loopback only"
+BANNER_SECOND = "listening on http://{authority}"
+
+BODY_FORBIDDEN = "Forbidden."
+BODY_NOT_FOUND = "Not found."
+BODY_METHOD = "Method not allowed."
+BODY_TOO_LARGE = "Request headers too large."
+BODY_UNAVAILABLE = "The console state is unavailable."
+
+REFUSAL_BIND = "Error: the console page could not bind its loopback port."
+
+# The error path is total (`RD-33`): a read that fails after a good open is
+# answered whatever class it raised, because a tuple of named classes lets the
+# next subclass - `IndexError` on a drifted schema - escape to a status-less
+# reply. The tuple is named so a test can narrow it to the previous class list
+# and watch the check redden.
+READ_FAILURES = (Exception,)
+
+
+def _route(method, path):
+    """``(row, status)`` for one request: 404, 405 or the row itself."""
+
+    target = path.split("?", 1)[0]
+    for row in ROUTE_TABLE:
+        if row[0] == target:
+            return row, (200 if method in row[1] else 405)
+    return None, 404
+
+
+def allow_header(row):
+    """The row's own method set, in declaration order, never the server's whole set."""
+
+    return ", ".join(name for name in METHOD_ORDER if name in row[1])
+
+
+def _escape(value):
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def render_page(store, authority, verdict):
+    """The page body: one row per run, and the two fixed notices.
+
+    Every value comes from the store through the read-only opener and is escaped;
+    the page carries no URL but its own authority, so nothing on it can be fetched
+    from another address.
+    """
+
+    runs = store.list_runs()
+    rows = []
+    for run in runs:
+        rows.append(
+            "<tr>"
+            f"<td>{_escape(run['id'])}</td>"
+            f"<td>{_escape(run['kind'])}</td>"
+            f"<td>{_escape(views.phase_label(run['phase']))}</td>"
+            f"<td>{_escape(run['created'])}</td>"
+            "</tr>"
+        )
+    template = (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
+    return (
+        template.replace("{{COUNT}}", str(len(runs)))
+        .replace("{{ROWS}}", "\n".join(rows) or '<tr><td colspan="4">No runs recorded.</td></tr>')
+        .replace("{{AUTHORITY}}", _escape(authority))
+        .replace("{{VERDICT}}", _escape(verdict))
+    )
+
+
+class ConsoleHandler(BaseHTTPRequestHandler):
+    """One request at a time, one fixed route table, five headers on every answer."""
+
+    # HTTP/1.0 closes the connection after each answer, so no keep-alive holds a
+    # socket the console stopped serving.
+    protocol_version = "HTTP/1.0"
+    timeout = CONNECT_TIMEOUT_SECONDS
+
+    def send_response(self, code, message=None):
+        """The status line and `Date` alone: no `Server` banner (`R-A-51`).
+
+        `BaseHTTPRequestHandler.send_response` adds a `Server` header built from
+        the two version strings; the console sets that banner on no answer, so the
+        strings it would print are not declared either.
+        """
+
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
+
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_HEAD(self):
+        self._dispatch("HEAD")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_PUT(self):
+        self._dispatch("PUT")
+
+    def do_PATCH(self):
+        self._dispatch("PATCH")
+
+    def do_DELETE(self):
+        self._dispatch("DELETE")
+
+    def do_OPTIONS(self):
+        self._dispatch("OPTIONS")
+
+    def log_message(self, fmt, *args):
+        """One INFO line on stdout per request, DEBUG with the verbose flag."""
+
+        if getattr(self.server, "verbose", False):
+            print(f"debug {self.address_string()} {fmt % args}", flush=True)
+
+    def _header_cap_exceeded(self):
+        if len(self.headers.items()) > MAX_HEADER_COUNT:
+            return True
+        return sum(len(name) + len(value) + 4 for name, value in self.headers.items()) > MAX_HEADER_BYTES
+
+    def _host_ok(self):
+        return self.headers.get("Host") == self.server.authority
+
+    def _origin_ok(self, method):
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return method in ("GET", "HEAD")
+        return origin == f"http://{self.server.authority}"
+
+    def _send(self, status, body, content_type=HTML_TYPE, extra=()):
+        payload = body.encode("utf-8")
+        self.send_response(status)
+        for name, value in HEADERS:
+            self.send_header(name, value)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        for name, value in extra:
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(payload)
+        print(f"{self.command} {self.path.split('?', 1)[0]} {status}", flush=True)
+
+    def _body(self, row):
+        if row[2] == "page":
+            store = ReadOnlyStore(self.server.root)
+            try:
+                return render_page(store, self.server.authority, self.server.verdict)
+            finally:
+                store.close()
+        name = row[2].split(":", 1)[1]
+        return (ASSETS / name).read_text(encoding="utf-8")
+
+    def _dispatch(self, method):
+        if self._header_cap_exceeded():
+            self._send(431, BODY_TOO_LARGE)
+            return
+        if not self._host_ok() or not self._origin_ok(method):
+            self._send(403, BODY_FORBIDDEN)
+            return
+        row, status = _route(method, self.path)
+        if status == 404:
+            self._send(404, BODY_NOT_FOUND)
+            return
+        if status == 405:
+            self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
+            return
+        try:
+            body = self._body(row)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._send(503, BODY_UNAVAILABLE)
+            return
+        self._send(200, body, content_type=row[3])
+
+
+class ConsoleServer(HTTPServer):
+    """The loopback socket, with the library's traceback printer replaced.
+
+    A failure `ConsoleHandler` cannot answer - a request line the parser rejects
+    mid-way, a socket that went away, a handle that raised before routing - is
+    handed to :meth:`handle_error`, whose default writes a traceback naming the
+    local module path and leaves the client without a status line (`TS-5-01`).
+    This override keeps the process log on `R-OG-9`'s one-line discipline; it
+    sends no status line, because the request was not answerable in the first
+    place.
+    """
+
+    def handle_error(self, request, client_address):
+        print(f"warning {masked(sys.exc_info()[1])}", file=sys.stderr, flush=True)
+
+
+def build_server(root, port, allow_degraded=False, verbose=False):
+    """Measure the store, then bind. A refusal happens before the socket exists."""
+
+    verdict = gate.measure(root)
+    gate.admit(verdict, allow_degraded)
+    server = ConsoleServer((gate.HOST_ADDRESS, port), ConsoleHandler)
+    server.root = Path(root)
+    server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
+    server.verdict = verdict.verdict
+    server.verbose = verbose
+    return server
+
+
+def serve(server):
+    """Print the two banner lines and serve until interrupted; exit status 0."""
+
+    if server.verdict == gate.DEGRADED:
+        print(
+            f"warning {gate.DEGRADED_ENV}=1 admitted a DEGRADED store",
+            file=sys.stderr,
+            flush=True,
+        )
+    print(BANNER_FIRST, flush=True)
+    print(BANNER_SECOND.format(authority=server.authority), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+def main(args, workspace):
+    """`python -m orchestration web [--root PATH] [--port N]`, on loopback only."""
+
+    root = Path(args.root) if getattr(args, "root", None) else Path(workspace) / ".acp-orchestrator"
+    port = getattr(args, "port", 0)
+    try:
+        verbose = gate.verbose()
+        allow_degraded = gate.allow_degraded()
+        authority = gate.bind_address()
+        server = build_server(root, port, allow_degraded=allow_degraded, verbose=verbose)
+    except (gate.GateError, WorkflowError) as exc:
+        print(f"Error: {exc}", file=sys.stderr, flush=True)
+        return 1
+    except OSError:
+        print(REFUSAL_BIND, file=sys.stderr, flush=True)
+        return 1
+    # `authority` is the module literal the socket was bound to; a refusal above
+    # is the only way an environment value can change it, and it changes nothing.
+    assert server.authority.startswith(f"{authority}:")
+    return serve(server)

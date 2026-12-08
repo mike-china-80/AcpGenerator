@@ -1,14 +1,18 @@
 # Orchestrator GUI — miroir lisible par un humain (français)
 
-> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte gouvernant est `spec/acpgen_and_monitor.spec`, et le composant qu'il décrivait a été retiré à `bf2a923`.
+> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte de composant qu'il reflète, `spec/orchestrator_gui.spec`, est en **version de composant v2.1**, un brouillon non en vigueur ; l'autorité gouvernante est `old_spec/acpgen_and_monitor.spec`.
 >
-> Dérivé de `spec/acpgen_and_monitor.spec` — l'autorité gouvernante ; ce miroir n'énonce aucune règle qu'elle n'énonce pas.
+> Dérivé de `spec/orchestrator_gui.spec` — le fichier .spec est l'autorité unique ; ce miroir n'énonce aucune règle qu'il n'énonce pas.
+>
+> Historique : le texte des versions v1.0 à v1.2 a été retiré de `spec/` à `bf2a923`. Il a été restauré en v2.0 et se trouve désormais en v2.1, toujours à l'état de brouillon, non en vigueur.
 
 ## Ce que c'est
 
-Une interface web, servie depuis un conteneur Docker, pour piloter le flux des
-runs de l'ACP (agent control plane) et les profils des agents dans `agents/`.
-Elle remplace l'idée initiale d'une fenêtre tkinter locale.
+Une interface web pour le flux des runs de l'ACP (agent control plane) et les
+profils des agents dans `agents/`. Elle remplace l'idée initiale d'une fenêtre
+tkinter locale. Ce cycle, la page et le service d'écriture côté hôte tournent
+sur l'hôte, en boucle locale uniquement ; la moitié conteneur a été reportée au
+cycle suivant (R-OG-14.5).
 
 ## Ce qu'on peut faire avec
 
@@ -37,7 +41,8 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
   it.`). Elle se lit `  phase <valeur>` sur chaque ligne de `list` et en
   ligne 1 de `status`. `issue-token --sandbox NAME sandbox_run` exige
   `--phase` ; toute autre opération `issue-token` l'interdit.
-- L'orchestrator est aussi intégrer dans gui pour pouvoir déclenché un flux sur les .spec ou .md en francais et anglais 
+- L'orchestrateur est aussi intégré à l'interface web pour déclencher un flux
+  sur les fichiers `.spec` ou `.md`, en français et en anglais (R-OG-11).
 
 ### Monitoring
 
@@ -54,11 +59,11 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
 - **MCP** : `mcp` — serveur stdio JSON-RPC, outils lecture seule
   (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
   token.
-- **Olloma** : le suivi du trafic Docker et l'inspection ne sont pas livrés —
+- **Ollama** : le suivi du trafic Docker et l'inspection ne sont pas livrés —
   un second contrôle dépenserait la seule action mutante de la surface locale
   (élément refusé, voir `docs/tasks/orchestrator-gui.md`).
 
-## Gestion des Flux et Pofile agent
+## Gestion des flux et des profils d'agent
 
 - **Suivre le flux** : liste des runs, statut de chaque étape rafraîchi chaque
   seconde, visionneuse de transcript avec suivi en direct, le tout redacté
@@ -68,13 +73,14 @@ Elle remplace l'idée initiale d'une fenêtre tkinter locale.
   l'option `recommended` clairement marquée. La page ne fait que les afficher —
   les réponses passent par l'`operator_delegate` dans le thread primaire.
 - **Parcourir les profils** : chaque profil `agents/*.md` avec la dimension de
-  qualité qu'il gate ; une édition de profil ne passe que par un brouillon
-  derrière une confirmation explicite.
+  qualité qu'il gate. La surface est en lecture seule : aucun contrôle
+  d'édition, d'enregistrement, de dépôt ou de brouillon (R-OG-7.5).
 - **Piloter le hub** : une API REST (`/api/hub/*`) pour qu'un hub externe lise
-  le statut agrégé, récupère les interrogations en attente, délivre leurs
-  réponses sous un token hub à usage unique, et monitore les jobs (étapes,
-  tentatives, retries, temps écoulé, registre des décisions). Chaque appel hub
-  est journalisé et redacté.
+  le statut agrégé, récupère les interrogations en attente et surveille les jobs
+  (étapes, tentatives, retries, temps écoulé, registre des décisions). Le hub
+  lit seulement : aucune route servie ne répond à une question et aucune ne
+  frappe ni ne consomme de token (R-OG-6.2, R-OG-10.7) ; chaque appel hub est
+  journalisé et redacté (R-OG-10.5).
 
 ## Gestion des abonnements et clés agent
 
@@ -90,11 +96,12 @@ jamais partagés avec un projet commun.
 - **Deux modes d'authentification** :
   - **Abonnement** : aucun champ de clé — la CLI Codex est « sur abonnement
     uniquement », elle ne prend pas de clé API.
-  - **Clé API** : champ masqué (`…FwAA`) avec « Remplacer la clé »,
-    « Enregistrer », « Retirer la clé ». La clé reste sur cette machine, dans
-    un fichier réservé à ton compte (ou dans le fichier de configuration de la
+  - **Clé API** : la zone de clé ne porte aucun caractère de clé et aucun
+    contrôle — une forme masquée constante (`********`) et, en texte inerte,
+    la commande hôte qui pose la clé. La clé reste sur cette machine, dans un
+    fichier réservé à ton compte (ou dans le fichier de configuration de la
     CLI) ; elle n'est jamais réaffichée ni partagée avec un projet, et aucun
-    secret n'entre dans le conteneur (R-OG-4.3).
+    secret n'entre dans le conteneur (R-OG-12.3, R-OG-4.3).
 - **Suivi d'utilisation** : pourcentage consommé et remise à zéro (session,
   `weekly_all`, fenêtre de 7 jours, abonnement mensuel) ; quota épuisé avec
   la date de refus et le relevé au dernier appel de la CLI ; quand le
@@ -123,16 +130,33 @@ jamais partagés avec un projet commun.
   OpenCode — plus lent et moins capable qu'un modèle en ligne, à réserver aux
   tâches simples.
 
+**Pas dans cette version.** Cinq contrôles fournisseurs sont refusés ce cycle et
+affichent une ligne `not in this build` nommant leur clause : les pourcentages
+d'utilisation (R-OG-12.4), la mesure propre au hub (R-OG-12.5), le bouton
+« Tester » (R-OG-12.6), « Mesurer » / « Télécharger » / « Désinstaller »
+(R-OG-13.3) et la sonde d'appel d'outil natif (R-OG-13.4). La règle qui les
+affiche est R-OG-13.5 ; les clauses restent dans le texte de composant.
+
 ## Comment ça tourne
 
-`docker build` depuis le Dockerfile à côté de la spec, puis `docker run` avec
-l'état de la console monté en lecture seule et le port publié sur la boucle
-locale uniquement (`127.0.0.1`). Un bind non-loopback est refusé. Aucun secret
-n'entre dans l'image ni dans son environnement. Arrêt propre sur SIGTERM.
+Ce cycle, la page et le service d'écriture côté hôte tournent sur l'hôte, en
+boucle locale uniquement (`127.0.0.1`), et un bind non-loopback est refusé.
+Chaque lecture ouvre l'état de la console en lecture seule ; l'unique service
+d'écriture est le seul ouvreur en écriture (R-OG-14.1, R-OG-14.4). Aucun secret
+n'entre dans une réponse, une ligne de journal, une ligne d'audit ou un fichier
+suivi (R-OG-8.7).
 
+La moitié conteneur — `docker build` depuis le Dockerfile à côté de la spec,
+`docker run` avec l'état de la console monté en lecture seule et le port publié
+sur la boucle locale uniquement, et l'arrêt propre sur SIGTERM — a été reportée
+au cycle suivant, qui la rouvre avec une image figée par condensat et son
+relevé de vulnérabilités (R-OG-14.5).
 
 ## Où sont les règles
 
 Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
-critères d'acceptation sont dans [spec/acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec)
-[AGENTS.md](../AGENTS.md) pour le flux de l'équipe de construction de se projet et le pin du blob. On ne construit pas le gui de monitoring.spec
+critères d'acceptation sont dans [spec/orchestrator_gui.spec](orchestrator_gui.spec),
+version de composant v2.1, un brouillon non en vigueur. Ce texte cite
+l'autorité gouvernante [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
+et [AGENTS.md](../AGENTS.md) porte le flux de l'équipe de construction de ce
+projet et le pin du blob. On ne construit pas le gui de monitoring.spec.
