@@ -1,0 +1,355 @@
+"""The seven console documents (`W2`, `R-OG-4.5`, `R-OG-4.6`, `R-OG-6.1`, `6.2`).
+
+One row per document in :data:`DOCUMENTS`, and the matrix is asserted against the
+route table: a page row that exists with no row here reddens, which is what keeps
+a later increment from adding a document the contract never measured (`RD-87`).
+
+What each row proves, in bytes, on a served page:
+
+* one `<title>` equal to its `<h1>`, one `<main>`, one `<nav aria-label="Main">`
+  with exactly one `aria-current="page"`, an `lang` attribute and a heading
+  sequence that never skips a level;
+* no `<form>`, no inline script, no inline style, and every subresource a
+  same-origin path - the crawl resolves each one to the bound authority, and a
+  planted external `<script src>` reddens the same scan;
+* the Auto-refresh toggle on `/`, `/runs/{id}` and `/questions` and nowhere else,
+  with `aria-pressed`, and a live region that is **empty in the served markup** so
+  no tick is ever announced (`RD-88`);
+* an empty state and a no-script state that exist before `app.js` runs;
+* no answer control anywhere: no `<textarea>`, no answer button, no route that
+  accepts an answer (`R-OG-6.2`).
+"""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration.web import server  # noqa: E402
+
+WEB_ROOT = REPO_ROOT / "orchestration" / "web"
+ASSETS = WEB_ROOT / "assets"
+
+#: The seven page documents of `RD-87`: pattern, the title the file must carry,
+#: and whether the Auto-refresh toggle belongs on it.
+DOCUMENTS = (
+    ("/", "Orchestrator console", True),
+    ("/runs/{id}", "Run detail", True),
+    ("/questions", "Open questions", True),
+    ("/profiles", "Role profiles", False),
+    ("/profiles/{id}", "Role profile", False),
+    ("/providers", "AI providers", False),
+    ("/ollama", "Ollama", False),
+)
+
+HEADING = re.compile(r"<h([1-6])[ >]")
+SUBRESOURCE = re.compile(r'(?:src|href)="([^"]+)"')
+
+
+def page_rows():
+    """The page patterns the route table carries, in declaration order."""
+
+    return [row[0] for row in server.ROUTE_TABLE if row[2].startswith("page")]
+
+
+def live_documents():
+    """The matrix rows whose page this commit serves (`RD-87`).
+
+    The matrix carries all seven documents from the first commit that renders
+    one, and each row is measured from the increment that lands its page. A page
+    row added to the route table without a row here, or a document dropped, both
+    redden :meth:`DocumentMatrixTests.test_the_matrix_has_one_row_per_page_route`.
+    """
+
+    served = set(page_rows())
+    return [row for row in DOCUMENTS if row[0] in served]
+
+
+class DocumentMatrixTests(unittest.TestCase):
+    """One row per document, and the matrix is the route table's own population."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=2, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def body(self, pattern):
+        path = pattern.replace("{id}", self.run_id).replace("{slug}", "runs_list")
+        status, _headers, body = self.running.get(path)
+        self.assertEqual(status, 200, f"{path}: {body[:200]}")
+        return path, body
+
+    def test_the_matrix_has_one_row_per_page_route(self):
+        self.assertEqual(len(DOCUMENTS), 7)
+        self.assertGreaterEqual(len(live_documents()), 1)
+        self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
+
+    def test_a_page_route_without_a_matrix_row_would_redden(self):
+        planted = page_rows() + ["/unmeasured"]
+        self.assertNotEqual(sorted(planted), sorted(row[0] for row in live_documents()))
+
+    def test_every_document_answers_200_with_its_own_title(self):
+        for pattern, title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                self.assertEqual(body.count("<title>"), 1)
+                self.assertIn(f"<title>{title}</title>", body)
+
+    def test_every_document_has_exactly_one_h1_equal_to_its_title(self):
+        for pattern, title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                self.assertEqual(body.count("<h1>"), 1)
+                self.assertIn(f"<h1>{title}</h1>", body)
+
+    def test_every_document_has_one_nav_one_main_and_one_current_marker(self):
+        for pattern, _title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                self.assertEqual(body.count('<nav aria-label="Main">'), 1)
+                self.assertEqual(body.count('aria-current="page"'), 1)
+                self.assertEqual(body.count("<main "), 1)
+                self.assertIn('lang="en"', body)
+
+    def test_the_current_marker_is_the_open_document(self):
+        for pattern, _title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                href = server.NAV_CURRENT.get(pattern, pattern).replace("{id}", self.run_id)
+                marked = re.search(r'<a href="([^"]+)" aria-current="page"', body)
+                self.assertIsNotNone(marked, "no aria-current marker")
+                self.assertEqual(marked.group(1), href)
+
+    def test_no_document_skips_a_heading_level(self):
+        for pattern, _title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                levels = [int(level) for level in HEADING.findall(body)]
+                self.assertEqual(levels[0], 1, levels)
+                self.assertEqual(len([level for level in levels if level == 1]), 1, levels)
+                previous = 0
+                for level in levels:
+                    self.assertLessEqual(level - previous, 1, f"skipped a level: {levels}")
+                    previous = level
+
+    def test_no_document_carries_a_form_or_an_inline_handler(self):
+        for pattern, _title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                self.assertNotIn("<form", body)
+                self.assertNotIn(" style=", body)
+                self.assertNotIn("<script>", body)
+                self.assertNotIn("onclick", body)
+                self.assertNotIn("type=\"password\"", body)
+
+
+class RefreshToggleTests(unittest.TestCase):
+    """One toggle, on three routes, with `aria-pressed` (`RD-88`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_the_toggle_is_on_exactly_the_three_polling_routes(self):
+        for pattern, _title, refresh in live_documents():
+            with self.subTest(document=pattern):
+                path = pattern.replace("{id}", self.run_id)
+                _status, _headers, body = self.running.get(path)
+                self.assertEqual(
+                    body.count('id="auto-refresh"'), 1 if refresh else 0, path
+                )
+
+    def test_the_toggle_carries_its_pressed_state_and_its_label(self):
+        _status, _headers, body = self.running.get("/")
+        self.assertIn('<button type="button" id="auto-refresh" aria-pressed="true"', body)
+        self.assertIn(">Auto-refresh</button>", body)
+
+    def test_a_page_without_the_toggle_carries_no_other_button(self):
+        for pattern in ("/profiles", "/providers", "/ollama"):
+            with self.subTest(document=pattern):
+                _status, _headers, body = self.running.get(pattern)
+                self.assertNotIn("<button", body)
+
+    def test_the_live_region_is_empty_in_the_served_markup(self):
+        for pattern in ("/", "/questions", f"/runs/{self.run_id}"):
+            with self.subTest(document=pattern):
+                _status, _headers, body = self.running.get(pattern)
+                region = re.search(
+                    r'<div class="live" id="live" aria-live="polite" '
+                    r'aria-atomic="true">(.*?)</div>',
+                    body,
+                    re.DOTALL,
+                )
+                self.assertIsNotNone(region, "no live region")
+                self.assertEqual(region.group(1).strip(), "", "the region starts empty")
+                self.assertEqual(body.count('aria-live="'), 1, "one live region")
+
+    def test_the_updated_timestamp_sits_outside_the_live_region(self):
+        _status, _headers, body = self.running.get("/")
+        updated = body.index('id="updated"')
+        live = body.index('id="live"')
+        self.assertLess(updated, live)
+        self.assertNotIn("Updated ", body, "the timestamp is written by the script only")
+
+    def test_the_no_script_state_exists_before_the_script_runs(self):
+        _status, _headers, body = self.running.get("/")
+        self.assertIn("<noscript>", body)
+        self.assertIn("reload this page to refresh it", body)
+
+    def test_the_empty_state_exists_before_the_script_runs(self):
+        def build(root):
+            run_ids = seeder.seed(root, runs=1, running=True, questions=False)
+            return run_ids
+
+        running = fixtures.RunningServer(build=build)
+        try:
+            _status, _headers, questions = running.get("/questions")
+            self.assertIn("No open questions.", questions)
+            _status, _headers, run_page = running.get(f"/runs/{running.run_ids[0]}")
+            self.assertIn("No open question for this run.", run_page)
+        finally:
+            running.close()
+
+
+class SameOriginTests(unittest.TestCase):
+    """Every subresource resolves to the bound authority, and a plant reddens (`4.6`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def subresources(self, body):
+        found = []
+        for value in SUBRESOURCE.findall(body):
+            if value.startswith("#"):
+                continue
+            found.append(value)
+        return found
+
+    def test_every_subresource_is_a_same_origin_path_and_answers_200(self):
+        for pattern, _title, _refresh in live_documents():
+            path = pattern.replace("{id}", self.run_id)
+            _status, _headers, body = self.running.get(path)
+            for reference in self.subresources(body):
+                with self.subTest(document=path, reference=reference):
+                    self.assertTrue(reference.startswith("/"), reference)
+                    self.assertNotIn("://", reference)
+                    status, _h, _b = self.running.get(reference)
+                    self.assertEqual(status, 200, reference)
+
+    def test_no_document_carries_an_absolute_url_outside_a_comment(self):
+        for pattern, _title, _refresh in live_documents():
+            path = pattern.replace("{id}", self.run_id)
+            _status, _headers, body = self.running.get(path)
+            with self.subTest(document=path):
+                self.assertNotIn("http://", body)
+                self.assertNotIn("https://", body)
+                self.assertNotIn("//cdn", body)
+
+    def test_a_planted_external_script_reddens_the_same_scan(self):
+        """The control: the scan looks at references, so a planted one is found."""
+
+        with (ASSETS / "index.html").open(encoding="utf-8") as handle:
+            template = handle.read()
+        planted = template.replace("</head>", '<script src="https://cdn.example/x.js"></script>\n</head>')
+        self.assertNotEqual(planted, template)
+        rendered = server.render_document(planted, "/", "<h2>x</h2>")
+        self.assertIn("https://cdn.example/x.js", rendered)
+        self.assertTrue(
+            any("://" in value for value in self.subresources(rendered)),
+            "the planted reference must be visible to the crawl",
+        )
+
+    def test_the_two_assets_are_served_from_the_same_directory(self):
+        for name, content_type in (("app.css", "text/css"), ("app.js", "javascript")):
+            with self.subTest(asset=name):
+                status, headers, body = self.running.get(f"/{name}")
+                self.assertEqual(status, 200)
+                self.assertIn(content_type, headers["Content-Type"])
+                self.assertTrue((ASSETS / name).read_text(encoding="utf-8").startswith(body[:20]))
+
+
+class NoAnswerPathTests(unittest.TestCase):
+    """`R-OG-6.2`: the page answers nothing and no route accepts an answer."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_no_page_carries_an_answer_control(self):
+        for pattern, _title, _refresh in live_documents():
+            path = pattern.replace("{id}", self.run_id)
+            _status, _headers, body = self.running.get(path)
+            with self.subTest(document=path):
+                self.assertNotIn("<textarea", body)
+                self.assertNotIn("<input", body)
+                self.assertNotIn("<select", body)
+                self.assertNotIn("<form", body)
+
+    def test_the_questions_page_says_where_an_answer_goes(self):
+        _status, _headers, body = self.running.get("/questions")
+        self.assertIn("operator_delegate", body)
+
+    def test_no_route_accepts_an_answer(self):
+        mutating = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
+        self.assertEqual(mutating, [], "no POST row lands before W6")
+
+    def test_the_recommended_marker_renders_on_exactly_one_option(self):
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        self.assertEqual(body.count("(recommended)"), 1)
+
+
+class RendererUnitTests(unittest.TestCase):
+    """The five slots, the escaping and the sanitised refusals, without a socket."""
+
+    def test_the_template_carries_exactly_five_slots(self):
+        text = (ASSETS / "index.html").read_text(encoding="utf-8")
+        slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
+        self.assertEqual(sorted(set(slots)), ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH"])
+
+    def test_a_rendered_document_leaves_no_unfilled_slot(self):
+        text = (ASSETS / "index.html").read_text(encoding="utf-8")
+        rendered = server.render_document(text, "/", "<h2>x</h2>", "<p>y</p>")
+        self.assertNotIn("{{", rendered)
+
+    def test_the_title_slot_is_escaped(self):
+        rendered = server.render_document("<title>{{PAGE}}</title>{{NAV}}", "/", "")
+        self.assertIn("<title>Orchestrator console</title>", rendered)
+
+    def test_a_named_failure_is_one_plain_sentence(self):
+        for sentence in (server.BODY_NOT_FOUND, server.BODY_FORBIDDEN, server.BODY_UNAVAILABLE):
+            with self.subTest(sentence=sentence):
+                self.assertTrue(sentence.endswith("."), sentence)
+                self.assertLess(len(sentence), 120)
+                self.assertNotIn("/", sentence, "no path in a rendered failure")
+
+
+if __name__ == "__main__":
+    unittest.main()

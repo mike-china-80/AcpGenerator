@@ -1,0 +1,340 @@
+"""The console's stylesheet, script and served-markup contract (`W2`, `R-OG-4.5`).
+
+Rendered pixels are out of reach of this host (`BLK-WEB-RENDER`, `RS-04`), so
+this module asserts the **in-process** limb of the accessibility contract, source
+level: the declared colour pairs and their ratios, the focus ring, the motion and
+text rules, the target size, the live region, the reference scan that keeps every
+subresource on this origin, and the script's own discipline.
+
+Each assertion that could pass vacuously carries its control: a demoted ratio
+reddens the contrast check, a planted external reference reddens the reference
+scan, and a stylesheet that lost `:focus-visible` reddens the focus check because
+the check reads a copy of the file rather than trusting the shipped one.
+"""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration.web import server  # noqa: E402
+
+WEB_ROOT = REPO_ROOT / "orchestration" / "web"
+ASSETS = WEB_ROOT / "assets"
+CSS = (ASSETS / "app.css").read_text(encoding="utf-8")
+SCRIPT = (ASSETS / "app.js").read_text(encoding="utf-8")
+
+#: The reference attributes a served page may use to reach another address
+#: (`R-OG-4.6`). The scan is a **reference** scan and not a substring scan: a URL
+#: in prose is not a fetch, and a fetch is what this clause forbids.
+REFERENCE_PATTERN = re.compile(
+    r'(?:src|href|action|poster|cite)="([^"]*)"|@import\s+["\']([^"\']+)["\']|url\(([^)]*)\)'
+)
+
+#: A declared pair of `app.css`, in the comment form the file carries.
+PAIR_PATTERN = re.compile(r"--([a-z-]+) on --([a-z-]+) (text|non-text)")
+TOKEN_PATTERN = re.compile(r"^\s*--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;", re.MULTILINE)
+
+MIN_TEXT_RATIO = 4.5
+MIN_NON_TEXT_RATIO = 3.0
+MIN_TARGET_PX = 24
+
+
+def tokens(text=CSS):
+    """The declared colour tokens of the stylesheet, by name."""
+
+    return {name: value for name, value in TOKEN_PATTERN.findall(text)}
+
+
+def relative_luminance(colour):
+    """WCAG 2.2's relative luminance of one `#rrggbb` value."""
+
+    value = colour.lstrip("#")
+    channels = [int(value[index:index + 2], 16) / 255 for index in (0, 2, 4)]
+    linear = [
+        channel / 12.92 if channel <= 0.03928 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(first, second):
+    """The contrast ratio of two `#rrggbb` values."""
+
+    one, two = relative_luminance(first), relative_luminance(second)
+    lighter, darker = max(one, two), min(one, two)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def references(text):
+    """Every reference a document carries, from the four attributes and two CSS forms."""
+
+    found = []
+    for match in REFERENCE_PATTERN.finditer(text):
+        value = next((group for group in match.groups() if group), "")
+        if value:
+            found.append(value)
+    return found
+
+
+class ContrastTests(unittest.TestCase):
+    """`1.4.3` and `1.4.11`: every declared pair reaches its ratio."""
+
+    def test_the_stylesheet_declares_at_least_three_pairs(self):
+        pairs = PAIR_PATTERN.findall(CSS)
+        self.assertGreaterEqual(len(pairs), 3, "a declared set of two proves nothing")
+
+    def test_every_declared_pair_reaches_its_ratio(self):
+        palette = tokens()
+        for foreground, background, kind in PAIR_PATTERN.findall(CSS):
+            with self.subTest(pair=f"{foreground} on {background}", kind=kind):
+                self.assertIn(foreground, palette)
+                self.assertIn(background, palette)
+                ratio = contrast(palette[foreground], palette[background])
+                floor = MIN_TEXT_RATIO if kind == "text" else MIN_NON_TEXT_RATIO
+                self.assertGreaterEqual(round(ratio, 2), floor, f"{ratio:.2f} < {floor}")
+
+    def test_a_demoted_pair_reddens_the_same_check(self):
+        """The control: the check reads values, so a bad value must fail it."""
+
+        palette = {"ink": "#cccccc", "paper": "#ffffff"}
+        ratio = contrast(palette["ink"], palette["paper"])
+        self.assertLess(ratio, MIN_TEXT_RATIO)
+
+    def test_the_body_ink_and_paper_are_the_declared_pair(self):
+        palette = tokens()
+        self.assertGreaterEqual(contrast(palette["ink"], palette["paper"]), MIN_TEXT_RATIO)
+
+
+class ThemeTests(unittest.TestCase):
+    """A dark scheme is declared once, in one of the two admitted forms."""
+
+    def test_exactly_one_theme_declaration_is_present(self):
+        has_scheme = "color-scheme:" in CSS
+        has_dark_block = "prefers-color-scheme" in CSS
+        self.assertEqual(
+            [has_scheme, has_dark_block].count(True), 1,
+            "either a color-scheme declaration or a dark token block, never both",
+        )
+
+    def test_the_declared_scheme_is_a_known_value(self):
+        found = re.search(r"color-scheme:\s*([a-z ]+);", CSS)
+        self.assertIsNotNone(found)
+        self.assertIn(found.group(1).strip(), ("light", "dark", "light dark"))
+
+
+class FocusTests(unittest.TestCase):
+    """`2.4.7`: a visible ring on both interactive elements, and no rule that resets it."""
+
+    def test_the_focus_rule_covers_a_and_button(self):
+        self.assertIn("a:focus-visible", CSS)
+        self.assertIn("button:focus-visible", CSS)
+
+    def test_the_ring_is_at_least_two_pixels_and_never_none(self):
+        block = re.search(r"a:focus-visible,\s*button:focus-visible\s*\{(.*?)\}", CSS, re.DOTALL)
+        self.assertIsNotNone(block, "the ring rule must be one block, as declared")
+        body = block.group(1)
+        width = re.search(r"outline(?:-width)?:\s*(\d+)px", body)
+        self.assertIsNotNone(width, body)
+        self.assertGreaterEqual(int(width.group(1)), 2)
+
+    def test_no_rule_resets_the_outline(self):
+        self.assertIsNone(re.search(r"outline:\s*(?:none|0)\b", CSS))
+        self.assertIsNone(re.search(r"outline-style:\s*none", CSS))
+
+    def test_a_reset_rule_would_redden_the_same_scan(self):
+        planted = CSS + "\na:focus-visible { outline: none; }\n"
+        self.assertIsNotNone(re.search(r"outline:\s*(?:none|0)\b", planted))
+
+
+class MotionAndTextTests(unittest.TestCase):
+    """`1.4.4`, `1.4.10`, `2.3.3` and `2.5.8`: the reading and pointing rules."""
+
+    def test_reduced_motion_zeroes_the_declared_transitions(self):
+        self.assertIn("@media (prefers-reduced-motion: reduce)", CSS)
+        block = re.search(
+            r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", CSS, re.DOTALL
+        )
+        self.assertIsNotNone(block)
+        body = block.group(1)
+        self.assertIn("transition: none", body)
+        self.assertIn("animation: none", body)
+
+    def test_no_text_is_forced_into_a_fixed_height(self):
+        self.assertIsNone(re.search(r"(?:^|[\s{;])height:\s*\d+px", CSS))
+        self.assertIsNone(re.search(r"overflow:\s*hidden", CSS))
+
+    def test_the_body_text_size_is_at_least_sixteen_pixels(self):
+        found = re.search(r"font:\s*(100%|[0-9.]+px)/", CSS)
+        self.assertIsNotNone(found, "the body font must be declared in relative or pixel terms")
+        value = found.group(1)
+        self.assertEqual(value, "100%", "a relative size keeps the reader's own setting")
+
+    def test_no_declared_minimum_width_forces_horizontal_scrolling(self):
+        for value in re.findall(r"min-width:\s*(\d+)px", CSS):
+            with self.subTest(min_width=value):
+                self.assertLessEqual(int(value), 320)
+
+    def test_a_wide_table_scrolls_rather_than_widening_the_page(self):
+        self.assertIn("overflow-x: auto", CSS)
+        self.assertNotIn("overflow-x: hidden", CSS)
+
+    def test_every_interactive_target_declares_the_minimum_size(self):
+        block = re.search(r"nav a,\s*button,\s*a\s*\{(.*?)\}", CSS, re.DOTALL)
+        self.assertIsNotNone(block)
+        body = block.group(1)
+        height = re.search(r"min-height:\s*(\d+)px", body)
+        width = re.search(r"min-width:\s*(\d+)px", body)
+        self.assertIsNotNone(height)
+        self.assertIsNotNone(width)
+        self.assertGreaterEqual(int(height.group(1)), MIN_TARGET_PX)
+        self.assertGreaterEqual(int(width.group(1)), MIN_TARGET_PX)
+
+    def test_no_external_font_or_import_is_declared(self):
+        self.assertNotIn("@import", CSS)
+        self.assertNotIn("@font-face", CSS)
+        self.assertNotIn("url(", CSS)
+
+
+class ReferenceScanTests(unittest.TestCase):
+    """`R-OG-4.6`: every reference is a path on this origin, and a plant reddens."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_every_reference_in_every_served_document_is_a_local_path(self):
+        patterns = [row[0] for row in server.ROUTE_TABLE if row[2].startswith("page")]
+        self.assertTrue(patterns)
+        for pattern in patterns:
+            path = pattern.replace("{id}", self.run_id)
+            _status, _headers, body = self.running.get(path)
+            for reference in references(body):
+                with self.subTest(document=path, reference=reference):
+                    self.assertTrue(reference.startswith(("/", "#")), reference)
+                    self.assertNotIn("//", reference)
+
+    def test_the_assets_are_themselves_free_of_external_references(self):
+        for name in ("app.css", "app.js"):
+            for reference in references((ASSETS / name).read_text(encoding="utf-8")):
+                with self.subTest(asset=name, reference=reference):
+                    self.assertTrue(reference.startswith("/"), reference)
+
+    def test_a_planted_external_script_reddens_the_scan(self):
+        planted = '<script src="https://cdn.example/x.js"></script>'
+        found = references(planted)
+        self.assertEqual(found, ["https://cdn.example/x.js"])
+        self.assertFalse(found[0].startswith("/"))
+
+    def test_a_url_in_prose_is_not_a_fetch_and_is_not_a_finding(self):
+        prose = "<p>See 127.0.0.1:11434/v1 for the local model.</p>"
+        self.assertEqual(references(prose), [])
+
+
+class ScriptDisciplineTests(unittest.TestCase):
+    """The console's one script: no kill, no spawn, no rebuild, one poll."""
+
+    def test_the_script_never_kills_or_spawns(self):
+        for forbidden in ("os.kill", "child_process", "exec", "eval(", "document.write"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, SCRIPT)
+
+    def test_the_poll_interval_is_one_second(self):
+        self.assertIn("var POLL_MS = 1000;", SCRIPT)
+
+    def test_the_poll_runs_only_while_the_toggle_is_pressed(self):
+        self.assertIn('toggle.getAttribute("aria-pressed") === "true"', SCRIPT)
+        self.assertIn("clearInterval", SCRIPT)
+
+    def test_the_live_region_is_written_only_on_a_change(self):
+        self.assertIn("changes.length === 0", SCRIPT)
+        self.assertNotIn("setInterval(announce", SCRIPT)
+
+    def test_the_script_declares_no_absolute_url(self):
+        self.assertNotIn("http://", SCRIPT)
+        self.assertNotIn("https://", SCRIPT)
+
+    def test_the_script_reaches_only_the_three_documented_endpoints(self):
+        for path in ("/api/runs", "/api/hub/questions", '"/api/runs/"'):
+            with self.subTest(path=path):
+                self.assertIn(path, SCRIPT)
+        self.assertNotIn("/api/tokens", SCRIPT)
+
+    def test_the_script_keeps_focus_and_selection(self):
+        for forbidden in (".focus(", "scrollTop", "innerHTML", "replaceChild"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, SCRIPT)
+
+
+class ServedMarkupTests(unittest.TestCase):
+    """`4.1.3`, `3.3.1` and `3.3.3`: one live region, one sentence per failure."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_the_live_region_is_polite_and_atomic(self):
+        _status, _headers, body = self.running.get("/")
+        self.assertEqual(body.count('aria-live="polite"'), 1)
+        self.assertEqual(body.count('aria-atomic="true"'), 1)
+
+    def test_a_refusal_body_is_one_plain_sentence_naming_the_cause(self):
+        for path, expected in (("/nothing", server.BODY_NOT_FOUND),):
+            status, _headers, body = self.running.get(path)
+            self.assertEqual(status, 404)
+            self.assertEqual(body, expected)
+            self.assertEqual(len(body.split(".")), 2, "one sentence, one full stop")
+            self.assertTrue(body[0].isupper())
+
+    def test_an_unavailable_store_answers_one_plain_sentence(self):
+        """A stamped store with no schema: the read fails and the answer is one line."""
+
+        import sqlite3
+
+        from orchestration.state import APPLICATION_ID
+
+        def build(root):
+            root.mkdir(parents=True, exist_ok=True)
+            connection = sqlite3.connect(root / "state.sqlite3")
+            try:
+                connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+                connection.commit()
+            finally:
+                connection.close()
+
+        running = fixtures.RunningServer(build=build)
+        try:
+            status, _headers, body = running.get("/")
+        finally:
+            running.close()
+        self.assertEqual(status, 503)
+        self.assertEqual(body, server.BODY_UNAVAILABLE)
+        self.assertTrue(body.endswith("."))
+
+    def test_every_served_header_set_is_the_five_plus_framing(self):
+        _status, headers, _body = self.running.get("/")
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+
+
+if __name__ == "__main__":
+    unittest.main()

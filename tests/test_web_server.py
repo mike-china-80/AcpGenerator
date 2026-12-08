@@ -93,21 +93,18 @@ def stamped_store_without_tables(root):
 
 
 def drifted_schema_store(root):
-    """A console-stamped store whose `runs` table lacks the columns the page reads.
+    """A console-stamped store whose `runs` table lost a column the page prints.
 
-    The stamp satisfies the gate and the open succeeds; ``kind`` is missing, so
-    `render_page` raises `IndexError` on the one row the page reads and no
-    enumerated catch tuple reaches it - the defect `TS-5-01` reproduced.
+    The drift is made on a real seeded store, by dropping `kind` - a statement
+    SQLite 3.35 and later accept. Every read before the page's own row access
+    succeeds, and ``run["kind"]`` then raises `IndexError`, which is the class the
+    read tier's original enumerated catch list did not name (`TS-5-01`).
     """
 
+    seeder.seed(root, runs=1, running=False, questions=False)
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
-        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-        connection.execute("CREATE TABLE runs (id TEXT, created TEXT)")
-        connection.execute(
-            "INSERT INTO runs (id, created) VALUES (?, ?)",
-            ("run-1", "2026-01-01T00:00:00Z"),
-        )
+        connection.execute("ALTER TABLE runs DROP COLUMN kind")
         connection.commit()
     finally:
         connection.close()
@@ -204,7 +201,12 @@ class PageTests(unittest.TestCase):
         for run_id in self.running.run_ids:
             self.assertIn(run_id, body)
         self.assertIn("dev", body)
-        self.assertIn("This page is read-only in this build.", body)
+        # `RD-90`: the copy says what is read and where the three writes go. The
+        # sentence it replaces ("read-only in this build") is false once the
+        # mutating routes land, and a false sentence inside the served markup is
+        # exactly what the refusal scan refuses.
+        self.assertIn("go through the host-side write service", body)
+        self.assertNotIn("read-only in this build", body)
 
     def test_the_container_is_named_once_and_no_external_url_is_served(self):
         _, _, body = self.running.request("GET", "/")
@@ -213,15 +215,25 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("://", body)
 
     def test_the_page_carries_the_in_process_accessibility_set(self):
-        """`R-OG-4.5`: the structure a keyboard and a screen reader need, in bytes."""
+        """`R-OG-4.5`: the structure a keyboard and a screen reader need, in bytes.
+
+        The no-script limb is the **guard move** of `RD-86`: the page now carries
+        one same-origin `app.js` under the pinned CSP, and no inline script and no
+        inline style. A page that lost the external reference, gained a second
+        one, or inlined a handler reddens here.
+        """
 
         _, _, body = self.running.request("GET", "/")
         self.assertIn('<html lang="en">', body)
         self.assertIn("<h1>", body)
         self.assertIn('scope="col"', body)
         self.assertIn("<th", body)
-        self.assertNotIn("<script", body)
-        self.assertNotIn("style=", body)
+        self.assertNotIn("<script>", body, "no inline script")
+        self.assertNotIn(" style=", body, "no inline style")
+        self.assertEqual(body.count("<script "), 1, "one script element")
+        self.assertIn('<script src="/app.js" defer></script>', body)
+        self.assertNotIn("onclick", body)
+        self.assertNotIn('type="password"', body)
 
     def test_the_five_headers_are_exactly_the_spec_set_on_200_403_404_405(self):
         """`R-A-51`: the five names, their values, and no sixth header.
@@ -389,7 +401,7 @@ class UnreadableStoreTests(unittest.TestCase):
             running.close()
         self.assertEqual(status, 200)
         self.assertEqual(header_problems(received), [])
-        self.assertIn("This page is read-only in this build.", body)
+        self.assertIn("go through the host-side write service", body)
 
 
 class TotalErrorPathTests(unittest.TestCase):
@@ -469,7 +481,7 @@ class TotalErrorPathTests(unittest.TestCase):
         running = RunningServer(runs=1)
         try:
             failure = sqlite3.OperationalError(str(running.root / gate.STATE_FILE_NAME))
-            with mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+            with mock.patch.object(server, "render_page", side_effect=failure):
                 with redirect_stderr(io.StringIO()) as captured:
                     status, received, body = running.request("GET", "/")
             self.assertEqual(status, 503)
@@ -485,7 +497,7 @@ class TotalErrorPathTests(unittest.TestCase):
             # The control: demoting the masking to the raw text puts the path back,
             # which is what this check refuses.
             with mock.patch.object(server, "masked", str), \
-                 mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+                 mock.patch.object(server, "render_page", side_effect=failure):
                 with redirect_stderr(io.StringIO()) as demoted:
                     status, _, _ = running.request("GET", "/")
             self.assertEqual(status, 503)
@@ -551,7 +563,7 @@ class EscapingTests(unittest.TestCase):
             with self.subTest(field=value):
                 self.assertIn(html.escape(value), body)
                 self.assertNotIn(value, body, "the raw value reached the page")
-        self.assertNotIn("<script", body)
+        self.assertNotIn("<script>alert", body)
         self.assertNotIn("<img", body)
         # The quote limb: this row prints both characters, so `quote=True` is
         # observable and `quote=False` is not.

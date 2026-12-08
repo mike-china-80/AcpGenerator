@@ -74,7 +74,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # encoded separator cannot reach a handler as a decoded one.
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
+    ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
+    ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
+    ("/app.js", ("HEAD", "GET"), "asset:app.js", JS_TYPE),
     ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
     ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
     ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
@@ -248,8 +251,177 @@ def _escape(value):
     return html.escape("" if value is None else str(value), quote=True)
 
 
+# The one navigation block (`R-OG-4.5`): a labelled list, and exactly one
+# `aria-current="page"` on the document that is open.
+NAV_ITEMS = (
+    ("/", "Runs"),
+    ("/questions", "Questions"),
+    ("/profiles", "Profiles"),
+    ("/providers", "Providers"),
+    ("/ollama", "Ollama"),
+)
+
+# The three routes that carry the Auto-refresh toggle, and no other (`RD-88`).
+REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")
+
+# A detail page marks its own section in the navigation.
+NAV_CURRENT = {"/runs/{id}": "/", "/profiles/{id}": "/profiles"}
+
+# The document title of each page, which is also its `<h1>` (`2.4.6`).
+PAGE_TITLES = {
+    "/": "Orchestrator console",
+    "/runs/{id}": "Run detail",
+    "/questions": "Open questions",
+    "/profiles": "Role profiles",
+    "/profiles/{id}": "Role profile",
+    "/providers": "AI providers",
+    "/ollama": "Ollama",
+}
+
+REFRESH_LABEL = "Auto-refresh"
+
+
+def nav_block(current):
+    """The one `<nav>`: one labelled list, one `aria-current`, no client routing.
+
+    A nav entry is rendered only when its document is a row of the route table,
+    so the served navigation never links to a page this build does not answer -
+    the increment that lands a page adds its entry, and the crawl that resolves
+    every served reference keeps passing. A detail page marks its own section:
+    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`.
+    """
+
+    section = NAV_CURRENT.get(current, current)
+    available = {row[0] for row in ROUTE_TABLE if row[2].startswith("page")}
+    items = []
+    for path, label in NAV_ITEMS:
+        if path not in available:
+            continue
+        marker = ' aria-current="page"' if path == section else ""
+        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}</a></li>')
+    return '<nav aria-label="Main">\n<ul>\n' + "\n".join(items) + "\n</ul>\n</nav>"
+
+
+def refresh_block(current):
+    """One toggle, named, on the three polling routes and on no other."""
+
+    if current not in REFRESH_ROUTES:
+        return ""
+    return (
+        f'<button type="button" id="auto-refresh" aria-pressed="true"'
+        f' data-poll="{_escape(current)}">{REFRESH_LABEL}</button>'
+    )
+
+
+def render_document(template, current, main, aside=""):
+    """One of the seven documents: five slots, one template, one `<h1>`."""
+
+    return (
+        template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
+        .replace("{{NAV}}", nav_block(current))
+        .replace("{{REFRESH}}", refresh_block(current))
+        .replace("{{MAIN}}", main)
+        .replace("{{ASIDE}}", aside)
+    )
+
+
+def _template():
+    return (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
+
+
+def refusal_row(clause, heading, note):
+    """One `not in this build` row: static, inert, naming its own clause (`R-OG-13.5`)."""
+
+    return (
+        f'<article class="refusal" data-clause="{_escape(clause)}">'
+        f"<h3>{_escape(heading)}</h3>"
+        f'<p>{_escape(views_json.REFUSAL_LITERAL)}: {_escape(clause)}. {_escape(note)}</p>'
+        "</article>"
+    )
+
+
+def render_run_page(store, run_id, authority, verdict):
+    """One run: its state, its steps and its open questions (`R-OG-5.2`, `6.1`)."""
+
+    detail = views_json.run_detail(store, run_id)
+    run = detail["run"]
+    rows = []
+    for step in detail["steps"]:
+        attempt = step["current_attempt"] if step["current_attempt"] is not None else "-"
+        rows.append(
+            "<tr>"
+            f"<td>{_escape(step['name'])}</td>"
+            f'<td data-state-for="{_escape(run_id)}/{_escape(step["name"])}">'
+            f"{_escape(step['status'])}</td>"
+            f"<td>{_escape(attempt)}</td>"
+            f"<td>{_escape(step['started'] or '-')}</td>"
+            "</tr>"
+        )
+    body = (
+        f"<h2>Run {_escape(run['id'])}</h2>"
+        f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
+        f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
+        "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Step</th><th scope="col">Status</th>'
+        '<th scope="col">Attempt</th><th scope="col">Started</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="4">No steps recorded.</td></tr>')
+        + "\n</tbody>\n</table>"
+        + questions_block(store.questions(run_id), run_id)
+    )
+    return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_questions_page(store, authority, verdict):
+    """Every open question, across every run, with its numbered options (`6.1`)."""
+
+    report = views_json.od_report(store)
+    body = (
+        f'<h2>Open questions (<span data-open-questions>{report["count"]}</span>)</h2>'
+        f'<p>Answers go through the operator_delegate in the primary thread; nothing is '
+        f"answered from this page.</p>"
+    )
+    if not report["entries"]:
+        body += '<p class="empty">No open questions.</p>'
+    for entry in report["entries"]:
+        body += questions_block([{"question": {
+            "ordinal": entry["ordinal"],
+            "text": entry["text"],
+        }, "options": entry["options"]}], entry["run_id"])
+    return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
+
+
+def questions_block(questions, run_id):
+    """One block per question: numbered options, the recommended one marked."""
+
+    if not questions:
+        return '<p class="empty">No open question for this run.</p>'
+    lines = [f"<h3>Questions for {_escape(run_id)}</h3>"]
+    for index, entry in enumerate(questions, 1):
+        question = entry["question"]
+        lines.append(f"<h4>Q{index} {_escape(question['text'])}</h4>")
+        lines.append("<ol>")
+        for option in entry["options"]:
+            ordinal = option.get("option_ordinal", option.get("ordinal"))
+            marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
+            lines.append(
+                f'<li value="{_escape(ordinal)}">{_escape(option["label"])}'
+                f'<span class="recommended">{_escape(marker)}</span></li>'
+            )
+        lines.append("</ol>")
+    return "\n".join(lines)
+
+
+def aside_verdict(authority, verdict):
+    return f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
+
+
+def footer(aside):
+    return aside
+
+
 def render_page(store, authority, verdict):
-    """The page body: one row per run, and the two fixed notices.
+    """The runs page: one row per run, and the two fixed notices.
 
     Every value comes from the store through the read-only opener and is escaped;
     the page carries no URL but its own authority, so nothing on it can be fetched
@@ -259,21 +431,35 @@ def render_page(store, authority, verdict):
     runs = store.list_runs()
     rows = []
     for run in runs:
+        state, _current = views.run_state(store, run["id"])
         rows.append(
             "<tr>"
-            f"<td>{_escape(run['id'])}</td>"
+            f'<td><a href="/runs/{_escape(run["id"])}">{_escape(run["id"])}</a></td>'
             f"<td>{_escape(run['kind'])}</td>"
             f"<td>{_escape(views.phase_label(run['phase']))}</td>"
+            f'<td data-state-for="{_escape(run["id"])}">{_escape(state)}</td>'
             f"<td>{_escape(run['created'])}</td>"
             "</tr>"
         )
-    template = (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
-    return (
-        template.replace("{{COUNT}}", str(len(runs)))
-        .replace("{{ROWS}}", "\n".join(rows) or '<tr><td colspan="4">No runs recorded.</td></tr>')
-        .replace("{{AUTHORITY}}", _escape(authority))
-        .replace("{{VERDICT}}", _escape(verdict))
+    body = (
+        "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
+        '<th scope="col">State</th><th scope="col">Created</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="5">No runs recorded.</td></tr>')
+        + "\n</tbody>\n</table>"
     )
+    aside = (
+        f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
+        + '<p class="deferral">Not in this build: the container image, its healthcheck and the '
+        "host-side write service. The image lands in the next cycle (RS-01).</p>"
+        + refusal_row(
+            "R-OG-14.5",
+            "Container image and clean shutdown",
+            "The image, the compose file and the SIGTERM limb reopen next cycle.",
+        )
+    )
+    return render_document(_template(), "/", body, aside)
 
 
 class ConsoleHandler(BaseHTTPRequestHandler):
@@ -378,14 +564,36 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         print(f"read {self.matched} {status}", file=sys.stderr, flush=True)
 
     def _body(self, row):
-        if row[2] == "page":
-            store = ReadOnlyStore(self.server.root)
-            try:
-                return render_page(store, self.server.authority, self.server.verdict)
-            finally:
-                store.close()
         name = row[2].split(":", 1)[1]
         return (ASSETS / name).read_text(encoding="utf-8")
+
+    def _serve_page(self, row, params):
+        """One document of the seven, from one opener, escaped field by field."""
+
+        target = row[2].split(":", 1)[1] if ":" in row[2] else ""
+        store = ReadOnlyStore(self.server.root)
+        try:
+            try:
+                if target == "":
+                    body = render_page(store, self.server.authority, self.server.verdict)
+                elif target == "run":
+                    body = render_run_page(
+                        store, params["id"], self.server.authority, self.server.verdict
+                    )
+                else:
+                    body = render_questions_page(
+                        store, self.server.authority, self.server.verdict
+                    )
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+        finally:
+            store.close()
+        self._send(200, body)
 
     def _serve_json(self, row, params, query):
         """One projection from one opener, one stderr line, no side effect."""
@@ -436,6 +644,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return
         if row[2].startswith("json:"):
             self._serve_json(row, params, parse_query(self.path))
+            return
+        if row[2].startswith("page"):
+            self._serve_page(row, params)
             return
         try:
             body = self._body(row)
