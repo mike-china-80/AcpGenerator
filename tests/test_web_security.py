@@ -24,9 +24,12 @@ import json
 import io
 import os
 import re
+import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -41,6 +44,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import bridge, state  # noqa: E402
+from orchestration.state import WorkflowError  # noqa: E402
 from orchestration.web import gate, reader, server, views_json  # noqa: E402
 
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
@@ -710,6 +714,176 @@ class MutatingRouteTests(unittest.TestCase):
             status, _headers, _body = self.post("/api/transcripts/rotate", "{not json")
         self.assertEqual(status, 400)
         self.assertEqual(called.call_count, 0)
+
+    def partial(self, head, tail):
+        """Send ``head`` then ``tail``, then read the answer: ``(status, text)``.
+
+        The bytes go out on a bare socket because `http.client` will not send a
+        request whose declared `Content-Length` it does not intend to satisfy - and
+        a peer that under-delivers its own declaration is exactly the shape `RG-18`
+        and `RG-22` are about.
+        """
+
+        with socket.create_connection(("127.0.0.1", self.running.port), timeout=10) as connection:
+            connection.sendall(head)
+            if tail:
+                connection.sendall(tail)
+            chunks = []
+            while True:
+                try:
+                    chunk = connection.recv(65536)
+                except (ConnectionResetError, ConnectionAbortedError):
+                    break
+                if not chunk:
+                    break
+                chunks.append(chunk)
+        text = b"".join(chunks).decode("latin-1")
+        status_line = text.split("\r\n", 1)[0]
+        return int(status_line.split(" ")[1]), text
+
+    def test_a_refused_post_whose_body_never_arrives_answers_within_the_budget(self):
+        """`RG-18`: one inbound deadline, so a starving peer costs the budget.
+
+        Measured before this check: a peer that declared 60 000 bytes and sent ten
+        held the single serving thread for the whole 10 s connect timeout, because
+        every successful read re-armed the per-operation timeout. The budget is now
+        one deadline from the request's first byte, and the plant below - the same
+        call with that budget widened - is what proves this item can redden.
+        """
+
+        body = json.dumps({"verb": "stop", "confirm": True}).encode()
+        head = (
+            b"POST /api/runs/" + self.run_id.encode() + b"/control HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: http://evil.example\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: 60000\r\n\r\n"
+        )
+        started = time.monotonic()
+        status, text = self.partial(head, body[:10])
+        elapsed = time.monotonic() - started
+        self.assertEqual(status, 403, text)
+        self.assertIn(server.BODY_FORBIDDEN, text)
+        self.assertLess(elapsed, 2.5, f"the refusal waited {elapsed:.2f} s for a body that never came")
+
+        # The control: with the budget widened the same call waits for it, which is
+        # the latency this item refuses.
+        with mock.patch.object(server, "BODY_TIMEOUT_SECONDS", 3.0):
+            started = time.monotonic()
+            status, text = self.partial(head, body[:10])
+            planted = time.monotonic() - started
+        self.assertEqual(status, 403, text)
+        self.assertGreater(planted, 2.5, "the budget, not the peer, is what bounds the refusal")
+
+    def test_a_header_refusal_that_carries_a_body_keeps_its_answer(self):
+        """`RG-22`: `RG-07` named `431` and no body-carrying attempt existed.
+
+        The header cap is decided from the headers alone, so the body declared
+        beside them is inbound when the answer is written - the same reset hazard
+        as `403`/`404`/`405`, measured 20 times on the shipped tier.
+        """
+
+        body = json.dumps({"verb": "stop", "confirm": True}).encode()
+        head = (
+            b"POST /api/runs HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: " + self.running.origin.encode() + b"\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(body)).encode() + b"\r\n"
+            b"X-Pad: " + b"a" * (server.MAX_HEADER_BYTES + 1024) + b"\r\n\r\n"
+        )
+        for _attempt in range(20):
+            status, text = self.partial(head, body)
+            self.assertEqual(status, 431, text)
+            self.assertIn(server.BODY_TOO_LARGE, text)
+
+
+class TierAgreementTests(unittest.TestCase):
+    """`RG-20`: the gate, the opener and the write service answer one root one way.
+
+    Measured before this check: the gate applied **presence, a hot journal and the
+    `application_id`**, so a stamped schema-less root, a WAL store and a stale
+    `-wal` root measured `DEGRADED` and were **admitted** with the opt-in while the
+    other two tiers refused them. The gate now applies the same predicate before
+    its mode measurement, and this item reads the three verdicts side by side on
+    five adversary roots plus the served control.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.directory.name)
+        self.seeded = self.workspace / "seeded"
+        seeder.seed(self.seeded, runs=1, running=False, questions=False)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def verdicts(self, root):
+        """``(gate verdict, opener sentence, service sentence)`` for one root."""
+
+        measured = gate.measure(root)
+        opener = None
+        try:
+            reader.ReadOnlyStore(root).close()
+        except WorkflowError as refused:
+            opener = str(refused)
+        return measured.verdict, opener, bridge.state_refusal(root)
+
+    def test_the_three_tiers_agree_on_the_five_adversary_roots(self):
+        stamped = self.workspace / "stamped"
+        stamped.mkdir()
+        connection = sqlite3.connect(stamped / gate.STATE_FILE_NAME)
+        try:
+            connection.execute(f"PRAGMA application_id = {state.APPLICATION_ID}")
+            connection.commit()
+        finally:
+            connection.close()
+
+        wal = self.workspace / "wal"
+        seeder.seed(wal, runs=1, running=False, questions=False)
+        connection = sqlite3.connect(wal / gate.STATE_FILE_NAME)
+        try:
+            connection.execute("PRAGMA journal_mode = wal").fetchone()
+        finally:
+            connection.close()
+
+        stale = self.workspace / "stale"
+        seeder.seed(stale, runs=1, running=False, questions=False)
+        fixtures.write_stale_wal(stale)
+
+        foreign = self.workspace / "foreign"
+        seeder.seed(foreign, runs=1, running=False, questions=False)
+        connection = sqlite3.connect(foreign / gate.STATE_FILE_NAME)
+        try:
+            connection.execute("PRAGMA application_id = 7")
+            connection.commit()
+        finally:
+            connection.close()
+
+        hot = self.workspace / "hot"
+        seeder.seed(hot, runs=1, running=False, questions=False)
+        (hot / gate.JOURNAL_SIDECAR).write_bytes(b"\0" * 512)
+
+        adversaries = {
+            "stamped-empty": stamped, "wal": wal, "stale-wal": stale,
+            "foreign-id": foreign, "hot-journal": hot,
+        }
+        for name, root in adversaries.items():
+            with self.subTest(root=name):
+                verdict, opener, service = self.verdicts(root)
+                self.assertEqual(verdict, gate.UNMEASURED, name)
+                self.assertIsNotNone(opener, f"{name}: the opener served it")
+                self.assertIsNotNone(service, f"{name}: the write service served it")
+                with self.assertRaises(gate.GateError):
+                    gate.admit(gate.measure(root), allow_degraded=True)
+
+        # The control: the same three tiers serve the seeded store, so none of the
+        # assertions above is satisfied by a tier that refuses everything.
+        verdict, opener, service = self.verdicts(self.seeded)
+        self.assertEqual(verdict, gate.DEGRADED)
+        self.assertIsNone(opener)
+        self.assertIsNone(service)
+        self.assertTrue(gate.admit(gate.measure(self.seeded), allow_degraded=True))
 
 
 if __name__ == "__main__":

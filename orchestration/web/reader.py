@@ -14,11 +14,13 @@ Three properties make the read path read-only, and each is proved by a check:
 * the connection is opened through a ``mode=ro`` URI, so no create, no
   journal write and no sidecar is possible;
 * ``PRAGMA query_only = 1`` refuses a write that reaches SQLite anyway;
-* the five refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
+* the refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
   own limbs - absent, a symlink, a directory or a file that is not a database, a
-  store whose ``journal_mode`` is not ``delete``, a hot journal, a foreign
-  ``application_id``, and a stamped file with no console schema (`RG-08`) - so
-  the read tier and the host-side write service answer one root the same way;
+  store whose ``journal_mode`` is not ``delete``, a non-empty `-journal`, `-wal` or
+  `-shm` sidecar, a foreign ``application_id``, and a file whose ``runs`` table is
+  absent or does not carry the console's own columns (`RG-08`, `RG-16`,
+  `RG-17`) - so the read tier, the gate and the host-side write service answer one
+  root the same way;
 * the URI is percent-encoded (`RG-09`), so a ``#`` in the root's own path is an
   escape and not a fragment: the unencoded form created a byte on a refusal path.
 
@@ -126,10 +128,10 @@ def masked(error):
 def _connect(root):
     """Open ``root/state.sqlite3`` read-only, or raise a fixed refusal.
 
-    The five refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
-    own limbs (`RG-08`), the same predicate the host-side write service applies,
-    so the two tiers cannot answer one root differently; the sentence is this
-    module's.
+    The refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
+    own limbs (`RG-08`, `RG-16`, `RG-17`), the same predicate the gate and the
+    host-side write service apply, so the three tiers cannot answer one root
+    differently; the sentence is this module's.
     """
 
     root = Path(root)

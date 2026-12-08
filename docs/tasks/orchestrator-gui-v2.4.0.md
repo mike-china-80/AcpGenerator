@@ -37,7 +37,9 @@ corrections of §4 and `§6` of the interaction guidelines (`RS-106`…`RS-112`)
 The second review's six findings (`RG-01`…`RG-06`) are closed in a third commit
 on the same branch, without touching the increments; §12 records them. The third
 review's six findings and three evidence rows (`RG-07`…`RG-15`) are closed in a
-fourth commit on the same branch; §13 records them.
+fourth commit on the same branch; §13 records them. The fourth review's five
+defects and two evidence rows (`RG-16`…`RG-22`) are closed in a fifth commit on
+the same branch; §14 records them.
 
 ## 2. What runs today
 
@@ -59,8 +61,13 @@ mutating rows (`POST /api/runs/{id}/control`, `POST /api/transcripts/rotate`,
 line rather than a closed socket: `RG-08`'s schema limb made that refusal
 reachable at request time, and `_serve_page`/`_serve_json` now open the store
 inside the failure path (`RD-139`). The precondition's enumeration above is the
-earlier one; the predicate both tiers now apply is `gate.probe_refusal`, whose
-limbs §13 and `RD-133` list. One `serve` entry point for the service;
+earlier one: the predicate all **three** tiers now apply is
+`gate.probe_refusal`, the gate included, because it runs the probe before its
+mode measurement (`RD-151`); it refuses a non-empty `-journal`, `-wal` or
+`-shm` sidecar before any open (`RD-147`) and requires the console's own `runs`
+columns rather than the table name (`RD-148`), so a stamped, forged, WAL,
+stale-`-wal` or hot-journal root is refused **before the bind**, not only at
+request time. One `serve` entry point for the service;
 there is no `web --service` dispatch and no `bridge --check` flag (`RD-83`).
 
 A fresh temporary root reports `0777`/`0666`, so every served preview takes
@@ -83,7 +90,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1972 tests`, `OK (skipped=11)`, exit 0 on **five consecutive runs** (131.8 s, 127.7 s, 123.4 s, 125.2 s, 128.4 s); floor 1860 met on every one (`RD-80`, `RS-143`) |
+| Project driver, full discover | `Ran 1989 tests`, `OK (skipped=11)`, exit 0 on **three consecutive runs** (137.5 s, 135.8 s, 136.6 s) this round, on top of the tester's five at `5bf8a24`; floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
@@ -104,6 +111,13 @@ no test is skipped and no assertion is weakened to make that fit.
 | The warning filter (`RG-10`) | `server.warning_lines` catches the lower-case `warning` line the shipped `ConsoleServer.handle_error` writes, and does not catch the refusal path's `Error: ` line (`RD-136`) |
 | Clause citations (`RG-11`) | every `R-OG` id cited in `tests/` and `orchestration/` is in force except the two named planted ids; the guard reddened on `['R-OG-8.11']` before the last citation was removed (`RD-137`) |
 | The run page's phase (`R-OG-6.5`) | a forged `staging<script>` prints `unknown` on the page **and** on `views.status_lines(...)[0]`; a recorded `prod` prints `prod` on both; the stored value is never echoed (`RS-145` closed) |
+| A refusal path that carries a stale `-wal` (`RG-16`) | with the sidecar limb truncated to `-journal`, `gate.probe_refusal` answers `journal-mode` and the same root gains a 32 768-byte `state.sqlite3-shm`; shipped, `probe_refusal` answers `hot-journal`, the gate measures `UNMEASURED`, the opener and the write service refuse, and the whole-root census is identical before and after at all four call sites — three tier items red planted, green shipped (`RD-147`) |
+| A forged `runs` table (`RG-17`) | the forgery `PRAGMA application_id` + `CREATE TABLE runs (tag TEXT)` answers `no-schema` at the probe and `no_state` at the confirmed dry run, which leaves it at 8 192 bytes and one table; the control — a real store whose `runs` lost `kind` — still passes the limb; three tier items red planted (`failures=3`, `errors=1`), green shipped (`RD-148`) |
+| The drain's bound (`RG-18`) | a peer declaring `Content-Length: 60000` and sending ten bytes gets its `403` in under 1 s shipped; with the pre-fix read planted back and the budget at 30 s the same call holds the connection 10.55 s and the client times out (`TimeoutError: timed out`); the item's own control widens the budget to 3.0 s and sees the answer after 2.5 s (`RD-149`) |
+| Removal controls on the three adversary roots (`RG-19`) | the stamped schema-less, WAL and foreign-`application_id` items each gained the removal control, so the sentence "each is paired with a control" is now true of all five roots (`RD-150`, `RS-144` closed) |
+| The three tiers agree (`RG-20`) | `gate.measure` applies `gate.probe_refusal` before the mode measurement; `TierAgreementTests` reads the gate verdict, the opener sentence and the write service sentence on five adversary roots (stamped-empty, wal, stale-wal, foreign-id, hot-journal) plus the seeded control, and reddens 5 of 5 with `gate.probe_refusal` patched to `None`; a stamped, forged, WAL or stale-wal root is refused before the bind, asserted by `tests/test_web_hygiene.test_a_stamped_store_is_refused_before_the_bind`, the served `503` keeps its plant through a store whose `steps` table is gone, and `gate.measure` costs 0.44 ms per call on a seeded root (`RD-151`) |
+| The flaky monitoring item (`RG-21`) | the mechanism is a single OS refusal on the directory `stat`/listing of the throwaway package directory created milliseconds earlier (`FileFinder` starts at `_path_mtime = -1`), so `from .monitor import …` reports a sibling the copy carries as missing; fixed in `tests/test_orchestration_monitoring_gui.py` by `IMPORT_ATTEMPTS = 3` with `forget_copy` (`importlib.invalidate_caches()`, the finder's cache entry, every `sys.modules` key of the synthetic package) and by raising the last error, so a broken copy still reddens — before/after on the same worst-case script: pre-fix W2/W3/W4/W5 red with the reported `ModuleNotFoundError`, post-fix W1–W4 green and W5 (a sustained refusal) red by design; after: 6 items, 10 of 10 module runs green, 600 items in one process, 80 in 40 cold processes, 400 under 4 churning workers, all green (`RD-152`) |
+| 431 with a body, and a `%` in the path (`RG-22`) | 20 of 20 431 refusals carrying a body answer their status and sentence, and with `ConsoleHandler._drain_body` planted to a no-op the same item aborts and reports `IndexError: list index out of range` on the empty reply; a root named `pct%2froot` is served by all three tiers, the URI carries `%252f`, and no entry is created outside the named root — three items, one per tier (`RD-153`, `RS-155`, `RS-156` closed) |
 
 ## 5. What this cycle does not claim
 
@@ -172,12 +186,23 @@ Load-bearing only; the register carries the rest.
 | `RS-113` | `R-OG-9.1`'s check asks for one `WARNING` line on a refused mutation, where the landed discipline is one `Error: ` line (`R-OG-8.4`, `R-OG-8.6`); the limb is demoted to the seventh clause correction and measured as zero `WARNING` lines (`RD-108`) | `spec_specialist` | the next `spec/` write |
 | `RS-125` | the `R-OG-4.6` no-`<script` guard is an identity over the count rather than the bare substring, because every served document carries the one same-origin `app.js` element (`RD-110`) | `developer` + `tester` | a second script element, or a markup parser replacing the scan |
 | `RS-126` | `R-OG-5.7`'s query form is measured at the projection and over HTTP with the connector mocked; the service cannot bind here (`RS-72`), so the query-to-live-rotation round trip is not measured end to end | `tester` | a host where `AF_UNIX` binds, or the container cycle |
+| `RS-164` | `tests/test_orchestration_redaction.py:1010` carries the same synthetic-package load as `RG-21`'s helper — no `sys.modules` cleanup, no retry — so it has the same exposure to a one-shot refusal of the copy's directory scan; outside this round's defect list and the file the fix was scoped to | `developer` + `tester` | the next edit of that helper, or a red run naming `test_orchestration_redaction` |
+| `RS-165` | the drain's bound is now a wall-clock budget (`BODY_TIMEOUT_SECONDS = 1.0`), so a legitimately slow client on a loaded box can have its declared body drained only in part and, in principle, meet the reset class `RG-07` closed; measured: 300 of 300 refusals answered with a body, 0 aborts on a 100 000-byte body, the item green 3 of 3 runs | `tester` + `developer` | one abort on a refused `POST` whose body is at most `MAX_DRAIN_BYTES` |
+| `RS-166` | `RD-148`'s six-column limb raises the forgery cost from one statement to a copied schema; it does not make a store unforgeable — a forger who stamps the console id and reproduces those six column names is accepted, and the predicate has nothing left to distinguish by | `itso` + `developer` | a clause that names the full schema, or the first non-loopback publication |
+| `RS-167` | `RS-158`'s figure moves again: the note carries fourteen numbered sections plus the Annex, while plan §11 fixes twelve plus an annex; no test pins the count | `documentalist` | the next note edit, or the plan's amendment |
 
 The third-review fix round opens and closes reservations in the register:
 `RS-151`…`RS-153` opened; **eight** rows of `RS-136`…`RS-145` closed with the
 evidence in the register's §2.13. `RS-141` (`R-A-48`'s amendment) and `RS-142`
 sit inside that range and **stay in force**, as do `RS-146`, `RS-148`, `RS-149`'s
 `git check-ignore` limb and `RS-150`.
+
+The fourth-review fix round opens `RS-164`…`RS-167` and no others, and discharges
+three older rows: `RS-155`, `RS-156` and `RS-144` (the §7.1 rows below, closed by
+`RD-153` and `RD-150`). `RS-159`'s first limb — the named mechanism — is
+discharged as well (`RG-21`, `RD-152`); the reservation itself stays in force,
+because what it still waits for is five consecutive green full-discover runs
+**on an unloaded box**.
 
 ### 7.1 Reservations discharged in this step
 
@@ -192,6 +217,9 @@ round landed; the register's own reopen conditions are the ones met here.
 | `RS-117` | plan §6.3 lists seven guard moves and the note's §11 recorded seven failure lines, but not the same seven: the `W0` golden pin and the `W5` `TIER_NETWORK_ALLOWLIST` gain for `bridge.py` carried no line, and four recorded lines are not §6.3 rows (`RV-10`) | §11 rewritten: one row per §6.3 move in the plan's order, the label `new file, no red state` where the move creates a file, and the four other observations kept in their own table of measurements outside the guard-move set |
 | `RS-118` | `R-OG-11.4`'s "a symlink resolving outside `spec/`" limb has no reproducer (`RV-11`) | `test_a_symlink_resolving_outside_spec_creates_no_run` plants the rotation check's own symlink for `launch` - a real link where the host makes one, the resolved path planted where it does not - and asserts the refusal, an unspawned stub and the seeded root's one run, so the plant is what decides the answer (`R-OG-11.3`'s item stays the positive case) |
 | `RS-119` | `R-OG-8.3`'s "a planted `os.stat_result` with a widened mode makes the refusal check redden" is asserted through the `gate.mode_of` seam only (`RV-12`) | `plant_stat_modes` patches `os.stat` one level below that seam with a real `os.stat_result` whose permission bits are replaced: with a group bit the gate measures `DEGRADED` and `admit` refuses it, the narrow plant beside it measures `ENFORCED` and is admitted, and the list of paths the plant served proves the gate read the planted `os.stat_result` rather than the mount |
+| `RS-155` | `RG-07`'s own text names `431` and every attempt loop exercised `403`/`404`/`405`; the header-cap path had no body-carrying attempt | `RD-153`: `test_a_header_refusal_that_carries_a_body_keeps_its_answer` sends a declared body under an over-cap header 20 times and asserts `431` with its sentence, so 20 of 20 answer; with `_drain_body` planted back to a no-op the same item aborts on the empty reply |
+| `RS-156` | no item covers a `%` in the root path, the character the URI hazard is really about | `RD-153`: one `%`-path item per tier — `gate.read_only_uri` carries `%252f`, `application_id_of` reads the file, the opener serves it and the write service answers `ok`, with no entry created outside the named root |
+| `RS-144` | five adversary roots of the precondition have no item; the closure wording claimed a removal control for five where two carried one (`RG-19`) | `RD-150`: the three items that lacked the control now carry it (stamped schema-less, WAL, foreign `application_id`), so `RS-144`'s original sentence is true of all five rather than reworded to two |
 
 ## 8. Documentation
 
@@ -212,7 +240,7 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1972 tests`, `OK (skipped=11)`, exit 0 on **five consecutive runs** — floor 1860 met |
+| 2 | full discover | `Ran 1989 tests`, `OK (skipped=11)`, exit 0 on **three consecutive runs** at this commit, on top of the tester's five at `5bf8a24` — floor 1860 met on every one |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
@@ -225,7 +253,7 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | 12 | five refusal rows on `/providers` in order, one `14.5` row on `/` | confirmed |
 | 13 | one matrix row per document | seven rows, the live subset equal to the route table's page rows |
 | 14 | the checklist's 55 rows, the six blocked subjects, no conformance word | confirmed by `test_design_checklist` |
-| 15 | a red-first failure line for every guard move | one row per plan §6.3 move in §11, in the plan's order, with the label `new file, no red state` where the move creates a file; the second-review fixes carry their lines in §12 and the third-review fixes theirs in §13 |
+| 15 | a red-first failure line for every guard move | one row per plan §6.3 move in §11, in the plan's order, with the label `new file, no red state` where the move creates a file; the second-review fixes carry their lines in §12, the third-review fixes theirs in §13 and the fourth-review round's in §14 |
 | 16 | clean tree after the suite | confirmed |
 
 ## 11. Red-first evidence
@@ -352,6 +380,41 @@ not the review's.
 | `RG-14` | no line: the items are new and green on their first run against the fixed predicate; the predicate's red-first line is `RG-08`'s above |
 | `RG-15` | with `views_json.run_detail` returning the raw stored phase: the differential reddens and the page answers `503`; shipped: green |
 
+## 14. The fourth review's five defects and two evidence rows, and their closure
+
+[`run-b4123a8825d5-review-4.md`](../plans/run-b4123a8825d5-review-4.md) returned five
+defects and two missing-evidence rows against `5bf8a24`. All seven are closed in this
+commit: the decisions are `RD-147`…`RD-153`, and `RS-155`, `RS-156` and `RS-144` are
+discharged in the register's §2.17 (§7.1), with `RS-164`…`RS-167` opened in its §2.16
+(§7). Every figure below is this step's measurement, not the review's.
+
+| Finding | What the review returned | What closes it | Where |
+| --- | --- | --- | --- |
+| `RG-16` — a refusal path still creates a byte | a non-empty stale `-wal` beside a `delete`-mode store made every tier write a 32 768-byte `state.sqlite3-shm` before refusing, because the sidecar limb covered `-journal` only and the header still read `delete`; inherited from the earlier tier, but this commit's carriers claim the opposite (`RD-141`) | `gate.unfinished_sidecar` refuses all three names — `-journal`, `-wal`, `-shm` — when non-empty and before any open, with the reason left at `PROBE_HOT_JOURNAL` so the three sentences did not move (`RD-147`) | `test_web_gate`, `test_web_reader`, `test_web_service`: three tier items red planted, green shipped (§4) |
+| `RG-17` — the schema limb is a table name, not a console store | `PRAGMA application_id` plus one `CREATE TABLE runs (tag TEXT)` satisfied both tiers, so the confirmed dry run wrote the schema into the forgery; `RG-08`'s own class one PRAGMA further in (`RD-142`) | the limb is the console's own `runs` column set — `id`, `request`, `created`, `paused`, `phase`, `phase_source` — with `kind` deliberately outside it so the reader's drifted-store plant stays live (`RD-148`) | three tier items on the forged root, asserting the sha256 and the table census after a confirmed dry run: red planted (`failures=3`, `errors=1`), green shipped |
+| `RG-18` — the drain's bound is per-receive, not a bound | each successful `recv` re-armed the per-operation timeout, so an under-delivered declared body blocked the single serving thread for the full read timeout and a drip held it without limit; the fix moved the refusal from immediate to up to 10 s (`RD-143`) | one deadline from the request's first byte, `server.BODY_TIMEOUT_SECONDS = 1.0`, shrunk before every later read, with `ConsoleHandler._body_read` the only reader both `_drain_body` and `_read_body` go through (`RD-149`) | `test_web_security`: an item asserting the refused answer's latency stays inside the budget while a drip is in flight, with its own widened-budget control (§4) |
+| `RG-19` — the evidence overstates the removal controls | register §2.13's `RS-144` closure and the note's §4 `RG-08` row both read "each is paired with a control", and two of the five named roots carried one; a closure whose stated control exists for two of five is the `RS-143`/`RG-13` class (`RD-144`) | the stamped schema-less, WAL and foreign-`application_id` items each gained the one-line removal control rather than the carriers being reworded, so the sentence is true of all five (`RD-150`) | `test_web_service`, the three items; no red state of its own — the control is the assertion |
+| `RG-20` — a shipped docstring states a third tier's behaviour that is not true | `bridge.py`'s header said the gate answers `UNMEASURED` for the same roots the reader refuses; measured, `gate.measure` applied a weaker predicate and admitted a stamped-empty, a WAL and a stale-`-wal` root with the opt-in (`RD-145`) | `gate.measure` applies `gate.probe_refusal` before the mode measurement, and the served consequence is recorded rather than absorbed: such a root is refused **before the bind** instead of binding and answering `503` per read (`RD-151`) | `test_web_security.TierAgreementTests` and `test_web_hygiene.test_a_stamped_store_is_refused_before_the_bind` (§4) |
+| `RG-21` — the gate's green identity is measured, not established | a second, order- or load-dependent failure beside `RS-122`: `test_orchestration_monitoring_gui.MutantConstructorControlTests` reddened one run in three with `ModuleNotFoundError` while green 12 of 12 in isolation, so ten green runs were ten observations and not a bound (`RD-146`) | the mechanism is named — a single OS refusal on the directory `stat`/listing of a package directory created milliseconds earlier — and the item retries the import three times, forgetting the attempt, and raises the last error so a broken copy still reddens (`RD-152`) | `tests/test_orchestration_monitoring_gui.py`: 6 items, 10 of 10 module runs green, 600 items in one process, 80 in 40 cold processes, 400 under 4 churning workers |
+| `RG-22` — two of the shapes `RG-07`'s own text names have no item | `431` had no body-carrying attempt anywhere, and no item covered a `%` in the root path although the hazard the URI fix addresses is percent-*decoding*, not fragmenting (`RD-153`) | a `431` attempt loop that posts a declared body under an over-cap header, and one `%`-path item per tier seeding `pct%2froot` (`RD-153`) | `test_web_security` (the `431` loop), `test_web_gate`, `test_web_reader` and `test_web_service` (the `%` items); `RS-155` and `RS-156` discharged (§7.1) |
+
+`RG-16` and `RG-17` are the two that matter: both are "a byte moves where the round
+says none does", one on distance from the state file and one inside it. `RG-18` is the
+only behavioural regression the fix round had introduced, and it is a bound, not a
+breach.
+
+### Red-first lines measured in the fourth-review fix round
+
+| Finding | Line |
+| --- | --- |
+| `RG-16` | with the sidecar limb truncated to `-journal`: `gate.probe_refusal` answers `journal-mode` and the same root gains a 32 768-byte `state.sqlite3-shm`; shipped, `probe_refusal` answers `hot-journal`, the gate measures `UNMEASURED`, the opener and the write service refuse, and the whole-root census is identical before and after at all four call sites. Three tier items red planted, green shipped |
+| `RG-17` | the forgery `PRAGMA application_id` + `CREATE TABLE runs (tag TEXT)` answers `no-schema` at the probe and `no_state` at the confirmed dry run, which leaves it at 8 192 bytes and one table; the control — a real store whose `runs` lost `kind` — still passes the limb. Three tier items red planted (`failures=3`, `errors=1`), green shipped |
+| `RG-18` | a peer declaring `Content-Length: 60000` and sending ten bytes gets its `403` in under 1 s shipped; with the pre-fix read planted back and the budget at 30 s the same call holds the connection 10.55 s and the client times out (`TimeoutError: timed out`). The item's own control widens the budget to 3.0 s and sees the answer after 2.5 s |
+| `RG-19` | no red state: the control is the assertion itself, green on its first run (`RD-150`) |
+| `RG-20` | with `gate.probe_refusal` patched to `None` the agreement item reddens 5 of 5, because a stamped-empty, a WAL, a stale-`-wal`, a foreign-id and a hot-journal root are then admitted by the gate while the other two tiers refuse them; shipped: green, with `gate.measure` costing 0.44 ms per call on a seeded root |
+| `RG-21` | before/after on the same worst-case script: pre-fix W2/W3/W4/W5 red with the reported `ModuleNotFoundError` (a sibling the copy carries as missing, from one refused `stat`/listing of the throwaway package directory); post-fix W1–W4 green, and W5 — a sustained refusal — red by design (`RD-152`) |
+| `RG-22` | `431` limb: with `ConsoleHandler._drain_body` planted to a no-op the same item aborts and reports `IndexError: list index out of range` on the empty reply, and 20 of 20 refusals carrying a body answer their status and sentence shipped. `%` limb: no red state: new coverage, green on its first run (`RD-153`) |
+
 ## Annex — the eight modules and their floors
 
 | Module | Increment | Items (was) |
@@ -359,13 +422,13 @@ not the review's.
 | `test_web_routes` | `W0` | 24 |
 | `test_web_read_api` | `W1` | 44 |
 | `test_web_pages` | `W2` | 30 (was 28) |
-| `test_web_hygiene` | `W2` | 39 (was 37) |
+| `test_web_hygiene` | `W2` | 40 (was 39) |
 | `test_web_profiles` | `W3` | 24 |
 | `test_web_providers` | `W4` | 29 |
-| `test_web_service` | `W5` | 71 (was 65) |
-| `test_web_security` | `W6` | 43 (was 41) |
+| `test_web_service` | `W5` | 74 (was 71) |
+| `test_web_security` | `W6` | 46 (was 43) |
 
-The eight modules now total **304** (24 / 44 / 30 / 39 / 24 / 29 / 71 / 43). The
+The eight modules now total **311** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 46). The
 twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
 `skipped=0` at this commit, unchanged (§10 item 4); it is not a row of this table,
 which counts the eight verification modules of the increments.

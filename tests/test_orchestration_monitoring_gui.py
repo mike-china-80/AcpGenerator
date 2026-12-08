@@ -44,6 +44,14 @@ CONSTRUCTOR_SPAN_RE = re.compile(r"`(Constructor: [^`]+)`")
 # The label each surface composes around the shared value.
 LABEL = "Constructor: "
 
+# How many times a copy's import is attempted before its failure is believed. The finder
+# decides that a sibling exists from one `stat` of the copy's directory and one of the
+# sibling itself, and a fresh `FileFinder` starts with `_path_mtime = -1`: an OS refusal
+# there leaves the cache empty and reports a sibling the copy carries as missing - the
+# `RG-21` red, one full-discover run in three. A refusal that outlives every attempt is a
+# broken box rather than a flake, and it must redden.
+IMPORT_ATTEMPTS = 3
+
 
 def _lines(text):
     return text.splitlines()
@@ -98,15 +106,34 @@ def constructor_spans(lines):
     ]
 
 
-def load_monitoring_gui(root):
-    """Import ``<root>/orchestration/monitoring_gui.py`` as a module of a copy.
+def synthetic_package_name(root):
+    """The throwaway package name a copy at ``root`` is imported under."""
 
-    The package name is synthetic so the copy cannot shadow the installed
-    package, and its ``__path__`` is the copy's directory so the module's one
-    relative import resolves inside the copy.
+    return "mutant_" + re.sub(r"\W", "_", root.name)
+
+
+def forget_copy(root):
+    """Drop every trace of a copy's synthetic package, its scan cache included.
+
+    A load leaves the package, its sibling and the ``FileFinder`` that resolved the
+    sibling in the interpreter; the next copy must not meet them, and a finished
+    item must not grow ``sys.modules`` by one entry per load.
     """
 
-    package_name = "mutant_" + re.sub(r"\W", "_", root.name)
+    package_name = synthetic_package_name(root)
+    importlib.invalidate_caches()
+    sys.path_importer_cache.pop(str(root / "orchestration"), None)
+    for name in [
+        key
+        for key in sys.modules
+        if key == package_name or key.startswith(package_name + ".")
+    ]:
+        del sys.modules[name]
+
+
+def _exec_monitoring_gui(root, package_name):
+    """Import ``<root>/orchestration/monitoring_gui.py`` under ``package_name``."""
+
     package = types.ModuleType(package_name)
     package.__path__ = [str(root / "orchestration")]
     sys.modules[package_name] = package
@@ -117,6 +144,32 @@ def load_monitoring_gui(root):
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def load_monitoring_gui(root):
+    """Import ``<root>/orchestration/monitoring_gui.py`` as a module of a copy.
+
+    The package name is synthetic so the copy cannot shadow the installed
+    package, and its ``__path__`` is the copy's directory so the module's one
+    relative import resolves inside the copy.
+
+    That relative import is resolved by a listing of the copy's directory, a ``stat``
+    of that directory and a ``stat`` of the sibling, all of a package created a moment
+    earlier, and a single OS refusal of any of them reports a sibling the copy carries
+    as missing (`RG-21`). A failed attempt is therefore forgotten, finder included, and
+    retried, so a transient refusal cannot decide the item; a copy that genuinely lacks
+    the sibling fails every attempt and the last error is raised.
+    """
+
+    package_name = synthetic_package_name(root)
+    last_error = None
+    for _ in range(IMPORT_ATTEMPTS):
+        try:
+            return _exec_monitoring_gui(root, package_name)
+        except ImportError as error:
+            last_error = error
+            forget_copy(root)
+    raise last_error
 
 
 class AuthorityConstructorLineTests(unittest.TestCase):
@@ -154,6 +207,7 @@ class MutantConstructorControlTests(unittest.TestCase):
     def setUp(self):
         root = Path(tempfile.mkdtemp(prefix="about-mutant-"))
         self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(forget_copy, root)
         shutil.copytree(REPO_ROOT / "orchestration", root / "orchestration")
         # The copy carries its own `spec/`: `transcripts` resolves the redaction
         # authority from the package's parent directory, and the copy must import.

@@ -24,8 +24,13 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 from orchestration.state import APPLICATION_ID, WorkflowError  # noqa: E402
-from orchestration.web import gate  # noqa: E402
+from orchestration.web import gate, reader  # noqa: E402
+
+#: The two fixtures `RG-16` and `RG-17` share with the other two tiers' items.
+write_stale_wal = fixtures.write_stale_wal
+census = fixtures.census
 
 #: SQLite's own journal header magic, so the hot-journal fixture is an image of
 #: the file a writer leaves behind and not an arbitrary blob.
@@ -319,6 +324,169 @@ class UnclosedWriterTests(unittest.TestCase):
         # no byte of it.
         self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
         self.assertEqual(self.state_file.read_bytes(), digest)
+
+
+class SidecarRefusalTests(unittest.TestCase):
+    """`RG-16`: a stale `-wal` or `-shm` is refused **before** any open, and creates nothing.
+
+    Measured before this check: a 256-byte `-wal` beside a `delete`-mode store
+    passed the header limb (the header still reads `1`/`1`), the `mode=ro` open
+    promoted the connection to WAL because of the leftover file, and SQLite wrote
+    a 32 768-byte `-shm` - on the gate, in the opener, in the write service and in
+    the confirmed dry run. The census is the **whole root**, so a created sidecar
+    is exactly what reddens it; the shipped item it replaces unlinked the sidecar
+    first and could not see the byte.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        seeder.seed(self.root, runs=1, running=False, questions=False)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_stale_wal_is_refused_by_the_gate_and_creates_no_byte(self):
+        sidecar = write_stale_wal(self.root)
+        before = census(self.root)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+        self.assertEqual(census(self.root), before, "the probe created a sidecar")
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_HOT_JOURNAL)
+        self.assertNotIn(str(self.root), measured.reason)
+        self.assertEqual(census(self.root), before, "the gate created a sidecar")
+
+        # The control: the same store is served once the abandoned file is gone.
+        sidecar.unlink()
+        self.assertIsNone(gate.probe_refusal(self.root))
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+
+    def test_a_non_empty_shm_alone_is_refused_and_creates_no_byte(self):
+        sidecar = Path(self.root) / gate.WAL_SIDECARS[1]
+        sidecar.write_bytes(b"\0" * 32768)
+        before = census(self.root)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+        self.assertEqual(gate.measure(self.root).verdict, gate.UNMEASURED)
+        self.assertEqual(census(self.root), before)
+        sidecar.unlink()
+        self.assertIsNone(gate.probe_refusal(self.root))
+
+    def test_a_zero_length_wal_is_not_an_unfinished_writer(self):
+        """The limb is *non-empty*, so a clean writer's empty leftover is tolerated."""
+
+        empty = Path(self.root) / gate.WAL_SIDECARS[0]
+        empty.write_bytes(b"")
+        self.assertIsNone(gate.probe_refusal(self.root))
+        self.assertEqual(gate.measure(self.root).verdict, gate.DEGRADED)
+        write_stale_wal(self.root)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_HOT_JOURNAL)
+
+
+class SchemaForgeryTests(unittest.TestCase):
+    """`RG-17`: a table *name* is not the console's `runs`, and a forgery gains no byte.
+
+    Measured before this check: `PRAGMA application_id=<console id>; CREATE TABLE
+    runs (tag TEXT)` satisfied both tiers, `gate.measure` answered `DEGRADED`, and
+    the confirmed dry run grew the file 8 192 -> 86 016 bytes and 1 -> 10 tables.
+    The limb is now the console's own `runs` column set, so the forgery answers
+    `no-schema`; the paired control below proves the limb is a **column set** and
+    not the whole schema, which is what keeps the drifted-store plant (`TS-5-01`)
+    reachable.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "forged"
+        self.root.mkdir()
+        self.state_file = self.root / gate.STATE_FILE_NAME
+        connection = sqlite3.connect(self.state_file)
+        try:
+            connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+            connection.execute("CREATE TABLE runs (tag TEXT)")
+            connection.commit()
+        finally:
+            connection.close()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def tables(self):
+        connection = sqlite3.connect(gate.read_only_uri(self.state_file), uri=True)
+        try:
+            return sorted(
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            )
+        finally:
+            connection.close()
+
+    def test_a_forged_runs_column_set_is_refused_and_moves_no_byte(self):
+        digest = self.state_file.read_bytes()
+        before = census(self.root)
+        self.assertEqual(gate.probe_refusal(self.root), gate.PROBE_NO_SCHEMA)
+        self.assertEqual((self.state_file.read_bytes(), census(self.root)), (digest, before))
+        measured = gate.measure(self.root)
+        self.assertEqual(measured.verdict, gate.UNMEASURED)
+        self.assertEqual(measured.reason, gate.REFUSAL_NOT_A_STORE)
+        self.assertEqual(self.tables(), ["runs"], "a refusal path wrote a schema")
+        self.assertEqual(self.state_file.read_bytes(), digest)
+
+    def test_a_drifted_runs_table_still_passes_the_limb(self):
+        """The control: `kind` may be missing, so the read path still has its plant."""
+
+        table = Path(self.directory.name) / "drifted"
+        seeder.seed(table, runs=1, running=False, questions=False)
+        connection = sqlite3.connect(table / gate.STATE_FILE_NAME)
+        try:
+            connection.execute("ALTER TABLE runs DROP COLUMN kind")
+            connection.commit()
+        finally:
+            connection.close()
+        self.assertIsNone(gate.probe_refusal(table), "a drifted store is not a forgery")
+        self.assertEqual(gate.measure(table).verdict, gate.DEGRADED)
+
+    def test_a_forged_file_is_refused_by_every_tier(self):
+        digest = self.state_file.read_bytes()
+        with self.assertRaises(WorkflowError):
+            reader.ReadOnlyStore(self.root)
+        self.assertEqual(self.state_file.read_bytes(), digest)
+
+
+class PercentPathTests(unittest.TestCase):
+    """`RG-22`: a `%` in the root's own path is percent-*encoded*, not decoded.
+
+    The URI hazard the one constructor closes is percent-decoding, and only `#`
+    carried items until now. `Path.as_uri` encodes the `%` of `pct%2froot` as
+    `%25`, so SQLite reads one file whose name carries the literal `%2f` instead
+    of a path that walks into a subdirectory.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_percent_bearing_root_is_read_and_creates_no_byte(self):
+        root = Path(self.directory.name) / "pct%2froot"
+        root.mkdir()
+        seeded = Path(self.directory.name) / "seeded"
+        seeder.seed(seeded, runs=1, running=False, questions=False)
+        state_file = root / gate.STATE_FILE_NAME
+        state_file.write_bytes((seeded / gate.STATE_FILE_NAME).read_bytes())
+        before = sorted(path.name for path in Path(self.directory.name).iterdir())
+        uri = gate.read_only_uri(state_file)
+        self.assertIn("%252f", uri, uri)
+        self.assertEqual(gate.application_id_of(state_file), APPLICATION_ID)
+        self.assertEqual(gate.measure(root).verdict, gate.DEGRADED)
+        self.assertEqual(
+            sorted(path.name for path in Path(self.directory.name).iterdir()),
+            before,
+            "the open created an entry outside the named root",
+        )
 
 
 class BindAddressTests(unittest.TestCase):

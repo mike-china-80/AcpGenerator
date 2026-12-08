@@ -31,6 +31,7 @@ traceback printer, so no exception reaches stderr as a traceback either.
 import html
 import re
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -130,11 +131,20 @@ MAX_HEADER_COUNT = 40
 # The most request-body bytes an early refusal reads and discards before it
 # answers (`RG-07`). A refusal is decided from the headers, so the body is
 # unconsumed; closing a socket with inbound bytes unread makes Windows answer
-# with a reset, which can discard the response the client has not read yet. The
-# drain is bounded by this cap, by the declared `Content-Length` and by the
-# connection timeout, so a peer that declares more than it sends costs one
-# timeout and never an unbounded read.
+# with a reset, which can discard the response the client has not read yet.
 MAX_DRAIN_BYTES = 65536
+
+# The one budget a request's inbound body may spend, measured from its first byte
+# (`RG-18`). A per-operation socket timeout cannot bound a read: every successful
+# `recv` re-arms it, so a peer that declared 60 000 bytes and sent ten of them
+# held the single serving thread for the full 10 s connect timeout, and a peer
+# dripping one byte per interval held it without limit. The drain and the body
+# read share this deadline and shrink the socket timeout to what is left of it,
+# so inbound progress cannot extend it.
+BODY_TIMEOUT_SECONDS = 1.0
+# Never hand the socket a zero timeout: that makes it non-blocking and a legal
+# zero-byte read would surface as `BlockingIOError` rather than `timeout`.
+MIN_READ_SECONDS = 0.01
 
 # The word a warning line starts with (`R-OG-9.1`, `RG-10`), matched without
 # regard to case: the tier writes `warning` in lower case, so a filter for the
@@ -759,6 +769,42 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # Whether this request's declared body has been read in full, so an answer
     # that follows a read does not drain a stream already at its end (`RG-07`).
     body_consumed = False
+    # The one deadline this request's inbound body shares, set by the first read
+    # and never moved forward (`RG-18`).
+    body_deadline = None
+
+    def _body_read(self, count):
+        """Read at most ``count`` bytes of the request body under one deadline.
+
+        The deadline is set on the first read of this request and shrunk before
+        every later one, so a peer cannot extend the budget by making progress: a
+        per-operation socket timeout re-arms on each successful read, which is
+        what let a declared 60 000 bytes with ten sent hold the serving thread for
+        the whole connect timeout. The shrunken timeout is left on the connection,
+        which this tier closes after one answer (`HTTP/1.0`), so nothing after the
+        body inherits it. A read that times out returns what arrived rather than
+        raising: the caller decides - the drain answers anyway, the body reader
+        treats a short body as unusable.
+        """
+
+        stream = getattr(self, "rfile", None)
+        if stream is None:
+            return b""
+        if self.body_deadline is None:
+            self.body_deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
+        remaining = self.body_deadline - time.monotonic()
+        if remaining <= 0:
+            return b""
+        connection = getattr(self, "connection", None)
+        if connection is not None:
+            try:
+                connection.settimeout(max(remaining, MIN_READ_SECONDS))
+            except OSError:
+                return b""
+        try:
+            return stream.read(count)
+        except OSError:
+            return b""
 
     def _drain_body(self):
         """Read and discard the declared request body before an early refusal.
@@ -767,29 +813,25 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         the body those headers declared is still inbound when the answer is
         written; closing the socket with bytes unread makes Windows answer with a
         reset, and a reset can discard the answer the client has not read yet
-        (`RG-07`). The drain is bounded three ways - the declared length,
-        :data:`MAX_DRAIN_BYTES` and the connection timeout - and its outcome is
-        never reported: a body this tier cannot read is a body the refusal does
-        not need. A request whose body an earlier call already read is skipped,
-        because reading past the declared length would wait for bytes no client
-        is sending.
+        (`RG-07`). The drain is bounded by the declared length, by
+        :data:`MAX_DRAIN_BYTES` and by **one** deadline shared with the body
+        reader (`RG-18`); its outcome is never reported, because a body this tier
+        cannot read is a body the refusal does not need. A request whose body an
+        earlier call already read is skipped, because reading past the declared
+        length would wait for bytes no client is sending.
         """
 
         if self.body_consumed:
             return
         headers = getattr(self, "headers", None)
-        stream = getattr(self, "rfile", None)
-        if headers is None or stream is None:
+        if headers is None or getattr(self, "rfile", None) is None:
             return
         try:
             remaining = min(int(headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
         except (TypeError, ValueError):
             return
         while remaining > 0:
-            try:
-                chunk = stream.read(min(remaining, MAX_DRAIN_BYTES))
-            except OSError:
-                return
+            chunk = self._body_read(min(remaining, MAX_DRAIN_BYTES))
             if not chunk:
                 return
             remaining -= len(chunk)
@@ -1080,8 +1122,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return None
         if length < 0 or length > MAX_BODY_BYTES:
             return None
-        raw = self.rfile.read(length) if length else b""
-        self.body_consumed = True
+        raw = b""
+        while len(raw) < length:
+            chunk = self._body_read(length - len(raw))
+            if not chunk:
+                break
+            raw += chunk
+        self.body_consumed = len(raw) >= length
         if not raw:
             return {}
         try:

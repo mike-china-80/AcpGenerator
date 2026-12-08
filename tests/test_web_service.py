@@ -551,6 +551,12 @@ class AbsentStateTests(unittest.TestCase):
         self.assertEqual(stamped.read_bytes(), before, "the dry run wrote a schema into a stamped file")
         self.assertEqual(sorted(path.name for path in self.empty.iterdir()),
                          [bridge.STATE_FILE_NAME])
+        # The removal control (`RG-19`): the same call is served once the root
+        # carries a console store, so the refusal above is the schema and not
+        # the harness.
+        stamped.write_bytes((self.seeded / bridge.STATE_FILE_NAME).read_bytes())
+        self.assertIsNone(bridge.state_refusal(self.empty))
+        self.assertEqual(self.rotate(self.empty)["code"], bridge.OK)
 
     def test_a_wal_store_is_refused_and_no_sidecar_is_created(self):
         """`RG-08`: the reader refuses a journal mode other than `delete`; so does this tier."""
@@ -574,6 +580,72 @@ class AbsentStateTests(unittest.TestCase):
         self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
         self.assertEqual((sorted(path.name for path in root.iterdir()), state_file.read_bytes()),
                          before, "a refusal path created a sidecar or moved a byte")
+        # The removal control (`RG-19`): the same call is served once the store is
+        # back in the one journal mode the read tier serves.
+        connection = sqlite3.connect(state_file)
+        try:
+            connection.execute("PRAGMA journal_mode = delete")
+            connection.commit()
+        finally:
+            connection.close()
+        for name in (f"{bridge.STATE_FILE_NAME}-wal", f"{bridge.STATE_FILE_NAME}-shm"):
+            (root / name).unlink(missing_ok=True)
+        self.assertIsNone(bridge.state_refusal(root))
+        self.assertEqual(self.rotate(root)["code"], bridge.OK)
+
+    def test_a_stale_wal_beside_a_store_is_refused_and_creates_no_byte(self):
+        """`RG-16` at the write service: the sidecar limb runs before any open.
+
+        Measured before this check: `state_refusal` refused the root **and** its
+        own probe wrote a 32 768-byte `-shm` on the way - the byte the round's
+        carriers said no refusal path creates. The census is the whole root, so a
+        created sidecar is what reddens it, and the shipped item it replaces
+        unlinked the sidecar before the call and could not see it.
+        """
+
+        sidecar = fixtures.write_stale_wal(self.seeded)
+        before = fixtures.census(self.seeded)
+        self.assertEqual(bridge.state_refusal(self.seeded), bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(fixtures.census(self.seeded), before, "the predicate created a sidecar")
+        reply = self.rotate(self.seeded)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(fixtures.census(self.seeded), before, "the dry run created a sidecar")
+        # The control: the same store is served once the abandoned file is gone.
+        sidecar.unlink()
+        self.assertIsNone(bridge.state_refusal(self.seeded))
+        self.assertEqual(self.rotate(self.seeded)["code"], bridge.OK)
+
+    def test_a_forged_runs_column_set_is_refused_and_the_dry_run_writes_nothing(self):
+        """`RG-17`: a `runs` table *name* is not a console store.
+
+        Measured before this check: `PRAGMA application_id=<console id>; CREATE
+        TABLE runs (tag TEXT)` passed both tiers and the confirmed dry run grew the
+        file 8 192 -> 86 016 bytes with ten tables. The limb is now the console's
+        own `runs` columns, so the forgery answers `no_state` and its digest, its
+        table census and the root's own census are unchanged.
+        """
+
+        forged = self.workspace / "forged"
+        state_file = fixtures.forge_runs_table(forged)
+        digest = fixtures.digest(state_file)
+        before = fixtures.census(forged)
+        self.assertEqual(bridge.state_refusal(forged), bridge.REFUSAL_NOT_A_STORE)
+        reply = self.rotate(forged)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(fixtures.digest(state_file), digest, "the dry run wrote into the forgery")
+        self.assertEqual(fixtures.census(forged), before)
+        connection = sqlite3.connect(state_file)
+        try:
+            tables = sorted(
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            )
+        finally:
+            connection.close()
+        self.assertEqual(tables, [gate.CONSOLE_TABLE], "a refusal path wrote a schema")
 
     def test_a_hot_journal_root_is_refused_and_the_sidecar_is_kept(self):
         """`RS-137`: the limb the write service was missing, measured on the safe path.
@@ -610,6 +682,15 @@ class AbsentStateTests(unittest.TestCase):
         self.assertEqual(reply["code"], bridge.NO_STATE, reply)
         self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
         self.assertEqual(state_file.read_bytes(), before)
+        # The removal control (`RG-19`): the console's own stamp serves the root.
+        connection = sqlite3.connect(state_file)
+        try:
+            connection.execute(f"PRAGMA application_id = {state.APPLICATION_ID}")
+            connection.commit()
+        finally:
+            connection.close()
+        self.assertIsNone(bridge.state_refusal(root))
+        self.assertEqual(self.rotate(root)["code"], bridge.OK)
 
     def test_a_store_a_writer_holds_is_refused_and_the_writer_commits(self):
         """`RS-135`, `DBA-OG-02`: refused fail-closed, and the paired write still lands."""
@@ -647,6 +728,23 @@ class AbsentStateTests(unittest.TestCase):
         self.assertFalse(truncated.exists(), "a refusal path created a byte at the truncated prefix")
         self.assertEqual(sorted(path.name for path in self.workspace.iterdir()),
                          ["empty", "seeded", "wei#rd"])
+
+    def test_a_root_whose_path_carries_a_percent_is_served_without_a_stray_byte(self):
+        """`RG-22`: `%` is the character the URI hazard is really about.
+
+        `Path.as_uri` encodes the `%` of `pct%2froot` as `%25`, so SQLite reads the
+        one file whose name carries the literal `%2f`; an unencoded URI
+        percent-decodes it into a separator and looks for a subdirectory.
+        """
+
+        root = self.workspace / "pct%2froot"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        before = sorted(path.name for path in self.workspace.iterdir())
+        self.assertIsNone(bridge.state_refusal(root), "the valid store is read, not refused")
+        reply = self.rotate(root)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(sorted(path.name for path in self.workspace.iterdir()), before,
+                         "the open created an entry outside the named root")
 
     def test_the_predicate_answers_both_kinds_of_root(self):
         """The predicate the two call sites share: no sentence for a store, one otherwise."""

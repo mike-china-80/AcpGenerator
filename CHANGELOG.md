@@ -85,6 +85,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The console's store precondition now refuses an abandoned sidecar and a forged
+  store before any open, one predicate over three tiers** (source:
+  `spec/orchestrator_gui.md` `R-OG-4.7`, `R-OG-4.10` and `R-OG-14.1`, phase `dev` of
+  run `b4123a8825d5`): a root carrying a non-empty `-journal`, `-wal` or `-shm`
+  sidecar, or carrying a `runs` table that is not the console's own column set, is
+  refused instead of opened, so no tier writes the 32 768-byte wal-index a stale
+  `-wal` used to provoke and a one-statement forgery stays at 8 192 bytes and one
+  table instead of being initialised. `gate.measure` applies the same predicate as
+  the opener and the write service, so a stamped, forged, WAL or stale-`-wal` root is
+  refused before the bind rather than answered `503` per read, and the body drain
+  that keeps a refusal readable is bounded by one deadline, one second from the
+  request's first byte, shared with the body read (`RD-147`, `RD-148`, `RD-151`,
+  `RG-16`…`RG-22`).
 - **The host-side write service could initialise the console state it was asked to
   change** (source: `spec/orchestrator_gui.md` `R-OG-14.2` and `R-OG-14.1`, phase `dev`
   of run `b4123a8825d5`): `bridge.rotate` and `bridge.run_control` opened a writable

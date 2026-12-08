@@ -28,6 +28,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import views  # noqa: E402
 from orchestration.state import APPLICATION_ID, Store, WorkflowError  # noqa: E402
 from orchestration.web import gate, reader  # noqa: E402
@@ -42,20 +43,25 @@ JOURNAL_MAGIC = b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"
 def drifted_store(root):
     """A console-stamped store whose `runs` table lacks the columns a read prints.
 
-    The stamp satisfies the gate and the open succeeds; ``kind`` is missing, so
-    `views.runs_text` raises `IndexError` - the class the command line's old catch
-    tuple did not name, which reached `sys.excepthook` and printed a traceback
-    naming local paths (`TS-6-01`). The schema cannot be written through `Store`,
-    which is the point of the fixture.
+    The stamp and the console's own column set satisfy the gate (`RG-17` requires
+    the six run-identity columns, not the whole schema), so the open succeeds and
+    a read follows; ``kind`` is the one column missing, so `views.runs_text` raises
+    `IndexError` - the class the command line's old catch tuple did not name, which
+    reached `sys.excepthook` and printed a traceback naming local paths (`TS-6-01`).
+    The schema cannot be written through `Store`, which is the point of the fixture.
     """
 
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
         connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-        connection.execute("CREATE TABLE runs (id TEXT, created TEXT)")
         connection.execute(
-            "INSERT INTO runs (id, created) VALUES (?, ?)",
-            ("run-1", "2026-01-01T00:00:00Z"),
+            "CREATE TABLE runs (id TEXT, request TEXT, created TEXT, paused INTEGER,"
+            " phase TEXT, phase_source TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO runs (id, request, created, paused, phase, phase_source)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            ("run-1", "a request", "2026-01-01T00:00:00Z", 0, "dev", "request"),
         )
         connection.commit()
     finally:
@@ -327,6 +333,63 @@ class ProbeSharingTests(unittest.TestCase):
             store.close()
         self.assertFalse(truncated.exists(), "the unencoded URI created a byte at the prefix")
         self.assertEqual(sorted(path.name for path in self.workspace.iterdir()), ["wei#rd"])
+
+    def test_a_root_whose_directory_name_carries_a_percent_opens_and_creates_no_byte(self):
+        """`RG-22`: `%` is the character the URI hazard is really about, not `#`.
+
+        `Path.as_uri` encodes the `%` of `pct%2froot` as `%25`, so SQLite reads one
+        file whose name carries the literal `%2f`; an unencoded URI percent-decodes
+        it back to a separator and looks for a subdirectory that does not exist.
+        """
+
+        root = self.workspace / "pct%2froot"
+        run_ids = seeder.seed(root, runs=2, running=False, questions=False)
+        store = reader.ReadOnlyStore(root)
+        try:
+            self.assertEqual(sorted(row["id"] for row in store.list_runs()), sorted(run_ids))
+        finally:
+            store.close()
+        self.assertEqual(
+            sorted(path.name for path in self.workspace.iterdir()),
+            ["pct%2froot"],
+            "the open created an entry outside the named root",
+        )
+
+    def test_a_stale_wal_beside_a_store_is_refused_and_creates_no_byte(self):
+        """`RG-16` at the opener: the sidecar limb runs before the `mode=ro` open.
+
+        Measured before this check: the opener's own open met the stale `-wal`,
+        SQLite promoted the connection to WAL and wrote a 32 768-byte `-shm`
+        beside a store it then refused - a byte on a refusal path (`R-OG-4.7`).
+        """
+
+        root = self.workspace / "stale-wal"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        sidecar = fixtures.write_stale_wal(root)
+        before = fixtures.census(root)
+        with self.assertRaises(WorkflowError) as refused:
+            reader.ReadOnlyStore(root)
+        self.assertEqual(str(refused.exception), reader.REFUSAL_HOT_JOURNAL)
+        self.assertNotIn(str(root), str(refused.exception))
+        self.assertEqual(fixtures.census(root), before, "the refusal created a sidecar")
+        # The control: the same store opens once the abandoned file is gone.
+        sidecar.unlink()
+        store = reader.ReadOnlyStore(root)
+        try:
+            self.assertTrue(store.list_runs())
+        finally:
+            store.close()
+
+    def test_a_forged_runs_column_set_is_refused_and_moves_no_byte(self):
+        """`RG-17` at the opener: a `runs` *name* is not the console's `runs`."""
+
+        root = self.workspace / "forged"
+        state_file = fixtures.forge_runs_table(root)
+        digest = fixtures.digest(state_file)
+        with self.assertRaises(WorkflowError) as refused:
+            reader.ReadOnlyStore(root)
+        self.assertEqual(str(refused.exception), reader.REFUSAL_SCHEMA)
+        self.assertEqual(fixtures.digest(state_file), digest)
 
 
 class ReaderDifferentialTests(unittest.TestCase):

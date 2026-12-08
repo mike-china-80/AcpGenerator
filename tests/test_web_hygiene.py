@@ -13,6 +13,7 @@ the check reads a copy of the file rather than trusting the shipped one.
 """
 
 import re
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -23,6 +24,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration.web import server  # noqa: E402
 
@@ -315,22 +317,21 @@ class ServedMarkupTests(unittest.TestCase):
             self.assertTrue(body[0].isupper())
 
     def test_an_unavailable_store_answers_one_plain_sentence(self):
-        """A stamped store with no schema is refused at the open, one plain sentence.
+        """A read that fails after the bind: one plain sentence, no traceback.
 
-        `RG-08` made the schema limb part of the opener's precondition, so the
-        answer is a refusal rather than an exception inside the handler; the
-        client reads the same one sentence either way.
+        `RG-08`/`RG-17` made the schema limb part of the open, so a stamped or
+        forged store is now refused **before the bind** (`RG-20`, and the item
+        below); the served `503` is still reachable through a store the open
+        accepts and a read cannot finish, which is what this item measures.
         """
 
         import sqlite3
 
-        from orchestration.state import APPLICATION_ID
-
         def build(root):
-            root.mkdir(parents=True, exist_ok=True)
+            seeder.seed(root, runs=1, running=False, questions=False)
             connection = sqlite3.connect(root / "state.sqlite3")
             try:
-                connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+                connection.execute("DROP TABLE steps")
                 connection.commit()
             finally:
                 connection.close()
@@ -343,6 +344,36 @@ class ServedMarkupTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertEqual(body, server.BODY_UNAVAILABLE)
         self.assertTrue(body.endswith("."))
+
+    def test_a_stamped_store_is_refused_before_the_bind(self):
+        """`RG-20`: the gate applies the opener's predicate, so the refusal is the bind's.
+
+        Before this limb the gate measured a stamped schema-less root `DEGRADED` and
+        the opt-in admitted it: the console bound, and every read answered `503`.
+        The two tiers now agree, and the refusal happens before a socket exists.
+        """
+
+        import sqlite3
+
+        from orchestration.state import APPLICATION_ID
+        from orchestration.web import gate
+
+        def build(root):
+            root.mkdir(parents=True, exist_ok=True)
+            connection = sqlite3.connect(root / "state.sqlite3")
+            try:
+                connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+                connection.commit()
+            finally:
+                connection.close()
+
+        root = fixtures.new_root() / "stamped"
+        try:
+            build(root)
+            with self.assertRaises(gate.GateError):
+                server.build_server(root, 0, allow_degraded=True)
+        finally:
+            shutil.rmtree(root.parent, True)
 
     def test_every_served_header_set_is_the_five_plus_framing(self):
         _status, headers, _body = self.running.get("/")

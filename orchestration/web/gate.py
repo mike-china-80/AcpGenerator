@@ -5,10 +5,10 @@ with three verdicts and no fourth:
 
 ``UNMEASURED``
     the root is absent, the state file is absent, the file carries no console
-    ``application_id``, a non-empty journal sidecar sits beside it, or a writer
-    still holds it. Each cause names itself in ``reason``, so "locked" is never
-    reported as "unstamped". Nothing is served; the caller refuses **before** it
-    binds.
+    ``application_id`` or no console schema, a non-empty sidecar sits beside it,
+    or a writer still holds it. Each cause names itself in ``reason``, so
+    "locked" is never reported as "unstamped". Nothing is served; the caller
+    refuses **before** it binds.
 ``DEGRADED``
     the state is a console store, and its directory or file mode leaves it
     reachable beyond the owning account. This host is such a mount (the mode is
@@ -27,9 +27,12 @@ authority, and it is never echoed - the refusal is one fixed sentence. The third
 name, ``ORCHESTRATOR_GUI_VERBOSE``, is read by the server for its log level.
 
 One predicate and one URI are shared with the other two tiers that read the store
-(`RG-08`, `RG-09`): :func:`probe_refusal` is the read tier's and the write
-service's single answer to "is this root a console store", and
+(`RG-08`, `RG-09`, `RG-20`): :func:`probe_refusal` is the read tier's, the write
+service's **and** this gate's single answer to "is this root a console store", and
 :func:`read_only_uri` is the one percent-encoded ``file:`` URI this tree opens.
+:func:`measure` applies that predicate first and the mode measurement on top, so a
+root the other two tiers refuse is never measured as a store the opt-in could
+admit.
 """
 
 import os
@@ -59,6 +62,11 @@ STATE_FILE_NAME = "state.sqlite3"
 # A journal beside the state file is a transaction a writer did not finish. The
 # read tier never rolls one back, so a non-empty sidecar is refused (`RD-27`).
 JOURNAL_SIDECAR = f"{STATE_FILE_NAME}-journal"
+# A WAL store leaves two sidecars beside it, and SQLite **creates** the wal-index
+# when any connection meets a stale `-wal` - even a `mode=ro` one (`RG-16`). The
+# three names are refused before the store is opened, so a refusal creates no byte.
+WAL_SIDECARS = (f"{STATE_FILE_NAME}-wal", f"{STATE_FILE_NAME}-shm")
+SIDECARS = (JOURNAL_SIDECAR,) + WAL_SIDECARS
 # The one journal mode a store may be read in: a WAL or memory store carries a
 # sidecar a read could bring into existence.
 JOURNAL_MODE_REQUIRED = "delete"
@@ -70,6 +78,14 @@ JOURNAL_HEADER_OFFSET = 18
 LEGACY_JOURNAL_BYTE = 1
 # The one table whose presence makes a stamped file a console store (`RG-08`).
 CONSOLE_TABLE = "runs"
+# The columns that make that table the console's own (`RG-17`): a run's identity
+# and the phase record the store was built with. A one-statement forgery -
+# `PRAGMA application_id=…; CREATE TABLE runs (tag TEXT)` - satisfies a name and
+# not this set, and the confirmed dry run it reached wrote ten tables into it.
+# `kind` is deliberately outside the set: `tests/test_web_server.drifted_schema_store`
+# drops that one column to prove the read path answers a status line for a drifted
+# store (`TS-5-01`), so the limb must leave that drift open.
+CONSOLE_COLUMNS = ("created", "id", "paused", "phase", "phase_source", "request")
 
 # The reasons one read-only probe refuses a root (`RG-08`), one per limb, named
 # here so the two tiers that share the predicate can answer each in their own
@@ -93,6 +109,7 @@ LOCKED_WORDS = ("locked", "busy")
 REFUSAL_ABSENT = "The console state is absent (UNMEASURED); refusing to serve it."
 REFUSAL_UNSTAMPED = "The console state carries no console application id (UNMEASURED); refusing to serve it."
 REFUSAL_HOT_JOURNAL = "The console state carries a hot journal (UNMEASURED); refusing to serve it."
+REFUSAL_NOT_A_STORE = "The console state cannot be read as a console store (UNMEASURED); refusing to serve it."
 REFUSAL_LOCKED = "The console state is held by a writer (UNMEASURED); refusing to serve it."
 REFUSAL_DEGRADED = (
     "The console state is not mode-restricted (DEGRADED); set "
@@ -102,6 +119,21 @@ REFUSAL_FLAG = f"{DEGRADED_ENV} admits the literal 1 only."
 REFUSAL_VERBOSE = f"{VERBOSE_ENV} admits the literal 1 only."
 REFUSAL_BIND = f"{BIND_ENV} admits the loopback authority only."
 
+#: One gate sentence per :func:`probe_refusal` limb (`RG-20`): the two causes the
+#: gate has always named keep their own words, and the shape limbs - a symlink, a
+#: directory, a file that is not a database, a foreign journal mode, a missing
+#: schema - answer the one sentence the read tier collapses four of them into.
+PROBE_REFUSAL_REASONS = {
+    PROBE_ABSENT: REFUSAL_ABSENT,
+    PROBE_SYMLINK: REFUSAL_NOT_A_STORE,
+    PROBE_NOT_A_FILE: REFUSAL_NOT_A_STORE,
+    PROBE_HOT_JOURNAL: REFUSAL_HOT_JOURNAL,
+    PROBE_JOURNAL_MODE: REFUSAL_NOT_A_STORE,
+    PROBE_NOT_A_DATABASE: REFUSAL_NOT_A_STORE,
+    PROBE_APPLICATION: REFUSAL_UNSTAMPED,
+    PROBE_NO_SCHEMA: REFUSAL_NOT_A_STORE,
+}
+
 
 class GateError(WorkflowError):
     """A refusal the console prints as one `Error: ` line and exits 1 on."""
@@ -110,8 +142,9 @@ class GateError(WorkflowError):
 class StateLocked(Exception):
     """The state file could not be read because a writer held it.
 
-    Raised by :func:`application_id_of` so :func:`measure` can name the cause
-    instead of reporting a held store as an unstamped one.
+    Raised by :func:`probe_refusal` and by :func:`application_id_of` so
+    :func:`measure` can name the cause instead of reporting a held store as an
+    unstamped one.
     """
 
 
@@ -151,19 +184,27 @@ def is_locked(error):
     return any(word in text for word in LOCKED_WORDS)
 
 
-def hot_journal(root):
-    """``True`` when a non-empty journal sidecar sits beside the state file.
+def unfinished_sidecar(root):
+    """The first non-empty sidecar beside the state file, or ``None``.
 
-    An empty sidecar is what a clean writer leaves behind and cannot be rolled
-    back; a non-empty one is a transaction whose writer stopped mid-write. An
-    unreadable sidecar is measured as hot, because a refusal is the safe answer.
+    Three sidecars mean a writer did not finish: the rollback journal, and the two
+    files WAL mode leaves behind. A non-empty one of **any** of the three is
+    refused before the store is opened (`RG-16`): with only `-journal` covered, a
+    stale 256-byte `-wal` beside a `delete`-mode store passed the header limb, the
+    `mode=ro` open promoted the connection to WAL because of the leftover file,
+    and SQLite wrote a 32 768-byte `-shm` - on every tier's refusal path. An empty
+    sidecar is what a clean writer leaves behind and cannot be rolled back; an
+    unreadable one is measured as unfinished, because a refusal is the safe answer.
     """
 
-    sidecar = Path(root) / JOURNAL_SIDECAR
-    try:
-        return sidecar.is_file() and sidecar.stat().st_size > 0
-    except OSError:
-        return True
+    for name in SIDECARS:
+        sidecar = Path(root) / name
+        try:
+            if sidecar.is_file() and sidecar.stat().st_size > 0:
+                return name
+        except OSError:
+            return name
+    return None
 
 
 def read_only_uri(state_file):
@@ -182,13 +223,17 @@ def read_only_uri(state_file):
 def probe_refusal(root):
     """The reason ``root`` is not a console store, or ``None``; creates nothing.
 
-    The one predicate the read tier and the write service share (`RG-08`,
-    `RS-137`): the root's own ``state.sqlite3`` must be present, a regular file
-    and not a symlink; no non-empty journal sidecar may sit beside it; and the
-    file must open ``mode=ro`` as a database in ``delete`` journal mode, carrying
-    the console's ``application_id`` **and** the console schema. The stamp alone
-    was the hole: an `application_id`-stamped file with no tables was accepted by
-    the write service, and the dry run wrote ten tables into it.
+    The one predicate the read tier, the write service and the gate share
+    (`RG-08`, `RS-137`, `RG-20`): the root's own ``state.sqlite3`` must be present,
+    a regular file and not a symlink; no non-empty sidecar may sit beside it
+    (`-journal`, `-wal` or `-shm`, `RG-16`); and the file must open ``mode=ro`` as
+    a database in ``delete`` journal mode, carrying the console's
+    ``application_id`` **and** the console's ``runs`` columns (`RG-17`). The stamp
+    alone was the first hole: an `application_id`-stamped file with no tables was
+    accepted by the write service, and the dry run wrote ten tables into it. The
+    table name alone was the second: a one-statement forgery carrying
+    ``runs (tag TEXT)`` was accepted by both tiers and the same dry run wrote the
+    schema into it.
 
     A refusal answers a :data:`PROBE_*` reason rather than a sentence, so each
     caller names the cause in its own vocabulary; a root a writer holds raises
@@ -203,7 +248,7 @@ def probe_refusal(root):
         return PROBE_ABSENT
     if not state_file.is_file():
         return PROBE_NOT_A_FILE
-    if hot_journal(root):
+    if unfinished_sidecar(root) is not None:
         return PROBE_HOT_JOURNAL
     try:
         with open(state_file, "rb") as stream:
@@ -235,6 +280,12 @@ def probe_refusal(root):
         ).fetchone()
         if present is None:
             return PROBE_NO_SCHEMA
+        columns = {
+            row[1]
+            for row in connection.execute(f"PRAGMA table_info({CONSOLE_TABLE})")
+        }
+        if not set(CONSOLE_COLUMNS) <= columns:
+            return PROBE_NO_SCHEMA
     except sqlite3.OperationalError as exc:
         if is_locked(exc):
             raise StateLocked(str(exc)) from exc
@@ -249,8 +300,11 @@ def probe_refusal(root):
 def application_id_of(state_file):
     """The state file's ``application_id``, read read-only; ``None`` if unreadable.
 
-    A read that fails because a writer holds the file raises :class:`StateLocked`
-    rather than returning ``None``, so the gate names the cause.
+    The standalone read of the stamp: :func:`probe_refusal` reads it inside its own
+    connection and :func:`measure` now applies that predicate, so this helper is
+    what an item uses to prove the **encoded** URI reaches the named file
+    (`RG-09`, `RG-22`). A read that fails because a writer holds the file raises
+    :class:`StateLocked` rather than returning ``None``, so the cause is named.
     """
 
     try:
@@ -278,7 +332,14 @@ def application_id_of(state_file):
 
 
 def measure(root):
-    """Measure ``root`` and return its :class:`Gate`. Never writes, never creates."""
+    """Measure ``root`` and return its :class:`Gate`. Never writes, never creates.
+
+    The predicate comes first (`RG-20`), then the mode: a root the opener or the
+    write service refuses is ``UNMEASURED`` here too, so the three tiers cannot
+    answer one root differently and the opt-in cannot admit a store the other two
+    refuse. What is left to measure on a root that passes is the mode pair, and
+    that is the only thing that makes this tier stricter or looser than the two.
+    """
 
     root = Path(root)
     state_file = root / STATE_FILE_NAME
@@ -286,16 +347,14 @@ def measure(root):
         return Gate(root, UNMEASURED, reason=REFUSAL_ABSENT)
     # A store a writer did not close is refused before its header is read, and a
     # store a writer still holds is refused rather than waited on.
-    if hot_journal(root):
+    if unfinished_sidecar(root) is not None:
         return Gate(root, UNMEASURED, reason=REFUSAL_HOT_JOURNAL)
     try:
-        measured_id = application_id_of(state_file)
+        refusal = probe_refusal(root)
     except StateLocked:
         return Gate(root, UNMEASURED, reason=REFUSAL_LOCKED)
-    # Presence before the verdict: an absent or unstamped file is measured as
-    # absent, never as a permissive store that the opt-in could then admit.
-    if measured_id != APPLICATION_ID:
-        return Gate(root, UNMEASURED, reason=REFUSAL_UNSTAMPED)
+    if refusal is not None:
+        return Gate(root, UNMEASURED, reason=PROBE_REFUSAL_REASONS[refusal])
     try:
         directory_mode = mode_of(root)
         file_mode = mode_of(state_file)

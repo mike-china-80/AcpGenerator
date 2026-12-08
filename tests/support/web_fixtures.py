@@ -237,6 +237,56 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def census(root):
+    """``(name, size)`` for every entry of one root, sorted: the whole-root census.
+
+    A refusal path may not create a byte (`R-OG-4.7`), and the bytes worth counting
+    are the ones beside the store as well as the store itself: `RG-16`'s defect was
+    a 32 768-byte `-shm` written next to an untouched state file.
+    """
+
+    return sorted((path.name, path.stat().st_size) for path in Path(root).iterdir())
+
+
+def write_stale_wal(root, size=256):
+    """Lay a stale WAL frame beside the state file, as an abandoned writer leaves.
+
+    The first two bytes are the WAL format's own magic, so the fixture is an image
+    of what a killed WAL writer leaves and not an arbitrary blob. What makes it
+    dangerous is its **size**: SQLite meets a non-empty `-wal` by writing the
+    wal-index beside it, whatever journal mode the store itself records (`RG-16`).
+    """
+
+    sidecar = Path(root) / f"{STATE_FILE}-wal"
+    sidecar.write_bytes(b"\x01\x01" + b"\0" * (size - 2))
+    return sidecar
+
+
+def forge_runs_table(root, column="tag TEXT"):
+    """A one-statement forgery of a console store: the stamp and a `runs` *name*.
+
+    `RG-17`'s adversary. It satisfies `application_id` and a table called `runs`,
+    which is what the schema limb asked before the limb became the console's own
+    column set; the confirmed dry run used to write the other nine tables into it.
+    """
+
+    import sqlite3
+
+    from orchestration.state import APPLICATION_ID
+
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    state_file = root / STATE_FILE
+    connection = sqlite3.connect(state_file)
+    try:
+        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.execute(f"CREATE TABLE runs ({column})")
+        connection.commit()
+    finally:
+        connection.close()
+    return state_file
+
+
 def snapshot(root):
     """What a read must not move: the store, every transcript, the locks, the audit.
 
