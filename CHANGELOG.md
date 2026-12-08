@@ -44,6 +44,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Release version `v2.5.0`; the working specification of the web interface asks
   for working actions, usage readings and ten themes (`S1-40`), then run phases,
   readable transcripts, the run plan and a launch window with a model per phase.
+- The run page reads as a story (`I3`, `R-OG-19`): its steps in the console's own
+  order with attempt count and a duration that says `not finished` rather than
+  `0`, the current step marked in text, a page per step carrying the transcript
+  of that action only - the agent's chunks joined into one paragraph, a tool call
+  on one line with its outcome and an expandable detail, thoughts collapsed,
+  errors highlighted and no raw JSON - the run's plan rendered from
+  `docs/plans/run-<RUN_ID>-plan.md` as a document, and the live tail appending a
+  record without a reload. `orchestration/web/document.py` is the one renderer:
+  it imports `html` and nothing else, emits no link and no inline style, and a
+  planted tag in a plan or a transcript arrives as text (`S1-47`).
 - The provider cards' usage half and their controls (`I2a`/`I2b`, `R-OG-17`,
   `R-OG-12.4`-`12.6`, `R-OG-13.3`-`13.5`): a reading is taken from the provider's
   own CLI status command first, from the data the CLI keeps on this machine next

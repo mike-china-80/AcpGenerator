@@ -44,7 +44,7 @@ LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 # The suite's floor on the gate interpreter: 1723 at `762b96e` (`RD-291`), raised
 # to 1802 by the `I2a`/`I2b` landing (`Ran 1802 ... OK`) and raised again by every
 # increment that adds a test.
-SUITE_FLOOR = 1802
+SUITE_FLOOR = 1834
 
 # The authority's own counts at the `v2.5.0` pin (`S1-46`): the amendment record's
 # last marker and the last requirement identifier.

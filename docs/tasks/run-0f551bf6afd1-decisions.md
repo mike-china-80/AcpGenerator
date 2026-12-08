@@ -76,6 +76,11 @@ team_lead again). The rows below are what the review changed.
 | RD-308 | The five `not in this build` rows are retired; the same scan is inverted (rows must be absent, plants kept), and a control the write service cannot reach renders `<button disabled>` with `Disabled: <reason>` in text | `S1-46` lifts Part D's refusal; `R-OG-13.5` asks for disabled-with-reason and forbids a refusal row for these five clauses. The service state is read from the page's own `ServiceThread`, never from a connection, so a page load still opens no socket (`R-OG-17.1`) | — | — |
 | RD-309 | Measure, Download and Uninstall act against `127.0.0.1:11434` and record at `<root>/ollama/models.json`, `0600`, atomically; a download records `progress: unmeasured` | `R-OG-13.2` pins the loopback address; `RS-266` keeps the progress limb honest rather than inventing a percentage | — | RS-266, RS-264 |
 
+| RD-310 | A transcript page answers `200` with a sentence when the step has no attempt or no transcript yet, and `404` only when the run does not carry the step | the step exists and the operator asked for it, so "nothing captured yet" is an answer and not a missing document; the crawl that resolves every served reference to `200` stays true. A foreign step name is still a `404` | — | — |
+| RD-311 | The live tail appends the console's own rendered line, labelled `Transcript`, rather than parsing records a second time in the browser | one renderer for the console's text (`views.transcript_text`), no record-to-HTML path in the page, and the append writes text nodes only, so a mask stays a mask and a planted tag stays text (`R-OG-19.3`) | — | RS-264 |
+| RD-312 | A run's plan is read from `<workspace>/docs/plans/run-<RUN_ID>-plan.md`, where `<workspace>` is the tree the tier was installed in, and a run id that is not one path segment names no file | `R-A-54` fixes the path and the tier must not depend on the process's working directory; `_safe_component` keeps a served run id inside that directory | — | — |
+| RD-313 | `S1-47` declares `orchestration/web/document.py` in §4's list (twenty-four files, nine web modules); the pin moves to `e01112d` / `6020f2fd…eed9` / 4674 lines in its own commit | `DECLARED_COUNT` equals the module set on disk, so the specification line and the module ship in one commit (`RD-284`); a commit cannot carry its own digest | — | RS-275 |
+
 | RD-300 | The write service is one `bridge.ServiceThread` started by `web.server.build_server()` between the store gate and the bind, `start_service=True` by default and `False` for a caller that measures the served tier alone; `serve()` stops and joins it in its `finally` | `R-OG-16.1` wants one command; `RD-270`/`RD-288` fix the insertion point and the stop path, and `main()` keeps its one call so no file gains a second writer | — | — |
 | RD-301 | On a host without `AF_UNIX` the page still serves and every mutating row answers the pinned `503` with one `Error: ` line; `build_server` raises the bind sentence only when the family is present and the bind still failed | the gate interpreter has no `AF_UNIX` (`RS-72`), so refusing to start would make the page unusable on the operator's own host; the pinned `503` is the honest answer, and the refusal path stays reachable where the family exists | — | RS-276 |
 | RD-302 | The endpoint is `/run/user/<uid>/acpgen-orchestrator/<sha256(resolved root)[:16]>.sock`, directory `0700` and socket `0600`, keyed by the resolved root; `nt` keeps `<root>/service.sock`; liveness is a `connect`, and a stale endpoint is unlinked before the bind | `R-OG-16.2` forbids a Windows mount for the socket; `RD-271` fixes the shape; no environment name is read, so `R-OG-9.1`'s closed three stay closed | — | RS-267, RS-277 |
@@ -112,6 +117,8 @@ closed by measurement, never by a later review's opinion.
 | RS-277 | The POSIX halves of the endpoint scheme - the runtime directory, its `0700` mode, the digest name and the unlink of a stale endpoint - are measured on a POSIX interpreter only, and that interpreter is the census, never the verdict | tester | the gate interpreter runs on a host with a runtime root |
 | RS-278 | The on-disk data paths of `PROVIDER_DATA_FILES` are provisional: no installed provider CLI was inspected, so a path this build names may be one a CLI does not write. The reading names the source that answered, so an absent file costs a fallback, never a false figure | itso | one provider CLI is installed and its data file inspected once, recorded per provider |
 | RS-279 | The five refusal rows are retired and the scan is inverted; its plants prove the absence, not that a future clause's row would be refused again | tester | a clause is added to `REFUSAL_CLAUSES` and its row reappears, reddening the census |
+| RS-280 | `tests/test_web_server.StartupTests.test_the_bind_plants_intercept_the_class_that_opens_the_socket` errored once under a discovery run that already carried another failure, and two subsequent full runs were clean; not reproduced in isolation | tester | a run reproduces it at a reviewed SHA with its command recorded (`L17`) |
+| RS-281 | The transcript block's collapsed `<details>`, the plan's painted table and the append without a reload are measured at source and projection level only: the projection grows by one record, and the browser's rendering is `BLK-WEB-RENDER` | product_designer | a browser or headless renderer runs on the host, or a manual pass over one preview appends a record |
 
 ---
 
@@ -120,13 +127,12 @@ closed by measurement, never by a later review's opinion.
 The plan's ten increments are listed in section 4 of
 [the run's plan](../plans/run-0f551bf6afd1-plan.md). The attempt at `4d1a297`
 delivered `P0` and `I1`; this attempt delivered `I2a`/`I2b` in one commit
-(`RD-305`); the rest stay owed, in the operator's priority order, and each one is
-listed here so the next attempt starts from a list rather than from a reading of
-the whole plan:
+(`RD-305`) and `I3` with its re-pin (`RD-313`); the rest stay owed, in the
+operator's priority order, and each one is listed here so the next attempt starts
+from a list rather than from a reading of the whole plan:
 
 | Increment | What it owes | Why it is not delivered |
 | --- | --- | --- |
-| `I3` | `R-OG-19.1`-`19.4`, `orchestration/web/document.py` and `S1-47` with re-pin #2 | not started: this attempt's capacity went to `I2a`/`I2b` |
 | `I4a` | the storage and console operands of `R-OG-20.2`/`20.3`: `steps.agent`/`steps.model`, the attempt snapshot and the literal validation of `R-A-60` | not started |
 | `I4b` | the page fields and the per-attempt display | not started |
 | `I5` | `R-OG-20.1`/`20.4`: the launch surface, the five pickers and the reflow checks | not started |
