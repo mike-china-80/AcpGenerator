@@ -5,7 +5,7 @@
 
 ## Ce que c'est
 
-L'autorité de release du dépôt (release v2.3.2). Un seul fichier fusionne quatre
+L'autorité de release du dépôt (release v2.4.0). Un seul fichier fusionne quatre
 parties, chacune avec sa propre numérotation :
 
 - **Partie A** — le plan de contrôle d'agents local : la console `orchestration`
@@ -26,7 +26,8 @@ parties, chacune avec sa propre numérotation :
   et `plan-review`, et commite ce seul fichier sur une branche `task/*`. §11.7 :
   une run découpée en incréments continue jusqu'à ce que `validate` n'en liste
   plus aucun, et n'est livrée qu'à ce moment ; un cycle qui ne raccourcit pas la
-  liste coûte un retry.
+  liste coûte un retry. §11.8 : en `dev`, le troisième refus de suite de `review`
+  ou `validate` est accepté, ses constats étant notés comme réserves.
 - **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
   métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
   déploiement ODT.

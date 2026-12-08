@@ -121,6 +121,17 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def token_prefix(token):
+    """The eight hex characters of a token's digest an audit row may carry.
+
+    Never the token, and never a prefix of it: `R-A-21` allows eight characters of
+    the digest and nothing else, so the row cannot be replayed even by a reader
+    who knows which token it recorded.
+    """
+
+    return hashlib.sha256(str(token).encode("utf-8")).hexdigest()[:8]
+
+
 @contextmanager
 def worker_lock(path):
     """Keep a run's worker exclusive until the process releases its handle."""
@@ -824,24 +835,51 @@ class Store:
 
     def consume_token(self, token, run_id, action, step=None):
         """Validate and apply a one-time token atomically in one write transaction."""
-        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
         with self.write():
-            row = self.db.execute("SELECT * FROM tokens WHERE id = ?", (digest,)).fetchone()
-            if (
-                row is None or row["used"] or row["expires"] <= now()
-                or row["run_id"] != run_id or row["action"] != action or row["step"] != step
-            ):
-                raise WorkflowError("Invalid, expired, used, or mismatched token.")
-            if action == "stop":
-                self._stop(run_id)
-            elif action == "resume":
-                self._resume(run_id)
-            elif action == "retry":
-                self._retry(run_id, row["step"], bool(row["acknowledged"]))
-            else:
-                raise WorkflowError(f"Unknown token action {action!r}.")
-            self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
-            return f"{action} applied to run {run_id}."
+            return self.consume_token_in_transaction(token, run_id, action, step=step)
+
+    def consume_token_in_transaction(self, token, run_id, action, step=None):
+        """The same validation and spend, **inside the caller's** transaction.
+
+        `R-OG-14.1` needs the mutation, the token spend and the audit row in one
+        transaction of the one write service, so the service opens it and calls
+        this. :meth:`consume_token` is the two-line wrapper that opens its own, so
+        there is one implementation of the discipline and not two.
+        """
+
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        row = self.db.execute("SELECT * FROM tokens WHERE id = ?", (digest,)).fetchone()
+        if (
+            row is None or row["used"] or row["expires"] <= now()
+            or row["run_id"] != run_id or row["action"] != action or row["step"] != step
+        ):
+            raise WorkflowError("Invalid, expired, used, or mismatched token.")
+        if action == "stop":
+            self._stop(run_id)
+        elif action == "resume":
+            self._resume(run_id)
+        elif action == "retry":
+            self._retry(run_id, row["step"], bool(row["acknowledged"]))
+        else:
+            raise WorkflowError(f"Unknown token action {action!r}.")
+        self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))
+        return f"{action} applied to run {run_id}."
+
+    def audit(self, *, action, outcome, run_id=None, question_ref=None, actor=None,
+              prefix=None):
+        """Write one `audit` row **inside the caller's** transaction (`R-OG-14.1`).
+
+        Only the write service calls this, and only inside the transaction that
+        carries the mutation and the token spend, so an injected failure leaves
+        neither the row nor the mutation nor the spend. `prefix` is
+        :func:`token_prefix`'s eight characters and never a token.
+        """
+
+        self.db.execute(
+            "INSERT INTO audit (recorded, action, run_id, question_ref, actor,"
+            " token_prefix, outcome) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (now(), action, run_id, question_ref, actor, prefix, outcome),
+        )
 
     def issue_sandbox_token(self, name, action, ttl=300, *, phase=None):
         """One-time token for a mutating MCP sandbox tool (v1.7, §9.4 gate).

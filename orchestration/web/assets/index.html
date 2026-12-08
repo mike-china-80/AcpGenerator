@@ -3,28 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orchestrator console</title>
+<title>{{PAGE}}</title>
 <link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
-<h1>Orchestrator console</h1>
-<p class="readonly">This page is read-only in this build.</p>
+<h1>{{PAGE}}</h1>
+<p class="readonly">Reads only. Run control, transcript rotation and flow launch go through the host-side write service.</p>
+{{NAV}}
+{{REFRESH}}
 </header>
-<main>
-<h2>Runs ({{COUNT}})</h2>
-<table>
-<thead>
-<tr><th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th><th scope="col">Created</th></tr>
-</thead>
-<tbody>
-{{ROWS}}
-</tbody>
-</table>
+<main id="main">
+{{MAIN}}
 </main>
 <footer>
-<p>Store verdict {{VERDICT}}, bound to {{AUTHORITY}}.</p>
-<p class="deferral">Not in this build: the container image, its healthcheck and the host-side write service. The image lands in the next cycle (RS-01).</p>
+{{ASIDE}}
 </footer>
 </body>
 </html>

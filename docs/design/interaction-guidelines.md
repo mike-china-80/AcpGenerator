@@ -249,3 +249,57 @@ easing curve, and the ESC grep stops being the evidence.
 - Not claimed: that the prompt's labels and empty sentences are decided on this
   page. They are not; the authority's section 7 states them and `T6` implemented
   them.
+
+## 6. The orchestrator console (v2.4.0, `surface`-free: it is a section, not a page)
+
+The console of `spec/orchestrator_gui.md` adds one refresh control, one live
+region, one confirmation and two timing rules. The literals below are the ones
+the served markup carries; `tests/test_web_hygiene.py` asserts them from the
+stylesheet and the script, and `tests/test_web_pages.py` from the documents.
+
+**Refresh timing.** The poll is one second (`R-OG-5.2`), it runs **only** while
+the `Auto-refresh` toggle reads `aria-pressed="true"`, and switching the toggle
+off stops the interval. A page without the toggle polls nothing: `/profiles`,
+`/profiles/{id}`, `/providers` and `/ollama` carry no button at all.
+
+**The live region.** `aria-live="polite"`, `aria-atomic="true"`, empty in the
+served markup, and written **only** when a state changes - a step moved, a run
+finished, an action returned, an error - never on the tick. The `Updated hh:mm:ss
+UTC` timestamp sits outside it, so the clock is not announced.
+
+**Reduced motion.** `@media (prefers-reduced-motion: reduce)` sets `transition:
+none` and `animation: none` for every element; the console declares no other
+motion.
+
+**Focus.** `a:focus-visible` and `button:focus-visible` carry a 3 px outline at a
+2 px offset and no rule resets it. The confirmation dialog opens on **Cancel** and
+closing it returns focus to the button that opened it; a refresh moves no focus.
+
+**Keys.** The console binds no shortcut of its own: a browser tab order over the
+skip link, the navigation, the toggle and the page's own controls is the whole
+keyboard surface, and `2.4.3` is asserted by declaring no positive `tabindex`.
+
+**The confirmation.** One `<dialog id="confirm">`, titled `Confirm this action`,
+whose copy names the verb and the run - `Confirm <verb> for run <run id>?` - and
+whose two buttons read `Cancel` and `Confirm`. `Cancel` takes the focus when the
+dialog opens and closing it returns focus to the button that opened it, so the
+safe choice is the default (`R-OG-8.1`).
+
+**Error templates.** The console's own refusals, quoted verbatim:
+
+| Template | Where |
+| --- | --- |
+| `Error: the host-side write service is unavailable.` | a mutating row with the service absent (`R-OG-8.6`) |
+| `Error: the console page could not bind its loopback port.` | a bind that fails after the gate admitted the store |
+| `Error: the host-side write service could not bind its loopback port.` | the service's own bind |
+| `Error: The host-side write service already holds service.sock.` | a second `serve` on the same root |
+
+The service's sentences are its own and carry the reason after the colon, so the
+served page never invents wording:
+
+| Template | Where |
+| --- | --- |
+| `The host-side write service is unavailable: this host has no AF_UNIX.` | `bridge.REFUSAL_FAMILY`, no family on this host (`RD-66`) |
+| `The host-side write service is unavailable: no endpoint at the declared path.` | `bridge.REFUSAL_ABSENT`, nothing listening |
+| `The host-side write service is unavailable: the endpoint refused the connection.` | `bridge.REFUSAL_UNREACHABLE`, the endpoint refused, or a peer that timed out |
+| `The request line is too long for the service.` | `bridge.REFUSAL_TOO_LARGE`, one line over `MAX_REQUEST_BYTES` |

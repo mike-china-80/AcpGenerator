@@ -14,6 +14,7 @@ import http.client
 import io
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -32,8 +33,8 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import views  # noqa: E402
-from orchestration.state import APPLICATION_ID  # noqa: E402
 from orchestration.web import gate, reader, server  # noqa: E402
 
 #: `R-A-50`'s literal, as the authority prints it, and `R-A-51`'s four
@@ -76,38 +77,39 @@ def header_problems(received):
     return problems
 
 
-def stamped_store_without_tables(root):
-    """A file carrying the console's `application_id` and no schema at all.
+def store_without_a_step_table(root):
+    """A console store whose `steps` table is gone: the open succeeds, the read raises.
 
-    The gate measures it as a console store, the open succeeds, and the first
-    read of `runs` raises `sqlite3.OperationalError` inside the handler - which is
-    the `ISO-4-02` path.
+    `R-OG-4.7`'s opener and the write service share one precondition (`RG-08`),
+    and its schema limb requires one table - `runs` - so a **stamped file with no
+    schema at all** is now refused at the open instead of raising inside the
+    handler (`AbsentStateTests.test_a_stamped_store_with_no_schema_is_refused`).
+    This fixture keeps the `ISO-4-02` path reachable: the probe passes and the
+    first read of `steps` raises `sqlite3.OperationalError` inside the handler.
     """
 
+    seeder.seed(root, runs=1, running=False, questions=False)
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
-        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.execute("DROP TABLE steps")
         connection.commit()
     finally:
         connection.close()
 
 
 def drifted_schema_store(root):
-    """A console-stamped store whose `runs` table lacks the columns the page reads.
+    """A console-stamped store whose `runs` table lost a column the page prints.
 
-    The stamp satisfies the gate and the open succeeds; ``kind`` is missing, so
-    `render_page` raises `IndexError` on the one row the page reads and no
-    enumerated catch tuple reaches it - the defect `TS-5-01` reproduced.
+    The drift is made on a real seeded store, by dropping `kind` - a statement
+    SQLite 3.35 and later accept. Every read before the page's own row access
+    succeeds, and ``run["kind"]`` then raises `IndexError`, which is the class the
+    read tier's original enumerated catch list did not name (`TS-5-01`).
     """
 
+    seeder.seed(root, runs=1, running=False, questions=False)
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
-        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-        connection.execute("CREATE TABLE runs (id TEXT, created TEXT)")
-        connection.execute(
-            "INSERT INTO runs (id, created) VALUES (?, ?)",
-            ("run-1", "2026-01-01T00:00:00Z"),
-        )
+        connection.execute("ALTER TABLE runs DROP COLUMN kind")
         connection.commit()
     finally:
         connection.close()
@@ -142,28 +144,43 @@ def seeded_with_hostile_values(root):
 
 
 class RunningServer:
-    """One seeded root, one loopback server on a free port, one thread."""
+    """One seeded root, one loopback server on a free port, one thread.
+
+    The root outlives this object (`RG-46`) and lives in this process's own tree
+    (`RG-51`, `RG-55`): it used to be a :class:`tempfile.TemporaryDirectory`
+    deleted in ``close()``, and a class whose own ``setUpClass`` built a root then
+    measured a store open refusing inside it at `7671b43`. It is seeded again if
+    it disappears anyway, and swept when the interpreter exits - not here.
+    """
 
     def __init__(self, runs=2, build=None):
-        self.directory = tempfile.TemporaryDirectory()
-        self.root = Path(self.directory.name) / "state"
-        if build is None:
-            self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
-        else:
-            self.root.mkdir()
-            build(self.root)
-            self.run_ids = []
+        self.root = fixtures.new_root() / "state"
+        self._seed = (runs, build)
+        self._plant()
         self.server = server.build_server(self.root, 0, allow_degraded=True)
         self.port = self.server.server_address[1]
         self.authority = self.server.authority
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
+    def _plant(self):
+        """Write the seed this object re-writes if its root disappears (`RG-51`)."""
+
+        runs, build = self._seed
+        if build is None:
+            self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
+        else:
+            self.root.mkdir(parents=True, exist_ok=True)
+            build(self.root)
+            self.run_ids = []
+        fixtures.restore_when_absent(self.root, self._plant)
+
     def close(self):
+        """Stop the server; the root stays where it was seeded (`RG-46`)."""
+
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=10)
-        self.directory.cleanup()
 
     def request(self, method, path, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -188,6 +205,372 @@ class RunningServer:
         return b"".join(chunks).decode("latin-1")
 
 
+class FixtureStoreOpenTests(unittest.TestCase):
+    """`RG-41`, `RS-200`: the harness's own store open is retried, and it says why.
+
+    Two of six full-discover runs at `35567bb`, read in two independent sessions,
+    answered `FAILED (errors=1, skipped=11)` at a mutating-route item whose first
+    act is a snapshot of the seeded root, and the traceback ended at the fixture:
+    `sqlite3.OperationalError: unable to open database file`, while the module on
+    its own was green 53/53. The fixture opened once, with no retry and no
+    diagnostic, so the mechanism stayed unnamed for four rounds and the green under
+    plan §10.1 became a claim a second session could not reproduce.
+    """
+
+    def test_a_transient_refusal_is_retried_and_the_store_still_opens(self):
+        """Two refusals then the real open: the fixture absorbs the transient."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            seeder.seed(root, runs=1, running=False, questions=False)
+            refused = sqlite3.OperationalError("unable to open database file")
+            original = sqlite3.connect
+            attempts = []
+
+            def flaky(*args, **kwargs):
+                attempts.append(args)
+                if len(attempts) < fixtures.CONNECT_ATTEMPTS:
+                    raise refused
+                return original(*args, **kwargs)
+
+            with mock.patch.object(fixtures.sqlite3, "connect", flaky):
+                connection = fixtures.connect(root)
+            try:
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
+                )
+            finally:
+                connection.close()
+            self.assertEqual(len(attempts), 3, attempts)
+            self.assertEqual(
+                len(attempts), fixtures.CONNECT_ATTEMPTS,
+                "the constant the failure sentence prints (`RG-49`)",
+            )
+            self.assertEqual(fixtures.snapshot(root)["runs"], 1,
+                             "the snapshot reads the retried store")
+
+    def test_the_last_failure_names_the_path_the_interpreter_and_the_existence(self):
+        """A retry that succeeds leaves nothing behind: the last failure must explain.
+
+        The same class `RD-152` fixed by failing on the last error, so a real
+        breakage still reddens: this item refuses all three attempts and reads the
+        sentence a session would have to work from.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            state_file = root / fixtures.STATE_FILE
+            refused = sqlite3.OperationalError("unable to open database file")
+            calls = []
+
+            def always_refused(*args, **kwargs):
+                calls.append(args)
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep"):
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    fixtures.connect(root)
+        sentence = str(caught.exception)
+        self.assertEqual(len(calls), 3, sentence)
+        self.assertEqual(
+            len(calls), fixtures.CONNECT_ATTEMPTS,
+            "the constant the failure sentence prints (`RG-49`)",
+        )
+        self.assertIn(str(state_file), sentence)
+        self.assertIn(f"os.name={os.name}", sentence)
+        self.assertIn("file_exists=False", sentence)
+        self.assertIn("directory_exists=True", sentence)
+        self.assertIn("unable to open database file", sentence)
+
+    def test_the_window_is_wider_than_the_condition_it_absorbs(self):
+        """`RG-46`: three attempts 0.05 s apart was a 0.10 s window, and the
+        tenth review measured the store refusal outliving it at `7671b43`.
+
+        Measured from the shipped loop rather than read off the constant: the
+        pauses the loop actually takes are recorded and must span the literal
+        floor `RG-54` pinned. Comparing against `sum(CONNECT_PAUSES)` would move
+        with the constant and stay green on a 90 % cut, which is the vacuity
+        `RG-49` removed from the two items beside this one.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            seeder.seed(root, runs=1, running=False, questions=False)
+            refused = sqlite3.OperationalError("unable to open database file")
+            pauses = []
+
+            def always_refused(*args, **kwargs):
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep", pauses.append):
+                with self.assertRaises(sqlite3.OperationalError):
+                    fixtures.connect(root)
+        self.assertEqual(len(pauses), 2, pauses)
+        self.assertGreaterEqual(sum(pauses), 1.0,
+                                f"the window the retry spans: {pauses}")
+
+    def test_the_diagnostic_names_why_the_stat_refused(self):
+        """`RG-46`, `RS-209`: two `False` facts cannot tell absent from unstatable.
+
+        `Path.is_file()`/`is_dir()` swallow `OSError`, so the live occurrence in
+        the tenth review read `file_exists=False directory_exists=False` whether
+        the root had been removed, could not be read, or could not be stat-ed.
+        Each subject now carries its own `os.stat` outcome.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "gone"
+            refused = sqlite3.OperationalError("unable to open database file")
+
+            def always_refused(*args, **kwargs):
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep"):
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    fixtures.connect(root)
+        sentence = str(caught.exception)
+        self.assertIn("file_exists=False", sentence)
+        self.assertIn("directory_exists=False", sentence)
+        self.assertIn("file_stat=unstatable:FileNotFoundError", sentence)
+        self.assertIn("directory_stat=unstatable:FileNotFoundError", sentence)
+        with tempfile.TemporaryDirectory() as directory:
+            present = fixtures.store_diagnostics(Path(directory) / "absent")
+        self.assertIn("directory_stat=directory", present)
+        self.assertNotIn("directory_stat=unstatable:", present)
+
+    def test_the_root_outlives_the_fixture_that_served_it(self):
+        """`RG-46`: the root is no longer a `TemporaryDirectory` a tearDown deletes.
+
+        The tenth review measured a store open refusing inside a class whose own
+        `setUpClass` had built the root, and the only code that can delete a live
+        root is the fixture's own cleanup. It is gone: the root is left where the
+        seeder wrote it, as every `achat` fixture already leaves its root.
+        """
+
+        running = RunningServer(runs=1)
+        store = Path(running.root) / fixtures.STATE_FILE
+        running.close()
+        self.assertTrue(store.is_file(), store)
+        self.assertEqual(fixtures.snapshot(running.root)["runs"], 1)
+
+    def test_the_fixture_root_is_created_where_the_process_owns_it(self):
+        """`RG-51`: the roots left the directory an OS reaper owns.
+
+        Three sessions watched whole ``console-fixture-*`` populations fall to
+        zero in the system temporary directory while roots created and watched by
+        hand survived, so the fixture root is now created inside this process's
+        own ``build/`` tree - untracked, and swept by this process alone.
+        """
+
+        root = fixtures.new_root()
+        self.assertTrue(root.is_dir(), root)
+        self.assertEqual(Path(root).parent, fixtures.process_tree())
+        self.assertIn(fixtures.FIXTURE_TREE, Path(root).parents)
+        system_temp = Path(tempfile.gettempdir()).resolve()
+        self.assertNotIn(system_temp, [path.resolve() for path in Path(root).parents])
+        self.assertEqual(fixtures.process_tree(), fixtures.process_tree(),
+                         "one tree per process, not one per call")
+
+    def test_the_sweep_removes_the_roots_it_was_given_and_no_neighbour(self):
+        """`RG-55`: the retention rule deletes unambiguously, and nothing else.
+
+        A tree of this item's own is swept whole; a root of another tree, which a
+        live fixture may still be reading, is untouched.
+        """
+
+        tree = Path(tempfile.mkdtemp(prefix="swept-tree-"))
+        neighbour_tree = Path(tempfile.mkdtemp(prefix="kept-tree-"))
+        try:
+            made = [fixtures.new_root(tree=tree) for _ in range(2)]
+            kept = fixtures.new_root(tree=neighbour_tree)
+            fixtures.sweep_tree(tree)
+            self.assertFalse(tree.exists(), tree)
+            self.assertTrue(all(not path.exists() for path in made), made)
+            self.assertTrue(kept.is_dir(),
+                            "a sweep of another tree leaves this one alone")
+        finally:
+            fixtures.sweep_tree(tree)
+            fixtures.sweep_tree(neighbour_tree)
+
+    def test_the_process_tree_is_swept_when_the_interpreter_exits(self):
+        """`RG-55`, `RG-58`: the rule is measured at exit, with a store still open.
+
+        In-process sweeping cannot be measured without deleting the roots of the
+        fixtures around it, so the item reads the rule where it fires: a child
+        interpreter creates a root, **opens its store and leaves the handle open**,
+        and the tree is gone when it exits. That is the shape the twelfth review
+        measured - `rmtree` refuses a database file a live connection still holds,
+        and `ignore_errors=True` hid the refusal - so the item can redden on the
+        failure it is now the control for; a child that only created a bare root
+        could not (`RS-221`).
+        """
+
+        script = (
+            "import sys\n"
+            f"sys.path[:0] = [{str(REPO_ROOT)!r}, {str(TESTS_DIR)!r}]\n"
+            "import support.seed_orchestration as seeder\n"
+            "import support.web_fixtures as fixtures\n"
+            "root = fixtures.new_root() / 'state'\n"
+            "seeder.seed(root, runs=1, running=False, questions=False)\n"
+            "handle = fixtures.connect(root)\n"
+            "print(root)\n"
+            "print(fixtures.process_tree())\n"
+            "print(handle.execute('SELECT COUNT(*) FROM runs').fetchone()[0])\n"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=str(TESTS_DIR),
+            capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        root, tree, runs = completed.stdout.split()
+        self.assertEqual(runs, "1", "the child left a live store behind it")
+        self.assertTrue(root.startswith(tree), completed.stdout)
+        self.assertFalse(Path(tree).exists(), f"the tree the child created: {tree}")
+
+    def test_a_tree_a_live_handle_holds_is_counted_and_not_swallowed(self):
+        """`RG-58`: `ignore_errors=True` made one refusal a silent no-op.
+
+        Two of seven full discovers ended with 7 MB and 10 MB of fixture residue
+        while every carrier read "0 entries / 0 bytes". A store connection this
+        item still holds makes `rmtree` refuse the database file, and the sweep must
+        say so - record the tree with its entries and bytes and answer `False` -
+        instead of reporting a removal that did not happen. Closing the handle the
+        fixture tracks is what makes the second sweep remove it.
+        """
+
+        tree = Path(tempfile.mkdtemp(prefix="held-tree-"))
+        root = tree / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        handle = fixtures.connect(root)
+        try:
+            self.assertFalse(fixtures.sweep_tree(tree), "a held store is not removed")
+            self.assertTrue(tree.exists(), tree)
+            survivors = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry[0] == tree
+            ]
+            self.assertEqual(len(survivors), 1, fixtures.SWEEP_SURVIVORS)
+            _tree, entries, size = survivors[0]
+            self.assertGreater(entries, 0, "the survivor is counted, not assumed")
+            self.assertGreater(size, 0, "the survivor's bytes are counted")
+        finally:
+            fixtures.STORE_HANDLES.remove(handle)
+            handle.close()
+            fixtures.SWEEP_SURVIVORS[:] = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry[0] != tree
+            ]
+        self.assertTrue(fixtures.sweep_tree(tree), "after the handle is closed")
+        self.assertFalse(tree.exists(), tree)
+
+    def test_the_survivor_line_names_a_tree_without_its_absolute_path(self):
+        """`RG-64`: the residue line printed the whole path, account name included.
+
+        The controls this module keeps for the sweep use trees in the system
+        temporary directory, so printing the tree verbatim put the local account
+        name on the channel an unattended run reads - `RS-206`'s class - and the
+        plan's own red-first practice invites pasting that line into a carrier. A
+        tree inside `FIXTURE_TREE` is named relative to it; any other tree is named
+        by its own directory name. The two counts are untouched.
+        """
+
+        inside = fixtures.FIXTURE_TREE / "4242-survivor"
+        outside = Path(tempfile.gettempdir()) / "held-tree-4242"
+        planted = [(inside, 1, 1), (outside, 2, 3)]
+        fixtures.SWEEP_SURVIVORS.extend(planted)
+        captured = io.StringIO()
+        try:
+            with redirect_stderr(captured):
+                fixtures._report_survivors()
+        finally:
+            fixtures.SWEEP_SURVIVORS[:] = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry not in planted
+            ]
+        printed = captured.getvalue()
+        self.assertIn("4242-survivor (1 entries, 1 bytes)", printed)
+        self.assertIn("held-tree-4242 (2 entries, 3 bytes)", printed)
+        self.assertNotIn(str(fixtures.FIXTURE_TREE), printed,
+                         "a tree the fixture owns is named relative to it")
+        self.assertNotIn(str(Path(tempfile.gettempdir())), printed,
+                         "a tree outside it is named by its own name")
+        self.assertNotRegex(printed, r"[A-Za-z]:[\\/]",
+                            "the line carries no absolute path at all")
+
+    def test_a_refused_restore_still_names_the_store_and_its_facts(self):
+        """`RG-59`: a restorer that raises must not replace the named refusal.
+
+        Measured at the twelfth review with `CONNECT_ATTEMPTS = 1`: a restorer
+        raising `PermissionError` handed the caller `PermissionError: [Errno 13]
+        restore refused`, and the sentence carried no `file_stat=`, no
+        `directory_stat=` and no attempts count - the diagnostics `RG-46` added and
+        `RS-209` was discharged on, unreachable on the path the restore limb
+        introduced. The restore is now the attempt's own failure, so it is retried
+        and the last one is raised with those facts.
+        """
+
+        root = fixtures.new_root() / "state"
+
+        def refuse():
+            raise PermissionError(13, "restore refused")
+
+        fixtures.restore_when_absent(root, refuse)
+        try:
+            with mock.patch.object(fixtures, "CONNECT_ATTEMPTS", 2), \
+                 mock.patch.object(fixtures.time, "sleep"):
+                with self.assertRaises(PermissionError) as caught:
+                    fixtures.connect(root)
+        finally:
+            fixtures.RESTORERS.pop(Path(root), None)
+        sentence = str(caught.exception)
+        self.assertIn("restore refused", sentence)
+        self.assertIn("file_stat=", sentence)
+        self.assertIn("directory_stat=", sentence)
+        self.assertIn("2 attempts on the fixture's store", sentence)
+
+    def test_an_absent_root_is_seeded_again_before_the_next_attempt(self):
+        """`RG-51`(b): a retry cannot outlast a deletion, so the root comes back.
+
+        The eleventh review's three reds all carried
+        `directory_stat=unstatable:FileNotFoundError`: the window was never the
+        mechanism. The store of a root whose directory is gone is now written
+        again before the next attempt - and only then, so an unconditional
+        re-seed cannot sit under a byte-identity comparison.
+        """
+
+        root = fixtures.new_root() / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        restored = []
+
+        def restore():
+            restored.append(root)
+            seeder.seed(root, runs=1, running=False, questions=False)
+
+        fixtures.restore_when_absent(root, restore)
+        shutil.rmtree(root.parent)
+        self.assertFalse(root.exists(), "the plant removed the whole root")
+        connection = fixtures.connect(root)
+        try:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
+            )
+        finally:
+            connection.close()
+        self.assertEqual(len(restored), 1, restored)
+        self.assertEqual(fixtures.snapshot(root)["runs"], 1)
+
+    def test_a_present_root_is_never_seeded_again(self):
+        """The control for the limb above: a root that is still there is left alone."""
+
+        root = fixtures.new_root() / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        restored = []
+        fixtures.restore_when_absent(root, lambda: restored.append(True))
+        connection = fixtures.connect(root)
+        connection.close()
+        self.assertEqual(restored, [], "a present root is not re-seeded")
+
+
 class PageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -204,24 +587,39 @@ class PageTests(unittest.TestCase):
         for run_id in self.running.run_ids:
             self.assertIn(run_id, body)
         self.assertIn("dev", body)
-        self.assertIn("This page is read-only in this build.", body)
+        # `RD-90`: the copy says what is read and where the three writes go. The
+        # sentence it replaces ("read-only in this build") is false once the
+        # mutating routes land, and a false sentence inside the served markup is
+        # exactly what the refusal scan refuses.
+        self.assertIn("go through the host-side write service", body)
+        self.assertNotIn("read-only in this build", body)
 
     def test_the_container_is_named_once_and_no_external_url_is_served(self):
         _, _, body = self.running.request("GET", "/")
-        self.assertEqual(body.count("Not in this build"), 1)
+        self.assertEqual(body.lower().count("not in this build"), 1, "one refusal row")
         self.assertIn("RS-01", body)
         self.assertNotIn("://", body)
 
     def test_the_page_carries_the_in_process_accessibility_set(self):
-        """`R-OG-4.5`: the structure a keyboard and a screen reader need, in bytes."""
+        """`R-OG-4.5`: the structure a keyboard and a screen reader need, in bytes.
+
+        The no-script limb is the **guard move** of `RD-86`: the page now carries
+        one same-origin `app.js` under the pinned CSP, and no inline script and no
+        inline style. A page that lost the external reference, gained a second
+        one, or inlined a handler reddens here.
+        """
 
         _, _, body = self.running.request("GET", "/")
         self.assertIn('<html lang="en">', body)
         self.assertIn("<h1>", body)
         self.assertIn('scope="col"', body)
         self.assertIn("<th", body)
-        self.assertNotIn("<script", body)
-        self.assertNotIn("style=", body)
+        self.assertNotIn("<script>", body, "no inline script")
+        self.assertNotIn("style=", body, "no inline style")
+        self.assertEqual(body.count("<script "), 1, "one script element")
+        self.assertIn('<script src="/app.js" defer></script>', body)
+        self.assertNotIn("onclick", body)
+        self.assertNotIn('type="password"', body)
 
     def test_the_five_headers_are_exactly_the_spec_set_on_200_403_404_405(self):
         """`R-A-51`: the five names, their values, and no sixth header.
@@ -354,7 +752,7 @@ class UnreadableStoreTests(unittest.TestCase):
     """`ISO-4-02`: a read that raises after a good connect answers `503`."""
 
     def test_a_read_that_fails_answers_503_with_one_masked_line(self):
-        running = RunningServer(build=stamped_store_without_tables)
+        running = RunningServer(build=store_without_a_step_table)
         try:
             with redirect_stderr(io.StringIO()) as captured:
                 status, received, body = running.request("GET", "/")
@@ -366,7 +764,7 @@ class UnreadableStoreTests(unittest.TestCase):
         lines = [line for line in captured.getvalue().splitlines() if line.strip()]
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("warning "), lines[0])
-        # This store's own text is `no such table: runs` and names no path, so the
+        # This store's own text is `no such table: steps` and names no path, so the
         # no-path property is asserted where the plant carries one
         # (`test_the_masked_line_names_no_path_when_the_error_text_carries_one`);
         # what this item proves is the sentence itself - a class name and nothing
@@ -389,7 +787,7 @@ class UnreadableStoreTests(unittest.TestCase):
             running.close()
         self.assertEqual(status, 200)
         self.assertEqual(header_problems(received), [])
-        self.assertIn("This page is read-only in this build.", body)
+        self.assertIn("go through the host-side write service", body)
 
 
 class TotalErrorPathTests(unittest.TestCase):
@@ -469,7 +867,7 @@ class TotalErrorPathTests(unittest.TestCase):
         running = RunningServer(runs=1)
         try:
             failure = sqlite3.OperationalError(str(running.root / gate.STATE_FILE_NAME))
-            with mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+            with mock.patch.object(server, "render_page", side_effect=failure):
                 with redirect_stderr(io.StringIO()) as captured:
                     status, received, body = running.request("GET", "/")
             self.assertEqual(status, 503)
@@ -485,7 +883,7 @@ class TotalErrorPathTests(unittest.TestCase):
             # The control: demoting the masking to the raw text puts the path back,
             # which is what this check refuses.
             with mock.patch.object(server, "masked", str), \
-                 mock.patch.object(server.ConsoleHandler, "_body", side_effect=failure):
+                 mock.patch.object(server, "render_page", side_effect=failure):
                 with redirect_stderr(io.StringIO()) as demoted:
                     status, _, _ = running.request("GET", "/")
             self.assertEqual(status, 503)
@@ -551,7 +949,8 @@ class EscapingTests(unittest.TestCase):
             with self.subTest(field=value):
                 self.assertIn(html.escape(value), body)
                 self.assertNotIn(value, body, "the raw value reached the page")
-        self.assertNotIn("<script", body)
+        self.assertNotIn("<script>", body, "a printed value rendered as an inline script")
+        self.assertEqual(body.count("<script"), 1, "one script element, and no second one")
         self.assertNotIn("<img", body)
         # The quote limb: this row prints both characters, so `quote=True` is
         # observable and `quote=False` is not.

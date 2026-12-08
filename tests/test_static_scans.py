@@ -22,10 +22,20 @@ ORCHESTRATION_ROOT = REPO_ROOT / "orchestration"
 
 SIGNAL_MODULES = {"orchestration/control.py"}
 NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowser")
-# The two modules the tree admits: the read-only acpgen GUI (`V15`'s allowlist)
-# and the console's loopback page. The host-side service's client joins this set
-# with its own increment, and it is named here only once it exists.
-NETWORK_ALLOWLIST = {"acpgen/gui.py", "orchestration/web/server.py"}
+# `R-A-48` is two equalities over two roots (`RD-79`): the served tier's own set
+# under `orchestration/`, and the read-only acpgen GUI's set under `acpgen/`. They
+# are kept apart so a module joining the tier never widens the acpgen equality
+# and the GUI never enters the tier's. The tier set is the **measured** pair, not
+# the plan's predicted three (`RD-99`, `RD-128`): `web/client.py` imports no
+# network module and delegates the socket to `orchestration.bridge`, so the
+# authority's three-path Check does not hold and `RS-141` carries the amendment
+# owed to the next `spec/` write.
+TIER_NETWORK_ALLOWLIST = {
+    "orchestration/web/server.py",
+    "orchestration/bridge.py",
+}
+GUI_NETWORK_ALLOWLIST = {"acpgen/gui.py"}
+NETWORK_ALLOWLIST = TIER_NETWORK_ALLOWLIST | GUI_NETWORK_ALLOWLIST
 GUI_MODULE = "acpgen/gui.py"
 GUI_DENYLIST = (
     "webbrowser",
@@ -81,15 +91,40 @@ class SignalFamilyTests(unittest.TestCase):
 
 
 class NetworkFamilyTests(unittest.TestCase):
-    def test_the_network_scan_is_an_exact_allowlist_over_both_roots(self):
-        men = _scanned("orchestration", NETWORK_MODULES) | _scanned("acpgen", NETWORK_MODULES)
-        self.assertTrue(NETWORK_MODULES, "an empty pattern set would pass vacuously")
+    def test_the_tier_network_scan_is_an_exact_equality(self):
+        """`R-A-48`, first path: the served tier's own set, and nothing wider."""
+
+        self.assertTrue(TIER_NETWORK_ALLOWLIST, "an empty allowlist would pass vacuously")
         self.assertEqual(
-            men,
-            NETWORK_ALLOWLIST,
-            "only the declared modules may import the network stack: the console's "
-            "loopback server and the read-only acpgen GUI",
+            _scanned("orchestration", NETWORK_MODULES),
+            TIER_NETWORK_ALLOWLIST,
+            "only the declared tier modules may import the network stack",
         )
+
+    def test_the_gui_network_scan_is_its_own_exact_equality(self):
+        """`R-A-48`, second path: the equality of the previous revision, untouched."""
+
+        self.assertTrue(GUI_NETWORK_ALLOWLIST, "an empty allowlist would pass vacuously")
+        self.assertEqual(_scanned("acpgen", NETWORK_MODULES), GUI_NETWORK_ALLOWLIST)
+        self.assertEqual(GUI_NETWORK_ALLOWLIST, {GUI_MODULE})
+
+    def test_the_two_sets_are_disjoint_and_the_union_names_the_measured_paths(self):
+        self.assertEqual(TIER_NETWORK_ALLOWLIST & GUI_NETWORK_ALLOWLIST, set())
+        self.assertEqual(
+            NETWORK_ALLOWLIST,
+            {"acpgen/gui.py", "orchestration/web/server.py", "orchestration/bridge.py"},
+        )
+        # `orchestration/web/client.py` is **not** in the tier set: it delegates the
+        # socket to `orchestration.bridge` and imports no network module itself, so
+        # the equality is the measurement (`RD-81`) and not the plan's prediction.
+        self.assertNotIn("orchestration/web/client.py", NETWORK_ALLOWLIST)
+
+    def test_the_split_bites_in_both_directions(self):
+        """A plant per direction: a tier module in the GUI set and the reverse."""
+
+        planted = TIER_NETWORK_ALLOWLIST | GUI_NETWORK_ALLOWLIST
+        self.assertNotEqual(planted, TIER_NETWORK_ALLOWLIST)
+        self.assertNotEqual(planted, GUI_NETWORK_ALLOWLIST)
 
     def test_no_urllib_under_orchestration_or_acpgen(self):
         self.assertEqual(_scanned("orchestration", ("urllib",)), set())

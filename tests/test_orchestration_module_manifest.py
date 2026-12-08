@@ -45,15 +45,11 @@ DECLARED_COUNT = 23
 
 # Declared by Part A section 4 and not yet landed. The increment that lands one
 # removes it here in the same commit (`plan D-30`, `D-38`): `T2b-1` landed
-# `pins.py`, `W1a` the read tier's three and `W1b` the server. The three that
-# remain are the host-side write service's, and they arrive with `W5`/`W6`.
-PENDING = frozenset(
-    {
-        "orchestration/bridge.py",
-        "orchestration/web/client.py",
-        "orchestration/web/views_json.py",
-    }
-)
+# `pins.py`, `W1a` the read tier's three and `W1b` the server, `W1` of v2.4.0 the
+# projection module, `W5` the host-side service and `W6` its client. The set is
+# now **empty**, and it stays that way: a module the plan declares but does not
+# land would have nowhere to be recorded.
+PENDING = frozenset()
 
 ORCHESTRATION_SKIP = ("__pycache__",)
 

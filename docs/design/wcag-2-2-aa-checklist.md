@@ -79,7 +79,7 @@ over from an earlier build.
 | 1.3.1 | Info and Relationships | A | proxy | Console: one header row over fixed-width columns. Pages: V12 fixes one `h1`, one `main`, one `nav` with a label and no skipped heading level; asserted in-process since `T5`. |
 | 1.3.2 | Meaningful Sequence | A | proxy | One deterministic line order on the console, with the summary line last (section 5.2 item 9); one column of text on the pages. |
 | 1.3.3 | Sensory Characteristics | A | proxy | Copy names the file, the value or the command, never a position, a shape or a colour (tone rules T1 to T8 of the guidelines). |
-| 1.3.4 | Orientation | AA | proxy | No orientation lock: the pages carry no stylesheet and V11 forbids an external source. |
+| 1.3.4 | Orientation | AA | proxy | No orientation lock on any surface. `acpgen gui`'s pages carry no stylesheet (V11 forbids an external source); the orchestrator console serves one same-origin `app.css` on this origin and declares no orientation media query (surface-scoped, `RD-86`). |
 | 1.3.5 | Identify Input Purpose | AA | proxy | Not applicable: no input field. V10 serves two read-only routes and V12 forbids a form. |
 | 1.4.1 | Use of Color | A | measured | No colour at all: the escape-byte scan finds no file carrying one (M1), and section 5.2 item 14 forbids meaning by colour, glyph or position alone. |
 | 1.4.2 | Audio Control | A | proxy | Not applicable: no audio. |
@@ -89,16 +89,16 @@ over from an earlier build.
 | 1.4.10 | Reflow | AA | blocked (BLK-WEB-RENDER) | 320 px reflow needs a viewport and a rendering engine. |
 | 1.4.11 | Non-text Contrast | AA | blocked (BLK-WEB-RENDER) | Component boundaries and focus indicators are painted by the browser. |
 | 1.4.12 | Text Spacing | AA | blocked (BLK-WEB-RENDER) | A user stylesheet cannot be applied or observed outside a browser. |
-| 1.4.13 | Content on Hover or Focus | AA | proxy | Not applicable: no hover-triggered and no focus-triggered content; V12 forbids a script and V11 an external source. |
+| 1.4.13 | Content on Hover or Focus | AA | proxy | `acpgen gui`'s pages: not applicable, no hover-triggered and no focus-triggered content (V12 forbids a script). The orchestrator console adds no hover- or focus-triggered overlay: its one script writes text into two existing nodes and opens no popover, so nothing needs dismissing (surface-scoped, `RD-86`). |
 | 2.1.1 | Keyboard | A | measured | Every console surface is argument-driven and needs no pointer: the help page exits 0 and is complete without an input device (M2). The pages offer one link and no action (V10, V14). |
 | 2.1.2 | No Keyboard Trap | A | proxy | No dialog, no mode, no focusable container: cancel leaves the prompt from any position, and each page holds one link. |
 | 2.1.4 | Character Key Shortcuts | A | proxy | No frozen binding is a single printable shortcut: `text` is text entry into the pattern line and the other six keys are named keys. The closed seven-key set is asserted in-process since `T6`, and its equality with the guidelines since `T1b-1a`. |
 | 2.2.1 | Timing Adjustable | A | proxy | No time limit on any surface; a command prints its summary when the work ends. |
-| 2.2.2 | Pause, Stop, Hide | A | proxy | No moving, blinking or auto-updating content on any of the five surfaces. |
-| 2.3.1 | Three Flashes or Below Threshold | A | measured | Nothing can flash: the escape-byte scan finds no file carrying a colour or animation sequence (M1), and the pages carry no script (V12). |
+| 2.2.2 | Pause, Stop, Hide | A | proxy | `acpgen gui`'s pages and the console carry no moving or auto-updating content. The orchestrator console adds **one** auto-updating region - a one-second poll - and one `Auto-refresh` toggle that stops it; the toggle is off-switchable and stops the interval, and a `prefers-reduced-motion` block zeroes every declared transition (surface-scoped, `RD-86`, `RD-88`). |
+| 2.3.1 | Three Flashes or Below Threshold | A | measured | Nothing can flash: the escape-byte scan finds no file carrying a colour or animation sequence (M1), and `acpgen gui`'s pages carry no script (V12). The orchestrator console's one script declares no animation and no transition, and the stylesheet's only motion block zeroes both (surface-scoped, `RD-86`). |
 | 2.4.1 | Bypass Blocks | A | proxy | The navigation band precedes the main region, so the first focusable element is the way to the other page (V12). |
 | 2.4.2 | Page Titled | A | proxy | V12 requires one non-empty `title` equal to the single `h1`; asserted in-process since `T5`. |
-| 2.4.3 | Focus Order | A | proxy | At most one link per page, in document order (V12). |
+| 2.4.3 | Focus Order | A | proxy | `acpgen gui`'s pages: at most one link per page, in document order (V12). The orchestrator console declares no positive `tabindex`, so its focus order is the markup's own: the skip link, the navigation, the toggle, then the page's controls (surface-scoped, `RD-86`). |
 | 2.4.4 | Link Purpose (In Context) | A | proxy | The one link names its target page in its own text; the label ships with `T5` and its bytes belong to `T10b`'s record. |
 | 2.4.5 | Multiple Ways | AA | proxy | Not applicable: two pages, each reachable from the other and by direct address (V10). |
 | 2.4.6 | Headings and Labels | AA | proxy | One `h1` per page equal to the title, no skipped level (V12); the console has one header row per table. |
@@ -112,7 +112,7 @@ over from an earlier build.
 | 2.5.8 | Target Size (Minimum) | AA | blocked (BLK-WEB-RENDER) | The size of the single link is a rendered property. |
 | 3.1.1 | Language of Page | A | proxy | V12 requires `lang` on each document; the console carries no language property. |
 | 3.1.2 | Language of Parts | AA | proxy | Not applicable: one language throughout, English. |
-| 3.2.1 | On Focus | A | proxy | No focus-triggered change: no script and no automatic action. |
+| 3.2.1 | On Focus | A | proxy | No focus-triggered change on any surface. The orchestrator console's confirmation moves focus **on purpose** and only when the operator opens or closes it: the dialog opens on `Cancel` and closing it returns focus to the button that opened it, and focus alone never submits anything (surface-scoped, `RD-86`). |
 | 3.2.2 | On Input | A | proxy | No form field; a command acts when it is invoked, not while a field is edited. |
 | 3.2.3 | Consistent Navigation | AA | proxy | The same navigation band, in the same place, on both pages. |
 | 3.2.4 | Consistent Identification | AA | proxy | The same components appear on both pages, with the same words. |
@@ -124,7 +124,7 @@ over from an earlier build.
 | 3.3.7 | Redundant Entry | A | proxy | Not applicable: no multi-step form and no field asked twice. |
 | 3.3.8 | Accessible Authentication (Minimum) | AA | proxy | Not applicable: no authentication on the five surfaces; the loopback token guards a request, is printed on the console and is never rendered (V9). |
 | 4.1.2 | Name, Role, Value | A | blocked (BLK-WEB-RENDER) | Screen-reader traversal is the blocked subject: the role and the name a reader announces come from the browser's accessible tree, which no in-process assertion can inspect. |
-| 4.1.3 | Status Messages | AA | proxy | Console: the summary is a plain line of text, read in its place in the output. Pages: no dynamic content, because V12 forbids a script, so no live region is needed and none may be introduced. |
+| 4.1.3 | Status Messages | AA | proxy | Console: the summary is a plain line of text, read in its place in the output. `acpgen gui`'s pages: no dynamic content, because V12 forbids a script, so no live region is needed and none may be introduced. The orchestrator console declares **one** `aria-live="polite"` region, empty in the served markup and written only when a state changes - never on the one-second tick - with the "updated" timestamp outside it (surface-scoped, `RD-86`, `RD-88`). |
 | n/a | Browser-side (DNS) rebinding resistance | not a criterion of WCAG 2.2 | blocked (BLK-WEB-RENDER) | The authority records it as unprovable in-process (section 20.3); the server-side `Host` allowlist of V8 is asserted in-process, a browser's own name resolution is not. |
 
 ## 4. What this page is not

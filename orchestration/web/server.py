@@ -29,13 +29,15 @@ traceback printer, so no exception reaches stderr as a traceback either.
 """
 
 import html
+import re
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import views
+from .. import bridge, pins, views
 from ..state import WorkflowError
-from . import gate
+from . import client, gate, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -60,18 +62,107 @@ HEADERS = (
 
 HTML_TYPE = "text/html; charset=utf-8"
 CSS_TYPE = "text/css; charset=utf-8"
+JSON_TYPE = "application/json; charset=utf-8"
+JS_TYPE = "text/javascript; charset=utf-8"
 
-# One row per route: the path, its own method set, what it serves and its type.
+# The tree this tier was installed in: the authority the pin banner measures is
+# resolved against it, never against the process's working directory.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# One row per route: the pattern, its own method set, what it serves and its
+# type. A pattern is anchored and its placeholders match one path segment each;
+# the path is matched as the client sent it, never percent-decoded, so an
+# encoded separator cannot reach a handler as a decoded one.
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
+    ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
+    ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
+    ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
+    ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
+    ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
+    ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
+    ("/app.js", ("HEAD", "GET"), "asset:app.js", JS_TYPE),
+    ("/api/profiles", ("HEAD", "GET"), "json:profiles", JSON_TYPE),
+    ("/api/profiles/{id}", ("HEAD", "GET"), "json:profile", JSON_TYPE),
+    ("/api/providers", ("HEAD", "GET"), "json:providers", JSON_TYPE),
+    ("/api/ollama", ("HEAD", "GET"), "json:ollama", JSON_TYPE),
+    ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
+    ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
+    ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
+    ("/api/runs/{id}/transcript", ("HEAD", "GET"), "json:transcript", JSON_TYPE),
+    ("/api/questions/{id}", ("HEAD", "GET"), "json:questions", JSON_TYPE),
+    ("/api/od-report", ("HEAD", "GET"), "json:od_report", JSON_TYPE),
+    ("/api/mcp/{slug}", ("HEAD", "GET"), "json:mcp", JSON_TYPE),
+    ("/api/hub/status", ("HEAD", "GET"), "json:hub_status", JSON_TYPE),
+    ("/api/hub/questions", ("HEAD", "GET"), "json:hub_questions", JSON_TYPE),
+    ("/api/hub/jobs", ("HEAD", "GET"), "json:hub_jobs", JSON_TYPE),
+    ("/api/runs/{id}/control", ("POST",), "mutate:control", JSON_TYPE),
+    ("/api/transcripts/rotate", ("POST",), "mutate:rotate", JSON_TYPE),
+    ("/api/flows", ("POST",), "mutate:launch", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
+
+# One compiled pattern per row, built once at import: a placeholder is one
+# segment class, so `{id}` never spans a `/` and an empty segment never matches.
+PLACEHOLDER = re.compile(r"\{([a-z][a-z_]*)\}")
+
+
+def _compile(pattern):
+    """``(regex, names)`` for one route pattern: anchored, one segment per slot."""
+
+    parts, names, index = [], [], 0
+    for match in PLACEHOLDER.finditer(pattern):
+        parts.append(re.escape(pattern[index:match.start()]))
+        parts.append(r"([^/]+)")
+        names.append(match.group(1))
+        index = match.end()
+    parts.append(re.escape(pattern[index:]))
+    return re.compile("^" + "".join(parts) + "$"), tuple(names)
+
+
+COMPILED_ROUTES = tuple((_compile(row[0]), row) for row in ROUTE_TABLE)
 
 # The connect timeout and the header cap, both enforced before any route runs.
 CONNECT_TIMEOUT_SECONDS = 10
 MAX_HEADER_BYTES = 8192
 MAX_HEADER_COUNT = 40
+
+# The most request-body bytes an early refusal reads and discards before it
+# answers (`RG-07`). A refusal is decided from the headers, so the body is
+# unconsumed; closing a socket with inbound bytes unread makes Windows answer
+# with a reset, which can discard the response the client has not read yet.
+MAX_DRAIN_BYTES = 65536
+
+# The one budget a request's inbound body may spend, measured from its first byte
+# (`RG-18`, `RG-23`). A per-operation socket timeout cannot bound a read:
+# every successful `recv` re-arms it, so a peer that declared 60 000 bytes and
+# sent ten of them held the single serving thread for the full 10 s connect
+# timeout, and a peer dripping one byte per interval held it without limit. The
+# drain and the body read share this deadline and it is recomputed **before every
+# socket read** - one `read1` per pass - so a peer that keeps sending cannot
+# extend it any more than a peer that stops (`RG-23`): the earlier code recomputed
+# it once per `_body_read` call while one `rfile.read(count)` spanned many socket
+# operations, so a 25-byte drip at 400 ms held a concurrent client for 9.13 s.
+BODY_TIMEOUT_SECONDS = 1.0
+# The second, fixed allowance a request may spend on the **remainder** of a body
+# it could not finish reading, spent only to consume that remainder before the
+# answer is written (`RG-24`): closing a socket with declared bytes
+# still inbound makes Windows answer with a reset, and a reset discards the answer
+# the client has not read yet - measured as 0 delivered bytes where the pre-budget
+# code delivered 477. It is measured from the call, never from peer progress, and
+# the two allowances together hold the serving thread for the budget plus the close
+# allowance (`1.0 + 0.75 s`; measured 1.75-1.79 s), inside the twice-the-budget
+# ceiling the inbound-deadline rule owes the next spec write (`RD-161`, `RG-38`).
+CLOSE_DRAIN_SECONDS = 0.75
+# Never hand the socket a zero timeout: that makes it non-blocking and a legal
+# zero-byte read would surface as `BlockingIOError` rather than `timeout`.
+MIN_READ_SECONDS = 0.01
+
+# The word a warning line starts with (`R-OG-9.1`, `RG-10`), matched without
+# regard to case: the tier writes `warning` in lower case, so a filter for the
+# upper-case spelling matched nothing the tier writes and could not redden.
+WARNING_WORD = "warning"
 
 BANNER_FIRST = "orchestrator web console - read-only, loopback only"
 BANNER_SECOND = "listening on http://{authority}"
@@ -81,6 +172,7 @@ BODY_NOT_FOUND = "Not found."
 BODY_METHOD = "Method not allowed."
 BODY_TOO_LARGE = "Request headers too large."
 BODY_UNAVAILABLE = "The console state is unavailable."
+BODY_MALFORMED = "The request could not be read."
 
 REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 
@@ -91,15 +183,35 @@ REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 # and watch the check redden.
 READ_FAILURES = (Exception,)
 
+# What the process log prints in place of the request target (`RD-69`): the
+# matched route template for a routed request, and this marker for one that
+# matched no row. A client-typed byte never reaches a log line.
+UNMATCHED_TEMPLATE = "-"
+LOGGED_METHODS = frozenset(METHOD_ORDER)
 
-def _route(method, path):
-    """``(row, status)`` for one request: 404, 405 or the row itself."""
+# The two versions this tier names. `UNDECLARED_VERSION` is what a request line
+# without a version carries, and both `send_response_only` and `send_header`
+# suppress their output for it - so an answer written under it is the bare body
+# `RG-37` removed. `DECLARED_VERSION` is the one every answer is written under.
+UNDECLARED_VERSION = "HTTP/0.9"
+DECLARED_VERSION = "HTTP/1.0"
+
+
+def match_route(method, path):
+    """``(row, params, status)`` for one request: 404, 405 or the row itself.
+
+    Pattern before method: a path outside the table is ``404`` whatever the
+    method, and a known row with a foreign method is ``405`` - so a wrong method
+    never reads as an unknown path, and a known path never leaks another row's
+    method set.
+    """
 
     target = path.split("?", 1)[0]
-    for row in ROUTE_TABLE:
-        if row[0] == target:
-            return row, (200 if method in row[1] else 405)
-    return None, 404
+    for (regex, names), row in COMPILED_ROUTES:
+        found = regex.match(target)
+        if found:
+            return row, dict(zip(names, found.groups())), (200 if method in row[1] else 405)
+    return None, {}, 404
 
 
 def allow_header(row):
@@ -108,12 +220,497 @@ def allow_header(row):
     return ", ".join(name for name in METHOD_ORDER if name in row[1])
 
 
+def parse_query(path):
+    """The query as a plain mapping: no percent-decoding, the last value wins.
+
+    A value is the bytes the client sent. That is the same rule the path follows,
+    so a query string can never smuggle a decoded separator into a parameter that
+    a projection then hands to a path builder.
+    """
+
+    if "?" not in path:
+        return {}
+    query = {}
+    for pair in path.split("?", 1)[1].split("&"):
+        if not pair:
+            continue
+        name, _, value = pair.partition("=")
+        query[name] = value
+    return query
+
+
+def flag_value(query, name):
+    """A query flag is the literal `1` or `true`; anything else is false."""
+
+    return str(query.get(name, "")).lower() in ("1", "true")
+
+
+#: The rotate row's two declared parameters (`R-OG-5.7`).
+ROTATION_PARAMETERS = ("max_bytes", "dry_run")
+
+#: The two admitted query spellings of a boolean, in the clause's own shape.
+ROTATION_FLAGS = {"1": True, "true": True, "0": False, "false": False}
+
+
+def rotation_request(payload, query):
+    """The rotate row's parameters, query first and JSON body second (`R-OG-5.7`).
+
+    The clause names them in the query string (`?max_bytes=&dry_run=`), so a
+    ``curl -X POST ".../api/transcripts/rotate?max_bytes=1&dry_run=1"`` renders the
+    dry run; the JSON body stays admitted so the page's own JavaScript has one
+    shape and the two forms agree. A value the served tier cannot read is passed
+    through unchanged, so the service's own validation answers `bad_request`
+    rather than this tier guessing a truth value.
+    """
+
+    fields = {}
+    for name in ROTATION_PARAMETERS:
+        if name in query:
+            value = query[name]
+            fields[name] = ROTATION_FLAGS.get(value.lower(), value) if name == "dry_run" else value
+        elif name in payload:
+            fields[name] = payload[name]
+    return fields
+
+
+def last_value(query):
+    """The `last` count, `None` when absent; anything not positive is a misuse."""
+
+    raw = query.get("last")
+    if raw is None:
+        return None
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError("last must be a positive record count.")
+    if value < 1:
+        raise ValueError("last must be a positive record count.")
+    return value
+
+
+def mcp_params(params, query):
+    """The four mirror slugs' parameters, taken from the query and no header."""
+
+    values = {
+        "run": query.get("run"),
+        "step": query.get("step"),
+        "raw": flag_value(query, "raw"),
+        "last": last_value(query),
+    }
+    if "slug" in params:
+        values["slug"] = params["slug"]
+    return values
+
+
+def projection(target, store, params, query, context):
+    """One JSON projection, chosen by the row's own target and never by the path."""
+
+    if target == "runs":
+        return views_json.runs(store)
+    if target == "run":
+        return views_json.run_detail(store, params["id"])
+    if target == "history":
+        return views_json.step_history(store, params["id"], params["step"])
+    if target == "transcript":
+        return views_json.transcript(
+            store, params["id"], query.get("step"),
+            raw=flag_value(query, "raw"), last=last_value(query),
+        )
+    if target == "questions":
+        return views_json.questions(store, params["id"])
+    if target == "od_report":
+        return views_json.od_report(store)
+    if target == "profiles":
+        return views_json.profiles(context.profiles_dir)
+    if target == "profile":
+        return views_json.profile_text(context.profiles_dir, params["id"])
+    if target == "providers":
+        return views_json.providers(views_json.host_snapshot(context.root))
+    if target == "ollama":
+        return views_json.ollama(views_json.host_snapshot(context.root))
+    if target == "hub_status":
+        return views_json.hub_status(store, context.authority_file)
+    if target == "hub_questions":
+        return views_json.hub_questions(store)
+    if target == "hub_jobs":
+        return views_json.hub_jobs(store)
+    if target == "mcp":
+        return views_json.mcp_mirror(store, params["slug"], mcp_params(params, query))
+    raise KeyError(target)
+
+
 def _escape(value):
     return html.escape("" if value is None else str(value), quote=True)
 
 
+# The one navigation block (`R-OG-4.5`): a labelled list, and exactly one
+# `aria-current="page"` on the document that is open.
+NAV_ITEMS = (
+    ("/", "Runs"),
+    ("/questions", "Questions"),
+    ("/profiles", "Profiles"),
+    ("/providers", "Providers"),
+    ("/ollama", "Ollama"),
+)
+
+# The three routes that carry the Auto-refresh toggle, and no other (`RD-88`).
+REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")
+
+# A detail page marks its own section in the navigation.
+NAV_CURRENT = {"/runs/{id}": "/", "/profiles/{id}": "/profiles"}
+
+# The document title of each page, which is also its `<h1>` (`2.4.6`).
+PAGE_TITLES = {
+    "/": "Orchestrator console",
+    "/runs/{id}": "Run detail",
+    "/questions": "Open questions",
+    "/profiles": "Role profiles",
+    "/profiles/{id}": "Role profile",
+    "/providers": "AI providers",
+    "/ollama": "Ollama",
+}
+
+REFRESH_LABEL = "Auto-refresh"
+
+
+def nav_block(current):
+    """The one `<nav>`: one labelled list, one `aria-current`, no client routing.
+
+    A nav entry is rendered only when its document is a row of the route table,
+    so the served navigation never links to a page this build does not answer -
+    the increment that lands a page adds its entry, and the crawl that resolves
+    every served reference keeps passing. A detail page marks its own section:
+    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`.
+    """
+
+    section = NAV_CURRENT.get(current, current)
+    available = {row[0] for row in ROUTE_TABLE if row[2].startswith("page")}
+    items = []
+    for path, label in NAV_ITEMS:
+        if path not in available:
+            continue
+        marker = ' aria-current="page"' if path == section else ""
+        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}</a></li>')
+    return '<nav aria-label="Main">\n<ul>\n' + "\n".join(items) + "\n</ul>\n</nav>"
+
+
+def refresh_block(current):
+    """The polling surface: one toggle, the updated timestamp, the live region.
+
+    All three belong to the routes that poll, and to no other document. A profile
+    page carries the pin banner and no live region, so "one live region" stays
+    true of every page that has one (`R-OG-4.5`, `R-OG-7.4`).
+    """
+
+    if current not in REFRESH_ROUTES:
+        return ""
+    return (
+        f'<button type="button" id="auto-refresh" aria-pressed="true"'
+        f' data-poll="{_escape(current)}">{REFRESH_LABEL}</button>'
+        '<noscript><p class="noscript">Auto-refresh needs JavaScript; reload this page'
+        " to refresh it.</p></noscript>"
+        '<p class="updated" id="updated"></p>'
+        '<div class="live" id="live" aria-live="polite" aria-atomic="true"></div>'
+    )
+
+
+def render_document(template, current, main, aside=""):
+    """One of the seven documents: five slots, one template, one `<h1>`."""
+
+    return (
+        template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
+        .replace("{{NAV}}", nav_block(current))
+        .replace("{{REFRESH}}", refresh_block(current))
+        .replace("{{MAIN}}", main)
+        .replace("{{ASIDE}}", aside)
+    )
+
+
+def _template():
+    return (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
+
+
+def refusal_row(clause, heading, note):
+    """One `not in this build` row: static, inert, naming its own clause (`R-OG-13.5`)."""
+
+    return (
+        f'<article class="refusal" data-clause="{_escape(clause)}">'
+        f"<h3>{_escape(heading)}</h3>"
+        f'<p>{_escape(views_json.REFUSAL_LITERAL)}: {_escape(clause)}. {_escape(note)}</p>'
+        "</article>"
+    )
+
+
+def render_run_page(store, run_id, authority, verdict):
+    """One run: its state, its steps and its open questions (`R-OG-5.2`, `6.1`)."""
+
+    detail = views_json.run_detail(store, run_id)
+    run = detail["run"]
+    rows = []
+    for step in detail["steps"]:
+        attempt = step["current_attempt"] if step["current_attempt"] is not None else "-"
+        rows.append(
+            "<tr>"
+            f"<td>{_escape(step['name'])}</td>"
+            f'<td data-state-for="{_escape(run_id)}/{_escape(step["name"])}">'
+            f"{_escape(step['status'])}</td>"
+            f"<td>{_escape(attempt)}</td>"
+            f"<td>{_escape(step['started'] or '-')}</td>"
+            "</tr>"
+        )
+    body = (
+        f"<h2>Run {_escape(run['id'])}</h2>"
+        f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
+        f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
+        "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Step</th><th scope="col">Status</th>'
+        '<th scope="col">Attempt</th><th scope="col">Started</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="4">No steps recorded.</td></tr>')
+        + "\n</tbody>\n</table>"
+        + questions_block(store.questions(run_id), run_id)
+        + render_control_block(run_id, detail["steps"])
+    )
+    return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_control_block(run_id, steps):
+    """The three run-control actions, each behind one confirmation (`R-OG-8.1`).
+
+    A button carries the verb and the run and opens the confirmation dialog; it
+    never acts on its own. The dialog's default is `Cancel`, its copy names the
+    action, and closing it returns focus to the button that opened it - the whole
+    of `R-OG-8.1`'s confirmation limb on the served side.
+    """
+
+    retryable = next(
+        (step["name"] for step in steps if step["status"] in ("failed", "uncertain")), ""
+    )
+    buttons = []
+    for verb, label in (("stop", "Stop"), ("resume", "Resume")):
+        buttons.append(
+            f'<button type="button" class="action" data-action="{verb}"'
+            f' data-run="{_escape(run_id)}">{label}</button>'
+        )
+    if retryable:
+        buttons.append(
+            '<button type="button" class="action" data-action="retry"'
+            f' data-run="{_escape(run_id)}" data-step="{_escape(retryable)}">Retry</button>'
+        )
+    return (
+        "<h2>Run control</h2>"
+        "<p>Nothing changes until you confirm. Every action goes through the host-side "
+        "write service.</p>"
+        + "\n".join(buttons)
+        + '<dialog id="confirm" aria-labelledby="confirm-title">'
+        '<h2 id="confirm-title">Confirm this action</h2>'
+        '<p id="confirm-copy">Confirm this action?</p>'
+        '<button type="button" id="confirm-cancel">Cancel</button>'
+        '<button type="button" id="confirm-accept">Confirm</button>'
+        "</dialog>"
+    )
+
+
+def render_questions_page(store, authority, verdict):
+    """Every open question, across every run, with its numbered options (`6.1`)."""
+
+    report = views_json.od_report(store)
+    body = (
+        f'<h2>Open questions (<span data-open-questions>{report["count"]}</span>)</h2>'
+        f'<p>Answers go through the operator_delegate in the primary thread; nothing is '
+        f"answered from this page.</p>"
+    )
+    if not report["entries"]:
+        body += '<p class="empty">No open questions.</p>'
+    for entry in report["entries"]:
+        body += questions_block([{"question": {
+            "ordinal": entry["ordinal"],
+            "text": entry["text"],
+        }, "options": entry["options"]}], entry["run_id"])
+    return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_profiles_page(directory, authority, verdict, authority_file=None):
+    """Every profile, read-only, with the dimension it gates (`R-OG-7.1`)."""
+
+    report = views_json.profiles(directory)
+    rows = [
+        "<tr>"
+        f'<td><a href="/profiles/{_escape(row["id"])}">{_escape(row["id"])}</a></td>'
+        f"<td>{_escape(row['dimension'])}</td>"
+        f"<td>{_escape(row['title'])}</td>"
+        "</tr>"
+        for row in report["profiles"]
+    ]
+    body = (
+        f"<h2>Role profiles ({report['count']})</h2>"
+        "<p>The surface is read-only: no edit, save, upload or draft control.</p>"
+        "<table>\n<thead>\n<tr>"
+        '<th scope="col">Profile</th><th scope="col">Dimension</th>'
+        '<th scope="col">Title</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="3">No profile found.</td></tr>')
+        + "\n</tbody>\n</table>"
+    )
+    return render_document(
+        _template(), "/profiles", body,
+        footer(aside_verdict(authority, verdict) + pin_banner(authority_file)),
+    )
+
+
+def render_profile_page(directory, profile_id, authority, verdict, authority_file=None):
+    """One profile's full text, escaped, with no control of any kind (`R-OG-7.2`, `7.5`)."""
+
+    profile = views_json.profile_text(directory, profile_id)
+    body = (
+        f"<h2>{_escape(profile['id'])}</h2>"
+        f"<p>Gates the {_escape(profile['dimension'])} dimension.</p>"
+        f"<pre>{_escape(profile['text'])}</pre>"
+    )
+    return render_document(
+        _template(), "/profiles/{id}", body,
+        footer(aside_verdict(authority, verdict) + pin_banner(authority_file)),
+    )
+
+
+#: The five refusal rows `R-OG-13.5` fixes on `/providers`, in this order, each
+#: naming its own clause. A row is static text: no interactive descendant, no
+#: disabled control, and the literal once.
+PROVIDER_REFUSALS = (
+    ("R-OG-12.4", "Usage percentages",
+     "No usage probe leaves this machine this cycle."),
+    ("R-OG-12.5", "The hub's own measure",
+     "The tokens-used estimate needs the usage probe above."),
+    ("R-OG-12.6", "The Test button",
+     "Counting models needs a live provider call."),
+    ("R-OG-13.3", "Measure, Download and Uninstall",
+     "Each is an egress or a process spawn."),
+    ("R-OG-13.4", "The native tool-call probe",
+     "The selection rule is delivered; the probe is refused."),
+)
+
+
+def render_providers_page(snapshot, authority, verdict):
+    """Seven cards, no key character, five refusal rows (`R-OG-12`, `13.5`)."""
+
+    report = views_json.providers(snapshot)
+    cards = []
+    for card in report["providers"]:
+        key_area = ""
+        if card["key_field"]:
+            key_area = (
+                '<p class="key-area">Key: '
+                f'<span class="key-mask">{_escape(card["key_mask"])}</span>. '
+                "The key stays on this machine and is never re-displayed.</p>"
+                f'<p class="key-command">{_escape(card["host_command"])}</p>'
+            )
+        sign_in = (
+            f'<p class="sign-in">{_escape(card["sign_in"])}</p>'
+            if card["sign_in"] and not card["connected"] else ""
+        )
+        cards.append(
+            f'<article class="card" data-provider="{_escape(card["id"])}">'
+            f'<h2>{_escape(card["label"])}</h2>'
+            f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}.</p>'
+            f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<span class="inert-control">Use this provider</span>'
+            f"{key_area}{sign_in}"
+            "</article>"
+        )
+    body = (
+        f"<h2>Providers ({report['count']})</h2>"
+        "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
+        + "\n".join(cards)
+        + "\n<h2>Refused controls</h2>\n"
+        + "\n".join(
+            refusal_row(clause, heading, note) for clause, heading, note in PROVIDER_REFUSALS
+        )
+    )
+    return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_ollama_page(snapshot, authority, verdict):
+    """The local model card: state, address, models and the selection rule (`13`)."""
+
+    card = views_json.ollama(snapshot)
+    rows = [
+        "<tr>"
+        f"<td>{_escape(model['name'])}</td>"
+        f"<td>{_escape(model['size'])}</td>"
+        f"<td>{_escape(model['quantization'])}</td>"
+        f"<td>{_escape(model['scope'])}</td>"
+        "</tr>"
+        for model in card["models"]
+    ]
+    enabled = "Enabled" if card["enabled"] else "Disabled"
+    body = (
+        f"<h2>Ollama ({_escape(enabled)})</h2>"
+        f"<p>Image {_escape(card['image'])}, version {_escape(card['version'])}, "
+        f"GPU {_escape(card['gpu'])}.</p>"
+        f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
+        "on loopback only: Ollama has no authentication.</p>"
+        '<p><span class="inert-control">Stop</span> keeps the models; stopping needs a '
+        "live container and is deferred with R-OG-14.5.</p>"
+        "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Model</th><th scope="col">Size</th>'
+        '<th scope="col">Quantization</th><th scope="col">Scope</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="4">No model measured.</td></tr>')
+        + "\n</tbody>\n</table>"
+        "<h2>Selection rule</h2>"
+        "<p>A model that answers with a native tool call can serve agent runs through "
+        "OpenCode. A model that answers in text is limited to Discussions and cannot be "
+        "selected for a run.</p>"
+        f"<p>Selectable for a run: {_escape(', '.join(card['selectable']) or 'none')}.</p>"
+    )
+    return render_document(_template(), "/ollama", body, footer(aside_verdict(authority, verdict)))
+
+
+def pin_banner(authority_file):
+    """The static pin banner, and nothing when the pin still holds (`R-OG-7.4`)."""
+
+    text = views_json.pin_banner(authority_file)
+    if not text:
+        return ""
+    return f'<p class="pin" role="status">{_escape(text)}</p>'
+
+
+def questions_block(questions, run_id):
+    """One block per question: numbered options, the recommended one marked."""
+
+    if not questions:
+        return '<p class="empty">No open question for this run.</p>'
+    lines = [f"<h3>Questions for {_escape(run_id)}</h3>"]
+    for index, entry in enumerate(questions, 1):
+        question = entry["question"]
+        lines.append(f"<h4>Q{index} {_escape(question['text'])}</h4>")
+        lines.append("<ol>")
+        for option in entry["options"]:
+            ordinal = option.get("option_ordinal", option.get("ordinal"))
+            marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
+            lines.append(
+                f'<li value="{_escape(ordinal)}">{_escape(option["label"])}'
+                f'<span class="recommended">{_escape(marker)}</span></li>'
+            )
+        lines.append("</ol>")
+    return "\n".join(lines)
+
+
+def aside_verdict(authority, verdict):
+    return f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
+
+
+def footer(aside):
+    return aside
+
+
 def render_page(store, authority, verdict):
-    """The page body: one row per run, and the two fixed notices.
+    """The main page: the run list **and** every open question (`R-OG-6.1`).
+
+    `R-OG-6.1` names the main page for both halves - the run list with each
+    step's status, and every open OD and clarification question with its numbered
+    options and the `recommended` one marked. Both are rendered here from the
+    register, in the same block the run detail uses.
 
     Every value comes from the store through the read-only opener and is escaped;
     the page carries no URL but its own authority, so nothing on it can be fetched
@@ -122,22 +719,61 @@ def render_page(store, authority, verdict):
 
     runs = store.list_runs()
     rows = []
+    open_questions = []
     for run in runs:
+        state, _current = views.run_state(store, run["id"])
         rows.append(
             "<tr>"
-            f"<td>{_escape(run['id'])}</td>"
+            f'<td><a href="/runs/{_escape(run["id"])}">{_escape(run["id"])}</a></td>'
             f"<td>{_escape(run['kind'])}</td>"
             f"<td>{_escape(views.phase_label(run['phase']))}</td>"
+            f'<td data-state-for="{_escape(run["id"])}">{_escape(state)}</td>'
             f"<td>{_escape(run['created'])}</td>"
             "</tr>"
         )
-    template = (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
-    return (
-        template.replace("{{COUNT}}", str(len(runs)))
-        .replace("{{ROWS}}", "\n".join(rows) or '<tr><td colspan="4">No runs recorded.</td></tr>')
-        .replace("{{AUTHORITY}}", _escape(authority))
-        .replace("{{VERDICT}}", _escape(verdict))
+        open_questions.extend(
+            (run["id"], entry) for entry in store.questions(run["id"])
+        )
+    body = (
+        "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
+        '<th scope="col">State</th><th scope="col">Created</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="5">No runs recorded.</td></tr>')
+        + "\n</tbody>\n</table>"
+        f'<h2>Open questions (<span data-open-questions>{len(open_questions)}</span>)</h2>'
+        '<p>Answers go through the operator_delegate in the primary thread; nothing is '
+        "answered from this page.</p>"
+        + (
+            '<p class="empty">No open questions.</p>'
+            if not open_questions
+            else "".join(
+                questions_block([entry], run_id) for run_id, entry in open_questions
+            )
+        )
     )
+    aside = (
+        f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
+        + refusal_row(
+            "R-OG-14.5",
+            "Container image and clean shutdown",
+            "The image, the healthcheck, the compose file and the SIGTERM limb reopen in"
+            " the next cycle (RS-01).",
+        )
+    )
+    return render_document(_template(), "/", body, aside)
+
+
+def warning_lines(lines):
+    """The warning lines among ``lines``, matched without regard to case (`RG-10`).
+
+    The tier writes ``warning`` in lower case, so the filter is the one place the
+    clause's limb is asserted, and it is case-blind on purpose: an upper-case
+    filter matched nothing the tier writes and could not fail, which is the
+    vacuity `RG-03` closed one control earlier.
+    """
+
+    return [line for line in lines if line.lower().startswith(WARNING_WORD)]
 
 
 class ConsoleHandler(BaseHTTPRequestHandler):
@@ -147,6 +783,201 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # socket the console stopped serving.
     protocol_version = "HTTP/1.0"
     timeout = CONNECT_TIMEOUT_SECONDS
+    # The route template this request matched, for the log line only. A class
+    # attribute so the library's own early `log_request` sees the marker.
+    matched = UNMATCHED_TEMPLATE
+    # Whether this request's declared body has been read in full, so an answer
+    # that follows a read does not drain a stream already at its end (`RG-07`).
+    body_consumed = False
+    # The one deadline this request's inbound body shares, set by the first read
+    # and never moved forward (`RG-18`).
+    body_deadline = None
+    # How many body bytes this request has read, so the drain knows what is left
+    # of the declaration rather than re-reading it.
+    body_read = 0
+
+    def _reopen_body_stream(self):
+        """Reopen the body stream after a socket timeout spent this one.
+
+        Measured on this host: a buffered read that raised `TimeoutError` marks the
+        **stream object**, and every later call on it answers ``OSError: cannot
+        read from timed out object``, while ``recv`` on the socket underneath still
+        delivers (`RG-23`). The buffer is empty at that moment by construction - a
+        ``read1`` returns buffered bytes without a socket operation, so a timeout
+        can only fire once the buffer is spent - so reopening the stream loses no
+        body byte. Without the reopen the drain's close allowance could never be
+        spent on the connection the budget expired on, and the answer would go out
+        into a reset (`RG-24`).
+        """
+
+        connection = getattr(self, "connection", None)
+        factory = getattr(connection, "makefile", None)
+        if factory is None:
+            return
+        try:
+            self.rfile = factory("rb", getattr(self, "rbufsize", -1))
+        except OSError:
+            return
+
+    def _body_read(self, count, deadline=None):
+        """Read at most ``count`` body bytes, one socket read per pass.
+
+        The remaining budget is recomputed **before every** socket read and the
+        socket timeout is set to what is left of it, so neither a peer that stops
+        sending nor one that keeps sending can extend it (`RG-23`, `RD-161`). That
+        per-read recomputation is the whole point: one ``rfile.read(count)`` spans
+        an unbounded number of socket operations that each re-arm the socket
+        timeout, which is how a 25-byte drip at 400 ms held a concurrent client
+        for 9.13 s against a 1 s budget (`RG-23`). ``read1`` performs at most one
+        socket read, so the loop below is the only place time is spent and the
+        deadline is re-read at the top of every pass.
+
+        A read that times out returns what arrived, never a discarded prefix, and
+        the caller decides: the drain answers anyway under its close allowance,
+        and the body reader treats a short body as unusable (`RG-24`, `RD-162`).
+        ``deadline`` is the drain's second-phase allowance; ``None`` is the
+        request's one body budget.
+        """
+
+        stream = getattr(self, "rfile", None)
+        if stream is None:
+            return b""
+        if deadline is None:
+            if self.body_deadline is None:
+                self.body_deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
+            deadline = self.body_deadline
+        read = getattr(stream, "read1", None) or stream.read
+        gotten = b""
+        while len(gotten) < count:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            connection = getattr(self, "connection", None)
+            if connection is not None:
+                try:
+                    connection.settimeout(max(remaining, MIN_READ_SECONDS))
+                except OSError:
+                    break
+            try:
+                chunk = read(count - len(gotten))
+            except OSError:
+                self._reopen_body_stream()
+                break
+            if not chunk:
+                break
+            gotten += chunk
+        self.body_read += len(gotten)
+        return gotten
+
+    def _drain_body(self):
+        """Read and discard the declared request body before an early refusal.
+
+        The tier decides `403`, `404`, `405` and `431` from the headers alone, so
+        the body those headers declared is still inbound when the answer is
+        written; closing the socket with bytes unread makes Windows answer with a
+        reset, and a reset can discard the answer the client has not read yet
+        (`RG-07`). The drain is bounded by the declared length, by
+        :data:`MAX_DRAIN_BYTES` and by **one** deadline shared with the body
+        reader (`RG-18`).
+
+        What the budget did not reach is consumed under :data:`CLOSE_DRAIN_SECONDS`,
+        a second allowance measured from that point and spent on one thing only:
+        leaving no declared byte behind, so the answer stays readable (`RG-24`,
+        `RD-162`). Without it a request whose body outlived the budget was
+        answered into a reset and delivered 0 bytes where the pre-budget code
+        delivered 477. Its outcome is never reported, and it is skipped when an
+        earlier call already read the declaration - reading past it would wait for
+        bytes no client is sending.
+        """
+
+        if self.body_consumed:
+            return
+        headers = getattr(self, "headers", None)
+        if headers is None or getattr(self, "rfile", None) is None:
+            return
+        try:
+            declared = min(int(headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
+        except (TypeError, ValueError):
+            return
+        remaining = declared - self.body_read
+        if remaining <= 0:
+            self.body_consumed = True
+            return
+        while remaining > 0:
+            chunk = self._body_read(remaining)
+            if not chunk:
+                break
+            remaining -= len(chunk)
+        if remaining > 0:
+            close_deadline = time.monotonic() + CLOSE_DRAIN_SECONDS
+            while remaining > 0:
+                chunk = self._body_read(remaining, deadline=close_deadline)
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        self.body_consumed = remaining <= 0
+
+    def _restore_timeout(self):
+        """Give the connection its connect timeout back before the answer.
+
+        The body read and the drain shrink the socket timeout to what is left of
+        the budget and leave it there; an answer written under that leftover is
+        written under as little as :data:`MIN_READ_SECONDS` (`RS-174`). This tier
+        closes the connection after one answer, so one restore is enough.
+        """
+
+        connection = getattr(self, "connection", None)
+        if connection is None:
+            return
+        try:
+            connection.settimeout(self.timeout)
+        except OSError:
+            return
+
+    def parse_request(self):
+        """A request line that carries no version answers like every other one (`RG-37`).
+
+        `BaseHTTPRequestHandler` reads a two-word line as `HTTP/0.9`, then skips
+        both the status line and every header for that version, so the console
+        answered its fixed body alone - ten bytes, no status line, none of the five
+        headers - for `GET /`, which refuted `R-A-51`'s totality as written
+        (`CHANGELOG.md`'s "every response" with it). A line in that shape - absent
+        version, or the retired `HTTP/0.9` that parses the same way - is therefore
+        refused as the malformed line it is, through the one :meth:`send_error`
+        that writes the five headers and the masked access line.
+
+        The guard reads the version *after* `super().parse_request()` returns, so
+        it cannot be the only thing that normalises it: the base class answers
+        `400`, `414`, `431`, `501` and `505` itself, and on some of those paths it
+        has already written its answer while the suppressing version is still in
+        force. :meth:`send_error` normalises there, before the first byte, so this
+        guard never fires on a path that has already answered - and a line the
+        library refuses outright still reads one headered answer (`RS-195`).
+        """
+
+        parsed = super().parse_request()
+        if self.request_version == UNDECLARED_VERSION:
+            self.close_connection = True
+            self.send_error(400)
+            return False
+        return parsed
+
+    def _declared_version(self):
+        """Write this answer under a version that does not suppress it (`RS-195`).
+
+        The library sets the version from the request line and decides several
+        statuses of its own while a version-less or `HTTP/0.9` line is still in
+        force: `send_response_only`, `send_header` and `end_headers` all skip their
+        output for that version, so its own answer would be the 30-byte body with
+        no status line and none of the five headers, and the guard in
+        :meth:`parse_request` would answer a second time on top of it. Normalising
+        here rather than only in the guard means no status this tier writes is ever
+        headered-less, whichever class decided it. Named so a test can remove it
+        and watch the same check redden.
+        """
+
+        if getattr(self, "request_version", DECLARED_VERSION) == UNDECLARED_VERSION:
+            self.request_version = DECLARED_VERSION
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).
@@ -159,6 +990,41 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.log_request(code)
         self.send_response_only(code, message)
         self.send_header("Date", self.date_time_string())
+
+
+    def send_error(self, code, message=None, explain=None):
+        """Every library-generated status carries the five headers too (`RD-68`).
+
+        The base class answers `400`, `414`, `431`, `501` and `505` on its own - a
+        malformed request line, a too-long request line, a refused header block, an
+        unsupported method, an unsupported version - and its own `send_error`
+        writes neither the five headers nor a masked body. That escape is measured,
+        so it is closed here: one fixed sentence, the five headers, and the same
+        sanitised access line. The version is declared first
+        (:meth:`_declared_version`), because a status the base class decides on a
+        version-suppressing line would otherwise be written without its status line
+        and headers, and the guard in :meth:`parse_request` would then answer a
+        second time (`RS-195`).
+        """
+
+        self._declared_version()
+        self.close_connection = True
+        self.matched = UNMATCHED_TEMPLATE
+        self._drain_body()
+        self._restore_timeout()
+        payload = BODY_MALFORMED.encode("utf-8")
+        self.send_response(code)
+        for name, value in HEADERS:
+            self.send_header(name, value)
+        self.send_header("Content-Type", HTML_TYPE)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if getattr(self, "command", None) != "HEAD":
+            try:
+                self.wfile.write(payload)
+            except OSError:
+                return
+        self._log_line(code)
 
     def do_GET(self):
         self._dispatch("GET")
@@ -182,10 +1048,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._dispatch("OPTIONS")
 
     def log_message(self, fmt, *args):
-        """One INFO line on stdout per request, DEBUG with the verbose flag."""
+        """One DEBUG line naming the matched route template (`RD-69`).
+
+        The library's own `log_request` passes the request line it parsed, and
+        that line is whatever the client typed: it can carry a query, a path
+        outside the table or a terminal escape. The arguments are therefore not
+        printed - only :attr:`matched`, which is a template from the table or
+        :data:`UNMATCHED_TEMPLATE`.
+        """
 
         if getattr(self.server, "verbose", False):
-            print(f"debug {self.address_string()} {fmt % args}", flush=True)
+            print(f"debug {self.address_string()} {self.matched}", flush=True)
 
     def _header_cap_exceeded(self):
         if len(self.headers.items()) > MAX_HEADER_COUNT:
@@ -202,6 +1075,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         return origin == f"http://{self.server.authority}"
 
     def _send(self, status, body, content_type=HTML_TYPE, extra=()):
+        self._restore_timeout()
         payload = body.encode("utf-8")
         self.send_response(status)
         for name, value in HEADERS:
@@ -213,31 +1087,247 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(payload)
-        print(f"{self.command} {self.path.split('?', 1)[0]} {status}", flush=True)
+        self._log_line(status)
+
+    def _log_line(self, status):
+        """One INFO access line: the method word, the template, the status."""
+
+        method = self.command if self.command in LOGGED_METHODS else UNMATCHED_TEMPLATE
+        print(f"{method} {self.matched} {status}", flush=True)
+
+    def _read_line(self, status):
+        """One masked line on stderr per read call (`R-OG-5.9`, `R-OG-10.5`).
+
+        It names the template and the status and nothing else: a hub call's
+        parameters, a run id and a question's text never reach it, so the line is
+        masked by construction rather than by a filter.
+        """
+
+        print(f"read {self.matched} {status}", file=sys.stderr, flush=True)
 
     def _body(self, row):
-        if row[2] == "page":
-            store = ReadOnlyStore(self.server.root)
-            try:
-                return render_page(store, self.server.authority, self.server.verdict)
-            finally:
-                store.close()
         name = row[2].split(":", 1)[1]
         return (ASSETS / name).read_text(encoding="utf-8")
 
+    def _serve_page(self, row, params):
+        """One document of the seven, from one opener, escaped field by field."""
+
+        target = row[2].split(":", 1)[1] if ":" in row[2] else ""
+        if target == "profiles":
+            self._send(200, render_profiles_page(
+                self.server.profiles_dir, self.server.authority, self.server.verdict,
+                self.server.authority_file,
+            ))
+            return
+        if target == "profile":
+            try:
+                body = render_profile_page(
+                    self.server.profiles_dir, params["id"], self.server.authority,
+                    self.server.verdict, self.server.authority_file,
+                )
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            self._send(200, body)
+            return
+        if target == "providers":
+            snapshot = views_json.host_snapshot(self.server.root)
+            self._send(200, render_providers_page(
+                snapshot, self.server.authority, self.server.verdict
+            ))
+            return
+        if target == "ollama":
+            snapshot = views_json.host_snapshot(self.server.root)
+            self._send(200, render_ollama_page(
+                snapshot, self.server.authority, self.server.verdict
+            ))
+            return
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES as exc:
+            # A root the opener refuses is answered as unavailable rather than
+            # closed without a status line: the refusal is one sentence and the
+            # client reads it (`RG-08`, `RD-33`).
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._send(503, BODY_UNAVAILABLE)
+            return
+        try:
+            try:
+                if target == "":
+                    body = render_page(store, self.server.authority, self.server.verdict)
+                elif target == "run":
+                    body = render_run_page(
+                        store, params["id"], self.server.authority, self.server.verdict
+                    )
+                else:
+                    body = render_questions_page(
+                        store, self.server.authority, self.server.verdict
+                    )
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+        finally:
+            store.close()
+        self._send(200, body)
+
+    def _serve_json(self, row, params, query):
+        """One projection from one opener, one stderr line, no side effect."""
+
+        target = row[2].split(":", 1)[1]
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._read_line(503)
+            self._send(503, BODY_UNAVAILABLE)
+            return
+        try:
+            try:
+                payload = projection(target, store, params, query, self.server)
+            except (views.WorkflowError, KeyError) as exc:
+                sentence = str(exc) if isinstance(exc, views.WorkflowError) else "Unknown projection."
+                self._read_line(404)
+                self._send(404, views_json.as_json({"error": sentence}), content_type=JSON_TYPE)
+                return
+            except ValueError as exc:
+                self._read_line(400)
+                self._send(400, views_json.as_json({"error": str(exc)}), content_type=JSON_TYPE)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._read_line(503)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+        finally:
+            store.close()
+        self._read_line(200)
+        self._send(200, views_json.as_json(payload), content_type=JSON_TYPE)
+
+    def _serve_mutation(self, row, params, query):
+        """One mutating row: one service call, one status, and nothing for writing.
+
+        The surface never opens the store. It reads one bounded JSON object, hands
+        the request to the service and maps the service's code onto a status. When
+        the service is absent - no socket family, no endpoint, a refused
+        connection - the row answers `503`, writes exactly one sanitised `Error: `
+        line and leaves the store byte-identical (`R-OG-8.6`).
+
+        The rotate row's two parameters are read from the query first
+        (`R-OG-5.7`'s own shape) and from the body second; `dry_run` is forwarded
+        only in the two admitted booleans, so a call that omits it leaves the
+        service's default in force - the dry run (`R-OG-14.2`).
+        """
+
+        target = row[2].split(":", 1)[1]
+        payload = self._read_body()
+        if payload is None:
+            self._drain_body()
+            self._read_line(400)
+            self._send(400, views_json.as_json({"error": BODY_MALFORMED}),
+                       content_type=JSON_TYPE)
+            return
+        request = {
+            "action": target,
+            "confirm": payload.get("confirm") is True,
+        }
+        if target == "control":
+            request["run"] = params["id"]
+            request["verb"] = payload.get("verb")
+            if payload.get("step") is not None:
+                request["step"] = payload.get("step")
+            if "acknowledge_uncertain" in payload:
+                request["acknowledge_uncertain"] = payload.get("acknowledge_uncertain")
+        elif target == "rotate":
+            request.update(rotation_request(payload, query))
+        else:
+            request["spec"] = payload.get("spec")
+            request["phase"] = payload.get("phase", "dev")
+        try:
+            reply = client.request(self.server.root, request)
+        except client.ClientUnavailable:
+            print(REFUSAL_SERVICE, file=sys.stderr, flush=True)
+            self._read_line(503)
+            self._send(503, views_json.as_json({"error": BODY_UNAVAILABLE}),
+                       content_type=JSON_TYPE)
+            return
+        code = reply.get("code")
+        status = STATUS_FOR_CODE.get(code, 502)
+        sentence = reply.get("reason") if status >= 400 else None
+        body = {"code": code}
+        if sentence:
+            body["error"] = str(sentence)
+        self._read_line(status)
+        self._send(status, views_json.as_json(body), content_type=JSON_TYPE)
+
+    def _read_body(self):
+        """The one JSON object a mutating row accepts, or ``None`` when unusable.
+
+        A body the tier did not read in full is **not** a body it may forward
+        (`RG-24`, `RD-162`): the truncated prefix of `{"action": "rotate", "confirm":
+        true}` is not JSON, and substituting an empty payload for it turned the
+        call into an unconfirmed rotate the client never asked for (`RG-24`). So a
+        short read answers ``None`` - the route answers `400` and the service is
+        handed nothing - and no body at all answers ``{}``, which is the shape the
+        contract admits: a mutating row without a payload is the unconfirmed call.
+        """
+
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            return None
+        if length < 0 or length > MAX_BODY_BYTES:
+            return None
+        raw = b""
+        while len(raw) < length:
+            chunk = self._body_read(length - len(raw))
+            if not chunk:
+                break
+            raw += chunk
+        if len(raw) < length:
+            return None
+        self.body_consumed = True
+        if not raw:
+            return {}
+        try:
+            payload = views_json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return payload if isinstance(payload, dict) else None
+
     def _dispatch(self, method):
+        # Set before any answer, so a refusal logs the marker and not the target.
+        self.matched = UNMATCHED_TEMPLATE
         if self._header_cap_exceeded():
+            self._drain_body()
             self._send(431, BODY_TOO_LARGE)
             return
         if not self._host_ok() or not self._origin_ok(method):
+            self._drain_body()
             self._send(403, BODY_FORBIDDEN)
             return
-        row, status = _route(method, self.path)
+        row, params, status = match_route(method, self.path)
+        if row is not None:
+            self.matched = row[0]
         if status == 404:
+            self._drain_body()
             self._send(404, BODY_NOT_FOUND)
             return
         if status == 405:
+            self._drain_body()
             self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
+            return
+        if row[2].startswith("json:"):
+            self._serve_json(row, params, parse_query(self.path))
+            return
+        if row[2].startswith("mutate:"):
+            self._serve_mutation(row, params, parse_query(self.path))
+            return
+        if row[2].startswith("page"):
+            self._serve_page(row, params)
             return
         try:
             body = self._body(row)
@@ -246,6 +1336,32 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send(503, BODY_UNAVAILABLE)
             return
         self._send(200, body, content_type=row[3])
+
+
+#: The largest request body a mutating row accepts: one JSON object, nothing more.
+MAX_BODY_BYTES = 4096
+
+#: The status each protocol code answers (`R-OG-8.6`, `R-OG-14.2`). A code this
+#: table does not name is a `502`, because a surface that guessed `200` would
+#: report an unapplied mutation as applied. `no_state` answers `503` beside the
+#: service-absent refusal: the service is there but cannot act, and the remedy is
+#: the same one - point it at a root that carries `state.sqlite3` (`RS-127`).
+STATUS_FOR_CODE = {
+    bridge.OK: 200,
+    bridge.DECLINED: 403,
+    bridge.NO_STATE: 503,
+    bridge.BUSY: 409,
+    bridge.RUNNING_ATTEMPTS: 409,
+    bridge.UNKNOWN_RUN: 404,
+    bridge.UNKNOWN_STEP: 404,
+    bridge.BAD_REQUEST: 400,
+    bridge.BAD_PHASE: 400,
+    bridge.PATH_OUTSIDE_SPEC: 400,
+    bridge.TOO_LARGE: 413,
+    bridge.INTERNAL: 500,
+}
+
+REFUSAL_SERVICE = "Error: the host-side write service is unavailable."
 
 
 class ConsoleServer(HTTPServer):
@@ -274,6 +1390,10 @@ def build_server(root, port, allow_degraded=False, verbose=False):
     server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
     server.verdict = verdict.verdict
     server.verbose = verbose
+    # The authority the pin banner measures, resolved against this tree (`R-OG-7.4`).
+    server.authority_file = REPO_ROOT / pins.AUTHORITY_PATH
+    # The eleven role profiles this surface serves read-only (`R-OG-7`).
+    server.profiles_dir = REPO_ROOT / "agents"
     return server
 
 

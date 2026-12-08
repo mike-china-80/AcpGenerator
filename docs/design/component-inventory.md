@@ -1,7 +1,8 @@
 # Component inventory - the reusable components of the console and page surfaces
 
 **Design intent, and the shipped state of each row.** This page was committed
-before the surfaces existed (`T10a`). Eighteen of the nineteen components now
+before the surfaces existed (`T10a`). Eighteen of the nineteen components it
+declared now
 ship: nine console components in `acpgen/presentation.py`, `acpgen/selection.py`
 and `acpgen/generate.py`, two prompt components in `T6` (`6f8a69c`), four page
 components in `T5` (`8f7dca8`) and the three components of the console's
@@ -37,7 +38,7 @@ and active come from the browser, and this inventory refuses to describe them as
 if we owned them. Contrast and focus-ring visibility of those states are
 `blocked (BLK-WEB-RENDER)` in the checklist.
 
-## 2. The nineteen components
+## 2. The twenty-six components
 
 | Component | Shipped | Default | Hover | Focus | Active | Disabled | Error | Loading |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +61,13 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | recommended-marker | yes (`T3a`) | the literal ASCII ` (recommended)` - fourteen characters - appended to the endorsed option row and to no other, and reserved before truncation so an endorsed label's budget is the width minus the prefix minus fourteen (`R-A-24`, `R-A-25`) | not applicable (plain ASCII, no pointer) | not applicable (the block is printed, not focused) | not applicable (plain ASCII, no pointer) | not applicable (a marker is printed or absent, never dimmed) | not applicable (a marker is not a failure of the block) | not applicable (the block is built in full, then printed once) |
 | option-row | yes (`T3a`) | one line per option, shaped `  {j}) {label}`: two spaces, the option ordinal, `) `, then the label masked, clipped and truncated to its budget (`R-A-24`) | not applicable (plain ASCII, no pointer) | not applicable (a printed row is not focusable) | not applicable (plain ASCII, no pointer) | not applicable (an option row is never dimmed) | not applicable (the refusal of a register is one `Error:` line, which `R-A-27` names, not a row state) | not applicable (the row is built with its block, then printed once) |
 | question-block | yes (`T3a`) | the whole block of `R-A-24`: the constant header line filling exactly 80 columns once per invocation, one question line per question prefixed `Q{j}/{n} `, one option row per option, and the closing line naming the `operator_delegate`; plain ASCII, a non-ASCII character rendered `?`, and no line above 80 columns | not applicable (plain ASCII, no pointer) | not applicable (the block prints to standard output and is not focusable) | not applicable (plain ASCII, no pointer) | not applicable (the block is never dimmed) | an empty register prints `No open questions for RUN.` and exits 0 (`R-A-24`); a half-created register is refused with one `Error:` line naming the file (`R-A-27`) | not applicable (the block is printed when the verb runs, with no progress state) |
+| refresh-toggle | yes (`W2`, `v2.4.0`) | one `button` labelled `Auto-refresh` with `aria-pressed="true"`, on `/`, `/runs/{id}` and `/questions` and on no other document (`RD-88`); it stops the one-second interval when switched off | `browser-rendered, unobservable in-process` | a 3 px `:focus-visible` ring at 2 px offset | `browser-rendered, unobservable in-process` | not applicable (the toggle is never disabled: switching it off is the refusal) | the poll's failure is silent by design; a state change is what writes the live region | `aria-pressed="true"` while the interval runs: the pressed state **is** the loading state |
+| live-region | yes (`W2`, `v2.4.0`) | `div#live` with `aria-live="polite"` and `aria-atomic="true"`, **empty in the served markup**, written only on a state change (`RD-88`) | not applicable (no pointer target of its own) | not applicable (not focusable) | not applicable (no press state) | not applicable (a region is never disabled) | one plain sentence naming the change that occurred, never the one-second tick | not applicable (an empty region is the resting state, not a loading state) |
+| refusal-row | yes (`W4`, `v2.4.0`) | `article.refusal` with `data-clause`, a noun-phrase `h3`, the literal `not in this build` exactly once and one clause token equal to its attribute (`R-OG-13.5`) | not applicable (a refusal row is not a pointer target) | not applicable (static text, not focusable) | not applicable (no press state) | not applicable - the row carries **no** disabled control: a refused control is not rendered as one | not applicable (the row **is** the refusal) | not applicable (a row does not load) |
+| provider-card | yes (`W4`, `v2.4.0`) | `article.card` with `data-provider`, its label, its state word, its version, the `Use this provider` label as inert text and the sign-in sentence when the provider is not connected (`R-OG-12.3`); a provider that carries a key field also renders the constant `********` key area and its host command, and a provider with no key area (Codex, subscription sign-in) renders neither | `browser-rendered, unobservable in-process` | `browser-rendered, unobservable in-process` | `browser-rendered, unobservable in-process` | the `Use this provider` label is a `span`, not a dimmed control: `RD-73` renders it inert this cycle | not applicable (a card never carries a failure of its own) | not applicable (the version reads `-` when the host publishes none) |
+| pin-banner | yes (`W3`, `v2.4.0`) | `p.pin` with `role="status"` and the literal `pin: moved (re-pin required)`, rendered on the profile pages only and absent when the pin holds (`R-OG-7.4`) | not applicable (static text) | not applicable (not focusable) | not applicable (no press state) | not applicable (the banner has no control) | not applicable (an unmeasured pin measures `moved`, which is the banner itself) | not applicable (a banner does not load) |
+| confirmation-dialog | yes (`W6`, `v2.4.0`) | `dialog#confirm` naming the action and the run; it opens on **Cancel** - the safe choice - and closing it returns focus to the button that opened it (`R-OG-8.1`) | `browser-rendered, unobservable in-process` | `browser-rendered, unobservable in-process`; the initial focus is Cancel | `browser-rendered, unobservable in-process` | not applicable (the dialog is never disabled: cancelling is the refusal) | one plain sentence in the live region naming the service's code | not applicable (the dialog is not a progress state) |
+| web-empty-state | yes (`W2`, `W4`, `v2.4.0`) | an explicit sentence instead of a zero-row table: `No runs recorded.`, `No steps recorded.`, `No open questions.`, `No open question for this run.`, `No profile found.`, `No model measured.` | not applicable (static text) | not applicable (not focusable) | not applicable (no press state) | not applicable (an empty register is not a disabled one) | not applicable (an empty result is data, not a failure) | not applicable (the sentence is the end state of an empty read) |
 
 ## 3. Deliberate omissions
 
@@ -72,21 +80,27 @@ page, not invented here):
 
 - section 20.2 V10 serves two read-only routes and refuses every other method,
   so there is no form target and no action to confirm;
-- section 20.2 V12 forbids a script, a form and an image, so there is no
-  component that could react, pop up or animate;
+- section 20.2 V12 forbids a script, a form and an image on `acpgen gui`'s pages,
+  so no component there could react, pop up or animate. The orchestrator console
+  carries **one** script and **one** `<dialog>`: both are inventoried above
+  (`refresh-toggle`, `live-region`, `confirmation-dialog`), the script only reads
+  the served markup and writes two existing nodes, and the dialog is a single
+  confirmation, not a modal stack - a toast, a palette, a tab strip and a
+  tooltip stay absent from every surface;
 - the console surfaces have no pointer, so no hover, press, drag or tooltip
   state can exist.
 
 `T5` and `T6` added no component of their own: the rows recorded as intent
 shipped as the table describes them, except the marker cell, which the norm
 refused. `T3a` is the one landing that grew the set, by the three components of
-the console's questions block, so the set is nineteen and the `T10b` as-built
+the console's questions block, and `W7` of v2.4.0 grew it by the seven components
+of the orchestrator web console, so the set is twenty-six and the `T10b` as-built
 pages describe the states of the components that ship.
 
 ## 4. Fail-able check and honest limits
 
 - Checked by machine: the component names of this table equal the declared set
-  of nineteen, and none of the seven state cells is empty. Deleting a
+  of twenty-six, and none of the seven state cells is empty. Deleting a
   component, adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
 - Not checked by machine: the `Shipped` column. It is a statement of state, not
@@ -96,7 +110,8 @@ pages describe the states of the components that ship.
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
 - Not claimed: that every state here was observed on a running surface.
-  Eighteen of the nineteen components ship; the console states are quoted from
+  Eighteen of the twenty-six components ship, and seven more ship with the web
+  console of v2.4.0; the console states are quoted from
   the code, the page states stay `browser-rendered, unobservable in-process`, and
   the refused component is recorded as refused rather than shipped.
   The three questions-block rows are quoted from section 11.5 and from the block

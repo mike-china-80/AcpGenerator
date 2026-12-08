@@ -145,6 +145,25 @@ def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
     return relative
 
 
+def record_reservation(workspace, run, step, result, git_fn=None, log=print):
+    """Append findings accepted in dev to the run's decisions file (§11.8)."""
+    relative = Path("docs") / "tasks" / f"run-{run['id']}-decisions.md"
+    name = relative.as_posix()
+    git = git_fn or default_git
+    try:
+        path = Path(workspace) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(transcripts.redact_text(
+                f"\n## Reservation accepted by the console: {step}\n\n{result.strip()}\n"))
+        log(f"{step}: accepted in dev, findings recorded in {name}")
+        if current_task_branch(workspace, git):
+            git(workspace, "add", "--", name)
+            git(workspace, "commit", "-m", f"docs(run): reservations of {step}", "--", name)
+    except (DeliveryError, OSError) as exc:
+        log(f"{step}: reservation not recorded ({exc})")
+
+
 def _plausible_branch_name(name):
     """True when `name` is something `git` could use as a branch name."""
     if not name or len(name) > 200 or ".." in name:

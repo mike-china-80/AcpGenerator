@@ -8,8 +8,62 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
 
+> Read with: `spec/orchestrator_gui.md`, the working specification of the
+> orchestrator web interface whose `R-OG-*` clauses land in this release.
+
+### Added
+
+- The orchestrator console of `spec/orchestrator_gui.md`, whose `R-OG-*` clauses
+  amend `spec/acpgen_and_monitor.spec` Part D, delivered in phase `dev` of run
+  `b4123a8825d5`: seven documents served
+  from one template (`/`, `/runs/{id}`, `/questions`, `/profiles`,
+  `/profiles/{id}`, `/providers`, `/ollama`), fourteen read routes behind one
+  read-only opener, an auto-refresh toggle that polls once a second while it is
+  pressed, and a live region written on state changes only.
+- `orchestration/web/views_json.py`: every served projection, JSON and escaped
+  HTML, from a received opener and never from one it opens itself.
+- `orchestration/bridge.py`: the host-side write service — one `Store` per
+  mutation under the run's own lock, the single-use token minted under that lock
+  and spent inside the transaction that carries a run-control mutation and its
+  audit row (so a failure rolls all three back), rotation with a
+  lock-free dry run and `O_EXCL` archives, and flow launch with the clause's own
+  argv, `cwd`, `DEVNULL` and minimal environment.
+- `orchestration/web/client.py`: the connector, which connects and never mints,
+  holds or spends a token.
+- Three mutating rows (`POST /api/runs/{id}/control`, `POST /api/transcripts/
+  rotate`, `POST /api/flows`), each refused without an explicit confirmation and
+  each answering `503` with one sanitised `Error: ` line when the service is
+  absent.
+- Five `not in this build` rows naming `R-OG-12.4`, `12.5`, `12.6`, `13.3` and
+  `13.4`, and the `R-OG-14.5` row for the deferred container limb.
+- `views.run_state()`: the state word and the current step decided once, so the
+  page and the console verb cannot disagree.
+
 ### Changed
 
+- A `dev` run no longer loops on a refused check: the third `review` or `validate`
+  refusal in a row is accepted and recorded as a reservation (`R-A-56`).
+
+- The served tier's `ROUTE_TABLE` is a pattern table: placeholders compile once
+  into anchored segment classes, the path is never percent-decoded, a known path
+  with a foreign method answers `405` with its own `Allow`, and the process log
+  records the matched route template rather than the request target.
+- The read tier's connection is private, so `R-OG-14.4`'s public set is the ten
+  names plus `lock`, `recover`, `write` and `close`.
+- `state.py` gains `audit()`, `consume_token_in_transaction()` and
+  `token_prefix()`: the audit row joins the caller's transaction and the token
+  spend is no longer opened by a second nested transaction.
+- Every response the tier writes carries the five headers, including the
+  library's own `send_error` statuses, a request line that carries no
+  version — or the retired `HTTP/0.9`, which parses the same way — is answered
+  `400` with the same five headers instead of the library's bare body, a request
+  line whose header block the library refuses is answered `431` the same way, and
+  every request line the tier receives gets exactly one response. Source:
+  `spec/orchestrator_gui.md`, phase `dev` of run
+  `b4123a8825d5`, which amends `spec/acpgen_and_monitor.spec` Part D.
+- Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
+  version carry every `R-OG-*` clause and are the working specification of the
+  web interface (`S1-37`).
 - Release version `v2.3.2` (`S1-36`).
 - The specification mirrors describe the run plan file, incremental runs and
   Part D, and the Part C pointer names `old_spec/monitoring.spec` (`S1-35`).
@@ -36,9 +90,82 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   providers, local Ollama model and open points. `AGENTS.md` names its owners.
 - `orchestration start --max-retries` defaults to **50** instead of 3 (source:
   operator request; `spec/acpgen_and_monitor.spec` `S1-28`).
+- **The v2.4.0 carriers describe the tree they ship on, not the one before the merge** (source:
+  `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`): the console merged
+  `task/dev-force-continue` into the task branch (`e669edf`, `S1-38`, `R-A-56`), which moved the
+  release authority to `950124c7…86e2` / **4589** lines — re-pinned in `b338210`, so
+  `pins.verdict()` reads `pinned` — and added four items. The task note, the release document and
+  the run's register now state the merged tree: `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in three
+  full discovers at this tree, and
+  `0` trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after the run, with
+  `2012 + 4 = 2016` accounted for by `test_orchestration_dev_force`. Each earlier round keeps the
+  figure it measured at its own commit. No increment moves, no clause changes bucket, and the
+  eight verification modules stay at 320 items (`RD-249`…`RD-253`); the ITSO verdict is owed at
+  the new authority blob (`RS-234`).
 
 ### Fixed
 
+- **The console's store precondition now refuses an abandoned sidecar and a forged
+  store before any open, one predicate over three tiers** (source:
+  `spec/orchestrator_gui.md` `R-OG-4.7`, `R-OG-4.10` and `R-OG-14.1`, phase `dev` of
+  run `b4123a8825d5`): a root carrying a non-empty `-journal`, `-wal` or `-shm`
+  sidecar, or carrying a `runs` table that is not the console's own column set, is
+  refused instead of opened, so no tier writes the 32 768-byte wal-index a stale
+  `-wal` used to provoke and a one-statement forgery stays at 8 192 bytes and one
+  table instead of being initialised. `gate.measure` applies the same predicate as
+  the opener and the write service, so a stamped, forged, WAL or stale-`-wal` root is
+  refused before the bind rather than answered `503` per read (`RD-147`, `RD-148`,
+  `RD-151`, `RG-16`…`RG-22`).
+- **The console's inbound-body deadline now bounds a peer that keeps sending, and a
+  body it did not read is no longer forwarded** (source: `spec/orchestrator_gui.md`
+  `R-OG-4.7`…`R-OG-4.12`, phase `dev` of run `b4123a8825d5`): the remaining budget is
+  recomputed before **every** socket read, one `read1` per pass, so a drip of one byte
+  per interval can no longer hold the single serving thread — measured 1.47 s for a
+  concurrent `GET /` where it was 9.13 s, and 5.0 s with the pre-fix per-call read
+  planted back. A mutating row whose declared body outlives the budget answers `400`
+  with its sentence and hands the service nothing, instead of forwarding `{}` (which
+  flipped `confirm` to `false` and dropped `max_bytes`), and the declared remainder is
+  consumed under a separate fixed close allowance so the answer survives the close — kept
+  to 1.7 s, lost from 1.8 s — rather than being lost to a reset. A buffer the timeout spent
+  is reopened, since this host refuses further reads on it (`RG-23`, `RG-24`, `RG-31`).
+- **A residual `-shm` is named for what it is: derived, disposable state, not an
+  unfinished transaction** (source: `spec/orchestrator_gui.md` `R-OG-4.9`, phase `dev`
+  of run `b4123a8825d5`): the three sidecars now carry one cause each —
+  `hot-journal` for `-journal`, `unfinished-wal` for `-wal` and `stale-wal-index` for
+  `-shm` — at the gate, the read-only opener and the write service, so a healthy store
+  beside a lone 32 768-byte wal-index is no longer reported as carrying a journal it
+  cannot hold. The refusal itself is unchanged and stays the operator's to re-take
+  (`RG-25`, `RG-28`).
+- **The host-side write service could initialise the console state it was asked to
+  change** (source: `spec/orchestrator_gui.md` `R-OG-14.2` and `R-OG-14.1`, phase `dev`
+  of run `b4123a8825d5`): `bridge.rotate` and `bridge.run_control` opened a writable
+  `Store` before deciding anything, and `Store.__init__` creates the directory,
+  `state.sqlite3` and the schema - so a **dry run** wrote a file and a mistyped
+  `--root` created a fresh console state instead of refusing. The service now refuses
+  a root whose store is absent, zero bytes, junk, a directory, a symlink or foreign
+  before opening a store or binding its endpoint, and the precondition reads the
+  console's `application_id` rather than testing that the file exists, so a zero-byte
+  or foreign `state.sqlite3` is refused instead of re-initialised; the new protocol
+  code `no_state` is answered `503` by the served tier.
+- **A confirmed rotation could truncate a transcript without being asked to**
+  (source: `spec/orchestrator_gui.md` `R-OG-14.2`, phase `dev` of run
+  `b4123a8825d5`): `bridge.rotate` defaulted `dry_run` to `False`, so
+  `POST /api/transcripts/rotate` with `confirm` and no `dry_run` emptied every
+  oversized transcript. The dry run is now the default: a call that omits the
+  field moves no byte, writes no archive and reports `dry_run: true`, and a
+  `dry_run` that is not a boolean is a `bad_request` rather than a truthiness
+  guess.
+- **The rotate row now accepts the query shape its clause declares**
+  (`R-OG-5.7`): `POST /api/transcripts/rotate?max_bytes=&dry_run=` reaches the
+  service instead of declining, the JSON body stays admitted for the page's own
+  call, and a request naming neither leaves the service's default — the dry run —
+  in force.
+- **Two assertions that had been narrowed measure their subject again**: the
+  route-table check asserts the closed set of `R-OG-10.6` — 23 read rows and 26
+  rows in all — instead of a floor of 14 over 23 rows, and the served pages'
+  markup scan is broader again: `style=` verbatim, an identity of exactly one
+  `<script` (the same-origin `app.js` element `R-OG-4.6` requires) and no inline
+  `<script>`, in place of the narrowed `<script>alert` and ` style=` literals.
 - **Delivery could leave a run's commits behind** (source: operator report;
   `spec/acpgen_and_monitor.spec` §11.1, `S1-31`): it merged `origin/<branch>`, so
   unpushed commits were neither merged nor released, yet the run read as
@@ -49,6 +176,68 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   terminal; the `--no-stdin` flag is removed; `create` no longer asks whether to resume; the `acpgen` application
   step and delivery's `git` calls get no stdin. See
   `docs/tasks/console-never-waits-stdin.md`.
+- **The suite's own console fixture could fail a full discover under load, and three
+  failure sentences named the wrong cause** (source: `spec/orchestrator_gui.md`, phase
+  `dev` of run `b4123a8825d5`, `RG-41`…`RG-44`): `tests/support/web_fixtures.connect`
+  retries a refused store open three times and re-raises the last failure with the path,
+  the interpreter and whether the file and its directory exist at that instant, so the
+  red that two of six full discovers produced at `35567bb` no longer fails the run and an
+  occurrence the retry does not absorb names itself (`RD-194`). The two stalled-body
+  items' failure messages branch on what the client read — the reset, the tail landing
+  inside the one-second budget, or a plant that kept its answer — and a new item measures
+  the early-tail mode at a local 0.6 s pause instead of recording that no shipped pause
+  reaches it (`RD-195`, `RD-196`); an empty request line is pinned as one `400` carrying
+  the five headers, which is the premise the `send_error` normalisation was chosen on
+  (`RD-197`).
+- **The suite's console fixture no longer keeps its roots in the directory an actor
+  outside the process deletes, and it leaves nothing behind** (source:
+  `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`, `RG-51`, `RG-55`):
+  thirteen full discovers at
+  `96597d6` across three sessions gave ten green and three red, every red at
+  `web_fixtures.snapshot` → `connect` with the seeded root **absent**, and a full discover
+  left ~236 roots and 22 MB in the system temporary directory with no retention rule.
+  `tests/support/web_fixtures.new_root` now creates every served root inside a tree this
+  process owns (`build/tmp/console-fixtures/<pid>-<token>/`, untracked), a root whose
+  directory disappears is seeded again before the next attempt
+  (`restore_when_absent`), and the process sweeps its own tree when the interpreter exits
+  (`PROCESS_ROOTS`, `sweep_process_roots`, `sweep_tree`) — a sweep that cannot reach a
+  concurrent session's roots. The window item pins a literal 1.0 s floor instead of the
+  0.10 s comparison a 0.101 s window satisfied (`RG-54`, `RD-215`). Measured at this code:
+  five full discovers, the first two launched as a concurrent pair, `Ran 2009 tests`,
+  `OK (skipped=11)`, and `0` entries left in the fixture tree (`RD-212`, `RD-216`).
+- **The suite's console fixture now removes the tree it made even when a store handle is
+  still open, and says so when it cannot** (source: `spec/orchestrator_gui.md`, phase `dev`
+  of run `b4123a8825d5`, `RG-56`…`RG-60`): the exit sweep was conditional and silent — a
+  `sqlite3` connection still holding `state.sqlite3` made `shutil.rmtree` refuse, and
+  `ignore_errors=True` turned that refusal into a no-op on the **whole** tree, measured by
+  the twelfth review in 2 of 7 full discovers (7 193 982 B, then 10 208 638 B). The sweep
+  now closes the store handles the fixtures opened before it asks the file system to
+  remove anything, retries three times, and records a tree it still could not remove with
+  its entry and byte count and prints it at exit, so a residue is named instead of
+  swallowed; the exit item's child leaves a live handle behind, which is the shape the
+  item is the control for. A restorer that refuses no longer replaces the named store
+  refusal: the restore and the open are one `try`, so the last failure is re-raised with
+  `file_stat=`, `directory_stat=` and the attempts sentence (`RG-59`). The carriers state
+  the run count once, as **five** for the code they measure, and the red-first row for the
+  previous round's items names the plant each item has (`RG-56`, `RG-57`), and one bare
+  local account name is redacted from the carriers that carried it (`RG-60`). Measured:
+  five full discovers at this code, `Ran 2011 tests`, `OK (skipped=11)`, exit 0, and `0`
+  trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after each of
+  them (`RD-225`…`RD-230`).
+- **The survivor line names a tree and not a path, and the carriers count one run set and
+  one pattern** (source: `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`,
+  `RG-61`…`RG-66`): `web_fixtures._survivor_label` prints a tree inside the fixture tree
+  relative to it and any other tree by its own directory name, so a residue left in the system
+  temporary directory no longer prints the local account name, and one new item proves both
+  limbs red first (`RG-64`). The carriers agree with the runs they describe: the register's
+  gate section opens on the five full discovers it measured and prints the counting rule
+  beside its census, the release's Limitations reads **five** and scopes its accumulation
+  claim to the console roots — naming, in its own bullet, the `deliver-stale-*` family that
+  still writes in that directory (`RS-230`) — and the account-name pattern is quoted with the
+  placeholder `<user>_` in all three places that state its census, so the stated three
+  occurrences in two files is what the command returns (`RG-61`…`RG-63`, `RG-65`). Measured:
+  one full discover at this commit, `Ran 2012 tests`, `OK (skipped=11)`, exit 0, and `0`
+  trees, `0` files and `0` bytes under `build/tmp/console-fixtures` after it (`RD-242`…`RD-248`).
 
 ### Added
 

@@ -5,7 +5,7 @@
 
 ## What this is
 
-The release authority of the repository (release v2.3.2). One file merges four
+The release authority of the repository (release v2.4.0). One file merges four
 parts, each with its own section numbering:
 
 - **Part A** — the local agent control plane: the `orchestration` console
@@ -25,6 +25,8 @@ parts, each with its own section numbering:
   `plan-review`, and commits that file alone on a `task/*` branch. §11.7: a run
   split into increments continues until `validate` lists none left, and is
   delivered only then; a cycle that does not shorten the list costs a retry.
+  §11.8: in `dev`, the third refusal in a row of `review` or `validate` is
+  accepted, with its findings recorded as reservations.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
 - **Part C** — a pointer only: the `achat` monitoring component lives in

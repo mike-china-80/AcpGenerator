@@ -24,9 +24,9 @@ AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # The blob the specification gate and the ITSO review are owed at: the write of
 # `S1-31` (delivery merge source, release v2.3.1).
-PINNED_COMMIT = "d474ff1d8d81ae54844fc959be0dd8529199345d"
-AUTHORITY_SHA256 = "6c76835b88e8aa00686ad5aea973d835fbc6932b5afb40fd2595203c1be276cd"
-AUTHORITY_LINE_COUNT = 4567
+PINNED_COMMIT = "869ffada516f337fac8034982fe3de1d57f17bf5"
+AUTHORITY_SHA256 = "950124c71a8bb6c69d38c2874cad706670440f1057318e1d76ae6c6bff86e1e2"
+AUTHORITY_LINE_COUNT = 4589
 
 PINNED = "pinned"
 MOVED = "moved"

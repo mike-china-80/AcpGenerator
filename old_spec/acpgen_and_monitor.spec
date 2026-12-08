@@ -2,7 +2,7 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.3.2            |
+| Version     | v2.4.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -25,7 +25,7 @@ functionalities stay separated: each part keeps its own section numbering
 (Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
 it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
 
-The release version is `v2.3.2`; each part declares its own **component**
+The release version is `v2.4.0`; each part declares its own **component**
 version, which is not the release version (§20 V1-V6).
 
 ---
@@ -1401,6 +1401,18 @@ lists two increments, then one, then none and finds three `implement` attempts
 and a completed run with no retry allowed, finds exit 1 when the list does not
 shrink, and finds no further attempt after a stop request.
 
+### 11.8 Forced continuation in dev (normative)
+
+**R-A-56 (a dev run does not loop on a refused check).** In phase `dev`, when
+`review` or `validate` returns a structured failure after two consecutive
+failures of that step, the console SHALL record the attempt as passed, append its
+findings to `docs/tasks/run-<RUN_ID>-decisions.md` and continue; a result that
+lists remaining increments, a missing verdict and phase `prod` are unaffected.
+*Check:* `tests/test_orchestration_dev_force.py` finds the third consecutive
+refusal accepted in `dev` and refused in `prod`, finds a result with remaining
+increments untouched, finds the count restarting after a pass, and reads the
+findings in the decisions file.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -2683,7 +2695,7 @@ reddens it.
 
 | Key               | Value                                    |
 |-------------------|------------------------------------------|
-| Component version | 2.3.2 (Part B; derived from the release version, §20 V1) |
+| Component version | 2.4.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
 | Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
@@ -3982,6 +3994,16 @@ in prose and the naive count does not reproduce.
 36. **S1-36 - release `v2.3.2`.** `v2.3.1` is tagged, so the next delivery
     needs a new version. No requirement id is minted and no rule changes; the
     `S1` markers run to 36.
+
+37. **S1-37 - release `v2.4.0`; the web component's working text.** The release
+    version moves to `v2.4.0`. The file `orchestrator_gui.md` under `spec/`
+    carries the `R-OG-*` clauses of Part D as the working specification of a run.
+    No requirement id is minted; the `S1` markers run to 37.
+
+38. **S1-38 - a dev run stops looping on a refused check.** A run returned from
+    `review` to `implement` thirteen times on minor findings. New section 11.8
+    and `R-A-56`. The `S1` markers run to 38 and the requirement ids to
+    `R-A-56`.
 
 Two consequences worth stating once, because they are easy to lose:
 

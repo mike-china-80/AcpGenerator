@@ -39,8 +39,9 @@ and its own `review.md`, and it never rewrites the pages below.
 | `agent-monitoring.md` | wireframe / intent page | `agent-monitoring` | ships before its record; registered by `T1c` |
 | `questions-block.md` | design record of one console block | none | registered by `T3a`: the block of section 11.5 `R-A-24` |
 | `component-inventory.md` | component inventory, seven states per row | none | mixed: console components ship, page states stay browser-rendered |
-| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings, the questions block's templates | none | live: the key map is frozen by Part B section 7 |
-| `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none | evidence classes only |
+| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings, the questions block's templates, the web console's refresh and focus rules (v2.4.0) | none | live: the key map is frozen by Part B section 7 |
+| `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none | evidence classes only; six rows surface-scoped for the web console (v2.4.0) |
+| `orchestrator-console.md` | design record of the web console: seven wireframes, two ADRs, the evidence ceiling | none | ships: `W7`, v2.4.0 |
 | `README.md` | this index; states no design claim | none | this file |
 
 ## Conventions the checks rely on

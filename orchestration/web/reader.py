@@ -1,4 +1,4 @@
-"""The read-only opener: nine names, no lock, no recovery, no write (`R-OG-4.7`).
+"""The read-only opener: ten names, no lock, no recovery, no write (`R-OG-4.7`).
 
 :class:`ReadOnlyStore` is the read tier's only handle on the console state. It
 exposes the nine names :mod:`orchestration.views` reads - ``directory``, ``run``,
@@ -6,19 +6,23 @@ exposes the nine names :mod:`orchestration.views` reads - ``directory``, ``run``
 ``list_agents`` - plus ``transcript_path``, and it answers the three names that
 would take a write with a refusal instead of an ``AttributeError``:
 ``lock``, ``recover`` and ``write`` raise :class:`orchestration.state.WorkflowError`.
+The SQLite connection itself is ``self._db``, never public: the clause fixes the
+public set, and :data:`PUBLIC_NAMES` is that set written down for the check.
 
-Four properties make the read path read-only, and each is proved by a check:
+Three properties make the read path read-only, and each is proved by a check:
 
 * the connection is opened through a ``mode=ro`` URI, so no create, no
   journal write and no sidecar is possible;
 * ``PRAGMA query_only = 1`` refuses a write that reaches SQLite anyway;
-* a store whose ``journal_mode`` is not ``delete`` is refused, because a WAL
-  store carries a sidecar file the page could bring into existence;
-* a store carrying a hot journal - or one a writer still holds past
-  ``busy_timeout`` - is refused before the open, because the read tier never
-  rolls a journal back and never waits on a lock (`RD-27`);
-* a store whose ``application_id`` is not the console's is refused, so an
-  arbitrary SQLite file is never served as a console state.
+* the refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
+  own limbs - absent, a symlink, a directory or a file that is not a database, a
+  store whose ``journal_mode`` is not ``delete``, a non-empty `-journal`, `-wal` or
+  `-shm` sidecar, a foreign ``application_id``, and a file whose ``runs`` table is
+  absent or does not carry the console's own columns (`RG-08`, `RG-16`,
+  `RG-17`) - so the read tier, the gate and the host-side write service answer one
+  root the same way;
+* the URI is percent-encoded (`RG-09`), so a ``#`` in the root's own path is an
+  escape and not a fragment: the unencoded form created a byte on a refusal path.
 
 The reader never calls ``views.status_lines(store, run_id)`` with its default:
 that default is ``recover=True``, which takes a worker lock and finishes a dead
@@ -36,14 +40,14 @@ import sys
 from pathlib import Path
 
 from .. import views
-from ..state import APPLICATION_ID, WorkflowError
+from ..state import WorkflowError
 from ..transcripts import check_transcript_path, transcript_path as build_transcript_path
-from .gate import hot_journal, is_locked
+from . import gate
+from .gate import is_locked
 
 STATE_FILE_NAME = "state.sqlite3"
 BUSY_TIMEOUT_MS = 250
 QUERY_ONLY = 1
-JOURNAL_MODE_REQUIRED = "delete"
 
 # The nine names the read tier exposes, sorted, so a missing one is a count and
 # not a first-match. `transcript_path` is the tenth and is not in this tuple.
@@ -63,6 +67,15 @@ READ_NAMES = (
 # because an `AttributeError` would be reported as a bug rather than a refusal.
 WRITE_NAMES = ("lock", "recover", "write")
 
+# The tenth name: `transcript_path`, which resolves and validates a path without
+# touching the store. `directory` is one of the nine.
+TRANSCRIPT_NAME = "transcript_path"
+
+# The whole public set of the opener (`R-OG-14.4`, `RD-84`): the nine read names,
+# `transcript_path`, the three refusals and `close`. The connection is
+# `self._db` - private - so re-exposing it is a change this tuple notices.
+PUBLIC_NAMES = READ_NAMES + (TRANSCRIPT_NAME,) + WRITE_NAMES + ("close",)
+
 # The read tier's error path is total on both of its surfaces (`RD-33`,
 # `TS-6-01`): the page catches the read by outcome, and so does this command
 # line. An enumerated tuple lets the next subclass - `IndexError` from a `runs`
@@ -74,10 +87,30 @@ READ_FAILURES = (Exception,)
 REFUSAL_NO_ROOT = "No console state at the given root: state.sqlite3 is absent."
 REFUSAL_JOURNAL = "The console state is not in journal mode delete; refusing to serve it."
 REFUSAL_HOT_JOURNAL = "The console state carries a hot journal; refusing to serve it."
+REFUSAL_UNFINISHED_WAL = "The console state carries an abandoned write-ahead log; refusing to serve it."
+REFUSAL_STALE_WAL_INDEX = "The console state carries a residual wal-index; refusing to serve it."
 REFUSAL_LOCKED = "The console state is held by a writer; refusing to serve it."
 REFUSAL_APPLICATION = "The console state carries no console application id; refusing to serve it."
+REFUSAL_SCHEMA = "The console state carries no console schema; refusing to serve it."
 REFUSAL_UNREADABLE = "The console state cannot be opened read-only."
 REFUSAL_WRITE = "The console state is opened read-only; this name is not available here."
+
+#: One sentence per limb of `gate.probe_refusal` (`RG-08`). Two limbs share
+#: `REFUSAL_UNREADABLE`: a symlink, a directory or a file that is not a database
+#: is one cause from here - the open cannot read it - while the write service
+#: answers all of them with its own single sentence.
+PROBE_REFUSALS = {
+    gate.PROBE_ABSENT: REFUSAL_NO_ROOT,
+    gate.PROBE_SYMLINK: REFUSAL_UNREADABLE,
+    gate.PROBE_NOT_A_FILE: REFUSAL_UNREADABLE,
+    gate.PROBE_HOT_JOURNAL: REFUSAL_HOT_JOURNAL,
+    gate.PROBE_UNFINISHED_WAL: REFUSAL_UNFINISHED_WAL,
+    gate.PROBE_STALE_WAL_INDEX: REFUSAL_STALE_WAL_INDEX,
+    gate.PROBE_JOURNAL_MODE: REFUSAL_JOURNAL,
+    gate.PROBE_NOT_A_DATABASE: REFUSAL_UNREADABLE,
+    gate.PROBE_APPLICATION: REFUSAL_APPLICATION,
+    gate.PROBE_NO_SCHEMA: REFUSAL_SCHEMA,
+}
 
 
 def masked(error):
@@ -97,16 +130,23 @@ def masked(error):
 
 
 def _connect(root):
-    """Open ``root/state.sqlite3`` read-only, or raise a fixed refusal."""
+    """Open ``root/state.sqlite3`` read-only, or raise a fixed refusal.
+
+    The refusals before the open are :func:`orchestration.web.gate.probe_refusal`'s
+    own limbs (`RG-08`, `RG-16`, `RG-17`), the same predicate the gate and the
+    host-side write service apply, so the three tiers cannot answer one root
+    differently; the sentence is this module's.
+    """
 
     root = Path(root)
-    state_file = root / STATE_FILE_NAME
-    if not state_file.is_file():
-        raise WorkflowError(REFUSAL_NO_ROOT)
-    if hot_journal(root):
-        raise WorkflowError(REFUSAL_HOT_JOURNAL)
     try:
-        connection = sqlite3.connect(f"file:{state_file.as_posix()}?mode=ro", uri=True)
+        reason = gate.probe_refusal(root)
+    except gate.StateLocked as exc:
+        raise WorkflowError(REFUSAL_LOCKED) from exc
+    if reason is not None:
+        raise WorkflowError(PROBE_REFUSALS[reason])
+    try:
+        connection = sqlite3.connect(gate.read_only_uri(root / STATE_FILE_NAME), uri=True)
     except sqlite3.OperationalError as exc:
         if is_locked(exc):
             raise WorkflowError(REFUSAL_LOCKED) from exc
@@ -117,11 +157,6 @@ def _connect(root):
     try:
         connection.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         connection.execute(f"PRAGMA query_only = {QUERY_ONLY}")
-        journal = connection.execute("PRAGMA journal_mode").fetchone()[0]
-        if str(journal).lower() != JOURNAL_MODE_REQUIRED:
-            raise WorkflowError(REFUSAL_JOURNAL)
-        if connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
-            raise WorkflowError(REFUSAL_APPLICATION)
     except sqlite3.OperationalError as exc:
         connection.close()
         if is_locked(exc):
@@ -130,9 +165,6 @@ def _connect(root):
     except sqlite3.Error as exc:
         connection.close()
         raise WorkflowError(REFUSAL_UNREADABLE) from exc
-    except WorkflowError:
-        connection.close()
-        raise
     return connection
 
 
@@ -141,22 +173,22 @@ class ReadOnlyStore:
 
     def __init__(self, directory):
         self.directory = Path(directory)
-        self.db = _connect(self.directory)
+        self._db = _connect(self.directory)
 
     # -- the nine names ----------------------------------------------------
 
     def run(self, run_id):
-        run = self.db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        run = self._db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None:
             raise WorkflowError(f"Unknown run {run_id}.")
         return run
 
     def list_runs(self):
-        return self.db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
+        return self._db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
 
     def steps(self, run_id):
         self.run(run_id)
-        return self.db.execute("""
+        return self._db.execute("""
             SELECT s.*, a.thread_id, a.turn_id, a.started, a.finished, a.result
             FROM steps s LEFT JOIN attempts a ON a.id = s.current_attempt
             WHERE s.run_id = ? ORDER BY s.ordinal
@@ -168,25 +200,25 @@ class ReadOnlyStore:
     def history(self, run_id, name):
         if not any(step["name"] == name for step in self.steps(run_id)):
             raise WorkflowError(f"Unknown step {name}.")
-        return self.db.execute(
+        return self._db.execute(
             "SELECT * FROM attempts WHERE run_id = ? AND step = ? ORDER BY id",
             (run_id, name),
         ).fetchall()
 
     def attempt(self, attempt_id):
-        row = self.db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
+        row = self._db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
         return dict(row) if row else None
 
     def questions(self, run_id):
         self.run(run_id)
-        rows = self.db.execute(
+        rows = self._db.execute(
             "SELECT * FROM questions WHERE run_id = ? AND state = 'open'"
             " ORDER BY attempt_id, ordinal",
             (run_id,),
         ).fetchall()
         questions = []
         for row in rows:
-            options = self.db.execute(
+            options = self._db.execute(
                 "SELECT option_ordinal, label, recommended FROM question_options"
                 " WHERE run_id = ? AND attempt_id = ? AND ordinal = ?"
                 " ORDER BY option_ordinal",
@@ -196,7 +228,7 @@ class ReadOnlyStore:
         return questions
 
     def list_agents(self):
-        return self.db.execute(
+        return self._db.execute(
             "SELECT * FROM agents ORDER BY managed DESC, last_seen DESC, id"
         ).fetchall()
 
@@ -218,7 +250,7 @@ class ReadOnlyStore:
         raise WorkflowError(REFUSAL_WRITE)
 
     def close(self):
-        self.db.close()
+        self._db.close()
 
 
 def runs_text(root):
