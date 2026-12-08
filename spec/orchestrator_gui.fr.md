@@ -32,6 +32,9 @@ cycle suivant (R-OG-14.5).
   questions n'est écrit sous `/docs/<spec_name>.spec` : les décisions ouvertes
   sont persistées dans le registre des questions du magasin de la console
   (voir `docs/tasks/orchestrator-gui.md`).
+- La console écrit le plan de chaque run dans `docs/plans/run-<RUN_ID>-plan.md`
+  (R-A-54). Une run découpée en incréments continue jusqu'au dernier et n'est
+  livrée qu'à ce moment (R-A-55).
 - `create`, `start <fichier-spec>` et `sandbox run` portent `--phase
   {dev,prod}` : la phase est enregistrée à la création de la run
   (`runs.phase`, provenance `runs.phase_source` — `explicit` avec opérande,
@@ -156,7 +159,6 @@ relevé de vulnérabilités (R-OG-14.5).
 
 Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
 critères d'acceptation sont dans la partie D de [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
-version de composant v2.1, un brouillon non en vigueur. Ce texte cite
-l'autorité gouvernante [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
-et [AGENTS.md](../AGENTS.md) porte le flux de l'équipe de construction de ce
+révision v2.1, un brouillon non en vigueur. Le reste de ce fichier est
+l'autorité gouvernante, et [AGENTS.md](../AGENTS.md) porte le flux de l'équipe de construction de ce
 projet et le pin du blob. On ne construit pas le gui de monitoring.spec.

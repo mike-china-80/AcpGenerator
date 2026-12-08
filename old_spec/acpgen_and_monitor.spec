@@ -3974,6 +3974,11 @@ in prose and the naive count does not reproduce.
     11.7 and `R-A-55`. The `S1` markers run to 34 and the requirement ids to
     `R-A-55`.
 
+35. **S1-35 - the Part C pointer names the component's path.** The pointer and
+    `R-A-07` still gave the path `monitoring.spec` had before it moved to
+    `old_spec/`, and the link was dead. No requirement id is minted and no rule
+    changes; the `S1` markers run to 35.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
@@ -3989,7 +3994,7 @@ Two consequences worth stating once, because they are easy to lose:
 ## Part C — Programme monitoring
 
 Read the `achat` monitoring component in
-[spec/monitoring.spec](../spec/monitoring.spec) and amend it there. That file is
+[old_spec/monitoring.spec](monitoring.spec) and amend it there. That file is
 the component's single live text from this landing on: it holds the eleven
 `achat` verbs, the two-phase control tokens, the `0600` transcript permission,
 the log and exit-code rules, the local GUI, the MCP server, and the refusal that
@@ -3997,14 +4002,14 @@ guards every mutating action. Keep this section as the pointer and the ownership
 record, and carry no clause of that component's behaviour here.
 
 **R-A-07 (Part C pointer).** The `achat` monitoring component SHALL be specified
-in exactly one live text, `spec/monitoring.spec`, reached from this section,
+in exactly one live text, `old_spec/monitoring.spec`, reached from this section,
 which carries no behaviour clause of its own and no second copy of that text; an
 amendment to the component's behaviour lands in that file through its §0 gate.
 *Check:* `tests/test_spec_truthup.py` requires exactly one level-2 heading for
 this part, requires no `achat` verb of the component inside this section,
 requires the pointer to open the section, and requires the four words this
 pointer must not use to be absent from the section;
-`grep -c 'Component version' spec/monitoring.spec` → 1.
+`grep -c 'Component version' old_spec/monitoring.spec` → 1.
 
 The component has one accountable owner, the **developer**, and the **ITSO** is
 the redaction reviewer for its security clauses; neither settles a clause of the

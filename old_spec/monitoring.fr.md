@@ -1,6 +1,6 @@
 # Monitoring achat — miroir lisible par un humain (français)
 
-> Derived from spec/monitoring.spec — le fichier .spec est l'unique autorité ;
+> Derived from old_spec/monitoring.spec — le fichier .spec est l'unique autorité ;
 > ce miroir n'énonce aucune règle que le .spec n'énonce pas.
 
 ## Ce que c'est
@@ -35,12 +35,8 @@ défaut ; logs dans `achat.log` ; sortie `0` en cas de succès, `1` avec un
 ## Où sont les règles
 
 Toutes les clauses normatives et leurs checks sont dans
-[spec/monitoring.spec](monitoring.spec). La spécification `orchestrator_gui` de
-la surface web/Docker est **retirée** de `spec/` et n'est **pas en vigueur** :
-aucune clause de ce build n'en provient. Il reste son miroir lisible par un
-humain [orchestrator_gui.md](../spec/orchestrator_gui.md) (français :
-[orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md)). Le composant ne revient que
-par la porte d'approbation de l'autorité, comme amendement de la partie A
-section 2 revu au blob qu'il crée (trace :
-[la note de coupe de release v2.3.0](../docs/tasks/acpgen-v2.3.0-release-cut.md)
-section 2.9).
+[old_spec/monitoring.spec](monitoring.spec). Le composant web de l'orchestrateur est la partie D de
+[acpgen_and_monitor.spec](acpgen_and_monitor.spec), un brouillon non en
+vigueur ; ses miroirs lisibles sont
+[orchestrator_gui.md](../spec/orchestrator_gui.md) et
+[orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md).
