@@ -1413,6 +1413,17 @@ refusal accepted in `dev` and refused in `prod`, finds a result with remaining
 increments untouched, finds the count restarting after a pass, and reads the
 findings in the decisions file.
 
+### 11.9 Earlier findings at planning (normative)
+
+**R-A-57 (planning starts from what was refused before).** The `plan` and
+`plan-review` prompts SHALL carry what `review` and `validate` refused in the
+other runs of the local state, newest first and bounded in size, and ask for a
+plan section that names each class of error that applies and the check that
+prevents it.
+*Check:* `tests/test_orchestration_lessons.py` finds another run's refusal in
+both prompts and not in the `implement` prompt, finds neither a passed result nor
+a remaining-increments result, and finds the size bound honoured.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -4004,6 +4015,11 @@ in prose and the naive count does not reproduce.
     `review` to `implement` thirteen times on minor findings. New section 11.8
     and `R-A-56`. The `S1` markers run to 38 and the requirement ids to
     `R-A-56`.
+
+39. **S1-39 - planning starts from earlier findings.** A run met in `review`,
+    pass after pass, defects of classes earlier runs had already been refused
+    for. New section 11.9 and `R-A-57`. The `S1` markers run to 39 and the
+    requirement ids to `R-A-57`.
 
 Two consequences worth stating once, because they are easy to lose:
 

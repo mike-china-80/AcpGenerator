@@ -27,7 +27,8 @@ parties, chacune avec sa propre numérotation :
   une run découpée en incréments continue jusqu'à ce que `validate` n'en liste
   plus aucun, et n'est livrée qu'à ce moment ; un cycle qui ne raccourcit pas la
   liste coûte un retry. §11.8 : en `dev`, le troisième refus de suite de `review`
-  ou `validate` est accepté, ses constats étant notés comme réserves.
+  ou `validate` est accepté, ses constats étant notés comme réserves. §11.9 : la planification reçoit ce
+  qui a été refusé aux runs précédentes.
 - **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
   métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
   déploiement ODT.

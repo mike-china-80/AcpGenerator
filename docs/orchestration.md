@@ -106,6 +106,12 @@ In phase `dev`, `review` and `validate` can send the work back twice. The third
 refusal in a row is accepted: its findings are appended to the run's decisions
 file and the run goes on.
 
+## Lessons from earlier reviews
+
+The `plan` and `plan-review` steps receive what `review` and `validate` refused in
+the other runs of this workspace. The plan file then lists the error classes that
+apply and the check that prevents each one.
+
 ## Delivery (merge, push, release)
 
 The console delivers finished work itself — it commits only the run plan, `docs/plans/run-<RUN_ID>-plan.md` (the agent
