@@ -27,7 +27,10 @@ NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowse
 # are kept apart so a module joining the tier never widens the acpgen equality
 # and the GUI never enters the tier's. The host-side service's client joins the
 # tier set with the increment that lands it.
-TIER_NETWORK_ALLOWLIST = {"orchestration/web/server.py"}
+TIER_NETWORK_ALLOWLIST = {
+    "orchestration/web/server.py",
+    "orchestration/bridge.py",
+}
 GUI_NETWORK_ALLOWLIST = {"acpgen/gui.py"}
 NETWORK_ALLOWLIST = TIER_NETWORK_ALLOWLIST | GUI_NETWORK_ALLOWLIST
 GUI_MODULE = "acpgen/gui.py"
@@ -102,11 +105,16 @@ class NetworkFamilyTests(unittest.TestCase):
         self.assertEqual(_scanned("acpgen", NETWORK_MODULES), GUI_NETWORK_ALLOWLIST)
         self.assertEqual(GUI_NETWORK_ALLOWLIST, {GUI_MODULE})
 
-    def test_the_two_sets_are_disjoint_and_the_union_is_the_old_allowlist(self):
+    def test_the_two_sets_are_disjoint_and_the_union_names_the_measured_paths(self):
         self.assertEqual(TIER_NETWORK_ALLOWLIST & GUI_NETWORK_ALLOWLIST, set())
         self.assertEqual(
-            NETWORK_ALLOWLIST, {"acpgen/gui.py", "orchestration/web/server.py"}
+            NETWORK_ALLOWLIST,
+            {"acpgen/gui.py", "orchestration/web/server.py", "orchestration/bridge.py"},
         )
+        # `orchestration/web/client.py` is **not** in the tier set: it delegates the
+        # socket to `orchestration.bridge` and imports no network module itself, so
+        # the equality is the measurement (`RD-81`) and not the plan's prediction.
+        self.assertNotIn("orchestration/web/client.py", NETWORK_ALLOWLIST)
 
     def test_the_split_bites_in_both_directions(self):
         """A plant per direction: a tier module in the GUI set and the reverse."""

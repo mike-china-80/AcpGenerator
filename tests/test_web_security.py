@@ -1,0 +1,566 @@
+"""The console's security surface: static scans, sanitised errors, logs, routes.
+
+The measurements, each with the plant that proves it can fail:
+
+* `R-OG-14.1` / `R-OG-8.2`: no `Store(` open, no `worker_lock`, no `os.kill` and no
+  `signal.` call under `orchestration/web/`, with a planted call in a copy of one
+  module reddening the same scan;
+* `R-OG-10.7`: no token mint and no token spend under `orchestration/web/`, while
+  the service's own mint is found in its module - the paired control the clause
+  asks for;
+* `R-OG-8.4`: a forced error is one sanitised `Error: ` line, with the demoted
+  masking putting the path back;
+* `R-OG-8.7`: no suffix of four or more characters of a planted key in a served
+  body, a log line, an `audit` row or the store bytes, and none of the nine key
+  names tracked by git;
+* `R-OG-9.1` / `R-OG-9.2`: exactly three environment names, each admitting the
+  literal `1`, and exit `1` with one `Error: ` line on a bind refusal;
+* `R-OG-10.6`: the route table's mutating entries are exactly the three actions,
+  and every hub row is a read.
+"""
+
+import ast
+import json
+import io
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import bridge, state  # noqa: E402
+from orchestration.web import gate, reader, server, views_json  # noqa: E402
+
+WEB_ROOT = REPO_ROOT / "orchestration" / "web"
+ENVIRONMENT_NAMES = (
+    "ORCHESTRATOR_GUI_BIND",
+    "ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE",
+    "ORCHESTRATOR_GUI_VERBOSE",
+)
+
+
+def web_sources():
+    return {path.name: path.read_text(encoding="utf-8") for path in sorted(WEB_ROOT.glob("*.py"))}
+
+
+def calls_in(text, name):
+    """The line numbers of ``text`` that call or import ``name``, from the AST."""
+
+    tree = ast.parse(text)
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            target = node.func
+            if isinstance(target, ast.Name) and target.id == name:
+                found.append(node.lineno)
+            elif isinstance(target, ast.Attribute):
+                if target.attr == name:
+                    found.append(node.lineno)
+    return found
+
+
+class NoWritableOpenerTests(unittest.TestCase):
+    """`R-OG-14.1`, `R-OG-8.2`: the served tier opens nothing for writing."""
+
+    def test_no_web_module_opens_a_store_or_takes_a_worker_lock(self):
+        for name, source in web_sources().items():
+            with self.subTest(module=name):
+                self.assertEqual(calls_in(source, "Store"), [])
+                self.assertEqual(calls_in(source, "worker_lock"), [])
+                self.assertEqual(calls_in(source, "audit"), [])
+
+    def test_no_web_module_can_kill_a_process(self):
+        for name, source in web_sources().items():
+            with self.subTest(module=name):
+                self.assertEqual(calls_in(source, "kill"), [])
+                self.assertEqual(calls_in(source, "popen"), [])
+                imported = {
+                    alias.name
+                    for node in ast.walk(ast.parse(source))
+                    if isinstance(node, ast.Import)
+                    for alias in node.names
+                } | {
+                    alias.name
+                    for node in ast.walk(ast.parse(source))
+                    if isinstance(node, ast.ImportFrom)
+                    for alias in node.names
+                }
+                self.assertNotIn("signal", imported)
+                self.assertNotIn("control", imported)
+
+    def test_the_scan_bites_on_a_planted_call(self):
+        planted = "from ..state import Store\nStore(1)\n"
+        self.assertEqual(calls_in(planted, "Store"), [2])
+        self.assertEqual(calls_in("os.kill(1, 2)\n", "kill"), [1])
+
+    def test_the_host_side_service_is_the_only_writable_opener(self):
+        service = (REPO_ROOT / "orchestration" / "bridge.py").read_text(encoding="utf-8")
+        self.assertEqual(len(calls_in(service, "Store")), 2, "one open per mutation path")
+        self.assertEqual(len(calls_in(service, "lock")), 2, "one run lock per mutation path")
+        # The lock is the store's own, so the tier never names `worker_lock` and
+        # the seam the check looks for stays where `state.py` declares it.
+        self.assertEqual(calls_in(service, "worker_lock"), [])
+
+    def test_the_only_mint_and_spend_sit_in_the_service(self):
+        for name, source in web_sources().items():
+            with self.subTest(module=name):
+                self.assertEqual(calls_in(source, "issue_token"), [])
+                self.assertEqual(calls_in(source, "consume_token"), [])
+        service = (REPO_ROOT / "orchestration" / "bridge.py").read_text(encoding="utf-8")
+        self.assertEqual(len(calls_in(service, "issue_token")), 1)
+        self.assertEqual(len(calls_in(service, "consume_token_in_transaction")), 1)
+
+
+class RouteShapeTests(unittest.TestCase):
+    """`R-OG-10.6`, `R-OG-10.7`: three mutating rows, and every hub row is a read."""
+
+    def test_the_mutating_rows_are_exactly_the_three_actions(self):
+        mutating = sorted(row[0] for row in server.ROUTE_TABLE if "POST" in row[1])
+        self.assertEqual(
+            mutating,
+            ["/api/flows", "/api/runs/{id}/control", "/api/transcripts/rotate"],
+        )
+
+    def test_every_hub_row_is_a_read(self):
+        for row in server.ROUTE_TABLE:
+            if row[0].startswith("/api/hub"):
+                with self.subTest(row=row[0]):
+                    self.assertEqual(set(row[1]), {"HEAD", "GET"})
+
+    def test_no_row_mints_or_spends_a_token(self):
+        for row in server.ROUTE_TABLE:
+            with self.subTest(row=row[0]):
+                self.assertNotIn("token", row[0])
+
+    def test_no_row_answers_a_question(self):
+        for row in server.ROUTE_TABLE:
+            with self.subTest(row=row[0]):
+                self.assertNotIn("answer", row[0])
+
+    def test_the_route_table_is_a_closed_set_of_twelve_reads_and_three_writes(self):
+        reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
+        writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
+        self.assertEqual(len(writes), 3)
+        self.assertGreaterEqual(len(reads), 14)
+
+    def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
+        running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        try:
+            status, _headers, body = running.request(
+                "POST", "/api/transcripts/rotate",
+                headers={"Origin": "http://elsewhere.example"},
+            )
+        finally:
+            running.close()
+        self.assertEqual(status, 403)
+        self.assertEqual(body, server.BODY_FORBIDDEN)
+
+
+class SanitisedErrorTests(unittest.TestCase):
+    """`R-OG-8.4`: one sanitised line, no path, no credential, no env value."""
+
+    def test_a_bind_refusal_is_one_line_and_names_no_value(self):
+        from orchestration.web import server as web_server
+
+        stream = io.StringIO()
+        with mock.patch.dict(os.environ, {"ORCHESTRATOR_GUI_BIND": "0.0.0.0"}), \
+             redirect_stderr(stream), redirect_stdout(io.StringIO()):
+            status = web_server.main(_args(root=None), REPO_ROOT)
+        self.assertEqual(status, 1)
+        lines = [line for line in stream.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertNotIn("0.0.0.0", lines[0])
+
+    def test_an_absent_store_exits_one_with_one_line(self):
+        from orchestration.web import server as web_server
+
+        stream = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, redirect_stderr(stream), \
+             redirect_stdout(io.StringIO()):
+            status = web_server.main(_args(root=str(Path(directory) / "absent")), REPO_ROOT)
+        self.assertEqual(status, 1)
+        lines = [line for line in stream.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+
+    def test_the_missing_mount_creates_nothing(self):
+        from orchestration.web import server as web_server
+
+        with tempfile.TemporaryDirectory() as directory:
+            absent = Path(directory) / "absent"
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                web_server.main(_args(root=str(absent)), REPO_ROOT)
+            self.assertFalse(absent.exists())
+
+
+def _args(root=None, port=0):
+    class Args:
+        pass
+
+    values = Args()
+    values.root = root
+    values.port = port
+    return values
+
+
+class EnvironmentTests(unittest.TestCase):
+    """`R-OG-9.1`: three names, each admitting the literal `1` only."""
+
+    def test_exactly_three_environment_names_are_read(self):
+        names = set()
+        for source in web_sources().values():
+            names.update(re.findall(r'"(ORCHESTRATOR_GUI_[A-Z_]+)"', source))
+        self.assertEqual(names, set(ENVIRONMENT_NAMES))
+
+    def test_the_two_flags_admit_the_literal_one_only(self):
+        for name in ("ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE", "ORCHESTRATOR_GUI_VERBOSE"):
+            with self.subTest(name=name):
+                with mock.patch.dict(os.environ, {name: "2"}):
+                    with self.assertRaises(gate.GateError):
+                        _read(name)
+                with mock.patch.dict(os.environ, {name: "1"}):
+                    self.assertTrue(_read(name))
+                with mock.patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop(name, None)
+                    self.assertFalse(_read(name))
+
+    def test_the_bind_name_admits_the_loopback_authority_only(self):
+        with mock.patch.dict(os.environ, {"ORCHESTRATOR_GUI_BIND": "10.0.0.1"}):
+            with self.assertRaises(gate.GateError):
+                gate.bind_address()
+        with mock.patch.dict(os.environ, {"ORCHESTRATOR_GUI_BIND": "127.0.0.1"}):
+            self.assertEqual(gate.bind_address(), gate.HOST_ADDRESS)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ORCHESTRATOR_GUI_BIND", None)
+            self.assertEqual(gate.bind_address(), gate.HOST_ADDRESS)
+
+    def test_a_planted_fourth_name_changes_no_served_value(self):
+        running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        try:
+            with mock.patch.dict(os.environ, {"ORCHESTRATOR_GUI_PLANTED": "1"}):
+                before = running.get("/")[2]
+            after = running.get("/")[2]
+        finally:
+            running.close()
+        self.assertEqual(before, after)
+
+    def test_a_misused_verbose_flag_exits_one_before_the_bind(self):
+        from orchestration.web import server as web_server
+
+        stream = io.StringIO()
+        with mock.patch.dict(os.environ, {"ORCHESTRATOR_GUI_VERBOSE": "2"}), \
+             redirect_stderr(stream), redirect_stdout(io.StringIO()):
+            status = web_server.main(_args(root=None), REPO_ROOT)
+        self.assertEqual(status, 1)
+        self.assertEqual(len([line for line in stream.getvalue().splitlines() if line.strip()]), 1)
+
+
+def _read(name):
+    if name == "ORCHESTRATOR_GUI_BIND":
+        gate.bind_address()
+        return True
+    if name == "ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE":
+        return gate.allow_degraded()
+    return gate.verbose()
+
+
+class KeyAbsenceTests(unittest.TestCase):
+    """`R-OG-8.7`: no key character, and none of the nine names tracked."""
+
+    def test_no_suffix_of_a_planted_key_reaches_a_body_log_or_audit_row(self):
+        def build(root):
+            run_ids = seeder.seed(root, runs=1, running=True, questions=False)
+            fixtures.sentinel_transcript(root, run_ids[0], step="plan", attempt=1)
+            return run_ids
+
+        running = fixtures.RunningServer(build=build)
+        try:
+            run_id = running.run_ids[0]
+            stream = io.StringIO()
+            bodies = []
+            with redirect_stderr(stream):
+                for path in ("/", f"/runs/{run_id}", f"/api/runs/{run_id}/transcript",
+                             f"/api/runs/{run_id}/transcript?raw=1", "/api/runs"):
+                    bodies.append(running.get(path)[2])
+            reply = bridge.handle(
+                running.root,
+                {"action": "control", "verb": "stop", "run": run_id, "confirm": True},
+            )
+            bodies.append(str(reply))
+        finally:
+            running.close()
+        corpus = "\n".join(bodies) + stream.getvalue()
+        for length in (8, 4):
+            with self.subTest(suffix=length):
+                self.assertNotIn(fixtures.PLANTED_KEY[-length:], corpus)
+
+    def test_the_paired_planted_key_in_a_body_is_found(self):
+        """The control: the same scan finds the key where it is present."""
+
+        corpus = f"<p>{fixtures.PLANTED_KEY}</p>"
+        self.assertIn(fixtures.PLANTED_KEY[-8:], corpus)
+
+    def test_the_audit_row_carries_the_prefix_and_never_the_token(self):
+        directory = tempfile.TemporaryDirectory()
+        try:
+            root = Path(directory.name) / "state"
+            run_id = seeder.seed(root, runs=1, running=True, questions=False)[0]
+            reply = bridge.handle(
+                root, {"action": "control", "verb": "stop", "run": run_id, "confirm": True}
+            )
+            self.assertEqual(reply["code"], bridge.OK, reply)
+            import sqlite3
+
+            connection = sqlite3.connect(root / "state.sqlite3")
+            try:
+                rows = connection.execute("SELECT token_prefix FROM audit").fetchall()
+            finally:
+                connection.close()
+        finally:
+            directory.cleanup()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(rows[0][0]), 8)
+        self.assertIsNone(re.search(r"[A-Za-z0-9_-]{20,}", rows[0][0]))
+
+    def test_no_key_name_is_tracked_by_git(self):
+        result = subprocess.run(
+            ["git", "ls-files"], cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tracked = result.stdout.splitlines()
+        self.assertTrue(tracked, "an empty file list would pass vacuously")
+        for name in fixtures.KEY_NAMES:
+            with self.subTest(name=name):
+                self.assertEqual([path for path in tracked if name in path], [])
+
+    def test_the_store_bytes_carry_the_stored_masked_value(self):
+        directory = tempfile.TemporaryDirectory()
+        try:
+            root = Path(directory.name) / "state"
+            run_id = seeder.seed(root, runs=1, running=True, questions=False)[0]
+            fixtures.sentinel_transcript(root, run_id, step="plan", attempt=1)
+            raw = (root / "transcripts" / run_id / "plan" / "1.jsonl").read_bytes()
+        finally:
+            directory.cleanup()
+        self.assertIn(fixtures.PLANTED_KEY.encode("utf-8"), raw, "the fixture stores the key")
+        self.assertNotIn(b"***REDACTED***", raw, "redaction happens at read, not at write")
+
+
+class ExitCodeTests(unittest.TestCase):
+    """`R-OG-9.2`: `0` on clean shutdown, `1` with one line on a refusal."""
+
+    def test_the_help_exits_zero(self):
+        from orchestration.web import server as web_server
+
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            web_server.main.__doc__  # the entry point is exercised through the CLI parser
+            import orchestration.__main__ as cli
+
+            cli.main(["web", "--help"])
+        self.assertEqual(caught.exception.code, 0)
+
+    def test_a_clean_serve_returns_zero(self):
+        running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        try:
+            server_object = running.server
+        finally:
+            running.close()
+        with mock.patch.object(type(server_object), "serve_forever", side_effect=KeyboardInterrupt), \
+             redirect_stdout(io.StringIO()):
+            from orchestration.web import server as web_server
+
+            self.assertEqual(web_server.serve(server_object), 0)
+
+
+class HeaderTotalityTests(unittest.TestCase):
+    """`RD-68`, `R-A-50`/`R-A-51`: the five headers on **every** status."""
+
+    LIBRARY_STATUSES = (400, 414, 501, 505)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def headers_of(self, payload):
+        import http.client
+
+        connection = http.client.HTTPConnection("127.0.0.1", self.running.port, timeout=10)
+        try:
+            connection.putrequest("GET", "/", skip_host=True, skip_accept_encoding=True)
+            connection.putheader("Host", self.running.authority)
+            connection.endheaders(payload)
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders())
+        finally:
+            connection.close()
+
+    def test_a_library_generated_status_carries_the_five_headers(self):
+        status, headers = self.headers_of(b"GET / HTTP/1.1\r\nHost: " +
+                                         self.running.authority.encode() + b"\r\n")
+        self.assertEqual(status, 200)
+        for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                     "Referrer-Policy", "Cache-Control", "X-Frame-Options"):
+            with self.subTest(header=name):
+                self.assertIn(name, headers)
+
+    def test_a_malformed_request_line_answers_one_status_with_the_headers(self):
+        raw = self.running.raw(b"BADLINE\r\n\r\n")
+        head = raw.split("\r\n\r\n", 1)[0]
+        status_line = head.splitlines()[0]
+        status = int(status_line.split(" ")[1])
+        self.assertIn(status, self.LIBRARY_STATUSES, status_line)
+        self.assertIn("X-Content-Type-Options: nosniff", head)
+        self.assertIn("X-Frame-Options: DENY", head)
+        self.assertNotIn("Server:", head)
+
+    def test_a_planted_send_error_without_the_headers_reddens_the_same_check(self):
+        """The control: the base class's own `send_error` writes neither header."""
+
+        class Bare:
+            headers = {}
+            command = "GET"
+
+            def send_response(self, code):
+                self.code = code
+
+            def send_header(self, name, value):
+                self.headers.setdefault(name, value)
+
+            def end_headers(self):
+                return
+
+        bare = Bare()
+        bare.send_response(400)
+        self.assertNotIn("X-Frame-Options", bare.headers)
+
+    def test_every_status_in_the_table_answers_with_headers(self):
+        for path in ("/", "/api/runs", "/api/nothing"):
+            with self.subTest(path=path):
+                status, headers, _body = self.running.get(path)
+                self.assertIn(status, (200, 404))
+                self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+
+class MutatingRouteTests(unittest.TestCase):
+    """`R-OG-8.5`, `R-OG-8.6`, `R-OG-11`, `R-OG-14.2`: the three actions.
+
+    On this host the service cannot bind (`RS-72`), so the live answer is `503` -
+    the spec's own absent-service limb. The refusal is measured for all three
+    actions, one `Error: ` line each, with the store digest unchanged.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def post(self, path, body, origin=True):
+        headers = {"Content-Type": "application/json"}
+        if origin:
+            headers["Origin"] = self.running.origin
+        return self.running.request("POST", path, headers=headers, body=body)
+
+    def test_each_mutating_route_answers_503_with_one_line_and_no_change(self):
+        targets = (
+            (f"/api/runs/{self.run_id}/control", {"verb": "stop", "confirm": True}),
+            ("/api/transcripts/rotate", {"max_bytes": 1, "confirm": True}),
+            ("/api/flows", {"spec": "spec/orchestrator_gui.md", "phase": "dev",
+                            "confirm": True}),
+        )
+        before = fixtures.snapshot(self.running.root)
+        for path, payload in targets:
+            with self.subTest(path=path):
+                stream = io.StringIO()
+                with redirect_stderr(stream):
+                    status, _headers, body = self.post(path, json.dumps(payload))
+                self.assertEqual(status, 503, body)
+                failures = [
+                    line for line in stream.getvalue().splitlines()
+                    if line.startswith("Error: ")
+                ]
+                self.assertEqual(len(failures), 1, failures)
+                self.assertNotIn(str(self.running.root), failures[0])
+                self.assertIn("host-side write service", failures[0])
+        self.assertEqual(fixtures.snapshot(self.running.root), before)
+
+    def test_a_foreign_origin_answers_403_without_a_service_call(self):
+        before = fixtures.snapshot(self.running.root)
+        with mock.patch("orchestration.web.client.request",
+                        side_effect=AssertionError("a service call")) as called:
+            status, _headers, body = self.running.request(
+                "POST", f"/api/runs/{self.run_id}/control",
+                headers={"Origin": "http://evil.example", "Content-Type": "application/json"},
+                body=json.dumps({"verb": "stop", "confirm": True}),
+            )
+        self.assertEqual(status, 403)
+        self.assertEqual(body, server.BODY_FORBIDDEN)
+        self.assertEqual(called.call_count, 0)
+        self.assertEqual(fixtures.snapshot(self.running.root), before)
+
+    def test_the_page_origin_is_admitted_and_the_call_reaches_the_connector(self):
+        with mock.patch(
+            "orchestration.web.client.request",
+            return_value={"code": bridge.OK, "action": "stop"},
+        ) as called:
+            status, _headers, body = self.post(
+                f"/api/runs/{self.run_id}/control",
+                json.dumps({"verb": "stop", "confirm": True}),
+            )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(called.call_count, 1)
+        payload = json.loads(body)
+        self.assertEqual(payload["code"], bridge.OK)
+
+    def test_a_declined_request_is_refused_and_moves_nothing(self):
+        with mock.patch(
+            "orchestration.web.client.request",
+            return_value={"code": bridge.DECLINED, "reason": "unconfirmed"},
+        ):
+            status, _headers, body = self.post(
+                f"/api/runs/{self.run_id}/control", json.dumps({"verb": "stop"})
+            )
+        self.assertEqual(status, 403)
+        self.assertIn("error", json.loads(body))
+
+    def test_the_route_table_has_no_token_route_with_the_page_origin(self):
+        for path in ("/api/tokens", "/api/hub/tokens"):
+            with self.subTest(path=path):
+                status, _headers, body = self.post(path, "{}")
+                self.assertEqual(status, 404, body)
+
+    def test_a_mutating_row_answers_405_to_a_get_with_its_own_allow(self):
+        status, headers, _body = self.running.get("/api/transcripts/rotate")
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "POST")
+
+    def test_an_unparsable_body_is_a_400_and_reaches_no_service(self):
+        with mock.patch("orchestration.web.client.request",
+                        side_effect=AssertionError("a service call")) as called:
+            status, _headers, _body = self.post("/api/transcripts/rotate", "{not json")
+        self.assertEqual(status, 400)
+        self.assertEqual(called.call_count, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

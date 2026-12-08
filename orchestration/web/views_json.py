@@ -431,6 +431,12 @@ def as_json(payload):
     return json.dumps(payload, ensure_ascii=True, sort_keys=False, allow_nan=False) + "\n"
 
 
+def loads(text):
+    """One JSON document from a request body; raises `ValueError` when it is not one."""
+
+    return json.loads(text)
+
+
 def profiles(directory):
     """`GET /api/profiles`: every `agents/*.md` profile and the dimension it gates.
 

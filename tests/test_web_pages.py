@@ -326,8 +326,17 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertIn("operator_delegate", body)
 
     def test_no_route_accepts_an_answer(self):
-        mutating = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(mutating, [], "no POST row lands before W6")
+        """`R-OG-6.2`: the three mutating rows are actions, and none answers a question."""
+
+        mutating = [row[0] for row in server.ROUTE_TABLE if "POST" in row[1]]
+        self.assertEqual(
+            mutating,
+            ["/api/runs/{id}/control", "/api/transcripts/rotate", "/api/flows"],
+        )
+        for pattern in mutating:
+            with self.subTest(pattern=pattern):
+                self.assertNotIn("answer", pattern)
+                self.assertNotIn("question", pattern)
 
     def test_the_recommended_marker_renders_on_exactly_one_option(self):
         _status, _headers, body = self.running.get(f"/runs/{self.run_id}")

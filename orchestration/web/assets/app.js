@@ -132,6 +132,84 @@
     }
   }
 
+  /* One confirmation, one action. The dialog opens on Cancel - the safe choice -
+   * and closing it returns focus to the button that opened it (`R-OG-8.1`). */
+  var dialog = document.getElementById("confirm");
+  var pending = null;
+  var trigger = null;
+
+  function openConfirm(button) {
+    if (!dialog) {
+      return;
+    }
+    trigger = button;
+    pending = {
+      run: button.getAttribute("data-run"),
+      verb: button.getAttribute("data-action"),
+      step: button.getAttribute("data-step")
+    };
+    var copy = document.getElementById("confirm-copy");
+    text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    dialog.showModal();
+    var cancel = document.getElementById("confirm-cancel");
+    if (cancel) {
+      cancel.focus();
+    }
+  }
+
+  function closeConfirm() {
+    if (dialog) {
+      dialog.close();
+    }
+    if (trigger) {
+      trigger.focus();
+    }
+  }
+
+  function applyAction() {
+    if (!pending) {
+      return;
+    }
+    var body = { verb: pending.verb, confirm: true };
+    if (pending.step) {
+      body.step = pending.step;
+    }
+    window.fetch("/api/runs/" + pending.run + "/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (reply) {
+        announce([pending.verb + " on run " + pending.run + ": " + reply.code + "."]);
+      })
+      .catch(function () {
+        announce(["The action could not be sent."]);
+      });
+  }
+
+  if (dialog) {
+    dialog.addEventListener("close", function () {
+      if (trigger) {
+        trigger.focus();
+      }
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".action"), function (button) {
+    button.addEventListener("click", function () { openConfirm(button); });
+  });
+  var accept = document.getElementById("confirm-accept");
+  if (accept) {
+    accept.addEventListener("click", function () {
+      applyAction();
+      closeConfirm();
+    });
+  }
+  var cancelButton = document.getElementById("confirm-cancel");
+  if (cancelButton) {
+    cancelButton.addEventListener("click", closeConfirm);
+  }
+
   if (toggle) {
     toggle.addEventListener("click", function () {
       var pressed = toggle.getAttribute("aria-pressed") === "true";

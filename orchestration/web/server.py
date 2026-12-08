@@ -34,9 +34,9 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import pins, views
+from .. import bridge, pins, views
 from ..state import WorkflowError
-from . import gate, views_json
+from . import client, gate, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -96,6 +96,9 @@ ROUTE_TABLE = (
     ("/api/hub/status", ("HEAD", "GET"), "json:hub_status", JSON_TYPE),
     ("/api/hub/questions", ("HEAD", "GET"), "json:hub_questions", JSON_TYPE),
     ("/api/hub/jobs", ("HEAD", "GET"), "json:hub_jobs", JSON_TYPE),
+    ("/api/runs/{id}/control", ("POST",), "mutate:control", JSON_TYPE),
+    ("/api/transcripts/rotate", ("POST",), "mutate:rotate", JSON_TYPE),
+    ("/api/flows", ("POST",), "mutate:launch", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -132,6 +135,7 @@ BODY_NOT_FOUND = "Not found."
 BODY_METHOD = "Method not allowed."
 BODY_TOO_LARGE = "Request headers too large."
 BODY_UNAVAILABLE = "The console state is unavailable."
+BODY_MALFORMED = "The request could not be read."
 
 REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 
@@ -384,8 +388,46 @@ def render_run_page(store, run_id, authority, verdict):
         + ("\n".join(rows) or '<tr><td colspan="4">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
         + questions_block(store.questions(run_id), run_id)
+        + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_control_block(run_id, steps):
+    """The three run-control actions, each behind one confirmation (`R-OG-8.1`).
+
+    A button carries the verb and the run and opens the confirmation dialog; it
+    never acts on its own. The dialog's default is `Cancel`, its copy names the
+    action, and closing it returns focus to the button that opened it - the whole
+    of `R-OG-8.1`'s confirmation limb on the served side.
+    """
+
+    retryable = next(
+        (step["name"] for step in steps if step["status"] in ("failed", "uncertain")), ""
+    )
+    buttons = []
+    for verb, label in (("stop", "Stop"), ("resume", "Resume")):
+        buttons.append(
+            f'<button type="button" class="action" data-action="{verb}"'
+            f' data-run="{_escape(run_id)}">{label}</button>'
+        )
+    if retryable:
+        buttons.append(
+            '<button type="button" class="action" data-action="retry"'
+            f' data-run="{_escape(run_id)}" data-step="{_escape(retryable)}">Retry</button>'
+        )
+    return (
+        "<h2>Run control</h2>"
+        "<p>Nothing changes until you confirm. Every action goes through the host-side "
+        "write service.</p>"
+        + "\n".join(buttons)
+        + '<dialog id="confirm" aria-labelledby="confirm-title">'
+        '<h2 id="confirm-title">Confirm this action</h2>'
+        '<p id="confirm-copy">Confirm this action?</p>'
+        '<button type="button" id="confirm-cancel">Cancel</button>'
+        '<button type="button" id="confirm-accept">Confirm</button>'
+        "</dialog>"
+    )
 
 
 def render_questions_page(store, authority, verdict):
@@ -645,6 +687,33 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.send_response_only(code, message)
         self.send_header("Date", self.date_time_string())
 
+
+    def send_error(self, code, message=None, explain=None):
+        """Every library-generated status carries the five headers too (`RD-68`).
+
+        The base class answers `400`, `414`, `501` and `505` on its own - a
+        malformed request line, a too-long request line, an unsupported method, an
+        unsupported version - and its own `send_error` writes neither the five
+        headers nor a masked body. That escape is measured, so it is closed here:
+        one fixed sentence, the five headers, and the same sanitised access line.
+        """
+
+        self.close_connection = True
+        self.matched = UNMATCHED_TEMPLATE
+        payload = BODY_MALFORMED.encode("utf-8")
+        self.send_response(code)
+        for name, value in HEADERS:
+            self.send_header(name, value)
+        self.send_header("Content-Type", HTML_TYPE)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if getattr(self, "command", None) != "HEAD":
+            try:
+                self.wfile.write(payload)
+            except OSError:
+                return
+        self._log_line(code)
+
     def do_GET(self):
         self._dispatch("GET")
 
@@ -811,6 +880,76 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._read_line(200)
         self._send(200, views_json.as_json(payload), content_type=JSON_TYPE)
 
+    def _serve_mutation(self, row, params):
+        """One mutating row: one service call, one status, and nothing for writing.
+
+        The surface never opens the store. It reads one bounded JSON object, hands
+        the request to the service and maps the service's code onto a status. When
+        the service is absent - no socket family, no endpoint, a refused
+        connection - the row answers `503`, writes exactly one sanitised `Error: `
+        line and leaves the store byte-identical (`R-OG-8.6`).
+        """
+
+        target = row[2].split(":", 1)[1]
+        payload = self._read_body()
+        if payload is None:
+            self._read_line(400)
+            self._send(400, views_json.as_json({"error": BODY_MALFORMED}),
+                       content_type=JSON_TYPE)
+            return
+        request = {
+            "action": target,
+            "confirm": payload.get("confirm") is True,
+        }
+        if target == "control":
+            request["run"] = params["id"]
+            request["verb"] = payload.get("verb")
+            if payload.get("step") is not None:
+                request["step"] = payload.get("step")
+            if "acknowledge_uncertain" in payload:
+                request["acknowledge_uncertain"] = payload.get("acknowledge_uncertain")
+        elif target == "rotate":
+            for name in ("max_bytes", "dry_run"):
+                if name in payload:
+                    request[name] = payload[name]
+        else:
+            request["spec"] = payload.get("spec")
+            request["phase"] = payload.get("phase", "dev")
+        try:
+            reply = client.request(self.server.root, request)
+        except client.ClientUnavailable:
+            print(REFUSAL_SERVICE, file=sys.stderr, flush=True)
+            self._read_line(503)
+            self._send(503, views_json.as_json({"error": BODY_UNAVAILABLE}),
+                       content_type=JSON_TYPE)
+            return
+        code = reply.get("code")
+        status = STATUS_FOR_CODE.get(code, 502)
+        sentence = reply.get("reason") if status >= 400 else None
+        body = {"code": code}
+        if sentence:
+            body["error"] = str(sentence)
+        self._read_line(status)
+        self._send(status, views_json.as_json(body), content_type=JSON_TYPE)
+
+    def _read_body(self):
+        """The one JSON object a mutating row accepts, or ``None`` when unusable."""
+
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            return None
+        if length < 0 or length > MAX_BODY_BYTES:
+            return None
+        raw = self.rfile.read(length) if length else b""
+        if not raw:
+            return {}
+        try:
+            payload = views_json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return payload if isinstance(payload, dict) else None
+
     def _dispatch(self, method):
         # Set before any answer, so a refusal logs the marker and not the target.
         self.matched = UNMATCHED_TEMPLATE
@@ -832,6 +971,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if row[2].startswith("json:"):
             self._serve_json(row, params, parse_query(self.path))
             return
+        if row[2].startswith("mutate:"):
+            self._serve_mutation(row, params)
+            return
         if row[2].startswith("page"):
             self._serve_page(row, params)
             return
@@ -842,6 +984,29 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send(503, BODY_UNAVAILABLE)
             return
         self._send(200, body, content_type=row[3])
+
+
+#: The largest request body a mutating row accepts: one JSON object, nothing more.
+MAX_BODY_BYTES = 4096
+
+#: The status each protocol code answers (`R-OG-8.6`, `R-OG-14.2`). A code this
+#: table does not name is a `502`, because a surface that guessed `200` would
+#: report an unapplied mutation as applied.
+STATUS_FOR_CODE = {
+    bridge.OK: 200,
+    bridge.DECLINED: 403,
+    bridge.BUSY: 409,
+    bridge.RUNNING_ATTEMPTS: 409,
+    bridge.UNKNOWN_RUN: 404,
+    bridge.UNKNOWN_STEP: 404,
+    bridge.BAD_REQUEST: 400,
+    bridge.BAD_PHASE: 400,
+    bridge.PATH_OUTSIDE_SPEC: 400,
+    bridge.TOO_LARGE: 413,
+    bridge.INTERNAL: 500,
+}
+
+REFUSAL_SERVICE = "Error: the host-side write service is unavailable."
 
 
 class ConsoleServer(HTTPServer):

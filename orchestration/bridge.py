@@ -1,0 +1,539 @@
+"""The host-side write service: the only writable opener of the console state.
+
+One process, one endpoint, one JSON line each way (`R-OG-14.1`). Nothing under
+:mod:`orchestration.web` opens the store for writing: the served tier asks this
+service, and this module is the only place a mutation is applied, a service token
+is minted and spent, and an `audit` row is written.
+
+**The endpoint.** :data:`ENDPOINT_NAME` is one module literal under the console
+state root, created owner-only. A refused request creates no endpoint byte, and
+no second path constructor exists.
+
+**The transport seam** (`RD-66`, `RS-72`). ``AF_UNIX`` is absent on this host, so
+the protocol is separated from the socket that carries it:
+:func:`serve_connected` takes an **already connected** socket - a
+``socket.socketpair()`` end in the tests, an accepted connection in production -
+and :func:`connect` raises :class:`BridgeUnavailable` when the family is absent or
+the endpoint is not there. One two-branch landmark check exercises the round trip
+where the family exists and the named refusal where it does not; neither branch
+is a skip.
+
+**The three mutations.** Run control (`R-OG-14.3`), transcript rotation
+(`R-OG-14.2`) and flow launch (`R-OG-11.3`). Each opens one :class:`Store` inside a
+``try``/``finally``, each takes the run's own lock where it has a run, and no code
+path here sends a signal, calls ``os.kill`` or spawns anything but the documented
+launch argv.
+
+**The token.** :func:`run_control` mints the single-use token through the store,
+holds it in this process and spends it inside the same transaction as the
+mutation and the audit row. It is never returned, logged or rendered - a response
+carries the code and, on success, the verb. ``retry`` acts only with
+``acknowledge_uncertain: true``; any other value is ``declined`` with the token
+unspent (`RD-72`). The guarantee a crash can break is stated honestly as **at most
+once applied** (`RS-95`).
+
+**One entry point** (`RD-83`): ``python -m orchestration.bridge serve [--root
+PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
+"""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+from contextlib import ExitStack
+from pathlib import Path
+
+from .state import Store, WorkflowError, token_prefix
+
+#: The one endpoint literal (`R-OG-14.1`, `RD-62`).
+ENDPOINT_NAME = "service.sock"
+
+#: The three actions the served tier may ask for (`R-OG-10.6`).
+ACTIONS = ("control", "rotate", "launch")
+
+#: The three verbs run control admits (`R-OG-14.3`).
+CONTROL_VERBS = ("stop", "resume", "retry")
+
+#: The protocol codes, one vocabulary for both sides.
+OK = "ok"
+DECLINED = "declined"
+BUSY = "busy"
+RUNNING_ATTEMPTS = "running_attempts"
+UNKNOWN_RUN = "unknown_run"
+UNKNOWN_STEP = "unknown_step"
+BAD_REQUEST = "bad_request"
+BAD_PHASE = "bad_phase"
+PATH_OUTSIDE_SPEC = "path_outside_spec"
+TOO_LARGE = "too_large"
+INTERNAL = "internal"
+
+CODES = (
+    OK, DECLINED, BUSY, RUNNING_ATTEMPTS, UNKNOWN_RUN, UNKNOWN_STEP, BAD_REQUEST,
+    BAD_PHASE, PATH_OUTSIDE_SPEC, TOO_LARGE, INTERNAL,
+)
+
+#: One request line, one reply line, both bounded.
+MAX_REQUEST_BYTES = 8192
+
+REFUSAL_FAMILY = "The host-side write service is unavailable: this host has no AF_UNIX."
+REFUSAL_ABSENT = "The host-side write service is unavailable: no endpoint at the declared path."
+REFUSAL_UNREACHABLE = "The host-side write service is unavailable: the endpoint refused the connection."
+REFUSAL_TOO_LARGE = "The request line is too long for the service."
+REFUSAL_SPEC_ROOT = "The flow launch target is outside the spec directory."
+REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
+
+#: The minimal environment a launched child receives (`R-OG-11.3`): no key, no
+#: token, no console variable, and nothing this process did not name.
+LAUNCH_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "HOME", "LANG")
+
+#: The launch argv, written once (`R-OG-11.3`).
+LAUNCH_MODULE = "orchestration"
+LAUNCH_NO_DELIVER = "--no-deliver"
+SPEC_DIRECTORY = "spec"
+SPEC_SUFFIXES = (".spec", ".md")
+
+DEFAULT_MAX_BYTES = 10_485_760
+ARCHIVE_SUFFIX = ".gz"
+MAX_ARCHIVE_ATTEMPTS = 1000
+
+
+class BridgeUnavailable(Exception):
+    """The service cannot be reached: absent family, absent endpoint or refusal."""
+
+
+def endpoint(root):
+    """The declared endpoint path for one console state root."""
+
+    return Path(root) / ENDPOINT_NAME
+
+
+def family_available():
+    """``True`` when this interpreter carries ``AF_UNIX`` (measured, not assumed)."""
+
+    return hasattr(socket, "AF_UNIX")
+
+
+def connect(root):
+    """A connected client socket, or :class:`BridgeUnavailable` (`RD-66`)."""
+
+    if not family_available():
+        raise BridgeUnavailable(REFUSAL_FAMILY)
+    path = endpoint(root)
+    if not path.exists():
+        raise BridgeUnavailable(REFUSAL_ABSENT)
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        client.connect(str(path))
+    except OSError as exc:
+        client.close()
+        raise BridgeUnavailable(REFUSAL_UNREACHABLE) from exc
+    return client
+
+
+def round_trip(connected, request):
+    """One request line out, one reply line back, over an already connected socket."""
+
+    payload = (json.dumps(request, ensure_ascii=True) + "\n").encode("utf-8")
+    if len(payload) > MAX_REQUEST_BYTES:
+        return {"code": TOO_LARGE, "reason": REFUSAL_TOO_LARGE}
+    connected.sendall(payload)
+    line = b""
+    while not line.endswith(b"\n"):
+        chunk = connected.recv(4096)
+        if not chunk:
+            break
+        line += chunk
+        if len(line) > MAX_REQUEST_BYTES:
+            break
+    try:
+        reply = json.loads(line.decode("utf-8") or "{}")
+    except ValueError:
+        return {"code": INTERNAL, "reason": "The service answered no protocol line."}
+    return reply if isinstance(reply, dict) else {"code": INTERNAL}
+
+
+def serve_connected(connected, root, workspace=None, spawn=None):
+    """Serve one connected socket until the peer closes it (`R-OG-14.1`).
+
+    The reading loop is bounded by :data:`MAX_REQUEST_BYTES` and by one line per
+    exchange, and every failure is answered with a code: a service that raised
+    into the socket would leave the caller without a status, which is the one
+    thing `R-OG-8.4` refuses.
+    """
+
+    workspace = _workspace(workspace, root)
+    buffer = b""
+    while True:
+        try:
+            chunk = connected.recv(4096)
+        except OSError:
+            return
+        if not chunk:
+            return
+        buffer += chunk
+        if len(buffer) > MAX_REQUEST_BYTES:
+            _reply(connected, {"code": TOO_LARGE, "reason": REFUSAL_TOO_LARGE})
+            buffer = b""
+            continue
+        while b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
+            request = _parse(line)
+            _reply(connected, handle(root, request, workspace=workspace, spawn=spawn))
+
+
+def _parse(line):
+    try:
+        request = json.loads(line.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return {}
+    return request if isinstance(request, dict) else {}
+
+
+def _reply(connected, response):
+    try:
+        connected.sendall((json.dumps(response, ensure_ascii=True) + "\n").encode("utf-8"))
+    except OSError:
+        return
+
+
+def _workspace(workspace, root):
+    """The workspace a launch runs in: the one given, or the root's parent."""
+
+    return Path(workspace) if workspace is not None else Path(root).parent
+
+
+def handle(root, request, workspace=None, spawn=None):
+    """One request, one response: the protocol's whole dispatch, socket-free.
+
+    Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`): a
+    confirmation alone never acts and an action never runs unconfirmed. The
+    service token is this module's own custody and never crosses the protocol, so
+    the token limb is proved against the store's API (`RS-96`).
+    """
+
+    try:
+        action = request.get("action")
+        if action not in ACTIONS:
+            return {"code": BAD_REQUEST, "reason": "Unknown action."}
+        if request.get("confirm") is not True:
+            return {"code": DECLINED, "reason": "This action needs an explicit confirmation."}
+        if action == "control":
+            return run_control(root, request)
+        if action == "rotate":
+            return rotate(root, request)
+        return launch(root, request, _workspace(workspace, root), spawn=spawn)
+    except Exception:  # noqa: BLE001 - a service never answers with a traceback
+        return {"code": INTERNAL, "reason": "The service could not answer this request."}
+
+
+def run_control(root, request):
+    """One run-control verb, applied once, behind a token the service holds.
+
+    The order is the clause's: the run's lock, one `Store`, the token minted, then
+    **one** transaction carrying the mutation, the spend and the audit row. A
+    failure inside it rolls all three back, so the audit row cannot survive a
+    mutation that did not happen (`R-OG-14.1`, `RS-95`).
+    """
+
+    run_id = request.get("run")
+    verb = request.get("verb")
+    if not isinstance(run_id, str) or not run_id:
+        return {"code": BAD_REQUEST, "reason": "A run id is required."}
+    if verb not in CONTROL_VERBS:
+        return {"code": BAD_REQUEST, "reason": "Unknown run-control verb."}
+    step = request.get("step")
+    if verb == "retry":
+        if not isinstance(step, str) or not step:
+            return {"code": BAD_REQUEST, "reason": "retry needs a step."}
+        if request.get("acknowledge_uncertain") is not True:
+            return {
+                "code": DECLINED,
+                "reason": "retry needs acknowledge_uncertain: true.",
+            }
+    store = Store(Path(root))
+    try:
+        try:
+            store.run(run_id)
+        except WorkflowError:
+            return {"code": UNKNOWN_RUN, "reason": "Unknown run."}
+        try:
+            with store.lock(run_id):
+                token = store.issue_token(
+                    run_id, verb, step=step if verb == "retry" else None,
+                    acknowledged=bool(request.get("acknowledge_uncertain")),
+                )
+                with store.write():
+                    store.consume_token_in_transaction(
+                        token, run_id, verb, step=step if verb == "retry" else None
+                    )
+                    store.audit(
+                        action=f"control:{verb}",
+                        outcome=OK,
+                        run_id=run_id,
+                        actor="web",
+                        prefix=token_prefix(token),
+                    )
+        except WorkflowError as exc:
+            return {"code": _control_code(verb, exc), "reason": str(exc)}
+        return {"code": OK, "action": verb, "run": run_id}
+    finally:
+        store.close()
+
+
+def _control_code(verb, error):
+    text = str(error).lower()
+    if "active worker" in text:
+        return BUSY
+    if "unknown run" in text:
+        return UNKNOWN_RUN
+    if verb == "retry" and ("step" in text or "attempt" in text):
+        return UNKNOWN_STEP
+    return DECLINED
+
+
+def rotate(root, request):
+    """Rotate the oversized transcripts of every run (`R-OG-14.2`).
+
+    The runs are enumerated **first**, then their locks are taken in ascending id
+    order with skip-if-held, so a held lock is never confused with an unknown run
+    (`RD-71`, `DBA-OG-03`). The dry run takes no lock and writes no byte
+    (`RD-95`), a running attempt answers `409`-in-protocol `running_attempts`, and
+    an archive is created `O_EXCL` so a second rotation raises rather than
+    overwrites (`DBA-OG-12`).
+    """
+
+    try:
+        max_bytes = int(request.get("max_bytes", DEFAULT_MAX_BYTES))
+    except (TypeError, ValueError):
+        return {"code": BAD_REQUEST, "reason": "max_bytes must be an integer."}
+    if max_bytes < 0:
+        return {"code": BAD_REQUEST, "reason": "max_bytes must not be negative."}
+    dry_run = bool(request.get("dry_run", False))
+    store = Store(Path(root))
+    try:
+        if store.running_attempt_ids():
+            return {"code": RUNNING_ATTEMPTS, "reason": "A step attempt is still running."}
+        run_ids = sorted(run["id"] for run in store.list_runs())
+        report = {"rotated": [], "kept": [], "skipped": [], "dry_run": dry_run}
+        with ExitStack() as stack:
+            for run_id in run_ids:
+                if not dry_run:
+                    try:
+                        stack.enter_context(store.lock(run_id))
+                    except WorkflowError:
+                        report["skipped"].append(run_id)
+                        continue
+                _rotate_run(store.directory / "transcripts" / run_id, max_bytes,
+                            dry_run, report)
+        return {"code": OK, **report}
+    finally:
+        store.close()
+
+
+def _rotate_run(directory, max_bytes, dry_run, report):
+    """Rotate the oversized files of one run; no lock is taken here.
+
+    A transcript lives one step directory deeper than the run's own
+    (`transcripts/<run>/<step>/<attempt>.jsonl`), so the walk is recursive. The
+    containment check is on every resolved path, and a symlink is skipped rather
+    than followed: the read tier answers `404` for one and this tier refuses to
+    write through one.
+    """
+
+    directory = Path(directory)
+    if not directory.is_dir():
+        return report
+    root = directory.resolve()
+    for path in sorted(directory.rglob("*.jsonl")):
+        resolved = path.resolve()
+        if root not in resolved.parents or resolved.is_symlink() or not resolved.is_file():
+            report["skipped"].append(path.name)
+            continue
+        if resolved.stat().st_size <= max_bytes:
+            report["kept"].append(path.name)
+            continue
+        report["rotated"].append(path.name)
+        if dry_run:
+            continue
+        archive = _exclusive_archive(resolved)
+        _gzip_into(resolved, archive)
+        resolved.write_text("", encoding="utf-8")
+    return report
+
+
+def _exclusive_archive(source):
+    """A fresh `O_EXCL` archive path beside ``source``; never an existing name."""
+
+    for index in range(MAX_ARCHIVE_ATTEMPTS):
+        candidate = source.with_name(f"{source.name}.{index}{ARCHIVE_SUFFIX}")
+        try:
+            handle = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            continue
+        except OSError:
+            raise WorkflowError("The transcript archive could not be created.")
+        # The file now exists and is reserved: nothing else can take this name.
+        os.close(handle)
+        return candidate
+    raise WorkflowError("No archive name is free beside this transcript.")
+
+
+def _gzip_into(source, archive):
+    """Gzip ``source`` into the already-reserved ``archive``, then truncate it."""
+
+    import gzip
+    import shutil
+
+    with source.open("rb") as reader, archive.open("wb") as raw:
+        with gzip.GzipFile(filename=archive.name, mode="wb", fileobj=raw, mtime=0) as writer:
+            shutil.copyfileobj(reader, writer)
+        raw.flush()
+        os.fsync(raw.fileno())
+
+
+def launch(root, request, workspace, spawn=None):
+    """Create one run from a file under `spec/` (`R-OG-11`).
+
+    The path is resolved and contained **before** any spawn, the phase must be one
+    of the two the console records, and the child's argv, `cwd`, `stdin` and
+    environment are the clause's own. The request returns after the first stdout
+    line - the run id - and a thread drains the rest to EOF, so the caller never
+    waits on the child (`R-OG-11.3`).
+    """
+
+    phase = request.get("phase", "dev")
+    if phase not in ("dev", "prod"):
+        return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
+    outcome = _contained_spec(workspace, request.get("spec"))
+    if isinstance(outcome, dict):
+        return outcome
+    spawn = subprocess.Popen if spawn is None else spawn
+    argv = [
+        sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome),
+        "--phase", phase, LAUNCH_NO_DELIVER,
+    ]
+    environment = {
+        name: os.environ[name] for name in LAUNCH_ENV_KEYS if name in os.environ
+    }
+    try:
+        child = spawn(
+            argv,
+            cwd=str(workspace),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=environment,
+        )
+    except OSError:
+        return {"code": INTERNAL, "reason": "The flow could not be launched."}
+    run_id = _first_line(child)
+    threading.Thread(target=_drain, args=(child,), daemon=True).start()
+    if not run_id:
+        return {"code": INTERNAL, "reason": "The launched console printed no run id."}
+    return {"code": OK, "run": run_id, "phase": phase}
+
+
+def _contained_spec(workspace, value):
+    """The resolved path inside `<workspace>/spec`, or a refusal code."""
+
+    if not isinstance(value, str) or not value.strip():
+        return {"code": BAD_REQUEST, "reason": "A spec file is required."}
+    spec_root = (Path(workspace) / SPEC_DIRECTORY).resolve()
+    candidate = Path(value)
+    if not candidate.is_absolute():
+        candidate = Path(workspace) / candidate
+    try:
+        resolved = candidate.resolve()
+    except OSError:
+        return {"code": PATH_OUTSIDE_SPEC, "reason": REFUSAL_SPEC_ROOT}
+    if resolved != spec_root and spec_root not in resolved.parents:
+        return {"code": PATH_OUTSIDE_SPEC, "reason": REFUSAL_SPEC_ROOT}
+    if resolved.suffix not in SPEC_SUFFIXES or not resolved.is_file():
+        return {"code": PATH_OUTSIDE_SPEC, "reason": REFUSAL_NOT_A_SPEC}
+    return resolved
+
+
+def _first_line(child):
+    """The first stdout line of the child, or ``""`` when it printed none."""
+
+    stream = getattr(child, "stdout", None)
+    if stream is None:
+        return ""
+    line = stream.readline()
+    if isinstance(line, bytes):
+        line = line.decode("utf-8", "replace")
+    return str(line).strip().splitlines()[0] if str(line).strip() else ""
+
+
+def _drain(child):
+    """Read the child's remaining output to EOF so it never blocks on a full pipe."""
+
+    stream = getattr(child, "stdout", None)
+    if stream is None:
+        return
+    try:
+        while stream.readline():
+            continue
+    except (OSError, ValueError):
+        return
+
+
+def serve(root, workspace=None):
+    """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
+
+    if not family_available():
+        print(f"Error: {REFUSAL_FAMILY}", file=sys.stderr, flush=True)
+        return 1
+    root = Path(root)
+    path = endpoint(root)
+    if path.exists():
+        print(f"Error: The host-side write service already holds {ENDPOINT_NAME}.",
+              file=sys.stderr, flush=True)
+        return 1
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        listener.bind(str(path))
+        os.chmod(path, 0o600)
+        listener.listen(8)
+    except OSError:
+        listener.close()
+        print(f"Error: {REFUSAL_UNREACHABLE}", file=sys.stderr, flush=True)
+        return 1
+    print(f"the host-side write service listens on {ENDPOINT_NAME}", flush=True)
+    try:
+        while True:
+            connected, _address = listener.accept()
+            with connected:
+                serve_connected(connected, root, workspace=workspace)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        listener.close()
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    return 0
+
+
+def main(argv=None):
+    """`python -m orchestration.bridge serve [--root PATH]` (`RD-83`)."""
+
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="python -m orchestration.bridge",
+        description="The host-side write service of the orchestrator console.",
+    )
+    parser.add_argument("command", choices=("serve",), help="The one command.")
+    parser.add_argument("--root", type=Path, default=None,
+                        help="Console state root carrying state.sqlite3.")
+    args = parser.parse_args(argv)
+    root = args.root if args.root is not None else Path.cwd() / ".acp-orchestrator"
+    return serve(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -33,9 +33,11 @@ SCRIPT = (ASSETS / "app.js").read_text(encoding="utf-8")
 
 #: The reference attributes a served page may use to reach another address
 #: (`R-OG-4.6`). The scan is a **reference** scan and not a substring scan: a URL
-#: in prose is not a fetch, and a fetch is what this clause forbids.
+#: in prose is not a fetch, and `data-action="stop"` is not a form target - the
+#: lookbehind is what tells the `action` attribute from a `data-` one.
 REFERENCE_PATTERN = re.compile(
-    r'(?:src|href|action|poster|cite)="([^"]*)"|@import\s+["\']([^"\']+)["\']|url\(([^)]*)\)'
+    r'(?:src|href|(?<![\w-])action|poster|cite)="([^"]*)"'
+    r'|@import\s+["\']([^"\']+)["\']|url\(([^)]*)\)'
 )
 
 #: A declared pair of `app.css`, in the comment form the file carries.
@@ -238,9 +240,9 @@ class ReferenceScanTests(unittest.TestCase):
         self.assertEqual(found, ["https://cdn.example/x.js"])
         self.assertFalse(found[0].startswith("/"))
 
-    def test_a_url_in_prose_is_not_a_fetch_and_is_not_a_finding(self):
-        prose = "<p>See 127.0.0.1:11434/v1 for the local model.</p>"
-        self.assertEqual(references(prose), [])
+    def test_a_data_action_is_not_a_reference(self):
+        self.assertEqual(references('<button data-action="stop">Stop</button>'), [])
+        self.assertEqual(references('<form action="/x">'), ["/x"])
 
 
 class ScriptDisciplineTests(unittest.TestCase):
@@ -273,9 +275,18 @@ class ScriptDisciplineTests(unittest.TestCase):
         self.assertNotIn("/api/tokens", SCRIPT)
 
     def test_the_script_keeps_focus_and_selection(self):
-        for forbidden in (".focus(", "scrollTop", "innerHTML", "replaceChild"):
+        for forbidden in ("scrollTop", "innerHTML", "replaceChild", "scrollIntoView"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, SCRIPT)
+
+    def test_the_refresh_moves_no_focus(self):
+        """`.focus(` belongs to the confirmation, which must return it (`R-OG-8.1`)."""
+
+        refresh = SCRIPT.split("function refresh()", 1)[1].split("function start()", 1)[0]
+        self.assertNotIn(".focus(", refresh)
+        self.assertIn("trigger.focus();", SCRIPT)
+        self.assertIn("cancel.focus();", SCRIPT, "the safe choice takes the focus")
+        self.assertEqual(SCRIPT.count(".focus("), 3)
 
 
 class ServedMarkupTests(unittest.TestCase):

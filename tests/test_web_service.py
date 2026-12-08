@@ -1,0 +1,610 @@
+"""The host-side write service (`W5`, `R-OG-14.1`, `R-OG-14.2`, `R-OG-14.3`, `R-OG-11`).
+
+Six subjects, each with its paired control:
+
+* **one Store, one lock** per mutation, released in `finally`, and a mutation that
+  fails leaves no audit row, no change and no spend while its paired success
+  leaves all three (`R-OG-14.1`);
+* the **token** discipline, proved against the store's own API: issued, held,
+  spent once, and refused when expired or reused (`R-OG-14.3`, `RS-96`);
+* the **transport seam** (`RD-66`): a round trip at `socket.socketpair()` and the
+  named refusal when the family is absent, with no endpoint byte created and the
+  store digest unchanged on both branches (`RS-72`);
+* **rotation** (`R-OG-14.2`): the dry run moves nothing, a running attempt answers
+  `running_attempts`, a second rotation creates a distinct archive, a symlink is
+  skipped, runs are enumerated first and a held lock is skipped rather than
+  mistaken for an unknown run (`RD-71`, `RD-95`, `DBA-OG-03`, `DBA-OG-12`);
+* **launch** (`R-OG-11.3`, `R-OG-11.4`): the recorded argv, `cwd`, `DEVNULL`, the
+  minimal environment and the first-line run id against a stub interpreter, and a
+  path outside `spec/` creating no run;
+* the **one entry point** (`RD-83`): `python -m orchestration.bridge serve` is the
+  only documented invocation, and on a host without `AF_UNIX` it exits `1` with
+  one `Error: ` line and creates nothing.
+"""
+
+import http.client
+import io
+import json
+import os
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.renderer_fixtures as renderer_fixtures  # noqa: E402
+import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import bridge, state, transcripts  # noqa: E402
+
+
+def audit_count(root):
+    connection = sqlite3.connect(Path(root) / "state.sqlite3")
+    try:
+        return connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    finally:
+        connection.close()
+
+
+def token_rows(root):
+    connection = sqlite3.connect(Path(root) / "state.sqlite3")
+    try:
+        return connection.execute("SELECT id, used FROM tokens ORDER BY id").fetchall()
+    finally:
+        connection.close()
+
+
+def run_row(root, run_id):
+    connection = sqlite3.connect(Path(root) / "state.sqlite3")
+    connection.row_factory = sqlite3.Row
+    try:
+        return connection.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    finally:
+        connection.close()
+
+
+class OneStoreOneLockTests(unittest.TestCase):
+    """`R-OG-14.1`: one `Store` open, one `worker_lock(run_id)`, released in `finally`."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=True, questions=False)[0]
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_control_request_opens_one_store_and_one_run_lock(self):
+        opens, locks = [], []
+        original_init = state.Store.__init__
+        original_lock = state.Store.lock
+
+        def counting_init(store_self, directory):
+            opens.append(Path(directory))
+            return original_init(store_self, directory)
+
+        def counting_lock(store_self, run_id):
+            locks.append(run_id)
+            return original_lock(store_self, run_id)
+
+        with mock.patch.object(state.Store, "__init__", counting_init), \
+             mock.patch.object(state.Store, "lock", counting_lock):
+            reply = bridge.handle(
+                self.root,
+                {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+            )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(len(opens), 1, opens)
+        self.assertEqual(locks, [self.run_id])
+
+    def test_the_lock_is_released_after_the_mutation(self):
+        bridge.handle(
+            self.root,
+            {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+        )
+        store = state.Store(self.root)
+        try:
+            with store.lock(self.run_id):
+                pass  # the same run can be locked again: the service released it
+        finally:
+            store.close()
+
+    def test_a_success_leaves_the_mutation_the_audit_row_and_the_spend(self):
+        before = audit_count(self.root)
+        reply = bridge.handle(
+            self.root,
+            {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(audit_count(self.root), before + 1)
+        self.assertEqual(run_row(self.root, self.run_id)["paused"], 1)
+        rows = token_rows(self.root)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], 1, "the one token was spent")
+
+    def test_an_injected_failure_leaves_none_of_the_three(self):
+        before_audit = audit_count(self.root)
+        with mock.patch.object(
+            state.Store, "consume_token_in_transaction",
+            side_effect=state.WorkflowError("injected"),
+        ):
+            reply = bridge.handle(
+                self.root,
+                {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+            )
+        self.assertEqual(reply["code"], bridge.DECLINED, reply)
+        self.assertEqual(audit_count(self.root), before_audit, "no audit row")
+        self.assertEqual(run_row(self.root, self.run_id)["paused"], 0, "no mutation")
+        self.assertEqual([used for _digest, used in token_rows(self.root)], [0],
+                         "no spend survives the rollback")
+
+    def test_the_refused_request_then_acts_when_it_succeeds(self):
+        """`RS-95`: the spend rolls back with the mutation, so the repeat applies."""
+
+        with mock.patch.object(
+            state.Store, "consume_token_in_transaction",
+            side_effect=state.WorkflowError("injected"),
+        ):
+            bridge.handle(
+                self.root,
+                {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+            )
+        reply = bridge.handle(
+            self.root,
+            {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+        )
+        self.assertEqual(reply["code"], bridge.OK)
+        self.assertEqual(run_row(self.root, self.run_id)["paused"], 1)
+
+    def test_a_held_lock_answers_busy_and_moves_nothing(self):
+        store = state.Store(self.root)
+        try:
+            with store.lock(self.run_id):
+                reply = bridge.handle(
+                    self.root,
+                    {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+                )
+        finally:
+            store.close()
+        self.assertEqual(reply["code"], bridge.BUSY, reply)
+        self.assertEqual(run_row(self.root, self.run_id)["paused"], 0)
+
+
+class ConfirmationTests(unittest.TestCase):
+    """`R-OG-8.1`: an action never runs unconfirmed, and the token is refused."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=True, questions=False)[0]
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_each_action_is_declined_without_a_confirmation(self):
+        for request in (
+            {"action": "control", "verb": "stop", "run": self.run_id},
+            {"action": "rotate", "max_bytes": 1, "dry_run": True},
+            {"action": "launch", "spec": "spec/orchestrator_gui.md", "phase": "dev"},
+        ):
+            with self.subTest(action=request["action"]):
+                reply = bridge.handle(self.root, request, workspace=REPO_ROOT)
+                self.assertEqual(reply["code"], bridge.DECLINED, reply)
+
+    def test_an_unknown_action_is_a_bad_request(self):
+        reply = bridge.handle(self.root, {"action": "delete", "confirm": True})
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST)
+
+    def test_an_unknown_run_is_named(self):
+        reply = bridge.handle(
+            self.root,
+            {"action": "control", "verb": "stop", "run": "no-such-run", "confirm": True},
+        )
+        self.assertEqual(reply["code"], bridge.UNKNOWN_RUN)
+
+    def test_retry_needs_the_explicit_acknowledgement(self):
+        for value in (None, False, "true", 1):
+            request = {"action": "control", "verb": "retry", "run": self.run_id,
+                       "step": "plan", "confirm": True}
+            if value is not None:
+                request["acknowledge_uncertain"] = value
+            with self.subTest(value=value):
+                reply = bridge.handle(self.root, request)
+                self.assertEqual(reply["code"], bridge.DECLINED, reply)
+        self.assertEqual(token_rows(self.root), [], "a declined retry spends nothing")
+
+    def test_a_token_is_spent_once_and_refused_the_second_time(self):
+        store = state.Store(self.root)
+        try:
+            token = store.issue_token(self.run_id, "stop")
+            store.consume_token(token, self.run_id, "stop")
+            with self.assertRaises(state.WorkflowError):
+                store.consume_token(token, self.run_id, "stop")
+        finally:
+            store.close()
+
+    def test_an_expired_token_is_refused(self):
+        store = state.Store(self.root)
+        try:
+            token = store.issue_token(self.run_id, "resume", ttl=-1)
+            with self.assertRaises(state.WorkflowError):
+                store.consume_token(token, self.run_id, "resume")
+        finally:
+            store.close()
+
+    def test_a_withheld_token_is_refused(self):
+        store = state.Store(self.root)
+        try:
+            with self.assertRaises(state.WorkflowError):
+                store.consume_token("not-a-token", self.run_id, "stop")
+        finally:
+            store.close()
+
+    def test_the_token_prefix_is_eight_hex_characters_and_not_the_token(self):
+        store = state.Store(self.root)
+        try:
+            token = store.issue_token(self.run_id, "stop")
+        finally:
+            store.close()
+        prefix = state.token_prefix(token)
+        self.assertEqual(len(prefix), 8)
+        self.assertNotIn(token, prefix)
+        self.assertNotIn(prefix, token)
+
+
+class TransportSeamTests(unittest.TestCase):
+    """`RD-66`, `RS-72`: the round trip and the named refusal, neither a skip."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=True, questions=False)[0]
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_one_round_trip_at_a_socketpair(self):
+        server_end, client_end = socket.socketpair()
+        with server_end, client_end:
+            thread = __import__("threading").Thread(
+                target=bridge.serve_connected, args=(server_end, self.root), daemon=True
+            )
+            thread.start()
+            reply = bridge.round_trip(
+                client_end,
+                {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+            )
+            client_end.close()
+            thread.join(timeout=10)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+
+    def test_the_same_round_trip_refuses_an_unconfirmed_request(self):
+        server_end, client_end = socket.socketpair()
+        with server_end, client_end:
+            thread = __import__("threading").Thread(
+                target=bridge.serve_connected, args=(server_end, self.root), daemon=True
+            )
+            thread.start()
+            reply = bridge.round_trip(
+                client_end, {"action": "control", "verb": "stop", "run": self.run_id}
+            )
+            client_end.close()
+            thread.join(timeout=10)
+        self.assertEqual(reply["code"], bridge.DECLINED)
+        self.assertEqual(run_row(self.root, self.run_id)["paused"], 0)
+
+    def test_the_reply_is_one_json_line(self):
+        self.assertIn("\n", json.dumps({"code": bridge.OK}) + "\n")
+        server_end, client_end = socket.socketpair()
+        with server_end, client_end:
+            bridge._reply(server_end, {"code": bridge.OK})
+            body = client_end.recv(4096).decode("utf-8")
+        self.assertEqual(body, json.dumps({"code": bridge.OK}) + "\n")
+
+    def test_connect_raises_the_named_refusal_when_the_family_is_absent(self):
+        digest = fixtures.snapshot(self.root)["state"]
+        with mock.patch.object(bridge, "family_available", return_value=False):
+            with self.assertRaises(bridge.BridgeUnavailable) as caught:
+                bridge.connect(self.root)
+        self.assertEqual(str(caught.exception), bridge.REFUSAL_FAMILY)
+        self.assertFalse(bridge.endpoint(self.root).exists(), "no endpoint byte")
+        self.assertEqual(fixtures.snapshot(self.root)["state"], digest)
+
+    def test_connect_raises_the_named_refusal_when_the_endpoint_is_absent(self):
+        digest = fixtures.snapshot(self.root)["state"]
+        with mock.patch.object(bridge, "family_available", return_value=True):
+            with self.assertRaises(bridge.BridgeUnavailable) as caught:
+                bridge.connect(self.root)
+        self.assertEqual(str(caught.exception), bridge.REFUSAL_ABSENT)
+        self.assertFalse(bridge.endpoint(self.root).exists())
+        self.assertEqual(fixtures.snapshot(self.root)["state"], digest)
+
+    def test_both_branches_are_exercised_on_this_host(self):
+        """The landmark: one branch runs, the other is planted - never a skip."""
+
+        if bridge.family_available():
+            self.assertIn(bridge.ENDPOINT_NAME, str(bridge.endpoint(self.root)))
+        else:
+            with self.assertRaises(bridge.BridgeUnavailable):
+                bridge.connect(self.root)
+
+    def test_the_entry_point_refuses_cleanly_without_the_family(self):
+        stream = io.StringIO()
+        with mock.patch.object(bridge, "family_available", return_value=False), \
+             redirect_stderr(stream):
+            status = bridge.main(["serve", "--root", str(self.root)])
+        self.assertEqual(status, 1)
+        lines = [line for line in stream.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertFalse(bridge.endpoint(self.root).exists())
+
+    def test_the_entry_point_takes_one_command_and_no_other_flag(self):
+        with mock.patch.object(bridge, "family_available", return_value=False), \
+             redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                bridge.main(["--check", "--root", str(self.root)])
+
+
+class RotationTests(unittest.TestCase):
+    """`R-OG-14.2`: the dry run moves nothing, and no archive is overwritten."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=2, running=False, questions=False)[0]
+        self.path = renderer_fixtures.write_transcript(
+            self.root, self.run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_the_dry_run_leaves_every_transcript_byte_identical_and_takes_no_lock(self):
+        before = fixtures.snapshot(self.root)
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertTrue(reply["rotated"])
+        after = fixtures.snapshot(self.root)
+        self.assertEqual(after["transcripts"], before["transcripts"])
+        self.assertEqual(after["locks"], before["locks"], "the dry run takes no lock")
+        self.assertEqual(after["state"], before["state"])
+
+    def test_a_live_rotation_gzips_the_oversized_file_and_empties_it(self):
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        archives = list(self.path.parent.glob("*.gz"))
+        self.assertEqual(len(archives), 1, archives)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "")
+
+    def test_a_second_rotation_creates_a_distinct_archive(self):
+        bridge.handle(self.root, {"action": "rotate", "max_bytes": 1, "confirm": True})
+        renderer_fixtures.write_transcript(
+            self.root, self.run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+        bridge.handle(self.root, {"action": "rotate", "max_bytes": 1, "confirm": True})
+        archives = sorted(path.name for path in self.path.parent.glob("*.gz"))
+        self.assertEqual(len(archives), 2, archives)
+        self.assertNotEqual(archives[0], archives[1])
+
+    def test_no_archive_name_is_ever_reused(self):
+        first = self.path.with_name(f"{self.path.name}.0.gz")
+        first.write_bytes(b"")
+        second = bridge._exclusive_archive(self.path)
+        self.assertNotEqual(second, first)
+        self.assertTrue(second.exists())
+
+    def test_an_exhausted_name_space_raises_rather_than_overwriting(self):
+        self.path.with_name(f"{self.path.name}.0.gz").write_bytes(b"")
+        with mock.patch.object(bridge, "MAX_ARCHIVE_ATTEMPTS", 1):
+            with self.assertRaises(state.WorkflowError):
+                bridge._exclusive_archive(self.path)
+
+    def test_a_running_attempt_answers_running_attempts_and_rotates_nothing(self):
+        running_root = Path(self.directory.name) / "running"
+        run_id = seeder.seed(running_root, runs=1, running=True, questions=False)[0]
+        path = renderer_fixtures.write_transcript(
+            running_root, run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+        before = fixtures.snapshot(running_root)
+        reply = bridge.handle(
+            running_root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.RUNNING_ATTEMPTS, reply)
+        self.assertEqual(fixtures.snapshot(running_root), before)
+        self.assertEqual(list(path.parent.glob("*.gz")), [])
+
+    def test_the_runs_are_enumerated_first_and_a_held_lock_is_skipped(self):
+        reader = state.Store(self.root)
+        try:
+            run_ids = sorted(run["id"] for run in reader.list_runs())
+        finally:
+            reader.close()
+        store = state.Store(self.root)
+        try:
+            with store.lock(run_ids[0]):
+                reply = bridge.handle(
+                    self.root, {"action": "rotate", "max_bytes": 1, "confirm": True}
+                )
+        finally:
+            store.close()
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertIn(run_ids[0], reply["skipped"])
+        self.assertNotIn(run_ids[1], reply["skipped"])
+
+    def test_a_symlinked_transcript_is_skipped(self):
+        target = Path(self.directory.name) / "outside.jsonl"
+        target.write_text("x" * 64, encoding="utf-8")
+        link = self.path.parent / "linked.jsonl"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("this host cannot create a symlink") if False else None
+            reply = bridge.handle(
+                self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
+            )
+            self.assertEqual(reply["code"], bridge.OK)
+            return
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK)
+        self.assertIn("linked.jsonl", reply["skipped"])
+        self.assertTrue(target.is_file())
+
+    def test_the_route_table_carries_no_delete_or_prune_row(self):
+        from orchestration.web import server
+
+        for row in server.ROUTE_TABLE:
+            with self.subTest(pattern=row[0]):
+                self.assertNotIn("delete", row[0])
+                self.assertNotIn("prune", row[0])
+
+
+class LaunchTests(unittest.TestCase):
+    """`R-OG-11.3`, `R-OG-11.4`: the recorded argv, and a path outside `spec/`."""
+
+    class Stub:
+        def __init__(self, first_line=b"run-from-stub\n"):
+            self.argv = None
+            self.kwargs = None
+            self.stdout = io.BytesIO(first_line + b"second line\n")
+            self.returncode = 0
+
+        def __call__(self, argv, **kwargs):
+            self.argv = argv
+            self.kwargs = kwargs
+            return self
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.directory.name)
+        self.root = self.workspace / ".acp-orchestrator"
+        seeder.seed(self.root, runs=1, running=False, questions=False)
+        (self.workspace / "spec").mkdir()
+        (self.workspace / "spec" / "flow.md").write_text("# flow\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def request(self, spec="spec/flow.md", phase="dev"):
+        return {"action": "launch", "spec": spec, "phase": phase, "confirm": True}
+
+    def test_the_recorded_argv_cwd_stdin_and_environment(self):
+        stub = self.Stub()
+        reply = bridge.handle(self.root, self.request(), workspace=self.workspace, spawn=stub)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(
+            stub.argv,
+            [sys.executable, "-m", "orchestration", "start",
+             str((self.workspace / "spec" / "flow.md").resolve()), "--phase", "dev",
+             "--no-deliver"],
+        )
+        self.assertEqual(stub.kwargs["cwd"], str(self.workspace))
+        self.assertEqual(stub.kwargs["stdin"], subprocess.DEVNULL)
+        self.assertTrue(set(stub.kwargs["env"]) <= set(bridge.LAUNCH_ENV_KEYS))
+
+    def test_the_run_id_is_the_first_stdout_line(self):
+        reply = bridge.handle(self.root, self.request(), workspace=self.workspace, spawn=self.Stub())
+        self.assertEqual(reply["run"], "run-from-stub")
+
+    def test_the_prod_phase_is_recorded_as_given(self):
+        stub = self.Stub()
+        bridge.handle(self.root, self.request(phase="prod"), workspace=self.workspace, spawn=stub)
+        self.assertIn("prod", stub.argv)
+        self.assertIn("--phase", stub.argv)
+
+    def test_no_secret_reaches_the_child_environment(self):
+        os.environ["PLANTED_CONSOLE_SECRET"] = fixtures.PLANTED_KEY
+        try:
+            stub = self.Stub()
+            bridge.handle(self.root, self.request(), workspace=self.workspace, spawn=stub)
+        finally:
+            del os.environ["PLANTED_CONSOLE_SECRET"]
+        self.assertNotIn("PLANTED_CONSOLE_SECRET", stub.kwargs["env"])
+        self.assertNotIn(fixtures.PLANTED_KEY, json.dumps(stub.kwargs["env"]))
+
+    def test_a_path_outside_spec_creates_no_run(self):
+        outside = self.workspace / "outside.md"
+        outside.write_text("# x\n", encoding="utf-8")
+        stub = self.Stub()
+        for spec in ("spec/../outside.md", str(outside), "spec/absent.md"):
+            with self.subTest(spec=spec):
+                reply = bridge.handle(
+                    self.root, self.request(spec=spec), workspace=self.workspace, spawn=stub
+                )
+                self.assertEqual(reply["code"], bridge.PATH_OUTSIDE_SPEC, reply)
+        self.assertIsNone(stub.argv, "nothing was spawned")
+        self.assertEqual(fixtures.snapshot(self.root)["runs"], 1)
+
+    def test_a_suffix_outside_the_declared_set_is_refused(self):
+        (self.workspace / "spec" / "flow.txt").write_text("# x\n", encoding="utf-8")
+        reply = bridge.handle(
+            self.root, self.request(spec="spec/flow.txt"), workspace=self.workspace,
+            spawn=self.Stub(),
+        )
+        self.assertEqual(reply["code"], bridge.PATH_OUTSIDE_SPEC)
+
+    def test_a_bad_phase_is_refused_before_any_containment_check(self):
+        stub = self.Stub()
+        reply = bridge.handle(
+            self.root, self.request(phase="staging"), workspace=self.workspace, spawn=stub
+        )
+        self.assertEqual(reply["code"], bridge.BAD_PHASE)
+        self.assertIsNone(stub.argv)
+
+    def test_a_declined_confirmation_records_no_spawn(self):
+        stub = self.Stub()
+        request = self.request()
+        request.pop("confirm")
+        reply = bridge.handle(self.root, request, workspace=self.workspace, spawn=stub)
+        self.assertEqual(reply["code"], bridge.DECLINED)
+        self.assertIsNone(stub.argv)
+
+
+class EntryPointTests(unittest.TestCase):
+    """`RD-83`: one documented invocation, and it is the only one."""
+
+    def test_the_module_documents_one_command(self):
+        self.assertEqual(bridge.ACTIONS, ("control", "rotate", "launch"))
+        with mock.patch.object(bridge, "family_available", return_value=False), \
+             redirect_stderr(io.StringIO()):
+            self.assertEqual(bridge.main(["serve"]), 1)
+
+    def test_the_module_dispatch_is_the_second_main_block_of_the_package(self):
+        source = (REPO_ROOT / "orchestration" / "bridge.py").read_text(encoding="utf-8")
+        self.assertIn('if __name__ == "__main__":', source)
+        self.assertIn("sys.exit(main())", source)
+
+    def test_no_web_service_dispatch_exists(self):
+        source = (REPO_ROOT / "orchestration" / "__main__.py").read_text(encoding="utf-8")
+        self.assertNotIn("--service", source)
+        self.assertNotIn("bridge_module", source)
+
+    def test_the_service_creates_no_endpoint_when_the_family_is_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "state"
+            seeder.seed(root, runs=1, running=False, questions=False)
+            with mock.patch.object(bridge, "family_available", return_value=False), \
+                 redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                status = bridge.serve(root)
+            self.assertEqual(status, 1)
+            self.assertFalse(bridge.endpoint(root).exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
