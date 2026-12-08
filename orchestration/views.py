@@ -159,6 +159,33 @@ def runs_text(store):
     )
 
 
+def run_state(store, run_id):
+    """The run's state word **and** its current step, decided once (`R-OG-5.2`).
+
+    One decision, two renderers: :func:`status_lines` prints the word and the
+    served tier projects the same word into JSON, so the page and the command
+    line cannot disagree about a run neither of them changed. The order of the
+    limbs is the console's own, and each of the five words has one cause: a
+    finished step list is `completed`, an `uncertain` attempt is `needs
+    inspection` whatever the pause says, a paused run is `stop requested` while
+    its attempt still runs and `stopped` otherwise, and an `approval` step is
+    `awaiting approval` rather than its own stored status.
+    """
+
+    run = store.run(run_id)
+    steps = store.steps(run_id)
+    current = next((step for step in steps if step["status"] != "passed"), None)
+    if current is None:
+        return "completed", None
+    if current["status"] == "uncertain":
+        return "needs inspection", current
+    if run["paused"]:
+        return ("stop requested" if current["status"] == "running" else "stopped"), current
+    if current["name"] == "approval":
+        return "awaiting approval", current
+    return current["status"], current
+
+
 def status_lines(store, run_id, recover=True):
     # recover=True (CLI default) marks a dead worker's run uncertain; the L5 GUI
     # polls read-only and passes recover=False (spec section 16.2).
@@ -171,17 +198,7 @@ def status_lines(store, run_id, recover=True):
             pass  # The worker is still active.
     run = store.run(run_id)
     steps = store.steps(run_id)
-    current = next((step for step in steps if step["status"] != "passed"), None)
-    if current is None:
-        state = "completed"
-    elif current["status"] == "uncertain":
-        state = "needs inspection"
-    elif run["paused"]:
-        state = "stop requested" if current["status"] == "running" else "stopped"
-    else:
-        state = current["status"]
-        if current["name"] == "approval":
-            state = "awaiting approval"
+    state, current = run_state(store, run_id)
     lines = [f"{run_id}  {run['kind']}  {state}{phase_token(run, marker=True)}"]
     for step in steps:
         status = step["status"]

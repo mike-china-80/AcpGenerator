@@ -1,0 +1,14 @@
+{
+  "runs_text": "run-a  vibe  2026-01-01T00:00:00+00:00  phase dev\nrun-b  codex  2026-01-01T00:00:00+00:00  phase dev",
+  "status_lines": [
+    "run-a  vibe  running  phase dev",
+    "  plan                 running  attempt 1  2026-01-01T00:00:01+00:00",
+    "  plan-review          pending",
+    "  implement            pending",
+    "  review               pending",
+    "  validate             pending",
+    "  deliver              pending"
+  ],
+  "history_text": "Attempt 1  running  2026-01-01T00:00:01+00:00",
+  "questions_text": "Open operator questions---------------------------------------------------------\nQ1/1 Which store does the page serve?\n  1) The seeded root named on the command line (recommended)\n  2) The working directory\n  3) The live console state\nAnswer through the operator_delegate in the primary thread; nothing is answered\nfrom this command."
+}

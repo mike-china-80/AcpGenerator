@@ -29,6 +29,7 @@ traceback printer, so no exception reaches stderr as a traceback either.
 """
 
 import html
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -61,12 +62,35 @@ HEADERS = (
 HTML_TYPE = "text/html; charset=utf-8"
 CSS_TYPE = "text/css; charset=utf-8"
 
-# One row per route: the path, its own method set, what it serves and its type.
+# One row per route: the pattern, its own method set, what it serves and its
+# type. A pattern is anchored and its placeholders match one path segment each;
+# the path is matched as the client sent it, never percent-decoded, so an
+# encoded separator cannot reach a handler as a decoded one.
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
+
+# One compiled pattern per row, built once at import: a placeholder is one
+# segment class, so `{id}` never spans a `/` and an empty segment never matches.
+PLACEHOLDER = re.compile(r"\{([a-z][a-z_]*)\}")
+
+
+def _compile(pattern):
+    """``(regex, names)`` for one route pattern: anchored, one segment per slot."""
+
+    parts, names, index = [], [], 0
+    for match in PLACEHOLDER.finditer(pattern):
+        parts.append(re.escape(pattern[index:match.start()]))
+        parts.append(r"([^/]+)")
+        names.append(match.group(1))
+        index = match.end()
+    parts.append(re.escape(pattern[index:]))
+    return re.compile("^" + "".join(parts) + "$"), tuple(names)
+
+
+COMPILED_ROUTES = tuple((_compile(row[0]), row) for row in ROUTE_TABLE)
 
 # The connect timeout and the header cap, both enforced before any route runs.
 CONNECT_TIMEOUT_SECONDS = 10
@@ -91,15 +115,28 @@ REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 # and watch the check redden.
 READ_FAILURES = (Exception,)
 
+# What the process log prints in place of the request target (`RD-69`): the
+# matched route template for a routed request, and this marker for one that
+# matched no row. A client-typed byte never reaches a log line.
+UNMATCHED_TEMPLATE = "-"
+LOGGED_METHODS = frozenset(METHOD_ORDER)
 
-def _route(method, path):
-    """``(row, status)`` for one request: 404, 405 or the row itself."""
+
+def match_route(method, path):
+    """``(row, params, status)`` for one request: 404, 405 or the row itself.
+
+    Pattern before method: a path outside the table is ``404`` whatever the
+    method, and a known row with a foreign method is ``405`` - so a wrong method
+    never reads as an unknown path, and a known path never leaks another row's
+    method set.
+    """
 
     target = path.split("?", 1)[0]
-    for row in ROUTE_TABLE:
-        if row[0] == target:
-            return row, (200 if method in row[1] else 405)
-    return None, 404
+    for (regex, names), row in COMPILED_ROUTES:
+        found = regex.match(target)
+        if found:
+            return row, dict(zip(names, found.groups())), (200 if method in row[1] else 405)
+    return None, {}, 404
 
 
 def allow_header(row):
@@ -147,6 +184,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # socket the console stopped serving.
     protocol_version = "HTTP/1.0"
     timeout = CONNECT_TIMEOUT_SECONDS
+    # The route template this request matched, for the log line only. A class
+    # attribute so the library's own early `log_request` sees the marker.
+    matched = UNMATCHED_TEMPLATE
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).
@@ -182,10 +222,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._dispatch("OPTIONS")
 
     def log_message(self, fmt, *args):
-        """One INFO line on stdout per request, DEBUG with the verbose flag."""
+        """One DEBUG line naming the matched route template (`RD-69`).
+
+        The library's own `log_request` passes the request line it parsed, and
+        that line is whatever the client typed: it can carry a query, a path
+        outside the table or a terminal escape. The arguments are therefore not
+        printed - only :attr:`matched`, which is a template from the table or
+        :data:`UNMATCHED_TEMPLATE`.
+        """
 
         if getattr(self.server, "verbose", False):
-            print(f"debug {self.address_string()} {fmt % args}", flush=True)
+            print(f"debug {self.address_string()} {self.matched}", flush=True)
 
     def _header_cap_exceeded(self):
         if len(self.headers.items()) > MAX_HEADER_COUNT:
@@ -213,7 +260,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(payload)
-        print(f"{self.command} {self.path.split('?', 1)[0]} {status}", flush=True)
+        self._log_line(status)
+
+    def _log_line(self, status):
+        """One INFO access line: the method word, the template, the status."""
+
+        method = self.command if self.command in LOGGED_METHODS else UNMATCHED_TEMPLATE
+        print(f"{method} {self.matched} {status}", flush=True)
 
     def _body(self, row):
         if row[2] == "page":
@@ -226,18 +279,22 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         return (ASSETS / name).read_text(encoding="utf-8")
 
     def _dispatch(self, method):
+        # Set before any answer, so a refusal logs the marker and not the target.
+        self.matched = UNMATCHED_TEMPLATE
         if self._header_cap_exceeded():
             self._send(431, BODY_TOO_LARGE)
             return
         if not self._host_ok() or not self._origin_ok(method):
             self._send(403, BODY_FORBIDDEN)
             return
-        row, status = _route(method, self.path)
+        row, _params, status = match_route(method, self.path)
+        if row is not None:
+            self.matched = row[0]
         if status == 404:
             self._send(404, BODY_NOT_FOUND)
             return
         if status == 405:
-            self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
+            self._send(405, BODY_METHOD, extra=((("Allow", allow_header(row))),))
             return
         try:
             body = self._body(row)
