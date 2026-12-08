@@ -230,17 +230,16 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
 
     log(f"delivery: fetching origin and merging {task} into {integration} (--no-ff)")
     git(workspace, "fetch", "origin")
-    remote_ref = f"origin/{task}"
-    if git(workspace, "rev-parse", "--verify", "--quiet", remote_ref, check=False).returncode != 0:
-        log(f"delivery: {remote_ref} not found on origin; merging the local branch {task} "
-            f"(push the task branch first to deliver the remote one)")
-        merge_ref = task
-    else:
-        merge_ref = remote_ref
+    if push:
+        # What is delivered is the local branch. It is published first, so a
+        # commit nobody pushed cannot be left out; a diverged remote refuses
+        # here, before anything else changes.
+        git(workspace, "push", "origin", task)
+        log(f"delivery: {task} pushed")
     tmp = tempfile.mkdtemp(prefix="acp-deliver-")
     try:
         git(workspace, "worktree", "add", tmp, f"origin/{integration}")
-        git(tmp, "merge", "--no-ff", merge_ref, "-m", MERGE_MESSAGE.format(branch=task))
+        git(tmp, "merge", "--no-ff", task, "-m", MERGE_MESSAGE.format(branch=task))
         delivered = git(tmp, "rev-parse", "HEAD").stdout.strip()  # tmp is detached: HEAD is the merge
         if push:
             git(tmp, "push", "origin", f"HEAD:{integration}")

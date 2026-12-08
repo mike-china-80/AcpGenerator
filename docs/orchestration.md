@@ -114,9 +114,8 @@ python -m orchestration deliver [--release] [--no-push]  # version read from the
 
 Delivery refuses a dirty worktree (commit on the task branch first) and a
 non-`task/*` branch, and fails the `start` if the push cannot be verified.
-The merge source is `origin/<branch>` after `fetch origin`; if the task branch
-was never pushed, delivery falls back to the local branch and logs it (push
-the task branch first to deliver the remote one).
+The merge source is the **local** task branch: delivery pushes it first, and a
+refused push stops the delivery before anything is merged or released.
 
 ## The run entry phase (v1.17)
 

@@ -26,6 +26,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Delivery could leave a run's commits behind** (source: operator report;
+  `spec/acpgen_and_monitor.spec` §11.1, `S1-31`): it merged `origin/<branch>`, so
+  unpushed commits were neither merged nor released, yet the run read as
+  delivered. The local task branch is now pushed, then merged.
 - **The console no longer waits on stdin** (source: operator request;
   `spec/acpgen_and_monitor.spec` `R-A-20`, §18, `S1-28`): `orchestration start`
   prints open operator decisions and exits 1 unless `--stdin` is given on a

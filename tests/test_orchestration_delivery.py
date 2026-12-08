@@ -31,7 +31,7 @@ SHORT_SHA = MERGED_SHA[:8]
 FIRST_BRANCH = "main"
 SECOND_BRANCH = "master"
 EXPLICIT_BRANCH = "integration"
-RELEASE_TOKEN = "v2.3.0"
+RELEASE_TOKEN = "v2.3.1"
 
 FORBIDDEN_BRANCH_WORDS = frozenset({FIRST_BRANCH, SECOND_BRANCH})
 RESOLVER_FUNCTION = "resolve_integration_branch"
@@ -200,9 +200,9 @@ class ResolvedBranchDeliveryTests(unittest.TestCase):
         self.assertEqual(len(worktrees), 1)
         self.assertEqual(worktrees[0][3], f"origin/{name}")
         # 3. the --no-ff merge lands in that worktree
-        self.assertIn(_merge_argv(f"origin/{TASK_BRANCH}"), fake.argvs())
+        self.assertIn(_merge_argv(TASK_BRANCH), fake.argvs())
         # 4. the only push goes to the resolved branch
-        self.assertEqual([argv[2] for argv in fake.commands("push")], [f"HEAD:{name}"])
+        self.assertEqual([argv[2] for argv in fake.commands("push")], [TASK_BRANCH, f"HEAD:{name}"])
         # 5. the publication is verified against the resolved branch
         self.assertIn(("ls-remote", "origin", name), fake.argvs())
         self.assertIn(f"delivery: {name} pushed and verified at {SHORT_SHA}", lines)
@@ -217,7 +217,7 @@ class ResolvedBranchDeliveryTests(unittest.TestCase):
         # 8. no other branch name appears as a ref source or target
         sources, targets = _ref_targets(fake.argvs())
         self.assertEqual(targets, {name})
-        self.assertEqual(sources, {TASK_BRANCH, name})
+        self.assertEqual(sources, {name})
 
     def test_ls_remote_symref_resolves_first_default_branch(self):
         self._assert_delivered_on(FIRST_BRANCH)
@@ -246,7 +246,7 @@ class BranchResolutionChainTests(unittest.TestCase):
         self.assertNotIn(delivery.LS_REMOTE_SYMREF, fake.argvs())
         self.assertNotIn(delivery.SYMBOLIC_REF_REMOTE_HEAD, fake.argvs())
         self.assertEqual(
-            [argv[2] for argv in fake.commands("push")], [f"HEAD:{EXPLICIT_BRANCH}"]
+            [argv[2] for argv in fake.commands("push")], [TASK_BRANCH, f"HEAD:{EXPLICIT_BRANCH}"]
         )
         self.assertIn(("ls-remote", "origin", EXPLICIT_BRANCH), fake.argvs())
         self.assertEqual(
@@ -284,7 +284,7 @@ class BranchResolutionChainTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     [argv[2] for argv in fake.commands("push")],
-                    [f"HEAD:{SECOND_BRANCH}"],
+                    [TASK_BRANCH, f"HEAD:{SECOND_BRANCH}"],
                 )
                 self.assertIn(("ls-remote", "origin", SECOND_BRANCH), fake.argvs())
 
@@ -393,7 +393,7 @@ class DeliveryEdgeCaseTests(unittest.TestCase):
         sha, lines = _deliver(fake, push=False)
 
         self.assertEqual(sha, MERGED_SHA)
-        self.assertIn(_merge_argv(f"origin/{TASK_BRANCH}"), fake.argvs())
+        self.assertIn(_merge_argv(TASK_BRANCH), fake.argvs())
         self.assertEqual(fake.commands("push"), [])
         self.assertNotIn(("ls-remote", "origin", FIRST_BRANCH), fake.argvs())
         self.assertEqual(fake.commands("checkout"), [])
@@ -468,27 +468,18 @@ class DeliveryEdgeCaseTests(unittest.TestCase):
                     lines,
                 )
 
-    def test_missing_remote_task_branch_merges_the_local_branch(self):
+    def test_a_refused_task_branch_push_stops_the_delivery(self):
         fake = FakeGit(
             {
                 delivery.LS_REMOTE_SYMREF: FakeResult(0, _symref_output(SECOND_BRANCH)),
-                ("ls-remote", "origin", SECOND_BRANCH): FakeResult(
-                    0, _ls_remote_verify(SECOND_BRANCH)
-                ),
-                ("rev-parse", "--verify", "--quiet", f"origin/{TASK_BRANCH}"): FakeResult(
-                    1, "", ""
-                ),
+                ("push", "origin", TASK_BRANCH): FakeResult(1, "", "rejected\n"),
             }
         )
-        sha, lines = _deliver(fake)
+        error, _ = _deliver_error(self, fake, release=RELEASE_TOKEN)
 
-        self.assertEqual(sha, MERGED_SHA)
-        self.assertIn(_merge_argv(TASK_BRANCH), fake.argvs())
-        self.assertIn(
-            f"delivery: origin/{TASK_BRANCH} not found on origin; merging the local "
-            f"branch {TASK_BRANCH} (push the task branch first to deliver the remote one)",
-            lines,
-        )
+        self.assertIn("rejected", str(error))
+        for command in ("worktree", "merge", "tag"):
+            self.assertEqual(fake.commands(command), [])
 
 
 if __name__ == "__main__":
