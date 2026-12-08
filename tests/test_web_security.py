@@ -521,6 +521,13 @@ class MutatingRouteTests(unittest.TestCase):
     actions, one `Error: ` line each, with the store digest unchanged.
     """
 
+    #: How long the two stalled-body items pause before sending the declared
+    #: remainder (`RG-29`). The answer is kept at 1.7 s and lost from 1.8 s, so
+    #: 1.2 s sits 0.55 s inside the 1.75 s allowance where 1.5 s sat 0.25 s
+    #: inside it: a miss then reddens as the timing it is, not as `RG-24`
+    #: returning with `0 != 400`.
+    STALL_PAUSE = 1.2
+
     @classmethod
     def setUpClass(cls):
         cls.running = fixtures.RunningServer(runs=1, running=True, questions=False)
@@ -957,11 +964,12 @@ class MutatingRouteTests(unittest.TestCase):
         """`RG-24`: a body the tier did not read is a body it may not forward.
 
         Measured before this check, on the same fixture at two commits: a 466-byte
-        body whose second half arrived at 1.5 s was forwarded as
+        body whose second half arrived past the one-second budget was forwarded as
         `{"action": "rotate", "confirm": false}` - `confirm` silently flipped, a
         field dropped - and the answer never arrived (0 bytes, where the pre-budget
         code delivered 477). The plant restores both pre-fix halves and is what
-        proves each limb can redden.
+        proves each limb can redden. The pause is :attr:`STALL_PAUSE`, not the
+        1.5 s of the round that closed `RG-24` (`RG-29`).
         """
 
         payload = json.dumps({"action": "rotate", "confirm": True, "max_bytes": 1}).encode()
@@ -979,7 +987,7 @@ class MutatingRouteTests(unittest.TestCase):
         )
         with mock.patch("orchestration.web.client.request",
                         return_value={"code": bridge.OK, "action": "rotate"}) as called:
-            status, text = self.stalled(head, payload[half:], 1.5)
+            status, text = self.stalled(head, payload[half:], self.STALL_PAUSE)
         self.assertEqual(status, 400, text)
         self.assertIn(server.BODY_MALFORMED, text)
         self.assertEqual(called.call_count, 0, "an unread body reached the service")
@@ -988,7 +996,7 @@ class MutatingRouteTests(unittest.TestCase):
         try:
             with mock.patch("orchestration.web.client.request",
                             return_value={"code": bridge.OK, "action": "rotate"}) as called:
-                self.stalled(head, payload[half:], 1.5)
+                self.stalled(head, payload[half:], self.STALL_PAUSE)
         finally:
             for patcher in planted:
                 patcher.stop()
@@ -1017,14 +1025,14 @@ class MutatingRouteTests(unittest.TestCase):
         )
         with mock.patch("orchestration.web.client.request",
                         side_effect=AssertionError("a service call")) as called:
-            status, text = self.stalled(head, payload[10:], 1.5)
+            status, text = self.stalled(head, payload[10:], self.STALL_PAUSE)
         self.assertEqual(status, 403, text)
         self.assertIn(server.BODY_FORBIDDEN, text)
         self.assertEqual(called.call_count, 0)
         with mock.patch.object(server.ConsoleHandler, "_body_read", self.per_call_read):
             with mock.patch("orchestration.web.client.request",
                             side_effect=AssertionError("a service call")):
-                planted_status, planted_text = self.stalled(head, payload[10:], 1.5)
+                planted_status, planted_text = self.stalled(head, payload[10:], self.STALL_PAUSE)
         self.assertEqual(planted_status, 0, planted_text[:40])
         self.assertEqual(planted_text, "", "the plant kept an answer the reset discards")
 
@@ -1124,7 +1132,10 @@ class TierAgreementTests(unittest.TestCase):
         a wal-index cannot hold - at every tier that names a cause. The refusal
         itself is `RD-147`'s to re-take (`RS-171`); this item pins the *cause*, on
         the three tiers the shared predicate feeds, plus the paired control that
-        the same root is served once the residual index is gone.
+        the same root is served once the residual index is gone. The write
+        service's own sentence is asserted, not merely its refusal: before
+        `RG-28` it collapsed the three causes into "not a console store" while
+        five carriers said it named one.
         """
 
         root = self.workspace / "wal-index"
@@ -1137,7 +1148,9 @@ class TierAgreementTests(unittest.TestCase):
         self.assertEqual(gate.measure(root).reason, gate.REFUSAL_STALE_WAL_INDEX)
         self.assertNotEqual(gate.measure(root).reason, gate.REFUSAL_HOT_JOURNAL)
         self.assertEqual(opener, reader.REFUSAL_STALE_WAL_INDEX)
-        self.assertIsNotNone(service, "the write service served a root the gate refuses")
+        self.assertEqual(service, bridge.REFUSAL_STALE_WAL_INDEX,
+                         "the write service named no cause")
+        self.assertNotEqual(service, bridge.REFUSAL_HOT_JOURNAL)
         self.assertEqual(fixtures.census(root), before, "a refusal created a byte")
         # The control: one file fewer, and all three tiers serve the same store.
         sidecar.unlink()

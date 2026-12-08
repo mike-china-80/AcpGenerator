@@ -105,9 +105,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   planted back. A mutating row whose declared body outlives the budget answers `400`
   with its sentence and hands the service nothing, instead of forwarding `{}` (which
   flipped `confirm` to `false` and dropped `max_bytes`), and the declared remainder is
-  consumed under a separate fixed close allowance so the answer survives the close
-  rather than being lost to a reset. A buffer the timeout spent is reopened, since this
-  host refuses further reads on it (`RG-23`, `RG-24`).
+  consumed under a separate fixed close allowance so the answer survives the close — kept
+  to 1.7 s, lost from 1.8 s — rather than being lost to a reset. A buffer the timeout spent
+  is reopened, since this host refuses further reads on it (`RG-23`, `RG-24`, `RG-31`).
 - **A residual `-shm` is named for what it is: derived, disposable state, not an
   unfinished transaction** (source: `spec/orchestrator_gui.md` `R-OG-4.9`, phase `dev`
   of run `b4123a8825d5`): the three sidecars now carry one cause each —
@@ -115,7 +115,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `-shm` — at the gate, the read-only opener and the write service, so a healthy store
   beside a lone 32 768-byte wal-index is no longer reported as carrying a journal it
   cannot hold. The refusal itself is unchanged and stays the operator's to re-take
-  (`RG-25`).
+  (`RG-25`, `RG-28`).
 - **The host-side write service could initialise the console state it was asked to
   change** (source: `spec/orchestrator_gui.md` `R-OG-14.2` and `R-OG-14.1`, phase `dev`
   of run `b4123a8825d5`): `bridge.rotate` and `bridge.run_control` opened a writable

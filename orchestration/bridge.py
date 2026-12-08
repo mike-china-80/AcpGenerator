@@ -118,8 +118,23 @@ REFUSAL_UNREACHABLE = "The host-side write service is unavailable: the endpoint 
 REFUSAL_TOO_LARGE = "The request line is too long for the service."
 REFUSAL_NO_STATE = "The root carries no console state: state.sqlite3 is absent."
 REFUSAL_NOT_A_STORE = "The root carries no console state: state.sqlite3 cannot be read as a console store."
+REFUSAL_HOT_JOURNAL = "The root carries no console state: state.sqlite3 carries a hot journal."
+REFUSAL_UNFINISHED_WAL = "The root carries no console state: state.sqlite3 carries an abandoned write-ahead log."
+REFUSAL_STALE_WAL_INDEX = "The root carries no console state: state.sqlite3 carries a residual wal-index."
 REFUSAL_SPEC_ROOT = "The flow launch target is outside the spec directory."
 REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
+
+#: The causes this tier names its own sentence for (`RG-28`, the cause-naming
+#: amendment owed to the next `spec/` write): the predicate returns the sidecar it
+#: met, so the gate, the opener and the write service tell the operator the same
+#: file, in the same words. Every other refusal limb answers
+#: :data:`REFUSAL_NOT_A_STORE`, because a shape refusal has nothing more to say
+#: than that the file is not a store.
+REFUSAL_CAUSES = {
+    gate.PROBE_HOT_JOURNAL: REFUSAL_HOT_JOURNAL,
+    gate.PROBE_UNFINISHED_WAL: REFUSAL_UNFINISHED_WAL,
+    gate.PROBE_STALE_WAL_INDEX: REFUSAL_STALE_WAL_INDEX,
+}
 
 #: The minimal environment a launched child receives (`R-OG-11.3`): no key, no
 #: token, no console variable, and nothing this process did not name.
@@ -171,6 +186,11 @@ def state_refusal(root):
     (`RS-127`), so the probe opens the file ``mode=ro`` and reads three PRAGMAs,
     one `sqlite_master` row and one `PRAGMA table_info`: the check itself writes
     nothing, and no sentence carries a path (`R-OG-8.4`).
+
+    A sidecar names itself (`RG-28`): the predicate returns the cause it met and
+    :data:`REFUSAL_CAUSES` maps the three of them, so this tier says the same
+    file the gate and the opener say instead of collapsing them into one
+    sentence.
     """
 
     try:
@@ -183,7 +203,7 @@ def state_refusal(root):
         return None
     if reason == gate.PROBE_ABSENT:
         return REFUSAL_NO_STATE
-    return REFUSAL_NOT_A_STORE
+    return REFUSAL_CAUSES.get(reason, REFUSAL_NOT_A_STORE)
 
 
 def connect(root):

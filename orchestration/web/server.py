@@ -788,10 +788,6 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # How many body bytes this request has read, so the drain knows what is left
     # of the declaration rather than re-reading it.
     body_read = 0
-    # Whether a read ended because the budget was spent rather than because the
-    # peer stopped sending (`RG-23`); the drain's second phase and the body
-    # reader's refusal both read it.
-    body_expired = False
 
     def _reopen_body_stream(self):
         """Reopen the body stream after a socket timeout spent this one.
@@ -830,10 +826,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         deadline is re-read at the top of every pass.
 
         A read that times out returns what arrived, never a discarded prefix, and
-        sets :attr:`body_expired`: the caller decides - the drain answers anyway
-        under its close allowance, and the body reader treats a short body as
-        unusable (`RG-24`, `RD-162`). ``deadline`` is the drain's second-phase
-        allowance; ``None`` is the request's one body budget.
+        the caller decides: the drain answers anyway under its close allowance,
+        and the body reader treats a short body as unusable (`RG-24`, `RD-162`).
+        ``deadline`` is the drain's second-phase allowance; ``None`` is the
+        request's one body budget.
         """
 
         stream = getattr(self, "rfile", None)
@@ -848,19 +844,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         while len(gotten) < count:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                self.body_expired = True
                 break
             connection = getattr(self, "connection", None)
             if connection is not None:
                 try:
                     connection.settimeout(max(remaining, MIN_READ_SECONDS))
                 except OSError:
-                    self.body_expired = True
                     break
             try:
                 chunk = read(count - len(gotten))
             except OSError:
-                self.body_expired = True
                 self._reopen_body_stream()
                 break
             if not chunk:

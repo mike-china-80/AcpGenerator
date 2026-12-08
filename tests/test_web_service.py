@@ -605,7 +605,7 @@ class AbsentStateTests(unittest.TestCase):
 
         sidecar = fixtures.write_stale_wal(self.seeded)
         before = fixtures.census(self.seeded)
-        self.assertEqual(bridge.state_refusal(self.seeded), bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(bridge.state_refusal(self.seeded), bridge.REFUSAL_UNFINISHED_WAL)
         self.assertEqual(fixtures.census(self.seeded), before, "the predicate created a sidecar")
         reply = self.rotate(self.seeded)
         self.assertEqual(reply["code"], bridge.NO_STATE, reply)
@@ -652,7 +652,8 @@ class AbsentStateTests(unittest.TestCase):
 
         The seeded store beside a 512-byte journal sidecar is refused by the
         reader with `REFUSAL_HOT_JOURNAL`; before this check the write service
-        answered `ok` to a dry run on the same root.
+        answered `ok` to a dry run on the same root. The sentence is the
+        journal's own (`RG-28`), not the collapsed "not a console store".
         """
 
         sidecar = self.seeded / f"{bridge.STATE_FILE_NAME}-journal"
@@ -661,7 +662,7 @@ class AbsentStateTests(unittest.TestCase):
         before = (state_file.read_bytes(), sidecar.read_bytes())
         reply = self.rotate(self.seeded)
         self.assertEqual(reply["code"], bridge.NO_STATE, reply)
-        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_HOT_JOURNAL)
         self.assertEqual((state_file.read_bytes(), sidecar.read_bytes()), before)
         # The control: the same store is served once its sidecar is gone.
         sidecar.unlink()

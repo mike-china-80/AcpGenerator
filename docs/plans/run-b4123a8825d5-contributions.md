@@ -1,186 +1,170 @@
-# Contributions for the carriers — implement step, third-review fixes
+# Contributions for the carriers — implement step, sixth-review fixes
 
 Step `implement`, phase `dev`, branch `task/orchestrator-gui-v2.4.0`. This file is the
 input the `documentalist` folds into
 [`../tasks/orchestrator-gui-v2.4.0.md`](../tasks/orchestrator-gui-v2.4.0.md) and
-[`../releases/v2.4.0.md`](../releases/v2.4.0.md). Every figure below was measured in
-this step, at the commit this file lands with; none is a prediction.
+[`../releases/v2.4.0.md`](../releases/v2.4.0.md), and into `CHANGELOG.md`. Every figure
+below was measured in this step at the commit this file lands with; none is a
+prediction.
 
-Round in one line: the six defects (`RG-07`…`RG-12`) and the three missing-evidence
-rows (`RG-13`…`RG-15`) of
-[`run-b4123a8825d5-review-3.md`](run-b4123a8825d5-review-3.md) are **closed**, with
-the decisions `RD-132`…`RD-139` and the closures `RS-136`…`RS-145` recorded in
+Round in one line: the sixth review's six defects (`RG-27`…`RG-32`) and one
+informational row (`RG-33`) are **closed**, with the decisions `RD-170`…`RD-176` and the
+reservation `RS-190`/`RS-191` recorded in
 [`../tasks/run-b4123a8825d5-decisions.md`](../tasks/run-b4123a8825d5-decisions.md).
+No increment moves, no clause changes bucket, and coverage stays 55 + 5 + 3 of 63.
 
 ## A. For `docs/tasks/orchestrator-gui-v2.4.0.md`
 
-### A.1 §4, "Verification results" — replace these two rows and add the new ones
+### A.1 §4, "Verification results" — replace two rows, add four
+
+Replace the full-discover row:
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1972 tests`, `OK (skipped=11)`, exit 0 on **five consecutive runs** (131.8 s, 127.7 s, 123.4 s, 125.2 s, 128.4 s); floor 1860 met on every one (`RD-80`, `RS-143`) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
+| Project driver, full discover | `Ran 1994 tests`, `OK (skipped=11)`, exit 0 at this commit (169.7 s; second run in the annex of §16), after two runs at this count before the sixth-review fixes; floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`, `RS-182`) |
 
-Add, after "Header totality's control (`RG-03`)":
+Replace the row that counts the fifth-review round's items (currently "the four new
+items of the fifth-review round included"): the count is **five** — four in
+`test_web_security` and one in `test_web_gate` — with one item renamed (`RG-33`,
+`RD-175`).
+
+Add these four rows after the existing "A mutating `POST` whose body stalls past the
+budget" row:
 
 | Check | Result |
 | --- | --- |
-| A refused `POST` that carries a body (`RG-07`) | 200 consecutive `403`s with a foreign `Origin` and a body, 50 `404`s and 50 `405`s each answer their status **and** their sentence; with `_drain_body` patched to a no-op the same item is red on 5 of 5 runs (`RD-132`) |
-| The write service's precondition (`RG-08`) | a stamped, schema-less store; a WAL-mode store; a store beside a 512-byte hot journal; a foreign `application_id`; and a store a writer holds all answer `no_state` and gain no byte — and the same call succeeds once the adversary is removed (`RD-133`, `RD-134`) |
-| One percent-encoded `file:` URI (`RG-09`) | a valid store under `…/wei#rd/` is read by `bridge`, `reader` and `gate`, and no byte appears at the truncated prefix (`RD-135`) |
-| The warning filter (`RG-10`) | `server.warning_lines` catches the lower-case `warning` line the shipped `ConsoleServer.handle_error` writes, and does not catch the refusal path's `Error: ` line (`RD-136`) |
-| Clause citations (`RG-11`) | every `R-OG` id cited in `tests/` and `orchestration/` is in force except the two named planted ids; the guard reddened on `['R-OG-8.11']` before the last citation was removed (`RD-137`) |
-| The run page's phase (`R-OG-6.5`) | a forged `staging<script>` prints `unknown` on the page **and** on `views.status_lines(...)[0]`; a recorded `prod` prints `prod` on both; the stored value is never echoed (`RS-145` closed) |
+| The three sidecar causes at the write service (`RG-28`) | one sentence per sidecar, not one for all three: `state_refusal` answers "…carries a hot journal" for `-journal`, "…an abandoned write-ahead log" for `-wal` and "…a residual wal-index" for `-shm`, the same causes and noun phrases the gate and the opener name; with `bridge.REFUSAL_CAUSES` emptied the tier answers "…cannot be read as a console store" again and `test_web_security.TierAgreementTests.test_all_three_tiers_name_a_lone_wal_index_and_not_a_hot_journal` reddens on `service != REFUSAL_STALE_WAL_INDEX` (`RD-171`) |
+| The per-request worst case (`RS-179`) | four requests that never finish their declared body: the answer is readable at **1.754 / 1.774 / 1.768 / 1.758 s**, so the bound is the budget plus the close allowance (`1.0 + 0.75 s`) and not an exact 1.75 s (`RG-30`, `RD-173`) |
+| The post-allowance boundary (`RS-180`) | the same body in two halves answers `400` + 466 readable bytes at **1.2 / 1.6 / 1.7 s** and is lost entirely at **1.8 / 2.0 s** (status `0`, `0` bytes) — the window is the allowance, not the shape of the peer (`RG-31`, `RD-173`) |
+| The two stall items' margin (`RG-29`) | both pause `STALL_PAUSE = 1.2` s, 0.55 s inside the 1.75 s allowance where 1.5 s sat 0.25 s inside it, so a miss reddens as the timing it is rather than as `0 != 400` (`RD-172`) |
 
-### A.2 §2, "What runs today" — one added sentence
+### A.2 §15's "Two consequences" paragraph — replace it
 
-After the sentence on the mutating rows, add: "A root the opener refuses is answered
-`503` with one masked line rather than a closed socket: `RG-08`'s schema limb made that
-refusal reachable at request time, and `_serve_page`/`_serve_json` now open the store
-inside the failure path (`RD-139`)."
+Replace the paragraph beginning "**Two consequences, stated rather than absorbed.**"
+with:
 
-### A.3 §5, "What this cycle does not claim" — add two items
+> **Two consequences, stated rather than absorbed.** The close allowance means a request
+> holds the single serving thread for the body budget plus the allowance (`1.0 + 0.75 s`;
+> measured **1.754–1.774 s** over four never-finished requests, the review's 1.76–1.79 s and
+> the ITSO's 1.754–1.788 s), inside `R-OG-4.11`'s twice-the-budget ceiling (`RS-179`).
+> And a declared remainder that arrives after both allowances loses its own answer —
+> **inside** the allowance it is kept (measured at 1.2, 1.6 and 1.7 s), outside it the
+> close resets and the client reads `0` bytes (1.8 s and beyond), whether the peer paused
+> or kept sending (`RS-180`).
 
-- no unbounded drain: a refusal of a request declaring more than 65 536 bytes still
-  closes with bytes unread (`RS-151`);
-- no claim about a non-persisted journal mode (`PRAGMA journal_mode = memory`), which
-  no second connection can see (`RS-152`).
+### A.3 §15's table — three corrections
 
-### A.4 §6 and §7 — pointer lines
+- The `RG-24` row's "so the answer survives the close" becomes "so the answer survives the
+  close **inside the close allowance**" (`RG-31`).
+- The `RG-25` row's "(`RD-163`, `R-OG-4.9` amendment)" becomes "(`RD-163`, `R-OG-4.13`
+  amendment)" (`RG-32`, `RD-174`).
+- The `RG-25` row's "each named by the gate, the opener and the write service" is now true
+  as written and stays.
 
-- §6 (decisions): "`RD-132`…`RD-139` record this round's eight choices — the drain and
-  its cap, the shared predicate and its schema limb, the header-read journal mode, the
-  one URI constructor, the case-blind filter, the citation guard, `R-A-48` kept as the
-  measured pair, and the `503` the opener now answers."
-- §7 (reservations): "`RS-151`…`RS-153` opened; **eight** rows of `RS-136`…`RS-145`
-  closed with the evidence in the register's §2.13. `RS-141` (`R-A-48`'s amendment)
-  and `RS-142` sit inside that range and **stay in force**, as do `RS-146`, `RS-148`,
-  `RS-149`'s `git check-ignore` limb and `RS-150`."
+### A.4 §15.1's `RG-25` line — amends to three tiers
 
-### A.5 §10, the validate checklist — items 2 and 4
+Replace "shipped, it answers `stale-wal-index` at the gate and the opener" with "shipped, it
+answers `stale-wal-index` at the gate, the opener **and the write service**".
 
-- item 2 becomes: full discover `Ran 1972 tests`, `OK (skipped=11)`, exit 0 on **five
-  consecutive runs**;
-- item 4 becomes: the twelve-module guard set, re-measured at this commit,
-  `Ran 197 tests`, `OK`, `skipped=0`.
+### A.5 A new §16, after §15.1 — the sixth review's six defects and one evidence row
 
-### A.6 A new §13, after §12 — the third review's six findings and their closure
-
-Fold this section verbatim, as `## 13.`, between the present §12 and the Annex:
+Insert before the Annex:
 
 ```markdown
-## 13. The third review's six findings, and their closure
+## 16. The sixth review's six defects and one evidence row, and their closure
 
-[`run-b4123a8825d5-review-3.md`](../plans/run-b4123a8825d5-review-3.md) returned six
-defects and three missing-evidence rows against `495495c`. All nine are closed in this
-commit: the decisions are `RD-132`…`RD-139`, and **eight** reservations are discharged in
-the register's §2.13 (`RS-136`…`RS-140`, `RS-143`…`RS-145`; `RS-141` and `RS-142` sit
-inside that range and stay in force, §7). Every figure below is this step's measurement,
-not the review's.
+[`run-b4123a8825d5-review-6.md`](../plans/run-b4123a8825d5-review-6.md) verified the four
+fifth-review closures on measurement and returned six defects — every one a carrier,
+docstring, register or test-robustness row — plus one informational row. All seven are
+closed in this commit: the decisions are `RD-170`…`RD-176`, and `RS-190`/`RS-191` are opened
+in the register's §2.22 while `RS-179` and `RS-180` are amended to what was measured. No
+increment is at stake and no behaviour on the five reviews' closures is wrong.
 
-| # | Finding | What closed it | Evidence |
+| Finding | What the review returned | What closes it | Where |
 | --- | --- | --- | --- |
-| `RG-07` | the gate is not reliably green, and the cause was shipped: the tier answered `403`/`404`/`405`/`431` before consuming `Content-Length`, so the close carried a reset and the client could lose the answer it had not read | `ConsoleHandler._drain_body` reads and discards the declared body - bounded by the declared length, `MAX_DRAIN_BYTES` (65 536) and the connection timeout - before every early refusal, and `body_consumed` keeps a post-read answer from waiting on an empty stream (`RD-132`) | one item over 200 `403`s with a foreign `Origin` and a body, 50 `404`s and 50 `405`s, each asserting the status **and** the sentence: green on 5 of 5 runs, and red on 5 of 5 with `_drain_body` patched to a no-op |
-| `RG-08` | the write service accepted a root that carried the console's `application_id` and no console schema, and the dry run then wrote ten tables and +90 112 bytes into it; a WAL store and a hot-journal root the reader refuses were accepted too | one predicate, `gate.probe_refusal`, is now the write service's and the opener's own rule: absent, a symlink, a directory or a file that is not a database, a non-empty journal sidecar, a journal mode other than `delete`, a foreign `application_id`, and `sqlite_master` carrying `runs`. It opens the file `mode=ro` and reads two PRAGMAs, one `sqlite_master` row and the file header, so the check itself creates nothing (`RD-133`, `RD-134`) | the stamped-empty dry run answers `no_state` and the file stays at 8 192 bytes; the WAL store, the 512-byte hot journal, the foreign `application_id` and the writer-held store are each refused with the store byte-identical and no sidecar created, and the same call succeeds once the adversary is removed |
-| `RG-09` | the `file:` URI was not percent-encoded, so a root whose path carries `#` made a refusal path create a zero-byte file at the truncated prefix, in `bridge`, `reader` and `gate` | one constructor, `gate.read_only_uri` = `Path(os.path.abspath(...)).as_uri() + "?mode=ro"`, adopted by all three modules (`RD-135`) | one item per module: the store under `…/wei#rd/` is read by `bridge.state_refusal`, by `ReadOnlyStore` and by `gate.application_id_of`, and no byte appears at the truncated prefix; `read_only_uri` contains no `#` |
-| `RG-10` | the zero-`WARNING` control filtered the wrong case: it tested `startswith("WARNING")` while the tier writes `warning`, so a lower-case plant left it green | `server.warning_lines` matches without regard to case, and the refusal item asserts through it (`RD-136`) | the control takes its plant from the shipped writer - `ConsoleServer.handle_error` under a planted exception - and the filter catches it; with the filter back to `WARNING` the control reddens |
-| `RG-11` | a test cited `R-OG-8.11`, which is not in force; a second citation of the same id was in `test_web_service` | both citations now name the clause the items assert (`R-OG-8.6`, `R-OG-8.4`), and `ClauseCitationTests` compares every id cited under `tests/` and `orchestration/` with the spec's own set, with the two planted decoy ids named (`RD-137`) | the guard reddened on `['R-OG-8.11']` before the second citation was removed and is green after; its control asserts the returned id is absent from the spec |
-| `RG-12` | `R-A-48`'s three-path Check does not hold and only a `RD-*` row carried it, with no owner and no reopen condition | the measured two-path equality stands — `web/client.py` imports no network module and delegates the socket to `bridge` — and `RS-141` carries the amendment owed to the next `spec/` write; the stale comment that promised the third path is replaced (`RD-138`) | `tests/test_static_scans.py` asserts the equality it measures and its comment now names `RS-141`; the amendment itself is **owed**, not made, because this run may not write `spec/` |
-| `RG-13` | the implement step's evidence claimed a green the gate does not reliably produce | five consecutive full-discover runs are recorded, not one (`RS-143`) | `Ran 1972 tests`, `OK (skipped=11)` on all five (§4) |
-| `RG-14` | five adversary roots of the write-service precondition had no item: a foreign `application_id`, a writer-held store, a stamped-but-empty database, a WAL store and a metacharacter in the path | the five land as items in `AbsentStateTests`, plus the hot-journal root the review folded in (`RS-144`) | each answers `no_state` with the root unchanged, and each is paired with the control that the same call is served once the adversary is gone |
-| `RG-15` | `R-OG-6.5`'s "the value matches `status` line 1" was asserted nowhere | `PhaseMatchTests` compares the rendered run page's phase with `views.status_lines(...)[0]` on a forged value and on a recorded one (`RS-145`) | the forged `staging<script>` prints `unknown` on both surfaces and is never echoed; the recorded `prod` prints `prod` on both |
+| `RG-27` — `body_expired` is written three times and read nowhere, while its comment says two callers read it | the drain's second phase reacts to `remaining > 0` and the body reader to `len(raw) < length`, so the flag was dead state in the function that bounds a peer-controlled resource, and the `_body_read` docstring carried a second false sentence | the attribute, its comment and both sentences are **deleted**: `hasattr(server.ConsoleHandler, "body_expired")` → `False`, every measurement unchanged, and the 50 `test_web_security` items stay green with the same figures (`RD-170`) | `orchestration/web/server.py` |
+| `RG-28` — the write service names no sidecar cause, and five carriers plus one item name say it does | `bridge.state_refusal` mapped every non-absent probe reason to `REFUSAL_NOT_A_STORE` | `bridge.REFUSAL_CAUSES` maps the three sidecar causes to their own sentence, so the tier now says the file the gate and the opener say; the planted collapse reddens the three-tier item, and the two pinned `test_web_service` items moved to the cause they now receive (`RD-171`) | `orchestration/bridge.py`, `tests/test_web_service.py`, `tests/test_web_security.py` |
+| `RG-29` — the two stall items sit 0.20–0.25 s inside the allowance and a miss reads as `RG-24` returning | kept at 1.6/1.7 s, lost from 1.8 s, while both items paused 1.5 s | both pause a named `STALL_PAUSE = 1.2` s with the margin stated where the constant is declared (`RD-172`) | `tests/test_web_security.py` |
+| `RG-30` — "at most 1.75 × the budget" is exceeded by the carriers' own sample | 1.754–1.788 s measured against a 1.75 s design maximum | every carrier says "the budget plus the close allowance (`1.0 + 0.75 s`; measured 1.754–1.774 s here)", and `RS-179` states the same band (`RD-173`) | note §15, release limitation, `RS-179` |
+| `RG-31` — "the answer survives the close" is worded for a peer that keeps sending | a peer that **stops** for 1.8 s and then sends its declared remainder also loses its answer, on the mutating route and on the refused route | the three sentences are conditioned to "inside the close allowance", and `RS-180` is widened to "a remainder that arrives after both allowances, whether the peer paused or kept sending" (`RD-173`) | `CHANGELOG.md`, note §15, release limitation, `RS-180` |
+| `RG-32` — the owed amendment is labelled `R-OG-4.9 (amendment)`, an id in force for another subject | `4.9` is the store gate, so a `spec/` write applying the amendment would rewrite that clause or duplicate the id | the amendment is renumbered **`R-OG-4.13`** and the header clause `RS-183` owes moves to **`R-OG-4.14`**, which removes the collision the review's own two rows created (`RD-174`) | register §2.3, `RS-183` |
+| `RG-33` — the round's item count is stated one short | 6 added `def test_` less 1 removed is five, `1989 + 5 = 1994` | the note's §4 row says five, four in `test_web_security` and one in `test_web_gate` (`RD-175`) | note §4 |
 
-### Red-first lines measured in the third-review fix round
+`RS-183`…`RS-189` stand as the review recorded them; `RS-184` is carried rather than
+absorbed (`RD-176`), and `RS-189`'s suite budget is re-measured below.
+
+### 16.1 Red-first lines measured in the sixth-review fix round
 
 | Finding | Line |
 | --- | --- |
-| `RG-07` | with `ConsoleHandler._drain_body` patched to a no-op: `5 runs: 0 green, 5 red` on the 300-attempt item; shipped: `5 runs: 5 green` |
-| `RG-08` | with `gate.probe_refusal` replaced by the previous stamp-only predicate: 4 items → 5 red entries (the stamped-empty, WAL and hot-journal roots among them); shipped: 4 green |
-| `RG-09` | with `gate.read_only_uri` replaced by the unencoded form: 3 items → 3 red, and a stray byte at the truncated prefix; shipped: 3 green |
-| `RG-10` | with the filter spelled `WARNING`: the control item reddens, because the shipped writer's line is lower case; shipped: green |
-| `RG-11` | the guard itself, before the last citation was removed: `AssertionError: Lists differ: ['R-OG-8.11'] != []`; after: green |
-| `RG-12` | no line: a reservation with an owner and a reopen condition, not a code change |
-| `RG-13` | no line: five runs of the gate, recorded as five |
-| `RG-14` | no line: the items are new and green on their first run against the fixed predicate; the predicate's red-first line is `RG-08`'s above |
-| `RG-15` | with `views_json.run_detail` returning the raw stored phase: the differential reddens and the page answers `503`; shipped: green |
+| `RG-28` | with `bridge.REFUSAL_CAUSES` patched to `{}`, `state_refusal(<lone -shm root>)` answers "The root carries no console state: state.sqlite3 cannot be read as a console store." and the three-tier item reddens on `service != REFUSAL_STALE_WAL_INDEX`; shipped, the same call answers "…carries a residual wal-index" and the gate, the opener and the write service name one cause |
+| `RG-27` | no red state by construction — deleting dead state cannot change a measurement, which is the review's own conclusion; the check is `hasattr(server.ConsoleHandler, "body_expired")` → `False` and an unchanged `test_web_security` |
+| `RG-29` | the boundary the constant is chosen against, measured here: `400` + 466 bytes at 1.2 / 1.6 / 1.7 s, `0` bytes from 1.8 s on the same fixture |
+| `RG-30` | four samples of a never-finished declared body: 1.754 / 1.774 / 1.768 / 1.758 s, against the 1.75 s design maximum the old sentence called an upper bound |
+| `RG-31` | the same fixture stopped at 1.8 s: status `0`, `0` bytes — the shape the old sentence attributed to a peer that keeps sending |
 ```
 
-The probe scripts are `build/previews/review4/reproof.py` and
-`build/previews/review4/rg07_stability.py`; they are scratchpad, not carriers.
+### A.6 §7 and §10 pointers
 
-### A.7 The Annex — the eight modules and their floors
+Add one line at the end of §7: "`RS-190` and `RS-191` are this step's two new
+reservations: the stall items' client-side pause on a loaded box, and the three cause
+sentences asserted through `state_refusal` with no `AF_UNIX` bind on this host."
 
-| Module | Increment | Items (was) |
-| --- | --- | --- |
-| `test_web_routes` | `W0` | 24 |
-| `test_web_read_api` | `W1` | 44 |
-| `test_web_pages` | `W2` | 30 (was 28) |
-| `test_web_hygiene` | `W2` | 39 (was 37) |
-| `test_web_profiles` | `W3` | 24 |
-| `test_web_providers` | `W4` | 29 |
-| `test_web_service` | `W5` | 71 (was 65) |
-| `test_web_security` | `W6` | 43 (was 41) |
+### A.7 The Annex — unchanged at 315
 
-The eight modules now total **304** (24 / 44 / 30 / 39 / 24 / 29 / 71 / 43). The
-twelve-module guard set, read as one run, is still `Ran 197 tests`, `OK`,
-`skipped=0`.
+No item is added this round: the eight modules read 24 / 44 / 30 / 40 / 24 / 29 / 74 / 50 =
+**315**, and the suite stays at 1994. The guard set is re-measured and stays `Ran 197`,
+`OK`, `skipped=0`.
 
-### A.8 Two census corrections (`RS-147`, `RS-149`)
+## B. For `docs/releases/v2.4.0.md` and `CHANGELOG.md` — the Documentalist's version inputs
 
-- §12's `RG-01` row says `AbsentStateTests` carries "nine items". The class now carries
-  **sixteen**: the six of this round are the stamped-but-empty, WAL, hot-journal,
-  foreign-`application_id`, writer-held and hash-path roots.
-- §4's key-absence row is worded wider than the item behind it: the fixture's store
-  bytes deliberately **do** carry the planted key, so the write limb is evidenced for
-  the read path only. Scope the row to the read path.
+### B.1 "Verification results" — replace two rows, add one
 
-## B. For `docs/releases/v2.4.0.md` — the Documentalist's version inputs
+Replace the full-discover row's count-and-time clause with:
+"`Ran 1994 tests`, `OK (skipped=11)`, exit 0 at this commit (169.7 s), after two runs at the
+same count before the sixth-review fixes; floor 1860 met on every one".
 
-### B.1 "Verification results" — replace the full-discover row and add four
+Replace the row "A mutating `POST` whose body stalls past the budget" with:
 
 | Check | Result |
 | --- | --- |
-| Full discover on the project driver | `Ran 1972 tests`, `OK (skipped=11)`, exit 0 — **five consecutive runs** |
-| Twelve-module guard set | `Ran 197 tests`, `OK`, `skipped=0` |
-| A refused request that carries a body | the refusal arrives: 200 `403`s, 50 `404`s and 50 `405`s with a body each answer their status and sentence (`RG-07`) |
-| A root that is not a console store | refused with `no_state` and no byte created: absent, zero bytes, stamped-but-empty, WAL, foreign `application_id`, hot journal, writer-held, symlinked, a directory, not a database (`RG-08`) |
-| A root whose path contains `#` | read, not fragmented: the store is served and no byte appears at the truncated prefix (`RG-09`) |
+| A mutating `POST` whose body stalls past the budget | `400` with its sentence and **nothing forwarded**: the truncated half is no longer substituted by `{}`, the declared remainder is consumed **inside a fixed close allowance** so the answer survives the close, and the plant that restores both pre-fix halves forwards `{"action": "rotate", "confirm": false}` and loses the answer entirely (`RG-24`, `RG-31`) |
 
-### B.2 "Limitations" — add two lines and amend one
+Add after the "A root beside a lone non-empty `-shm`" row:
 
-- "**The drain that keeps a refusal readable is bounded**: a request declaring more
-  than 65 536 bytes still closes with bytes unread (`RS-151`)."
-- "**The journal mode is read from the file header**, so a non-persisted mode set by a
-  live writer is invisible to the check (`RS-152`)."
-- amend the write-service limitation: the precondition is now the read tier's own
-  predicate — absent, a symlink, a directory, not a database, a foreign
-  `application_id`, a journal mode other than `delete`, a hot journal **and the console
-  schema** — so a stamped but schema-less file is refused instead of being initialised
-  by a dry run (`RD-133`); and `R-A-48`'s import equality names the **two measured**
-  paths, with the amendment to three owed to the next `spec/` write (`RS-141`).
+| Check | Result |
+| --- | --- |
+| The three sidecar causes at the write service | one sentence per file — `hot-journal`, `unfinished-wal`, `stale-wal-index` — so the gate, the read-only opener **and** the write service name the same cause, and a healthy store beside a lone wal-index is never reported as carrying a journal it cannot hold (`RG-25`, `RG-28`) |
 
-### B.3 "Status" — one figure to update
+### B.2 "Limitations" — replace the drain bullet's second half
 
-Replace "suite green at 1957 items with 11 skips" with "suite green at 1972 items with
-11 skips, on five consecutive full-discover runs". The paragraph's last two sentences
-about the merge, the push, the `v2.4.0` branch and the tag stay verbatim: they are the
-console operator's acts, not this run's.
+Replace "A request therefore holds the single serving thread for at most 1.75 × the budget,
+measured 1.47 s for a drip and 1.76–1.78 s for a stalled refusal (`RS-179`), a peer that
+keeps sending past both allowances still loses its own answer (`RS-180`), …" with:
 
-## C. What the Documentalist reported, and how each row was settled
+> A request therefore holds the single serving thread for the body budget plus the close
+> allowance (`1.0 + 0.75 s`; measured **1.754–1.774 s** over four never-finished requests, so
+> the design maximum is a floor on the observation and not an upper bound on it) — `RS-179`.
+> A declared remainder that arrives **after** both allowances loses its own answer, whether
+> the peer paused or kept sending: measured kept at 1.2, 1.6 and 1.7 s and lost from 1.8 s,
+> on the mutating route and on the refused route alike (`RS-180`), …
 
-Folding this file raised seven questions; all seven are settled in the carriers of the
-same commit (`RD-140`), not left as observations:
+and keep the rest of the bullet (65 536 bytes, `RS-151`, the reopen, `RS-181`) verbatim.
 
-1. `RS-136`…`RS-145` was wider than the register's closure: **eight** rows close, and
-   `RS-141`/`RS-142` stay in force. Both carriers and this file now say so by id.
-2. `AbsentStateTests` carries **sixteen** items: the ten the note used to claim plus the
-   six of this round.
-3. "the times below" had no referent: the five run times are now in the note's §4 and in
-   the register's gate rows.
-4. The release document's two overlapping "root with no store" rows are **merged** into
-   one row naming every refused shape.
-5. The duplicated red-first heading is renamed in §13, so each anchor resolves once.
-6. §1 now names this fourth commit and §10's item 15 cites §13's table; §2's precondition
-   enumeration points at `gate.probe_refusal`'s limb list instead of standing as the
-   current one.
-7. The key-absence row is scoped to the read path, as `RS-147` asked.
+### B.3 `CHANGELOG.md` — two sentences
+
+- In the bullet "The console's inbound-body deadline now bounds a peer that keeps sending,
+  and a body it did not read is no longer forwarded": "consumed under a separate fixed close
+  allowance so the answer survives the close rather than being lost to a reset" becomes
+  "consumed under a separate fixed close allowance so the answer survives the close — kept
+  to 1.7 s, lost from 1.8 s — rather than being lost to a reset".
+- In the bullet "A residual `-shm` is named for what it is": "at the gate, the read-only
+  opener and the write service" is now true as written and stays; no edit.
+
+## C. What the Documentalist must not touch
+
+`spec/`, `old_spec/`, any file under `orchestration/` or `tests/`, the register's `RD-*`/
+`RS-*` rows (the Project Lead's carrier), and the two blobs §5 of the register pins. No
+conformance word beside a `BLK-*` code, no secret, token value or absolute local path in any
+carrier, and the CHANGELOG's `Not in force` notice stays verbatim with its `Read with:`
+line.
