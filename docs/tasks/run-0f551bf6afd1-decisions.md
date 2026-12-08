@@ -147,6 +147,69 @@ whose figures describe features this branch does not carry would be the defect
 
 ---
 
+## 3b. Review of `c41d77c`: the increments delivered so far
+
+Reviewed read-only at `c41d77c`, gate interpreter `.venv/Scripts/python.exe`
+3.14.10, census interpreter `/usr/bin/python3` 3.11.16, `git status
+--porcelain` empty before and after. Scope: `P0`, `I1`, `I2a`/`I2b`, `I3`.
+`I4a`, `I4b`, `I5`, `I6` and `I7` are owed (§3a) and are **not** findings.
+
+The tester and the ITSO reviewed independently in separate sessions; the two
+deciding findings below were then re-reproduced by the reviewer rather than
+taken on report (`L17`).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-314 | `P0`, `I2a`/`I2b` and `I3` are recorded **accepted with reservations**; `I1` is **not accepted** | P0's pins and gates reproduce; I2's and I3's modules pass (228 tests over the eight suites this review re-ran); I1 carries three reproduced defects (RF-1…RF-3) and one unwired clause (RF-4) | — | RS-275, RS-282…RS-284 |
+| RD-315 | The red full-gate reading is recorded as a **defect** (`RF-1`), not as an environment flake, because it was reduced to a minimal reproduction | The review ran `-m unittest discover -s tests` twice at `c41d77c`: both `Ran 1834 … FAILED (errors=1, skipped=4)`, the same row. `bridge.serve_in_thread(root).start()` with no `stop()`/`join()` fails the temp-dir cleanup 3 times in 6 with `PermissionError [WinError 32] … state.sqlite3`; the same trial with `stop()` or `join()` fails 0 in 6 | Is a red gate on the operator's own host acceptable for a landing whose note records `OK`? | RS-290 |
+| RD-316 | The ITSO verdict is recorded as **issued and withheld** at blob `6020f2fd…eeed9` / 4674, `PINNED_COMMIT = e01112d` | `RS-275` had it owed; the review re-issued it. In `dev` a withheld verdict blocks nothing (`agents/team_lead.md` rule 10), but the three security findings it raises are defects of the delivered code (`RF-2`, `RF-3`) and of the amendment write (`RS-285`, `RS-286`), and defects do | — | RS-275 (answered), RS-282…RS-288 |
+| RD-317 | The amendment items `S1-42`…`S1-47` are **not** repaired in this step; the four text findings go to the `spec_specialist` as reservations | This step is read-only over `spec/`, `old_spec/` and `agents/`; a write here would move the blob a third time inside the review and void the verdict it just issued | Shall `R-OG-10.6`'s bound be restated non-tautologically, or withdrawn? | RS-285, RS-286, RS-291 |
+| RD-318 | The only file this step writes is this carrier | `AGENTS.md` "Re-pin procedure": no write under `spec/`, no re-pin, no verdict voided | — | — |
+
+### Review findings
+
+Blocking means a defect the implement step can fix (`L16`); each carries its
+reproduction, so a later attempt closes it by re-running that command (`L17`).
+
+| ID | Increment | Finding | Reproduction | Owner |
+| --- | --- | --- | --- | --- |
+| **RF-1** | `I1` | **Blocking.** A started `ServiceThread` that is never stopped or joined keeps the root's `state.sqlite3` locked, so the full gate is red at random. `build_server` starts the service and stops it only when `service.error is not None and bridge.family_available()` (`web/server.py:1642-1649`); on this host the family is absent, so no stop, no join. The row that reddens is `test_web_server.StartupTests.test_the_bind_plants_intercept_the_class_that_opens_the_socket`, which calls `server.main()` with `serve` patched, so `serve()`'s `finally` never runs | two full `discover` runs at `c41d77c`: `Ran 1834 … FAILED (errors=1, skipped=4)`; minimal: start-only fails 3/6, `stop()` 0/6, `join()` 0/6 | developer |
+| **RF-2** | `I1` | **Blocking.** `ServiceThread.stop()` unlinks the endpoint unconditionally (`bridge.py:1378`), so a console **refused** at the bind deletes the incumbent's socket; a third console then binds a second writer on one root — `R-A-43`'s "no second copy" is lost. Reached from `build_server`'s refused-bind path and from `serve()`'s `finally` | POSIX 3.11.16, seeded root: A binds → B refused (`…already holds its endpoint.`) → `stop(B)` → `endpoint exists: False`, A still listening → C **binds** (`C alive: True`). `bridge.py:1365-1381` | developer + tester |
+| **RF-3** | `I1` | **Blocking.** The failed-bind guarantee races the thread it detects: `service.start()` then `if service.error is not None` with no join, so a page can be returned while the refusal is still being recorded — the opposite of `RD-288`'s "stops and joins before one `Error: ` line" | same transcript: `build_server` returned a page, `service.error` set a moment later | developer |
+| **RF-4** | `I1` | **Blocking.** `R-OG-16.4` is unwired: `Store.heartbeat()` (`state.py:784`) has **no production caller**; the stamp is written once at `next_attempt` (`state.py:779`), so after `HEARTBEAT_GRACE_SECONDS` (180 s) `recover()` and `stop()` finish a worker that is still alive — the outcome the clause forbids | `grep -rn "\.heartbeat(" --include=*.py . \| grep -v ^./tests/` → empty; `HEARTBEAT_SECONDS` read nowhere in `orchestration/` | developer |
+| **RF-5** | carrier | **Blocking.** The note's pin table records the **v2.4.0** blob as `New pin` and has no row for the `S1-47` write or its re-pin: `\| New pin \| c0f48f4 \| 7e5988f4…f94c \| 4554 \|` (`docs/tasks/orchestrator-gui-v2.5.0.md:23`). The plan's §5 sentence is absent | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum` → `6020f2fd…eeed9`; `wc -l` → 4674; `pins.PINNED_COMMIT` → `e01112d`; re-pin commit `6541d59` touches `pins.py` alone | note owner |
+| **RF-6** | carrier | **Blocking.** The `P0`+`I1` gate row claims the **pre-landing** count: `Ran 1723 ... OK` (note line 57). The tree at `4d1a297` carries 1752 test methods by the floor's own AST scan (a raw `def test_` grep reads 1757), and 1723 is the pre-landing baseline at `762b96e`, so the row cannot be the post-landing reading | `git archive 4d1a297 tests \| tar -x -C <tmp>` then the floor's `scan_test_methods` → 1752; `tests/test_v250_floor.py` records 1734 after the P0 commit `45e3910` | note owner |
+| **RF-7** | `I3` | **Blocking (coverage).** `R-OG-19.2`'s "no line of another step is present" has no fixture and no assertion: every transcript test writes one step only, so a step page that resolves another step's transcript stays green | `grep -n "another step\|second step\|isolation" tests/test_web_transcript.py` → empty; forcing the resolved step to `plan` reddens on an unrelated sentence, not on leakage | tester |
+| **RF-8** | carrier | **Blocking (false figure).** `RS-274` and `tests/test_v250_floor.py:14` explain a "1726 vs 1723" gap by "the tests the loader does not collect". The module's own scan reads **1723** at `762b96e` and **1834** at HEAD — the same numbers the runner reports. No gap and no exclusion exist | `scan_test_methods(tests)` on `762b96e` → 1723; at HEAD → 1834 | tester |
+| RF-9 | `I2b` | `server.service_state()` cannot be made to fail: forcing `return SERVICE_AVAILABLE, ""` leaves all 1834 green, so the branch that decides `R-OG-13.5`'s disabled-with-reason is the one delivered guard with no control | mutation in a copy: `test_web_usage` 45 OK, `test_web_pages` 30 OK, full `discover` green apart from the copy's own git-dependent rows | tester |
+| RF-10 | `P0` text | `S1-47` says "the web surface adds **nine** modules" while its own list carries **seven** under `orchestration/web/` (24 total, 17 outside). "Nine" regenerates only if the two assets are counted, which are not modules | `grep -c "^orchestration/web/" old_spec/acpgen_and_monitor.spec` → 7; `grep -c "^orchestration/"` → 24 | spec_specialist |
+| RF-11 | `I2a`/`I3` | Eight limbs the plan names have no red-capable control: the five key-absence surfaces omit the sidecar (`<root>/usage/*.json`, `<root>/ollama/models.json`); "reads no proxy variable"; "a raising restorer keeps its named refusal"; P0's Part-D text plant ("Refused in this build" is referenced by no test); `threading` is not scanned while `signal` is; two tautologies (`tests/test_web_providers.py:277-280`, `tests/test_web_runtime.py:87-91`); the gate timing is one sample with no band (180.5 s recorded, 196.0 s measured); the served `data-count-for` slot of `R-OG-12.6` is unasserted | each line named in the tester's §4 (N2–N13) | tester |
+
+### What reproduced as claimed
+
+`Ran 1834 … OK (skipped=4)` on the gate interpreter — four full runs at `c41d77c`: two red for this reviewer, both on `RF-1` alone, and two clean (the tester's `Ran 1834 … OK (skipped=4)`, 196.0 s, and the ITSO's identical reading); `Ran 1802` at `2093c85` and 1834 at `e01112d` by the floor's scan; `tests/test_web_runtime.py` 19 (`skipped=3`), `test_web_usage.py` 45 (`skipped=1`), `test_web_transcript.py` 32, `test_carrier_figures.py` 11, `test_spec_blob_pin.py` 23, `test_spec_authority.py` 6, `test_orchestration_module_manifest.py` 7, `test_design_checklist.py` 47, `test_spec_truthup.py` 44, `test_static_scans.py` 16, `test_release_docs.py` 21; `DECLARED_COUNT = 24` = the 24 module lines = the 24 `.py` files on disk; `FLOOR = contracts.SUITE_FLOOR = 1834`, and a copy with one `def test_` removed reddens it (`1833 not greater than or equal to 1834`); `pins.verdict()` = `pinned`; every pin commit touches `orchestration/pins.py` alone (`7a30598`, `6541d59`); `git status --porcelain -- agents/` empty; no test file deleted and no per-module count lowered (1723 → 1834, `test_web_providers` 29 → 30).
+
+### Reservations opened by this review
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-282 | A closing console unlinks the endpoint it did not bind, and a third console then binds a second writer on one root (`RF-2`) | developer + tester | a test drives A → B refused → `stop(B)`, asserts A's endpoint survives **and** a third bind is refused |
+| RS-283 | The failed-bind "stop and join before one `Error: ` line" guarantee races the thread it detects (`RF-3`) | developer | `build_server` observes the bind outcome deterministically and the plant reddens on a reversal |
+| RS-284 | On `nt` the endpoint sits inside the workspace with no measured mode and `peer_refusal` fails open (`RS-267` understated) | itso + architect | a real `AF_UNIX` peer on `nt` runs the endpoint and peer tests, or the `nt` surface refuses mutations |
+| RS-285 | `R-A-43`'s single-use-authorisation limb and `R-A-44`'s gesture contradict each other; five of six mutating rows spend no token | spec_specialist + itso | the two clauses agree at the next blob and the `nt` gap is named where the gesture is permitted |
+| RS-286 | `R-OG-10.6`'s bound became self-referential while `spec/orchestrator_gui.md` still closes the set at `R-OG-8.1`; the promised duplicate-guard test `test_no_og_clause_is_stated_in_two_files` does not exist | spec_specialist + tester | the test exists and reddens on a planted duplicate, or the two texts are reconciled |
+| RS-287 | `R-OG-9.1`'s "exactly three environment names" is contradicted by `HOME` read in `orchestration/bridge.py:913`, invisible to the scan whose subject is `orchestration/web/` | spec_specialist + itso | the clause admits the fourth name (or the read goes) **and** the scan's subject covers `bridge.py` |
+| RS-288 | No `audit` row for the three new action classes, including the destructive `model`/`uninstall` | developer + spec_specialist | a clause requires one row per mutating action and a test asserts it for all six |
+| RS-289 | No direct access to NVD/OSV/GHSA/KEV/EPSS from the review environment; the consultation reached the reviewer through indexed results only, and no EPSS figure is claimed | itso | the feeds are consulted at the exact commit and source, timestamp and sha are recorded |
+| RS-290 | The gate is not reliably green on the operator's own host (`RF-1`): two of two full runs reddened, and the note records `OK` | tester | three consecutive clean full runs at one reviewed SHA, recorded with their commands |
+| RS-291 | `S1-47`'s "nine modules" does not regenerate from the list it describes (`RF-10`) | spec_specialist | `grep -c "^orchestration/web/"` equals the figure the clause states |
+| RS-292 | Three dependency-intelligence items are outstanding: `pip` 26.2.1 is pinned inside a CVE's affected range (mitigated by hash pinning and by the interpreter), the compromised-intermediate mitigation is vendor-stated and not reproduced here, and `3.14.11` superseded the pinned interpreter one day before this review | developer | the lock is regenerated above `pip 26.2.2` and the interpreter reviewed |
+
+The ITSO's proposed rule text (`R-A-61` endpoint ownership, `R-A-62` peer
+identity as a precondition, `R-A-63` one audit row per mutation) is handed to
+the `spec_specialist` through the next run's OD report; it is **not** in force
+and no code may cite it before an `S1-48` mints it.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
