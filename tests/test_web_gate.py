@@ -176,6 +176,26 @@ class GateVerdictTests(unittest.TestCase):
         with self.assertRaises(gate.GateError):
             gate.admit(measured, allow_degraded=True)
 
+    def test_the_application_id_is_read_through_one_encoded_uri(self):
+        """`RG-09`, `RS-138`: `read_only_uri` is the tree's one `file:` constructor.
+
+        With the unencoded form SQLite read a `#` in the root's path as a fragment
+        start, `?mode=ro` moved into the fragment, the open defaulted to
+        read-write-create, and this module created a zero-byte file at the
+        truncated prefix.
+        """
+
+        root = Path(self.directory.name) / "wei#rd"
+        root.mkdir()
+        state_file = root / "state.sqlite3"
+        seeded = Path(self.directory.name) / "seeded"
+        seeder.seed(seeded, runs=1, running=False, questions=False)
+        state_file.write_bytes((seeded / "state.sqlite3").read_bytes())
+        self.assertNotIn("#", gate.read_only_uri(state_file))
+        self.assertEqual(gate.application_id_of(state_file), APPLICATION_ID)
+        self.assertFalse((Path(self.directory.name) / "wei").exists())
+        self.assertEqual(gate.measure(root).verdict, gate.DEGRADED)
+
     def test_an_unstamped_file_is_unmeasured_and_a_stamped_one_is_not(self):
         unstamped = Path(self.directory.name) / "other" / "state.sqlite3"
         unstamped.parent.mkdir()

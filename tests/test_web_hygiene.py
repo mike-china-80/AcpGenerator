@@ -315,7 +315,12 @@ class ServedMarkupTests(unittest.TestCase):
             self.assertTrue(body[0].isupper())
 
     def test_an_unavailable_store_answers_one_plain_sentence(self):
-        """A stamped store with no schema: the read fails and the answer is one line."""
+        """A stamped store with no schema is refused at the open, one plain sentence.
+
+        `RG-08` made the schema limb part of the opener's precondition, so the
+        answer is a refusal rather than an exception inside the handler; the
+        client reads the same one sentence either way.
+        """
 
         import sqlite3
 
@@ -345,6 +350,49 @@ class ServedMarkupTests(unittest.TestCase):
         self.assertEqual(headers["X-Frame-Options"], "DENY")
         self.assertEqual(headers["Referrer-Policy"], "no-referrer")
         self.assertEqual(headers["Cache-Control"], "no-store")
+
+
+#: The clause ids a test may write without the spec carrying them: **data**, laid
+#: into the refusal-row fixtures so the scan is proved to read a served row and
+#: not a substring (`RG-11`, `RS-140`). Any other unpinned citation reddens
+#: :class:`ClauseCitationTests` rather than passing as a typo.
+PLANTED_CLAUSE_IDS = {"R-OG-12.9", "R-OG-99.9"}
+CLAUSE_PATTERN = re.compile(r"R-OG-\d+\.\d+")
+SPEC_TEXT = (REPO_ROOT / "spec" / "orchestrator_gui.md").read_text(encoding="utf-8")
+
+
+class ClauseCitationTests(unittest.TestCase):
+    """`RS-140`, `RG-11`: every `R-OG` id this tree cites is a clause in force.
+
+    `RV-07`'s class returned in the newest commit - an item citing an id the
+    spec's §8 does not contain - because nothing compared a code-side citation
+    with the spec's own id set. The departure set is named rather than
+    tolerated: the two planted ids are fixture data, and a third entry reddens.
+    """
+
+    def cited(self):
+        found = set()
+        for root in (TESTS_DIR, REPO_ROOT / "orchestration"):
+            for path in sorted(root.rglob("*.py")):
+                found |= set(CLAUSE_PATTERN.findall(path.read_text(encoding="utf-8")))
+        return found
+
+    def test_every_cited_clause_is_in_force(self):
+        in_force = set(CLAUSE_PATTERN.findall(SPEC_TEXT))
+        self.assertTrue(in_force, "an empty id set would pass vacuously")
+        self.assertEqual(sorted(self.cited() - in_force - PLANTED_CLAUSE_IDS), [])
+
+    def test_the_guard_bites_on_the_id_the_review_returned(self):
+        """The control: the returned id is absent from the spec, so it reddens here.
+
+        The id is written in two parts so this module does not itself cite the
+        clause it proves missing.
+        """
+
+        returned = "R-OG-8." + "11"
+        in_force = set(CLAUSE_PATTERN.findall(SPEC_TEXT))
+        self.assertNotIn(returned, in_force)
+        self.assertEqual(sorted({returned} - in_force - PLANTED_CLAUSE_IDS), [returned])
 
 
 class RefusalRowOwnershipTests(unittest.TestCase):

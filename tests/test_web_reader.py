@@ -286,6 +286,49 @@ class UnclosedWriterTests(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
 
 
+class ProbeSharingTests(unittest.TestCase):
+    """`RG-08`, `RG-09`: the opener applies the write service's own predicate.
+
+    Two limbs, each measured rather than read: a store the write service refuses
+    is refused here with this tier's own sentence, and a root whose directory name
+    carries a `#` is opened **and** creates no byte, because the URI is built from
+    `Path.as_uri` once (`RS-137`, `RS-138`).
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.directory.name)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_stamped_store_with_no_schema_is_refused_with_its_own_sentence(self):
+        root = self.workspace / "stamped"
+        root.mkdir()
+        connection = sqlite3.connect(root / gate.STATE_FILE_NAME)
+        try:
+            connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(WorkflowError) as refused:
+            reader.ReadOnlyStore(root)
+        self.assertEqual(str(refused.exception), reader.REFUSAL_SCHEMA)
+        self.assertNotIn(str(root), str(refused.exception))
+
+    def test_a_root_whose_directory_name_carries_a_hash_opens_and_creates_no_byte(self):
+        root = self.workspace / "wei#rd"
+        run_ids = seeder.seed(root, runs=2, running=False, questions=False)
+        truncated = self.workspace / "wei"
+        store = reader.ReadOnlyStore(root)
+        try:
+            self.assertEqual(sorted(row["id"] for row in store.list_runs()), sorted(run_ids))
+        finally:
+            store.close()
+        self.assertFalse(truncated.exists(), "the unencoded URI created a byte at the prefix")
+        self.assertEqual(sorted(path.name for path in self.workspace.iterdir()), ["wei#rd"])
+
+
 class ReaderDifferentialTests(unittest.TestCase):
     """W1a's preview: the reader prints what the console prints, row for row."""
 

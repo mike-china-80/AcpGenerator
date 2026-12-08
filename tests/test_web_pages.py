@@ -31,9 +31,12 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import sqlite3  # noqa: E402
+
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
-from orchestration.web import server  # noqa: E402
+from orchestration import views  # noqa: E402
+from orchestration.web import reader, server  # noqa: E402
 
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
 ASSETS = WEB_ROOT / "assets"
@@ -172,6 +175,69 @@ class DocumentMatrixTests(unittest.TestCase):
                 _path, body = self.body(pattern)
                 for value in TABINDEX.findall(body):
                     self.assertLessEqual(int(value), 0, f"tabindex={value} in {pattern}")
+
+
+class PhaseMatchTests(unittest.TestCase):
+    """`R-OG-6.5`: the page's phase is `status` line 1's phase (`RG-15`).
+
+    The clause's Check is "the value matches `status` line 1", and no item
+    compared the two. Both surfaces read `views.phase_label`, so a stored value
+    outside the closed phase set prints the same word on both - which is what the
+    differential measures, on a forged value rather than on a clean one.
+    """
+
+    PHASE_IN_PAGE = re.compile(r", phase ([^.]+)\.</p>")
+
+    def running_with_phase(self, stored):
+        def build(root):
+            run_ids = seeder.seed(root, runs=1, running=False, questions=False)
+            connection = sqlite3.connect(root / "state.sqlite3")
+            try:
+                connection.execute("UPDATE runs SET phase = ?", (stored,))
+                connection.commit()
+            finally:
+                connection.close()
+            return run_ids
+
+        return fixtures.RunningServer(build=build)
+
+    def test_a_forged_phase_prints_the_same_word_on_the_page_and_on_status(self):
+        running = self.running_with_phase("staging<script>")
+        run_id = running.run_ids[0]
+        try:
+            status, _headers, body = running.get(f"/runs/{run_id}")
+            store = reader.ReadOnlyStore(running.root)
+            try:
+                line = views.status_lines(store, run_id, recover=False)[0]
+            finally:
+                store.close()
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        matched = self.PHASE_IN_PAGE.search(body)
+        self.assertIsNotNone(matched, "the run page prints its phase")
+        page_phase = matched.group(1)
+        self.assertIn(f"phase {page_phase}", line, "the page and status line 1 disagree")
+        self.assertEqual(page_phase, views.PHASE_UNKNOWN)
+        self.assertNotIn("staging", body, "the stored value is echoed, not mapped")
+
+    def test_a_recorded_phase_prints_itself_on_both_surfaces(self):
+        """The control: a phase the console records is not mapped to `unknown`."""
+
+        running = self.running_with_phase("prod")
+        run_id = running.run_ids[0]
+        try:
+            _status, _headers, body = running.get(f"/runs/{run_id}")
+            store = reader.ReadOnlyStore(running.root)
+            try:
+                line = views.status_lines(store, run_id, recover=False)[0]
+            finally:
+                store.close()
+        finally:
+            running.close()
+        page_phase = self.PHASE_IN_PAGE.search(body).group(1)
+        self.assertEqual(page_phase, "prod")
+        self.assertIn("phase prod", line)
 
 
 class RefreshToggleTests(unittest.TestCase):

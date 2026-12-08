@@ -127,6 +127,20 @@ CONNECT_TIMEOUT_SECONDS = 10
 MAX_HEADER_BYTES = 8192
 MAX_HEADER_COUNT = 40
 
+# The most request-body bytes an early refusal reads and discards before it
+# answers (`RG-07`). A refusal is decided from the headers, so the body is
+# unconsumed; closing a socket with inbound bytes unread makes Windows answer
+# with a reset, which can discard the response the client has not read yet. The
+# drain is bounded by this cap, by the declared `Content-Length` and by the
+# connection timeout, so a peer that declares more than it sends costs one
+# timeout and never an unbounded read.
+MAX_DRAIN_BYTES = 65536
+
+# The word a warning line starts with (`R-OG-9.1`, `RG-10`), matched without
+# regard to case: the tier writes `warning` in lower case, so a filter for the
+# upper-case spelling matched nothing the tier writes and could not redden.
+WARNING_WORD = "warning"
+
 BANNER_FIRST = "orchestrator web console - read-only, loopback only"
 BANNER_SECOND = "listening on http://{authority}"
 
@@ -720,6 +734,18 @@ def render_page(store, authority, verdict):
     return render_document(_template(), "/", body, aside)
 
 
+def warning_lines(lines):
+    """The warning lines among ``lines``, matched without regard to case (`RG-10`).
+
+    The tier writes ``warning`` in lower case, so the filter is the one place the
+    clause's limb is asserted, and it is case-blind on purpose: an upper-case
+    filter matched nothing the tier writes and could not fail, which is the
+    vacuity `RG-03` closed one control earlier.
+    """
+
+    return [line for line in lines if line.lower().startswith(WARNING_WORD)]
+
+
 class ConsoleHandler(BaseHTTPRequestHandler):
     """One request at a time, one fixed route table, five headers on every answer."""
 
@@ -730,6 +756,44 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     # The route template this request matched, for the log line only. A class
     # attribute so the library's own early `log_request` sees the marker.
     matched = UNMATCHED_TEMPLATE
+    # Whether this request's declared body has been read in full, so an answer
+    # that follows a read does not drain a stream already at its end (`RG-07`).
+    body_consumed = False
+
+    def _drain_body(self):
+        """Read and discard the declared request body before an early refusal.
+
+        The tier decides `403`, `404`, `405` and `431` from the headers alone, so
+        the body those headers declared is still inbound when the answer is
+        written; closing the socket with bytes unread makes Windows answer with a
+        reset, and a reset can discard the answer the client has not read yet
+        (`RG-07`). The drain is bounded three ways - the declared length,
+        :data:`MAX_DRAIN_BYTES` and the connection timeout - and its outcome is
+        never reported: a body this tier cannot read is a body the refusal does
+        not need. A request whose body an earlier call already read is skipped,
+        because reading past the declared length would wait for bytes no client
+        is sending.
+        """
+
+        if self.body_consumed:
+            return
+        headers = getattr(self, "headers", None)
+        stream = getattr(self, "rfile", None)
+        if headers is None or stream is None:
+            return
+        try:
+            remaining = min(int(headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
+        except (TypeError, ValueError):
+            return
+        while remaining > 0:
+            try:
+                chunk = stream.read(min(remaining, MAX_DRAIN_BYTES))
+            except OSError:
+                return
+            if not chunk:
+                return
+            remaining -= len(chunk)
+        self.body_consumed = True
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).
@@ -756,6 +820,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
         self.close_connection = True
         self.matched = UNMATCHED_TEMPLATE
+        self._drain_body()
         payload = BODY_MALFORMED.encode("utf-8")
         self.send_response(code)
         for name, value in HEADERS:
@@ -885,7 +950,15 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 snapshot, self.server.authority, self.server.verdict
             ))
             return
-        store = ReadOnlyStore(self.server.root)
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES as exc:
+            # A root the opener refuses is answered as unavailable rather than
+            # closed without a status line: the refusal is one sentence and the
+            # client reads it (`RG-08`, `RD-33`).
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._send(503, BODY_UNAVAILABLE)
+            return
         try:
             try:
                 if target == "":
@@ -913,7 +986,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         """One projection from one opener, one stderr line, no side effect."""
 
         target = row[2].split(":", 1)[1]
-        store = ReadOnlyStore(self.server.root)
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._read_line(503)
+            self._send(503, BODY_UNAVAILABLE)
+            return
         try:
             try:
                 payload = projection(target, store, params, query, self.server)
@@ -954,6 +1033,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         target = row[2].split(":", 1)[1]
         payload = self._read_body()
         if payload is None:
+            self._drain_body()
             self._read_line(400)
             self._send(400, views_json.as_json({"error": BODY_MALFORMED}),
                        content_type=JSON_TYPE)
@@ -1001,6 +1081,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if length < 0 or length > MAX_BODY_BYTES:
             return None
         raw = self.rfile.read(length) if length else b""
+        self.body_consumed = True
         if not raw:
             return {}
         try:
@@ -1013,18 +1094,22 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         # Set before any answer, so a refusal logs the marker and not the target.
         self.matched = UNMATCHED_TEMPLATE
         if self._header_cap_exceeded():
+            self._drain_body()
             self._send(431, BODY_TOO_LARGE)
             return
         if not self._host_ok() or not self._origin_ok(method):
+            self._drain_body()
             self._send(403, BODY_FORBIDDEN)
             return
         row, params, status = match_route(method, self.path)
         if row is not None:
             self.matched = row[0]
         if status == 404:
+            self._drain_body()
             self._send(404, BODY_NOT_FOUND)
             return
         if status == 405:
+            self._drain_body()
             self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
             return
         if row[2].startswith("json:"):

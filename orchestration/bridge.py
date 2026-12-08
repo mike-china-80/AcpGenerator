@@ -24,15 +24,18 @@ is a skip.
 path here sends a signal, calls ``os.kill`` or spawns anything but the documented
 launch argv.
 
-**No console state, no service** (`RS-127`, `RG-01`). :func:`state_refusal` is the
-reader's own precondition applied here: a root whose ``state.sqlite3`` is absent,
-is a symlink or a directory, is not a SQLite database, or carries an
-``application_id`` that is not the console's answers :data:`NO_STATE` and
-**creates nothing**, so a mistyped ``--root`` is refused instead of initialised
-and a dry run cannot bring a store into existence - a zero-byte file included. The
-test opens the file ``mode=ro`` and reads one PRAGMA, so the check itself writes
-nothing. The gate answers ``UNMEASURED`` and the reader refuses the same file; this
-is the third tier applying the same rule rather than being the one that writes.
+**No console state, no service** (`RS-127`, `RG-01`, `RG-08`). :func:`state_refusal`
+is :func:`orchestration.web.gate.probe_refusal` - the reader's own predicate, one
+function shared by the two tiers: a root whose ``state.sqlite3`` is absent, is a
+symlink or a directory, is not a SQLite database, carries a journal mode other
+than ``delete``, carries a non-empty journal sidecar, carries an
+``application_id`` that is not the console's, or carries no console schema
+answers :data:`NO_STATE` and **creates nothing**, so a mistyped ``--root`` is
+refused instead of initialised and a dry run cannot bring a store into existence -
+a zero-byte file and a stamped-but-empty one included. The probe opens the file
+``mode=ro``, so the check itself writes nothing. The gate answers ``UNMEASURED``
+and the reader refuses the same roots; this is the third tier applying the same
+rule rather than being the one that writes.
 
 **The token.** :func:`run_control` mints the single-use token through the store,
 holds it in this process and spends it inside the same transaction as the
@@ -57,14 +60,14 @@ PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
 import json
 import os
 import socket
-import sqlite3
 import subprocess
 import sys
 import threading
 from contextlib import ExitStack
 from pathlib import Path
 
-from .state import APPLICATION_ID, Store, WorkflowError, token_prefix
+from .state import Store, WorkflowError, token_prefix
+from .web import gate
 
 #: The one endpoint literal (`R-OG-14.1`, `RD-62`).
 ENDPOINT_NAME = "service.sock"
@@ -150,43 +153,33 @@ def family_available():
 def state_refusal(root):
     """The refusal sentence for a root this service may not write, or ``None``.
 
-    The reader's own precondition, read the cheap way rather than by opening a
-    `Store` - which would answer "does this root carry state?" by making it
-    (`RS-127`). Three facts are decisive and each is measured:
+    :func:`orchestration.web.gate.probe_refusal` is the whole check (`RG-08`,
+    `RS-137`), so the write service and the read tier apply **one** predicate to
+    one root: ``state.sqlite3`` absent, a symlink, a directory or a file that is
+    not a database, a non-empty journal sidecar, a ``journal_mode`` other than
+    ``delete``, an ``application_id`` that is not the console's, and a stamped
+    file carrying no console schema. The last two are the ones that mattered: the
+    stamp alone accepted a schema-less file, and `Store.__init__` then wrote ten
+    tables into it on a **dry run**, and a hot-journal or WAL root the reader
+    refuses was accepted here.
 
-    * ``state.sqlite3`` absent: no console state at that root;
-    * a symlink, a directory or any file that is not a SQLite database: refused
-      before the open, the same rule the rotation walk applies to a transcript;
-    * a database whose ``application_id`` is not the console's: the read tier
-      refuses exactly this file (`reader.REFUSAL_APPLICATION`), so the two tiers
-      answer the same root the same way. A **zero-byte** file is the case that
-      matters - `is_file()` alone accepted it and `Store.__init__` then wrote a
-      whole schema into it on a dry run. A store another writer holds during the
-      read lands here too, fail-closed (`RS-135`).
-
-    The connection is ``mode=ro``, so the test itself writes nothing, and no
-    sentence carries a path (`R-OG-8.4`).
+    Asking `Store` would answer "does this root carry state?" by making it
+    (`RS-127`), so the probe opens the file ``mode=ro`` and reads three PRAGMAs
+    and one `sqlite_master` row: the check itself writes nothing, and no sentence
+    carries a path (`R-OG-8.4`).
     """
 
-    path = Path(root) / STATE_FILE_NAME
-    if path.is_symlink():
+    try:
+        reason = gate.probe_refusal(root)
+    except gate.StateLocked:
+        # A writer holds the store: refused fail-closed rather than waited on
+        # (`RS-135`), which is the same answer the read tier gives.
         return REFUSAL_NOT_A_STORE
-    if not path.exists():
+    if reason is None:
+        return None
+    if reason == gate.PROBE_ABSENT:
         return REFUSAL_NO_STATE
-    if not path.is_file():
-        return REFUSAL_NOT_A_STORE
-    try:
-        connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
-    except sqlite3.Error:
-        return REFUSAL_NOT_A_STORE
-    try:
-        if connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
-            return REFUSAL_NOT_A_STORE
-    except sqlite3.Error:
-        return REFUSAL_NOT_A_STORE
-    finally:
-        connection.close()
-    return None
+    return REFUSAL_NOT_A_STORE
 
 
 def connect(root):

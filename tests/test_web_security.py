@@ -150,7 +150,7 @@ class RouteShapeTests(unittest.TestCase):
                 self.assertNotIn("answer", row[0])
 
     def test_every_protocol_code_has_a_status(self):
-        """`R-OG-8.11`: a code with no status would reach the client as a `502`.
+        """`R-OG-8.6`: a code with no status would reach the client as a `502`.
 
         `no_state` is the one this fix round adds (`RS-127`); the equality is what
         makes the next code a mapped one rather than a guessed one, and it reads
@@ -573,9 +573,62 @@ class MutatingRouteTests(unittest.TestCase):
             )
         self.assertEqual(status, 503)
         lines = stream.getvalue().splitlines()
-        self.assertEqual([line for line in lines if line.startswith("WARNING")], [])
+        self.assertEqual(server.warning_lines(lines), [])
         self.assertEqual(len([line for line in lines if line.startswith("Error: ")]), 1)
         self.assertEqual(fixtures.snapshot(self.running.root), before)
+
+    def test_the_warning_filter_catches_the_lower_case_line_the_tier_writes(self):
+        """The control `RG-10` asked for: the filter can redden (`RS-139`).
+
+        Every warning this tier writes is lower case, so the previous
+        `startswith("WARNING")` filter matched nothing the tier produces and a
+        planted warning line left the item green. This item takes the planted line
+        from the shipped writer - `ConsoleServer.handle_error`, the one path that
+        writes a warning outside a read - and asserts that the same filter catches
+        it and that a refusal's own lines are not caught.
+        """
+
+        stream = io.StringIO()
+        try:
+            raise RuntimeError("planted upstream failure")
+        except RuntimeError:
+            with redirect_stderr(stream):
+                self.running.server.handle_error(None, None)
+        planted = server.warning_lines(stream.getvalue().splitlines())
+        self.assertEqual(len(planted), 1, planted)
+        self.assertTrue(planted[0].startswith("warning "), planted[0])
+        self.assertIn("RuntimeError", planted[0])
+        self.assertEqual(server.warning_lines(["Error: the host-side write service is unavailable."]), [])
+        self.assertEqual(server.warning_lines(["WARNING spelled in upper case"]),
+                         ["WARNING spelled in upper case"])
+
+    def test_a_refused_post_that_carries_a_body_keeps_its_answer(self):
+        """`R-OG-8.5`, `RG-07`: the refusal is read, not reset.
+
+        The tier answers `403`, `404` and `405` from the headers alone, so before
+        this fix the close carried the declared body unread; on Windows that is a
+        reset, and the client could lose the answer it had not read - two of five
+        full-discover runs were red with `ConnectionAbortedError`. The body is now
+        drained before the answer, and each of the early refusals is measured 200,
+        50 and 50 times.
+        """
+
+        body = json.dumps({"verb": "stop", "confirm": True})
+        cases = (
+            (f"/api/runs/{self.run_id}/control", {"Origin": "http://evil.example"},
+             403, server.BODY_FORBIDDEN, 200),
+            ("/api/nothing", {"Origin": self.running.origin}, 404, server.BODY_NOT_FOUND, 50),
+            ("/api/runs", {"Origin": self.running.origin}, 405, server.BODY_METHOD, 50),
+        )
+        for path, extra, expected, sentence, attempts in cases:
+            with self.subTest(path=path, status=expected):
+                headers = {"Content-Type": "application/json"} | extra
+                for _attempt in range(attempts):
+                    status, _headers, received = self.running.request(
+                        "POST", path, headers=headers, body=body
+                    )
+                    self.assertEqual(status, expected, received)
+                    self.assertEqual(received, sentence)
 
     def test_a_foreign_origin_answers_403_without_a_service_call(self):
         before = fixtures.snapshot(self.running.root)

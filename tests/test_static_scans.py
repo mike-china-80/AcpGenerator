@@ -25,8 +25,11 @@ NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowse
 # `R-A-48` is two equalities over two roots (`RD-79`): the served tier's own set
 # under `orchestration/`, and the read-only acpgen GUI's set under `acpgen/`. They
 # are kept apart so a module joining the tier never widens the acpgen equality
-# and the GUI never enters the tier's. The host-side service's client joins the
-# tier set with the increment that lands it.
+# and the GUI never enters the tier's. The tier set is the **measured** pair, not
+# the plan's predicted three (`RD-99`, `RD-128`): `web/client.py` imports no
+# network module and delegates the socket to `orchestration.bridge`, so the
+# authority's three-path Check does not hold and `RS-141` carries the amendment
+# owed to the next `spec/` write.
 TIER_NETWORK_ALLOWLIST = {
     "orchestration/web/server.py",
     "orchestration/bridge.py",

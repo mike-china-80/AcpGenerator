@@ -48,6 +48,7 @@ import support.renderer_fixtures as renderer_fixtures  # noqa: E402
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import bridge, state, transcripts  # noqa: E402
+from orchestration.web import gate  # noqa: E402
 
 
 def audit_count(root):
@@ -459,7 +460,7 @@ class AbsentStateTests(unittest.TestCase):
         self.assertEqual(fixtures.snapshot(self.seeded), before)
 
     def test_the_refusal_carries_no_path_and_no_byte_of_the_root(self):
-        """`R-OG-8.4`, `R-OG-8.11`: one sentence, no local path, no echo."""
+        """`R-OG-8.4`: one sentence, no local path, no echo of the root."""
 
         for root in (self.absent, self.empty):
             reply = self.rotate(root)
@@ -526,6 +527,126 @@ class AbsentStateTests(unittest.TestCase):
             reply = self.rotate(self.empty)
         self.assertEqual(reply["code"], bridge.NO_STATE, reply)
         self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+
+    def test_a_stamped_store_with_no_schema_is_refused_and_not_initialised(self):
+        """`RG-08`, `RS-137`: a stamp is not a console store, and the dry run writes nothing.
+
+        Measured before this check: an `application_id`-stamped file with no
+        tables was accepted, the dry run answered `ok`, and the file grew from
+        8 192 bytes to 94 208 with ten tables in it. The schema limb is the one
+        neither tier had.
+        """
+
+        stamped = self.empty / bridge.STATE_FILE_NAME
+        connection = sqlite3.connect(stamped)
+        try:
+            connection.execute(f"PRAGMA application_id = {state.APPLICATION_ID}")
+            connection.commit()
+        finally:
+            connection.close()
+        before = stamped.read_bytes()
+        reply = self.rotate(self.empty)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(stamped.read_bytes(), before, "the dry run wrote a schema into a stamped file")
+        self.assertEqual(sorted(path.name for path in self.empty.iterdir()),
+                         [bridge.STATE_FILE_NAME])
+
+    def test_a_wal_store_is_refused_and_no_sidecar_is_created(self):
+        """`RG-08`: the reader refuses a journal mode other than `delete`; so does this tier."""
+
+        root = self.workspace / "wal"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        state_file = root / bridge.STATE_FILE_NAME
+        connection = sqlite3.connect(state_file)
+        try:
+            self.assertEqual(connection.execute("PRAGMA journal_mode = wal").fetchone()[0], "wal")
+        finally:
+            connection.close()
+        # The switch itself may leave the two WAL sidecars behind; the item is
+        # about what the *probe* creates, and opening a WAL store would create
+        # them, so the limb is read from the header before any open.
+        for name in (f"{bridge.STATE_FILE_NAME}-wal", f"{bridge.STATE_FILE_NAME}-shm"):
+            (root / name).unlink(missing_ok=True)
+        before = (sorted(path.name for path in root.iterdir()), state_file.read_bytes())
+        reply = self.rotate(root)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual((sorted(path.name for path in root.iterdir()), state_file.read_bytes()),
+                         before, "a refusal path created a sidecar or moved a byte")
+
+    def test_a_hot_journal_root_is_refused_and_the_sidecar_is_kept(self):
+        """`RS-137`: the limb the write service was missing, measured on the safe path.
+
+        The seeded store beside a 512-byte journal sidecar is refused by the
+        reader with `REFUSAL_HOT_JOURNAL`; before this check the write service
+        answered `ok` to a dry run on the same root.
+        """
+
+        sidecar = self.seeded / f"{bridge.STATE_FILE_NAME}-journal"
+        sidecar.write_bytes(b"\0" * 512)
+        state_file = self.seeded / bridge.STATE_FILE_NAME
+        before = (state_file.read_bytes(), sidecar.read_bytes())
+        reply = self.rotate(self.seeded)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual((state_file.read_bytes(), sidecar.read_bytes()), before)
+        # The control: the same store is served once its sidecar is gone.
+        sidecar.unlink()
+        self.assertIsNone(bridge.state_refusal(self.seeded))
+
+    def test_a_foreign_application_id_is_refused(self):
+        root = self.workspace / "foreign"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        state_file = root / bridge.STATE_FILE_NAME
+        connection = sqlite3.connect(state_file)
+        try:
+            connection.execute("PRAGMA application_id = 7")
+            connection.commit()
+        finally:
+            connection.close()
+        before = state_file.read_bytes()
+        reply = self.rotate(root)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(state_file.read_bytes(), before)
+
+    def test_a_store_a_writer_holds_is_refused_and_the_writer_commits(self):
+        """`RS-135`, `DBA-OG-02`: refused fail-closed, and the paired write still lands."""
+
+        state_file = self.seeded / bridge.STATE_FILE_NAME
+        writer = sqlite3.connect(state_file, timeout=gate.BUSY_TIMEOUT_SECONDS)
+        writer.execute("BEGIN EXCLUSIVE")
+        try:
+            reply = self.rotate(self.seeded)
+        finally:
+            writer.rollback()
+            writer.close()
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        # Two controls: the released store passes the predicate, and the dry run is
+        # answered - a refusal that outlived the writer would fail here.
+        self.assertIsNone(bridge.state_refusal(self.seeded))
+        self.assertEqual(self.rotate(self.seeded)["code"], bridge.OK)
+
+    def test_a_root_whose_path_carries_a_hash_is_served_without_a_stray_byte(self):
+        """`RG-09`, `RS-138`: the `file:` URI is percent-encoded, so `#` is not a fragment.
+
+        Measured before this check: SQLite read the unencoded URI's `#` as a
+        fragment start, `?mode=ro` moved into the fragment, the open defaulted to
+        read-write-create, and a valid store under `…/wei#rd/` was refused **and**
+        answered with a zero-byte `…/wei` at the truncated prefix.
+        """
+
+        root = self.workspace / "wei#rd"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        truncated = self.workspace / "wei"
+        self.assertIsNone(bridge.state_refusal(root), "the valid store is read, not refused")
+        reply = self.rotate(root)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertFalse(truncated.exists(), "a refusal path created a byte at the truncated prefix")
+        self.assertEqual(sorted(path.name for path in self.workspace.iterdir()),
+                         ["empty", "seeded", "wei#rd"])
 
     def test_the_predicate_answers_both_kinds_of_root(self):
         """The predicate the two call sites share: no sentence for a store, one otherwise."""

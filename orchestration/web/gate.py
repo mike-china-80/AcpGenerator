@@ -25,6 +25,11 @@ Two environment names are read here and nowhere else. ``ORCHESTRATOR_GUI_BIND``
 is read once, before the bind, only to refuse a value that is not the loopback
 authority, and it is never echoed - the refusal is one fixed sentence. The third
 name, ``ORCHESTRATOR_GUI_VERBOSE``, is read by the server for its log level.
+
+One predicate and one URI are shared with the other two tiers that read the store
+(`RG-08`, `RG-09`): :func:`probe_refusal` is the read tier's and the write
+service's single answer to "is this root a console store", and
+:func:`read_only_uri` is the one percent-encoded ``file:`` URI this tree opens.
 """
 
 import os
@@ -54,6 +59,29 @@ STATE_FILE_NAME = "state.sqlite3"
 # A journal beside the state file is a transaction a writer did not finish. The
 # read tier never rolls one back, so a non-empty sidecar is refused (`RD-27`).
 JOURNAL_SIDECAR = f"{STATE_FILE_NAME}-journal"
+# The one journal mode a store may be read in: a WAL or memory store carries a
+# sidecar a read could bring into existence.
+JOURNAL_MODE_REQUIRED = "delete"
+# SQLite records the journal mode in the file header's two version bytes, at
+# offset 18: `1`/`1` is the rollback journal and `2`/`2` is WAL. The limb is read
+# from those bytes because **opening** a WAL store - even `mode=ro` - creates its
+# `-wal` and `-shm` files, and a check that creates nothing may not do that.
+JOURNAL_HEADER_OFFSET = 18
+LEGACY_JOURNAL_BYTE = 1
+# The one table whose presence makes a stamped file a console store (`RG-08`).
+CONSOLE_TABLE = "runs"
+
+# The reasons one read-only probe refuses a root (`RG-08`), one per limb, named
+# here so the two tiers that share the predicate can answer each in their own
+# sentence rather than by a path or a SQLite message.
+PROBE_ABSENT = "absent"
+PROBE_SYMLINK = "symlink"
+PROBE_NOT_A_FILE = "not-a-file"
+PROBE_HOT_JOURNAL = "hot-journal"
+PROBE_JOURNAL_MODE = "journal-mode"
+PROBE_NOT_A_DATABASE = "not-a-database"
+PROBE_APPLICATION = "application-id"
+PROBE_NO_SCHEMA = "no-schema"
 # Beyond the owner, in the POSIX permission sense the mode records.
 GROUP_AND_OTHER_BITS = 0o077
 # The gate waits no longer than the read tier before it calls a held store
@@ -138,6 +166,86 @@ def hot_journal(root):
         return True
 
 
+def read_only_uri(state_file):
+    """The one ``file:`` URI a read-only open uses, percent-encoded (`RG-09`).
+
+    Built from `Path.as_uri`, so a `#` or a `?` in the root's own path stays an
+    escape instead of becoming a fragment or a query. The unencoded form moved
+    `?mode=ro` into the fragment, the open then defaulted to read-write-create,
+    and a refusal path created a zero-byte file at the truncated prefix - in this
+    module, in :mod:`orchestration.web.reader` and in :mod:`orchestration.bridge`.
+    """
+
+    return Path(os.path.abspath(state_file)).as_uri() + "?mode=ro"
+
+
+def probe_refusal(root):
+    """The reason ``root`` is not a console store, or ``None``; creates nothing.
+
+    The one predicate the read tier and the write service share (`RG-08`,
+    `RS-137`): the root's own ``state.sqlite3`` must be present, a regular file
+    and not a symlink; no non-empty journal sidecar may sit beside it; and the
+    file must open ``mode=ro`` as a database in ``delete`` journal mode, carrying
+    the console's ``application_id`` **and** the console schema. The stamp alone
+    was the hole: an `application_id`-stamped file with no tables was accepted by
+    the write service, and the dry run wrote ten tables into it.
+
+    A refusal answers a :data:`PROBE_*` reason rather than a sentence, so each
+    caller names the cause in its own vocabulary; a root a writer holds raises
+    :class:`StateLocked` so the caller can answer that limb too.
+    """
+
+    root = Path(root)
+    state_file = root / STATE_FILE_NAME
+    if state_file.is_symlink():
+        return PROBE_SYMLINK
+    if not state_file.exists():
+        return PROBE_ABSENT
+    if not state_file.is_file():
+        return PROBE_NOT_A_FILE
+    if hot_journal(root):
+        return PROBE_HOT_JOURNAL
+    try:
+        with open(state_file, "rb") as stream:
+            stream.seek(JOURNAL_HEADER_OFFSET)
+            version = stream.read(2)
+    except OSError:
+        return PROBE_NOT_A_DATABASE
+    if len(version) == 2 and version != bytes((LEGACY_JOURNAL_BYTE, LEGACY_JOURNAL_BYTE)):
+        return PROBE_JOURNAL_MODE
+    try:
+        connection = sqlite3.connect(
+            read_only_uri(state_file), uri=True, timeout=BUSY_TIMEOUT_SECONDS
+        )
+    except sqlite3.OperationalError as exc:
+        if is_locked(exc):
+            raise StateLocked(str(exc)) from exc
+        return PROBE_NOT_A_DATABASE
+    except sqlite3.Error:
+        return PROBE_NOT_A_DATABASE
+    try:
+        journal = connection.execute("PRAGMA journal_mode").fetchone()[0]
+        if str(journal).lower() != JOURNAL_MODE_REQUIRED:
+            return PROBE_JOURNAL_MODE
+        if connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
+            return PROBE_APPLICATION
+        present = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (CONSOLE_TABLE,),
+        ).fetchone()
+        if present is None:
+            return PROBE_NO_SCHEMA
+    except sqlite3.OperationalError as exc:
+        if is_locked(exc):
+            raise StateLocked(str(exc)) from exc
+        return PROBE_NOT_A_DATABASE
+    except sqlite3.Error:
+        return PROBE_NOT_A_DATABASE
+    finally:
+        connection.close()
+    return None
+
+
 def application_id_of(state_file):
     """The state file's ``application_id``, read read-only; ``None`` if unreadable.
 
@@ -147,7 +255,7 @@ def application_id_of(state_file):
 
     try:
         connection = sqlite3.connect(
-            f"file:{Path(state_file).as_posix()}?mode=ro",
+            read_only_uri(state_file),
             uri=True,
             timeout=BUSY_TIMEOUT_SECONDS,
         )

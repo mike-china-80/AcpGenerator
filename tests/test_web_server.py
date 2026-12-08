@@ -33,7 +33,6 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 from orchestration import views  # noqa: E402
-from orchestration.state import APPLICATION_ID  # noqa: E402
 from orchestration.web import gate, reader, server  # noqa: E402
 
 #: `R-A-50`'s literal, as the authority prints it, and `R-A-51`'s four
@@ -76,17 +75,21 @@ def header_problems(received):
     return problems
 
 
-def stamped_store_without_tables(root):
-    """A file carrying the console's `application_id` and no schema at all.
+def store_without_a_step_table(root):
+    """A console store whose `steps` table is gone: the open succeeds, the read raises.
 
-    The gate measures it as a console store, the open succeeds, and the first
-    read of `runs` raises `sqlite3.OperationalError` inside the handler - which is
-    the `ISO-4-02` path.
+    `R-OG-4.7`'s opener and the write service share one precondition (`RG-08`),
+    and its schema limb requires one table - `runs` - so a **stamped file with no
+    schema at all** is now refused at the open instead of raising inside the
+    handler (`AbsentStateTests.test_a_stamped_store_with_no_schema_is_refused`).
+    This fixture keeps the `ISO-4-02` path reachable: the probe passes and the
+    first read of `steps` raises `sqlite3.OperationalError` inside the handler.
     """
 
+    seeder.seed(root, runs=1, running=False, questions=False)
     connection = sqlite3.connect(Path(root) / gate.STATE_FILE_NAME)
     try:
-        connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        connection.execute("DROP TABLE steps")
         connection.commit()
     finally:
         connection.close()
@@ -366,7 +369,7 @@ class UnreadableStoreTests(unittest.TestCase):
     """`ISO-4-02`: a read that raises after a good connect answers `503`."""
 
     def test_a_read_that_fails_answers_503_with_one_masked_line(self):
-        running = RunningServer(build=stamped_store_without_tables)
+        running = RunningServer(build=store_without_a_step_table)
         try:
             with redirect_stderr(io.StringIO()) as captured:
                 status, received, body = running.request("GET", "/")
@@ -378,7 +381,7 @@ class UnreadableStoreTests(unittest.TestCase):
         lines = [line for line in captured.getvalue().splitlines() if line.strip()]
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("warning "), lines[0])
-        # This store's own text is `no such table: runs` and names no path, so the
+        # This store's own text is `no such table: steps` and names no path, so the
         # no-path property is asserted where the plant carries one
         # (`test_the_masked_line_names_no_path_when_the_error_text_carries_one`);
         # what this item proves is the sentence itself - a class name and nothing
