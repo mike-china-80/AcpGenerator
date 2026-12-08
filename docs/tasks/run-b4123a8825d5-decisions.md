@@ -1335,7 +1335,7 @@ run), which is the condition the eleventh review measured red in.
 | --- | --- |
 | Full discover, project driver | **four green of four at this commit, the first two a concurrent pair**: `Ran 2009 tests`, `OK (skipped=11)`, exit 0 — 191.394 s and 192.424 s (pair), then 179.286 s and, with the exit census below, 179.104 s; floor 1860 met on every one (`RD-80`) |
 | The aggregate census this replaces | at `96597d6`, thirteen full discovers across three sessions gave **ten green and three red**, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect` with the seeded root absent (`RG-51`); at this commit every run of all three sessions is green |
-| Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (`RD-81`) — 96.139 s |
+| Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (`RD-81`) — 96.139 s, measured at `9286db3` before the carrier edits; after them the five documentation and static-scan modules of the set re-ran green (`Ran 125 tests`, `OK`, 2.112 s) and two further whole-set runs were stopped at ten minutes with no output on a host whose identical command had taken 96 s |
 | Documentation and static-scan modules, one run | the named seven: `Ran 146 tests`, `OK`, 2.795 s |
 | Eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** by loader; `test_web_server` 43 (38 + 5) |
 | The round's items | **5** added `def test_`, **0** removed; **1** removed line matching `assert` — `assertGreater(sum(pauses), 0.1, …)` replaced by the literal floor — and **0** matching `skip`; `2004 + 5 = 2009` |

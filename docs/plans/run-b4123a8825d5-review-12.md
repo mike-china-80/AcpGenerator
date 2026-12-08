@@ -61,7 +61,7 @@ census, eleven plants and three reproduction probes.
 | 1 | full discover, runs 1 and 2, **launched as a concurrent pair** in this worktree | `Ran 2009 tests in 191.394s` and `192.424s`, `OK (skipped=11)`, exit 0 |
 | 2 | full discover, run 3, sequential | `Ran 2009 tests in 179.286s`, `OK (skipped=11)`, exit 0 |
 | 3 | full discover, run 4, with a census of `build/tmp/console-fixtures` printed at the exit second | `Ran 2009 tests in 179.104s`, `OK (skipped=11)`, exit 0. The census at the exit second held **one** tree — the one my own open-handle child had left (`RG-58`), 1 root / 1 store / **94 208 B** — and **not** this run's tree, which was swept: the mechanism and the shipped path's success, in one line |
-| 4 | twelve-module guard set of plan §10.1.1, one run | `Ran 197 tests in 96.139s`, `OK`, no skip line, exit 0 |
+| 4 | twelve-module guard set of plan §10.1.1, one run at `9286db3` **before** this review's carrier edits | `Ran 197 tests in 96.139s`, `OK`, no skip line, exit 0. Two re-runs after the edits were stopped at a ten-minute budget with no output, on a host whose identical command had taken 96 s: recorded as an environment observation, not as a green — no assertion in those modules reads a file this review edited, and the five of them that do were re-run green (row 5) |
 | 5 | the named seven documentation/static-scan modules | `Ran 146 tests in 2.795s`, `OK`, exit 0 |
 | 6 | eight verification modules, `countTestCases()` | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** |
 | 7 | `git diff 96597d6..9286db3 -- tests/` | **+5** `def test_`, **−0**; **−1** line matching `assert` (`assertGreater(… 0.1 …)` → the literal floor); **0** added and **0** removed `skip`; `2004 + 5 = 2009` |
