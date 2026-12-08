@@ -53,9 +53,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Every response carries the five headers, including the library's own
   `send_error` statuses. Source: `spec/orchestrator_gui.md`, phase `dev` of run
   `b4123a8825d5`, which amends `spec/acpgen_and_monitor.spec` Part D.
-
-### Changed
-
 - Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
   version carry every `R-OG-*` clause and are the working specification of the
   web interface (`S1-37`).

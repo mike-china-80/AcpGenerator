@@ -14,7 +14,9 @@ lead as the recorder); the `documentalist` edits presentation only.
 Numbering continues the precedent file's single cross-run series: that file ends at
 `RD-61` and `RS-71`, so this file starts at **`RD-62`** and **`RS-72`**. The plan step
 closed at `RD-77` and `RS-85`; the plan-review adds **`RD-78`–`RD-95`** and
-**`RS-86`–`RS-97`**, and re-bases the store findings the plan step imported by
+**`RS-86`–`RS-97`**; the implement step adds **`RD-96`–`RD-101`** and
+**`RS-98`–`RS-112`**; the review step adds **`RD-102`–`RD-107`** and
+**`RS-113`–`RS-124`**, and re-bases the store findings the plan step imported by
 reference as **`DBA-OG-01`–`DBA-OG-12`** (`RD-78`). Rows already in force keep their own
 (`RS-01`, `RS-02`, `RS-03`, `RS-04`, `RS-06`, `RS-14`, `RS-64`, `RS-66`, `RS-68`).
 
@@ -32,7 +34,7 @@ under `spec/` or `old_spec/` outside an authorised landing.
 | Blobs | working spec `spec/orchestrator_gui.md` sha256 `efceb487681a5ad4843f65b39ffcb490fb8cbd16f1da269fda4be764889c49ea`, 626 lines; authority `old_spec/acpgen_and_monitor.spec` sha256 `1f72127240b1c2b6e16748ba5d87c04d43616049d9447b7687a7d8d0f94c5420`, 4572 lines. **Both unchanged this run**, so no re-pin pair and no gate row is owed (§5) |
 | Baseline suite | project driver, re-measured at `ccaf880` for this review: `Ran 1660 tests`, `OK (skipped=11)`, 93.1 s (plan step measured 89.8 s at `98cee4a`) |
 | Clauses | 67 `R-OG-*` ids, 63 live + 4 withdrawn (`R-OG-5.5`, `5.6`, `7.3`, `10.3`); coverage is **55 behavioural + 5 refusal-rendered + 3 deferred**, never "63/63 demonstrated" (`RS-88`) |
-| Rows | 34 `RD-*` (`RD-62`–`RD-95`), 35 `RS-*` (`RS-72`–`RS-97` plus 9 carried), 12 `DBA-OG-*` |
+| Rows | 45 `RD-*` (`RD-62`–`RD-95`, `RD-96`–`RD-101`, `RD-102`–`RD-107`), 48 `RS-*` (`RS-72`–`RS-97`, `RS-98`–`RS-112`, `RS-113`–`RS-124`, plus 9 carried), 12 `DBA-OG-*` |
 
 ---
 
@@ -92,6 +94,12 @@ reversible option, per rule 10.
 | `RD-100` | The served run page carries **Stop / Resume / Retry behind one confirmation dialog** (`dialog#confirm`, initial focus on `Cancel`, focus returned to the trigger); rotation and flow launch are reachable as their API rows with an explicit `confirm` field and carry **no rendered button** | `R-OG-8.1`'s confirmation limb needs one control surface, and `R-OG-10.6` counts rows not buttons; a rotate or launch control with no clause behind it would be a fifth refusal-shaped affordance | « Faut-il un bouton « Lancer un flux » et un bouton « Rotation » sur la page, ou suffit-il des routes confirmées ? » |
 | `RD-101` | The **pin banner renders on the profile pages only**, and the console's five checklist rows are **surface-scoped** rather than rewritten: `acpgen gui`'s no-script premise stands and the web console's script and live region are stated in the same rows | `R-OG-7.4`'s check looks at the profile pages; rendering the banner on the three polling routes would put a `role="status"` element beside the polling live region and make "one live region" untrue of the page | — |
 | `RD-95` | The dry run takes **no run lock and no write**: byte identity covers the store, the transcripts and the `.lock` set; the lock discipline applies to the live rotation only; the archive is created `O_EXCL`; a failed mutation leaves the token unspent and the replay asserts the same refusal | `worker_lock` creates `<run_id>.lock`, so a locking dry run could never be byte-identical (`DBA-OG-04`); check-then-use archive naming overwrites silently (`DBA-OG-12`); the spend is last, so the token guarantee is "at most once applied" (`RS-95`) | — |
+| `RD-102` | **The rotation default is a defect and is returned to the developer**, not bypassed: `R-OG-14.2` says "the dry run SHALL be the default and SHALL move no byte" while `bridge.rotate` defaults `dry_run` to `False`, so a bare confirmed `POST /api/transcripts/rotate` truncates every oversized transcript. The check the clause writes tests the dry run and never the default, which is why it is green (`RV-01`) | a destructive default against an explicit `SHALL` is not a `dev` reservation: it is fixable in one line plus one assertion, and a bypass would leave a data-losing path on a served route | « Acceptez-vous un `dry_run` par défaut (seul `dry_run: false` écrit), ou préférez-vous que la valeur par défaut reste l'action réelle ? » |
+| `RD-103` | **The body-only shape of the mutating row stands for this landing.** `R-OG-5.7` names `?max_bytes=&dry_run=`; the served row reads both from a JSON body and ignores the query, so the plan's `W6` preview command declines (`RV-02`). The developer may add the query fallback in the same fix; until then the delivered shape is the body's, and the mismatch is `RS-114` | changing the parser and the preview command together is one commit either way; the stricter option (accept both) is reversible and matches the clause | « La rotation doit-elle accepter les paramètres en query (`?max_bytes=&dry_run=`) comme la clause les nomme, ou le corps JSON suffit-il ? » |
+| `RD-104` | **`RV-03` and `RV-04` are returned to the developer**: the route-table assertion becomes an equality over the 23 read rows, and the two narrowed text assertions (`<script>alert`, ` style=`) recover their broad form. No file is edited by this review | an assertion named "closed set" that asserts `>= 14` over 23 rows measures nothing a regression could move, and the narrowed literals admit exactly the markup the rewrite was supposed to forbid | — |
+| `RD-105` | **`R-OG-9.1`'s "a refused mutation writes one `WARNING` line" limb becomes the seventh spec defect** (`RS-113`) instead of a code change: the refusal path is `R-OG-8.4`/`R-OG-8.6`'s one `Error: ` line, and a second `WARNING` line would break that count | two clauses cannot both be satisfied on one path; the pinned correction belongs in the next `spec/` write, which already owes six | « Autorisez-vous la septième correction de clause dans l'écriture de spec séparée ? » |
+| `RD-106` | **The documentation defects are corrected in this review commit** — the duplicate `### Changed` block in `CHANGELOG.md` (`RV-06`), the `RS-96`/`RS-98` citation in `bridge.py`'s docstring and the register's `line 518` citation (`RV-07`) — and no code byte is touched by the reviewer | a carrier that misquotes its own register misleads the next cycle, and this review is the step that already owns the register's rows | — |
+| `RD-107` | **Coverage stays 55 behavioural + 5 refusal-rendered + 3 deferred of 63** (`RS-88`), with the five evidence gaps of §4 named inside the 55 rather than moving a clause between buckets; no percentage is introduced | moving a clause out of "behavioural" would understate the landed assertions; the deployed shape is "asserted with a named gap", which is what the note already promises | — |
 
 ---
 
@@ -194,7 +202,7 @@ twelve: two further candidates were merged into `DBA-OG-05` and `DBA-OG-08`, non
   `lock`, `recover` and `write` to exist. `RD-84` implements the corrected set at `W1`.)
 
 
-### 2.3 Reservations opened at the implement step (rule 10, phase `dev`)
+### 2.4 Reservations opened at the implement step (rule 10, phase `dev`)
 
 | # | Reservation | Owner | Reopen condition |
 | --- | --- | --- | --- |
@@ -211,12 +219,35 @@ twelve: two further candidates were merged into `DBA-OG-05` and `DBA-OG-08`, non
 | `RS-108` | The `R-OG-14.4` amendment's word "twelve names" is a miscount of its own list: `reader.PUBLIC_NAMES` is **fourteen** names (the ten read names plus `lock`, `recover`, `write`, `close`), which is what `RD-84` implements and what `tests/test_web_read_api.py` asserts | `spec_specialist` | the next `spec/` write, which owes the corrected count |
 | `RS-109` | Refusal-row copy is the clause as object (`not in this build: R-OG-12.4.`), and one card sentence leaks an enum (`Authentication api_key.`); both are escaped and clause-named, so the property that matters holds, but the wording is not a designer-approved sentence | `product_designer` + `documentalist` | the next design review of `/providers` copy, or a spec clause that fixes the sentence |
 | `RS-110` | Page titles are generic (`AcpGenerator console`, `Runs`, `Questions`, `Profiles`, `Providers`, `Ollama`): `2.4.2` holds because each title equals its single `h1`, but a title carrying the run id would read better and is not required by any clause | `product_designer` | the first rendered-title measurement, or the clause that requires a distinct title per record |
-| `RS-111` | Two limbs of `R-OG-8.7` are asserted by predicate and not by the command the clause names: the `git check-ignore` limb is unasserted, and the tracked-name scan uses `fixtures.KEY_NAMES`, which is not `transcripts.SECRET_KEYS` (nine names against the module's set) | `itso` + `tester` | the commit that unifies the two name sets and adds the `check-ignore` assertion |
+| `RS-111` | Two limbs of `R-OG-8.7` are asserted by predicate and not by the command the clause names: the `git check-ignore` limb is unasserted **and unsatisfiable as written** — `.gitignore` carries no pattern for a key file, so `git check-ignore -v` matches nothing to confirm — and the tracked-name scan uses `fixtures.KEY_NAMES`, which is not `transcripts.SECRET_KEYS` (nine names against the module's set, and the reviewer's tracked scan finds 5 pre-existing hits for the module's set and 0 for the fixture's) | `itso` + `tester` | the commit that adds the ignore pattern, unifies the two name sets and asserts the `check-ignore` limb |
 | `RS-112` | The approved plan's §4.3 says the served tier declines an unavailable service "before any connection"; in the landed code the connection is attempted first and the refusal is the caught `ClientUnavailable` (`503`). The behaviour is the one the clause requires - one sanitised sentence and no mutation - and the plan's sentence is not rewritten, being the console's file | `architect` | the next plan revision for this surface |
 
 The plan file `docs/plans/run-b4123a8825d5-plan.md` carries one absolute Windows
-path at line 518; it is the console's own file for this run and was not rewritten
-by `implement`, which owes no plan text.
+path at line **35** (it is 397 lines long; the earlier "line 518" in this row was
+a miscitation, corrected at review, `RD-106`); it is the console's own file for
+this run and was not rewritten by `implement`, which owes no plan text.
+
+### 2.5 Reservations opened at the review step (rule 10, phase `dev`)
+
+Every row below is open at commit `1cc2ec0` and was returned either to the
+developer as a defect (`RV-01`…`RV-07` of
+[`../plans/run-b4123a8825d5-review.md`](../plans/run-b4123a8825d5-review.md)) or
+recorded here. None stops the step in `dev`.
+
+| # | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-113` | `R-OG-9.1`'s check asks that "a refused mutation writes one `WARNING` line"; the landed refusal path writes one `Error: ` line (`R-OG-8.4`, `R-OG-8.6`) and nothing named `WARNING`, and no test asserts one. The clause body's "`WARNING` and above on stderr" limb holds | `spec_specialist` | the next `spec/` write, which owes the seventh clause correction (`RD-105`) |
+| `RS-114` | `R-OG-5.7` names its parameters in the query (`?max_bytes=&dry_run=`); the served row reads both from a JSON body and ignores the query, so the plan's own `W6` preview declines instead of rendering the dry run (`RV-02`, `RD-103`) | `developer` + `spec_specialist` | the commit that reads the query as a fallback, or the `spec/` write that states the body-only shape |
+| `RS-115` | `R-OG-5.10` says one crawl over **every** served read route; the crawl covers 13 of the 23 read rows, so the pages, the two assets, `/api/profiles`, `/api/profiles/{id}`, `/api/providers` and `/api/ollama` are never snapshotted | `tester` | the crawl iterated over `ROUTE_TABLE`'s GET rows (`RV-08`) |
+| `RS-116` | The validate checklist's "the checklist's 55 rows" is measured by inspection, not asserted: `test_design_checklist` pins the structure, the six blocked subjects and the absence of a conformance word, and no item counts the rows | `tester` | one `assertEqual(len(rows), 55)` in `test_design_checklist` (`RV-09`) |
+| `RS-117` | Plan §6.3 lists seven guard moves and the note's §11 records seven failure lines, but they are not the same seven: the `W0` golden pin and the `W5` `TIER_NETWORK_ALLOWLIST` gain for `bridge.py` carry no line, and four recorded lines are not §6.3 rows | `documentalist` + `developer` | the note's §11 corrected to one line per §6.3 move, or the two creations labelled "new file, no red state" (`RV-10`) |
+| `RS-118` | `R-OG-11.4`'s "a symlink resolving outside `spec/`" limb has no reproducer: the containment code reads correctly and the `..`/absolute/absent limbs are asserted, the symlink limb is not | `tester` | the plant that the rotation check already uses, applied to `launch` (`RV-11`) |
+| `RS-119` | `R-OG-8.3`'s "a planted `os.stat_result` with a widened mode makes the refusal check redden" is asserted through the `gate.mode_of` seam only; the widened-mode redden itself has no plant | `tester` | the widened-mode plant over `gate.measure` (`RV-12`) |
+| `RS-120` | A **duplicate `Host`** header is accepted (first value wins, `200`) where a single equal authority is required. Not exploited: the header is client-chosen by any local process anyway (`RS-124`) | `developer` + `itso` | the commit that refuses more than one `Host` value |
+| `RS-121` | The **bundled SQLite 3.50.4** carries CVEs fixed in 3.54.0 (authorizer bypass, FTS3/4/5 and RTree, page-cache disclosure, stack-exhaustion DoS); FTS3/4/5 and RTree **are** compiled in. Not reachable here: no attacker-controlled SQL, no FTS/RTree table, a local `mode=ro` reader with `query_only=1`; EPSS ≤ 0.35 %, no KEV entry. The ITSO's consultation record is in the review file | `itso` + `developer` | a runtime bump to a CPython build bundling SQLite ≥ 3.54.0, or any untrusted `.sqlite3` file in scope |
+| `RS-122` | The suite is **not deterministic at this commit**: one full discover in five failed inside `test_orchestration_delivery_stale` (`DeliveryError: git push origin HEAD:trunk failed`) and passed in the other four and in isolation. The module and `orchestration/delivery.py` are byte-identical to the default branch, so this is a pre-existing order dependency, not a regression of this diff — but the gate cannot be described as reproducible until it is fixed | `developer` + `tester` | the first recurrence on a clean host, or the commit that makes the test order-insensitive |
+| `RS-123` | The **confirmation is decided in the service, after the connection**: with the service absent a withheld confirmation, a `confirm: false` and a path outside `spec/` all answer `503`, so `403`/`400` are unreachable on this host. The property that matters — nothing acts unconfirmed — holds | `architect` + `developer` | the commit that decides the `confirm` precondition in the served tier before the connection (`RS-112`'s sibling) |
+| `RS-124` | **Any local process can drive all three mutating routes unauthenticated**: the `Host` and `Origin` checks are set freely by a non-browser client. The request accepts this (`spec/orchestrator_gui.md` §15, "No authentication is offered: one operator, loopback only") and no operator answer overrides it; the register did not carry the plain statement | `itso` + `architect` | the container cycle (`R-OG-14.5`), or the first multi-user host |
 
 ---
 
@@ -238,6 +269,7 @@ stands. This run adds no operator answer of its own (§1 rows are questions, not
 | `plan-review` | `docs/plans/run-b4123a8825d5-plan.md` (revision 2), `docs/plans/run-b4123a8825d5-plan-review.md`, this file | the Project Lead's review plus seven targeted follow-ups; 18 decisions and 12 reservations added, 12 store rows carried, 20 corrections adopted, no increment dropped |
 | `implement` | `1ca7bd9` … `8835a4a`, then this file and the carriers | eight increments `W0`…`W7`; `RD-96`…`RD-101` and `RS-98`…`RS-105` added; suite green at 1931 items, 11 skips |
 | `implement` (review fixes) | this commit | the designer and ITSO findings of this step closed: socket timeouts on both ends of the service, the symlink check moved before `resolve()`, the audit row as the injection point, `414`/`501`/`505` measured with the five headers, no-positive-`tabindex` and the recommended marker on `/`, the checklist `2.4.3`, inventory `§3` and provider-card wording, the guidelines' confirmation copy and service sentences; `RS-106`…`RS-112` added |
+| `review` | `1cc2ec0` reviewed; this file and [`run-b4123a8825d5-review.md`](../plans/run-b4123a8825d5-review.md) landed | tester and ITSO verified the same commit independently; suite, floor, skip census, per-module counts and guard set reproduced; verdict **fail** on five defects (`RV-01`…`RV-05`) and two documentation defects (`RV-06`, `RV-07`) returned to the developer, plus five missing-evidence gaps (`RV-08`…`RV-12`); `RD-102`…`RD-107`, `RS-113`…`RS-124` added, `RS-111` amended, the second `### 2.3` heading renumbered and the plan-path citation corrected (`RD-106`) |
 
 ---
 

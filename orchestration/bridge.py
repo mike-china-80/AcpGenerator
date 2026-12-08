@@ -221,7 +221,7 @@ def handle(root, request, workspace=None, spawn=None):
     Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`): a
     confirmation alone never acts and an action never runs unconfirmed. The
     service token is this module's own custody and never crosses the protocol, so
-    the token limb is proved against the store's API (`RS-96`).
+    the token limb is proved against the store's API (`RS-98`).
     """
 
     try:
