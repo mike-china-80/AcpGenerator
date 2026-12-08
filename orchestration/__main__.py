@@ -278,6 +278,29 @@ def show_history(store, run_id, step):
     print(views.history_text(store, run_id, step))
 
 
+# §11.8: in dev, how many times `review` or `validate` may send the work back.
+DEV_MAX_RETURNS = 2
+
+
+def dev_acceptance(store, run, name, status, result):
+    """Accept a repeatedly refused check in dev, keeping its findings (§11.8)."""
+    if (
+        run["phase"] != "dev" or name not in ("review", "validate")
+        or status != "failed" or remaining_increments(result)
+    ):
+        return status, result
+    returns = 0
+    for attempt in reversed(store.history(run["id"], name)):
+        if attempt["status"] in ("running", "stopped", "uncertain"):
+            continue
+        if attempt["status"] != "failed" or remaining_increments(attempt["result"]):
+            break
+        returns += 1
+    if returns < DEV_MAX_RETURNS:
+        return status, result
+    return "passed", f"Accepted in dev with reservations after {returns} returns:\n{result}"
+
+
 def execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
     """Run one step attempt; returns (status, result, questions) where questions
     are the operator decisions the agent asked for in its OUTCOME (if any)."""
@@ -344,6 +367,13 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 if step["name"] == "validate":
                     status, result = with_remaining(
                         status, result, getattr(agent, "last_message", ""))
+                # Only a verdict the agent actually gave can be accepted.
+                if parse_outcome(getattr(agent, "last_message", "")) is not None:
+                    refused = status == "failed"
+                    status, result = dev_acceptance(store, run, step["name"], status, result)
+                    if refused and status == "passed":
+                        delivery_module.record_reservation(
+                            child_workspace, run, step["name"], result)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
                 store.clear_worker_agent(worker_agent)

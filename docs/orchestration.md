@@ -100,6 +100,12 @@ deliver and the console goes back to `implement` until the list is empty. The ru
 is delivered once, after the last increment. A cycle that shortens the list costs
 no retry; one that does not costs one against `--max-retries`.
 
+## Forced continuation in dev
+
+In phase `dev`, `review` and `validate` can send the work back twice. The third
+refusal in a row is accepted: its findings are appended to the run's decisions
+file and the run goes on.
+
 ## Delivery (merge, push, release)
 
 The console delivers finished work itself — it commits only the run plan, `docs/plans/run-<RUN_ID>-plan.md` (the agent
