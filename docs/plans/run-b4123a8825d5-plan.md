@@ -195,6 +195,13 @@ Page rows (7, `RD-87`): `/`, `/runs/{id}`, `/questions`, `/profiles`, `/profiles
 
 One endpoint (`service.sock`, one module literal, under the console state root); one JSON line each way; codes `ok`, `declined`, `busy`, `running_attempts`, `unknown_run`, `unknown_step`, `bad_request`, `bad_phase`, `path_outside_spec`, `too_large`, `internal`; absence, refusal or timeout maps to `503`. The endpoint is created owner-only, the peer's uid is checked before a request byte is read, and a declined confirmation is decided in `server.py` **before** any connection. R-A-48's custody holds: `bridge.py` is the only module that creates the endpoint.
 
+**Corrected at the ninth review (`RG-45`, `RD-190`).** The peer-uid limb above is
+**planned, not shipped**: `SO_PEERCRED`/`getpeereid` occur nowhere in `orchestration/`,
+so what authorises the service today is the endpoint's `0o600` mode — inert on this
+mount (`RS-02`) — and the loopback-only served tier. `RS-73` reads as if the check
+existed and `RS-106` records its absence; the owed rule is `R-OG-8.8` in register §2.3.
+A review must not read this sentence as a delivered control.
+
 **Transport seam (`RD-66`, `RD-93`).** `bridge.serve(connected_socket)` and `bridge.connect(root)` are separated so the protocol can be exercised at `socket.socketpair()`; `connect(root)` raises the named unavailability when the family is absent. One two-branch landmark item asserts the round trip where the family exists and the named refusal where it does not — no skip, because a skip would breach the gate. The seam is exercised at the real `serve()` call site, so it never becomes a constant compared with itself.
 
 **One entry point (`RD-83`).** `python -m orchestration.bridge serve [--root PATH]` starts the service; `python -m orchestration web` never writes. The package's second `if __name__ == "__main__"` block is named in the design record. No `web --service` dispatch and no `--check` flag exist.
