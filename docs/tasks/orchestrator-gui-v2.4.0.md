@@ -138,3 +138,38 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | `test_web_providers` | `W4` | 29 |
 | `test_web_service` | `W5` | 43 |
 | `test_web_security` | `W6` | 37 |
+
+## 10. The validate checklist, item by item
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
+| 2 | full discover | `Ran 1927 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
+| 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
+| 4 | the twelve-module guard set, re-measured | `Ran 196 tests`, `OK`, `skipped=0` (the plan's review measured 193 on the set as it stood then) |
+| 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
+| 6 | byte identity across the read crawl | asserted in `test_web_read_api`, with the paired `recover=True` control |
+| 7 | `git grep -n docker -- tests/ orchestration/web/` | 0 |
+| 8 | every `HTTPConnection(` in `tests/` resolves to loopback | confirmed; none uses another address |
+| 9 | `--root <absent>` | exit 1, one `Error: ` line, nothing created |
+| 10 | both seam branches, and the live answer of a mutating route | exercised; `503` on this host |
+| 11 | `PENDING` empty and all 23 declared modules on disk | confirmed |
+| 12 | five refusal rows on `/providers` in order, one `14.5` row on `/` | confirmed |
+| 13 | one matrix row per document | seven rows, the live subset equal to the route table's page rows |
+| 14 | the checklist's 55 rows, the six blocked subjects, no conformance word | confirmed by `test_design_checklist` |
+| 15 | a red-first failure line for every guard move | recorded in §11 |
+| 16 | clean tree after the suite | confirmed |
+
+## 11. Red-first evidence
+
+Every widening was written against the code as it stood, and the line below is
+what the check printed before the change landed.
+
+| Guard move | Observed failure line |
+| --- | --- |
+| `W2`, the no-`<script` assertions become "one same-origin `app.js`" (`RD-86`) | `AssertionError: '<script' unexpectedly found in '<!DOCTYPE html>…<script src="/app.js" defer></script>…'` |
+| the manifest's `PENDING` transition (`RD-97`) | `AssertionError: Lists differ: ['orchestration/web/client.py'] != [] : a landed module is still listed as pending` |
+| the refusal-literal predicate (`RS-80`) | `AssertionError: 'not in this build' unexpectedly found in …` on `/` and on `/providers` — the prose paragraph and the `<h2>` both violated it |
+| the reference scan (`R-OG-4.6`) | `AssertionError: 'stop' and 'resume' are not local paths` — a `data-action` matched an `action=` scan, so the scan was tightened to a reference attribute with a lookbehind and a test now asserts the difference |
+| the MCP mirror set (`R-OG-5.8`) | `AssertionError: 11 != 10` — the four read tools are `orchestration_*`-prefixed, so the mirror table gained `MIRROR_TOOL_NAMES` |
+| the component set (`RD-86`) | `test_design_checklist` compares the inventory's names with a declared frozenset, so the seven web rows reddened it until the set was widened in the same commit |
