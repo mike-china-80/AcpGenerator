@@ -12,10 +12,11 @@ Every `RD-*` and `RS-*` row is attributed to the **Project Lead** (rule 10 names
 lead as the recorder); the `documentalist` edits presentation only.
 
 Numbering continues the precedent file's single cross-run series: that file ends at
-`RD-61` and `RS-71`, so this file starts at **`RD-62`** and **`RS-72`**. Rows imported
-from a specialist review keep the ids that review gave them (`DBA-01` … `DBA-12`), and
-rows already in force keep their own (`RS-01`, `RS-02`, `RS-03`, `RS-04`, `RS-06`,
-`RS-14`, `RS-64`, `RS-66`, `RS-68`).
+`RD-61` and `RS-71`, so this file starts at **`RD-62`** and **`RS-72`**. The plan step
+closed at `RD-77` and `RS-85`; the plan-review adds **`RD-78`–`RD-95`** and
+**`RS-86`–`RS-97`**, and re-bases the store findings the plan step imported by
+reference as **`DBA-OG-01`–`DBA-OG-12`** (`RD-78`). Rows already in force keep their own
+(`RS-01`, `RS-02`, `RS-03`, `RS-04`, `RS-06`, `RS-14`, `RS-64`, `RS-66`, `RS-68`).
 
 What this file never authorises: committing a secret, signing a security acceptance on
 the operator's behalf, lowering an operator decision, claiming a gate green, or writing
@@ -23,14 +24,15 @@ under `spec/` or `old_spec/` outside an authorised landing.
 
 | Key | Value |
 | --- | --- |
-| Run | `b4123a8825d5`, phase `dev`, step `plan`; request: implement `spec/orchestrator_gui.md`, release `v2.4.0` |
+| Run | `b4123a8825d5`, phase `dev`, steps `plan` then `plan-review`; request: implement `spec/orchestrator_gui.md`, release `v2.4.0` |
 | Phase | **`dev`** (recorded in `runs.phase`, provenance `runs.phase_source`) — rule 10 in force |
 | Branch | `task/orchestrator-gui-v2.4.0`, started from `98cee4a`; per-step commits in §4 |
 | Plan of record | [`docs/plans/run-b4123a8825d5-plan.md`](../plans/run-b4123a8825d5-plan.md). Older plans under `docs/plans/` are **not** followed (operator instruction) |
 | Operator answers in force | [`docs/tasks/orchestrator-gui-decisions.md`](orchestrator-gui-decisions.md) — binding, not edited by this file |
 | Blobs | working spec `spec/orchestrator_gui.md` sha256 `efceb487681a5ad4843f65b39ffcb490fb8cbd16f1da269fda4be764889c49ea`, 626 lines; authority `old_spec/acpgen_and_monitor.spec` sha256 `1f72127240b1c2b6e16748ba5d87c04d43616049d9447b7687a7d8d0f94c5420`, 4572 lines. **Both unchanged this run**, so no re-pin pair and no gate row is owed (§5) |
-| Baseline suite | project driver, `98cee4a`: `Ran 1660 tests`, `OK (skipped=11)`, 89.8 s |
-| Clauses | 67 `R-OG-*` ids, 63 live + 4 withdrawn (`R-OG-5.5`, `5.6`, `7.3`, `10.3`) |
+| Baseline suite | project driver, re-measured at `ccaf880` for this review: `Ran 1660 tests`, `OK (skipped=11)`, 93.1 s (plan step measured 89.8 s at `98cee4a`) |
+| Clauses | 67 `R-OG-*` ids, 63 live + 4 withdrawn (`R-OG-5.5`, `5.6`, `7.3`, `10.3`); coverage is **55 behavioural + 5 refusal-rendered + 3 deferred**, never "63/63 demonstrated" (`RS-88`) |
+| Rows | 34 `RD-*` (`RD-62`–`RD-95`), 35 `RS-*` (`RS-72`–`RS-97` plus 9 carried), 12 `DBA-OG-*` |
 
 ---
 
@@ -57,6 +59,32 @@ the reason and the question the operator would have been asked, in French.
 | `RD-75` | The carriers are a **new note** `docs/tasks/orchestrator-gui-v2.4.0.md`, the release document `docs/releases/v2.4.0.md`, one `CHANGELOG.md` `[Unreleased]` block and a design record `docs/design/orchestrator-console.md` | the existing note records a different run under a different request and its §1 pin is stale; a new note is covered by no predicate, so its anchors are contractual | — |
 | `RD-76` | The CHANGELOG `Not in force` notice stays **verbatim**; one `Read with:` blockquote line is added under it naming `spec/orchestrator_gui.md` | `tests/test_release_docs.py` pins the notice's first line and ten parent lines; deleting it would redden the documentation gate | — |
 | `RD-77` | This run **commits on the task branch only**: no merge to the default branch, no push, no `v2.4.0` branch, no tag; the release document says so in its own words | operator: "work on branch … leave the worktree committed"; merge, push, tag and the version branch are outward-facing and belong to the console operator | « Après les deux verdicts, faut-il fusionner sur `main` avec `--no-ff`, pousser, puis créer la branche `v2.4.0` et son tag ? » |
+
+### 1.1 Decisions taken at the plan-review
+
+Each row resolves a disagreement or a gap the review measured; every one is the prudent,
+reversible option, per rule 10.
+
+| # | Choice | Reason | Question for the operator |
+| --- | --- | --- | --- |
+| `RD-78` | The store findings are carried as **`DBA-OG-01`…`DBA-OG-12`** in §2.2, with owner and reopen condition each, instead of the bare `DBA-01`…`DBA-12` imported by reference | the plan step recorded the range and no row, so twelve reservations had no owner and no reopen condition; the bare series already runs to `DBA-22` in another component's file | — |
+| `RD-79` | The verification modules are **eight**: `test_web_{routes, read_api, pages, profiles, providers, hygiene, service, security}.py`, created at W0, W1, W2, W3, W4, W4, W5, W5 | `RD-74` named seven including a module no increment created and omitted the one W3 creates; the hygiene module is also the owner `RS-80`'s exemption predicate needs | — |
+| `RD-80` | The gate floor is **1860 items** (1660 + 8 modules × 25), each new module declaring its own floor; `MIN_TESTS = 55` is untouched and is **not** the justification | the draft's 1805 contradicted its own "200 new items" risk row, and cited a constant (`MIN_TESTS`) that pins 55 | — |
+| `RD-81` | The review's inside-guard set is the **twelve named modules** measured at `Ran 193, OK, skipped=0`; the draft's "eleven guard modules, `Ran 210`" is withdrawn as unreproducible | no module set in the repository answers to "eleven guard modules", and 210 is reachable only by arbitrary eleven-subsets | — |
+| `RD-82` | `R-OG-8.5`/`8.6`'s **route-level** evidence closes at W6; W5 keeps the service-side absence limb (named unavailability from `connect`, no endpoint byte, unchanged store digest) | `8.6` is stated of "every mutating route" and the routes land at W6; W5 cannot answer a status it does not serve | — |
+| `RD-83` | **No `web --service` dispatch and no `bridge --check` flag.** The service has one documented entry point, `python -m orchestration.bridge serve [--root PATH]`; the preview is the unit invocation | neither flag is defined by any clause; a `--service` branch reddens four green `StartupTests` items through a truthy `mock.Mock` attribute; the round trip is already evidenced by the landmark item | « Souhaitez-vous un lanceur `serve` documenté pour le service, ou le réserver au prochain cycle ? » |
+| `RD-84` | `R-OG-14.4`'s opener limb is owned by **W1**: `db` becomes private so the public set is the ten names plus `lock`, `recover`, `write`, `close`; `reader.py` is a changed file, not "unchanged" | the check as worded cannot pass against fifteen public names; leaving `reader.py` untouched would leave the clause unowned | — |
+| `RD-85` | `R-OG-13.4`'s **delivered** limb (a text-only model cannot be selected on seeded model state) is implemented and asserted at W4; only the probe is refusal-rendered | the clause says "The selection rule is delivered, the probe is refused"; the draft put the whole id in the refusal bucket | — |
+| `RD-86` | The design substrate is **amended, surface-scoped, red-first at W7**: checklist rows `2.2.2`, `4.1.3`, `1.4.13`, `2.3.1`, `3.2.1`, the counts in `tests/test_design_checklist.py`, and the no-script assertions in `tests/test_web_server.py` | those rows say no surface carries a script or a live region, while `R-OG-4.5` requires one `aria-live` region and `R-OG-5.2` a one-second refresh; `acpgen gui`'s pages keep their no-script premise | « Acceptez-vous un rafraîchissement automatique pausable sur la page console, ou faut-il un rafraîchissement manuel ? » |
+| `RD-87` | The information architecture is **seven page documents** (`/`, `/runs/{id}`, `/questions`, `/profiles`, `/profiles/{id}`, `/providers`, `/ollama`), and the per-document matrix has seven rows | the route table is the authority; the draft said eight documents and listed seven page rows, leaving the matrix without a denominator | — |
+| `RD-88` | The refresh control is **one toggle** named "Auto-refresh" on `/`, `/runs/{id}` and `/questions` and zero elsewhere; the live region carries **state changes only**, never the one-second tick | `aria-pressed` on a momentary "refresh now" button is invalid, and announcing every tick abuses `4.1.3` and gives no pause under `2.2.2` | — |
+| `RD-89` | §4.5's contract gains the in-process assertions the review found missing: token-pair contrast (light and dark), `:focus-visible` ≥ 2 px, 24 px targets, reduced motion, 320 px reflow, 200 % resize, one `title`/`lang` per page, heading order, empty and loading markup, plain-language errors | `R-OG-4.5`'s own check demands visible focus styles and the draft asserted none; every addition stays source-level with `BLK-WEB-RENDER` intact | — |
+| `RD-90` | `index.html`'s copy is rewritten at W2/W6: "read-only in this build" is revoked where controls exist, and the footer row becomes an `R-OG-14.5` refusal row naming its clause | the served copy would otherwise contradict the page and fail `R-OG-13.5`'s own planted scan | — |
+| `RD-91` | W0 **owns the golden**: it captures the four rendered texts and commits the fixture | no golden exists at `98cee4a`, and W0's byte-identity claim needs a baseline the repository carries | — |
+| `RD-92` | Lane ownership is corrected: `orchestration/__main__.py` leaves W5's file list, `tests/support/seed_orchestration.py` moves to the **shared** row, and the run stays one writer at a time | the dispatch is withdrawn (`RD-83`); the seed helper is edited by W1 and W5 and was listed in two lanes; `web/server.py` is touched by four increments | — |
+| `RD-93` | The previews are corrected: `http://127.0.0.1:8765/…`, `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` on **every** served row, `cwd` the worktree root, and the seed recipe named | measured: `curl.exe -s ":8765/api/runs"` exits 3; a fresh temp root reports `0777`/`0666` so every served preview takes `DEGRADED`; `-m orchestration` fails outside the worktree | — |
+| `RD-94` | `views.run_state()` returns the **state word and the current step**, and W0's acceptance cites `status_lines` rather than `runs_text` | `views.py` renders "awaiting approval" a second time from the current step, and `runs_text` renders the phase word, not the state | — |
+| `RD-95` | The dry run takes **no run lock and no write**: byte identity covers the store, the transcripts and the `.lock` set; the lock discipline applies to the live rotation only; the archive is created `O_EXCL`; a failed mutation leaves the token unspent and the replay asserts the same refusal | `worker_lock` creates `<run_id>.lock`, so a locking dry run could never be byte-identical (`DBA-OG-04`); check-then-use archive naming overwrites silently (`DBA-OG-12`); the spend is last, so the token guarantee is "at most once applied" (`RS-95`) | — |
 
 ---
 
@@ -86,9 +114,50 @@ the reason and the question the operator would have been asked, in French.
 | `RS-82` | The CHANGELOG template still asserts that no bullet below the notice is a current requirement while `spec/orchestrator_gui.md` is the working specification; `RD-76` adds a `Read with:` line rather than rewriting a pinned notice | `documentalist` | the CHANGELOG template change |
 | `RS-83` | `docs/releases/v2.4.0.md` cannot state measured results before `validate`; its counts stay `TO FILL` until then | `documentalist` | the `validate` step of this run |
 | `RS-84` | **End-of-run authority documentation deferred.** The Part A section owed at the end of every run (the ACP flow, the eleven role profiles, the orchestrator console, the monitoring pointer) is not written: the operator forbids `old_spec/`, and a write there would void the ITSO verdict at the new blob | `documentalist` | the run authorised to write under `old_spec/`, which then owes the re-pin procedure, the `tests/test_spec_blob_pin.py` constants and a fresh ITSO verdict |
-| `RS-85` | The two clause corrections owed by `RD-63` (`R-OG-8.1`'s "or"; header totality) and the ITSO's normative wording for `R-OG-8.8`–`8.11`, `9.3`, `14.6`, `14.7` and the `R-OG-14.4` amendment are **recorded here verbatim and not pinned**: the security clause set is not written this run | `spec_specialist` | the next `spec/` write, which pins them and re-issues the ITSO review at the new content |
+| `RS-85` | The two clause corrections owed by `RD-63` (`R-OG-8.1`'s "or"; header totality) and the ITSO's normative wording for `R-OG-8.8`–`8.11`, `9.3`, `14.6`, `14.7` and the `R-OG-14.4` amendment are **recorded here verbatim and not pinned**: the security clause set is not written this run. **Added at review:** the amendment below is corrected (`14.4` still unsatisfiable as first written) and four more clause corrections join it — `R-OG-13.3`'s confirmation limb (against `R-OG-13.5`), `R-OG-13.2`'s reachability limb, `R-OG-4.5`'s unscoped control count, and `R-OG-14.4`'s "nine"/ten miscount | `spec_specialist` | the next `spec/` write, which pins them and re-issues the ITSO review at the new content |
 
-### 2.1 ITSO normative wording owed to the spec (kept verbatim for the next write)
+### 2.1 Reservations added at the plan-review (rule 10, phase `dev`)
+
+| # | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-86` | **`R-OG-13.2` is demoted from a reachability claim to a source claim.** The clause's check ("the port is not reachable on another address") cannot run here: the endpoint is third-party, no repository code touches it (`grep 11434` over `orchestration/` → 0 hits) and container inspection is barred by `RS-01`. This run asserts the bound authority is one module literal, that `ORCHESTRATOR_GUI_BIND` only withdraws it, that no module under `orchestration/web/` opens or declares another port, and that the Ollama row renders `127.0.0.1:11434` as inert text. **Nothing here is claimed green about reachability** | `itso` + `developer` | a digest-pinned image (the container cycle), or any host able to probe the port off-loopback |
+| `RS-87` | **`R-OG-13.3`'s confirmation limb is inadmissible this run.** Its check asserts the three refused controls "each render their confirmation", which `R-OG-13.5` forbids ("no acceptance check SHALL assert the behaviour of a refused control"). `13.5` governs checks, so the confirmation limb is not run; the admissible limb is the inert control plus its single `not in this build` row naming `R-OG-13.3` with the model list unchanged | `spec_specialist` + `tester` | the next `spec/` write, which rewrites `13.3`'s check to the refusal rendering or to rendered non-interactive confirmation text |
+| `RS-88` | **Coverage is 55 of 63 behavioural, not "63/63".** Of the 63 live clauses, 55 carry a behavioural assertion with a permanent plant, 5 (`12.4`, `12.5`, `12.6`, `13.3`, `13.4`'s probe limb) are verified only as refusal renderings, and 3 (`4.1`, `4.4`, `14.5`) are deferred; of the 55, four (`4.2`, `4.3`, `4.8`, `4.10`) assert the host half only | `tester` | the clause whose missing plant lands, or the next cycle's rendered-surface measurement |
+| `RS-89` | **The skip identity is a runtime census, not an invariant.** 11 skips = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; four latent skip sites already exist outside that prefix (`test_acpgen_packaging.py:362`, `test_spec_blob_pin.py:563,577`, `test_spec_truthup.py:1098`) and eight new modules could break the identity silently. The gate adds a static limb: no skip decorator in the new modules and no new site outside `test_achat_*` | `tester` | the commit that adds a skip site, or a platform change altering the PTY census |
+| `RS-90` | **No per-module item floor is enforced.** `tests/test_suite_size.py:18` pins a global `MIN_TESTS = 55` only, so a new module with one item passes. Each new module declares its own floor in the run note; the global floor is untouched | `tester` | the commit adding a per-module floor predicate |
+| `RS-91` | **The byte-identity golden for `views` is created by this run.** No golden exists at `98cee4a`, so W0 captures one over `runs_text`/`status_lines`/`history_text`/`questions_text` and W1+ assert against it | `developer` | any landing that changes `views` output |
+| `RS-92` | **The design substrate is amended, not overridden.** `docs/design/wcag-2-2-aa-checklist.md` rows `2.2.2`, `4.1.3` (and the further "no script" premises `1.4.13`, `2.3.1`, `3.2.1`) state that no surface carries a script, a live region or auto-updating content, while `R-OG-4.5` requires one `aria-live` region and `R-OG-5.2` a one-second refresh. The amendment keeps every verdict `proxy`, keeps the six `BLOCKED_SUBJECTS` pinned, keeps `BLK-WEB-RENDER`, introduces no conformance word, and is **surface-scoped**: `acpgen gui`'s pages keep "no `<script>`" (`V12`), the console page carries one same-origin script under `R-OG-4.6`. `tests/test_design_checklist.py`'s counts (6 surfaces / 4 shipped / 8 as-built) and `tests/test_web_server.py`'s no-script assertions move red-first | `product_designer` + `documentalist` | the first rendered-surface measurement |
+| `RS-93` | **The write service is reachable through one documented entry point only** — `python -m orchestration.bridge serve [--root PATH]`. The two drafted extras are withdrawn: no `web --service` dispatch (unclaused; a truthy `mock.Mock` attribute reddens four green `StartupTests` items) and no `bridge --check` flag. The transport seam is exercised at `socket.socketpair()`; the endpoint custody assertion stays where the socket is really created, so the seam never becomes a constant compared with itself | `developer` + `architect` | the mount gains `AF_UNIX`, or a second listener is proposed |
+| `RS-94` | **Refusals are unattested and the audit table is write-only.** `RD-70` means no `declined` audit row exists; `audit` has no read path, no index on `run_id`/`recorded`, and survives `drop_run` by design (`state.py:391-396`). Rotation and launch cannot write an audit row inside a SQL mutation transaction at all (`DBA-OG-07`), so they log to the process log only | `developer` + `itso` | the first retention or read-path decision, or a `prod` phase |
+| `RS-95` | **A rollback unspends the token.** The spend is the last statement of the transaction (`state.py:845-847`), so a failed mutation leaves `used = 0` and the same token replays until expiry: the guarantee is "at most once applied", never "at most once attempted". The plan's token evidence says exactly that and asserts the replay into the same refusal | `tester` + `developer` | the commit that moves the spend ahead of the mutation |
+| `RS-96` | **Three patience budgets decide what the operator sees.** Writer 5000 ms (`state.py:153`), reader 250 ms (`web/reader.py:44`), gate 0.25 s (`web/gate.py:61`): the same contention is a stall for one caller and a refusal for another. Rotation also orders by `created, id`, which ties same-second runs, so its ascending order is by `id` | `developer` | one shared, declared budget constant |
+| `RS-97` | **Every mutation can make the poll page unavailable.** `hot_journal` fires on a *healthy* rollback journal (`web/gate.py:127-139`), so a read landing inside a mutation answers `503` with wording that reads as corruption. The fail-closed behaviour is asserted; busy-awareness is not, and the first honest consequence is the operator seeing a false corruption report | `developer` + `dba_dwh_specialist` with `DBA-OG-01` | the increment that makes the read tier busy-aware, or the first `503` measured on a healthy poll |
+
+### 2.2 `DBA-OG-*` rows — the store findings the plan step left uncarried
+
+The plan step imported "`DBA-01` … `DBA-12`" **by reference and recorded none of them**, so
+the plan's claim that every reservation carries an owner and a reopen condition was false for
+twelve rows. They are re-derived here at the review, **re-based from `DBA-01`…`DBA-12` to
+`DBA-OG-01`…`DBA-OG-12`** because the bare `DBA-*` series runs to `DBA-22` in another
+component's contributions file (`docs/plans/achat-web-cli-contributions.md`). The count is
+twelve: two further candidates were merged into `DBA-OG-05` and `DBA-OG-08`, none invented.
+
+| # | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `DBA-OG-01` | A read landing inside a mutation is refused by the sidecar probe `hot_journal`, which fires on a **healthy** rollback journal, so the one-second poll answers `503` with text that reads as corruption | `developer` | the read tier becomes busy-aware, or the first `503` is measured on a healthy poll |
+| `DBA-OG-02` | The "held by a writer" refusal is asserted only against `BEGIN EXCLUSIVE`, while `Store.write()` takes `BEGIN IMMEDIATE`, which never blocks a `mode=ro` reader: the live-writer case is unproven | `tester` | a check holding one real `Store.write()` open |
+| `DBA-OG-03` | Skip-if-held cannot separate "lock held" from "unknown run": `worker_lock` raises the same `WorkflowError`, so rotation would swallow a real failure | `developer` | a distinct refusal type, or rotation enumerating runs before locking |
+| `DBA-OG-04` | Dry-run byte identity is unachievable if the dry run takes run locks, because `worker_lock` opens and creates `<run_id>.lock` | `developer` + `tester` | the dry-run check defined over the whole root |
+| `DBA-OG-05` | No global lock order is stated: mutations take the run lock then `BEGIN IMMEDIATE`, rotation takes N run locks; a reversed order burns the 5 s `busy_timeout` and surfaces as "database is locked" | `developer` | the written order plus one contention check |
+| `DBA-OG-06` | Three patience budgets on one file (writer 5000 ms, reader 250 ms, gate 0.25 s), so the same contention is a stall for one caller and a refusal for another | `developer` | one shared, declared budget constant |
+| `DBA-OG-07` | Rotation and launch cannot satisfy `R-OG-14.1`'s audit-in-the-mutation rule: their mutation is a rename+truncate or a spawn, not SQL, so an audit row could attest an act that then failed | `developer` + `dba_dwh_specialist` | the design that omits that row or fixes a write-ahead order |
+| `DBA-OG-08` | The spend is the last statement, so a rollback leaves `used = 0` and a failing mutation lets the same token replay until expiry: "at most once applied", never "at most once attempted" | `tester` | the check that a failed mutation leaves `used = 0` and replays into the same refusal |
+| `DBA-OG-09` | `audit` has no read path, no index on `run_id`/`recorded`, and survives `drop_run` by design: unbounded, unqueryable, unretained | `developer` + `documentalist` | the first retention or read-path decision |
+| `DBA-OG-10` | No fixture expresses the states the service must refuse: no held `.lock`, no `uncertain`/`failed`/`paused` step, no transcripts, no zero-run store, no used or expired token row | `tester` | `tests/support/web_fixtures.py` landing with one named fixture per refusal row |
+| `DBA-OG-11` | "A seeded fixture root takes the verdict its own modes give" is false here: `0700`-intent roots report `0777`/`0666`, which is why `tests/test_web_server.py:156` already passes `allow_degraded=True` | `tester` + `itso` | a mode-honouring host (`RS-02`) |
+| `DBA-OG-12` | "A second rotation never overwrites an archive" is not enforced: the archive name is check-then-use and `os.replace` overwrites silently, and bytes appended between copy and truncate are lost | `developer` | an `O_EXCL` archive create plus one concurrent-rotation check |
+
+### 2.3 ITSO normative wording owed to the spec (kept verbatim for the next write)
 
 - **`R-OG-8.8` — socket peer authentication.** The write service **SHALL** create its
   endpoint inside a directory reachable by the owning account only, bind it `0600`, and
@@ -109,9 +178,12 @@ the reason and the question the operator would have been asked, in French.
 - **`R-OG-14.7` — retry never acknowledges on the page's behalf.** A `retry` **SHALL** be
   answered `declined`, token unspent, unless the request carries
   `acknowledge_uncertain: true`.
-- **`R-OG-14.4` (amendment).** The opener's public attribute set **SHALL** equal the ten
-  names plus `close`, and its connection handle **SHALL** be private. (Measured today:
-  fifteen public names, `db` and `close` included; as worded the check cannot pass.)
+- **`R-OG-14.4` (amendment, corrected at review).** The opener's public attribute set
+  **SHALL** equal the twelve names — the ten read names of this clause plus `lock`,
+  `recover`, `write` and `close` — and its connection handle **SHALL** be private.
+  (Measured today: fifteen public names, `db` included; the plan step's wording, "ten
+  names plus `close`", was still unsatisfiable because the clause body itself requires
+  `lock`, `recover` and `write` to exist. `RD-84` implements the corrected set at `W1`.)
 
 ---
 
@@ -130,6 +202,7 @@ stands. This run adds no operator answer of its own (§1 rows are questions, not
 | Step | Commit | Note |
 | --- | --- | --- |
 | `plan` | this file and `docs/plans/run-b4123a8825d5-plan.md` | the plan is the console's plan file for this run |
+| `plan-review` | `docs/plans/run-b4123a8825d5-plan.md` (revision 2), `docs/plans/run-b4123a8825d5-plan-review.md`, this file | the Project Lead's review plus seven targeted follow-ups; 18 decisions and 12 reservations added, 12 store rows carried, 20 corrections adopted, no increment dropped |
 
 ---
 
