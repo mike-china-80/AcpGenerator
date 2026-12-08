@@ -267,10 +267,32 @@ class RefreshToggleTests(unittest.TestCase):
         self.assertIn(">Auto-refresh</button>", body)
 
     def test_a_page_without_the_toggle_carries_no_other_button(self):
-        for pattern in ("/profiles", "/providers", "/ollama"):
+        """The pages that poll carry the toggle; the delivered action pages do not.
+
+        `/profiles` and `/profiles/{id}` carry no button at all. `/providers` and
+        `/ollama` carry the delivered provider and model controls (`R-OG-12.6`,
+        `R-OG-13.3`), so the guard is inverted rather than deleted: a page with no
+        refresh still has no `<button id="auto-refresh">`, and the two action pages
+        carry exactly their own actions and no refresh toggle.
+        """
+
+        for pattern in ("/profiles", "/profiles/{id}"):
+            with self.subTest(document=pattern):
+                _status, _headers, body = self.running.get(fill(pattern, "team_lead"))
+                self.assertNotIn("<button", body)
+        for pattern in ("/providers", "/ollama"):
             with self.subTest(document=pattern):
                 _status, _headers, body = self.running.get(pattern)
-                self.assertNotIn("<button", body)
+                self.assertNotIn('id="auto-refresh"', body)
+                if "No model measured." in body:
+                    self.assertEqual(re.findall(r'data-action="([a-z]+)"', body), [])
+                    continue
+                self.assertIn("<button", body)
+                for action in re.findall(r'data-action="([a-z]+)"', body):
+                    self.assertTrue(
+                        action in ("usage", "test", "measure", "download", "uninstall"),
+                        action,
+                    )
 
     def test_the_live_region_is_empty_in_the_served_markup(self):
         for pattern in ("/", "/questions", f"/runs/{self.run_id}"):
@@ -403,12 +425,24 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertIn("operator_delegate", body)
 
     def test_no_route_accepts_an_answer(self):
-        """`R-OG-6.2`: the three mutating rows are actions, and none answers a question."""
+        """`R-OG-6.2`, `S1-45`: the mutating rows are actions, and none answers.
+
+        The set is the enumerated one the amended clause carries: the three
+        v2.4.0 families, then the usage probe, the provider action and the local
+        model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`).
+        """
 
         mutating = [row[0] for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(
             mutating,
-            ["/api/runs/{id}/control", "/api/transcripts/rotate", "/api/flows"],
+            [
+                "/api/runs/{id}/control",
+                "/api/transcripts/rotate",
+                "/api/flows",
+                "/api/providers/{id}/usage",
+                "/api/providers/{id}/action",
+                "/api/ollama/models/{name}/action",
+            ],
         )
         for pattern in mutating:
             with self.subTest(pattern=pattern):

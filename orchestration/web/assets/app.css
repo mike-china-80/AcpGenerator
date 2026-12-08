@@ -137,6 +137,51 @@ footer {
   margin: 0 0 0.75rem;
 }
 
+/* The delivered provider controls (`R-OG-12.6`, `R-OG-13.3`): a button that acts,
+ * and the same button disabled with its reason in text when the write service
+ * cannot act (`R-OG-13.5`). The disabled one is visibly not usable: reduced
+ * contrast is carried by the token pair below, and the cursor says so too.
+ * contrast pairs:
+ *   --rule on --paper non-text
+ */
+button.action {
+  font: inherit;
+  padding: 0.25rem 0.6rem;
+  margin: 0 0.25rem 0.25rem 0;
+  border: 2px solid var(--accent);
+  background: var(--paper);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button.action:disabled {
+  border-color: var(--rule);
+  color: var(--rule);
+  cursor: not-allowed;
+}
+
+p.reason {
+  margin: 0.125rem 0 0.5rem;
+  font-size: 0.9375rem;
+}
+
+meter {
+  vertical-align: middle;
+}
+
+p.usage,
+p.usage-none,
+p.usage-source,
+p.estimate {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.test-count {
+  margin-left: 0.5rem;
+  font-weight: 600;
+}
+
 .card {
   border: 2px solid var(--rule);
   padding: 0.75rem;

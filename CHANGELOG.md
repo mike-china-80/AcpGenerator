@@ -44,6 +44,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Release version `v2.5.0`; the working specification of the web interface asks
   for working actions, usage readings and ten themes (`S1-40`), then run phases,
   readable transcripts, the run plan and a launch window with a model per phase.
+- The provider cards' usage half and their controls (`I2a`/`I2b`, `R-OG-17`,
+  `R-OG-12.4`-`12.6`, `R-OG-13.3`-`13.5`): a reading is taken from the provider's
+  own CLI status command first, from the data the CLI keeps on this machine next
+  and from a loopback-only documented interface last, written owner-only under
+  `<root>/usage/<provider>.json` and masked at read. Each card renders its
+  windows with a native `<meter>`, its source and the time of the reading, states
+  an exhausted window's refusal date, and states the hub's own estimate where the
+  provider publishes no percentage. "Read usage" and "Test" act on a confirmed
+  click, Measure, Download and Uninstall act once against the local model
+  interface on `127.0.0.1:11434`, and the five `not in this build` rows of
+  v2.4.0 are retired: a control the write service cannot reach renders disabled
+  with its reason instead (`S1-46`).
 - The planning steps receive what earlier runs were refused for in `review` and
   `validate` (`R-A-57`).
 - A `dev` run no longer loops on a refused check: the third `review` or `validate`

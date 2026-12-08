@@ -3,8 +3,8 @@
 ``tests/test_suite_size.py`` carries ``MIN_TESTS = 55``, a floor fixed at ``L0``.
 It would let a commit delete sixteen hundred tests and stay green. This module is
 the release's own floor: the gate interpreter collected **1723** tests at
-`762b96e` (3.14.10, `Ran 1723 ... OK`), and this landing raises that figure with
-each increment.
+`762b96e` (3.14.10, `Ran 1723 ... OK`) and **1802** at the `I2a`/`I2b` landing
+(`Ran 1802 ... OK`), and this landing raises that figure with each increment.
 
 Two readings, kept apart on purpose (`L8`):
 
@@ -70,7 +70,7 @@ class SuiteFloorTests(unittest.TestCase):
         self.total, self.files = scan_test_methods(TESTS_DIR)
 
     def test_the_floor_is_the_release_figure(self):
-        self.assertEqual(FLOOR, 1723, "the floor is the release's own count")
+        self.assertEqual(FLOOR, 1802, "the floor is the release's own count")
 
     def test_the_tree_carries_at_least_the_floor(self):
         if sys.version_info[:2] < tuple(int(part) for part in GATE_INTERPRETER.split(".")):

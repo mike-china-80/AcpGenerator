@@ -163,6 +163,13 @@ COMPONENT_NAMES = frozenset(
         "pin-banner",
         "confirmation-dialog",
         "web-empty-state",
+        # The three components `I2b` of v2.5.0 ships (`RD-290`): the recorded
+        # usage gauge of `R-OG-12.4`/`17.3`, and the two control families of
+        # `R-OG-12.6`, `13.3` and `13.5`. The set is widened in the commit that
+        # creates the need, so a control that ships with no row here reddens.
+        "usage-gauge",
+        "provider-action",
+        "model-action",
     }
 )
 

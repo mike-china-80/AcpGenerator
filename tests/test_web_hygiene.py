@@ -462,9 +462,11 @@ class RefusalRowOwnershipTests(unittest.TestCase):
         planted = '<p>Payment is not in this build.</p>'
         self.assertIn(self.LITERAL, self.ARTICLE.sub("", planted).lower())
 
-    def test_the_providers_page_carries_five_rows_and_the_run_list_one(self):
+    def test_the_providers_page_carries_no_rows_and_the_run_list_one(self):
+        """`S1-46` retires the five provider rows; the container row stays."""
+
         providers = self.body("/providers")
-        self.assertEqual(len(self.ARTICLE.findall(providers)), 5)
+        self.assertEqual(len(self.ARTICLE.findall(providers)), 0)
         self.assertEqual(len(self.ARTICLE.findall(self.body("/"))), 1)
 
     def test_no_other_page_carries_a_refusal_article(self):

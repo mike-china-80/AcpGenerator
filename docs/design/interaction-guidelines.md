@@ -259,7 +259,26 @@ stylesheet and the script, and `tests/test_web_pages.py` from the documents.
 **Refresh timing.** The poll is one second (`R-OG-5.2`), it runs **only** while
 the `Auto-refresh` toggle reads `aria-pressed="true"`, and switching the toggle
 off stops the interval. A page without the toggle polls nothing: `/profiles`,
-`/profiles/{id}`, `/providers` and `/ollama` carry no button at all.
+`/profiles/{id}`, `/providers` and `/ollama` carry no auto-refresh control. Since
+`I2b` of v2.5.0 the two provider documents carry their own delivered action
+buttons (`R-OG-12.6`, `R-OG-13.3`), which act once, on a confirmed click, and
+never poll.
+
+**The usage half of a provider card (`I2b`, v2.5.0).** One line states the source
+and the time of the reading - `Read from <source> at <time>.` - and one line per
+recorded window states its name, a native `<meter>` carrying the same value, the
+percentage as text and, when the provider gave one, the reset date. An exhausted
+window states `exhausted, refused <date>` and draws no meter. A provider with no
+reading states its reason in text and draws no gauge (`R-OG-17.3`), and a
+provider that publishes no percentage states the hub's own measure with the word
+`estimate` (`R-OG-12.5`).
+
+**A control that cannot act (`R-OG-13.5`).** It renders as a `<button disabled>`
+immediately followed by `Disabled: <reason>` in text. It is never an inert span
+that still looks pressable, and never a `not in this build` row: `S1-46` retired
+those five rows, and the check that proved their order now proves their absence.
+The model actions' confirmation names the model and, for a download, its size in
+gigabytes - `Confirm download for model <name> (<size>)?` (`R-OG-13.3`).
 
 **The live region.** `aria-live="polite"`, `aria-atomic="true"`, empty in the
 served markup, and written **only** when a state changes - a step moved, a run

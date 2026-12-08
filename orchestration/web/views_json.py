@@ -121,14 +121,32 @@ OLLAMA_API_TEXT = "127.0.0.1:11434/v1"
 OLLAMA_AGENT_SCOPE = "agent runs through OpenCode"
 OLLAMA_DISCUSSION_SCOPE = "Discussions only"
 
+#: The reading sidecars (`RD-273`): one directory, one file per provider, and the
+#: version a file must carry to be a reading of this build rather than a forgery.
+USAGE_DIRECTORY = "usage"
+READING_VERSION = 1
+USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
+OLLAMA_MEASUREMENTS = "ollama"
+MEASUREMENTS_FILE = "models.json"
+
+#: What a card says when no reading was recorded (`R-OG-17.3`), and the label the
+#: hub's own measure carries (`R-OG-12.5`).
+NO_READING = "No usage reading recorded for this provider."
+ESTIMATE_LABEL = "estimate"
+ESTIMATE_SOURCE = "the hub's own measure"
+ESTIMATE_FIELDS = ("tokens_used", "estimate", "runs")
+
 #: The seeded host snapshot's file name under the console state root (`RD-73`).
 HOST_STATE_FILE = "host_state.json"
 
 #: The pinned Ollama image literal of `R-OG-13.1`, rendered as text.
 OLLAMA_IMAGE = "ollama/ollama:0.40.21"
 
-#: The five refusal rows of `R-OG-13.5`, in the order `/providers` carries them.
-REFUSAL_CLAUSES = ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4")
+#: The five refusal rows of `R-OG-13.5` that v2.4.0 carried, retired by `S1-46`:
+#: each clause now renders a measured value or a disabled control with its reason,
+#: so no row names it any more. The tuple stays, empty, because the scan that
+#: proves a planted row reddens compares against it (`R-OG-13.5`'s Check).
+REFUSAL_CLAUSES = ()
 
 REFUSAL_LITERAL = "not in this build"
 
@@ -546,15 +564,117 @@ def _provider_entry(snapshot, slug):
     return entry if isinstance(entry, dict) else {}
 
 
-def providers(snapshot):
+def _reading_file(root, slug):
+    """One recorded reading under ``root``, or ``None`` (`RD-273`).
+
+    A file that is absent, unparsable, carries another version, or states no
+    window is no reading: the card then says so instead of drawing a gauge from
+    something this build did not write (`R-OG-17.3`).
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return None
+    try:
+        text = (root / USAGE_DIRECTORY / f"{slug}.json").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
+        return None
+    windows = payload.get("windows")
+    return payload if isinstance(windows, list) and windows else None
+
+
+def usage_readings(root):
+    """Every recorded reading under ``root``, by provider slug (`RD-273`)."""
+
+    readings = {}
+    for slug in PROVIDER_SLUGS:
+        reading = _reading_file(root, slug)
+        if reading is not None:
+            readings[slug] = reading
+    return readings
+
+
+def reading_summary(reading, slug):
+    """One card's usage block: windows, source, time - or the reason there is none.
+
+    The percentages are integers or ``None`` (an exhausted window), so no value
+    here is free text; `source` and `read_at` are the probe's own words and the
+    reading's own timestamp, masked like every other projected string.
+    """
+
+    if reading is None:
+        return {
+            "provider": slug,
+            "windows": [],
+            "source": "",
+            "read_at": "",
+            "reason": NO_READING,
+        }
+    windows = []
+    for window in reading.get("windows") or []:
+        if not isinstance(window, dict) or window.get("name") not in USAGE_WINDOWS:
+            continue
+        percent = window.get("percent")
+        if percent is not None and not isinstance(percent, int):
+            continue
+        windows.append({
+            "name": window["name"],
+            "percent": percent,
+            "reset": mask(window.get("reset") or ""),
+            "exhausted": bool(window.get("exhausted")),
+            "refused": mask(window.get("refused") or ""),
+        })
+    return {
+        "provider": slug,
+        "windows": windows,
+        "source": mask(reading.get("source") or ""),
+        "read_at": mask(reading.get("read_at") or ""),
+        "reason": "" if windows else NO_READING,
+    }
+
+
+def estimate(snapshot, slug):
+    """`R-OG-12.5`'s three values, or ``None`` when the host publishes none.
+
+    A provider that publishes no percentage gets the hub's own measure instead:
+    the tokens used in the current window, an estimate drawn from exhausted
+    windows, and the number of runs behind it - always labelled as an estimate,
+    never presented as a reading the provider gave.
+    """
+
+    entry = _provider_entry(snapshot, slug)
+    value = entry.get("estimate")
+    if not isinstance(value, dict):
+        return None
+    fields = {}
+    for name in ESTIMATE_FIELDS:
+        item = value.get(name)
+        if not isinstance(item, int) or isinstance(item, bool):
+            return None
+        fields[name] = item
+    return fields | {"label": ESTIMATE_LABEL, "source": ESTIMATE_SOURCE}
+
+
+def providers(snapshot, readings=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
     mode, the **constant** masked form and, when the mode is `api_key`, the host
     command as inert text. The key area's masked form is :data:`KEY_MASK` for
     every seeded key state: it is a literal, never a function of a value.
+
+    Every card also carries what the page may say about usage (`R-OG-12.4`,
+    `12.5`): the recorded reading with its source and time, or the reason there is
+    none, and the hub's own estimate where the provider publishes no percentage.
     """
 
+    readings = readings or {}
     cards = []
     for slug in PROVIDER_SLUGS:
         entry = _provider_entry(snapshot, slug)
@@ -575,35 +695,71 @@ def providers(snapshot):
                 PROVIDER_KEY_COMMANDS.get(slug, "") if mode == AUTH_KEY else ""
             ),
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
+            "usage": reading_summary(readings.get(slug), slug),
+            "estimate": estimate(snapshot, slug),
         }
         cards.append(card)
     return {"count": len(cards), "providers": cards}
 
 
-def ollama(snapshot):
+def measurements(root):
+    """The measured models under ``root``, or ``{}`` (`R-OG-13.3`, `13.4`).
+
+    The write service records what a Measure, Download or Uninstall actually did;
+    this reads that record and never invents one, so a card that has been measured
+    states the verdict it got and a card that has not states the seeded value.
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return {}
+    try:
+        text = (root / OLLAMA_MEASUREMENTS / MEASUREMENTS_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return {}
+    models = payload.get("models") if isinstance(payload, dict) else None
+    return models if isinstance(models, dict) else {}
+
+
+def ollama(snapshot, measured=None):
     """`GET /api/ollama`: the local model card and the delivered selection rule.
 
     The API address renders without a scheme, as text (`R-OG-13.2`), and each
     model carries whether it may serve a run: a model whose measured native tool
     calls are absent is `Discussions only` and is **not selectable**
-    (`R-OG-13.4`). No probe runs here - the measurement is seeded host state, and
-    the clause's probe limb is refused (`RS-86`).
+    (`R-OG-13.4`). The measurement is the service's recorded one when there is
+    one (`RD-273`), and the seeded host state otherwise - a page load never probes.
     """
 
+    measured = measured or {}
     entry = snapshot.get("ollama")
     entry = entry if isinstance(entry, dict) else {}
     models = []
     for model in entry.get("models") or []:
         if not isinstance(model, dict):
             continue
-        native = bool(model.get("native_tools"))
+        name = mask(model.get("name") or "")
+        record = measured.get(model.get("name")) if isinstance(measured, dict) else None
+        record = record if isinstance(record, dict) else {}
+        native = (
+            bool(record["native_tools"])
+            if "native_tools" in record
+            else bool(model.get("native_tools"))
+        )
         models.append({
-            "name": mask(model.get("name") or ""),
+            "name": name,
             "size": mask(model.get("size") or "") or PROVIDER_NO_VERSION,
             "quantization": mask(model.get("quantization") or "") or PROVIDER_NO_VERSION,
             "native_tools": native,
             "selectable": native,
             "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
+            "state": mask(record.get("state") or "") or "present",
+            "verdict": mask(record.get("verdict") or ""),
+            "progress": mask(record.get("progress") or ""),
         })
     return {
         "enabled": bool(entry.get("enabled")),
@@ -617,7 +773,7 @@ def ollama(snapshot):
     }
 
 
-def selectable_for_run(snapshot, model_name):
+def selectable_for_run(snapshot, model_name, measured=None):
     """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
 
     A model the snapshot does not name, and a model whose native tool calls are
@@ -626,7 +782,7 @@ def selectable_for_run(snapshot, model_name):
     rendering so the rule is one decision and not a formatting detail.
     """
 
-    for model in ollama(snapshot)["models"]:
+    for model in ollama(snapshot, measured)["models"]:
         if model["name"] == model_name:
             return model["selectable"]
     return False

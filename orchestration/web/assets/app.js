@@ -146,10 +146,21 @@
     pending = {
       run: button.getAttribute("data-run"),
       verb: button.getAttribute("data-action"),
-      step: button.getAttribute("data-step")
+      step: button.getAttribute("data-step"),
+      scope: button.getAttribute("data-scope"),
+      name: button.getAttribute("data-name"),
+      size: button.getAttribute("data-size")
     };
     var copy = document.getElementById("confirm-copy");
-    text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    if (pending.scope && pending.name) {
+      /* The confirmation names the model and, for a download, its gigabytes
+       * (`R-OG-13.3`). Nothing acts without it. */
+      text(copy, "Confirm " + pending.verb + " for " +
+        (pending.scope === "model" ? "model " : "provider ") + pending.name +
+        (pending.size ? " (" + pending.size + ")" : "") + "?");
+    } else {
+      text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    }
     dialog.showModal();
     var cancel = document.getElementById("confirm-cancel");
     if (cancel) {
@@ -166,8 +177,65 @@
     }
   }
 
+  function reportProvider(reply) {
+    var slot = document.querySelector('[data-count-for="' + pending.name + '"]');
+    if (reply.code === "ok" && typeof reply.count === "number") {
+      if (slot) {
+        text(slot, String(reply.count));
+      }
+      announce(["Test found " + reply.count + " models."]);
+      return;
+    }
+    announce(["The provider action answered " + reply.code + "."]);
+  }
+
+  function reportModel(reply) {
+    var slot = document.getElementById("model-result");
+    if (reply.code === "ok" && reply.record) {
+      if (slot) {
+        text(slot, pending.verb + " applied to " + pending.name + ".");
+      }
+      announce([pending.verb + " on " + pending.name + ": " + reply.code + "."]);
+      return;
+    }
+    if (slot) {
+      text(slot, "The action could not act: " + (reply.error || reply.code) + ".");
+    }
+    announce(["The model action answered " + reply.code + "."]);
+  }
+
   function applyAction() {
     if (!pending) {
+      return;
+    }
+    if (pending.scope === "model") {
+      window.fetch("/api/ollama/models/" + encodeURIComponent(pending.name) + "/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verb: pending.verb, confirm: true })
+      })
+        .then(function (response) { return response.json(); })
+        .then(reportModel)
+        .catch(function () {
+          announce(["The action could not be sent."]);
+        });
+      return;
+    }
+    if (pending.scope === "provider") {
+      var suffix = pending.verb === "usage" ? "/usage" : "/action";
+      var body = pending.verb === "usage"
+        ? { confirm: true }
+        : { verb: pending.verb, confirm: true };
+      window.fetch("/api/providers/" + encodeURIComponent(pending.name) + suffix, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      })
+        .then(function (response) { return response.json(); })
+        .then(reportProvider)
+        .catch(function () {
+          announce(["The action could not be sent."]);
+        });
       return;
     }
     var body = { verb: pending.verb, confirm: true };

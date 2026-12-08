@@ -31,11 +31,16 @@ new blob before the next landing.
 | --- | --- | --- |
 | `P0` amendment write | `old_spec/acpgen_and_monitor.spec` (`S1-42`..`S1-46`), `spec/orchestrator_gui.md` and its French mirror, `orchestration/pins.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, `tests/test_carrier_figures.py`, `tests/test_spec_truthup.py` | `pins.verdict()` = `pinned`; `test_spec_truthup`, `test_spec_blob_pin`, `test_spec_authority`, `test_release_docs`, `test_static_scans`, `test_carrier_figures`, `test_v250_floor` |
 | `I1` one command, one service | `orchestration/bridge.py` (`bind_listener`, `ServiceThread`, `serve_in_thread`, `peer_refusal`, the endpoint scheme), `orchestration/web/server.py` (`build_server(start_service=…)`, `stop_service`), `orchestration/state.py` (`owner`/`heartbeat`, `_migrate_scope`, the veto in `recover` and `stop`), `tests/test_web_runtime.py` | `tests/test_web_runtime.py` (19 tests, 3 host skips); the served-tier suites unchanged |
+| `I2a`/`I2b` usage and the provider controls | `orchestration/bridge.py` (the status parser, the three sources, the reading sidecar, the reading and model sidecars, `usage`/`provider`/`model` actions, the loopback guard), `orchestration/web/views_json.py` (reading and measurement accessors, the usage estimate, the measured scope), `orchestration/web/server.py` (three mutating rows, the gauge, the estimate, the disabled-with-reason controls, `service_state`), `orchestration/web/assets/{app.js,app.css}`, `docs/design/{component-inventory,interaction-guidelines,orchestrator-console}.md`, `tests/test_web_usage.py`, the re-aimed pins of `tests/test_web_{providers,pages,security,hygiene,service}.py`, `tests/test_design_checklist.py`, `tests/support/contracts.py`, `tests/test_carrier_figures.py` | `tests/test_web_usage.py` (45 tests, 1 host skip); full discover `Ran 1802 ... OK` on 3.14.10 |
 
 What this host cannot measure: the gate interpreter carries no `AF_UNIX`, so
 `R-OG-16.1`'s end-to-end action, `16.2`'s mount limb and `16.3`'s five actions
 are recorded as owed (`RS-276`, `BLK-AF-UNIX`) rather than claimed, and the
 POSIX endpoint halves are measured on the census interpreter only (`RS-277`).
+The five provider status commands, the on-disk data paths and the local model's
+pull have not been run against installed CLIs or a live Ollama (`RS-265`,
+`RS-278`, `RS-266`), and the painted gauge, the disabled-button appearance and
+the confirmation dialog stay `BLK-WEB-RENDER` (`RS-264`).
 
 ## Verification
 
@@ -47,5 +52,14 @@ elsewhere).
 
 ## Known limitations
 
-No feature is implemented yet. Whether each CLI reports its limits without an
-interactive terminal has not been verified.
+The run page, the readable transcript and the run plan (`R-OG-19`), the agent and
+model per step (`R-OG-20`), the ten themes (`R-OG-18`) and the release record are
+**not** implemented yet: they are the increments `I3` to `I7`, and
+[the run's decisions](run-0f551bf6afd1-decisions.md#3a-what-this-attempt-did-not-deliver)
+lists them so the next attempt starts from a list.
+
+Whether each CLI reports its limits without an interactive terminal has not been
+verified (`RS-265`), the on-disk data paths the probe tries are provisional
+(`RS-278`), a model download's progress is not measured (`RS-266`), and the
+painted gauge, disabled-button appearance and opened confirmation stay
+`BLK-WEB-RENDER` (`RS-264`).

@@ -38,7 +38,7 @@ and active come from the browser, and this inventory refuses to describe them as
 if we owned them. Contrast and focus-ring visibility of those states are
 `blocked (BLK-WEB-RENDER)` in the checklist.
 
-## 2. The twenty-six components
+## 2. The twenty-nine components
 
 | Component | Shipped | Default | Hover | Focus | Active | Disabled | Error | Loading |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -68,6 +68,9 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | pin-banner | yes (`W3`, `v2.4.0`) | `p.pin` with `role="status"` and the literal `pin: moved (re-pin required)`, rendered on the profile pages only and absent when the pin holds (`R-OG-7.4`) | not applicable (static text) | not applicable (not focusable) | not applicable (no press state) | not applicable (the banner has no control) | not applicable (an unmeasured pin measures `moved`, which is the banner itself) | not applicable (a banner does not load) |
 | confirmation-dialog | yes (`W6`, `v2.4.0`) | `dialog#confirm` naming the action and the run; it opens on **Cancel** - the safe choice - and closing it returns focus to the button that opened it (`R-OG-8.1`) | `browser-rendered, unobservable in-process` | `browser-rendered, unobservable in-process`; the initial focus is Cancel | `browser-rendered, unobservable in-process` | not applicable (the dialog is never disabled: cancelling is the refusal) | one plain sentence in the live region naming the service's code | not applicable (the dialog is not a progress state) |
 | web-empty-state | yes (`W2`, `W4`, `v2.4.0`) | an explicit sentence instead of a zero-row table: `No runs recorded.`, `No steps recorded.`, `No open questions.`, `No open question for this run.`, `No profile found.`, `No model measured.` | not applicable (static text) | not applicable (not focusable) | not applicable (no press state) | not applicable (an empty register is not a disabled one) | not applicable (an empty result is data, not a failure) | not applicable (the sentence is the end state of an empty read) |
+| usage-gauge | yes (`I2b`, `v2.5.0`) | one `<meter min="0" max="100">` per recorded window with its text value, its reset date, the source the reading came from and the time it was read (`R-OG-12.4`); an exhausted window renders `exhausted, refused <date>` and no meter, and a provider with no reading renders its reason and no gauge (`R-OG-17.3`) | browser-rendered, unobservable in-process (the meter's own track) | not applicable (a meter is not focusable) | not applicable (no press state) | not applicable (a recorded value is never dimmed) | not applicable (an unreadable sidecar is no reading, and the reason says so) | not applicable (the reading is in the document before it is served) |
+| provider-action | yes (`I2b`, `v2.5.0`) | `button.action` with `data-scope="provider"`, `data-action="usage"` or `"test"` and `data-name`, labelled `Read usage` or `Test` (`R-OG-17.1`, `R-OG-12.6`); the confirmed click is the dialog's, and the Test answer is written into the card's own count slot | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | `disabled` with the reason in text when the write service cannot act (`R-OG-13.5`); a disabled control is never replaced by a refusal row | the reply's code is announced in one sentence and the count slot is left as it was when the answer carries none | not applicable (the answer arrives as one JSON reply; no progress state is drawn) |
+| model-action | yes (`I2b`, `v2.5.0`) | `button.action` with `data-scope="model"`, `data-action="measure"`, `"download"` or `"uninstall"`, `data-name` and, for a download, `data-size` in gigabytes; the confirmation names the model and its size (`R-OG-13.3`) | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | `disabled` with the reason in text when the write service cannot act (`R-OG-13.5`) | the reply's code is announced and the result paragraph says the action could not act; the answer's record is never invented | a download's progress limb is deferred (`RS-266`) and no percentage is drawn: the state word says `downloaded` when the pull answered |
 
 ## 3. Deliberate omissions
 
@@ -94,13 +97,14 @@ page, not invented here):
 shipped as the table describes them, except the marker cell, which the norm
 refused. `T3a` is the one landing that grew the set, by the three components of
 the console's questions block, and `W7` of v2.4.0 grew it by the seven components
-of the orchestrator web console, so the set is twenty-six and the `T10b` as-built
+of the orchestrator web console and `I2b` of v2.5.0 by the three usage and action
+components, so the set is twenty-nine and the `T10b` as-built
 pages describe the states of the components that ship.
 
 ## 4. Fail-able check and honest limits
 
 - Checked by machine: the component names of this table equal the declared set
-  of twenty-six, and none of the seven state cells is empty. Deleting a
+  of twenty-nine, and none of the seven state cells is empty. Deleting a
   component, adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
 - Not checked by machine: the `Shipped` column. It is a statement of state, not
@@ -110,7 +114,7 @@ pages describe the states of the components that ship.
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
 - Not claimed: that every state here was observed on a running surface.
-  Eighteen of the twenty-six components ship, and seven more ship with the web
+  Eighteen of the twenty-nine components ship, and ten more ship with the web
   console of v2.4.0; the console states are quoted from
   the code, the page states stay `browser-rendered, unobservable in-process`, and
   the refused component is recorded as refused rather than shipped.

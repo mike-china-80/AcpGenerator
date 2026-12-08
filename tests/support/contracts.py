@@ -21,15 +21,30 @@ RUN_PHASES = ("dev", "prod")
 
 # The mutations the served surface offers. Each is one route row and one service
 # action, and the two sets are compared with `orchestration.bridge.ACTIONS` and
-# the route table's mutating rows.
-MUTATING_ACTIONS = ("control", "rotate", "launch")
+# the route table's mutating rows. `S1-45` replaces the closed three by this
+# enumerated set: the v2.4.0 three, then the usage probe, the provider action and
+# the local model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`).
+MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model")
+
+# The seven provider cards of `R-OG-12.1` and the four usage windows of
+# `R-OG-12.4`, written independently of `orchestration.bridge` and
+# `orchestration.web.views_json` (`RD-279`).
+PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi")
+USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
+
+# The three local-model verbs of `R-OG-13.3`, and the port `R-OG-13.2` pins on
+# loopback only.
+OLLAMA_MODEL_VERBS = ("measure", "download", "uninstall")
+OLLAMA_ADDRESS = ("127.0.0.1", 11434)
 
 # The minimal environment a launched child receives (`R-OG-11.3`, `L13`): no key,
 # no console variable, nothing the process did not name.
 LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 
-# The suite's floor on the gate interpreter, measured at `762b96e` (`RD-291`).
-SUITE_FLOOR = 1723
+# The suite's floor on the gate interpreter: 1723 at `762b96e` (`RD-291`), raised
+# to 1802 by the `I2a`/`I2b` landing (`Ran 1802 ... OK`) and raised again by every
+# increment that adds a test.
+SUITE_FLOOR = 1802
 
 # The authority's own counts at the `v2.5.0` pin (`S1-46`): the amendment record's
 # last marker and the last requirement identifier.

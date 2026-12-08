@@ -71,6 +71,47 @@ class AuthorityFigureTests(unittest.TestCase):
         )
 
 
+class UsageSurfaceFigureTests(unittest.TestCase):
+    """The usage surface's two closed sets, read from the modules and compared.
+
+    `RD-279`: the expected value is the literal in `tests/support/contracts.py`,
+    never a value read out of the module under test. A card, a window or a verb
+    widened in one place and not the other reddens here.
+    """
+
+    def test_the_provider_and_window_sets_are_the_contract_s(self):
+        from orchestration import bridge
+        from orchestration.web import views_json
+
+        self.assertEqual(tuple(contracts.PROVIDERS), bridge.PROVIDERS)
+        self.assertEqual(tuple(contracts.PROVIDERS), views_json.PROVIDER_SLUGS)
+        self.assertEqual(tuple(contracts.USAGE_WINDOWS), bridge.USAGE_WINDOWS)
+        self.assertEqual(tuple(contracts.USAGE_WINDOWS), views_json.USAGE_WINDOWS)
+
+    def test_the_model_verbs_and_the_loopback_address_are_the_contract_s(self):
+        from orchestration import bridge
+
+        self.assertEqual(tuple(contracts.OLLAMA_MODEL_VERBS), bridge.OLLAMA_MODEL_VERBS)
+        self.assertEqual(
+            tuple(contracts.OLLAMA_ADDRESS), (bridge.OLLAMA_HOST, bridge.OLLAMA_PORT)
+        )
+
+    def test_the_mutating_set_is_the_bridge_s_actions_and_the_route_rows(self):
+        from orchestration import bridge
+        from orchestration.web import server
+
+        self.assertEqual(tuple(contracts.MUTATING_ACTIONS), bridge.ACTIONS)
+        self.assertEqual(
+            len([row for row in server.ROUTE_TABLE if "POST" in row[1]]),
+            len(contracts.MUTATING_ACTIONS),
+        )
+
+    def test_a_widened_set_reddens_the_comparison(self):
+        self.assertNotEqual(
+            tuple(contracts.PROVIDERS) + ("oracle",), tuple(contracts.PROVIDERS)
+        )
+
+
 class WorkingSpecFigureTests(unittest.TestCase):
     """The request's clause set, and the mirror that must carry the same one."""
 

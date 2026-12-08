@@ -1203,7 +1203,10 @@ class EntryPointTests(unittest.TestCase):
     """`RD-83`: one documented invocation, and it is the only one."""
 
     def test_the_module_documents_one_command(self):
-        self.assertEqual(bridge.ACTIONS, ("control", "rotate", "launch"))
+        self.assertEqual(
+            bridge.ACTIONS,
+            ("control", "rotate", "launch", "usage", "provider", "model"),
+        )
         with mock.patch.object(bridge, "family_available", return_value=False), \
              redirect_stderr(io.StringIO()):
             self.assertEqual(bridge.main(["serve"]), 1)

@@ -70,6 +70,12 @@ team_lead again). The rows below are what the review changed.
 | RD-298 | `tests/support/contracts.py` carries the closed sets `AGENT_STEPS`, `RUN_PHASES`, `MUTATING_ACTIONS`, `LAUNCH_ENV_KEYS`, `SUITE_FLOOR = 1723`, `LAST_S1_ITEM = 46` and `LAST_REQUIREMENT = R-A-60`; `tests/test_v250_floor.py` counts `def test_` definitions by AST (1726 on disk) instead of re-discovering the suite inside the running one | a second `discover()` inside a running suite re-imports every module and measures the loader rather than the tree; the two readings are stated apart (`L8`) and the AST census reddens on a deleted test | — | RS-274 |
 | RD-299 | `tests/test_carrier_figures.py` opens with the rows P0 can already regenerate - the authority's pair, the last `S1` marker, the last requirement id, the request's 18 clauses and the mirror's identifier set - and each later increment adds its own row | a figure row that cannot regenerate its figure is not written as a figure (`L1`); the file is created here because three lessons and `RD-279` rested on a file that did not exist | — | — |
 
+| RD-305 | `I2a` and `I2b` land in **one** commit on this branch, with the seam still one-way (service half first inside the diff, served half second) | the served half is the only caller of the three new service actions: a commit carrying only `I2a` would ship actions no test on this host can reach (`RS-276` records that the gate interpreter has no `AF_UNIX`), and `RD-286`'s order is preserved inside the diff. The plan's one-commit-per-increment rule is met for the file set, not for the two labels | — | — |
+| RD-306 | A usage probe answers `no_value` (HTTP `502` at the route) and writes **no** sidecar when no window parsed | a sidecar that states nothing is a byte a later reader could mistake for a measurement (`RD-273`); the card renders the reason from the response (`R-OG-17.3`) | — | — |
+| RD-307 | The three sources are implemented in the clause's order: the CLI status command, the data the CLI keeps under `HOME` (`PROVIDER_DATA_FILES`), then a documented interface **only when a caller names one on loopback** - the service never does | `R-A-59` confines egress to loopback in this build (`RS-259`); `HOME` is already in `LAUNCH_ENV_KEYS`, so `R-OG-9.1`'s closed set stays closed. Every provider form is recorded `unverified` (`RS-265`) and the reading names the source that answered | Does one installed CLI report a window in the form this build parses? | RS-265, RS-278 |
+| RD-308 | The five `not in this build` rows are retired; the same scan is inverted (rows must be absent, plants kept), and a control the write service cannot reach renders `<button disabled>` with `Disabled: <reason>` in text | `S1-46` lifts Part D's refusal; `R-OG-13.5` asks for disabled-with-reason and forbids a refusal row for these five clauses. The service state is read from the page's own `ServiceThread`, never from a connection, so a page load still opens no socket (`R-OG-17.1`) | — | — |
+| RD-309 | Measure, Download and Uninstall act against `127.0.0.1:11434` and record at `<root>/ollama/models.json`, `0600`, atomically; a download records `progress: unmeasured` | `R-OG-13.2` pins the loopback address; `RS-266` keeps the progress limb honest rather than inventing a percentage | — | RS-266, RS-264 |
+
 | RD-300 | The write service is one `bridge.ServiceThread` started by `web.server.build_server()` between the store gate and the bind, `start_service=True` by default and `False` for a caller that measures the served tier alone; `serve()` stops and joins it in its `finally` | `R-OG-16.1` wants one command; `RD-270`/`RD-288` fix the insertion point and the stop path, and `main()` keeps its one call so no file gains a second writer | — | — |
 | RD-301 | On a host without `AF_UNIX` the page still serves and every mutating row answers the pinned `503` with one `Error: ` line; `build_server` raises the bind sentence only when the family is present and the bind still failed | the gate interpreter has no `AF_UNIX` (`RS-72`), so refusing to start would make the page unusable on the operator's own host; the pinned `503` is the honest answer, and the refusal path stays reachable where the family exists | — | RS-276 |
 | RD-302 | The endpoint is `/run/user/<uid>/acpgen-orchestrator/<sha256(resolved root)[:16]>.sock`, directory `0700` and socket `0600`, keyed by the resolved root; `nt` keeps `<root>/service.sock`; liveness is a `connect`, and a stale endpoint is unlinked before the bind | `R-OG-16.2` forbids a Windows mount for the socket; `RD-271` fixes the shape; no environment name is read, so `R-OG-9.1`'s closed three stay closed | — | RS-267, RS-277 |
@@ -104,22 +110,23 @@ closed by measurement, never by a later review's opinion.
 | RS-275 | The ITSO verdict at the `S1-42`..`S1-46` blob is owed, not taken: the implement step records the gate's measurable checks only | itso | the review phase re-issues the verdict at this blob |
 | RS-276 | `R-OG-16.1`'s one-command end-to-end limb, `16.2`'s mount limb and `16.3`'s five actions on a real socket are unmeasured on the gate interpreter: this host has no `AF_UNIX` (`BLK-AF-UNIX`, `RS-72`), so the page serves and its mutations answer `503` | tester | a host whose gate interpreter carries `AF_UNIX` runs `tests/test_web_runtime.py` and the five actions end to end |
 | RS-277 | The POSIX halves of the endpoint scheme - the runtime directory, its `0700` mode, the digest name and the unlink of a stale endpoint - are measured on a POSIX interpreter only, and that interpreter is the census, never the verdict | tester | the gate interpreter runs on a host with a runtime root |
+| RS-278 | The on-disk data paths of `PROVIDER_DATA_FILES` are provisional: no installed provider CLI was inspected, so a path this build names may be one a CLI does not write. The reading names the source that answered, so an absent file costs a fallback, never a false figure | itso | one provider CLI is installed and its data file inspected once, recorded per provider |
+| RS-279 | The five refusal rows are retired and the scan is inverted; its plants prove the absence, not that a future clause's row would be refused again | tester | a clause is added to `REFUSAL_CLAUSES` and its row reappears, reddening the census |
 
 ---
 
 ## 3a. What this attempt did not deliver
 
 The plan's ten increments are listed in section 4 of
-[the run's plan](../plans/run-0f551bf6afd1-plan.md). This attempt delivered `P0`
-and `I1`; the rest stay owed, in the operator's priority order, and each one is
+[the run's plan](../plans/run-0f551bf6afd1-plan.md). The attempt at `4d1a297`
+delivered `P0` and `I1`; this attempt delivered `I2a`/`I2b` in one commit
+(`RD-305`); the rest stay owed, in the operator's priority order, and each one is
 listed here so the next attempt starts from a list rather than from a reading of
 the whole plan:
 
 | Increment | What it owes | Why it is not delivered |
 | --- | --- | --- |
-| `I2a` | the service half of `R-OG-17.1`-`17.3`, `R-OG-12.4`-`12.6` and `R-OG-13.3`-`13.4`: the CLI status probe, the reading sidecar at `<root>/usage/<provider>.json`, `LAUNCH_ENV_KEYS` set equality, the loopback-only egress | not started: this attempt's capacity was spent on `P0` and `I1` |
-| `I2b` | the served half: gauges, the estimate, "Test", the Ollama model actions and the five retired refusal rows | not started (`I2a` first) |
-| `I3` | `R-OG-19.1`-`19.4`, `orchestration/web/document.py` and `S1-47` with re-pin #2 | not started |
+| `I3` | `R-OG-19.1`-`19.4`, `orchestration/web/document.py` and `S1-47` with re-pin #2 | not started: this attempt's capacity went to `I2a`/`I2b` |
 | `I4a` | the storage and console operands of `R-OG-20.2`/`20.3`: `steps.agent`/`steps.model`, the attempt snapshot and the literal validation of `R-A-60` | not started |
 | `I4b` | the page fields and the per-attempt display | not started |
 | `I5` | `R-OG-20.1`/`20.4`: the launch surface, the five pickers and the reflow checks | not started |

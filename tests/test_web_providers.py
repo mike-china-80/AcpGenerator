@@ -246,7 +246,13 @@ class SelectionRuleTests(unittest.TestCase):
 
 
 class RefusalRowTests(unittest.TestCase):
-    """`R-OG-13.5`: five rows on `/providers`, in order, and a plant that reddens."""
+    """`R-OG-13.5`: the five rows are retired, and a planted row still reddens.
+
+    `S1-46` lifted Part D's refusal of the five provider behaviours, so the rows
+    v2.4.0 carried are gone: the same scan that proved their order now proves
+    their absence, and it keeps its plants (`RD-279`). A row that reappears, a row
+    naming no clause, and a row carrying a control all redden the same function.
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -256,22 +262,36 @@ class RefusalRowTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
-    def test_providers_carries_the_five_rows_in_the_declared_order(self):
+    def test_providers_carries_no_refusal_row(self):
         _status, _headers, body = self.running.get("/providers")
         self.assertEqual(refusal_problems(body, views_json.REFUSAL_CLAUSES), [])
+        self.assertEqual(refusal_rows(body), [])
+        self.assertNotIn(views_json.REFUSAL_LITERAL, body)
+
+    def test_the_declared_set_of_refused_clauses_is_empty(self):
+        self.assertEqual(views_json.REFUSAL_CLAUSES, ())
 
     def test_the_declared_order_is_the_five_clauses(self):
+        """The v2.4.0 set, written here, is exactly the set `S1-46` retired."""
+
         self.assertEqual(
-            views_json.REFUSAL_CLAUSES,
+            ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
             ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
         )
-
-    def test_each_row_is_static_with_no_interactive_descendant(self):
-        _status, _headers, body = self.running.get("/providers")
-        for clause, inner in refusal_rows(body):
+        for clause in ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"):
             with self.subTest(clause=clause):
-                for forbidden in INTERACTIVE:
-                    self.assertNotIn(forbidden, inner)
+                _status, _headers, body = self.running.get("/providers")
+                self.assertNotIn(f'data-clause="{clause}"', body)
+
+    def test_each_retired_clause_renders_its_delivered_control_or_value(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertIn('class="usage-none"', body)          # R-OG-12.4, no reading yet
+        self.assertIn('data-action="usage"', body)          # R-OG-17.1's confirmed click
+        self.assertIn('data-action="test"', body)           # R-OG-12.6
+        _status, _headers, ollama = self.running.get("/ollama")
+        for action in ("measure", "download", "uninstall"):
+            with self.subTest(action=action):              # R-OG-13.3, 13.4
+                self.assertIn(f'data-action="{action}"', ollama)
 
     def test_the_run_list_carries_one_row_naming_the_deferred_container(self):
         _status, _headers, body = self.running.get("/")
@@ -292,7 +312,7 @@ class RefusalRowTests(unittest.TestCase):
         problems = refusal_problems(planted, ("R-OG-12.4",))
         self.assertTrue(any("button" in problem for problem in problems), problems)
 
-    def test_a_sixth_row_would_redden_the_same_scan(self):
+    def test_a_planted_row_would_redden_the_served_page(self):
         _status, _headers, body = self.running.get("/providers")
         planted = body + (
             '<article class="refusal" data-clause="R-OG-12.9"><h3>x</h3>'
@@ -320,10 +340,10 @@ class NoEgressAndNoUsageTests(unittest.TestCase):
         with mock.patch("socket.create_connection", side_effect=AssertionError("egress")), \
              mock.patch("socket.socket.connect", side_effect=AssertionError("egress")):
             page = server.render_providers_page(
-                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+                fixtures.host_state(), {}, "127.0.0.1:1", "ENFORCED"
             )
             ollama = server.render_ollama_page(
-                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+                fixtures.host_state(), {}, "127.0.0.1:1", "ENFORCED"
             )
         self.assertIn("Anthropic", page)
         self.assertIn("Ollama", ollama)

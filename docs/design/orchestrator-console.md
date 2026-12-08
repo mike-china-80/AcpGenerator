@@ -17,8 +17,8 @@ Derived from: ### 20.3 What stays unproven
 | `/questions` | every open question across runs, its numbered options and the endorsed one | nothing: answers go through the `operator_delegate` |
 | `/profiles` | the eleven role profiles and the dimension each gates | open one |
 | `/profiles/{id}` | one profile's full text, and the pin banner when the authority moved | nothing: the surface is read-only |
-| `/providers` | seven cards with version and state, a constant `********` key area and the host command as inert text | nothing this cycle: the five refused controls render as rows |
-| `/ollama` | the local model's state, its address, its models and which of them may serve a run | nothing this cycle: Stop needs a live container |
+| `/providers` | seven cards with version and state, a constant `********` key area and the host command as inert text, and since `I2b` of v2.5.0 each card's recorded usage windows with their source and time, or the reason there is none | Read usage and Test, each behind one confirmation (`R-OG-17.1`, `R-OG-12.6`); a control the write service cannot reach renders disabled with its reason (`R-OG-13.5`) |
+| `/ollama` | the local model's state, its address, its models with size, quantization, measured scope and state | Measure, Download and Uninstall, each behind one confirmation naming the model and, for a download, its gigabytes (`R-OG-13.3`, `R-OG-13.4`); Stop still needs a live container (`R-OG-14.5`) |
 
 ## 2. Wireframes (ASCII, one per document)
 
