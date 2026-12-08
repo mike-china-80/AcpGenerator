@@ -1677,3 +1677,8 @@ any earlier section's figure (`RD-240`).
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
 | Returned | `RG-67`…`RG-73`, seven Low rows, every one carrier or plan text (`RD-263`) |
 | Not claimed | the release verdict is the ITSO's and reads `WITHHELD` at the new blob (`RD-259`); no browser, rendered pixel, contrast, focus traversal or AT pass (`BLK-WEB-RENDER`, `RS-04`); no real `AF_UNIX` bind (`RS-72`); no `0600`/`0700` enforcement evidence (`RS-02`); no container (`RS-01`); no live Ollama (`RS-86`); no KEV consultation (`RS-197`); the merge's own behaviour is read, not exercised (`RD-260`) |
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 13 returns:
+Fourteenth review of v2.4.0 fails on seven Low carrier rows the implement step can fix; gate green at f0a2d55 (Ran 2016, OK, skipped=11), all increments pass, reconcile accepted (2012+4=2016, authority re-pinned at 950124c7…e1e2/4589), RG-61/64/65/66 closed, RG-67…RG-73 returned, RS-237…RS-250 opened, ITSO re-issued WITHHELD at the new blob; committed afb99b2
