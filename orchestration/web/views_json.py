@@ -59,11 +59,14 @@ RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paus
 #: The field names of one step in a run's status (`R-OG-5.2`).
 STEP_FIELDS = (
     "name", "ordinal", "status", "current_attempt", "started", "thread_id",
-    "turn_id", "finished", "result",
+    "turn_id", "finished", "result", "agent", "model",
 )
 
 #: The field names of one attempt row (`R-OG-5.3`).
-ATTEMPT_FIELDS = ("id", "step", "status", "started", "finished", "thread_id", "turn_id", "result")
+ATTEMPT_FIELDS = (
+    "id", "step", "status", "started", "finished", "thread_id", "turn_id",
+    "result", "agent", "model",
+)
 
 #: The seven provider cards of `R-OG-12.1`, in the order the page renders them.
 PROVIDER_SLUGS = (
@@ -235,6 +238,8 @@ def run_detail(store, run_id):
         row["duration"] = step_duration(row)
         row["current"] = current is not None and current["name"] == step["name"]
         steps.append(row)
+    for row in steps:
+        row["choice_text"] = choice_text(row.get("agent"), row.get("model"))
     steps.sort(key=lambda row: (
         AGENT_STEP_ORDER.index(row["name"]) if row["name"] in AGENT_STEP_ORDER
         else len(AGENT_STEP_ORDER),
@@ -246,6 +251,76 @@ def run_detail(store, run_id):
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
     }
+
+
+#: What a step or an attempt that recorded no agent and model says. `R-OG-20.3`
+#: asks the page to show who produced each attempt; a run created before the pair
+#: existed answers `not recorded` rather than showing a choice it never had.
+NOT_RECORDED = "not recorded"
+
+
+def choice_text(agent, model):
+    """The one phrase a page shows for a stored pair (`R-OG-20.3`).
+
+    Both parts are named, in that order, because they answer two different
+    questions - which agent, and which model - and an absent part is `not
+    recorded`. A pair with no part recorded is `not recorded` once, not twice.
+    """
+
+    parts = [
+        f"agent {agent}" if agent else "",
+        f"model {model}" if model else "",
+    ]
+    text = ", ".join(part for part in parts if part)
+    return text or NOT_RECORDED
+
+
+def launch_steps():
+    """The five steps the launch form picks for (`R-OG-20.2`), from one home."""
+
+    from ..backends import LAUNCH_STEPS
+
+    return LAUNCH_STEPS
+
+
+def launch_agents():
+    """``[(name, available, reason)]`` for the launch form's agent pickers.
+
+    `R-OG-20.4`: only an agent this machine can drive is selectable, and the rest
+    render disabled **with the reason**. Availability is measured, not assumed:
+    :func:`orchestration.backends.agent_server_command` is what a spawn would use.
+    """
+
+    from .. import backends
+
+    rows = []
+    for kind in backends.AGENT_KINDS:
+        command = backends.agent_server_command(kind)
+        rows.append((
+            kind,
+            command is not None,
+            "" if command is not None else f"the {kind} executable is not on PATH",
+        ))
+    return rows
+
+
+def launch_models(kind):
+    """``(models, reason)`` for one agent's model picker.
+
+    ``models`` is ``None`` when this build cannot ask the agent for its catalogue
+    (`RS-265`), and the picker then renders one disabled option with ``reason``
+    instead of a list it would be inventing. An empty list is a measured "this
+    agent lists nothing", which is a different answer from "not measured".
+    """
+
+    from .. import backends
+
+    listing = backends.available_models(kind)
+    if listing is None:
+        return None, (
+            f"the {kind} agent's model catalogue is not measured on this machine"
+        )
+    return list(listing), ""
 
 
 def step_duration(step):

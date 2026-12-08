@@ -13,9 +13,13 @@ from . import control
 from . import delivery as delivery_module
 from . import sandbox as sandbox_module
 from . import views
-from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp, parse_outcome
+from .backends import (
+    AGENT_KINDS, AGENT_STEPS, Codex, VibeAcp, acp_steps, agent_server_command,
+    default_agent_kind, parse_outcome, run_acp, step_prompt,
+)
+from . import backends as backends_module
 from .mcp import serve
-from .state import PHASES, Store, WorkflowError
+from .state import PHASES, Heartbeat, Store, WorkflowError
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
 
@@ -108,6 +112,21 @@ def parser():
         kind_parser.add_argument(
             "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
         )
+        # `R-OG-20.2`/`R-OG-20.3`: the same choice the page offers, from the
+        # command line, stored with the run and used by every attempt of the step.
+        kind_parser.add_argument(
+            "--agent", default=None, metavar="NAME",
+            help="Agent for every step (" + ", ".join(AGENT_KINDS) + ").",
+        )
+        kind_parser.add_argument(
+            "--model", default=None, metavar="NAME",
+            help="Model for every step, and the default of --choice.",
+        )
+        kind_parser.add_argument(
+            "--choice", action="append", default=[], metavar="STEP:AGENT:MODEL",
+            help="One step's own agent and model; repeatable. Empty parts keep the "
+                 "--agent/--model value.",
+        )
     commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -126,6 +145,16 @@ def parser():
         command = commands.add_parser(name, help=help_text,
                                       description=PHASE_GLOSS if name == "status" else None)
         command.add_argument("run")
+        if name == "start":
+            # `R-OG-20.3`: the launch path starts a run from a spec file, and the
+            # same choice the `create` form takes has to reach it (`I5`).
+            command.add_argument("--agent", default=None, metavar="NAME",
+                                 help="Agent for every step the run creates.")
+            command.add_argument("--model", default=None, metavar="NAME",
+                                 help="Model for every step, and the --choice default.")
+            command.add_argument("--choice", action="append", default=[],
+                                 metavar="STEP:AGENT:MODEL",
+                                 help="One step's own agent and model; repeatable.")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -301,10 +330,45 @@ def dev_acceptance(store, run, name, status, result):
     return "passed", f"Accepted in dev with reservations after {returns} returns:\n{result}"
 
 
+def run_choices(args, steps):
+    """`R-OG-20.2`: one agent and model for every step, with per-step overrides.
+
+    ``--agent``/``--model`` are the "apply to all" default the clause asks for, and
+    ``--choice STEP:AGENT:MODEL`` overrides one step. An empty part keeps the
+    default, so `--model fast --choice implement::slow` is a legal expression of
+    "fast everywhere, slow to implement". An unknown step name is refused here,
+    before a run exists, rather than stored and ignored.
+    """
+
+    names = list(steps)
+    agent = getattr(args, "agent", None)
+    model = getattr(args, "model", None)
+    choices = {name: (agent, model) for name in names} if (agent or model) else {}
+    for entry in getattr(args, "choice", None) or []:
+        parts = str(entry).split(":", 2)
+        if len(parts) != 3:
+            raise WorkflowError("--choice wants STEP:AGENT:MODEL.")
+        step, step_agent, step_model = parts
+        if step not in names:
+            raise WorkflowError("--choice names a step this run does not carry.")
+        choices[step] = (step_agent or agent, step_model or model)
+    return choices
+
+
+def _chosen(row, column):
+    """One stored choice from a row that may predate the column (`R-OG-20.3`)."""
+
+    if row is None or column not in row.keys():
+        return None
+    value = row[column]
+    return value or None
+
+
 def execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
     """Run one step attempt; returns (status, result, questions) where questions
     are the operator decisions the agent asked for in its OUTCOME (if any)."""
     run_id = run["id"]
+    attempt = store.attempt(attempt_id)
     started = False
     try:
         if run["kind"] == "acp":
@@ -321,13 +385,32 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
             )
         except WorkflowError:
             pass  # Unsafe step name: skip capture rather than fail the turn.
+        # `R-OG-20.3`: the pair the step was created with, taken from the attempt's
+        # own snapshot, so a retried step runs what the operator chose for it.
+        agent_choice = _chosen(attempt, "agent")
+        model_choice = _chosen(attempt, "model")
         run_kind = run["kind"]
-        if run_kind in ("vibe", "codex"):
+        if agent_choice:
+            if agent_choice not in AGENT_KINDS:
+                return "failed", (
+                    f"The step's agent {agent_choice} is not available on this "
+                    "machine. No other agent was used."
+                ), []
+            kind = agent_choice
+        elif run_kind in ("vibe", "codex"):
             kind = run_kind  # the run's kind selects the ACP backend explicitly
         else:
             kind = default_agent_kind()
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
+        if model_choice:
+            _argv, refusal = backends_module.select_model(kind, model_choice)
+            if refusal is not None:
+                # `R-OG-20.4`: a model this agent cannot be told to use - or no
+                # longer lists - fails the step by name; falling back to the
+                # agent's own default would be the silent substitution the clause
+                # forbids.
+                return "failed", refusal, []
         backend = VibeAcp if kind == "vibe" else Codex
         # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
         # worktree and gets the default-deny allowlist plus this run's display
@@ -339,7 +422,8 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if sandbox_row is not None:
             child_env = sandbox_module.spawn_env(store.run_env(run_id))
             child_workspace = sandbox_module.resolve_contained(workspace, sandbox_row["path"])
-        with backend(child_workspace, transcript=transcript, env=child_env) as agent:
+        with backend(child_workspace, transcript=transcript, env=child_env,
+                     model=model_choice) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),
@@ -466,9 +550,14 @@ def run_steps(store, workspace, args):
                 if step["name"] != escalated_for:
                     escalated_for = None
                 print(f"{step['name']}: running (attempt {attempt_id})", flush=True)
-                status, result, questions = execute_step(
-                    store, workspace, run, step, attempt_id, operator_answers
-                )
+                # `R-OG-16.4`: the claim's owner stamp is a statement this process
+                # keeps making while the step runs (`RF-4`). The beat stops - and is
+                # joined - before the step is finished, so a finished attempt never
+                # outlives its own beat.
+                with Heartbeat(store.directory, attempt_id):
+                    status, result, questions = execute_step(
+                        store, workspace, run, step, attempt_id, operator_answers
+                    )
                 operator_answers = None
                 store.finish(run_id, attempt_id, status, result)
                 print(f"{step['name']}: {status}. {result}", flush=True)
@@ -677,6 +766,7 @@ def main(argv=None, workspace=None):
             return gui_module.run(workspace, interval=args.interval)
         store = Store(workspace / ".acp-orchestrator")
         try:
+            choices = run_choices(args, [name for name in AGENT_STEPS])
             if args.action == "start" and Path(args.run).is_file():
                 # start <spec-file>: create a vibe run from the file content, then start it
                 if agent_server_command("vibe") is None:
@@ -684,7 +774,10 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
-                args.run = store.create("vibe", request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
+                args.run = store.create(
+                    "vibe", request, [(name, []) for name in AGENT_STEPS],
+                    phase=args.phase, choices=choices,
+                )
                 print(args.run)
             if args.action == "create":
                 if args.kind in ("vibe", "codex"):
@@ -699,7 +792,10 @@ def main(argv=None, workspace=None):
                         print(f"Existing run(s) for this request: {ids}")
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
-                    run_id = store.create(args.kind, args.request, [(name, []) for name in AGENT_STEPS], phase=args.phase)
+                    run_id = store.create(
+                        args.kind, args.request, [(name, []) for name in AGENT_STEPS],
+                        phase=args.phase, choices=choices,
+                    )
                 else:
                     run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
                 print(run_id)

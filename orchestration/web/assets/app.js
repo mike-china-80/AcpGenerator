@@ -152,7 +152,9 @@
       size: button.getAttribute("data-size")
     };
     var copy = document.getElementById("confirm-copy");
-    if (pending.scope && pending.name) {
+    if (pending.scope === "launch") {
+      text(copy, "Confirm the launch of one run?");
+    } else if (pending.scope && pending.name) {
       /* The confirmation names the model and, for a download, its gigabytes
        * (`R-OG-13.3`). Nothing acts without it. */
       text(copy, "Confirm " + pending.verb + " for " +
@@ -204,8 +206,90 @@
     announce(["The model action answered " + reply.code + "."]);
   }
 
+  /* `R-OG-20.2`: the five step pickers, and one "apply to all" that writes them
+   * all. The agent and model of a step are read from that step's own control -
+   * there is no second store of the choice in the page - and an empty value is
+   * "not recorded", which the console accepts. */
+  function stepChoices() {
+    var selectors = document.querySelectorAll("[data-choice][data-step]");
+    var choices = {};
+    Array.prototype.forEach.call(selectors, function (control) {
+      var step = control.getAttribute("data-step");
+      var kind = control.getAttribute("data-choice");
+      if (!choices[step]) {
+        choices[step] = {};
+      }
+      choices[step][kind] = control.value;
+    });
+    return choices;
+  }
+
+  function applyToAll() {
+    var box = document.getElementById("apply-to-all");
+    if (!box || !box.checked) {
+      return;
+    }
+    var agent = document.getElementById("agent-plan");
+    var model = document.getElementById("model-plan");
+    var pairs = [
+      [agent, document.querySelectorAll('[data-choice="agent"]')],
+      [model, document.querySelectorAll('[data-choice="model"]')]
+    ];
+    pairs.forEach(function (pair) {
+      if (!pair[0]) {
+        return;
+      }
+      Array.prototype.forEach.call(pair[1], function (control) {
+        if (!control.disabled) {
+          control.value = pair[0].value;
+        }
+      });
+    });
+  }
+
+  function reportLaunch(reply) {
+    var slot = document.getElementById("launch-result");
+    if (reply.code === "ok" && reply.run) {
+      if (slot) {
+        text(slot, "Launched run " + reply.run + ".");
+      }
+      /* `R-OG-20.1`: the window that launched the run follows it. */
+      window.location.assign("/runs/" + encodeURIComponent(reply.run));
+      return;
+    }
+    if (slot) {
+      text(slot, "The launch could not act: " + (reply.error || reply.code) + ".");
+    }
+    announce(["The launch answered " + reply.code + "."]);
+  }
+
+  function launchFlow() {
+    var spec = document.getElementById("launch-spec");
+    var phase = document.getElementById("launch-phase");
+    applyToAll();
+    window.fetch("/api/flows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        spec: spec ? spec.value : "",
+        phase: phase ? phase.value : "dev",
+        choices: stepChoices(),
+        confirm: true
+      })
+    })
+      .then(function (response) { return response.json(); })
+      .then(reportLaunch)
+      .catch(function () {
+        announce(["The launch could not be sent."]);
+      });
+  }
+
   function applyAction() {
     if (!pending) {
+      return;
+    }
+    if (pending.scope === "launch") {
+      launchFlow();
       return;
     }
     if (pending.scope === "model") {
@@ -338,6 +422,45 @@
 
   if (transcript) {
     window.setInterval(followTranscript, POLL_MS);
+  }
+
+  /* `R-OG-18.1`/`18.2`: eleven choices, the choice remembered, and a cleared
+   * storage following the system again. The value is written to `dataset` and
+   * nowhere else - no inline style, no inline script (`R-OG-18.3`). */
+  var THEME_KEY = "acpgen-theme";
+  var theme = document.getElementById("theme");
+
+  function storedTheme() {
+    try {
+      return window.localStorage.getItem(THEME_KEY) || "system";
+    } catch (error) {
+      return "system";
+    }
+  }
+
+  function applyTheme(value) {
+    if (value === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = value;
+    }
+  }
+
+  if (theme) {
+    theme.value = storedTheme();
+    applyTheme(theme.value);
+    theme.addEventListener("change", function () {
+      applyTheme(theme.value);
+      try {
+        if (theme.value === "system") {
+          window.localStorage.removeItem(THEME_KEY);
+        } else {
+          window.localStorage.setItem(THEME_KEY, theme.value);
+        }
+      } catch (error) {
+        /* Private mode: the choice holds for this page and is not remembered. */
+      }
+    });
   }
 
   if (toggle) {

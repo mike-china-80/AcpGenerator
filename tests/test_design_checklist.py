@@ -174,6 +174,18 @@ COMPONENT_NAMES = frozenset(
         # transcript of `R-OG-19.2`/`19.3` and the plan document of `R-OG-19.4`.
         "transcript-block",
         "plan-document",
+        # The five components `I5` of v2.5.0 ships (`RD-290`): the launch surface
+        # of `R-OG-20.1`, its five pickers and their default, the availability
+        # sentences of `R-OG-20.4`, and the per-attempt pair `I4b` displays for
+        # `R-OG-20.3`.
+        "choice-column",
+        "launch-form",
+        "step-picker",
+        "apply-to-all",
+        "availability-list",
+        # The one component `I6` of v2.5.0 ships: the eleven-option theme picker
+        # of `R-OG-18.1` and `18.2`.
+        "theme-picker",
     }
 )
 

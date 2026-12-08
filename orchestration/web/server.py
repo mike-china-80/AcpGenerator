@@ -80,6 +80,7 @@ ROUTE_TABLE = (
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
+    ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),
     ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
     ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
@@ -351,6 +352,7 @@ def _escape(value):
 # `aria-current="page"` on the document that is open.
 NAV_ITEMS = (
     ("/", "Runs"),
+    ("/launch", "Launch"),
     ("/questions", "Questions"),
     ("/profiles", "Profiles"),
     ("/providers", "Providers"),
@@ -368,6 +370,7 @@ PAGE_TITLES = {
     "/": "Orchestrator console",
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
+    "/launch": "Launch a run",
     "/questions": "Open questions",
     "/profiles": "Role profiles",
     "/profiles/{id}": "Role profile",
@@ -376,6 +379,40 @@ PAGE_TITLES = {
 }
 
 REFRESH_LABEL = "Auto-refresh"
+
+#: The eleven choices of `R-OG-18.1`: the system's own light or dark setting
+#: (`R-OG-18.2`) and the ten themes. One `<select>`, on every page, and the
+#: script applies the value to the document element (`dataset` only - no inline
+#: style, no inline script, `R-OG-18.3`).
+THEME_OPTIONS = (
+    ("system", "Follow the system"),
+    ("light", "Light"),
+    ("dark", "Dark"),
+    ("light-high-contrast", "Light high contrast"),
+    ("dark-high-contrast", "Dark high contrast"),
+    ("sand", "Sand"),
+    ("slate", "Slate"),
+    ("forest", "Forest"),
+    ("ocean", "Ocean"),
+    ("plum", "Plum"),
+    ("ember", "Ember"),
+)
+
+
+def theme_block():
+    """The one theme picker every page carries (`R-OG-18.1`)."""
+
+    options = "".join(
+        f'<option value="{_escape(value)}">{_escape(label)}</option>'
+        for value, label in THEME_OPTIONS
+    )
+    return (
+        '<p class="theme-picker">'
+        '<label for="theme">Theme</label> '
+        f'<select id="theme">{options}</select>'
+        '<noscript><span class="noscript">The theme needs JavaScript; the page '
+        "follows the system setting.</span></noscript></p>"
+    )
 
 
 def nav_block(current):
@@ -425,6 +462,7 @@ def render_document(template, current, main, aside=""):
     return (
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
         .replace("{{NAV}}", nav_block(current))
+        .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
         .replace("{{ASIDE}}", aside)
@@ -476,6 +514,8 @@ def step_rows(run_id, steps):
             f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
             f"<td>{_escape(duration_text(step.get('duration')))}</td>"
             f"<td>{_escape(step['started'] or '-')}</td>"
+            f"<td data-choice-for=\"{_escape(run_id)}/{_escape(step['name'])}\">"
+            f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
         )
     return rows
@@ -562,10 +602,23 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         if details["present"] else
         "<p>The raw view appears once this attempt has a transcript.</p>"
     )
+    produced = views_json.NOT_RECORDED
+    if attempt_id is not None:
+        try:
+            attempt = store.attempt(attempt_id)
+        except views.WorkflowError:
+            attempt = None
+        if attempt is not None:
+            produced = views_json.choice_text(
+                attempt["agent"] if "agent" in attempt.keys() else None,
+                attempt["model"] if "model" in attempt.keys() else None,
+            )
     body = (
         f"<h2>Transcript of {_escape(run_id)}, {_escape(step)}"
         + (f", attempt {_escape(attempt_id)}" if attempt_id is not None else "")
         + "</h2>"
+        f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
+        f"Produced by: {_escape(produced)}</p>"
         f'<div class="transcript" id="transcript" data-transcript-for="'
         f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
         f"{markup}{absent}</div>"
@@ -611,6 +664,124 @@ def render_control_block(run_id, steps):
         '<button type="button" id="confirm-cancel">Cancel</button>'
         '<button type="button" id="confirm-accept">Confirm</button>'
         "</dialog>"
+    )
+
+
+def render_launch_page(authority, verdict, service=None):
+    """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
+
+    `R-OG-20.1` asks for "a separate browser window with the launch form"; the
+    delivery is the link the run list carries (`new_run_link`), which opens this
+    page in a browsing context of the browser's choosing (`RD-282`, `RS-272`).
+    After a confirmed launch the script moves *this* context to the new run, so
+    the window that launched the run is the window that follows it.
+
+    Two limbs of `R-OG-20.4` are visible here: an agent this machine cannot drive
+    is a `disabled` option carrying its reason, and a model picker whose catalogue
+    is unmeasured renders disabled with the sentence that says so - never a list
+    this build would be inventing. The typed request is disabled with its reason
+    (`RD-281`, `RS-268`): the console's off-line creation through the file form is
+    the supported path.
+
+    No `<form>`: the CSP pins `form-action 'none'`, so a form would fail at its
+    own submission. The gesture is the run page's confirmation dialog, reused
+    rather than re-invented, and the POST is the script's (`RD-276`).
+    """
+
+    agents = views_json.launch_agents()
+    agent_options = "".join(
+        f'<option value="{_escape(name)}"'
+        + ("" if available else " disabled")
+        + f'>{_escape(name)}'
+        + ("" if available else f" - disabled: {_escape(reason)}")
+        + "</option>"
+        for name, available, reason in agents
+    )
+    measured = any(available for _name, available, _reason in agents)
+    rows = []
+    for step in views_json.launch_steps():
+        listing, reason = views_json.launch_models(agents[0][0]) if agents else ([], "")
+        model_note = reason or ""
+        model_disabled = " disabled" if listing is None else ""
+        rows.append(
+            f'<fieldset class="one-step" id="step-{_escape(step)}">'
+            f"<legend>{_escape(step)}</legend>"
+            f'<p><label for="agent-{_escape(step)}">Agent</label> '
+            f'<select id="agent-{_escape(step)}" data-step="{_escape(step)}"'
+            f' data-choice="agent">{agent_options}</select></p>'
+            f'<p><label for="model-{_escape(step)}">Model</label> '
+            f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
+            f' data-choice="model"{model_disabled} value=""></p>'
+            + (
+                f'<p class="reason">Disabled: {_escape(model_note)}</p>'
+                if model_note else ""
+            )
+            + "</fieldset>"
+        )
+    steps_field = (
+        '<fieldset class="step-picker" id="step-picker">'
+        "<legend>Agent and model per step</legend>"
+        '<p><label for="apply-to-all">Apply to all five steps</label> '
+        '<input type="checkbox" id="apply-to-all"></p>'
+        + "".join(rows)
+        + "</fieldset>"
+    )
+    service_note = ""
+    if service is not None and service[0] != SERVICE_AVAILABLE:
+        service_note = (
+            f'<p class="reason">Disabled: {_escape(service[1])} - the launch needs '
+            "the host-side write service.</p>"
+        )
+    body = (
+        "<h2>Launch a run</h2>"
+        "<p>One confirmed launch creates one run, and this window then follows it: "
+        "its steps, its transcripts and its plan.</p>"
+        f'<fieldset class="launch-form" id="launch-form">'
+        "<legend>Flow</legend>"
+        '<p><label for="launch-spec">Spec file under spec/</label> '
+        '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'
+        '<p><label for="launch-phase">Phase</label> '
+        '<select id="launch-phase"><option value="dev">dev</option>'
+        '<option value="prod">prod</option></select></p>'
+        '<p><label for="launch-request">Typed request</label> '
+        '<textarea id="launch-request" disabled></textarea></p>'
+        '<p class="reason">Disabled: a typed request is not proven off-line through '
+        "the service yet; launch a spec file (RS-268).</p>"
+        "</fieldset>"
+        + steps_field
+        + service_note
+        + f'<p><button type="button" class="action" data-action="launch" '
+        'data-scope="launch">Launch</button></p>'
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<dialog id="confirm" aria-labelledby="confirm-title">'
+        '<h2 id="confirm-title">Confirm this action</h2>'
+        '<p id="confirm-copy">Confirm this action?</p>'
+        '<button type="button" id="confirm-cancel">Cancel</button>'
+        '<button type="button" id="confirm-accept">Confirm</button>'
+        "</dialog>"
+        '<p id="launch-result"></p>'
+    )
+    return render_document(
+        _template(), "/launch", body, footer(aside_verdict(authority, verdict))
+    )
+
+
+def new_run_link():
+    """The one link that opens the launch surface (`R-OG-20.1`, `RD-276`).
+
+    One `<a>` with `target` and `rel`: no `window.open(`, no popup blocker, and no
+    script in the gesture. Which of a window or a tab the browser gives it is the
+    browser's decision (`RD-282`), recorded as `RS-272`.
+    """
+
+    return (
+        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'
+        "New run</a></p>"
     )
 
 
@@ -953,7 +1124,8 @@ def render_page(store, authority, verdict):
             (run["id"], entry) for entry in store.questions(run["id"])
         )
     body = (
-        "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        new_run_link()
+        + "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
         '<th scope="col">State</th><th scope="col">Created</th>'
         "</tr>\n</thead>\n<tbody>\n"
@@ -1348,6 +1520,12 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 return
             self._send(200, body)
             return
+        if target == "launch":
+            self._send(200, render_launch_page(
+                self.server.authority, self.server.verdict,
+                service=service_state(self.server.service),
+            ))
+            return
         if target == "providers":
             snapshot = views_json.host_snapshot(self.server.root)
             self._send(200, render_providers_page(
@@ -1480,6 +1658,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")
+            # `R-OG-20.2`/`20.3`: the five pickers' choices travel with the launch
+            # and are validated by the service before any spawn.
+            if payload.get("choices") is not None:
+                request["choices"] = payload.get("choices")
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:
@@ -1631,9 +1813,14 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     A host without the socket family leaves :attr:`ConsoleServer.service` set with
     its :attr:`~orchestration.bridge.ServiceThread.error` recorded and no listener,
     so the page still serves and every mutating row answers the pinned `503`
-    (`R-OG-8.6`). Any other bind failure stops and joins the thread, leaving no
-    second listener, and raises one sentence the caller prints as one `Error: `
-    line (`R-OG-9.2`).
+    (`R-OG-8.6`, `RD-301`). Any other bind failure stops and joins the thread,
+    leaving no second listener, and raises one sentence the caller prints as one
+    `Error: ` line (`R-OG-9.2`).
+
+    ``start_service=True`` reads the bind outcome the thread settled **before**
+    :meth:`~orchestration.bridge.ServiceThread.start` returned (`RF-3`), so the
+    sentence above is decided on a fact and a page is never returned while the
+    refusal is still being recorded.
     """
 
     verdict = gate.measure(root)
@@ -1672,7 +1859,6 @@ def stop_service(server):
     service = getattr(server, "service", None)
     if service is not None:
         service.stop()
-
 
 def serve(server):
     """Print the two banner lines and serve until interrupted; exit status 0."""
@@ -1716,4 +1902,11 @@ def main(args, workspace):
     # `authority` is the module literal the socket was bound to; a refusal above
     # is the only way an environment value can change it, and it changes nothing.
     assert server.authority.startswith(f"{authority}:")
-    return serve(server)
+    try:
+        return serve(server)
+    finally:
+        # Every exit from the serving step joins the service (`RF-1`): a caller that
+        # replaced `serve` - a test that measures the start-up path, an embedder -
+        # would otherwise leave a live thread holding the root's store open, which
+        # is what made the full gate fail at random on this host.
+        stop_service(server)

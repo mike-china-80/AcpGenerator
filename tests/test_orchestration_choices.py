@@ -1,0 +1,318 @@
+"""The agent and model a step runs with (`R-OG-20.2`, `R-OG-20.3`, `R-A-60`, `I4a`).
+
+Six subjects, each with the control that makes it fail-able:
+
+* **two choices are both stored** (`R-OG-20.2`): a run created with one pair to plan
+  and another to implement keeps both, read back from the store;
+* **an attempt snapshots the pair it was created with** (`R-OG-20.3`): a retry
+  creates a new attempt carrying the same pair, and an attempt that predates the
+  columns answers `not recorded` rather than borrowing a later choice;
+* **the pair reaches the command** (`R-OG-20.3`): the step's model appears in the
+  backend's argv through the one seam, and the seam is the only place it can;
+* **a choice is one literal** (`R-A-60`): `a;b`, `$(id)`, `a b`, `-x`, `../m` are
+  refused before a run exists;
+* **a model the agent cannot be told to use fails the step naming it**
+  (`R-OG-20.4`), never falls back;
+* **the migration is additive** (`RD-274`): a fresh store carries the four columns,
+  a v2.4.0-shaped one gains them once, a half-migration is refused with one
+  sentence, and the read tier writes nothing.
+"""
+
+import hashlib
+import sqlite3
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+import orchestration.__main__ as main_module  # noqa: E402
+from orchestration import backends, state  # noqa: E402
+
+STEPS = [("plan", []), ("implement", [])]
+
+#: The five literals `R-A-60` forbids, each for its own reason.
+FORBIDDEN = ("a;b", "$(id)", "a b", "-x", "../m")
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def execute(root, statement, parameters=()):
+    connection = sqlite3.connect(Path(root) / "state.sqlite3")
+    try:
+        connection.execute(statement, parameters)
+        connection.commit()
+    finally:
+        connection.close()
+
+
+class ChoiceStorageTests(unittest.TestCase):
+    """`R-OG-20.2`: the choice is stored with the run."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name) / "state"
+        self.store = state.Store(self.root)
+        self.addCleanup(self.store.close)
+
+    def steps(self, run_id):
+        return {row["name"]: row for row in self.store.steps(run_id)}
+
+    def test_two_different_choices_are_both_recorded(self):
+        run_id = self.store.create("vibe", "a request", STEPS, choices={
+            "plan": ("vibe", "large-model"),
+            "implement": ("codex", "fast-model"),
+        })
+        steps = self.steps(run_id)
+        self.assertEqual((steps["plan"]["agent"], steps["plan"]["model"]),
+                         ("vibe", "large-model"))
+        self.assertEqual((steps["implement"]["agent"], steps["implement"]["model"]),
+                         ("codex", "fast-model"))
+
+    def test_a_step_without_a_choice_records_nothing(self):
+        run_id = self.store.create("vibe", "a request", STEPS)
+        steps = self.steps(run_id)
+        self.assertIsNone(steps["plan"]["agent"])
+        self.assertIsNone(steps["plan"]["model"])
+
+    def test_the_command_line_form_applies_to_every_step(self):
+        args = types.SimpleNamespace(agent="vibe", model="one-model", choice=[])
+        choices = main_module.run_choices(args, [name for name, _ in STEPS])
+        self.assertEqual(choices, {"plan": ("vibe", "one-model"),
+                                   "implement": ("vibe", "one-model")})
+
+    def test_the_per_step_override_keeps_the_default_it_does_not_name(self):
+        args = types.SimpleNamespace(
+            agent="vibe", model="fast", choice=["implement::slow"]
+        )
+        choices = main_module.run_choices(args, [name for name, _ in STEPS])
+        self.assertEqual(choices["plan"], ("vibe", "fast"))
+        self.assertEqual(choices["implement"], ("vibe", "slow"))
+
+    def test_an_unknown_step_is_refused_before_a_run_exists(self):
+        args = types.SimpleNamespace(agent=None, model="m", choice=["review::x"])
+        with self.assertRaises(state.WorkflowError):
+            main_module.run_choices(args, [name for name, _ in STEPS])
+        self.assertEqual(self.store.list_runs(), [])
+
+
+class ChoiceValidationTests(unittest.TestCase):
+    """`R-A-60`: the value goes on a command line, so it is one literal."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name) / "state"
+        self.store = state.Store(self.root)
+        self.addCleanup(self.store.close)
+
+    def test_each_forbidden_literal_is_refused_and_creates_no_run(self):
+        for value in FORBIDDEN:
+            with self.subTest(value=value):
+                with self.assertRaises(state.WorkflowError) as caught:
+                    self.store.create("vibe", "a request", STEPS,
+                                      choices={"plan": ("vibe", value)})
+                self.assertEqual(str(caught.exception), state.CHOICE_REFUSAL)
+        self.assertEqual(self.store.list_runs(), [], "a refused value creates no run")
+
+    def test_a_forbidden_agent_is_refused_too(self):
+        with self.assertRaises(state.WorkflowError):
+            self.store.create("vibe", "a request", STEPS,
+                              choices={"plan": ("vibe; rm -rf", None)})
+
+    def test_an_ordinary_name_is_accepted(self):
+        run_id = self.store.create("vibe", "a request", STEPS,
+                                   choices={"plan": ("vibe", "glm-4.6-flash")})
+        row = {step["name"]: step for step in self.store.steps(run_id)}["plan"]
+        self.assertEqual(row["model"], "glm-4.6-flash")
+        self.assertEqual(state.validate_choice("openrouter/qwen-2.5@fast"), "openrouter/qwen-2.5@fast")
+
+
+class AttemptSnapshotTests(unittest.TestCase):
+    """`R-OG-20.3`: every attempt says what produced it, and a retry keeps it."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name) / "state"
+        self.store = state.Store(self.root)
+        self.addCleanup(self.store.close)
+        self.run_id = self.store.create("vibe", "a request", STEPS, choices={
+            "plan": ("vibe", "large-model"),
+            "implement": ("codex", "fast-model"),
+        })
+
+    def test_the_attempt_carries_the_steps_pair(self):
+        claimed = self.store.claim(self.run_id)
+        self.assertIsNotNone(claimed)
+        _step, attempt_id = claimed
+        attempt = self.store.attempt(attempt_id)
+        self.assertEqual((attempt["agent"], attempt["model"]), ("vibe", "large-model"))
+
+    def test_a_retried_step_keeps_its_pair(self):
+        _step, first = self.store.claim(self.run_id)
+        self.store.finish(self.run_id, first, "failed", "no")
+        self.store.retry(self.run_id, "plan", True)
+        _step, second = self.store.claim(self.run_id)
+        self.assertNotEqual(first, second, "a retry is a new attempt")
+        attempt = self.store.attempt(second)
+        self.assertEqual((attempt["agent"], attempt["model"]), ("vibe", "large-model"))
+
+    def test_an_attempt_that_predates_the_columns_says_not_recorded(self):
+        _step, attempt_id = self.store.claim(self.run_id)
+        execute(self.root, "UPDATE attempts SET agent = NULL, model = NULL WHERE id = ?",
+                (attempt_id,))
+        attempt = self.store.attempt(attempt_id)
+        self.assertIsNone(attempt["agent"], "absent, never borrowed from the step")
+        self.assertIsNone(attempt["model"])
+
+
+class CommandLineTests(unittest.TestCase):
+    """`R-OG-20.3`: the pair reaches the agent's own command line."""
+
+    def test_the_model_is_one_seam_and_names_its_flag(self):
+        self.assertEqual(backends.model_argument("vibe", "m1"), ("--model", "m1"))
+        self.assertEqual(backends.model_argument("codex", "m1"), ("--model", "m1"))
+        self.assertIsNone(backends.model_argument("unknown-agent", "m1"))
+        self.assertIsNone(backends.model_argument("vibe", None))
+
+    def test_the_backend_carries_the_model_in_its_argv(self):
+        agent = backends.VibeAcp(Path("."), command=["vibe-acp"], model="fast")
+        self.assertEqual(agent.command, ["vibe-acp", "--model", "fast"])
+        codex = backends.Codex(Path("."), command=["codex", "app-server"], model="fast")
+        self.assertEqual(codex.command, ["codex", "app-server", "--model", "fast"])
+
+    def test_a_backend_without_the_model_keeps_its_own_argv(self):
+        agent = backends.VibeAcp(Path("."), command=["vibe-acp"])
+        self.assertEqual(agent.command, ["vibe-acp"], "no model, no flag")
+
+
+class VanishedModelTests(unittest.TestCase):
+    """`R-OG-20.4`: a model the agent cannot be told to use fails the step."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name) / "state"
+        self.store = state.Store(self.root)
+        self.addCleanup(self.store.close)
+
+    def run_with(self, agent, model):
+        run_id = self.store.create("vibe", "a request", [("plan", [])],
+                                   choices={"plan": (agent, model)})
+        _step, attempt_id = self.store.claim(run_id)
+        run = self.store.run(run_id)
+        step = self.store.current(run_id)
+        return run, step, attempt_id
+
+    def test_an_unselectable_model_fails_with_its_name_and_runs_nothing(self):
+        run, step, attempt_id = self.run_with("vibe", "vanished-model")
+        with mock.patch.object(backends, "available_models",
+                               return_value=["another-model"]), \
+                mock.patch.object(main_module, "VibeAcp") as backend, \
+                mock.patch.object(main_module, "Codex") as codex:
+            status, result, questions = main_module.execute_step(
+                self.store, self.root, run, step, attempt_id
+            )
+        self.assertEqual(status, "failed")
+        self.assertIn("vanished-model", result, "the message names the model")
+        self.assertEqual(questions, [])
+        backend.assert_not_called()
+        codex.assert_not_called()
+
+    def test_a_listed_model_is_run_without_a_refusal(self):
+        # The paired control: the same step, with the model the catalogue carries,
+        # is not refused - so the check above is about the catalogue, not about
+        # refusing every model.
+        _argv, refusal = backends.select_model(
+            "vibe", "listed-model", available=["listed-model"]
+        )
+        self.assertIsNone(refusal)
+        _argv, refusal = backends.select_model(
+            "vibe", "gone-model", available=["listed-model"]
+        )
+        self.assertIn("gone-model", refusal)
+
+    def test_an_agent_this_console_cannot_drive_fails_with_its_name(self):
+        run, step, attempt_id = self.run_with("some-other-agent", None)
+        with mock.patch.object(main_module, "VibeAcp") as backend:
+            status, result, _questions = main_module.execute_step(
+                self.store, self.root, run, step, attempt_id
+            )
+        self.assertEqual(status, "failed")
+        self.assertIn("some-other-agent", result)
+        backend.assert_not_called()
+
+
+class ChoiceMigrationTests(unittest.TestCase):
+    """`RD-274`: additive, idempotent, refused when half-present, never read-only."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=False, questions=False)[0]
+
+    def columns(self, table):
+        connection = sqlite3.connect(self.root / "state.sqlite3")
+        try:
+            return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+        finally:
+            connection.close()
+
+    def drop(self, *names):
+        for name in names:
+            execute(self.root, f"ALTER TABLE steps DROP COLUMN {name}")
+            execute(self.root, f"ALTER TABLE attempts DROP COLUMN {name}")
+
+    def test_a_fresh_store_carries_the_four_columns(self):
+        self.assertTrue(set(state.CHOICE_COLUMNS) <= self.columns("steps"))
+        self.assertTrue(set(state.CHOICE_COLUMNS) <= self.columns("attempts"))
+
+    def test_a_v240_shaped_root_gains_them_once(self):
+        self.drop(*state.CHOICE_COLUMNS)
+        store = state.Store(self.root)
+        try:
+            self.assertTrue(set(state.CHOICE_COLUMNS) <= self.columns("steps"))
+            self.assertTrue(set(state.CHOICE_COLUMNS) <= self.columns("attempts"))
+        finally:
+            store.close()
+        before = digest(self.root / "state.sqlite3")
+        store = state.Store(self.root)
+        try:
+            self.assertEqual(before, digest(self.root / "state.sqlite3"), "idempotent")
+        finally:
+            store.close()
+
+    def test_a_half_migrated_steps_table_is_refused_with_one_sentence(self):
+        execute(self.root, "ALTER TABLE steps DROP COLUMN model")
+        with self.assertRaises(state.WorkflowError) as caught:
+            state.Store(self.root)
+        self.assertIn("part of the step agent and model columns",
+                      str(caught.exception))
+
+    def test_the_read_tier_migrates_nothing(self):
+        self.drop(*state.CHOICE_COLUMNS)
+        before = digest(self.root / "state.sqlite3")
+        from orchestration.web.reader import ReadOnlyStore
+
+        try:
+            ReadOnlyStore(self.root).close()
+        except Exception:
+            pass
+        self.assertEqual(before, digest(self.root / "state.sqlite3"))
+
+
+if __name__ == "__main__":
+    unittest.main()

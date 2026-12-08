@@ -46,7 +46,36 @@ LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 # increment that adds a test.
 SUITE_FLOOR = 1834
 
-# The authority's own counts at the `v2.5.0` pin (`S1-46`): the amendment record's
+# The ten themes of `R-OG-18.1`, in the order the picker offers them, and the
+# eleven selectable options of `R-OG-18.2` - the ten plus the system's own
+# setting. Written independently of `orchestration.web.server.THEME_OPTIONS` and
+# of the `[data-theme]` blocks in `app.css` (`RD-279`).
+THEMES = (
+    "light",
+    "dark",
+    "light-high-contrast",
+    "dark-high-contrast",
+    "sand",
+    "slate",
+    "forest",
+    "ocean",
+    "plum",
+    "ember",
+)
+THEME_OPTIONS = ("system",) + THEMES
+
+# The four tokens every theme block redefines (`R-OG-18.3`'s contrast subjects).
+THEME_TOKENS = ("ink", "paper", "rule", "accent")
+
+# The five steps the launch form picks for (`R-OG-20.2`) and the two agents this
+# console can drive itself (`R-OG-20.4`).
+LAUNCH_STEPS = ("plan", "plan-review", "implement", "review", "validate")
+AGENT_KINDS = ("vibe", "codex")
+
+# The one page of this build that carries controls of its own (`R-OG-20.1`).
+CONTROL_DOCUMENTS = ("/launch",)
+
+# The authority's own counts at the `v2.5.0` pin (`S1-48`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 47
+LAST_S1_ITEM = 48
 LAST_REQUIREMENT = "R-A-60"

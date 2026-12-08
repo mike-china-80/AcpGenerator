@@ -6,8 +6,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sqlite3
+import threading
 from uuid import uuid4
 
 
@@ -48,10 +50,31 @@ REGISTER_TABLES = ("questions", "question_options", "audit")
 OWNER_SEPARATOR = "/"
 HEARTBEAT_SECONDS = 60
 HEARTBEAT_GRACE_SECONDS = 180
+#: How long a heartbeat's stop waits for its thread to leave the loop.
+HEARTBEAT_STOP_SECONDS = 5.0
 #: The tick this process started at: one per process, so two attempts of one
 #: process share it and a restarted process never reuses an old one.
 PROCESS_START_TICK = str(int(__import__("time").time()))
 OWNER_COLUMNS = ("owner", "heartbeat")
+
+# v2.5.0 (`R-OG-20.2`, `R-OG-20.3`, `R-A-60`): the agent and the model a step runs
+# with, chosen once and kept. The pair lives on `steps` because a choice is made
+# for a step, and is **snapshotted** onto `attempts` when the attempt is created,
+# because the page has to say who produced each attempt after the step's own row
+# may already have been retried with another pair.
+CHOICE_COLUMNS = ("agent", "model")
+
+#: What a stored choice may look like: one literal an argv can carry, and nothing
+#: else (`R-A-60`). `R-OG-20.3` hands the value to a command, so a value carrying a
+#: shell metacharacter, a space, a leading dash or a `..` is refused **before** a
+#: spawn rather than quoted hopefully at it.
+CHOICE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$")
+CHOICE_MAX_LENGTH = 128
+CHOICE_REFUSAL = (
+    "A step's agent and model must each be one literal name - a letter or digit "
+    "first, then letters, digits, dot, dash, underscore, slash, colon, at sign or "
+    "plus - and must not carry '..'."
+)
 
 # v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
 # `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
@@ -193,6 +216,58 @@ def token_prefix(token):
     return hashlib.sha256(str(token).encode("utf-8")).hexdigest()[:8]
 
 
+def validate_choice(value):
+    """``value`` when it is one literal a command may carry, else the refusal.
+
+    `R-A-60` puts the pair on a command line, so the value is checked before it is
+    stored and long before it is spawned: a shell metacharacter, a space, a leading
+    dash, a `..` or a control character is refused here rather than quoted
+    hopefully later. The sentence is fixed and echo-free (`R-OG-8.4`), so a
+    refusal never reflects a value into a log.
+    """
+
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise WorkflowError(CHOICE_REFUSAL)
+    if (
+        len(value) > CHOICE_MAX_LENGTH
+        or CHOICE_PATTERN.match(value) is None
+        or ".." in value
+    ):
+        raise WorkflowError(CHOICE_REFUSAL)
+    return value
+
+
+def resolve_choices(choices, steps):
+    """``{step: (agent, model)}`` from a per-step map, with everything validated.
+
+    Two forms are accepted because two callers need them: a mapping of step name to
+    ``(agent, model)``, and the "apply to all" default of `R-OG-20.2` - one pair
+    given for every step the run carries, which is what the console's command line
+    offers. A step that names no pair keeps ``(None, None)``, which the page renders
+    as `not recorded` rather than as a guess.
+    """
+
+    resolved = {name: (None, None) for name in steps}
+    if not choices:
+        return resolved
+    if not isinstance(choices, dict):
+        raise WorkflowError(CHOICE_REFUSAL)
+    for name, pair in choices.items():
+        if name not in resolved:
+            raise WorkflowError(CHOICE_REFUSAL)
+        if isinstance(pair, str):
+            pair = (pair, None)
+        if isinstance(pair, dict):
+            # The launch form's own JSON shape: `{"agent": ..., "model": ...}`.
+            pair = (pair.get("agent"), pair.get("model"))
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            raise WorkflowError(CHOICE_REFUSAL)
+        resolved[name] = (validate_choice(pair[0]), validate_choice(pair[1]))
+    return resolved
+
+
 @contextmanager
 def worker_lock(path):
     """Keep a run's worker exclusive until the process releases its handle."""
@@ -244,13 +319,14 @@ class Store:
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
                 ordinal INTEGER NOT NULL, args TEXT NOT NULL, status TEXT NOT NULL,
                 current_attempt INTEGER REFERENCES attempts(id),
+                agent TEXT, model TEXT,
                 PRIMARY KEY (run_id, name)
             );
             CREATE TABLE IF NOT EXISTS attempts (
                 id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, step TEXT NOT NULL,
                 status TEXT NOT NULL, started TEXT NOT NULL, finished TEXT,
                 thread_id TEXT, turn_id TEXT, result TEXT,
-                owner TEXT, heartbeat TEXT,
+                owner TEXT, heartbeat TEXT, agent TEXT, model TEXT,
                 FOREIGN KEY (run_id, step) REFERENCES steps(run_id, name)
             );
             CREATE TABLE IF NOT EXISTS agents (
@@ -298,6 +374,12 @@ class Store:
         attempt_columns = {row[1] for row in self.db.execute("PRAGMA table_info(attempts)")}
         if not set(OWNER_COLUMNS) <= attempt_columns:
             self._migrate_scope()
+        # v2.5.0 (`R-OG-20.3`, `I4a`): the agent and the model each step runs with,
+        # and the snapshot of the pair each attempt actually ran with. Absent from
+        # either table on a v2.4.0-shaped store, so one transaction adds all four.
+        step_columns = {row[1] for row in self.db.execute("PRAGMA table_info(steps)")}
+        if not set(CHOICE_COLUMNS) <= attempt_columns or not set(CHOICE_COLUMNS) <= step_columns:
+            self._migrate_choices()
 
     def _migrate_scope(self):
         """Add `attempts.owner` and `attempts.heartbeat` in one write transaction.
@@ -328,6 +410,49 @@ class Store:
             for column in OWNER_COLUMNS:
                 if column not in present:
                     self.db.execute(f"ALTER TABLE attempts ADD COLUMN {column} TEXT")
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
+
+    def _migrate_choices(self):
+        """Add the agent and model columns to `steps` and `attempts` (`R-OG-20.3`).
+
+        Shaped on :meth:`_migrate_scope`: one write transaction, the snapshots read
+        **inside** it, only the absent columns added, and a file carrying part of
+        the four refused with one sentence and the connection closed. A step's pair
+        and an attempt's pair are one migration because a store carrying the first
+        without the second cannot answer the page's question about a past attempt,
+        and the read tier never calls this.
+
+        The refusal names no path: `R-OG-8.4` allows one sanitized sentence, so the
+        operator is told which columns are half-present, not where the file is.
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            snapshots = {
+                table: {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
+                for table in ("steps", "attempts")
+            }
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        for table, present in snapshots.items():
+            found = present & set(CHOICE_COLUMNS)
+            if found and found != set(CHOICE_COLUMNS):
+                self.db.execute("ROLLBACK")
+                self.db.close()
+                raise WorkflowError(
+                    f"The {table} table carries part of the step agent and model "
+                    "columns. Restore the file from a backup, or re-create it."
+                )
+        try:
+            for table, present in snapshots.items():
+                for column in CHOICE_COLUMNS:
+                    if column not in present:
+                        self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
             self.db.execute("COMMIT")
         except Exception:
             self.db.execute("ROLLBACK")
@@ -445,7 +570,7 @@ class Store:
             # integer constant, never a value read from anywhere.
             self.db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
-    def create(self, kind, request, steps, phase=None):
+    def create(self, kind, request, steps, phase=None, choices=None):
         """Create a run, resolving its phase and recording why it holds it.
 
         `phase=None` means the operator named no phase: the declared default
@@ -453,13 +578,21 @@ class Store:
         choice from a value comparison (§11.2, `R-A-13`). The refusal is a fixed
         sentence because the old one echoed the value - 58 columns for `staging`
         and 251 for a 200-byte operand.
+
+        ``choices`` is `R-OG-20.2`'s per-step agent and model: a map of step name to
+        ``(agent, model)``, validated before any row is written so a refused value
+        creates no run. The step `INSERT` names its columns: the statement was
+        positional, so a new column silently shifted every later value into it
+        (`RD-274`).
         """
+
         if phase is None:
             phase, phase_source = DEFAULT_PHASE, "default"
         elif phase in PHASES:
             phase_source = "explicit"
         else:
             raise WorkflowError("phase must be dev or prod.")
+        resolved = resolve_choices(choices, [name for name, _args in steps])
         run_id = uuid4().hex[:12]
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
         with self.write():
@@ -469,8 +602,10 @@ class Store:
                 (run_id, kind, request, now(), request_hash, phase, phase_source),
             )
             self.db.executemany(
-                "INSERT INTO steps VALUES (?, ?, ?, ?, 'pending', NULL)",
-                [(run_id, name, ordinal, json.dumps(args))
+                "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"
+                " agent, model) VALUES (?, ?, ?, ?, 'pending', NULL, ?, ?)",
+                [(run_id, name, ordinal, json.dumps(args),
+                  *resolved.get(name, (None, None)))
                  for ordinal, (name, args) in enumerate(steps)],
             )
         return run_id
@@ -754,9 +889,22 @@ class Store:
             )
 
     def _new_attempt(self, step, status):
+        """One attempt of ``step``, carrying the pair the step was created with.
+
+        The pair is **snapshotted** here (`R-OG-20.3`) rather than joined from
+        `steps` when the page is served: a retry creates a new attempt from the
+        same step row, so the snapshot is what makes "a retried step keeps its
+        model" true even after a later write moved the step's own columns, and an
+        attempt that ran before the pair existed answers `not recorded` instead of
+        borrowing a choice it never had.
+        """
+
         attempt_id = self.db.execute(
-            "INSERT INTO attempts (run_id, step, status, started) VALUES (?, ?, ?, ?)",
-            (step["run_id"], step["name"], status, now()),
+            "INSERT INTO attempts (run_id, step, status, started, agent, model)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (step["run_id"], step["name"], status, now(),
+             step["agent"] if "agent" in step.keys() else None,
+             step["model"] if "model" in step.keys() else None),
         ).lastrowid
         self.db.execute(
             "UPDATE steps SET status = ?, current_attempt = ? WHERE run_id = ? AND name = ?",
@@ -1087,3 +1235,65 @@ class Store:
         if mismatch:
             raise WorkflowError("--phase does not match the token issued for this sandbox run.")
         return f"{action} token consumed for sandbox {name}."
+
+
+class Heartbeat:
+    """Record that an attempt's worker is alive, once per :data:`HEARTBEAT_SECONDS`.
+
+    `R-OG-16.4` is a claim a worker keeps, not a stamp it leaves once: the owner
+    written at :meth:`Store.claim` says *who* runs the attempt, and this thread is
+    what keeps saying so. Without it the stamp stays at the claim time and every
+    reader - this family's `recover`, the other family's `stop` - finishes a
+    worker that is still running as soon as :data:`HEARTBEAT_GRACE_SECONDS` has
+    passed. `RF-4` is that gap: `Store.heartbeat` existed and nothing called it.
+
+    One daemon thread, one :class:`Store` of its own: a SQLite connection is not
+    shared between threads, so the beat opens its own and closes it again, writing
+    nothing but the stamp. The first beat is written by :meth:`start` rather than
+    by the first interval, so a short attempt is stamped at least once.
+
+    A failure to beat is recorded in :attr:`error` and never raised: a beat that
+    cannot be written must not fail the step it was watching.
+    """
+
+    def __init__(self, directory, attempt_id, interval=HEARTBEAT_SECONDS):
+        self.directory = Path(directory)
+        self.attempt_id = attempt_id
+        self.interval = interval
+        self.stopped = threading.Event()
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._beat, name="acpgen-heartbeat", daemon=True
+        )
+
+    def start(self):
+        self.beat_once()
+        self.thread.start()
+        return self
+
+    def beat_once(self):
+        """Write one stamp, or record why it could not be written."""
+
+        store = Store(self.directory)
+        try:
+            store.heartbeat(self.attempt_id)
+        except (WorkflowError, sqlite3.Error) as exc:
+            self.error = str(exc)
+        finally:
+            store.close()
+
+    def _beat(self):
+        while not self.stopped.wait(self.interval):
+            self.beat_once()
+
+    def stop(self):
+        self.stopped.set()
+        if self.thread.is_alive() and self.thread is not threading.current_thread():
+            self.thread.join(HEARTBEAT_STOP_SECONDS)
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exception):
+        self.stop()
+        return False

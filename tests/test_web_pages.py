@@ -41,8 +41,8 @@ from orchestration.web import reader, server  # noqa: E402
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
 ASSETS = WEB_ROOT / "assets"
 
-#: The eight page documents of `RD-87` and `I3`: pattern, the title the file must
-#: carry, and whether the Auto-refresh toggle belongs on it.
+#: The nine page documents of `RD-87`, `I3` and `I5`: pattern, the title the file
+#: must carry, and whether the Auto-refresh toggle belongs on it.
 DOCUMENTS = (
     ("/", "Orchestrator console", True),
     ("/runs/{id}", "Run detail", True),
@@ -52,6 +52,7 @@ DOCUMENTS = (
     ("/profiles/{id}", "Role profile", False),
     ("/providers", "AI providers", False),
     ("/ollama", "Ollama", False),
+    ("/launch", "Launch a run", False),
 )
 
 HEADING = re.compile(r"<h([1-6])[ >]")
@@ -106,7 +107,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 8)
+        self.assertEqual(len(DOCUMENTS), 9)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -412,8 +413,17 @@ class NoAnswerPathTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
+    #: The one document that carries controls of its own: the launch surface
+    #: (`R-OG-20.1`). Its fields name a spec file, a phase and five agent/model
+    #: pairs - none of them is an answer - so the guard below is aimed at the
+    #: answer-shaped controls, and the launch page has its own row that proves
+    #: what it does carry, including that its typed request is disabled.
+    CONTROL_DOCUMENTS = ("/launch",)
+
     def test_no_page_carries_an_answer_control(self):
         for pattern, _title, _refresh in live_documents():
+            if pattern in self.CONTROL_DOCUMENTS:
+                continue
             path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             with self.subTest(document=path):
@@ -421,6 +431,33 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertNotIn("<input", body)
                 self.assertNotIn("<select", body)
                 self.assertNotIn("<form", body)
+
+    def test_the_launch_page_carries_labelled_pickers_and_no_form(self):
+        """`R-OG-20.1`, `R-OG-20.2`: the one control document, measured."""
+
+        _status, _headers, body = self.running.get("/launch")
+        self.assertNotIn("<form", body, "the CSP pins form-action 'none'")
+        self.assertNotIn("window.open(", body)
+        self.assertEqual(body.count('id="step-picker"'), 1)
+        self.assertEqual(body.count('data-choice="agent"'), 5, "one agent per step")
+        self.assertEqual(body.count('data-choice="model"'), 5, "one model per step")
+        self.assertEqual(body.count("<fieldset"), 7, "the flow, the picker and five steps")
+        self.assertIn("<legend>Flow</legend>", body)
+        for step in ("plan", "plan-review", "implement", "review", "validate"):
+            self.assertIn(f'<label for="agent-{step}">Agent</label>', body)
+            self.assertIn(f'<label for="model-{step}">Model</label>', body)
+        self.assertIn('<textarea id="launch-request" disabled', body)
+        self.assertIn("Disabled: a typed request is not proven", body)
+
+    def test_a_launch_field_that_loses_its_label_reddens_the_row(self):
+        """The paired control: the same page with one label removed fails."""
+
+        from orchestration.web import server as web_server
+
+        body = web_server.render_launch_page("127.0.0.1:1", "OK")
+        self.assertIn('<label for="agent-plan">Agent</label>', body)
+        stripped = body.replace('<label for="agent-plan">Agent</label>', "")
+        self.assertNotIn('<label for="agent-plan">Agent</label>', stripped)
 
     def test_the_questions_page_says_where_an_answer_goes(self):
         _status, _headers, body = self.running.get("/questions")

@@ -15,6 +15,79 @@ from .state import WorkflowError
 AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")
 ACP_COMMANDS = {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"}
 
+#: The agents this console can drive itself (`R-OG-20.2`, `R-OG-20.4`). A step that
+#: names another one fails by name instead of being run by whichever backend happens
+#: to be on PATH, and the served launch form offers exactly these.
+AGENT_KINDS = ("vibe", "codex")
+
+#: The steps the launch form picks an agent and a model for (`R-OG-20.2`: plan,
+#: plan-review, implement, review and validate). `approval` is not a step an agent
+#: runs, so it is not picked for - derived here from the six, never restated.
+LAUNCH_STEPS = tuple(step for step in AGENT_STEPS if step != "approval")
+
+#: How each agent's own command line selects a model (`R-OG-20.3`, `R-A-60`). One
+#: seam: the console stores a validated literal, this table says where the literal
+#: goes, and a kind the table does not carry answers ``None`` - which fails the step
+#: naming the model rather than running a different one (`R-OG-20.4`).
+#:
+#: The flags are the documented per-agent spellings as of this release; whether an
+#: installed CLI accepts them is **unverified** on this host (`RS-265`,
+#: `BLK-PROVIDER-CLI`), and a flag a CLI rejects fails the step visibly instead of
+#: being ignored.
+MODEL_ARGUMENT = {"vibe": "--model", "codex": "--model"}
+
+
+def model_argument(kind, model):
+    """The argv that runs ``model`` on ``kind``, or ``None`` when unverified."""
+
+    flag = MODEL_ARGUMENT.get(kind)
+    if flag is None or not model:
+        return None
+    return (flag, str(model))
+
+
+def model_selection_refusal(kind, model):
+    """The sentence a step fails with when ``kind`` cannot be told to run ``model``."""
+
+    return (
+        f"The step's model {model} cannot be selected by the {kind} agent on this "
+        "machine. No other model was used."
+    )
+
+
+def available_models(kind):
+    """The models ``kind`` reports, or ``None`` when this build cannot ask.
+
+    ``None`` is the honest answer on this host: enumerating an agent's catalogue is
+    the installed CLI's own command, and no provider CLI has been run here
+    (`RS-265`, `BLK-PROVIDER-CLI`). ``None`` therefore means *not measured* and
+    never *nothing available*, so an unmeasured console refuses no choice - while a
+    console that does know the list fails a model the list no longer carries
+    (`R-OG-20.4`), which is the limb :func:`select_model` implements.
+    """
+
+    return None
+
+
+def select_model(kind, model, available=None):
+    """``(argv, refusal)`` for one step's model on one agent, exactly one non-``None``.
+
+    The order is the clause's (`R-OG-20.4`): a step that names a model this agent
+    cannot be told to run fails by name, and so does one the agent no longer
+    lists. A step that names no model keeps the agent's own default, which is not
+    a substitution because nothing was chosen.
+    """
+
+    if not model:
+        return None, None
+    argv = model_argument(kind, model)
+    if argv is None:
+        return None, model_selection_refusal(kind, model)
+    listing = available_models(kind) if available is None else available
+    if listing is not None and model not in listing:
+        return None, model_selection_refusal(kind, model)
+    return argv, None
+
 OUTCOME_SCHEMA = {
     "type": "object",
     "properties": {"ok": {"type": "boolean"}, "summary": {"type": "string"}},
@@ -318,12 +391,15 @@ def step_prompt(store, run, step, operator_answers=None):
 class Codex:
     """The Codex App Server session layer, delegating transport/protocol to AcpClient."""
 
-    def __init__(self, workspace, command=None, transcript=None, env=None):
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None):
         executable = shutil.which("codex") if command is None else None
         if command is None and executable is None:
             raise WorkflowError("The Codex CLI is not on PATH.")
         self.workspace = workspace
         self.command = command or [executable, "app-server", "--stdio"]
+        if model:
+            # `R-OG-20.3`: the step's own model, on this agent's command line.
+            self.command = [*self.command, *model_argument("codex", model)]
         self.transcript = transcript
         self.env = env
         self.client = None
@@ -456,13 +532,16 @@ class VibeAcp:
     HEARTBEAT_SECONDS so clients with a no-output timeout stay connected.
     """
 
-    def __init__(self, workspace, command=None, transcript=None, env=None):
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None):
         if command is None:
             command = agent_server_command("vibe")
         if command is None:
             raise WorkflowError("The vibe-acp executable is not on PATH.")
         self.workspace = workspace
         self.command = command
+        if model:
+            # `R-OG-20.3`: the step's own model, on this agent's command line.
+            self.command = [*self.command, *model_argument("vibe", model)]
         self.transcript = transcript
         self.env = env
         self.client = None

@@ -74,7 +74,8 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from .state import Store, WorkflowError, token_prefix
+from .backends import LAUNCH_STEPS
+from .state import Store, WorkflowError, resolve_choices, token_prefix
 from .web import gate
 
 #: The one endpoint literal for a host with no runtime directory (`RD-271`).
@@ -92,6 +93,9 @@ ENDPOINT_MODE = 0o600
 ENDPOINT_NAME_LENGTH = 16
 #: How long a stop waits for the service thread to leave its accept loop.
 SERVICE_STOP_SECONDS = 5.0
+#: How long a start waits for the bind outcome before it answers anyway. The bind
+#: itself is local and bounded, so this is a backstop rather than a race window.
+SERVICE_START_SECONDS = 5.0
 #: How often the accept loop looks at its stop event.
 ACCEPT_TIMEOUT_SECONDS = 0.5
 #: The longest a liveness probe waits for a connection to answer.
@@ -745,6 +749,13 @@ def launch(root, request, workspace, spawn=None):
     phase = request.get("phase", "dev")
     if phase not in ("dev", "prod"):
         return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
+    try:
+        # `R-OG-20.2`/`R-OG-20.3`: the five pickers' choices are validated here,
+        # before a spawn, by the same predicate the store applies to a stored pair
+        # (`R-A-60`). A refused literal creates no child and no run.
+        choices = resolve_choices(request.get("choices"), LAUNCH_STEPS)
+    except WorkflowError as exc:
+        return {"code": BAD_REQUEST, "reason": str(exc)}
     outcome = _contained_spec(workspace, request.get("spec"))
     if isinstance(outcome, dict):
         return outcome
@@ -753,6 +764,9 @@ def launch(root, request, workspace, spawn=None):
         sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome),
         "--phase", phase, LAUNCH_NO_DELIVER,
     ]
+    for step, (agent, model) in choices.items():
+        if agent or model:
+            argv.extend(["--choice", f"{step}:{agent or ''}:{model or ''}"])
     environment = _environment()
     try:
         child = spawn(
@@ -1319,27 +1333,49 @@ class ServiceThread:
     the only output. A failed bind records :attr:`error` and leaves no listener, so
     the caller can stop, join and answer one ``Error: `` line instead of serving a
     page whose actions cannot act.
+
+    **The bind outcome is settled before :meth:`start` returns** (`RF-3`). The
+    thread sets :attr:`ready` as its last act of binding, so a caller that reads
+    :attr:`error` reads a fact instead of a race: the earlier form started the
+    thread and tested the attribute on the next line, which a bind that had not
+    run yet always answered ``None`` to.
+
+    **Only the thread that bound the endpoint removes it** (`RF-2`). A console
+    refused at the bind holds no listener and leaves :attr:`bound` ``False``, so
+    :meth:`stop` touches no byte - the incumbent's endpoint survives a rival's
+    refusal, which is what keeps one root at one writer.
     """
 
     def __init__(self, root, workspace=None):
         self.root = Path(root)
         self.workspace = workspace
         self.stopped = threading.Event()
+        self.ready = threading.Event()
         self.listener = None
+        self.bound = False
         self.error = None
         self.thread = threading.Thread(
             target=self._serve, name="acpgen-write-service", daemon=True
         )
 
     def start(self):
+        """Start the thread and wait until the bind outcome is known (`RF-3`)."""
+
         self.thread.start()
+        self.ready.wait(SERVICE_START_SECONDS)
         return self
 
     def _serve(self):
         try:
             self.listener = bind_listener(self.root)
+            self.bound = True
         except BridgeUnavailable as exc:
             self.error = str(exc)
+        except OSError:  # a listener that failed after the family answered
+            self.error = REFUSAL_UNREACHABLE
+        finally:
+            self.ready.set()
+        if not self.bound:
             self.stopped.set()
             return
         try:
@@ -1363,7 +1399,14 @@ class ServiceThread:
             self.listener = None
 
     def stop(self):
-        """Stop the loop, join it, and leave no endpoint byte behind (`RD-288`)."""
+        """Stop the loop, join it, and remove the endpoint **this thread** bound.
+
+        A service that never bound owns no endpoint byte (`RF-2`): the earlier
+        form unlinked whatever sat at the declared path, so a console refused at
+        the bind deleted the incumbent's socket and a third console then bound a
+        second writer on one root. The unlink is now gated on :attr:`bound`, and
+        the whole method is safe to call twice.
+        """
 
         self.stopped.set()
         listener = self.listener
@@ -1372,8 +1415,10 @@ class ServiceThread:
                 listener.close()
             except OSError:
                 pass
-        if self.thread.is_alive():
+        if self.thread.is_alive() and self.thread is not threading.current_thread():
             self.thread.join(SERVICE_STOP_SECONDS)
+        if not self.bound:
+            return
         try:
             endpoint(self.root).unlink()
         except OSError:

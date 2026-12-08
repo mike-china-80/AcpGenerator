@@ -24,7 +24,9 @@ interpreter has no ``AF_UNIX`` (`RS-72`), so a test that needs a bound endpoint
 carries a ``BLK-`` identifier and skips with its reason.
 """
 
+import contextlib
 import hashlib
+import io
 import sqlite3
 import sys
 import tempfile
@@ -73,6 +75,30 @@ def stamp(offset_seconds=0):
     return (
         datetime.now(timezone.utc) + timedelta(seconds=offset_seconds)
     ).isoformat(timespec="seconds")
+
+
+class FakeListener:
+    """A listening socket that never accepts, so the service loop stays live.
+
+    This host's gate interpreter has no ``AF_UNIX``, so a bound endpoint cannot be
+    produced and a started service is over before a test could observe it. The
+    double answers `accept` with the timeout the loop already handles, which makes
+    the loop behave exactly as a bound one does without pretending a socket
+    exists (`BLK-AF-UNIX`).
+    """
+
+    def __init__(self):
+        self.closed = False
+
+    def settimeout(self, value):
+        self.timeout = value
+
+    def accept(self):
+        time.sleep(0.01)
+        raise TimeoutError("no connection")
+
+    def close(self):
+        self.closed = True
 
 
 class EndpointSchemeTests(unittest.TestCase):
@@ -188,6 +214,121 @@ class ServiceThreadTests(unittest.TestCase):
                 web_server.build_server(self.root, 0, allow_degraded=True)
         self.assertEqual(str(caught.exception), bridge.REFUSAL_ENDPOINT_HELD)
         self.assertFalse(bridge.endpoint(self.root).exists(), "no listener survives")
+
+    def test_start_answers_with_the_bind_outcome_settled(self):
+        """`RF-3`: a start that returns has a recorded outcome, not a pending one.
+
+        The earlier form started the thread and read `service.error` on the next
+        line, so a bind that had not run yet always answered `None` and the page
+        was returned while the refusal was still being written. The control is
+        the bind itself: it is made to take a moment and to fail, and the reading
+        is taken without any join.
+        """
+
+        def slow_refusal(root):
+            time.sleep(0.2)
+            raise bridge.BridgeUnavailable(bridge.REFUSAL_ENDPOINT_HELD)
+
+        with mock.patch.object(bridge, "bind_listener", side_effect=slow_refusal):
+            service = bridge.serve_in_thread(self.root).start()
+        self.addCleanup(service.stop)
+        self.assertEqual(
+            service.error,
+            bridge.REFUSAL_ENDPOINT_HELD,
+            "start() returned before the bind answered: the outcome is a race",
+        )
+        self.assertFalse(service.bound, "a refused bind owns no endpoint")
+
+    def test_a_service_that_never_bound_removes_no_endpoint(self):
+        """`RF-2`: a refused console leaves the incumbent's endpoint alone.
+
+        The earlier `stop()` unlinked whatever sat at the declared path, so a
+        console refused at the bind deleted the socket of the console that held
+        it and a third console then bound a second writer on one root. The byte
+        planted here is that incumbent's endpoint; a stop that removes it is the
+        defect, and it is measured without needing a socket family.
+        """
+
+        if bridge.family_available():
+            self.skipTest(
+                "this host binds a real endpoint: the run is the three-console "
+                "transcript in test_a_refused_console_leaves_the_incumbent_listening"
+            )
+        planted = bridge.endpoint(self.root)
+        planted.write_bytes(b"incumbent")
+        self.addCleanup(lambda: planted.unlink() if planted.exists() else None)
+        service = bridge.serve_in_thread(self.root).start()
+        self.assertEqual(service.error, bridge.REFUSAL_FAMILY)
+        service.stop()
+        self.assertTrue(
+            planted.exists(), "a service that never bound removed another's endpoint"
+        )
+
+    def test_a_refused_console_leaves_the_incumbent_listening(self):
+        """`RF-2` end to end: A binds, B is refused, and C is refused too."""
+
+        if not bridge.family_available():
+            self.skipTest("no AF_UNIX on this interpreter (BLK-AF-UNIX, RS-72)")
+        first = bridge.serve_in_thread(self.root).start()
+        self.addCleanup(first.stop)
+        self.assertIsNone(first.error, first.error)
+        second = bridge.serve_in_thread(self.root).start()
+        self.assertEqual(second.error, bridge.REFUSAL_ENDPOINT_HELD)
+        second.stop()
+        self.assertTrue(
+            bridge.endpoint(self.root).exists(),
+            "the refused console removed the incumbent's endpoint",
+        )
+        third = bridge.serve_in_thread(self.root).start()
+        self.addCleanup(third.stop)
+        self.assertEqual(
+            third.error,
+            bridge.REFUSAL_ENDPOINT_HELD,
+            "a third console bound a second writer on one root",
+        )
+
+    def test_the_page_stops_its_service_when_the_serving_step_is_replaced(self):
+        """`RF-1`: no exit from `main()` leaves the service thread running.
+
+        A caller that replaces `serve` - the start-up plants in
+        `test_web_server.py` do - skipped `serve()`'s `finally`, so the thread
+        outlived the call and kept opening the root's store. On this host that
+        made the temporary tree unremovable and the full gate fail at random.
+
+        The bind is planted, because a real bind on this interpreter refuses for
+        want of `AF_UNIX` and the thread would be over before anything could
+        observe it (`BLK-AF-UNIX`): a listener that answers `accept` with a
+        timeout keeps the loop alive exactly as a bound one does.
+        """
+
+        captured = {}
+
+        def replaced(built):
+            captured["service"] = built.service
+            # The page's own socket is this test's to close: `serve` is what would
+            # have closed it, and it is the call being replaced.
+            built.server_close()
+            return 0
+
+        from orchestration.web import gate
+
+        with mock.patch.dict("os.environ", {gate.DEGRADED_ENV: "1"}, clear=False), \
+                mock.patch.object(bridge, "family_available", return_value=True), \
+                mock.patch.object(bridge, "bind_listener", return_value=FakeListener()), \
+                mock.patch.object(web_server, "serve", side_effect=replaced), \
+                contextlib.redirect_stdout(io.StringIO()):
+            status = web_server.main(
+                mock.Mock(root=self.root, port=0), self.root.parent
+            )
+        self.assertEqual(status, 0)
+        self.assertIsNotNone(captured["service"], "the page started one service")
+        self.assertTrue(captured["service"].bound, "the planted bind answered")
+        self.assertFalse(
+            captured["service"].thread.is_alive(),
+            "the page left its service thread running (RF-1)",
+        )
+        self.scratch.cleanup()
+        self.assertFalse(Path(self.root).exists(), "the root is removable after the call")
 
 
 class OwnerVetoTests(unittest.TestCase):
