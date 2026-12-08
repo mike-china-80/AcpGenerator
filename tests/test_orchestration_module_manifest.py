@@ -45,13 +45,13 @@ DECLARED_COUNT = 23
 
 # Declared by Part A section 4 and not yet landed. The increment that lands one
 # removes it here in the same commit (`plan D-30`, `D-38`): `T2b-1` landed
-# `pins.py`, `W1a` the read tier's three and `W1b` the server. The three that
-# remain are the host-side write service's, and they arrive with `W5`/`W6`.
+# `pins.py`, `W1a` the read tier's three and `W1b` the server, `W1` of v2.4.0 the
+# projection module. The two that remain are the host-side write service's, and
+# they arrive with `W5`/`W6`.
 PENDING = frozenset(
     {
         "orchestration/bridge.py",
         "orchestration/web/client.py",
-        "orchestration/web/views_json.py",
     }
 )
 

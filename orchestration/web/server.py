@@ -34,9 +34,9 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import views
+from .. import pins, views
 from ..state import WorkflowError
-from . import gate
+from . import gate, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -61,6 +61,12 @@ HEADERS = (
 
 HTML_TYPE = "text/html; charset=utf-8"
 CSS_TYPE = "text/css; charset=utf-8"
+JSON_TYPE = "application/json; charset=utf-8"
+JS_TYPE = "text/javascript; charset=utf-8"
+
+# The tree this tier was installed in: the authority the pin banner measures is
+# resolved against it, never against the process's working directory.
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # One row per route: the pattern, its own method set, what it serves and its
 # type. A pattern is anchored and its placeholders match one path segment each;
@@ -69,6 +75,16 @@ CSS_TYPE = "text/css; charset=utf-8"
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
+    ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
+    ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
+    ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
+    ("/api/runs/{id}/transcript", ("HEAD", "GET"), "json:transcript", JSON_TYPE),
+    ("/api/questions/{id}", ("HEAD", "GET"), "json:questions", JSON_TYPE),
+    ("/api/od-report", ("HEAD", "GET"), "json:od_report", JSON_TYPE),
+    ("/api/mcp/{slug}", ("HEAD", "GET"), "json:mcp", JSON_TYPE),
+    ("/api/hub/status", ("HEAD", "GET"), "json:hub_status", JSON_TYPE),
+    ("/api/hub/questions", ("HEAD", "GET"), "json:hub_questions", JSON_TYPE),
+    ("/api/hub/jobs", ("HEAD", "GET"), "json:hub_jobs", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -143,6 +159,89 @@ def allow_header(row):
     """The row's own method set, in declaration order, never the server's whole set."""
 
     return ", ".join(name for name in METHOD_ORDER if name in row[1])
+
+
+def parse_query(path):
+    """The query as a plain mapping: no percent-decoding, the last value wins.
+
+    A value is the bytes the client sent. That is the same rule the path follows,
+    so a query string can never smuggle a decoded separator into a parameter that
+    a projection then hands to a path builder.
+    """
+
+    if "?" not in path:
+        return {}
+    query = {}
+    for pair in path.split("?", 1)[1].split("&"):
+        if not pair:
+            continue
+        name, _, value = pair.partition("=")
+        query[name] = value
+    return query
+
+
+def flag_value(query, name):
+    """A query flag is the literal `1` or `true`; anything else is false."""
+
+    return str(query.get(name, "")).lower() in ("1", "true")
+
+
+def last_value(query):
+    """The `last` count, `None` when absent; anything not positive is a misuse."""
+
+    raw = query.get("last")
+    if raw is None:
+        return None
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError("last must be a positive record count.")
+    if value < 1:
+        raise ValueError("last must be a positive record count.")
+    return value
+
+
+def mcp_params(params, query):
+    """The four mirror slugs' parameters, taken from the query and no header."""
+
+    values = {
+        "run": query.get("run"),
+        "step": query.get("step"),
+        "raw": flag_value(query, "raw"),
+        "last": last_value(query),
+    }
+    if "slug" in params:
+        values["slug"] = params["slug"]
+    return values
+
+
+def projection(target, store, params, query, authority):
+    """One JSON projection, chosen by the row's own target and never by the path."""
+
+    if target == "runs":
+        return views_json.runs(store)
+    if target == "run":
+        return views_json.run_detail(store, params["id"])
+    if target == "history":
+        return views_json.step_history(store, params["id"], params["step"])
+    if target == "transcript":
+        return views_json.transcript(
+            store, params["id"], query.get("step"),
+            raw=flag_value(query, "raw"), last=last_value(query),
+        )
+    if target == "questions":
+        return views_json.questions(store, params["id"])
+    if target == "od_report":
+        return views_json.od_report(store)
+    if target == "hub_status":
+        return views_json.hub_status(store, authority)
+    if target == "hub_questions":
+        return views_json.hub_questions(store)
+    if target == "hub_jobs":
+        return views_json.hub_jobs(store)
+    if target == "mcp":
+        return views_json.mcp_mirror(store, params["slug"], mcp_params(params, query))
+    raise KeyError(target)
 
 
 def _escape(value):
@@ -268,6 +367,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         method = self.command if self.command in LOGGED_METHODS else UNMATCHED_TEMPLATE
         print(f"{method} {self.matched} {status}", flush=True)
 
+    def _read_line(self, status):
+        """One masked line on stderr per read call (`R-OG-5.9`, `R-OG-10.5`).
+
+        It names the template and the status and nothing else: a hub call's
+        parameters, a run id and a question's text never reach it, so the line is
+        masked by construction rather than by a filter.
+        """
+
+        print(f"read {self.matched} {status}", file=sys.stderr, flush=True)
+
     def _body(self, row):
         if row[2] == "page":
             store = ReadOnlyStore(self.server.root)
@@ -278,6 +387,35 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         name = row[2].split(":", 1)[1]
         return (ASSETS / name).read_text(encoding="utf-8")
 
+    def _serve_json(self, row, params, query):
+        """One projection from one opener, one stderr line, no side effect."""
+
+        target = row[2].split(":", 1)[1]
+        store = ReadOnlyStore(self.server.root)
+        try:
+            try:
+                payload = projection(
+                    target, store, params, query, self.server.authority_file
+                )
+            except (views.WorkflowError, KeyError) as exc:
+                sentence = str(exc) if isinstance(exc, views.WorkflowError) else "Unknown projection."
+                self._read_line(404)
+                self._send(404, views_json.as_json({"error": sentence}), content_type=JSON_TYPE)
+                return
+            except ValueError as exc:
+                self._read_line(400)
+                self._send(400, views_json.as_json({"error": str(exc)}), content_type=JSON_TYPE)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._read_line(503)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+        finally:
+            store.close()
+        self._read_line(200)
+        self._send(200, views_json.as_json(payload), content_type=JSON_TYPE)
+
     def _dispatch(self, method):
         # Set before any answer, so a refusal logs the marker and not the target.
         self.matched = UNMATCHED_TEMPLATE
@@ -287,14 +425,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if not self._host_ok() or not self._origin_ok(method):
             self._send(403, BODY_FORBIDDEN)
             return
-        row, _params, status = match_route(method, self.path)
+        row, params, status = match_route(method, self.path)
         if row is not None:
             self.matched = row[0]
         if status == 404:
             self._send(404, BODY_NOT_FOUND)
             return
         if status == 405:
-            self._send(405, BODY_METHOD, extra=((("Allow", allow_header(row))),))
+            self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
+            return
+        if row[2].startswith("json:"):
+            self._serve_json(row, params, parse_query(self.path))
             return
         try:
             body = self._body(row)
@@ -331,6 +472,8 @@ def build_server(root, port, allow_degraded=False, verbose=False):
     server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
     server.verdict = verdict.verdict
     server.verbose = verbose
+    # The authority the pin banner measures, resolved against this tree (`R-OG-7.4`).
+    server.authority_file = REPO_ROOT / pins.AUTHORITY_PATH
     return server
 
 

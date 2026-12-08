@@ -74,9 +74,9 @@ def snapshot(root):
     try:
         statuses = sorted(
             (row["id"], row["status"])
-            for row in store.db.execute("SELECT id, status FROM attempts")
+            for row in store._db.execute("SELECT id, status FROM attempts")
         )
-        run_count = store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+        run_count = store._db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
     finally:
         store.close()
     return {
@@ -144,10 +144,10 @@ class ReadOnlyCrawlTests(unittest.TestCase):
     def test_the_connection_is_read_only_and_patient(self):
         store = reader.ReadOnlyStore(self.root)
         try:
-            self.assertEqual(store.db.execute("PRAGMA query_only").fetchone()[0], 1)
-            self.assertEqual(store.db.execute("PRAGMA busy_timeout").fetchone()[0],
+            self.assertEqual(store._db.execute("PRAGMA query_only").fetchone()[0], 1)
+            self.assertEqual(store._db.execute("PRAGMA busy_timeout").fetchone()[0],
                              reader.BUSY_TIMEOUT_MS)
-            self.assertEqual(store.db.execute("PRAGMA journal_mode").fetchone()[0], "delete")
+            self.assertEqual(store._db.execute("PRAGMA journal_mode").fetchone()[0], "delete")
         finally:
             store.close()
 

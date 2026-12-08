@@ -1,0 +1,378 @@
+"""Every projection the served tier answers, in one module (`R-OG-5.9`).
+
+One source of field names, and one source of decision-bearing values: this
+module projects what :mod:`orchestration.views` decided and never re-decides it.
+The state word of a run comes from :func:`orchestration.views.run_state`, the
+step history text from :func:`orchestration.views.history_text`, the transcript
+from :func:`orchestration.views.transcript_text`, and the questions block from
+:func:`orchestration.views.questions_text` - so a page, an `/api/*` consumer and
+the console verb print the same bytes for the same row.
+
+**It receives an opener and never opens one.** Every function takes a
+:class:`orchestration.web.reader.ReadOnlyStore`; no module here imports
+`sqlite3`, `socket`, `http`, `state` or `mcp`, and `tests/test_web_read_api.py`
+asserts that set with an AST scan rather than with a grep. The refusal class it
+catches is reached through :mod:`orchestration.views`, which is where the console
+publishes it - never by importing the writable store's module.
+
+**Redaction happens here too** (`R-OG-8.3`): every free-text value is masked at
+projection, on top of the masking the writer already applied, because a
+transcript or a question row written before a rule landed still carries its
+secret in its record.
+
+The four mirror slugs of `R-OG-5.8` are :data:`MIRROR_SLUGS`: they are the
+read-only MCP tools of :mod:`orchestration.mcp`, served from the same opener with
+the same redaction. The ten tools this surface does not mirror are not route
+rows at all - `/api/mcp/<other>` answers `404`.
+"""
+
+import html
+import json
+
+from .. import pins, views
+from ..transcripts import redact_text
+
+WorkflowError = views.WorkflowError
+
+#: The four read-only MCP tools this surface mirrors (`R-OG-5.8`), with the
+#: parameter each one needs. A name outside this map is `404`.
+MIRROR_SLUGS = {
+    "runs_list": (),
+    "status": ("run",),
+    "show": ("run", "step"),
+    "transcript": ("run",),
+}
+
+#: The MCP tool each mirror slug stands for (`R-OG-5.8`). The slug is the short
+#: name a route carries; the tool name is what `orchestration.mcp.TOOLS` declares,
+#: and the four are read-only.
+MIRROR_TOOL_NAMES = {
+    "runs_list": "orchestration_list_runs",
+    "status": "orchestration_status",
+    "show": "orchestration_show",
+    "transcript": "orchestration_transcript",
+}
+
+#: The field names of one `runs` row, in print order (`R-OG-5.1`).
+RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused")
+
+#: The field names of one step in a run's status (`R-OG-5.2`).
+STEP_FIELDS = (
+    "name", "ordinal", "status", "current_attempt", "started", "thread_id",
+    "turn_id", "finished", "result",
+)
+
+#: The field names of one attempt row (`R-OG-5.3`).
+ATTEMPT_FIELDS = ("id", "step", "status", "started", "finished", "thread_id", "turn_id", "result")
+
+#: The seven provider cards of `R-OG-12.1`, in the order the page renders them.
+PROVIDER_SLUGS = (
+    "anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi",
+)
+
+#: The pinned Ollama image literal of `R-OG-13.1`, rendered as text.
+OLLAMA_IMAGE = "ollama/ollama:0.40.21"
+
+#: The five refusal rows of `R-OG-13.5`, in the order `/providers` carries them.
+REFUSAL_CLAUSES = ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4")
+
+REFUSAL_LITERAL = "not in this build"
+
+#: The banner `R-OG-7.4` fixes: read-only, shown only when the pin moved.
+PIN_MOVED_TEXT = "pin: moved (re-pin required)"
+
+
+def mask(value):
+    """One free-text value, masked at read (`R-OG-8.3`); `None` stays `None`."""
+
+    if value is None:
+        return None
+    return redact_text(str(value))
+
+
+def _row(row, fields):
+    """The named fields of one SQLite row, masked where they are free text."""
+
+    return {name: mask(row[name]) if name in FREE_TEXT else row[name] for name in fields}
+
+
+#: The fields whose value is operator or agent text, so redaction applies.
+FREE_TEXT = frozenset({"request", "result", "text", "label", "thread_id", "turn_id"})
+
+
+def escaped(value):
+    """The one HTML escaper of this module: quote-safe, `None` becomes empty."""
+
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def runs(store):
+    """`GET /api/runs`: every run with its id, kind, intention, phase and date."""
+
+    rows = [_row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])}
+            for run in store.list_runs()]
+    return {"count": len(rows), "runs": rows}
+
+
+def run_detail(store, run_id):
+    """`GET /api/runs/{id}`: the state word plus every step, decision included."""
+
+    state, current = views.run_state(store, run_id)
+    run = store.run(run_id)
+    steps = []
+    for step in store.steps(run_id):
+        row = {name: step[name] for name in STEP_FIELDS if name in step.keys()}
+        steps.append(row)
+    return {
+        "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
+        "state": state,
+        "current_step": current["name"] if current is not None else None,
+        "steps": steps,
+    }
+
+
+def step_history(store, run_id, step):
+    """`GET /api/runs/{id}/steps/{step}`: the attempts of one step, `show`-equal."""
+
+    attempts = [_row(row, ATTEMPT_FIELDS) for row in store.history(run_id, step)]
+    return {
+        "run_id": run_id,
+        "step": step,
+        "count": len(attempts),
+        "attempts": attempts,
+        "text": views.history_text(store, run_id, step),
+    }
+
+
+def current_step_name(store, run_id):
+    """The step a transcript read is about when the caller names none.
+
+    The run's current step while it has one, and its last step once every step
+    has passed - so a completed run's transcript stays reachable without the
+    caller having to know which step ended it. A run whose step list is empty
+    raises, because there is nothing to read.
+    """
+
+    _state, current = views.run_state(store, run_id)
+    if current is not None:
+        return current["name"]
+    steps = store.steps(run_id)
+    if not steps:
+        raise WorkflowError(f"Run {run_id} has no step to read a transcript for.")
+    return steps[-1]["name"]
+
+
+def transcript(store, run_id, step=None, raw=False, last=None):
+    """`GET /api/runs/{id}/transcript?step=&raw=&last=`: the console's rendering.
+
+    The text is :func:`orchestration.views.transcript_text`, which is the same
+    function the console verb prints: redaction, the attempt resolution and the
+    empty-transcript sentence are therefore identical on both surfaces, and the
+    differential is a byte comparison rather than a field-by-field one.
+    """
+
+    step = step or current_step_name(store, run_id)
+    attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
+    text = views.transcript_text(store, run_id, step, None, bool(raw), last)
+    return {
+        "run_id": run_id,
+        "step": step,
+        "attempt": attempt_id,
+        "raw": bool(raw),
+        "last": last,
+        "text": text,
+    }
+
+
+def questions(store, run_id):
+    """One run's open questions: numbered options, one recommended marker."""
+
+    items = []
+    for entry in store.questions(run_id):
+        question = entry["question"]
+        options = [
+            {
+                "ordinal": option["option_ordinal"],
+                "label": mask(option["label"]),
+                "recommended": bool(option["recommended"]),
+                "marker": views.RECOMMENDED_MARKER if option["recommended"] else "",
+            }
+            for option in entry["options"]
+        ]
+        items.append({
+            "ordinal": question["ordinal"],
+            "attempt_id": question["attempt_id"],
+            "text": mask(question["text"]),
+            "state": question["state"],
+            "options": options,
+        })
+    return {
+        "run_id": run_id,
+        "count": len(items),
+        "questions": items,
+        "text": views.questions_text(store, run_id),
+    }
+
+
+def od_report(store):
+    """`GET /api/od-report`: one row per open OD entry, across every run."""
+
+    rows = []
+    for run in store.list_runs():
+        for entry in store.questions(run["id"]):
+            question = entry["question"]
+            rows.append({
+                "run_id": run["id"],
+                "kind": run["kind"],
+                "ordinal": question["ordinal"],
+                "attempt_id": question["attempt_id"],
+                "text": mask(question["text"]),
+                "options": [
+                    {
+                        "ordinal": option["option_ordinal"],
+                        "label": mask(option["label"]),
+                        "recommended": bool(option["recommended"]),
+                    }
+                    for option in entry["options"]
+                ],
+            })
+    return {"count": len(rows), "entries": rows}
+
+
+def hub_questions(store):
+    """`GET /api/hub/questions`: every pending question, whole, with its run."""
+
+    return od_report(store)
+
+
+def hub_status(store, authority=None):
+    """`GET /api/hub/status`: the aggregated status, counted from the register."""
+
+    runs_rows = store.list_runs()
+    states, phases = {}, {}
+    open_questions = 0
+    for run in runs_rows:
+        state, _ = views.run_state(store, run["id"])
+        states[state] = states.get(state, 0) + 1
+        phase = views.phase_label(run["phase"])
+        phases[phase] = phases.get(phase, 0) + 1
+        open_questions += len(store.questions(run["id"]))
+    return {
+        "runs": len(runs_rows),
+        "paused": sum(1 for run in runs_rows if run["paused"]),
+        "states": dict(sorted(states.items())),
+        "phases": dict(sorted(phases.items())),
+        "open_questions": open_questions,
+        "pin": pin_verdict(authority),
+    }
+
+
+def hub_jobs(store):
+    """`GET /api/hub/jobs`: steps, attempts, retries, elapsed time and decisions."""
+
+    jobs = []
+    for run in store.list_runs():
+        steps = store.steps(run["id"])
+        attempts = 0
+        retries = 0
+        finished = []
+        for step in steps:
+            history = store.history(run["id"], step["name"])
+            attempts += len(history)
+            retries += max(0, len(history) - 1)
+            finished.extend(row["finished"] for row in history if row["finished"])
+        state, current = views.run_state(store, run["id"])
+        jobs.append({
+            "run_id": run["id"],
+            "kind": run["kind"],
+            "state": state,
+            "current_step": current["name"] if current is not None else None,
+            "created": run["created"],
+            "steps": len(steps),
+            "attempts": attempts,
+            "retries": retries,
+            "elapsed_seconds": elapsed_seconds(run["created"], finished),
+            "decisions": [
+                {
+                    "ordinal": entry["question"]["ordinal"],
+                    "text": mask(entry["question"]["text"]),
+                }
+                for entry in store.questions(run["id"])
+            ],
+        })
+    return {"count": len(jobs), "jobs": jobs}
+
+
+def elapsed_seconds(created, finished):
+    """Wall-clock seconds between creation and the last finish, or `None`.
+
+    A single instantaneous read for the tests would make every figure drift with
+    the clock, so the caller passes the two timestamps it already read and this
+    function only subtracts them. A run with no finished attempt has no elapsed
+    figure at all, which is the honest answer rather than a zero.
+    """
+
+    if not finished:
+        return None
+    from datetime import datetime
+
+    try:
+        start = datetime.fromisoformat(str(created))
+        end = max(datetime.fromisoformat(str(value)) for value in finished)
+    except ValueError:
+        return None
+    return max(0, int((end - start).total_seconds()))
+
+
+def mcp_mirror(store, slug, params):
+    """One mirror slug, with the console's own rows (`R-OG-5.8`).
+
+    A slug outside :data:`MIRROR_SLUGS` raises :class:`KeyError`; the server
+    answers `404` from it without consulting the store, so a foreign tool name
+    cannot become a read.
+    """
+
+    required = MIRROR_SLUGS[slug]
+    missing = [name for name in required if not params.get(name)]
+    if missing:
+        raise WorkflowError(f"The mirror {slug} needs {', '.join(missing)}.")
+    if slug == "runs_list":
+        return runs(store)
+    if slug == "status":
+        return run_detail(store, params["run"])
+    if slug == "show":
+        return step_history(store, params["run"], params["step"])
+    return transcript(
+        store,
+        params["run"],
+        params.get("step"),
+        raw=params.get("raw", False),
+        last=params.get("last"),
+    )
+
+
+def as_json(payload):
+    """One JSON body: UTF-8, escaped, one trailing newline, no NaN."""
+
+    return json.dumps(payload, ensure_ascii=True, sort_keys=False, allow_nan=False) + "\n"
+
+
+def pin_verdict(authority=None):
+    """``pinned`` or ``moved`` for the authority on disk (`R-OG-7.4`).
+
+    The path is handed in by the caller: this module imports no path library, and
+    a verdict measured against the process's working directory would answer for
+    whatever directory the console happened to be started from. An authority the
+    caller named no path for measures ``moved``, because a banner that asks for a
+    consultation is the safe rendering of an unmeasured pin.
+    """
+
+    if authority is None:
+        return pins.MOVED
+    return pins.verdict(authority)
+
+
+def pin_banner(authority=None):
+    """The one literal the page shows when the pin moved, and nothing otherwise."""
+
+    return PIN_MOVED_TEXT if pin_verdict(authority) == pins.MOVED else ""

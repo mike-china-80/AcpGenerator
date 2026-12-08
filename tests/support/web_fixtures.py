@@ -1,0 +1,266 @@
+"""The served tier's fixtures: one loopback server, one seed, one plant (`W1`).
+
+Every web test module needs the same three things - a seeded console state, an
+in-process loopback server on a free port, and a way to say what a byte-level
+"nothing moved" assertion looks at. Writing them once here is what makes the
+crawl, the differential and the byte-identity checks comparable across modules:
+two fixtures that differ would make two modules's evidence incomparable.
+
+Nothing here opens the live ``.acp-orchestrator/``: every root is a temporary
+directory, and the seed is written through :class:`orchestration.state.Store`
+by :mod:`support.seed_orchestration`.
+
+The transcript builder is **reused**, never re-grown (`DBA-OG-10`):
+:func:`support.renderer_fixtures.write_transcript` writes the stored JSONL, so a
+served transcript is the same shape the renderer's own tests use.
+"""
+
+import hashlib
+import http.client
+import socket
+import sqlite3
+import tempfile
+import threading
+from pathlib import Path
+
+import support.renderer_fixtures as renderer_fixtures
+import support.seed_orchestration as seeder
+from orchestration.web import server as web_server
+
+STATE_FILE = "state.sqlite3"
+
+#: A planted provider key: `sk-` plus a long body, in the shape the redactor
+#: recognises. It is written in the clear into a transcript, so a surface that
+#: prints the stored line unmasked is caught by the same assertion that catches a
+#: body carrying it.
+PLANTED_KEY = "sk-orchestrator-planted-key-0123456789"
+
+#: A benign marker printed beside the planted key, so an empty body cannot make
+#: the "the secret is absent" half pass vacuously (`R-OG-5.4`).
+BENIGN_MARKER = "console-benign-marker"
+
+#: The nine provider key names `R-OG-8.7` scans a tracked path for.
+KEY_NAMES = (
+    "ANTHROPIC_API_KEY",
+    "GOOGLE_API_KEY",
+    "OPENAI_API_KEY",
+    "MISTRAL_API_KEY",
+    "OPENROUTER_API_KEY",
+    "QWEN_API_KEY",
+    "MOONSHOT_API_KEY",
+    "GEMINI_API_KEY",
+    "CODEX_API_KEY",
+)
+
+
+def new_root(prefix="console-fixture-"):
+    """A temporary directory that is not the working directory and not the live root."""
+
+    return Path(tempfile.mkdtemp(prefix=prefix))
+
+
+def read_run_ids(root):
+    """The ids a built root holds, oldest first, read through the read tier.
+
+    ``build`` writes a store this module did not seed, so its run ids are read
+    back with the read-only opener rather than assumed: a fixture that guessed
+    would attach its assertions to whatever row happened to be first.
+    """
+
+    from orchestration.web import reader
+
+    try:
+        store = reader.ReadOnlyStore(root)
+    except Exception:
+        return []
+    try:
+        return [run["id"] for run in store.list_runs()]
+    finally:
+        store.close()
+
+
+class RunningServer:
+    """One seeded root, one loopback server on a free port, one thread.
+
+    ``build`` replaces the seed entirely, for the modules that need a store the
+    seeder cannot write (a drifted schema, a hostile id, a zero-run register).
+
+    ``questions`` implies ``running``: the register keys a question on the
+    attempt it was asked in, and a run with no attempt has none.
+    """
+
+    def __init__(self, runs=2, build=None, running=True, questions=True,
+                 seed_request="seed the console state", verbose=False):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        if build is None:
+            self.run_ids = seeder.seed(
+                self.root, runs=runs, running=running, questions=questions,
+                request=seed_request,
+            )
+        else:
+            self.root.mkdir(parents=True, exist_ok=True)
+            self.run_ids = build(self.root) or read_run_ids(self.root)
+        self.server = web_server.build_server(
+            self.root, 0, allow_degraded=True, verbose=verbose
+        )
+        self.port = self.server.server_address[1]
+        self.authority = self.server.authority
+        self.origin = f"http://{self.authority}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    # -- requests ---------------------------------------------------------
+
+    def headers(self, extra=None):
+        values = {"Host": self.authority}
+        values.update(extra or {})
+        return values
+
+    def request(self, method, path, headers=None, body=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request(method, path, body=body, headers=self.headers(headers))
+            response = connection.getresponse()
+            return (
+                response.status,
+                dict(response.getheaders()),
+                response.read().decode("utf-8"),
+            )
+        finally:
+            connection.close()
+
+    def get(self, path, headers=None):
+        return self.request("GET", path, headers=headers)
+
+    def json(self, path):
+        """``(status, payload)`` for one GET, with the body decoded as JSON."""
+
+        import json
+
+        status, _headers, body = self.get(path)
+        return status, json.loads(body)
+
+    def raw(self, payload):
+        """Send bytes as they are, so an absent `Host` or a huge header is expressible."""
+
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as connection:
+            connection.sendall(payload)
+            chunks = []
+            while True:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+        return b"".join(chunks).decode("latin-1")
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=10)
+        self.directory.cleanup()
+
+
+def write_transcript(root, run_id, step, attempt, entries=None, extra_lines=()):
+    """One attempt's stored JSONL, through the renderer's own builder."""
+
+    return renderer_fixtures.write_transcript(
+        root, run_id, step, attempt, entries=entries, extra_lines=extra_lines
+    )
+
+
+def sentinel_transcript(root, run_id, step="plan", attempt=1):
+    """A transcript carrying the planted key **and** the benign marker.
+
+    The key sits inside a rendered `UPDATE` field, which is a field the renderer
+    prints: a fixture whose secret no surface could print would make the
+    redaction assertion green for the wrong reason. The marker is a separate
+    `RAW` line rather than a field of that record, because an `UPDATE` detail is
+    fitted to 80 columns and a marker at the right of the payload would be cut -
+    an assertion that cannot fail is not evidence (`R-OG-5.4`).
+    """
+
+    entries = [
+        renderer_fixtures.record(
+            seq=1,
+            method="session/update",
+            params={
+                "sessionId": "fixture-session",
+                "update": {
+                    "api_key": PLANTED_KEY,
+                    "sessionUpdate": "futureKind",
+                    "note": "rendered field",
+                },
+            },
+        )
+    ]
+    return write_transcript(
+        root, run_id, step, attempt, entries=entries, extra_lines=(BENIGN_MARKER,)
+    )
+
+
+def connect(root):
+    """A short-lived connection to a seeded store, for a fixture that needs SQL."""
+
+    return sqlite3.connect(Path(root) / STATE_FILE)
+
+
+def copy_root(root, prefix="console-copy-"):
+    """A second temporary root holding a copy of ``root``'s state and transcripts."""
+
+    import shutil
+
+    destination = Path(tempfile.mkdtemp(prefix=prefix)) / "state"
+    shutil.copytree(Path(root), destination)
+    return destination
+
+
+def digest(path):
+    """The sha256 of one file, read in binary."""
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def snapshot(root):
+    """What a read must not move: the store, every transcript, the locks, the audit.
+
+    Four measurements, because each one catches a different write: the store
+    digest catches any SQL, the transcript set catches a capture, the lock set
+    catches a recovery, and the audit count catches a mutation logged as a read.
+    """
+
+    root = Path(root)
+    transcripts = {}
+    directory = root / "transcripts"
+    stored = sorted(directory.rglob("*")) if directory.is_dir() else []
+    for path in stored:
+        if path.is_file():
+            transcripts[path.relative_to(root).as_posix()] = digest(path)
+    locks = sorted(path.name for path in root.glob("*.lock"))
+    connection = connect(root)
+    try:
+        audit = connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+        runs = connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    finally:
+        connection.close()
+    return {
+        "state": digest(root / STATE_FILE),
+        "transcripts": transcripts,
+        "locks": locks,
+        "audit": audit,
+        "runs": runs,
+    }
+
+
+def hostile_run(root):
+    """Rewrite the first run's printable fields to markup with quotes in them."""
+
+    connection = connect(root)
+    try:
+        connection.execute(
+            "UPDATE runs SET id = ?, kind = ?, request = ?",
+            ("<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "quote \" and ' here"),
+        )
+        connection.commit()
+    finally:
+        connection.close()

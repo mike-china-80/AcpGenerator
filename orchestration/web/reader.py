@@ -1,4 +1,4 @@
-"""The read-only opener: nine names, no lock, no recovery, no write (`R-OG-4.7`).
+"""The read-only opener: ten names, no lock, no recovery, no write (`R-OG-4.7`).
 
 :class:`ReadOnlyStore` is the read tier's only handle on the console state. It
 exposes the nine names :mod:`orchestration.views` reads - ``directory``, ``run``,
@@ -6,6 +6,8 @@ exposes the nine names :mod:`orchestration.views` reads - ``directory``, ``run``
 ``list_agents`` - plus ``transcript_path``, and it answers the three names that
 would take a write with a refusal instead of an ``AttributeError``:
 ``lock``, ``recover`` and ``write`` raise :class:`orchestration.state.WorkflowError`.
+The SQLite connection itself is ``self._db``, never public: the clause fixes the
+public set, and :data:`PUBLIC_NAMES` is that set written down for the check.
 
 Four properties make the read path read-only, and each is proved by a check:
 
@@ -62,6 +64,15 @@ READ_NAMES = (
 # The three names that would mutate. Each refuses; none is silently absent,
 # because an `AttributeError` would be reported as a bug rather than a refusal.
 WRITE_NAMES = ("lock", "recover", "write")
+
+# The tenth name: `transcript_path`, which resolves and validates a path without
+# touching the store. `directory` is one of the nine.
+TRANSCRIPT_NAME = "transcript_path"
+
+# The whole public set of the opener (`R-OG-14.4`, `RD-84`): the nine read names,
+# `transcript_path`, the three refusals and `close`. The connection is
+# `self._db` - private - so re-exposing it is a change this tuple notices.
+PUBLIC_NAMES = READ_NAMES + (TRANSCRIPT_NAME,) + WRITE_NAMES + ("close",)
 
 # The read tier's error path is total on both of its surfaces (`RD-33`,
 # `TS-6-01`): the page catches the read by outcome, and so does this command
@@ -141,22 +152,22 @@ class ReadOnlyStore:
 
     def __init__(self, directory):
         self.directory = Path(directory)
-        self.db = _connect(self.directory)
+        self._db = _connect(self.directory)
 
     # -- the nine names ----------------------------------------------------
 
     def run(self, run_id):
-        run = self.db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        run = self._db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None:
             raise WorkflowError(f"Unknown run {run_id}.")
         return run
 
     def list_runs(self):
-        return self.db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
+        return self._db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
 
     def steps(self, run_id):
         self.run(run_id)
-        return self.db.execute("""
+        return self._db.execute("""
             SELECT s.*, a.thread_id, a.turn_id, a.started, a.finished, a.result
             FROM steps s LEFT JOIN attempts a ON a.id = s.current_attempt
             WHERE s.run_id = ? ORDER BY s.ordinal
@@ -168,25 +179,25 @@ class ReadOnlyStore:
     def history(self, run_id, name):
         if not any(step["name"] == name for step in self.steps(run_id)):
             raise WorkflowError(f"Unknown step {name}.")
-        return self.db.execute(
+        return self._db.execute(
             "SELECT * FROM attempts WHERE run_id = ? AND step = ? ORDER BY id",
             (run_id, name),
         ).fetchall()
 
     def attempt(self, attempt_id):
-        row = self.db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
+        row = self._db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
         return dict(row) if row else None
 
     def questions(self, run_id):
         self.run(run_id)
-        rows = self.db.execute(
+        rows = self._db.execute(
             "SELECT * FROM questions WHERE run_id = ? AND state = 'open'"
             " ORDER BY attempt_id, ordinal",
             (run_id,),
         ).fetchall()
         questions = []
         for row in rows:
-            options = self.db.execute(
+            options = self._db.execute(
                 "SELECT option_ordinal, label, recommended FROM question_options"
                 " WHERE run_id = ? AND attempt_id = ? AND ordinal = ?"
                 " ORDER BY option_ordinal",
@@ -196,7 +207,7 @@ class ReadOnlyStore:
         return questions
 
     def list_agents(self):
-        return self.db.execute(
+        return self._db.execute(
             "SELECT * FROM agents ORDER BY managed DESC, last_seen DESC, id"
         ).fetchall()
 
@@ -218,7 +229,7 @@ class ReadOnlyStore:
         raise WorkflowError(REFUSAL_WRITE)
 
     def close(self):
-        self.db.close()
+        self._db.close()
 
 
 def runs_text(root):
