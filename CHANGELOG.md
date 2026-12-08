@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A run split into increments no longer completes after the first one: the
+  console goes back to `implement` while `validate` lists increments still to
+  deliver (`R-A-55`).
 - The orchestration console writes the plan of each run to
   `docs/plans/run-<RUN_ID>-plan.md` after the `plan` and `plan-review` steps and
   commits that file alone on the task branch (`R-A-54`).

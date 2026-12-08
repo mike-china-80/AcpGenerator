@@ -10,7 +10,7 @@ cd /mnt/c/DEV/AcpGenerator
 git switch task/orchestrator-gui 2>/dev/null || git switch -c task/orchestrator-gui
 
 REQUEST='Implement Part D (R-OG, component v2.1) of old_spec/acpgen_and_monitor.spec.
-Goal: deliver as fast as possible, small increments, more iterations follow.
+Goal: deliver as fast as possible, small increments, all delivered by this run.
 Apply the operator answers in docs/tasks/orchestrator-gui-decisions.md and reuse
 the plan work already committed on this branch.
 The release authority and the older specs live in old_spec/; leave them there.

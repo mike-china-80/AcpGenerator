@@ -13,7 +13,7 @@ from . import control
 from . import delivery as delivery_module
 from . import sandbox as sandbox_module
 from . import views
-from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp
+from .backends import AGENT_STEPS, Codex, VibeAcp, agent_server_command, step_prompt, default_agent_kind, acp_steps, run_acp, parse_outcome
 from .mcp import serve
 from .state import PHASES, Store, WorkflowError
 from . import transcripts
@@ -24,6 +24,32 @@ from .transcripts import TranscriptWriter, transcript_path
 # so the agent corrects the work and the check runs again (review -> implement
 # -> review -> ...). The retry budget still bounds the whole loop.
 FIX_LOOP_TARGET = {"review": "implement"}
+
+# §11.7: the first line of a `validate` result that leaves increments undelivered.
+REMAINING_PREFIX = "Increments still to deliver: "
+
+
+def remaining_increments(result):
+    """The increments a stored `validate` result still owes, or an empty list."""
+    first = (result or "").partition("\n")[0]
+    if not first.startswith(REMAINING_PREFIX):
+        return []
+    try:
+        names = json.loads(first[len(REMAINING_PREFIX):])
+    except ValueError:
+        return []
+    return names if isinstance(names, list) else []
+
+
+def with_remaining(status, result, message):
+    """Keep a `validate` attempt open while its OUTCOME lists undelivered increments."""
+    names = (parse_outcome(message) or {}).get("remaining")
+    if status not in ("passed", "failed") or not isinstance(names, list):
+        return status, result
+    names = [name.strip() for name in names if isinstance(name, str) and name.strip()]
+    if not names:
+        return status, result
+    return "failed", f"{REMAINING_PREFIX}{json.dumps(names)}\n{result}"
 
 # v1.17 (§11.2): the run entry phase. One domain (state.PHASES), one derived
 # metavar, one help constant for the six actions that carry the flag, and five
@@ -315,6 +341,9 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                         child_workspace, run, step["name"], status,
                         getattr(agent, "last_message", ""),
                     )
+                if step["name"] == "validate":
+                    status, result = with_remaining(
+                        status, result, getattr(agent, "last_message", ""))
                 return status, result, getattr(agent, "last_questions", [])
             finally:
                 store.clear_worker_agent(worker_agent)
@@ -385,6 +414,14 @@ def run_steps(store, workspace, args):
             raise WorkflowError("This run is stopped. Inspect its status, then use resume or retry.")
 
         run = store.run(run_id)
+        # §11.7: a run interrupted between two increments goes on with `implement`.
+        current = store.current(run_id)
+        if (
+            args.action != "retry" and run["kind"] != "acp" and not run["paused"]
+            and current is not None and current["name"] == "validate"
+            and current["status"] == "failed" and remaining_increments(current["result"])
+        ):
+            store.retry(run_id, "implement", False)
         max_retries = max(0, getattr(args, "max_retries", 0) or 0)
         # R-A-20: the console never waits on stdin unless asked to. Open operator
         # decisions are printed and the run exits 1; only --stdin, on a
@@ -405,6 +442,32 @@ def run_steps(store, workspace, args):
                 operator_answers = None
                 store.finish(run_id, attempt_id, status, result)
                 print(f"{step['name']}: {status}. {result}", flush=True)
+                left = (
+                    remaining_increments(result)
+                    if run["kind"] != "acp" and step["name"] == "validate" else []
+                )
+                if left:
+                    # §11.7: go on with the next increment. A cycle that shortens
+                    # the list costs no retry; one that does not costs one.
+                    if store.run(run_id)["paused"]:
+                        print("Run stopped at a step boundary.")
+                        return 0
+                    earlier = [
+                        len(names) for attempt in store.history(run_id, "validate")[:-1]
+                        if (names := remaining_increments(attempt["result"]))
+                    ]
+                    if earlier and len(left) >= min(earlier):
+                        if retries_used >= max_retries:
+                            print(f"validate: no increment gained, {len(left)} left; stopping.")
+                            return 1
+                        retries_used += 1
+                    store.retry(run_id, "implement", True)
+                    print(
+                        f"validate: {len(left)} increment(s) left ({', '.join(left)}); "
+                        "continuing with implement",
+                        flush=True,
+                    )
+                    continue
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1

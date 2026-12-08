@@ -39,3 +39,14 @@ No specification or ITSO verdict has been issued at this blob.
   cuts a release needs a new version first.
 - Part C of the authority still links `../spec/monitoring.spec`, a path that
   moved to `old_spec/` before this task.
+
+## Incremental runs
+
+While the `OUTCOME:` of `validate` lists `remaining` increments, the console goes
+back to `implement` and does not deliver (`R-A-55`, section 11.7, `S1-34`).
+`tests/test_orchestration_increments.py` covers it with a scripted agent step; no
+real agent run was started. The console relies on the agent listing what remains:
+a `validate` outcome without that list completes the run as before.
+
+The blob-pin values above are superseded by the `S1-34` write; the current pin is
+in `orchestration/pins.py`.

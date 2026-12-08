@@ -1389,6 +1389,18 @@ two steps, finds the request and the plan and no `OUTCOME:` line, finds one
 commit touching that path alone while an unrelated change stays uncommitted, and
 finds no commit outside a `task/*` branch.
 
+### 11.7 Incremental delivery (normative)
+
+**R-A-55 (a split run continues to its last increment).** While the `OUTCOME:`
+of `validate` carries a non-empty `remaining` list of increment names, the
+console SHALL leave the run incomplete and undelivered and reopen `implement`; a
+cycle that makes the list shorter than every earlier one costs no retry, any
+other cycle costs one against `--max-retries`, and a stop request is honoured.
+*Check:* `tests/test_orchestration_increments.py` drives a run whose `validate`
+lists two increments, then one, then none and finds three `implement` attempts
+and a completed run with no retry allowed, finds exit 1 when the list does not
+shrink, and finds no further attempt after a stop request.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -3956,6 +3968,11 @@ in prose and the naive count does not reproduce.
     delivery. New section 11.6 and `R-A-54`; section 11.1's "never commits"
     sentence admits that one commit. The `S1` markers run to 33 and the
     requirement ids to `R-A-54`.
+
+34. **S1-34 - a split run continues to its last increment.** A run that planned
+    several increments completed, and was delivered, after the first. New section
+    11.7 and `R-A-55`. The `S1` markers run to 34 and the requirement ids to
+    `R-A-55`.
 
 Two consequences worth stating once, because they are easy to lose:
 
