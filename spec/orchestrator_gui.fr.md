@@ -1,10 +1,9 @@
-# Orchestrator GUI — miroir lisible par un humain (français)
+# Orchestrator GUI — spécification de travail (français)
 
-> **Non en vigueur :** ce miroir n'est pas l'autorité. Le texte de composant qu'il reflète, la partie D de `old_spec/acpgen_and_monitor.spec`, est en **révision v2.1**, un brouillon non en vigueur.
->
-> Dérivé de la partie D de `old_spec/acpgen_and_monitor.spec` — cette partie est l'autorité unique ; ce miroir n'énonce aucune règle qu'elle n'énonce pas.
->
-> Historique : le texte des versions v1.0 à v1.2 a été retiré de `spec/` à `bf2a923`. Il a été restauré en v2.0 et se trouve désormais en v2.1, toujours à l'état de brouillon, non en vigueur.
+> Version française de [orchestrator_gui.md](orchestrator_gui.md), la
+> spécification de travail de l'interface web. Elle reprend les clauses
+> `R-OG-*` de la partie D de `old_spec/acpgen_and_monitor.spec`, révision v2.1.
+> Les règles propres à la console (partie A) s'appliquent toujours.
 
 ## Ce que c'est
 
@@ -155,10 +154,372 @@ sur la boucle locale uniquement, et l'arrêt propre sur SIGTERM — a été repo
 au cycle suivant, qui la rouvre avec une image figée par condensat et son
 relevé de vulnérabilités (R-OG-14.5).
 
-## Où sont les règles
+## Exigences
 
-Toutes les clauses normatives, tables de routes, IDs d'exigences (`R-OG-*`) et
-critères d'acceptation sont dans la partie D de [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec),
-révision v2.1, un brouillon non en vigueur. Le reste de ce fichier est
-l'autorité gouvernante, et [AGENTS.md](../AGENTS.md) porte le flux de l'équipe de construction de ce
-projet et le pin du blob. On ne construit pas le gui de monitoring.spec.
+Les mots-clés RFC 2119 sont écrits en anglais (SHALL = doit, SHALL NOT = ne doit
+pas, MAY = peut). Chaque clause porte son critère d'acceptation *Check*. En cas
+d'écart avec le fichier anglais, le fichier anglais gagne.
+
+### 1. Portée
+
+**Dans la portée.** La console `orchestration` vue du web (runs, étapes, phase,
+décisions ouvertes, lancement d'un flux sur un fichier `.spec` ou `.md`, en
+français ou en anglais, R-OG-11) ; le monitoring du composant `achat` exposé en
+HTTP (R-OG-5) ; les profils `agents/` en lecture seule (R-OG-7) ; les lectures
+REST du hub (R-OG-10) ; la page des fournisseurs IA avec abonnements et
+utilisation, sans aucun caractère de clé ni contrôle (R-OG-12) ; le modèle local
+Ollama (R-OG-13) ; l'accès au magasin et le service d'écriture côté hôte, qui
+portent toutes les lectures et les trois actions exécutables (R-OG-14).
+
+**Hors portée.** Une GUI pour `old_spec/monitoring.spec` (la fenêtre tkinter
+`achat monitor` reste telle quelle) ; la surveillance du trafic Docker d'Ollama ;
+un journal de questions écrit sous `docs/` ; toute écriture sous `spec/` depuis
+l'interface ; tout paiement, panier ou action e-commerce réelle ; les caractères
+de clé et les contrôles `Replace`, `Save`, `Remove` (R-OG-12.3) ; l'émission ou
+la consommation de token servie et la route de réponse du hub (R-OG-10.7,
+R-OG-6.2) ; l'édition des profils (R-OG-7.5) ; l'image, le fichier compose, le
+healthcheck et le SIGTERM, reportés (R-OG-14.5).
+
+### 2. Identifiants retirés
+
+Ces quatre identifiants ne demandent rien et leurs numéros ne sont jamais
+réutilisés : `R-OG-5.5` (`POST /api/tokens`, remplacé par R-OG-14.3),
+`R-OG-5.6` (routes stop/resume/retry avec token servi, remplacées par R-OG-14.3
+et R-OG-8.1), `R-OG-7.3` (édition d'un profil, remplacé par R-OG-7.5),
+`R-OG-10.3` (réponse à une question par le hub, remplacé par R-OG-6.2 et
+R-OG-10.7).
+
+### 3. Glossaire
+
+- **ACP** : le plan de contrôle d'agents, la console `orchestration`.
+- **Run** : une exécution suivie, avec des étapes nommées.
+- **OD** : décision opérateur, question à choix multiples.
+- **Profil** : un fichier de rôle `agents/<id>.md`.
+- **Fournisseur** : un éditeur dont la CLI d'agent tourne sur cette machine.
+- **Bind loopback** : l'adresse d'écoute `127.0.0.1`.
+- **Ouvreur en lecture seule** : l'unique chemin d'accès qui ouvre l'état de la
+  console en `mode=ro` et n'écrit jamais (R-OG-14.4).
+- **Contrôle du magasin** : le verdict au démarrage sur l'état de la console,
+  `ENFORCED`, `DEGRADED` ou `UNMEASURED` (R-OG-4.9).
+- **Service d'écriture côté hôte** : l'unique processus qui ouvre l'état en
+  écriture, joint par son socket local déclaré (R-OG-14.1).
+- **Token de service** : valeur à usage unique que le service frappe, garde et
+  dépense ; jamais affichée (R-OG-14.3).
+- **Refusé dans cette version** : prévu ici, non livré, affiché par une ligne
+  `not in this build` nommant sa clause (R-OG-13.5).
+
+### 4. Contraintes de plateforme (R-OG-4)
+
+- R-OG-4.1 Le composant SHALL être livré en image Docker construite par
+  `docker build` depuis un `Dockerfile` à côté de la spec : `FROM
+  python:3.14-slim`, utilisateur non root, application copiée en lecture seule,
+  `HEALTHCHECK` sur la route de statut loopback. Reporté avec R-OG-14.5.
+  *Check* : le build réussit et le healthcheck devient sain.
+- R-OG-4.2 Le port SHALL être publié sur `127.0.0.1` seulement ; un bind
+  non-loopback SHALL être refusé par une ligne `Error: ` et le code 1, sans
+  réafficher la valeur. La moitié « publication » est reportée (R-OG-14.5).
+  *Check* : `ORCHESTRATOR_GUI_BIND=0.0.0.0` est refusé sans socket, le démarrage
+  loopback équivalent ouvre son écoute.
+- R-OG-4.3 L'état de la console SHALL être monté en lecture seule, et aucun
+  secret SHALL NOT entrer dans le conteneur (image, environnement, requête
+  servie). La moitié conteneur est reportée (R-OG-14.5) ; sa partie « ouvreur »
+  est R-OG-4.7. *Check* : `docker inspect` ne montre aucun secret et une clé
+  plantée n'est trouvée nulle part.
+- R-OG-4.4 Le serveur SHALL s'arrêter proprement sur SIGTERM. Reporté
+  (R-OG-14.5). *Check* : `docker stop` sort avec 0 dans le délai de grâce.
+- R-OG-4.5 L'interface SHALL respecter WCAG 2.2 AA : utilisable au clavier,
+  aucun sens porté par la couleur seule, focus visible. Le rendu pixel est hors
+  d'atteinte sur cet hôte ; la partie en processus est vérifiée. *Check* : un
+  passage au clavier est noté dans la note de tâche, et le test vérifie une
+  région `aria-live`, un `<button aria-pressed>`, des styles de focus visibles
+  et un `<h1>` par page.
+- R-OG-4.6 Les pages SHALL être du HTML statique avec un JavaScript minimal de
+  même origine, sans URL externe ni CDN. *Check* : aucune occurrence
+  `https?://` hors commentaire ; une page avec un `<script src>` externe fait
+  échouer le même scan.
+- R-OG-4.7 La lecture SHALL passer par un unique ouvreur en lecture seule : URI
+  `file:` en `mode=ro`, `PRAGMA query_only=1` sur chaque connexion,
+  `busy_timeout` 250 ms, aucune création de fichier manquant, aucun verrou ni
+  récupération, `application_id` vérifié avant la première requête. *Check* :
+  `CREATE TABLE` lève `OperationalError` ; un dossier sans `state.sqlite3` ou
+  avec un autre `application_id` est refusé ; journal chaud, magasin non
+  estampillé, écrivain concurrent et fichier absent échouent en mode fermé.
+- R-OG-4.8 Chaque page et ressource SHALL venir de la propre origine : aucune
+  URL externe, aucun CDN, aucune police distante, aucun `<script src>`,
+  `<link href>` ou `@import` hors de l'autorité loopback. Partie conteneur
+  reportée. *Check* : un parcours de toutes les pages résout tout sur le
+  loopback ; la page témoin avec script externe fait échouer le parcours.
+- R-OG-4.9 Le démarrage SHALL appliquer un contrôle du magasin à trois verdicts
+  (`ENFORCED`, `DEGRADED`, `UNMEASURED`), la présence étant testée avant le
+  verdict, et SHALL échouer en mode fermé.
+  `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE` SHALL n'admettre que `1` et ne lever
+  que `DEGRADED`. Un refus SHALL précéder le bind et écrire exactement une ligne
+  `WARNING`. *Check* : `UNMEASURED` avec opt-in sort 1 sans `WARNING` ni
+  socket ; `DEGRADED` sans opt-in sort 1 ; `DEGRADED` avec `1` sort 0 avec un
+  `WARNING` et sert ; `ENFORCED` sort 0 sans `WARNING`.
+- R-OG-4.10 Chaque requête SHALL porter un `Host` égal à l'autorité loopback
+  liée ; sinon refus avant routage. `Origin`, s'il est présent, SHALL égaler
+  l'origine de la page, et SHALL être exigé hors `GET` et `HEAD`. Une mauvaise
+  méthode SHALL répondre `405` avec l'`Allow` du chemin. Chaque connexion SHALL
+  avoir un délai de lecture et une limite d'en-têtes. *Check* : `Host` d'un autre
+  port → `403` ; `POST` sur un chemin `GET` → `405` (ou `403` sans `Origin`) ;
+  `GET /` sans `Origin` → `200` ; en-têtes trop gros → `400` ou `431` sans trace
+  d'erreur ; connexion muette fermée au délai.
+
+### 5. Monitoring en HTTP (R-OG-5)
+
+Les routes de lecture sont des GET sans effet de bord (R-OG-5.10), servies par
+l'ouvreur de R-OG-14.4.
+
+- R-OG-5.1 `GET /api/runs` SHALL lister chaque run avec id, type, intention,
+  phase et date de création (`achat runs list`). *Check* : les lignes
+  correspondent à la commande.
+- R-OG-5.2 `GET /api/runs/{id}` SHALL renvoyer le statut du run et de chaque
+  étape, rafraîchi chaque seconde côté client (`achat status`). *Check* : les
+  champs correspondent.
+- R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL renvoyer l'historique des
+  tentatives d'une étape (`achat show`). *Check* : les tentatives correspondent.
+- R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL renvoyer le
+  transcript redacté avec suivi en direct (`achat transcript`). *Check* : un
+  secret planté s'affiche `***REDACTED***`, même en `raw`, à côté d'un repère
+  bénin.
+- R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzipper les
+  transcripts trop gros, selon R-OG-14.2. *Check* : un essai à blanc avec
+  `max_bytes` 1 ne change aucun octet ; la rotation réelle gzippe le fichier.
+- R-OG-5.8 `GET /api/mcp/{runs_list|status|show|transcript}` SHALL refléter les
+  outils MCP en lecture seule avec la même redaction (R-OG-14.4). *Check* : les
+  quatre répondent `200`, les dix autres noms d'outils répondent `404`.
+- R-OG-5.9 Les lectures REST SHALL servir les mêmes lignes que les commandes de
+  la console : mêmes ids et mêmes comptes. Chaque appel SHALL écrire une ligne
+  masquée sur stderr. Une lecture SHALL NOT écrire de ligne `audit`. *Check* :
+  comparaison avec la console sur le même jeu de données ; une ligne stderr par
+  appel ; nombre de lignes `audit` inchangé ; aucun corps ne contient
+  `[0-9a-f]{64}`.
+- R-OG-5.10 Toute route de lecture SHALL être sans effet de bord : un parcours
+  complet laisse magasin, transcripts et fichiers `.lock` identiques à l'octet.
+  *Check* : empreintes identiques avant et après ; la lecture témoin
+  `recover=True` crée un `.lock` sur une copie.
+
+### 6. Flux et questions ouvertes (R-OG-6)
+
+- R-OG-6.1 La page principale SHALL montrer les runs, le statut de chaque étape
+  rafraîchi chaque seconde, et chaque OD ou question ouverte avec ses options
+  numérotées et l'option `recommended` marquée. *Check* : une OD de test porte la
+  marque sur une seule option.
+- R-OG-6.2 La page SHALL NOT répondre à une question : les réponses passent par
+  l'`operator_delegate` dans le thread primaire. *Check* : aucun contrôle de
+  réponse, aucune route n'en accepte.
+- R-OG-6.3 `GET /api/od-report` SHALL afficher le rapport de suivi des OD en
+  lecture seule. *Check* : une ligne par OD.
+- R-OG-6.4 Les questions ouvertes SHALL être lues dans le registre des questions
+  de la console, et la phase SHALL être celle enregistrée à la création.
+  *Check* : la page et `orchestration questions RUN_ID` listent les mêmes
+  questions et la même phase.
+- R-OG-6.5 La phase du run SHALL être affichée telle qu'enregistrée et SHALL NOT
+  être modifiable. *Check* : identique à la ligne 1 de `status`, aucun contrôle.
+
+### 7. Profils d'agents (R-OG-7)
+
+- R-OG-7.1 `GET /api/profiles` SHALL lister chaque `agents/*.md` avec la
+  dimension de qualité qu'il gate. *Check* : les ids égalent les fichiers.
+- R-OG-7.2 `GET /api/profiles/{id}` SHALL renvoyer le texte complet. *Check* :
+  le corps égale le fichier.
+- R-OG-7.4 Si le pin de l'autorité a bougé sur disque, l'interface SHALL afficher
+  `pin: moved (re-pin required)` en lecture seule. *Check* : une copie modifiée
+  l'affiche, le fichier intact non.
+- R-OG-7.5 Les profils SHALL être en lecture seule : aucune route `POST`, `PUT`,
+  `PATCH` ou `DELETE` sous `/api/profiles`, aucun contrôle d'édition,
+  d'enregistrement, de dépôt ou de brouillon. *Check* : ces méthodes répondent
+  `405` ; un parcours laisse `agents/` identique.
+
+### 8. Sécurité et garde-fous (R-OG-8)
+
+- R-OG-8.1 Toute action mutante SHALL passer par le service d'écriture (§14) :
+  contrôle des runs (R-OG-14.3), rotation (R-OG-14.2) et lancement de flux
+  (R-OG-11.3), chacune avec le token à usage unique du service ou une
+  confirmation explicite. *Check* : chacune est refusée sans token et si la
+  confirmation est déclinée, et agit une seule fois avec les deux.
+- R-OG-8.2 L'interface SHALL NOT tuer un processus ni arrêter un run d'elle-même.
+  *Check* : aucun `os.kill`, `signal.` ou `control.` dans `orchestration/web/`,
+  et le scan trouve un `os.kill(` planté dans une copie.
+- R-OG-8.3 Les transcripts SHALL être redactés à l'écriture et à la lecture,
+  avec les droits `0600` ; la partie droits est bloquée sur cet hôte et n'est
+  jamais déclarée verte. *Check* : aucun secret planté dans les réponses ; un
+  `stat` planté avec des droits élargis fait échouer le contrôle.
+- R-OG-8.4 Les réponses d'erreur SHALL NOT contenir de chemin local, d'identifiant
+  secret ou de valeur d'environnement. *Check* : une erreur forcée donne une
+  seule ligne `Error: ` assainie.
+- R-OG-8.5 Les routes qui changent l'état SHALL exiger la même origine. *Check* :
+  token valide mais `Origin` étranger → `403` ; avec la bonne origine, l'action
+  passe.
+- R-OG-8.6 Si le service d'écriture est absent, toute route mutante SHALL répondre
+  `503`, écrire une ligne `Error: ` et laisser le magasin identique. *Check* :
+  vérifié sans puis avec le service.
+- R-OG-8.7 Aucun caractère de clé ni suffixe de 4 caractères ou plus SHALL NOT
+  apparaître dans une réponse, un journal, une ligne d'audit, le magasin ou un
+  fichier suivi, et aucun des neuf noms de fichiers de clé n'est suivi par git.
+  *Check* : scan de tous ces supports ; la clé témoin plantée dans une réponse
+  est trouvée ; `git check-ignore` confirme que le fichier de clé est ignoré.
+
+### 9. Journaux et codes de sortie (R-OG-9)
+
+- R-OG-9.1 Le serveur SHALL journaliser sur stdout en INFO (DEBUG avec
+  `ORCHESTRATOR_GUI_VERBOSE=1`) et sur stderr à partir de WARNING. Exactement
+  trois variables SHALL être lues : `ORCHESTRATOR_GUI_BIND`,
+  `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE`, `ORCHESTRATOR_GUI_VERBOSE`, chacune
+  n'admettant que `1`, tout mauvais usage étant une erreur avant le bind.
+  *Check* : une mutation refusée écrit un WARNING ; `VERBOSE=2` sort 1 avant le
+  bind ; une quatrième variable ne change rien.
+- R-OG-9.2 Le code de sortie SHALL être `0` à l'arrêt propre et `1` avec une
+  ligne `Error: ` si le bind est refusé ou l'état absent. *Check* : un démarrage
+  sans l'état sort 1.
+
+### 10. API REST du hub (R-OG-10)
+
+- R-OG-10.1 `GET /api/hub/status` SHALL renvoyer le statut agrégé du projet.
+  *Check* : les comptes égalent la console.
+- R-OG-10.2 `GET /api/hub/questions` SHALL renvoyer chaque question en attente
+  avec ses options et la `recommended`. *Check* : une OD de test apparaît
+  entière.
+- R-OG-10.4 `GET /api/hub/jobs` SHALL renvoyer par run les étapes, tentatives,
+  retries, temps écoulé et registre des décisions. *Check* : égal à
+  `status`/`show`.
+- R-OG-10.5 Chaque appel hub SHALL être journalisé avec secrets masqués ; une
+  lecture SHALL NOT écrire de ligne `audit`. *Check* : une ligne masquée par
+  appel, aucun secret.
+- R-OG-10.6 Aucune route hub SHALL NOT muter : les seules routes mutantes sont
+  les trois actions du §14. *Check* : table des routes vérifiée, autres méthodes
+  → `405`.
+- R-OG-10.7 Toute lecture hub SHALL être un GET et aucune route servie SHALL NOT
+  frapper ni consommer de token hub. *Check* : `POST /api/hub/tokens` et
+  `POST /api/tokens` → `404`, `GET /api/hub/status` → `200`, aucun mint dans
+  `orchestration/web/`.
+
+### 11. Lancement d'un flux (R-OG-11)
+
+- R-OG-11.1 L'interface SHALL permettre de lancer, après confirmation, un flux
+  sur un fichier `.spec` ou `.md` de `spec/`, en français ou en anglais.
+  *Check* : un run créé depuis le contenu ; confirmation déclinée, aucun run.
+- R-OG-11.2 Le run lancé SHALL suivre les règles de la console : aucune lecture
+  de stdin, `--max-retries` 50, phase `dev` ou `prod` choisie à la création.
+  *Check* : identique à `start <fichier>` en terminal.
+- R-OG-11.3 Le lancement SHALL créer le processus `[sys.executable, "-m",
+  "orchestration", "start", <chemin absolu>, "--phase", <dev ou prod>,
+  "--no-deliver"]` avec `cwd` le workspace, `stdin` `DEVNULL`, un environnement
+  minimal et `stdout` vidé jusqu'à EOF ; la requête SHALL NOT attendre le
+  processus. *Check* : un interpréteur bouchon enregistre exactement cela, l'id
+  est lu sur la première ligne, la requête rend la main avant la fin.
+- R-OG-11.4 Un chemin hors de `spec/` SHALL être refusé : une ligne `Error: `,
+  aucun run. *Check* : `..`, chemin absolu extérieur et lien symbolique sortant
+  sont refusés ; `spec/orchestrator_gui.md` crée un seul run.
+
+### 12. Fournisseurs IA (R-OG-12) et modèle local (R-OG-13)
+
+Tout est local à cette machine : abonnements et clés SHALL NOT être partagés avec
+un projet commun.
+
+- R-OG-12.1 La page SHALL montrer une carte par fournisseur : Anthropic (Claude
+  Code), Google (Antigravity), OpenAI (Codex CLI), Mistral (Vibe CLI), OpenRouter
+  (par OpenCode), Qwen Code (Alibaba), Kimi Code (Moonshot AI), avec le bouton
+  « Utiliser ce fournisseur », la version installée et l'état. *Check* : sept
+  cartes.
+- R-OG-12.2 Une carte SHALL proposer le mode abonnement (sans champ de clé) ou
+  clé API. La CLI Codex SHALL être sur abonnement seulement. *Check* : pas de
+  champ de clé sur la carte Codex.
+- R-OG-12.3 En mode clé API la carte SHALL NOT porter de contrôle de clé : zéro
+  caractère de clé, une forme masquée constante `********`, aucun `Replace`,
+  `Save` ou `Remove` ; la commande hôte qui pose la clé apparaît en texte inerte.
+  *Check* : scan des pages, aucun `type="password"`.
+- R-OG-12.4 La page SHALL montrer l'utilisation en pourcentage avec sa remise à
+  zéro (session, `weekly_all`, 7 jours, mensuel) ; un quota épuisé montre la date
+  de refus et le relevé du dernier appel. **Refusé dans cette version** : aucune
+  sonde ne sort de la machine. *Check* : une ligne `not in this build`, aucune
+  requête sortante.
+- R-OG-12.5 Sans pourcentage publié (Antigravity), la page SHALL montrer la mesure
+  du hub : jetons de la fenêtre, estimation, runs. **Refusé dans cette version.**
+  *Check* : une ligne `not in this build`, le chiffre de test absent.
+- R-OG-12.6 Un bouton « Tester » SHALL indiquer le nombre de modèles détectés.
+  **Refusé dans cette version.** *Check* : une ligne `not in this build` ; une
+  carte déconnectée affiche toujours son état.
+- R-OG-12.7 Pour un agent non connecté (Qwen Code, Kimi Code), la page SHALL
+  montrer comment se connecter depuis un terminal WSL : `qwen`, puis `kimi login
+  --region global`, ou le script hôte `./host_bridge/agent_clis_setup.sh`
+  (absent de ce dépôt, prérequis hôte). L'abonnement Kimi for Coding n'est pas
+  lu ; le mode clé API montre le solde Moonshot. *Check* : les instructions
+  s'affichent sur une carte déconnectée.
+- R-OG-13.1 La carte Ollama SHALL montrer si elle est activée, l'image
+  `ollama/ollama:0.40.21`, la version démarrée, le GPU NVIDIA et un bouton
+  « Arrêter ». Arrêter SHALL garder les modèles ; cette partie est reportée avec
+  R-OG-14.5. *Check* : état affiché depuis des données de test, même liste de
+  modèles avant et après.
+- R-OG-13.2 L'API compatible OpenAI SHALL écouter sur
+  `http://127.0.0.1:11434/v1` seulement. *Check* : port injoignable ailleurs.
+- R-OG-13.3 La carte SHALL lister les modèles avec taille et quantification, avec
+  « Mesurer », « Télécharger », « Désinstaller ». **Refusé dans cette version.**
+  *Check* : confirmation affichée, puis une ligne `not in this build`, liste
+  inchangée.
+- R-OG-13.4 « Mesurer » SHALL sonder les appels d'outils natifs : un modèle qui
+  répond par un appel natif MAY servir les runs d'agent via OpenCode ; en texte,
+  il SHALL être limité aux Discussions. La règle de sélection est livrée, la
+  sonde est refusée. *Check* : un modèle texte ne peut pas être choisi pour un
+  run.
+- R-OG-13.5 Un contrôle refusé SHALL s'afficher par une ligne `not in this build`
+  nommant sa clause, et aucun critère SHALL NOT vérifier le comportement d'un
+  contrôle refusé. *Check* : une ligne par clause pour R-OG-12.4, 12.5, 12.6,
+  13.3 et 13.4 ; une ligne sans clause fait échouer le scan.
+
+### 13. Points ouverts (décidés)
+
+1. **Chemin d'écriture** : le service d'écriture côté hôte du §14 ; aucune page
+   ni route n'ouvre le magasin en écriture.
+2. **Autorité** : la surface web est admise par la partie A §22 de l'autorité.
+3. **Indice de clé** : refusé ; aucun caractère de clé, aucun contrôle.
+
+### 14. Accès au magasin et service d'écriture côté hôte
+
+- R-OG-14.1 Un unique service d'écriture côté hôte SHALL être le seul ouvreur en
+  écriture : un `Store` par mutation dans un `try`/`finally`, sous
+  `worker_lock(run_id)`, sans signal ni `os.kill`. La table `audit` SHALL être
+  écrite seulement dans la transaction de mutation de ce service, avec la
+  mutation et la dépense du token ; une lecture hub journalise seulement.
+  *Check* : scan de `orchestration/web/` sans `Store(`, `worker_lock`, `os.kill`,
+  `signal.` ; un échec injecté ne laisse ni audit, ni mutation, ni token
+  dépensé ; un succès laisse les trois.
+- R-OG-14.2 La rotation SHALL être une mutation de ce service : l'essai à blanc
+  SHALL être le défaut et ne déplacer aucun octet, répondre `409` tant que
+  `Store.running_attempt_ids()` n'est pas vide (et non selon `runs.paused`), un
+  transcript archivé reste lisible, une seconde rotation SHALL NOT écraser une
+  archive, aucune route ne supprime ni ne purge. *Check* : chacun de ces points,
+  plus un lien symbolique planté → `404`.
+- R-OG-14.3 Le contrôle des runs SHALL suivre la discipline de token de la
+  console : le service frappe, garde et dépense le token, qui SHALL NOT être
+  affiché, journalisé ou renvoyé. *Check* : stop, resume et retry agissent une
+  fois avec un token neuf, sont refusés sans token, expiré ou réutilisé ; aucune
+  valeur de token nulle part.
+- R-OG-14.4 Toute lecture SHALL passer par un ouvreur exposant exactement
+  `directory`, `run`, `list_runs`, `steps`, `current`, `history`, `attempt`,
+  `questions`, `list_agents` et `transcript_path` ; `lock`, `recover` et `write`
+  SHALL lever `WorkflowError` ; chaque appel passe `recover=False` ; aucun module
+  de `orchestration/web/` SHALL NOT importer `state.Store`. *Check* : ensemble
+  d'attributs exact, levées d'erreur, scan sans import ni `recover=True`.
+- R-OG-14.5 La partie conteneur SHALL être reportée au cycle suivant : R-OG-4.1,
+  la moitié conteneur de R-OG-4.3, R-OG-4.4, la publication de R-OG-4.2, les
+  parties conteneur de R-OG-4.8 et R-OG-4.10 et de cette section. L'interface et
+  le service tournent sur l'hôte en loopback. Elle rouvre avec une image figée
+  par condensat et son relevé de vulnérabilités. *Check* : aucun test ne lance
+  `docker build`, `stop`, `inspect` ou un pull d'image.
+
+### 15. Tests (sans authentification, sans réseau externe)
+
+- Chaque *Check* tourne hors ligne sur un magasin de test et des données
+  fournisseurs synthétiques (`tests/support/seed_orchestration.py`) : ni
+  navigateur, ni image, ni réseau.
+- Tout test qui pourrait passer à vide porte un témoin qui le fait échouer.
+- Refus à couvrir : token absent, expiré, réutilisé ; POST d'une autre origine ;
+  bind non-loopback ; chemin hors `spec/` ; `Host` étranger ; mauvaise méthode ;
+  magasin refusé au contrôle.
+- Redaction à l'écriture et à la lecture, droits `0600`, essai à blanc de la
+  rotation, absence de clé dans tous les supports.
+- Aucune authentification : un seul opérateur, loopback seulement. Aucune requête
+  ne quitte la machine et aucun test n'ouvre `.acp-orchestrator/` réel en
+  écriture.

@@ -5,7 +5,7 @@
 
 ## Ce que c'est
 
-L'autorité de release du dépôt (release v2.3.2). Un seul fichier fusionne quatre
+L'autorité de release du dépôt (release v2.4.0). Un seul fichier fusionne quatre
 parties, chacune avec sa propre numérotation :
 
 - **Partie A** — le plan de contrôle d'agents local : la console `orchestration`

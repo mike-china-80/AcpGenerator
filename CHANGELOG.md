@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
+  version carry every `R-OG-*` clause and are the working specification of the
+  web interface (`S1-37`).
 - Release version `v2.3.2` (`S1-36`).
 - The specification mirrors describe the run plan file, incremental runs and
   Part D, and the Part C pointer names `old_spec/monitoring.spec` (`S1-35`).
