@@ -25,10 +25,25 @@ The run launched from the block in [notes.md](../../notes.md) implements it.
 The blob differs, so the specification gate and the ITSO verdict are owed at the
 new blob before the next landing.
 
+## Delivered in this run
+
+| Increment | Files | Checks |
+| --- | --- | --- |
+| `P0` amendment write | `old_spec/acpgen_and_monitor.spec` (`S1-42`..`S1-46`), `spec/orchestrator_gui.md` and its French mirror, `orchestration/pins.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, `tests/test_carrier_figures.py`, `tests/test_spec_truthup.py` | `pins.verdict()` = `pinned`; `test_spec_truthup`, `test_spec_blob_pin`, `test_spec_authority`, `test_release_docs`, `test_static_scans`, `test_carrier_figures`, `test_v250_floor` |
+| `I1` one command, one service | `orchestration/bridge.py` (`bind_listener`, `ServiceThread`, `serve_in_thread`, `peer_refusal`, the endpoint scheme), `orchestration/web/server.py` (`build_server(start_service=…)`, `stop_service`), `orchestration/state.py` (`owner`/`heartbeat`, `_migrate_scope`, the veto in `recover` and `stop`), `tests/test_web_runtime.py` | `tests/test_web_runtime.py` (19 tests, 3 host skips); the served-tier suites unchanged |
+
+What this host cannot measure: the gate interpreter carries no `AF_UNIX`, so
+`R-OG-16.1`'s end-to-end action, `16.2`'s mount limb and `16.3`'s five actions
+are recorded as owed (`RS-276`, `BLK-AF-UNIX`) rather than claimed, and the
+POSIX endpoint halves are measured on the census interpreter only (`RS-277`).
+
 ## Verification
 
-Full suite after the removal and this pin: see the run's own checks. The count
-drops with the withdrawn tests.
+Full suite after each increment, on the gate interpreter
+(`.venv/Scripts/python.exe` 3.14.10): `-m unittest discover -s tests`, with the
+count and the floor in `the run's own checks`. The floor is asserted by
+`tests/test_v250_floor.py` (1723 on the gate interpreter, a named skip
+elsewhere).
 
 ## Known limitations
 

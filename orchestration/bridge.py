@@ -59,9 +59,12 @@ recurrence guarantee of the two un-tokened actions is stated instead of implied.
 PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
 """
 
+import hashlib
 import json
 import os
 import socket
+import stat
+import struct
 import subprocess
 import sys
 import threading
@@ -71,8 +74,25 @@ from pathlib import Path
 from .state import Store, WorkflowError, token_prefix
 from .web import gate
 
-#: The one endpoint literal (`R-OG-14.1`, `RD-62`).
+#: The one endpoint literal for a host with no runtime directory (`RD-271`).
 ENDPOINT_NAME = "service.sock"
+
+#: The runtime directory the POSIX endpoint lives in (`R-OG-16.2`, `RD-271`): one
+#: directory under the operator's own runtime root, keyed by the resolved console
+#: root, owner-only, and outside the workspace so a workspace on a mount that
+#: refuses `AF_UNIX` still binds. `nt` has no runtime root, so the endpoint keeps
+#: :data:`ENDPOINT_NAME` under the console root and `RS-267` records the fallback.
+RUNTIME_DIRECTORY = "acpgen-orchestrator"
+ENDPOINT_SUFFIX = ".sock"
+RUNTIME_DIRECTORY_MODE = 0o700
+ENDPOINT_MODE = 0o600
+ENDPOINT_NAME_LENGTH = 16
+#: How long a stop waits for the service thread to leave its accept loop.
+SERVICE_STOP_SECONDS = 5.0
+#: How often the accept loop looks at its stop event.
+ACCEPT_TIMEOUT_SECONDS = 0.5
+#: The longest a liveness probe waits for a connection to answer.
+PROBE_TIMEOUT_SECONDS = 0.25
 
 #: The console store file: its absence, or a file this service cannot read as a
 #: console store, is what `state_refusal` answers (`RS-127`).
@@ -122,6 +142,9 @@ REFUSAL_HOT_JOURNAL = "The root carries no console state: state.sqlite3 carries 
 REFUSAL_UNFINISHED_WAL = "The root carries no console state: state.sqlite3 carries an abandoned write-ahead log."
 REFUSAL_STALE_WAL_INDEX = "The root carries no console state: state.sqlite3 carries a residual wal-index."
 REFUSAL_SPEC_ROOT = "The flow launch target is outside the spec directory."
+REFUSAL_RUNTIME_DIRECTORY = "The console's runtime directory is open to other users."
+REFUSAL_ENDPOINT_HELD = "The host-side write service already holds its endpoint."
+REFUSAL_PEER = "The request came from another user."
 REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
 
 #: The causes this tier names its own sentence for (`RG-28`, the cause-naming
@@ -155,10 +178,105 @@ class BridgeUnavailable(Exception):
     """The service cannot be reached: absent family, absent endpoint or refusal."""
 
 
-def endpoint(root):
-    """The declared endpoint path for one console state root."""
+def runtime_root():
+    """The operator's runtime root on this host, or ``None`` (`R-OG-16.2`).
 
-    return Path(root) / ENDPOINT_NAME
+    No environment name is read: `R-OG-9.1` closes that set at three, so the root
+    is the standard `/run/user/<uid>` when it exists and ``None`` otherwise. A
+    ``None`` root is what puts the endpoint beside the console root instead.
+    """
+
+    if os.name == "nt" or not hasattr(os, "getuid"):
+        return None
+    candidate = Path("/run/user") / str(os.getuid())
+    return candidate if candidate.is_dir() else None
+
+
+def endpoint(root):
+    """The declared endpoint path for one console state root (`RD-271`).
+
+    One root, one endpoint: the name is the first sixteen hex characters of the
+    resolved root's digest, so two checkouts never share a socket, and the
+    directory is the operator's own runtime directory rather than the workspace.
+    """
+
+    root = Path(root)
+    runtime = runtime_root()
+    if runtime is None:
+        return root / ENDPOINT_NAME
+    resolved = str(root.resolve())
+    digest = hashlib.sha256(resolved.encode("utf-8")).hexdigest()[:ENDPOINT_NAME_LENGTH]
+    return runtime / RUNTIME_DIRECTORY / f"{digest}{ENDPOINT_SUFFIX}"
+
+
+def endpoint_directory(root):
+    """The directory the endpoint lives in."""
+
+    return endpoint(root).parent
+
+
+def prepare_endpoint_directory(root):
+    """Create the runtime directory owner-only, or answer its refusal.
+
+    ``None`` means the directory is usable. On a host with no runtime root the
+    endpoint sits beside the console root, whose mode the store already keeps, so
+    this answers ``None`` and measures nothing it cannot see (`RS-262`).
+    """
+
+    if runtime_root() is None:
+        return None
+    directory = endpoint_directory(root)
+    try:
+        directory.mkdir(mode=RUNTIME_DIRECTORY_MODE, parents=True, exist_ok=True)
+        os.chmod(directory, RUNTIME_DIRECTORY_MODE)
+        mode = stat.S_IMODE(directory.stat().st_mode)
+    except OSError:
+        return REFUSAL_UNREACHABLE
+    if mode & 0o077:
+        return REFUSAL_RUNTIME_DIRECTORY
+    return None
+
+
+def endpoint_is_live(path):
+    """``True`` when a service answers at ``path`` (`RD-271`: liveness by connect)."""
+
+    path = Path(path)
+    if not path.exists():
+        return False
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        probe.settimeout(PROBE_TIMEOUT_SECONDS)
+        probe.connect(str(path))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+def peer_refusal(connected):
+    """The refusal for a connection from another user, or ``None``.
+
+    ``SO_PEERCRED`` is Linux's own answer and ``getpeereid`` the BSD one; a host
+    that exposes neither - `nt`, and every ``socket.socketpair()`` - answers
+    ``None`` and the row records the skip with its named reason (`RS-267`). A
+    skipped comparison is never claimed as an enforced one.
+    """
+
+    uid = None
+    try:
+        if hasattr(socket, "SO_PEERCRED") and hasattr(socket, "SOL_SOCKET"):
+            raw = connected.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+            )
+            uid = struct.unpack("3i", raw)[1]
+        elif hasattr(connected, "getpeereid"):
+            _pid, uid = connected.getpeereid()
+    except (AttributeError, OSError):
+        return None
+    if uid is None or not hasattr(os, "getuid"):
+        return None
+    return None if uid == os.getuid() else REFUSAL_PEER
 
 
 def family_available():
@@ -596,40 +714,63 @@ def _drain(child):
         return
 
 
-def serve(root, workspace=None):
-    """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
+def bind_listener(root):
+    """Bind the declared endpoint and return the listening socket (`RD-271`).
+
+    The order is the one the refusals need: the state precondition first, so a
+    mistyped ``--root`` creates nothing (`RS-127`), the family next, the runtime
+    directory third, and the endpoint last. An **existing** endpoint is probed
+    with a connection rather than trusted from ``exists()``: a live one is the
+    named refusal, a stale one is unlinked and replaced (`RS-270`).
+    """
 
     root = Path(root)
     refusal = state_refusal(root)
     if refusal is not None:
-        # A root with no console store is refused **before** the bind, so starting
-        # the service on a mistyped path leaves no `service.sock` behind
-        # (`RS-127`). The state precondition is read ahead of the family one so it
-        # holds on every host.
-        print(f"Error: {refusal}", file=sys.stderr, flush=True)
-        return 1
+        raise BridgeUnavailable(refusal)
     if not family_available():
-        print(f"Error: {REFUSAL_FAMILY}", file=sys.stderr, flush=True)
-        return 1
+        raise BridgeUnavailable(REFUSAL_FAMILY)
+    refusal = prepare_endpoint_directory(root)
+    if refusal is not None:
+        raise BridgeUnavailable(refusal)
     path = endpoint(root)
     if path.exists():
-        print(f"Error: The host-side write service already holds {ENDPOINT_NAME}.",
-              file=sys.stderr, flush=True)
-        return 1
+        if endpoint_is_live(path):
+            raise BridgeUnavailable(REFUSAL_ENDPOINT_HELD)
+        try:
+            path.unlink()
+        except OSError:
+            raise BridgeUnavailable(REFUSAL_UNREACHABLE)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         listener.bind(str(path))
-        os.chmod(path, 0o600)
+        try:
+            os.chmod(path, ENDPOINT_MODE)
+        except OSError:
+            pass
         listener.listen(8)
     except OSError:
         listener.close()
-        print(f"Error: {REFUSAL_UNREACHABLE}", file=sys.stderr, flush=True)
+        raise BridgeUnavailable(REFUSAL_UNREACHABLE)
+    return listener
+
+
+def serve(root, workspace=None):
+    """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
+
+    try:
+        listener = bind_listener(root)
+    except BridgeUnavailable as exc:
+        print(f"Error: {exc}", file=sys.stderr, flush=True)
         return 1
-    print(f"the host-side write service listens on {ENDPOINT_NAME}", flush=True)
+    print("the host-side write service listens on its endpoint", flush=True)
+    path = endpoint(root)
     try:
         while True:
             connected, _address = listener.accept()
             with connected:
+                if peer_refusal(connected) is not None:
+                    continue
                 serve_connected(connected, root, workspace=workspace)
     except KeyboardInterrupt:
         pass
@@ -640,6 +781,86 @@ def serve(root, workspace=None):
         except OSError:
             pass
     return 0
+
+
+class ServiceThread:
+    """The write service, as one daemon thread of the page's own process (`RD-270`).
+
+    ``R-OG-16.1`` wants one command, so the page starts the service itself. The
+    thread prints nothing on success (`RD-288`): the page's two banner lines stay
+    the only output. A failed bind records :attr:`error` and leaves no listener, so
+    the caller can stop, join and answer one ``Error: `` line instead of serving a
+    page whose actions cannot act.
+    """
+
+    def __init__(self, root, workspace=None):
+        self.root = Path(root)
+        self.workspace = workspace
+        self.stopped = threading.Event()
+        self.listener = None
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._serve, name="acpgen-write-service", daemon=True
+        )
+
+    def start(self):
+        self.thread.start()
+        return self
+
+    def _serve(self):
+        try:
+            self.listener = bind_listener(self.root)
+        except BridgeUnavailable as exc:
+            self.error = str(exc)
+            self.stopped.set()
+            return
+        try:
+            self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
+            while not self.stopped.is_set():
+                try:
+                    connected, _address = self.listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                with connected:
+                    if peer_refusal(connected) is not None:
+                        continue
+                    serve_connected(connected, self.root, workspace=self.workspace)
+        finally:
+            try:
+                self.listener.close()
+            except OSError:
+                pass
+            self.listener = None
+
+    def stop(self):
+        """Stop the loop, join it, and leave no endpoint byte behind (`RD-288`)."""
+
+        self.stopped.set()
+        listener = self.listener
+        if listener is not None:
+            try:
+                listener.close()
+            except OSError:
+                pass
+        if self.thread.is_alive():
+            self.thread.join(SERVICE_STOP_SECONDS)
+        try:
+            endpoint(self.root).unlink()
+        except OSError:
+            pass
+
+
+def serve_in_thread(root, workspace=None):
+    """``(thread, stop)`` for the page's own service (`RD-288`).
+
+    The returned object is started by the caller, so a caller that does not want a
+    service in this process - a test that measures the served tier alone - never
+    starts one.
+    """
+
+    return ServiceThread(root, workspace=workspace)
 
 
 def main(argv=None):

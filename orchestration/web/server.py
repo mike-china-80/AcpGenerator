@@ -1380,11 +1380,35 @@ class ConsoleServer(HTTPServer):
         print(f"warning {masked(sys.exc_info()[1])}", file=sys.stderr, flush=True)
 
 
-def build_server(root, port, allow_degraded=False, verbose=False):
-    """Measure the store, then bind. A refusal happens before the socket exists."""
+def build_server(root, port, allow_degraded=False, verbose=False, start_service=True):
+    """Measure the store, start the write service, then bind the page.
+
+    `R-OG-16.1` wants one command to serve the page **and** its actions, so the
+    service is started here, between the store gate and the bind (`RD-270`):
+    `main()` keeps its one call, no file gains a second writer, and the daemon
+    thread prints nothing on success (`RD-288`).
+
+    The service is optional in the two ways a caller needs. ``start_service=False``
+    starts none, which is what a test that measures the served tier alone asks for.
+    A host without the socket family leaves :attr:`ConsoleServer.service` set with
+    its :attr:`~orchestration.bridge.ServiceThread.error` recorded and no listener,
+    so the page still serves and every mutating row answers the pinned `503`
+    (`R-OG-8.6`). Any other bind failure stops and joins the thread, leaving no
+    second listener, and raises one sentence the caller prints as one `Error: `
+    line (`R-OG-9.2`).
+    """
 
     verdict = gate.measure(root)
     gate.admit(verdict, allow_degraded)
+    service = None
+    if start_service:
+        service = bridge.serve_in_thread(root)
+        service.start()
+        if service.error is not None and bridge.family_available():
+            # The family is here and the bind still failed: serving a page whose
+            # actions cannot act is worse than one line and exit 1.
+            service.stop()
+            raise WorkflowError(service.error)
     server = ConsoleServer((gate.HOST_ADDRESS, port), ConsoleHandler)
     server.root = Path(root)
     server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
@@ -1394,7 +1418,18 @@ def build_server(root, port, allow_degraded=False, verbose=False):
     server.authority_file = REPO_ROOT / pins.AUTHORITY_PATH
     # The eleven role profiles this surface serves read-only (`R-OG-7`).
     server.profiles_dir = REPO_ROOT / "agents"
+    # The write service this page started, or ``None`` when the caller asked for
+    # none (`RD-270`). `serve()` stops and joins it.
+    server.service = service
     return server
+
+
+def stop_service(server):
+    """Stop and join the service this page started, if it started one."""
+
+    service = getattr(server, "service", None)
+    if service is not None:
+        service.stop()
 
 
 def serve(server):
@@ -1413,6 +1448,9 @@ def serve(server):
     except KeyboardInterrupt:
         pass
     finally:
+        # The service is one thread of this process (`RD-288`): it is stopped and
+        # joined before the page's socket closes, and it leaves no endpoint byte.
+        stop_service(server)
         server.server_close()
     return 0
 

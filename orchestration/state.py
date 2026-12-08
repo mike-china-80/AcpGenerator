@@ -39,6 +39,20 @@ DEFAULT_PHASE_SOURCE = PHASE_SOURCES[2]
 # (`R-A-27`).
 REGISTER_TABLES = ("questions", "question_options", "audit")
 
+# v2.5.0 (`R-OG-16.4`, `RD-275`): who runs an attempt, and when it last said so.
+# The owner names the operating system family that claimed the attempt, because
+# the two families do not see each other's `worker_lock` handles: a console on
+# Windows beside WSL must not declare the other system's live worker dead. The
+# format is `<os-family>/<host>/<pid>/<start-tick>`, and the three parts after
+# the family are what a heartbeat compares - never a pid alone, which is reused.
+OWNER_SEPARATOR = "/"
+HEARTBEAT_SECONDS = 60
+HEARTBEAT_GRACE_SECONDS = 180
+#: The tick this process started at: one per process, so two attempts of one
+#: process share it and a restarted process never reuses an old one.
+PROCESS_START_TICK = str(int(__import__("time").time()))
+OWNER_COLUMNS = ("owner", "heartbeat")
+
 # v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
 # `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
 # write it.
@@ -119,6 +133,55 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def os_family():
+    """The operating system family an attempt's owner names (`RD-275`)."""
+
+    return "nt" if os.name == "nt" else "posix"
+
+
+def owner_token():
+    """`<os-family>/<host>/<pid>/<start-tick>`: this process's own owner string.
+
+    The host name comes from :mod:`platform`, never from :mod:`socket`:
+    `R-A-48` confines the network family to three modules and `tests/
+    test_static_scans.py` compares that set by equality, so a fourth import of
+    `socket` in this module would widen a closed set for a hostname.
+    """
+
+    from platform import node
+
+    host = node() or "localhost"
+    return OWNER_SEPARATOR.join((os_family(), host, str(os.getpid()), PROCESS_START_TICK))
+
+
+def owner_family(owner):
+    """The family an owner string names, or ``None`` for an owner-less row."""
+
+    if not owner:
+        return None
+    return str(owner).split(OWNER_SEPARATOR, 1)[0]
+
+
+def heartbeat_is_fresh(stamp, grace=HEARTBEAT_GRACE_SECONDS, reference=None):
+    """``True`` while ``stamp`` is within ``grace`` seconds of the reference time.
+
+    An absent or unparsable stamp is **not** fresh: a row that never beat is a row
+    a reader must be free to clear. ``reference`` is injectable so a test never
+    waits on the clock.
+    """
+
+    if not stamp:
+        return False
+    try:
+        moment = datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    now_moment = reference or datetime.now(timezone.utc)
+    return (now_moment - moment) <= timedelta(seconds=grace)
+
+
 def token_prefix(token):
     """The eight hex characters of a token's digest an audit row may carry.
 
@@ -187,6 +250,7 @@ class Store:
                 id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, step TEXT NOT NULL,
                 status TEXT NOT NULL, started TEXT NOT NULL, finished TEXT,
                 thread_id TEXT, turn_id TEXT, result TEXT,
+                owner TEXT, heartbeat TEXT,
                 FOREIGN KEY (run_id, step) REFERENCES steps(run_id, name)
             );
             CREATE TABLE IF NOT EXISTS agents (
@@ -229,6 +293,46 @@ class Store:
         # statement in one write transaction, and only when it is absent.
         if not set(REGISTER_TABLES) <= self._tables():
             self._migrate_register()
+        # v2.5.0 (`R-OG-16.4`, `RD-275`): the owner and the heartbeat, added only
+        # when one is absent, so a v2.4.0-shaped store opens without a write.
+        attempt_columns = {row[1] for row in self.db.execute("PRAGMA table_info(attempts)")}
+        if not set(OWNER_COLUMNS) <= attempt_columns:
+            self._migrate_scope()
+
+    def _migrate_scope(self):
+        """Add `attempts.owner` and `attempts.heartbeat` in one write transaction.
+
+        Additive and idempotent, shaped on :meth:`_migrate_phase`: the snapshot is
+        read **inside** the transaction, only the absent columns are added, a file
+        carrying one of the pair without the other is refused with one sentence and
+        the connection closed, and the read tier never calls this (it opens the
+        store read-only, and a read that migrated would make every served page a
+        writer).
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            present = {row[1] for row in self.db.execute("PRAGMA table_info(attempts)")}
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        if present & set(OWNER_COLUMNS) and not set(OWNER_COLUMNS) <= present:
+            self.db.execute("ROLLBACK")
+            path = self.directory / "state.sqlite3"
+            self.db.close()
+            raise WorkflowError(
+                f"{path} carries part of the attempt owner columns. Restore the "
+                "file from a backup, or re-create it."
+            )
+        try:
+            for column in OWNER_COLUMNS:
+                if column not in present:
+                    self.db.execute(f"ALTER TABLE attempts ADD COLUMN {column} TEXT")
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
 
     def _tables(self):
         """The user tables this file carries, as a set: never a count."""
@@ -610,6 +714,12 @@ class Store:
                 with self.write():
                     step = self.current(run_id)
                     if step is not None and step["status"] == "running":
+                        attempt = self.attempt(step["current_attempt"])
+                        if self._foreign_and_fresh(attempt):
+                            # Another operating system's worker holds this attempt
+                            # and is still beating; the pause stands and this
+                            # process finishes nothing (`R-OG-16.4`).
+                            return
                         self._finish(run_id, step["current_attempt"], "stopped",
                                      "Stop requested; no active worker holds the run.")
         except WorkflowError:
@@ -664,7 +774,37 @@ class Store:
                 or step["status"] not in ("pending", "stopped")
             ):
                 return None
-            return step, self._new_attempt(step, "running")
+            attempt_id = self._new_attempt(step, "running")
+            self.db.execute(
+                "UPDATE attempts SET owner = ?, heartbeat = ? WHERE id = ?",
+                (owner_token(), now(), attempt_id),
+            )
+            return step, attempt_id
+
+    def heartbeat(self, attempt_id):
+        """Record that the attempt's worker is alive (`RD-275`). Nothing else moves."""
+
+        with self.write():
+            self.db.execute(
+                "UPDATE attempts SET heartbeat = ? WHERE id = ?", (now(), attempt_id)
+            )
+
+    def _foreign_and_fresh(self, row):
+        """``True`` when another OS family recorded this attempt and is still beating.
+
+        A running attempt whose owner names another family and whose heartbeat is
+        within :data:`HEARTBEAT_GRACE_SECONDS` is **not** this reader's to finish
+        (`R-OG-16.4`). An owner-less row - every row a v2.4.0 store carries - is
+        never protected, so a legacy attempt still recovers.
+        """
+
+        if row is None:
+            return False
+        family = owner_family(row["owner"] if "owner" in row.keys() else None)
+        if family is None or family == os_family():
+            return False
+        stamp = row["heartbeat"] if "heartbeat" in row.keys() else None
+        return heartbeat_is_fresh(stamp)
 
     def record_context(self, attempt_id, thread_id, turn_id=None):
         with self.write():
@@ -694,10 +834,19 @@ class Store:
             self._finish(run_id, attempt_id, status, result)
 
     def recover(self, run_id):
-        """Call only with the worker lock held. A running record has lost its worker."""
+        """Call only with the worker lock held. A running record has lost its worker.
+
+        Except when another operating system recorded the attempt and is still
+        beating: the two families share no `worker_lock`, so holding this one says
+        nothing about the other system's worker (`R-OG-16.4`, `RD-275`).
+        """
+
         with self.write():
             step = self.current(run_id)
             if step is not None and step["status"] == "running":
+                attempt = self.attempt(step["current_attempt"])
+                if self._foreign_and_fresh(attempt):
+                    return
                 self._finish(
                     run_id, step["current_attempt"], "uncertain",
                     "The worker exited before recording a final state. Check for partial work.",
