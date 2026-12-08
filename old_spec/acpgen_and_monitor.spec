@@ -382,8 +382,9 @@ orchestration/views.py
 Any deviation between a generated file and this list is a defect: the run must
 fail loudly rather than silently skip a file.
 
-The web surface of §22 adds **nine** modules to this list, so the list carries
-**24** files:
+The web surface of §22 adds **seven** modules to this list, so the list carries
+**24** files (`grep -c '^orchestration/web/'` reads seven, `orchestration/` as a
+whole reads twenty-four; `S1-48` corrects the figure `S1-47` stated):
 
 ```
 orchestration/pins.py
@@ -4096,11 +4097,38 @@ in prose and the naive count does not reproduce.
     transcript and of a run's plan into markup (headings from `<h3>`, lists,
     tables, prose), which imports `html` and nothing else, emits no link and no
     inline style, and executes no tag of the text it renders. The list carries
-    **24** files and the web surface adds **nine** modules. `R-OG-19.2`'s
+    **24** files and the web surface adds **seven** modules (`S1-48` corrects this
+    sentence: seven `orchestration/web/` modules plus seventeen outside make the
+    twenty-four, and the earlier wording counted the two assets as modules). `R-OG-19.2`'s
     readable transcript, `R-OG-19.3`'s live follow and `R-OG-19.4`'s plan are
     rendered by this module; the run page gains the step rows of `R-OG-19.1`, and
     a step's transcript is its own page row. No requirement id is minted; the
     `S1` markers run to 47 and the requirement ids to `R-A-60`.
+
+48. **S1-48 - the end-of-run record, and the figure `S1-47` mis-stated.** This
+    release's last write records what `AGENTS.md`'s "End-of-run authority
+    documentation" requires, and corrects one measured figure:
+
+    - The ACP flow Part A states is unchanged this run: intake, the clarification
+      loop of the primary thread, and the phase sequence `plan` → `plan-review` →
+      `approval` → `implement` → `review` → `validate`, each step one row of the
+      run's `steps` and `dev`/`prod` the run's own `runs.phase` (`R-A-56`,
+      `R-OG-19.1`, `RD-277`).
+    - The eleven role profiles of `agents/` are the ones §11.5 and the
+      gatekeeping table already list, `operator_delegate` among them with no
+      gated dimension; `docs/team-workflow.md` reconciles the same eleven.
+    - The orchestrator console is described by Part D, which follows
+      `spec/orchestrator_gui.md`: the page's routes, its five headers and one CSP
+      literal, the write service, the ten themes of `R-OG-18`, the launch surface
+      and the per-step agent and model of `R-OG-20`, and the run page's steps,
+      transcript and plan of `R-OG-19`.
+    - **The corrected figure.** `S1-47` said the web surface "adds **nine**
+      modules"; it adds **seven**, and the list's twenty-four is seventeen
+      outside `orchestration/web/` plus those seven. The regeneration is
+      `grep -c '^orchestration/web/*.py'` beside `grep -c '^orchestration/'`, both
+      run against the committed list, and `tests/test_carrier_figures.py` re-reads
+      the pair. No requirement id is minted; the `S1` markers run to 48 and the
+      requirement ids to `R-A-60`.
 
 Two consequences worth stating once, because they are easy to lose:
 
