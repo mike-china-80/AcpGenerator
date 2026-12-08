@@ -81,6 +81,26 @@ REFUSAL_LITERAL = "not in this build"
 #: The banner `R-OG-7.4` fixes: read-only, shown only when the pin moved.
 PIN_MOVED_TEXT = "pin: moved (re-pin required)"
 
+#: The quality dimension each `agents/<id>.md` profile gates, in the words of the
+#: role table of `AGENTS.md`. One source, so the page and the API agree, and an
+#: id outside the table renders `not declared` rather than a silent guess.
+PROFILE_DIMENSIONS = {
+    "team_lead": "delivery",
+    "analyst": "requirements",
+    "architect": "architecture",
+    "spec_specialist": "specification",
+    "itso": "security",
+    "dba_dwh_specialist": "data",
+    "developer": "implementation",
+    "tester": "verification",
+    "documentalist": "documentation",
+    "product_designer": "UX",
+    "operator_delegate": "delivery",
+}
+
+#: What a profile whose id the table does not know renders.
+PROFILE_UNDECLARED = "not declared"
+
 
 def mask(value):
     """One free-text value, masked at read (`R-OG-8.3`); `None` stays `None`."""
@@ -355,6 +375,74 @@ def as_json(payload):
     """One JSON body: UTF-8, escaped, one trailing newline, no NaN."""
 
     return json.dumps(payload, ensure_ascii=True, sort_keys=False, allow_nan=False) + "\n"
+
+
+def profiles(directory):
+    """`GET /api/profiles`: every `agents/*.md` profile and the dimension it gates.
+
+    The directory is handed in by the caller - this module imports no path
+    library - and the ids are the file stems, so the served id set **is** the
+    file set (`R-OG-7.1`). A profile whose dimension this table does not know
+    renders the honest `not declared` rather than a guess.
+    """
+
+    directory = _as_path(directory)
+    if directory is None or not directory.is_dir():
+        return {"count": 0, "profiles": []}
+    rows = []
+    for path in sorted(directory.glob("*.md")):
+        rows.append({
+            "id": path.stem,
+            "dimension": PROFILE_DIMENSIONS.get(path.stem, PROFILE_UNDECLARED),
+            "title": _first_heading(path.read_text(encoding="utf-8")) or path.stem,
+        })
+    return {"count": len(rows), "profiles": rows}
+
+
+def profile_text(directory, profile_id):
+    """`GET /api/profiles/{id}`: the profile's full text, byte for byte (`R-OG-7.2`).
+
+    The id is a file stem and never a path: an id carrying a separator, a drive
+    letter, a `..` segment or a leading dot is refused before any open, and
+    :func:`orchestration.web.reader`'s containment is not the only guard.
+    """
+
+    if not _safe_component(profile_id):
+        raise WorkflowError(f"Unknown profile {profile_id!r}.")
+    directory = _as_path(directory)
+    path = None if directory is None else directory / f"{profile_id}.md"
+    if path is None or not path.is_file():
+        raise WorkflowError(f"Unknown profile {profile_id!r}.")
+    text = path.read_text(encoding="utf-8")
+    return {
+        "id": profile_id,
+        "dimension": PROFILE_DIMENSIONS.get(profile_id, PROFILE_UNDECLARED),
+        "text": text,
+    }
+
+
+def _safe_component(value):
+    """A file stem and nothing else: no separator, no dot segment, no drive."""
+
+    text = "" if value is None else str(value)
+    if not text or text.startswith(".") or ".." in text:
+        return False
+    return not any(character in text for character in ("/", "\\", ":", "\x00"))
+
+
+def _as_path(value):
+    """The caller's path, or ``None``: this module imports no path library."""
+
+    return value if hasattr(value, "is_dir") else None
+
+
+def _first_heading(text):
+    """The first `# ` heading of a profile, for a page label and nothing else."""
+
+    for line in str(text).splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return ""
 
 
 def pin_verdict(authority=None):

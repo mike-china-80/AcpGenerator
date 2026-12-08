@@ -73,6 +73,14 @@ def live_documents():
     return [row for row in DOCUMENTS if row[0] in served]
 
 
+def fill(pattern, run_id):
+    """The path a pattern names on a seeded root: a run id or the developer profile."""
+
+    return (
+        pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
+    )
+
+
 class DocumentMatrixTests(unittest.TestCase):
     """One row per document, and the matrix is the route table's own population."""
 
@@ -86,7 +94,7 @@ class DocumentMatrixTests(unittest.TestCase):
         cls.running.close()
 
     def body(self, pattern):
-        path = pattern.replace("{id}", self.run_id).replace("{slug}", "runs_list")
+        path = fill(pattern, self.run_id)
         status, _headers, body = self.running.get(path)
         self.assertEqual(status, 200, f"{path}: {body[:200]}")
         return path, body
@@ -127,7 +135,7 @@ class DocumentMatrixTests(unittest.TestCase):
         for pattern, _title, _refresh in live_documents():
             with self.subTest(document=pattern):
                 _path, body = self.body(pattern)
-                href = server.NAV_CURRENT.get(pattern, pattern).replace("{id}", self.run_id)
+                href = fill(server.NAV_CURRENT.get(pattern, pattern), self.run_id)
                 marked = re.search(r'<a href="([^"]+)" aria-current="page"', body)
                 self.assertIsNotNone(marked, "no aria-current marker")
                 self.assertEqual(marked.group(1), href)
@@ -170,7 +178,7 @@ class RefreshToggleTests(unittest.TestCase):
     def test_the_toggle_is_on_exactly_the_three_polling_routes(self):
         for pattern, _title, refresh in live_documents():
             with self.subTest(document=pattern):
-                path = pattern.replace("{id}", self.run_id)
+                path = fill(pattern, self.run_id)
                 _status, _headers, body = self.running.get(path)
                 self.assertEqual(
                     body.count('id="auto-refresh"'), 1 if refresh else 0, path
@@ -250,7 +258,7 @@ class SameOriginTests(unittest.TestCase):
 
     def test_every_subresource_is_a_same_origin_path_and_answers_200(self):
         for pattern, _title, _refresh in live_documents():
-            path = pattern.replace("{id}", self.run_id)
+            path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             for reference in self.subresources(body):
                 with self.subTest(document=path, reference=reference):
@@ -261,7 +269,7 @@ class SameOriginTests(unittest.TestCase):
 
     def test_no_document_carries_an_absolute_url_outside_a_comment(self):
         for pattern, _title, _refresh in live_documents():
-            path = pattern.replace("{id}", self.run_id)
+            path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             with self.subTest(document=path):
                 self.assertNotIn("http://", body)
@@ -305,7 +313,7 @@ class NoAnswerPathTests(unittest.TestCase):
 
     def test_no_page_carries_an_answer_control(self):
         for pattern, _title, _refresh in live_documents():
-            path = pattern.replace("{id}", self.run_id)
+            path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             with self.subTest(document=path):
                 self.assertNotIn("<textarea", body)

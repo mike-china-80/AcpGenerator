@@ -76,8 +76,12 @@ ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
+    ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
+    ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
     ("/app.js", ("HEAD", "GET"), "asset:app.js", JS_TYPE),
+    ("/api/profiles", ("HEAD", "GET"), "json:profiles", JSON_TYPE),
+    ("/api/profiles/{id}", ("HEAD", "GET"), "json:profile", JSON_TYPE),
     ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
     ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
     ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
@@ -218,7 +222,7 @@ def mcp_params(params, query):
     return values
 
 
-def projection(target, store, params, query, authority):
+def projection(target, store, params, query, context):
     """One JSON projection, chosen by the row's own target and never by the path."""
 
     if target == "runs":
@@ -236,8 +240,12 @@ def projection(target, store, params, query, authority):
         return views_json.questions(store, params["id"])
     if target == "od_report":
         return views_json.od_report(store)
+    if target == "profiles":
+        return views_json.profiles(context.profiles_dir)
+    if target == "profile":
+        return views_json.profile_text(context.profiles_dir, params["id"])
     if target == "hub_status":
-        return views_json.hub_status(store, authority)
+        return views_json.hub_status(store, context.authority_file)
     if target == "hub_questions":
         return views_json.hub_questions(store)
     if target == "hub_jobs":
@@ -389,6 +397,58 @@ def render_questions_page(store, authority, verdict):
             "text": entry["text"],
         }, "options": entry["options"]}], entry["run_id"])
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_profiles_page(directory, authority, verdict, authority_file=None):
+    """Every profile, read-only, with the dimension it gates (`R-OG-7.1`)."""
+
+    report = views_json.profiles(directory)
+    rows = [
+        "<tr>"
+        f'<td><a href="/profiles/{_escape(row["id"])}">{_escape(row["id"])}</a></td>'
+        f"<td>{_escape(row['dimension'])}</td>"
+        f"<td>{_escape(row['title'])}</td>"
+        "</tr>"
+        for row in report["profiles"]
+    ]
+    body = (
+        f"<h2>Role profiles ({report['count']})</h2>"
+        "<p>The surface is read-only: no edit, save, upload or draft control.</p>"
+        "<table>\n<thead>\n<tr>"
+        '<th scope="col">Profile</th><th scope="col">Dimension</th>'
+        '<th scope="col">Title</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="3">No profile found.</td></tr>')
+        + "\n</tbody>\n</table>"
+    )
+    return render_document(
+        _template(), "/profiles", body,
+        footer(aside_verdict(authority, verdict) + pin_banner(authority_file)),
+    )
+
+
+def render_profile_page(directory, profile_id, authority, verdict, authority_file=None):
+    """One profile's full text, escaped, with no control of any kind (`R-OG-7.2`, `7.5`)."""
+
+    profile = views_json.profile_text(directory, profile_id)
+    body = (
+        f"<h2>{_escape(profile['id'])}</h2>"
+        f"<p>Gates the {_escape(profile['dimension'])} dimension.</p>"
+        f"<pre>{_escape(profile['text'])}</pre>"
+    )
+    return render_document(
+        _template(), "/profiles/{id}", body,
+        footer(aside_verdict(authority, verdict) + pin_banner(authority_file)),
+    )
+
+
+def pin_banner(authority_file):
+    """The static pin banner, and nothing when the pin still holds (`R-OG-7.4`)."""
+
+    text = views_json.pin_banner(authority_file)
+    if not text:
+        return ""
+    return f'<p class="pin" role="status">{_escape(text)}</p>'
 
 
 def questions_block(questions, run_id):
@@ -571,6 +631,23 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         """One document of the seven, from one opener, escaped field by field."""
 
         target = row[2].split(":", 1)[1] if ":" in row[2] else ""
+        if target == "profiles":
+            self._send(200, render_profiles_page(
+                self.server.profiles_dir, self.server.authority, self.server.verdict,
+                self.server.authority_file,
+            ))
+            return
+        if target == "profile":
+            try:
+                body = render_profile_page(
+                    self.server.profiles_dir, params["id"], self.server.authority,
+                    self.server.verdict, self.server.authority_file,
+                )
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            self._send(200, body)
+            return
         store = ReadOnlyStore(self.server.root)
         try:
             try:
@@ -602,9 +679,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         store = ReadOnlyStore(self.server.root)
         try:
             try:
-                payload = projection(
-                    target, store, params, query, self.server.authority_file
-                )
+                payload = projection(target, store, params, query, self.server)
             except (views.WorkflowError, KeyError) as exc:
                 sentence = str(exc) if isinstance(exc, views.WorkflowError) else "Unknown projection."
                 self._read_line(404)
@@ -685,6 +760,8 @@ def build_server(root, port, allow_degraded=False, verbose=False):
     server.verbose = verbose
     # The authority the pin banner measures, resolved against this tree (`R-OG-7.4`).
     server.authority_file = REPO_ROOT / pins.AUTHORITY_PATH
+    # The eleven role profiles this surface serves read-only (`R-OG-7`).
+    server.profiles_dir = REPO_ROOT / "agents"
     return server
 
 
