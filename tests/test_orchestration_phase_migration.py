@@ -302,7 +302,7 @@ class FrozenSurfaceTests(unittest.TestCase):
         self.assertNotIn("gui", backends.ACP_COMMANDS)
 
     def test_the_release_authority_still_reads_v230(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.4.0")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.5.0")
 
     def test_no_schema_version_pragma_is_used(self):
         for path in (REPO_ROOT / "orchestration").glob("*.py"):

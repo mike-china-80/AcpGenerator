@@ -2,7 +2,7 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.4.0            |
+| Version     | v2.5.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -25,7 +25,7 @@ functionalities stay separated: each part keeps its own section numbering
 (Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
 it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
 
-The release version is `v2.4.0`; each part declares its own **component**
+The release version is `v2.5.0`; each part declares its own **component**
 version, which is not the release version (§20 V1-V6).
 
 ---
@@ -2706,7 +2706,7 @@ reddens it.
 
 | Key               | Value                                    |
 |-------------------|------------------------------------------|
-| Component version | 2.4.0 (Part B; derived from the release version, §20 V1) |
+| Component version | 2.5.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
 | Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
@@ -4020,6 +4020,10 @@ in prose and the naive count does not reproduce.
     pass after pass, defects of classes earlier runs had already been refused
     for. New section 11.9 and `R-A-57`. The `S1` markers run to 39 and the
     requirement ids to `R-A-57`.
+
+40. **S1-40 - release `v2.5.0`.** The release version moves to `v2.5.0`; the web
+    component's working text asks for working actions, usage readings and ten
+    themes. No requirement id is minted; the `S1` markers run to 40.
 
 Two consequences worth stating once, because they are easy to lose:
 
