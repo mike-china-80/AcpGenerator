@@ -24,8 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   HTML, from a received opener and never from one it opens itself.
 - `orchestration/bridge.py`: the host-side write service — one `Store` per
   mutation under the run's own lock, the single-use token minted under that lock
-  and spent inside the transaction that carries the mutation and the audit row
-  (so a failure rolls all three back), rotation with a
+  and spent inside the transaction that carries a run-control mutation and its
+  audit row (so a failure rolls all three back), rotation with a
   lock-free dry run and `O_EXCL` archives, and flow launch with the clause's own
   argv, `cwd`, `DEVNULL` and minimal environment.
 - `orchestration/web/client.py`: the connector, which connects and never mints,
@@ -85,6 +85,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The host-side write service could initialise the console state it was asked to
+  change** (source: `spec/orchestrator_gui.md` `R-OG-14.2` and `R-OG-14.1`, phase `dev`
+  of run `b4123a8825d5`): `bridge.rotate` and `bridge.run_control` opened a writable
+  `Store` before deciding anything, and `Store.__init__` creates the directory,
+  `state.sqlite3` and the schema - so a **dry run** wrote a file and a mistyped
+  `--root` created a fresh console state instead of refusing. The service now refuses
+  a root whose store is absent, zero bytes, junk, a directory, a symlink or foreign
+  before opening a store or binding its endpoint, and the precondition reads the
+  console's `application_id` rather than testing that the file exists, so a zero-byte
+  or foreign `state.sqlite3` is refused instead of re-initialised; the new protocol
+  code `no_state` is answered `503` by the served tier.
 - **A confirmed rotation could truncate a transcript without being asked to**
   (source: `spec/orchestrator_gui.md` `R-OG-14.2`, phase `dev` of run
   `b4123a8825d5`): `bridge.rotate` defaulted `dry_run` to `False`, so

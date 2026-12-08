@@ -149,6 +149,17 @@ class RouteShapeTests(unittest.TestCase):
             with self.subTest(row=row[0]):
                 self.assertNotIn("answer", row[0])
 
+    def test_every_protocol_code_has_a_status(self):
+        """`R-OG-8.11`: a code with no status would reach the client as a `502`.
+
+        `no_state` is the one this fix round adds (`RS-127`); the equality is what
+        makes the next code a mapped one rather than a guessed one, and it reads
+        the table the tier answers from, not a copy of it.
+        """
+
+        self.assertEqual(set(server.STATUS_FOR_CODE), set(bridge.CODES))
+        self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_STATE], 503)
+
     def test_the_route_table_is_a_closed_set_of_twenty_three_reads_and_three_writes(self):
         """`R-OG-10.6`: a closed set, so the row count is an identity, not a floor."""
 
@@ -457,25 +468,37 @@ class HeaderTotalityTests(unittest.TestCase):
         self.assertIn("X-Frame-Options: DENY", head)
         self.assertNotIn("Server:", head)
 
+    def missing_headers(self, payload):
+        """The five headers absent from one reply's head, in the clause's order."""
+
+        head = self.running.raw(payload).split("\r\n\r\n", 1)[0]
+        return [
+            name for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                              "Referrer-Policy", "Cache-Control", "X-Frame-Options")
+            if f"{name}:" not in head
+        ]
+
     def test_a_planted_send_error_without_the_headers_reddens_the_same_check(self):
-        """The control: the base class's own `send_error` writes neither header."""
+        """The control, planted on the shipped handler (`RS-129`, `RG-03`).
 
-        class Bare:
-            headers = {}
-            command = "GET"
+        The escape `RD-68` closes is the library's own `send_error`, which writes
+        neither the five headers nor a masked body. Planting it back on
+        `ConsoleHandler` - the override removed, nothing else changed - must make
+        the five-header check fail on the same request the shipped handler answers
+        with all five. The earlier control built a bare class and asserted that the
+        dictionary it never filled lacked a header, which could not redden.
+        """
 
-            def send_response(self, code):
-                self.code = code
+        from http.server import BaseHTTPRequestHandler
 
-            def send_header(self, name, value):
-                self.headers.setdefault(name, value)
-
-            def end_headers(self):
-                return
-
-        bare = Bare()
-        bare.send_response(400)
-        self.assertNotIn("X-Frame-Options", bare.headers)
+        payload = b"TRACE / HTTP/1.1\r\nHost: " + self.running.authority.encode() + b"\r\n\r\n"
+        self.assertEqual(self.missing_headers(payload), [], "the shipped handler carries all five")
+        with mock.patch.object(
+            server.ConsoleHandler, "send_error", BaseHTTPRequestHandler.send_error
+        ):
+            missing = self.missing_headers(payload)
+        self.assertTrue(missing, "the same check must redden without the override")
+        self.assertIn("X-Frame-Options", missing)
 
     def test_every_status_in_the_table_answers_with_headers(self):
         for path in ("/", "/api/runs", "/api/nothing"):

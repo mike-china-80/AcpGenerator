@@ -24,6 +24,16 @@ is a skip.
 path here sends a signal, calls ``os.kill`` or spawns anything but the documented
 launch argv.
 
+**No console state, no service** (`RS-127`, `RG-01`). :func:`state_refusal` is the
+reader's own precondition applied here: a root whose ``state.sqlite3`` is absent,
+is a symlink or a directory, is not a SQLite database, or carries an
+``application_id`` that is not the console's answers :data:`NO_STATE` and
+**creates nothing**, so a mistyped ``--root`` is refused instead of initialised
+and a dry run cannot bring a store into existence - a zero-byte file included. The
+test opens the file ``mode=ro`` and reads one PRAGMA, so the check itself writes
+nothing. The gate answers ``UNMEASURED`` and the reader refuses the same file; this
+is the third tier applying the same rule rather than being the one that writes.
+
 **The token.** :func:`run_control` mints the single-use token through the store,
 holds it in this process and spends it inside the same transaction as the
 mutation and the audit row. It is never returned, logged or rendered - a response
@@ -32,6 +42,14 @@ carries the code and, on success, the verb. ``retry`` acts only with
 unspent (`RD-72`). The guarantee a crash can break is stated honestly as **at most
 once applied** (`RS-95`).
 
+Rotation and launch carry **no token**: the token table is run-scoped
+(``tokens.run_id`` is ``NOT NULL`` and :meth:`orchestration.state.Store.issue_token`
+resolves the run), while a rotation spans every run and a launch creates the run
+it would name, and :meth:`orchestration.state.Store.consume_token_in_transaction`
+dispatches to the three run-control verbs only. `RD-118` records that reading of
+`RD-67` - the token discipline is implemented where it is truthful and the
+recurrence guarantee of the two un-tokened actions is stated instead of implied.
+
 **One entry point** (`RD-83`): ``python -m orchestration.bridge serve [--root
 PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
 """
@@ -39,16 +57,21 @@ PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
 from contextlib import ExitStack
 from pathlib import Path
 
-from .state import Store, WorkflowError, token_prefix
+from .state import APPLICATION_ID, Store, WorkflowError, token_prefix
 
 #: The one endpoint literal (`R-OG-14.1`, `RD-62`).
 ENDPOINT_NAME = "service.sock"
+
+#: The console store file: its absence, or a file this service cannot read as a
+#: console store, is what `state_refusal` answers (`RS-127`).
+STATE_FILE_NAME = "state.sqlite3"
 
 #: The three actions the served tier may ask for (`R-OG-10.6`).
 ACTIONS = ("control", "rotate", "launch")
@@ -59,6 +82,7 @@ CONTROL_VERBS = ("stop", "resume", "retry")
 #: The protocol codes, one vocabulary for both sides.
 OK = "ok"
 DECLINED = "declined"
+NO_STATE = "no_state"
 BUSY = "busy"
 RUNNING_ATTEMPTS = "running_attempts"
 UNKNOWN_RUN = "unknown_run"
@@ -70,8 +94,8 @@ TOO_LARGE = "too_large"
 INTERNAL = "internal"
 
 CODES = (
-    OK, DECLINED, BUSY, RUNNING_ATTEMPTS, UNKNOWN_RUN, UNKNOWN_STEP, BAD_REQUEST,
-    BAD_PHASE, PATH_OUTSIDE_SPEC, TOO_LARGE, INTERNAL,
+    OK, DECLINED, NO_STATE, BUSY, RUNNING_ATTEMPTS, UNKNOWN_RUN, UNKNOWN_STEP,
+    BAD_REQUEST, BAD_PHASE, PATH_OUTSIDE_SPEC, TOO_LARGE, INTERNAL,
 )
 
 #: One request line, one reply line, both bounded.
@@ -87,6 +111,8 @@ REFUSAL_FAMILY = "The host-side write service is unavailable: this host has no A
 REFUSAL_ABSENT = "The host-side write service is unavailable: no endpoint at the declared path."
 REFUSAL_UNREACHABLE = "The host-side write service is unavailable: the endpoint refused the connection."
 REFUSAL_TOO_LARGE = "The request line is too long for the service."
+REFUSAL_NO_STATE = "The root carries no console state: state.sqlite3 is absent."
+REFUSAL_NOT_A_STORE = "The root carries no console state: state.sqlite3 cannot be read as a console store."
 REFUSAL_SPEC_ROOT = "The flow launch target is outside the spec directory."
 REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
 
@@ -119,6 +145,48 @@ def family_available():
     """``True`` when this interpreter carries ``AF_UNIX`` (measured, not assumed)."""
 
     return hasattr(socket, "AF_UNIX")
+
+
+def state_refusal(root):
+    """The refusal sentence for a root this service may not write, or ``None``.
+
+    The reader's own precondition, read the cheap way rather than by opening a
+    `Store` - which would answer "does this root carry state?" by making it
+    (`RS-127`). Three facts are decisive and each is measured:
+
+    * ``state.sqlite3`` absent: no console state at that root;
+    * a symlink, a directory or any file that is not a SQLite database: refused
+      before the open, the same rule the rotation walk applies to a transcript;
+    * a database whose ``application_id`` is not the console's: the read tier
+      refuses exactly this file (`reader.REFUSAL_APPLICATION`), so the two tiers
+      answer the same root the same way. A **zero-byte** file is the case that
+      matters - `is_file()` alone accepted it and `Store.__init__` then wrote a
+      whole schema into it on a dry run. A store another writer holds during the
+      read lands here too, fail-closed (`RS-135`).
+
+    The connection is ``mode=ro``, so the test itself writes nothing, and no
+    sentence carries a path (`R-OG-8.4`).
+    """
+
+    path = Path(root) / STATE_FILE_NAME
+    if path.is_symlink():
+        return REFUSAL_NOT_A_STORE
+    if not path.exists():
+        return REFUSAL_NO_STATE
+    if not path.is_file():
+        return REFUSAL_NOT_A_STORE
+    try:
+        connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return REFUSAL_NOT_A_STORE
+    try:
+        if connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
+            return REFUSAL_NOT_A_STORE
+    except sqlite3.Error:
+        return REFUSAL_NOT_A_STORE
+    finally:
+        connection.close()
+    return None
 
 
 def connect(root):
@@ -219,7 +287,9 @@ def handle(root, request, workspace=None, spawn=None):
     """One request, one response: the protocol's whole dispatch, socket-free.
 
     Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`): a
-    confirmation alone never acts and an action never runs unconfirmed. The
+    confirmation alone never acts and an action never runs unconfirmed. A root
+    with no console store is refused before anything is opened or spawned, so
+    this tier never creates the state it was asked to change (`RS-127`). The
     service token is this module's own custody and never crosses the protocol, so
     the token limb is proved against the store's API (`RS-98`).
     """
@@ -230,6 +300,9 @@ def handle(root, request, workspace=None, spawn=None):
             return {"code": BAD_REQUEST, "reason": "Unknown action."}
         if request.get("confirm") is not True:
             return {"code": DECLINED, "reason": "This action needs an explicit confirmation."}
+        refusal = state_refusal(root)
+        if refusal is not None:
+            return {"code": NO_STATE, "reason": refusal}
         if action == "control":
             return run_control(root, request)
         if action == "rotate":
@@ -509,10 +582,18 @@ def _drain(child):
 def serve(root, workspace=None):
     """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
 
+    root = Path(root)
+    refusal = state_refusal(root)
+    if refusal is not None:
+        # A root with no console store is refused **before** the bind, so starting
+        # the service on a mistyped path leaves no `service.sock` behind
+        # (`RS-127`). The state precondition is read ahead of the family one so it
+        # holds on every host.
+        print(f"Error: {refusal}", file=sys.stderr, flush=True)
+        return 1
     if not family_available():
         print(f"Error: {REFUSAL_FAMILY}", file=sys.stderr, flush=True)
         return 1
-    root = Path(root)
     path = endpoint(root)
     if path.exists():
         print(f"Error: The host-side write service already holds {ENDPOINT_NAME}.",

@@ -391,6 +391,211 @@ class TransportSeamTests(unittest.TestCase):
                 bridge.main(["--check", "--root", str(self.root)])
 
 
+class AbsentStateTests(unittest.TestCase):
+    """`RS-127`, `RG-01`: a root with no console store is refused, and nothing is made.
+
+    `Store.__init__` creates the directory, `state.sqlite3` and the schema, so a
+    service that opened one to answer would initialise the state it was asked to
+    change - on a **dry run** and on a mistyped `--root` alike. Every other tier
+    refuses an absent file (the gate measures `UNMEASURED` and exits `1`, the
+    reader refuses before it connects); this class is where the write service is
+    held to the same rule, with the paired seeded root answering the same call.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.directory.name)
+        self.absent = self.workspace / "absent"          # does not exist at all
+        self.empty = self.workspace / "empty"            # exists, carries no store
+        self.empty.mkdir()
+        self.seeded = self.workspace / "seeded"
+        self.run_id = seeder.seed(self.seeded, runs=1, running=False, questions=False)[0]
+        self.transcript = renderer_fixtures.write_transcript(
+            self.seeded, self.run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def rotate(self, root):
+        return bridge.handle(
+            root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
+        )
+
+    def control(self, root):
+        return bridge.handle(
+            root,
+            {"action": "control", "verb": "stop", "run": self.run_id, "confirm": True},
+        )
+
+    def test_a_dry_run_against_a_root_with_no_store_creates_nothing(self):
+        for root in (self.absent, self.empty):
+            with self.subTest(root=root.name):
+                reply = self.rotate(root)
+                self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertFalse(self.absent.exists(), "the directory is not created either")
+        self.assertEqual(list(self.empty.iterdir()), [])
+
+    def test_a_refused_control_against_a_root_with_no_store_creates_nothing(self):
+        for root in (self.absent, self.empty):
+            with self.subTest(root=root.name):
+                reply = bridge.handle(
+                    root,
+                    {"action": "control", "verb": "stop", "run": "no-such-run",
+                     "confirm": True},
+                )
+                self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertFalse(self.absent.exists())
+        self.assertEqual(sorted(path.name for path in self.empty.iterdir()), [])
+
+    def test_the_paired_seeded_root_answers_the_same_dry_run(self):
+        """The control: the same call on a root that carries a store is served."""
+
+        before = fixtures.snapshot(self.seeded)
+        reply = self.rotate(self.seeded)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertTrue(reply["dry_run"])
+        self.assertIn(self.transcript.name, reply["rotated"], "the oversized transcript is the target")
+        self.assertEqual(fixtures.snapshot(self.seeded), before)
+
+    def test_the_refusal_carries_no_path_and_no_byte_of_the_root(self):
+        """`R-OG-8.4`, `R-OG-8.11`: one sentence, no local path, no echo."""
+
+        for root in (self.absent, self.empty):
+            reply = self.rotate(root)
+            self.assertNotIn(str(root), reply["reason"])
+            self.assertNotIn(str(self.workspace), json.dumps(reply))
+        self.assertEqual(set(self.rotate(self.empty)), {"code", "reason"})
+
+    def test_a_zero_byte_store_is_refused_and_not_initialised(self):
+        """The hole a file test leaves: `is_file()` accepted it, `Store` filled it.
+
+        Measured before this check existed: the dry run answered `ok` and the file
+        grew from 0 bytes to a whole schema. The precondition now reads the
+        console's own `application_id`, and the file is left exactly as it was.
+        """
+
+        empty_store = self.empty / bridge.STATE_FILE_NAME
+        empty_store.write_bytes(b"")
+        reply = self.rotate(self.empty)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+        self.assertEqual(empty_store.read_bytes(), b"", "the store was written by a dry run")
+        self.assertEqual(sorted(path.name for path in self.empty.iterdir()),
+                         [bridge.STATE_FILE_NAME])
+
+    def test_a_root_whose_state_file_is_not_a_database_is_refused(self):
+        junk_store = self.empty / bridge.STATE_FILE_NAME
+        junk_store.write_bytes(b"not a database at all")
+        before = junk_store.read_bytes()
+        reply = self.control(self.empty)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(junk_store.read_bytes(), before)
+
+    def test_a_state_file_that_is_a_directory_is_refused(self):
+        (self.empty / bridge.STATE_FILE_NAME).mkdir()
+        reply = self.rotate(self.empty)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(sorted(path.name for path in self.empty.iterdir()),
+                         [bridge.STATE_FILE_NAME])
+
+    def test_a_symlinked_state_file_is_refused(self):
+        """A link would carry the write outside the root, so it is refused outright.
+
+        The rotation walk already refuses a symlinked transcript; this is the same
+        rule one level up. Where the host makes no symlink the branch is planted,
+        as the rotation and launch checks plant theirs - never skipped.
+        """
+
+        target = self.seeded / bridge.STATE_FILE_NAME
+        link = self.empty / bridge.STATE_FILE_NAME
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            link.write_bytes(target.read_bytes())
+            real_is_symlink = Path.is_symlink
+            with mock.patch.object(
+                Path, "is_symlink",
+                lambda candidate: (
+                    True if candidate.name == bridge.STATE_FILE_NAME
+                    else real_is_symlink(candidate)
+                ),
+            ):
+                reply = self.rotate(self.empty)
+        else:
+            reply = self.rotate(self.empty)
+        self.assertEqual(reply["code"], bridge.NO_STATE, reply)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NOT_A_STORE)
+
+    def test_the_predicate_answers_both_kinds_of_root(self):
+        """The predicate the two call sites share: no sentence for a store, one otherwise."""
+
+        self.assertIsNone(bridge.state_refusal(self.seeded))
+        self.assertEqual(bridge.state_refusal(self.empty), bridge.REFUSAL_NO_STATE)
+        self.assertEqual(bridge.state_refusal(self.absent), bridge.REFUSAL_NO_STATE)
+
+    def test_the_entry_point_refuses_a_root_with_no_store_and_creates_no_endpoint(self):
+        stream = io.StringIO()
+        with redirect_stderr(stream):
+            status = bridge.main(["serve", "--root", str(self.empty)])
+        self.assertEqual(status, 1)
+        lines = [line for line in stream.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Error: "), lines[0])
+        self.assertNotIn(str(self.empty), lines[0])
+        self.assertEqual(list(self.empty.iterdir()), [], "no endpoint byte")
+
+
+class RotatedTranscriptReadTests(unittest.TestCase):
+    """`R-OG-14.2`: "a rotated transcript SHALL still read" (`RG-05`, `RS-130`).
+
+    Rotation truncates the live JSONL and keeps the text in an `O_EXCL` archive
+    beside it, so the only thing that makes the clause true is the read path's
+    fallback - `transcripts.read_transcript` walking `<name>.N.gz` - and nothing
+    asserted it. This item reads the same file before and after a live rotation,
+    through the function the console itself uses, and compares the records.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_id = seeder.seed(self.root, runs=1, running=False, questions=False)[0]
+        self.path = renderer_fixtures.write_transcript(
+            self.root, self.run_id, "plan", 1, entries=renderer_fixtures.records()
+        )
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def read(self):
+        return transcripts.read_transcript(self.path)
+
+    def test_the_records_survive_a_live_rotation(self):
+        before = self.read()
+        reply = bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": False, "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "", "the live file is empty")
+        self.assertEqual(len(list(self.path.parent.glob("*.gz"))), 1, "one archive beside it")
+        after = self.read()
+        self.assertEqual(len(after), len(before), "a rotated transcript still reads")
+        self.assertEqual([record["seq"] for record in after],
+                         [record["seq"] for record in before])
+        self.assertTrue(transcripts.read_transcript_details(self.path)["present"])
+
+    def test_the_dry_run_leaves_the_read_identical_too(self):
+        """The control: the dry run moves nothing, so the read has nothing to fall back to."""
+
+        before = self.read()
+        bridge.handle(
+            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
+        )
+        self.assertEqual(list(self.path.parent.glob("*.gz")), [])
+        self.assertEqual([record["seq"] for record in self.read()],
+                         [record["seq"] for record in before])
+
+
 class RotationTests(unittest.TestCase):
     """`R-OG-14.2`: the dry run moves nothing, and no archive is overwritten."""
 

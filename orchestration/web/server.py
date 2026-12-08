@@ -1050,10 +1050,13 @@ MAX_BODY_BYTES = 4096
 
 #: The status each protocol code answers (`R-OG-8.6`, `R-OG-14.2`). A code this
 #: table does not name is a `502`, because a surface that guessed `200` would
-#: report an unapplied mutation as applied.
+#: report an unapplied mutation as applied. `no_state` answers `503` beside the
+#: service-absent refusal: the service is there but cannot act, and the remedy is
+#: the same one - point it at a root that carries `state.sqlite3` (`RS-127`).
 STATUS_FOR_CODE = {
     bridge.OK: 200,
     bridge.DECLINED: 403,
+    bridge.NO_STATE: 503,
     bridge.BUSY: 409,
     bridge.RUNNING_ATTEMPTS: 409,
     bridge.UNKNOWN_RUN: 404,

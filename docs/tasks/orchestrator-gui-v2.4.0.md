@@ -34,6 +34,8 @@ the same branch, without touching the increments: socket timeouts on both ends o
 the service, the symlink check ahead of `resolve()`, the audit row as the
 injection point, `414`/`501`/`505` measured off the wire, and the document
 corrections of §4 and `§6` of the interaction guidelines (`RS-106`…`RS-112`).
+The second review's six findings (`RG-01`…`RG-06`) are closed in a third commit
+on the same branch, without touching the increments; §12 records them.
 
 ## 2. What runs today
 
@@ -41,6 +43,12 @@ corrections of §4 and `§6` of the interaction guidelines (`RS-106`…`RS-112`)
 python -m orchestration web --root <state root> --port 8765     # reads, loopback only
 python -m orchestration.bridge serve --root <state root>        # the write service
 ```
+
+The write service refuses a root that carries no console store - `state.sqlite3`
+absent, zero bytes, not a database, a directory, or a symlinked file, or a store
+whose `application_id` is not the console's (code `no_state`, answered `503` by
+the served tier) - and creates nothing there, so start it on a seeded root: the
+same precondition the read tier applies (`RD-118`).
 
 Seven documents are served: `/`, `/runs/{id}`, `/questions`, `/profiles`,
 `/profiles/{id}`, `/providers`, `/ollama`. Fourteen read routes and **three**
@@ -68,7 +76,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1944 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
+| Project driver, full discover | `Ran 1957 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
@@ -80,6 +88,9 @@ no test is skipped and no assertion is weakened to make that fit.
 | `docker` under `tests/` and `orchestration/web/` | zero occurrences |
 | Key absence | five read bodies, the stderr stream and the service's reply carry no suffix of four or eight characters of the planted key; the audit row carries an eight-character prefix and no token; the store **does** hold the planted key, because redaction happens at read and not at write (the paired control); none of the nine names is tracked by git |
 | Clean tree after the suite | confirmed before each commit |
+| A root with no console store (`RG-01`) | a root that does not exist, one that exists with nothing in it, one whose `state.sqlite3` is zero bytes, is not a database, is a directory, or is a symlinked store all answer `no_state` and gain no byte; the paired seeded root answers the same dry run `ok`, byte-identical |
+| A rotated transcript still reads (`RG-05`) | the record sequence is unchanged after a live rotation, the live file is empty, one archive sits beside it and `read_transcript_details(...)["present"]` is `True` |
+| Header totality's control (`RG-03`) | with `BaseHTTPRequestHandler.send_error` planted back on `ConsoleHandler`, the same five-header check reports `X-Frame-Options` missing; unpatched it reports none |
 
 ## 5. What this cycle does not claim
 
@@ -168,31 +179,14 @@ This run commits on `task/orchestrator-gui-v2.4.0` only. Merge to the default
 branch, the push, the `v2.4.0` branch and the tag are the console operator's acts
 (`RD-77`); the release document says so in its own words.
 
-## Annex — the eight modules and their floors
-
-| Module | Increment | Items |
-| --- | --- | --- |
-| `test_web_routes` | `W0` | 24 |
-| `test_web_read_api` | `W1` | 44 |
-| `test_web_pages` | `W2` | 28 |
-| `test_web_hygiene` | `W2` | 37 |
-| `test_web_profiles` | `W3` | 24 |
-| `test_web_providers` | `W4` | 29 |
-| `test_web_service` | `W5` | 53 |
-| `test_web_security` | `W6` | 40 |
-
-The twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
-`skipped=0` after this fix round (§10 item 4); it is not a row of this table,
-which counts the eight verification modules of the increments.
-
 ## 10. The validate checklist, item by item
 
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1944 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
+| 2 | full discover | `Ran 1957 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
-| 4 | the twelve-module guard set, re-measured | `Ran 197 tests`, `OK`, `skipped=0` (the plan's review measured 193 on the set as it stood then) |
+| 4 | the twelve-module guard set, re-measured | `Ran 197 tests`, `OK`, `skipped=0` (re-measured this commit, unchanged) |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
 | 6 | byte identity across the read crawl | asserted in `test_web_read_api`, with the paired `recover=True` control |
 | 7 | `git grep -n docker -- tests/ orchestration/web/` | 0 |
@@ -203,7 +197,7 @@ which counts the eight verification modules of the increments.
 | 12 | five refusal rows on `/providers` in order, one `14.5` row on `/` | confirmed |
 | 13 | one matrix row per document | seven rows, the live subset equal to the route table's page rows |
 | 14 | the checklist's 55 rows, the six blocked subjects, no conformance word | confirmed by `test_design_checklist` |
-| 15 | a red-first failure line for every guard move | one row per plan §6.3 move in §11, in the plan's order, with the label `new file, no red state` where the move creates a file |
+| 15 | a red-first failure line for every guard move | one row per plan §6.3 move in §11, in the plan's order, with the label `new file, no red state` where the move creates a file; the three second-review fixes carry their lines in §12 |
 | 16 | clean tree after the suite | confirmed |
 
 ## 11. Red-first evidence
@@ -244,6 +238,8 @@ against `8b9d103` in a throwaway worktree; the rest were green there and say so
 | `RV-08` — the derived crawl (`R-OG-5.10`) | `AssertionError: 6 != 23 : one path per read row`, observed with a hand-written six-path list |
 | `RV-09` — the 55 criterion rows | `AssertionError: 55 != 54 : the page declares 55 criterion rows; one added or dropped reddens here`, observed with the constant one short |
 | `RV-12` — the widened `os.stat_result` (`R-OG-8.3`) | `WindowsPath(…)/state, WindowsPath(…)/state.sqlite3 : the gate must read the planted stat results, or this item proves nothing`, observed with the plant neutered |
+| `RV-10` — one red-first line per plan §6.3 move | no line: `RV-10` is the rewrite of §11 itself. This section **is** the fix, and its seven rows are the §6.3 moves in the plan's order (`RD-112`, `RS-117`) |
+| `RV-11` — the launch symlink plant | no line: the substance sits in §7.1 (`RS-118`'s discharge), where `test_a_symlink_resolving_outside_spec_creates_no_run` plants a real link or the resolved path and asserts `path_outside_spec`, no spawn and an unchanged run count |
 
 
 
@@ -266,3 +262,47 @@ move. The two code changes they accompany are `SOCKET_TIMEOUT_SECONDS` on both
 ends of the connection (so a peer that accepts and never answers becomes the one
 unavailability) and the symlink check moved ahead of `resolve()` in the rotation
 walk; neither alters a served byte.
+
+## 12. The second review's six findings, and their closure
+
+[`run-b4123a8825d5-review-2.md`](../plans/run-b4123a8825d5-review-2.md) returned four
+defects and two missing-evidence rows against `ae56d83`. All six are closed in this
+commit: the decisions are `RD-118`…`RD-122`, and `RS-127`…`RS-130` are discharged in
+the register (§2.10 there).
+
+| # | Finding | What closed it | Evidence |
+| --- | --- | --- | --- |
+| `RG-01` | the write service created `state.sqlite3` on a dry run against a root with no console state | `bridge.state_refusal` is the reader's own precondition applied in `handle` before any `Store` and in `serve` before the bind: absent, a symlink, a directory, not a database, or an `application_id` that is not the console's; the code is `no_state` and the served tier answers `503` (`RD-118`) | `AbsentStateTests`: nine items over a root that does not exist, an empty one, a zero-byte store, a junk file, `state.sqlite3` as a directory and a symlinked store - each answers `no_state`; the zero-byte, junk and directory files are left exactly as they were and the symlink is not followed - plus the paired seeded root answering the same dry run `ok`, byte-identical |
+| `RG-02` | `RD-67` claimed the token on all three actions while only run control mints one | `RD-67` is amended to the landed discipline with the reason measured, and the recurrence guarantee of `rotate` and `launch` is stated instead of implied (`RD-119`) | measured for the row: `Store.issue_token("rotate", …)` → `Unknown run rotate.`, and `consume_token_in_transaction(…, "rotate")` → `Unknown token action 'rotate'.`; `RS-134` records that the guarantee is per token, not per request |
+| `RG-03` | the `send_error` control was vacuous - it asserted on a dictionary it never filled | the control is planted on the shipped handler: the library's `send_error` is patched back onto `ConsoleHandler` for one `TRACE` request and the same five-header check must redden (`RD-120`) | the item asserts all five present unpatched and `X-Frame-Options` missing with the plant; a second item pins `set(STATUS_FOR_CODE) == set(bridge.CODES)`, so `no_state` is a mapped code and not a guessed `502` |
+| `RG-04` | the note carried eleven numbered sections with the Annex interposed between §9 and §10, where the plan fixes twelve plus annex | this section is the twelfth and the Annex now follows it (`RD-121`) | the sequence reads §1…§12 then the Annex, so the documentation gate's "present and in order" holds |
+| `RG-05` | `R-OG-14.2`'s "a rotated transcript SHALL still read" was asserted nowhere | `RotatedTranscriptReadTests` reads the transcript through `transcripts.read_transcript` before and after a live rotation (`RD-122`) | the live file is empty, one archive sits beside it, the record sequence is unchanged and `present` is `True`; the paired dry run leaves no archive and an identical read |
+| `RG-06` | §11's review-fix table named ten rows and carried eight | `RV-10` and `RV-11` now have their own rows, so the sentence and the census agree (`RD-121`) | the table carries ten rows; both new rows say why they have no failure line rather than inventing one |
+
+### Red-first lines measured in this fix round
+
+| Finding | Line |
+| --- | --- |
+| `RG-01` | with `bridge.state_refusal` patched to return `None` (the guard removed): an empty root → `{'code': 'ok', 'dry_run': True, 'rotated': []}`, and the root then holds `['state.sqlite3']`; with the guard, `no_state` and an empty directory. The bare file test was the first attempt's hole: a **zero-byte** `state.sqlite3` passed `is_file()`, the dry run answered `ok` and the file grew from 0 bytes to a whole schema, so the precondition now reads the console's `application_id` and the file stays at 0 bytes. |
+| `RG-03` | the planted library `send_error` on `ConsoleHandler` → `['X-Frame-Options']` missing; the shipped handler → `[]` |
+| `RG-05` | none: the behaviour held and the assertion was absent, so the item was green on its first run (`RS-130`) |
+| `RG-02` | no line: a register amendment with a measurement, not a code change |
+| `RG-04`, `RG-06` | no line: carrier census fixes - a numbering, an ordering and a row count |
+
+## Annex — the eight modules and their floors
+
+| Module | Increment | Items |
+| --- | --- | --- |
+| `test_web_routes` | `W0` | 24 |
+| `test_web_read_api` | `W1` | 44 |
+| `test_web_pages` | `W2` | 28 |
+| `test_web_hygiene` | `W2` | 37 |
+| `test_web_profiles` | `W3` | 24 |
+| `test_web_providers` | `W4` | 29 |
+| `test_web_service` | `W5` | 65 |
+| `test_web_security` | `W6` | 41 |
+
+The eight modules now total **292** (24 / 44 / 28 / 37 / 24 / 29 / 65 / 41). The
+twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
+`skipped=0` at this commit, unchanged (§10 item 4); it is not a row of this table,
+which counts the eight verification modules of the increments.
