@@ -189,6 +189,13 @@ READ_FAILURES = (Exception,)
 UNMATCHED_TEMPLATE = "-"
 LOGGED_METHODS = frozenset(METHOD_ORDER)
 
+# The two versions this tier names. `UNDECLARED_VERSION` is what a request line
+# without a version carries, and both `send_response_only` and `send_header`
+# suppress their output for it - so an answer written under it is the bare body
+# `RG-37` removed. `DECLARED_VERSION` is the one every answer is written under.
+UNDECLARED_VERSION = "HTTP/0.9"
+DECLARED_VERSION = "HTTP/1.0"
+
 
 def match_route(method, path):
     """``(row, params, status)`` for one request: 404, 405 or the row itself.
@@ -934,20 +941,43 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         both the status line and every header for that version, so the console
         answered its fixed body alone - ten bytes, no status line, none of the five
         headers - for `GET /`, which refuted `R-A-51`'s totality as written
-        (`CHANGELOG.md`'s "every response" with it). The version is therefore
-        normalised to the declared `HTTP/1.0` before anything is written, and a
-        line in that shape - absent version, or the retired `HTTP/0.9` that parses
-        the same way - is refused as the malformed line it is, through the one
-        :meth:`send_error` that writes the five headers and the masked access line.
+        (`CHANGELOG.md`'s "every response" with it). A line in that shape - absent
+        version, or the retired `HTTP/0.9` that parses the same way - is therefore
+        refused as the malformed line it is, through the one :meth:`send_error`
+        that writes the five headers and the masked access line.
+
+        The guard reads the version *after* `super().parse_request()` returns, so
+        it cannot be the only thing that normalises it: the base class answers
+        `400`, `414`, `431`, `501` and `505` itself, and on some of those paths it
+        has already written its answer while the suppressing version is still in
+        force. :meth:`send_error` normalises there, before the first byte, so this
+        guard never fires on a path that has already answered - and a line the
+        library refuses outright still reads one headered answer (`RS-195`).
         """
 
         parsed = super().parse_request()
-        if self.request_version == "HTTP/0.9":
-            self.request_version = "HTTP/1.0"
+        if self.request_version == UNDECLARED_VERSION:
             self.close_connection = True
             self.send_error(400)
             return False
         return parsed
+
+    def _declared_version(self):
+        """Write this answer under a version that does not suppress it (`RS-195`).
+
+        The library sets the version from the request line and decides several
+        statuses of its own while a version-less or `HTTP/0.9` line is still in
+        force: `send_response_only`, `send_header` and `end_headers` all skip their
+        output for that version, so its own answer would be the 30-byte body with
+        no status line and none of the five headers, and the guard in
+        :meth:`parse_request` would answer a second time on top of it. Normalising
+        here rather than only in the guard means no status this tier writes is ever
+        headered-less, whichever class decided it. Named so a test can remove it
+        and watch the same check redden.
+        """
+
+        if getattr(self, "request_version", DECLARED_VERSION) == UNDECLARED_VERSION:
+            self.request_version = DECLARED_VERSION
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).
@@ -965,13 +995,19 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def send_error(self, code, message=None, explain=None):
         """Every library-generated status carries the five headers too (`RD-68`).
 
-        The base class answers `400`, `414`, `501` and `505` on its own - a
-        malformed request line, a too-long request line, an unsupported method, an
-        unsupported version - and its own `send_error` writes neither the five
-        headers nor a masked body. That escape is measured, so it is closed here:
-        one fixed sentence, the five headers, and the same sanitised access line.
+        The base class answers `400`, `414`, `431`, `501` and `505` on its own - a
+        malformed request line, a too-long request line, a refused header block, an
+        unsupported method, an unsupported version - and its own `send_error`
+        writes neither the five headers nor a masked body. That escape is measured,
+        so it is closed here: one fixed sentence, the five headers, and the same
+        sanitised access line. The version is declared first
+        (:meth:`_declared_version`), because a status the base class decides on a
+        version-suppressing line would otherwise be written without its status line
+        and headers, and the guard in :meth:`parse_request` would then answer a
+        second time (`RS-195`).
         """
 
+        self._declared_version()
         self.close_connection = True
         self.matched = UNMATCHED_TEMPLATE
         self._drain_body()

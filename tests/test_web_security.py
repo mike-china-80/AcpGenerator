@@ -20,6 +20,7 @@ The measurements, each with the plant that proves it can fail:
 """
 
 import ast
+import inspect
 import json
 import io
 import os
@@ -508,6 +509,53 @@ class HeaderTotalityTests(unittest.TestCase):
         self.assertFalse(bare.startswith("HTTP/"), bare)
         self.assertNotIn("X-Frame-Options:", bare)
 
+    def test_a_refused_header_block_answers_one_status_for_a_version_suppressing_line(self):
+        """`R-A-51`, `RS-195`: one request line, one answer, whatever the library refuses.
+
+        `ConsoleHandler.parse_request` ran its `HTTP/0.9` guard *after*
+        `super().parse_request()` returned, and the base class writes `431` for a
+        header block over its own cap while the version still suppresses the
+        status line and every header - so the guard answered on a path that had
+        already answered. Measured before this check: a `GET / HTTP/0.9` line with
+        101 headers, or with a 65 536-byte header line, read 475 bytes - a 30-byte
+        bare body and then a complete `400` - and two access lines, where the same
+        shape answered 30 bytes and one line before the guard existed. The
+        normalisation now sits in `send_error`, before the first byte, and the
+        plant removes it, which restores both the bare head and the second answer.
+        """
+
+        header_block = b"".join(b"X-Header-%d: y\r\n" % index for index in range(101))
+        cases = {
+            "101 headers": b"GET / HTTP/0.9\r\n" + header_block + b"\r\n",
+            "65536-byte header line": b"GET / HTTP/0.9\r\nX-Long: " + b"a" * 65536 + b"\r\n\r\n",
+        }
+        for label, payload in cases.items():
+            with self.subTest(label=label):
+                access = io.StringIO()
+                with redirect_stdout(access):
+                    raw = self.running.raw(payload)
+                head = raw.split("\r\n\r\n", 1)[0]
+                status_line = head.splitlines()[0] if head.splitlines() else ""
+                self.assertTrue(status_line.startswith("HTTP/"),
+                                f"{label}: the answer carries no status line: {raw[:60]!r}")
+                self.assertEqual(int(status_line.split(" ")[1]), 431, status_line)
+                self.assertEqual(raw.count("HTTP/"), 1,
+                                 f"{label}: {raw.count('HTTP/')} responses for one request")
+                for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                             "Referrer-Policy", "Cache-Control", "X-Frame-Options"):
+                    self.assertIn(f"{name}:", head)
+                self.assertNotIn("Server:", head)
+                logged = access.getvalue().splitlines()
+                self.assertEqual(len(logged), 1,
+                                 f"{label}: {len(logged)} access lines for one request: {logged}")
+        for label, payload in cases.items():
+            with self.subTest(planted=label):
+                access = io.StringIO()
+                with mock.patch.object(server.ConsoleHandler, "_declared_version", lambda handler: None), \
+                     redirect_stdout(access):
+                    planted = self.running.raw(payload)
+                self.assertNotEqual(planted.count("HTTP/"), 1, planted)
+
     def missing_headers(self, payload):
         """The five headers absent from one reply's head, in the clause's order."""
 
@@ -560,11 +608,13 @@ class MutatingRouteTests(unittest.TestCase):
     #: remainder (`RG-29`, `RS-193`). The answer is kept at 1.7 s and lost from
     #: 1.8 s, so 1.2 s sits 0.55 s inside the budget plus the close allowance
     #: (`1.0 + 0.75 s`) where 1.5 s sat 0.25 s inside it, and a miss is that much
-    #: less likely - but a miss still reads as the status the answer did not get
-    #: (`0 != 400`), not as a timing, because the reset discards the answer
-    #: (`RG-34`). Both items therefore name the pause and the margin in their own
-    #: failure message, so a miss says which pause it was rather than only
-    #: `0 != 400`.
+    #: less likely. A miss has two shapes, not one: the reset discards the answer
+    #: and the client reads status `0` (which is what the 1.9 s plant measures), or
+    #: the serving thread's budget starts late enough that the tail lands inside it
+    #: and the tier answers the shape's own status - `200` where these items expect
+    #: `400`/`403`, measured at 1.00, 0.90 and 0.60 s, so at 1.2 s its lower margin
+    #: is ≤0.20 s (`RS-193`, `RG-40`). Both items therefore hand their failure to
+    #: :meth:`stall_message`, which names the mode that happened.
     STALL_PAUSE = 1.2
 
     @classmethod
@@ -969,6 +1019,31 @@ class MutatingRouteTests(unittest.TestCase):
                         "the plant, not the tier, is what bounds the wait",
                     )
 
+    def stall_message(self, expected, status, text):
+        """Name the miss that happened, not the one the round measured (`RG-40`).
+
+        A stalled shape misses in one of two ways, and they read differently. The
+        reset discards the answer, which arrives as status `0`. Or the serving
+        thread's one-second budget starts late enough that the tail lands *inside*
+        it, so the tier read the body all at once and answered the shape's own
+        status - the `200 != 400` the tester measured at pauses of 1.00, 0.90 and
+        0.60 s. Explaining both with the close allowance would name the wrong cause
+        for the second, which is `RG-34`'s defect in a narrower form.
+        """
+
+        if status == 0:
+            return (
+                f"no answer {self.STALL_PAUSE:.1f} s after the first half: the reset "
+                f"discarded it, so the pause landed outside the close allowance and "
+                f"this is not `RG-24` returning; body {text[:40]!r}"
+            )
+        return (
+            f"the tail landed inside the one-second budget rather than past it: the "
+            f"tier read the body all at once and answered {status} where this item "
+            f"expects {expected}, so {self.STALL_PAUSE:.1f} s was not past the "
+            f"budget; body {text[:40]!r}"
+        )
+
     def stalled(self, head, tail, stall):
         """Send ``head``, wait ``stall``, send ``tail``, then read the answer.
 
@@ -1029,8 +1104,7 @@ class MutatingRouteTests(unittest.TestCase):
             status, text = self.stalled(head, payload[half:], self.STALL_PAUSE)
         self.assertEqual(
             status, 400,
-            f"no answer {self.STALL_PAUSE:.1f} s after the first half: the pause landed "
-            f"outside the close allowance, it is not `RG-24` returning; body {text[:40]!r}",
+            self.stall_message(400, status, text),
         )
         self.assertIn(server.BODY_MALFORMED, text)
         self.assertEqual(called.call_count, 0, "an unread body reached the service")
@@ -1071,8 +1145,7 @@ class MutatingRouteTests(unittest.TestCase):
             status, text = self.stalled(head, payload[10:], self.STALL_PAUSE)
         self.assertEqual(
             status, 403,
-            f"no answer {self.STALL_PAUSE:.1f} s after the first half: the pause landed "
-            f"outside the close allowance, it is not `RG-24` returning; body {text[:40]!r}",
+            self.stall_message(403, status, text),
         )
         self.assertIn(server.BODY_FORBIDDEN, text)
         self.assertEqual(called.call_count, 0)
@@ -1082,6 +1155,34 @@ class MutatingRouteTests(unittest.TestCase):
                 planted_status, planted_text = self.stalled(head, payload[10:], self.STALL_PAUSE)
         self.assertEqual(planted_status, 0, planted_text[:40])
         self.assertEqual(planted_text, "", "the plant kept an answer the reset discards")
+
+    def test_both_stall_misses_name_their_own_cause(self):
+        """`RG-40`: the message branches on what the client saw, and both items use it.
+
+        One sentence for both misses would explain a tail that landed inside the
+        one-second budget with the close allowance's cause - the tester measured
+        that mode as `200 != 400` at 1.00, 0.90 and 0.60 s, so at the shipped pause
+        it needs a serving thread whose budget starts late rather than a reset.
+        This item reads the two sentences the helper returns and the two call
+        sites, and reddens if either is spelled as the single sentence `RG-34`
+        closed.
+        """
+
+        lost = self.stall_message(400, 0, "")
+        early = self.stall_message(400, 200, "")
+        self.assertNotEqual(lost, early, "one sentence for two different misses")
+        self.assertIn("reset", lost)
+        self.assertIn("close allowance", lost)
+        self.assertIn("budget", early)
+        self.assertIn("200", early)
+        self.assertNotIn("close allowance", early)
+        for name in (
+            "test_a_body_that_outlives_the_budget_is_a_400_and_keeps_its_answer",
+            "test_a_refused_route_whose_body_outlives_the_budget_keeps_its_answer",
+        ):
+            with self.subTest(item=name):
+                source = inspect.getsource(getattr(MutatingRouteTests, name))
+                self.assertIn("stall_message", source, f"{name} states one miss for both")
 
 
 class TierAgreementTests(unittest.TestCase):

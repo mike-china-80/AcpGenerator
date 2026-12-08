@@ -51,9 +51,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `token_prefix()`: the audit row joins the caller's transaction and the token
   spend is no longer opened by a second nested transaction.
 - Every response the tier writes carries the five headers, including the
-  library's own `send_error` statuses, and a request line that carries no
+  library's own `send_error` statuses, a request line that carries no
   version — or the retired `HTTP/0.9`, which parses the same way — is answered
-  `400` with the same five headers instead of the library's bare body. Source:
+  `400` with the same five headers instead of the library's bare body, a request
+  line whose header block the library refuses is answered `431` the same way, and
+  every request line the tier receives gets exactly one response. Source:
   `spec/orchestrator_gui.md`, phase `dev` of run
   `b4123a8825d5`, which amends `spec/acpgen_and_monitor.spec` Part D.
 - Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
