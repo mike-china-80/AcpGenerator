@@ -81,9 +81,16 @@ reversible option, per rule 10.
 | `RD-89` | §4.5's contract gains the in-process assertions the review found missing: token-pair contrast (light and dark), `:focus-visible` ≥ 2 px, 24 px targets, reduced motion, 320 px reflow, 200 % resize, one `title`/`lang` per page, heading order, empty and loading markup, plain-language errors | `R-OG-4.5`'s own check demands visible focus styles and the draft asserted none; every addition stays source-level with `BLK-WEB-RENDER` intact | — |
 | `RD-90` | `index.html`'s copy is rewritten at W2/W6: "read-only in this build" is revoked where controls exist, and the footer row becomes an `R-OG-14.5` refusal row naming its clause | the served copy would otherwise contradict the page and fail `R-OG-13.5`'s own planted scan | — |
 | `RD-91` | W0 **owns the golden**: it captures the four rendered texts and commits the fixture | no golden exists at `98cee4a`, and W0's byte-identity claim needs a baseline the repository carries | — |
-| `RD-92` | Lane ownership is corrected: `orchestration/__main__.py` leaves W5's file list, `tests/support/seed_orchestration.py` moves to the **shared** row, and the run stays one writer at a time | the dispatch is withdrawn (`RD-83`); the seed helper is edited by W1 and W5 and was listed in two lanes; `web/server.py` is touched by four increments | — |
+
+### 1.2 Decisions taken at the implement step
 | `RD-93` | The previews are corrected: `http://127.0.0.1:8765/…`, `ORCHESTRATOR_GUI_ALLOW_DEGRADED_STORE=1` on **every** served row, `cwd` the worktree root, and the seed recipe named | measured: `curl.exe -s ":8765/api/runs"` exits 3; a fresh temp root reports `0777`/`0666` so every served preview takes `DEGRADED`; `-m orchestration` fails outside the worktree | — |
 | `RD-94` | `views.run_state()` returns the **state word and the current step**, and W0's acceptance cites `status_lines` rather than `runs_text` | `views.py` renders "awaiting approval" a second time from the current step, and `runs_text` renders the phase word, not the state | — |
+| `RD-96` | **`tests/support/web_fixtures.py` lands at `W1`**, not at `W4` as the plan's file list put it: one loopback-server fixture, one seeded host state and one byte-snapshot helper serve all eight verification modules | four modules were already duplicating a 40-line server fixture; two divergent fixtures would make two modules' evidence incomparable, and the plan's own §6.2 lists the file as shared | — |
+| `RD-97` | **`W5` and `W6` land in one commit.** The manifest's `PENDING` set may not name a file that exists on disk, so the increment that lands `web/client.py` and the increment that empties the set cannot be separated without reddening `test_orchestration_module_manifest` between them | measured: staging `PENDING = {"orchestration/web/client.py"}` with the file in the tree reddens the disjointness item; the two increments' work is otherwise exactly as planned | « Préférez-vous deux commits avec un manifeste temporairement incohérent, ou un commit unique ? » |
+| `RD-98` | **`tests/test_web_security.py` lands with `W6`**, not with `W5` as the plan's file list put it | its route-shape assertions name the three mutating rows, which do not exist at `W5`; the alternative is a skip or a weakened assertion, and `RS-89` forbids both | — |
+| `RD-99` | **`orchestration/web/client.py` does not join the tier's network allowlist.** The set is `{orchestration/web/server.py, orchestration/bridge.py}` over `orchestration/`, measured, plus the untouched `{acpgen/gui.py}` equality | measured: `client.py` imports `json` and `..bridge` and no network module, because it delegates the socket to the service; naming it would make the equality a prediction again, which `RD-81` forbids | — |
+| `RD-100` | The served run page carries **Stop / Resume / Retry behind one confirmation dialog** (`dialog#confirm`, initial focus on `Cancel`, focus returned to the trigger); rotation and flow launch are reachable as their API rows with an explicit `confirm` field and carry **no rendered button** | `R-OG-8.1`'s confirmation limb needs one control surface, and `R-OG-10.6` counts rows not buttons; a rotate or launch control with no clause behind it would be a fifth refusal-shaped affordance | « Faut-il un bouton « Lancer un flux » et un bouton « Rotation » sur la page, ou suffit-il des routes confirmées ? » |
+| `RD-101` | The **pin banner renders on the profile pages only**, and the console's five checklist rows are **surface-scoped** rather than rewritten: `acpgen gui`'s no-script premise stands and the web console's script and live region are stated in the same rows | `R-OG-7.4`'s check looks at the profile pages; rendering the banner on the three polling routes would put a `role="status"` element beside the polling live region and make "one live region" untrue of the page | — |
 | `RD-95` | The dry run takes **no run lock and no write**: byte identity covers the store, the transcripts and the `.lock` set; the lock discipline applies to the live rotation only; the archive is created `O_EXCL`; a failed mutation leaves the token unspent and the replay asserts the same refusal | `worker_lock` creates `<run_id>.lock`, so a locking dry run could never be byte-identical (`DBA-OG-04`); check-then-use archive naming overwrites silently (`DBA-OG-12`); the spend is last, so the token guarantee is "at most once applied" (`RS-95`) | — |
 
 ---
@@ -179,11 +186,26 @@ twelve: two further candidates were merged into `DBA-OG-05` and `DBA-OG-08`, non
   answered `declined`, token unspent, unless the request carries
   `acknowledge_uncertain: true`.
 - **`R-OG-14.4` (amendment, corrected at review).** The opener's public attribute set
+
   **SHALL** equal the twelve names — the ten read names of this clause plus `lock`,
   `recover`, `write` and `close` — and its connection handle **SHALL** be private.
   (Measured today: fifteen public names, `db` included; the plan step's wording, "ten
   names plus `close`", was still unsatisfiable because the clause body itself requires
   `lock`, `recover` and `write` to exist. `RD-84` implements the corrected set at `W1`.)
+
+
+### 2.3 Reservations opened at the implement step (rule 10, phase `dev`)
+
+| # | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-98` | `R-OG-8.1`'s "the token is withheld" limb is proved against the **store's** API, not the protocol: the service mints, holds and spends the token, so a caller can never withhold one. The caller-side gate the protocol does carry is the explicit `confirm` field, asserted on all three actions | `itso` | the protocol admits a caller-supplied token |
+| `RS-99` | A mutation can make the next poll answer `503` while the store is held; the wording is the fixed one and reads as unavailable rather than as corruption. Fail-closed is asserted; the operator-facing sentence is not re-tested under a concurrent writer | `developer` + `dba_dwh_specialist` | the first reported case of a poll refused during a mutation |
+| `RS-100` | The **six spec clause defects** are implemented to the stricter reading and not written back: `R-OG-13.3`'s confirmation limb, `13.2`'s reachability limb, `4.5`'s unscoped control count, `14.4`'s nine/ten miscount, `8.1`'s "or" and header totality | `spec_specialist` | the operator authorises a separate `spec/` write, which pins them and owes a fresh ITSO review at the new blob |
+| `RS-101` | Rotation and flow launch have **no rendered control**: they are route rows with an explicit `confirm` field. A page that gains one needs a designer review and an interaction-guidelines entry before it ships | `product_designer` | the first rendered rotate or launch control |
+| `RS-102` | The pin banner renders on the two profile documents only (`RD-101`); a page carrying both the banner and the polling live region would make the "one live region" claim false | `product_designer` | a page carrying both |
+| `RS-103` | The console binds no keyboard shortcut of its own; `2.4.3` is asserted as "no positive `tabindex`" plus the declared DOM order, not as a measured tab traversal | `product_designer` | the first rendered focus-order measurement |
+| `RS-104` | `orchestration/web/assets/app.js` is exercised at source level only: no browser runs in this suite, so a defect in a branch no assertion reads would not be caught. The console's behaviour claims are therefore structural | `developer` + `tester` | a browser-driven test harness |
+| `RS-105` | The design substrate is widened in place (`RD-86`, `RD-101`): seven inventory rows, five surface-scoped checklist rows and the `1.3.4` row. It is a documentation amendment with a machine check on the set, not a re-review of the criteria | `product_designer` | the next design review of `docs/design/` |
 
 ---
 
@@ -203,6 +225,7 @@ stands. This run adds no operator answer of its own (§1 rows are questions, not
 | --- | --- | --- |
 | `plan` | this file and `docs/plans/run-b4123a8825d5-plan.md` | the plan is the console's plan file for this run |
 | `plan-review` | `docs/plans/run-b4123a8825d5-plan.md` (revision 2), `docs/plans/run-b4123a8825d5-plan-review.md`, this file | the Project Lead's review plus seven targeted follow-ups; 18 decisions and 12 reservations added, 12 store rows carried, 20 corrections adopted, no increment dropped |
+| `implement` | `1ca7bd9` … `8835a4a`, then this file and the carriers | eight increments `W0`…`W7`; `RD-96`…`RD-101` and `RS-98`…`RS-105` added; suite green at 1927 items, 11 skips |
 
 ---
 

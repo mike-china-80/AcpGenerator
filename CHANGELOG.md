@@ -8,6 +8,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
 
+> Read with: `spec/orchestrator_gui.md`, the working specification of the
+> orchestrator web interface whose `R-OG-*` clauses land in this release.
+
+### Added
+
+- The orchestrator console of `spec/orchestrator_gui.md`, whose `R-OG-*` clauses
+  amend `spec/acpgen_and_monitor.spec` Part D, delivered in phase `dev` of run
+  `b4123a8825d5`: seven documents served
+  from one template (`/`, `/runs/{id}`, `/questions`, `/profiles`,
+  `/profiles/{id}`, `/providers`, `/ollama`), fourteen read routes behind one
+  read-only opener, an auto-refresh toggle that polls once a second while it is
+  pressed, and a live region written on state changes only.
+- `orchestration/web/views_json.py`: every served projection, JSON and escaped
+  HTML, from a received opener and never from one it opens itself.
+- `orchestration/bridge.py`: the host-side write service — one `Store` per
+  mutation under the run's own lock, the single-use token minted, held and spent
+  in the same transaction as the mutation and the audit row, rotation with a
+  lock-free dry run and `O_EXCL` archives, and flow launch with the clause's own
+  argv, `cwd`, `DEVNULL` and minimal environment.
+- `orchestration/web/client.py`: the connector, which connects and never mints,
+  holds or spends a token.
+- Three mutating rows (`POST /api/runs/{id}/control`, `POST /api/transcripts/
+  rotate`, `POST /api/flows`), each refused without an explicit confirmation and
+  each answering `503` with one sanitised `Error: ` line when the service is
+  absent.
+- Five `not in this build` rows naming `R-OG-12.4`, `12.5`, `12.6`, `13.3` and
+  `13.4`, and the `R-OG-14.5` row for the deferred container limb.
+- `views.run_state()`: the state word and the current step decided once, so the
+  page and the console verb cannot disagree.
+
+### Changed
+
+- The served tier's `ROUTE_TABLE` is a pattern table: placeholders compile once
+  into anchored segment classes, the path is never percent-decoded, a known path
+  with a foreign method answers `405` with its own `Allow`, and the process log
+  records the matched route template rather than the request target.
+- The read tier's connection is private, so `R-OG-14.4`'s public set is the ten
+  names plus `lock`, `recover`, `write` and `close`.
+- `state.py` gains `audit()`, `consume_token_in_transaction()` and
+  `token_prefix()`: the audit row joins the caller's transaction and the token
+  spend is no longer opened by a second nested transaction.
+- Every response carries the five headers, including the library's own
+  `send_error` statuses. Source: `spec/orchestrator_gui.md`, phase `dev` of run
+  `b4123a8825d5`, which amends `spec/acpgen_and_monitor.spec` Part D.
+
 ### Changed
 
 - Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
