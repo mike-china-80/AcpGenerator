@@ -190,6 +190,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   0.10 s comparison a 0.101 s window satisfied (`RG-54`, `RD-215`). Measured at this code:
   five full discovers, the first two launched as a concurrent pair, `Ran 2009 tests`,
   `OK (skipped=11)`, and `0` entries left in the fixture tree (`RD-212`, `RD-216`).
+- **The suite's console fixture now removes the tree it made even when a store handle is
+  still open, and says so when it cannot** (source: `spec/orchestrator_gui.md`, phase `dev`
+  of run `b4123a8825d5`, `RG-56`…`RG-60`): the exit sweep was conditional and silent — a
+  `sqlite3` connection still holding `state.sqlite3` made `shutil.rmtree` refuse, and
+  `ignore_errors=True` turned that refusal into a no-op on the **whole** tree, measured by
+  the twelfth review in 2 of 7 full discovers (7 193 982 B, then 10 208 638 B). The sweep
+  now closes the store handles the fixtures opened before it asks the file system to
+  remove anything, retries three times, and records a tree it still could not remove with
+  its entry and byte count and prints it at exit, so a residue is named instead of
+  swallowed; the exit item's child leaves a live handle behind, which is the shape the
+  item is the control for. A restorer that refuses no longer replaces the named store
+  refusal: the restore and the open are one `try`, so the last failure is re-raised with
+  `file_stat=`, `directory_stat=` and the attempts sentence (`RG-59`). The carriers state
+  the run count once, as **five** for the code they measure, and the red-first row for the
+  previous round's items names the plant each item has (`RG-56`, `RG-57`), and one bare
+  local account name is redacted from the carriers that carried it (`RG-60`). Measured:
+  four full discovers at this code, `Ran 2011 tests`, `OK (skipped=11)`, exit 0, and `0`
+  trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after each of
+  them (`RD-225`…`RD-230`).
 
 ### Added
 

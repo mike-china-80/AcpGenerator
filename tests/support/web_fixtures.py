@@ -16,6 +16,7 @@ served transcript is the same shape the renderer's own tests use.
 """
 
 import atexit
+import gc
 import hashlib
 import http.client
 import os
@@ -74,6 +75,25 @@ PROCESS_ROOTS = []
 #: the fixture that knows the seed it wrote, never guessed from the path.
 RESTORERS = {}
 
+#: How many times the sweep retries one tree before it names what stayed
+#: (`RG-58`). ``shutil.rmtree`` cannot remove a database file a live ``sqlite3``
+#: connection still holds, and ``ignore_errors=True`` turned that refusal into a
+#: silent no-op on the **whole** tree, so one attempt was not a removal but a
+#: hope.
+SWEEP_ATTEMPTS = 3
+
+#: How long the sweep waits before each retry, in seconds (`RG-58`).
+SWEEP_PAUSES = (0.05, 0.2)
+
+#: The trees the sweep could not remove, as ``(tree, entries, bytes)`` (`RG-58`).
+#: A residue is counted here and printed at exit; it is never swallowed.
+SWEEP_SURVIVORS = []
+
+#: The store connections opened through :func:`connect` and not yet closed
+#: (`RG-58`). :func:`sweep_process_roots` closes what is left before it asks the
+#: file system to remove a tree an open handle still holds.
+STORE_HANDLES = []
+
 
 def process_tree():
     """The one directory this process seeds its fixture roots under.
@@ -102,12 +122,72 @@ def new_root(prefix="console-fixture-", tree=None):
     return Path(tempfile.mkdtemp(prefix=prefix, dir=base))
 
 
+def _measure(tree):
+    """``(entries, bytes)`` under ``tree``, counted once when it stayed (`RG-58`)."""
+
+    entries = 0
+    size = 0
+    for path in Path(tree).rglob("*"):
+        entries += 1
+        try:
+            size += path.stat().st_size
+        except OSError:
+            # A file another handle still holds is counted, not measured: the
+            # count is the survivor's own witness (`RG-58`).
+            pass
+    return entries, size
+
+
 def sweep_tree(tree):
-    """Remove one tree and everything under it; missing is success."""
+    """Remove one tree and everything under it; missing is success.
+
+    `RG-58`: on this platform a database file still held by a live ``sqlite3``
+    connection cannot be unlinked, and ``ignore_errors=True`` made that refusal a
+    silent no-op on the whole tree - two of seven full discovers ended with 7 MB
+    and 10 MB of fixture residue while every carrier claimed none. The sweep now
+    **retries** and records what it could not remove in :data:`SWEEP_SURVIVORS`
+    with its entry and byte count, so a residue is named instead of swallowed. A
+    tree that is gone on the first attempt costs one ``rmtree`` call and no wait.
+    """
 
     import shutil
 
-    shutil.rmtree(Path(tree), ignore_errors=True)
+    tree = Path(tree)
+    for attempt in range(1, SWEEP_ATTEMPTS + 1):
+        shutil.rmtree(tree, ignore_errors=True)
+        if not tree.exists():
+            return True
+        gc.collect()
+        if attempt < SWEEP_ATTEMPTS:
+            time.sleep(SWEEP_PAUSES[attempt - 1])
+    SWEEP_SURVIVORS.append((tree, *_measure(tree)))
+    return False
+
+
+def _is_open(connection):
+    """Whether a tracked store handle is still usable (`RG-58`)."""
+
+    try:
+        connection.cursor()
+    except sqlite3.Error:
+        return False
+    return True
+
+
+def _close_store_handles():
+    """Close the store handles the fixtures left open, so the sweep can remove.
+
+    `RG-58`: the residue was a handle, not a race. Closing what this module
+    opened is the one act that makes the exit sweep's removal possible; the
+    handles a caller has already closed are only dropped.
+    """
+
+    while STORE_HANDLES:
+        connection = STORE_HANDLES.pop()
+        try:
+            connection.close()
+        except sqlite3.Error:
+            pass
 
 
 def sweep_process_roots():
@@ -115,11 +195,33 @@ def sweep_process_roots():
 
     Scoped to the ``pid``-named trees in :data:`PROCESS_ROOTS`: a concurrent
     session's tree is not in the list and cannot be deleted by this process.
+    The handles this process left open are closed first, and every tree the
+    sweep could not remove is printed with its size before the interpreter exits
+    (`RG-58`).
     """
 
+    _close_store_handles()
     while PROCESS_ROOTS:
         sweep_tree(PROCESS_ROOTS.pop())
     RESTORERS.clear()
+    _report_survivors()
+
+
+def _report_survivors():
+    """One line per tree the sweep could not remove: a residue is not silent.
+
+    `RG-58`: the carriers may not say "0 bytes" over a tree the sweep left, so the
+    sweep says what stayed on the channel an unattended run already reads.
+    """
+
+    import sys
+
+    for tree, entries, size in SWEEP_SURVIVORS:
+        print(
+            f"web_fixtures: the sweep could not remove {tree} "
+            f"({entries} entries, {size} bytes)",
+            file=sys.stderr,
+        )
 
 
 def restore_when_absent(root, restore):
@@ -136,7 +238,14 @@ def restore_when_absent(root, restore):
 
 
 def _restored(root):
-    """``True`` when the root was absent and its restorer put it back."""
+    """``True`` when the root was absent and its restorer put it back.
+
+    `RG-59`: the restorer is a caller's code and can refuse - a raising one, or a
+    dangling junction where the root belongs, used to escape :func:`connect` as an
+    unnamed exception and take `file_stat=`, `directory_stat=` and the attempts
+    sentence with it. Nothing is caught here: the failure is the attempt's own
+    failure, so :func:`connect` re-raises it with those facts.
+    """
 
     root = Path(root)
     restore = RESTORERS.get(root)
@@ -418,10 +527,13 @@ def connect(root):
     state_file = Path(root) / STATE_FILE
     last = None
     for attempt in range(1, CONNECT_ATTEMPTS + 1):
-        _restored(root)
         try:
-            return sqlite3.connect(state_file)
-        except sqlite3.Error as error:
+            _restored(root)
+            return _open_store(state_file)
+        except (sqlite3.Error, OSError) as error:
+            # `RG-59`: a restorer that refuses is the attempt's own failure, so it
+            # is retried like the open and re-raised with the same facts instead of
+            # escaping as an unnamed exception.
             last = error
             if attempt < CONNECT_ATTEMPTS:
                 time.sleep(CONNECT_PAUSES[attempt - 1])
@@ -430,6 +542,16 @@ def connect(root):
         f"{sum(CONNECT_PAUSES):.2f} s "
         f"{store_diagnostics(state_file, last)}"
     ) from last
+
+
+def _open_store(state_file):
+    """One tracked store connection, so the exit sweep can close it (`RG-58`)."""
+
+    connection = sqlite3.connect(state_file)
+    STORE_HANDLES.append(connection)
+    if len(STORE_HANDLES) > 256:
+        STORE_HANDLES[:] = [held for held in STORE_HANDLES if _is_open(held)]
+    return connection
 
 
 def copy_root(root, prefix="console-copy-"):

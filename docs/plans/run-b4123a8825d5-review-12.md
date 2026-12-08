@@ -186,8 +186,9 @@ is raised with its facts. Same finding as the ITSO's `IS-12-04`.
 **`RG-60` — Low. One bare OS account name was added to a tracked carrier by the round that
 redacts them everywhere else.**
 
-`docs/plans/run-b4123a8825d5-review-11.md:71` carries `C:\Users\mike_\AppData\Local\Temp\…` while
-every carrier this round writes `C:\Users\<user>`. Tracked occurrences of `mike_`: 4 in 3 files,
+`docs/plans/run-b4123a8825d5-review-11.md:71` carries `C:\Users\<user>\AppData\Local\Temp\…` while
+every carrier this round writes `C:\Users\<user>`. Tracked occurrences of the account-name
+prefix (`<user>_`): 4 in 3 files,
 one of them new; the other three predate this run and are not this step's to change.
 
 **Fix.** Redact the new occurrence at `:71`. The file is the eleventh review's record, so the

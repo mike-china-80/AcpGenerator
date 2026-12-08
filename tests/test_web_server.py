@@ -396,29 +396,104 @@ class FixtureStoreOpenTests(unittest.TestCase):
             fixtures.sweep_tree(neighbour_tree)
 
     def test_the_process_tree_is_swept_when_the_interpreter_exits(self):
-        """`RG-55`: the rule is measured at exit, in an interpreter of its own.
+        """`RG-55`, `RG-58`: the rule is measured at exit, with a store still open.
 
         In-process sweeping cannot be measured without deleting the roots of the
         fixtures around it, so the item reads the rule where it fires: a child
-        interpreter creates a root and the root tree is gone when it exits.
+        interpreter creates a root, **opens its store and leaves the handle open**,
+        and the tree is gone when it exits. That is the shape the twelfth review
+        measured - `rmtree` refuses a database file a live connection still holds,
+        and `ignore_errors=True` hid the refusal - so the item can redden on the
+        failure it is now the control for; a child that only created a bare root
+        could not (`RS-221`).
         """
 
         script = (
             "import sys\n"
             f"sys.path[:0] = [{str(REPO_ROOT)!r}, {str(TESTS_DIR)!r}]\n"
+            "import support.seed_orchestration as seeder\n"
             "import support.web_fixtures as fixtures\n"
-            "root = fixtures.new_root()\n"
+            "root = fixtures.new_root() / 'state'\n"
+            "seeder.seed(root, runs=1, running=False, questions=False)\n"
+            "handle = fixtures.connect(root)\n"
             "print(root)\n"
             "print(fixtures.process_tree())\n"
+            "print(handle.execute('SELECT COUNT(*) FROM runs').fetchone()[0])\n"
         )
         completed = subprocess.run(
             [sys.executable, "-B", "-c", script], cwd=str(TESTS_DIR),
             capture_output=True, text=True, timeout=120,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        root, tree = completed.stdout.split()
+        root, tree, runs = completed.stdout.split()
+        self.assertEqual(runs, "1", "the child left a live store behind it")
         self.assertTrue(root.startswith(tree), completed.stdout)
         self.assertFalse(Path(tree).exists(), f"the tree the child created: {tree}")
+
+    def test_a_tree_a_live_handle_holds_is_counted_and_not_swallowed(self):
+        """`RG-58`: `ignore_errors=True` made one refusal a silent no-op.
+
+        Two of seven full discovers ended with 7 MB and 10 MB of fixture residue
+        while every carrier read "0 entries / 0 bytes". A store connection this
+        item still holds makes `rmtree` refuse the database file, and the sweep must
+        say so - record the tree with its entries and bytes and answer `False` -
+        instead of reporting a removal that did not happen. Closing the handle the
+        fixture tracks is what makes the second sweep remove it.
+        """
+
+        tree = Path(tempfile.mkdtemp(prefix="held-tree-"))
+        root = tree / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        handle = fixtures.connect(root)
+        try:
+            self.assertFalse(fixtures.sweep_tree(tree), "a held store is not removed")
+            self.assertTrue(tree.exists(), tree)
+            survivors = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry[0] == tree
+            ]
+            self.assertEqual(len(survivors), 1, fixtures.SWEEP_SURVIVORS)
+            _tree, entries, size = survivors[0]
+            self.assertGreater(entries, 0, "the survivor is counted, not assumed")
+            self.assertGreater(size, 0, "the survivor's bytes are counted")
+        finally:
+            fixtures.STORE_HANDLES.remove(handle)
+            handle.close()
+            fixtures.SWEEP_SURVIVORS[:] = [
+                entry for entry in fixtures.SWEEP_SURVIVORS if entry[0] != tree
+            ]
+        self.assertTrue(fixtures.sweep_tree(tree), "after the handle is closed")
+        self.assertFalse(tree.exists(), tree)
+
+    def test_a_refused_restore_still_names_the_store_and_its_facts(self):
+        """`RG-59`: a restorer that raises must not replace the named refusal.
+
+        Measured at the twelfth review with `CONNECT_ATTEMPTS = 1`: a restorer
+        raising `PermissionError` handed the caller `PermissionError: [Errno 13]
+        restore refused`, and the sentence carried no `file_stat=`, no
+        `directory_stat=` and no attempts count - the diagnostics `RG-46` added and
+        `RS-209` was discharged on, unreachable on the path the restore limb
+        introduced. The restore is now the attempt's own failure, so it is retried
+        and the last one is raised with those facts.
+        """
+
+        root = fixtures.new_root() / "state"
+
+        def refuse():
+            raise PermissionError(13, "restore refused")
+
+        fixtures.restore_when_absent(root, refuse)
+        try:
+            with mock.patch.object(fixtures, "CONNECT_ATTEMPTS", 2), \
+                 mock.patch.object(fixtures.time, "sleep"):
+                with self.assertRaises(PermissionError) as caught:
+                    fixtures.connect(root)
+        finally:
+            fixtures.RESTORERS.pop(Path(root), None)
+        sentence = str(caught.exception)
+        self.assertIn("restore refused", sentence)
+        self.assertIn("file_stat=", sentence)
+        self.assertIn("directory_stat=", sentence)
+        self.assertIn("2 attempts on the fixture's store", sentence)
 
     def test_an_absent_root_is_seeded_again_before_the_next_attempt(self):
         """`RG-51`(b): a retry cannot outlast a deletion, so the root comes back.
