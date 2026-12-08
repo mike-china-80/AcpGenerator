@@ -113,8 +113,15 @@ a common project.
 **New in v2.5.** The five provider controls refused before now act (R-OG-12.4
 to 12.6, 13.3, 13.4), the page's actions work on this host (R-OG-16), usage is
 read as R-OG-17 says, and ten themes are offered (R-OG-18). A run page shows
-its phases, the readable transcript of each one and the plan (R-OG-19). A launch window picks an agent and a
-model per phase (R-OG-20).
+its steps, the readable transcript of each one and the plan (R-OG-19). A launch
+window picks an agent and a model per step (R-OG-20).
+
+## Version and changelog
+
+| Version | Date | Change |
+| --- | --- | --- |
+| `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-46`; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
+| `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
 
 ## How it runs
 
@@ -657,51 +664,56 @@ R-OG-14.5 the limb this cycle does not carry.
   the computed contrast pairs pass for all ten, and a planted low-contrast pair
   fails.
 
-### 19. Run phases and readable transcript (R-OG-19)
+### 19. Run steps and readable transcript (R-OG-19)
 
-- R-OG-19.1 A run page SHALL show its phases in order (plan, plan-review,
+A **step** here is one row of the run's `steps` table - plan, plan-review,
+approval, implement, review, validate, in the order the console records them -
+and a **phase** is the run's own `phase` column, `dev` or `prod`.
+
+- R-OG-19.1 A run page SHALL show its steps in order (plan, plan-review,
   approval, implement, review, validate), each with its state, attempt count and
   duration, the current one marked, in text and not by colour only. *Check:* a
-  seeded run with mixed states renders the six phases with the stored values.
-- R-OG-19.2 Selecting a phase, or one of its attempts, SHALL open the transcript
+  seeded run with mixed states renders the six steps with the stored values.
+- R-OG-19.2 Selecting a step, or one of its attempts, SHALL open the transcript
   of that action only, readable by a person: in time order, saying who speaks
   (agent, tool, console), the agent's messages as running text (chunks joined),
   each tool call on one line with its outcome and an expandable detail, thoughts
   collapsed, errors highlighted, no raw JSON; the raw view stays one click away.
   *Check:* a message sent in three chunks renders as one paragraph, no JSON brace
-  appears, and no line of another phase is present.
-- R-OG-19.3 The view of a running phase SHALL follow it live, and secrets are
+  appears, and no line of another step is present.
+- R-OG-19.3 The view of a running step SHALL follow it live, and secrets are
   masked as in R-OG-5.4. *Check:* an appended record appears without a reload, and
   a planted secret is masked in both views.
 - R-OG-19.4 The run page SHALL let the operator read the run's plan, the file the
   console writes at `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), formatted as a
-  document (headings, lists, tables) from the plan phase onwards; while there is
+  document (headings, lists, tables) from the plan step onwards; while there is
   none the page SHALL say so. Secrets are masked and no HTML of the file is
   executed. *Check:* a seeded plan renders its headings and a table; a run without
   one says so; a planted tag renders as text.
 
-### 20. Launch window and model per phase (R-OG-20)
+### 20. Launch window and an agent and model per step (R-OG-20)
 
 - R-OG-20.1 A "New run" button SHALL open a separate browser window with the launch
-  form (a spec file of R-OG-11 or a typed request, the phase `dev` or `prod`, the
-  agent and model of each phase). After the confirmed launch the same window SHALL
-  follow the run: its phases, transcripts and plan (R-OG-19). *Check:* the button
+  form (a spec file of R-OG-11 or a typed request, the phase `dev` or `prod`, an
+  agent and a model for each step). After the confirmed launch the same window
+  SHALL follow the run: its steps, transcripts and plan (R-OG-19). *Check:* the
+  button
   opens one window, a confirmed launch creates one run, and the window shows it.
 - R-OG-20.2 The form SHALL let the operator choose, for each of plan, plan-review,
   implement, review and validate, an agent and a model, for example a large model
   to plan and a fast one (such as a GLM "flash" model) to implement, with one
   "apply to all" default. *Check:* two different choices are both recorded.
 - R-OG-20.3 The console SHALL accept the same choice from the command line, store
-  it with the run, use it for every attempt of that phase, including after a
+  it with the run, use it for every attempt of that step, including after a
   resume or retry, and show on the run page which agent and model produced each
-  attempt. *Check:* with stub agents each phase receives its own model, and a
-  retried phase keeps it.
+  attempt. *Check:* with stub agents each step receives its own model, and a
+  retried step keeps it.
 - R-OG-20.4 Only agents and models usable on this machine SHALL be selectable; the
   others render disabled with the reason (R-OG-13.5). An agent reached only
   through another client (OpenRouter models through OpenCode over ACP, local
   models with native tools, R-OG-13.4) SHALL be supported by the console when that
   client is installed. The builder SHALL verify against the installed versions how
   each agent lists and selects a model. A choice that stops being available SHALL
-  fail the phase with a message naming it, never fall back silently to another
+  fail the step with a message naming it, never fall back silently to another
   model. *Check:* an unavailable model cannot be selected, and a vanished one
   fails with its name.

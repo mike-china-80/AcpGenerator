@@ -269,6 +269,10 @@ machine:
 - Read-only reading of on-disk agent transcripts (L3).
 - Dev sandboxes: console-created git worktrees under `build/worktrees/` running
   one managed ACP agent each (§19, v1.7).
+- The console's web surface and its host-side write service (§22): one loopback
+  HTTP listener serving the console's read views, one `AF_UNIX` socket serving
+  the enumerated mutations, and the one command `python -m orchestration web`
+  that starts both.
 
 ### Out of scope
 
@@ -923,10 +927,13 @@ python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]
    operator gesture, in one of these accepted forms: a separate CLI invocation
    (as `approve` and `retry --acknowledge-uncertain` do today; in L2 mutating
    MCP tools are refused outright, §7), a one-time token issued by a separate
-   CLI invocation (§9.4), or — for the single state-changing GUI action — the
+   CLI invocation (§9.4), — for the single state-changing GUI action — the
    modal confirmation dialog of the L5 GUI (§16.3), which must default to "No",
    name the exact action and target, and be reachable only from a control
-   enabled for `managed` rows.
+   enabled for `managed` rows, or, fourth, one confirmed gesture on a mutating
+   route of the console's web surface, which names its action and its target in
+   the request the served tier hands to the host-side write service, whose
+   connection carries the operator's own user id as its peer (`R-A-58`).
 3. **Approval gate unchanged.** The `approval` step still blocks `implement`;
    transcript capture and detection never bypass it.
 4. **Read-only detection.** `agents detect` writes only to the local registry
@@ -961,6 +968,7 @@ python -m orchestration sandbox run NAME "REQUEST" [--phase {dev,prod}] [--displ
 python -m orchestration sandbox stop NAME                                                 # v1.7, §19 (= agents interrupt)
 python -m orchestration sandbox remove NAME [--force]                                     # v1.7, §19
 python -m orchestration deliver [--release vX.Y.Z] [--no-push]                            # §11.1
+python -m orchestration web [--root PATH] [--port N]                                      # v2.5.0, §22
 ```
 
 ### 11.1 Delivery — `deliver` and auto-delivery on run completion (normative)
@@ -2535,7 +2543,9 @@ deletes one row reddens the test that reads the table; the remediation plan's
 ## 22. The console's web surface and its two declared listeners (normative)
 
 Part A admitted no listener of its own: §2 closed every interface but the L5
-desktop view in one bullet, and §4 closed the module list at fifteen files. This
+desktop view in one bullet, and §4's module list is the list of the modules that
+existed when it was written - the manifest test counts the modules on disk, so
+this section counts none of them. This
 section states, once, the surface the console adds, the two listeners that
 surface is made of, the rule each listener obeys, and the container this part
 does not admit. It restates no clause it cites - the redaction invariant stays
@@ -2564,19 +2574,27 @@ present, equals the page's own origin - an absent `Origin` being admissible on
 `GET` and `HEAD` alone - and it refuses a non-loopback bind before binding. The
 `AF_UNIX` socket carries no TCP port, no address a remote process can reach and
 no second copy, and every mutation it serves is refused without the single-use
-authorisation `R-A-44` describes.
+authorisation `R-A-44` describes. Both listeners start from the one command
+`python -m orchestration web`: the service runs as a thread of that process, its
+endpoint sits on a file system that supports `AF_UNIX`, outside the workspace, in
+a directory only the operator can open and keyed by the resolved console root,
+and the user id of each accepted connection's peer is compared with the
+service's own before a request is read (`R-A-58`).
 *Check:* a request carrying a foreign `Host`, a foreign `Origin`, or no `Origin`
 on a non-safe method is refused with the generic body before routing, and the
 paired positive control - the same request with the bound `Host` and no `Origin`
 on `GET` - is served, so a refusal that refuses everything becomes visible; the
-service endpoint is one path carrying no colon, and the tier holds one connector
-that reaches it.
+service endpoint is one path carrying no colon, it lives outside the workspace,
+and the tier holds one connector that reaches it; a planted `start_service=False`
+answers `503` with one `Error: ` line, and a runtime directory carrying the group
+and other bits is refused before any bind.
 
 **R-A-44 (token custody stays with the console).** The console SHALL keep token
 custody: the served tier mints no token, holds no digest and compares none, and
-it reaches a mutation only by handing the host-side service a gesture the console
-itself authorises, spending the token inside the same transaction as the mutation
-it pays for and never rendering it in a body, a log line or an audit row.
+it reaches a mutation only by handing the host-side service one confirmed gesture
+naming the action and its target (`R-A-58`), which the service authorises and
+spends inside the same transaction as the mutation it pays for, never rendering
+the token in a body, a log line or an audit row.
 *Check:* the grep set over `orchestration/web/` reads `0` for the minting call,
 for the constant-time comparison and for the digest constructor, the same
 patterns read at least one hit in the console's own token module, so the absence
@@ -2617,14 +2635,17 @@ later cannot pass by naming nothing.
 named last).** The tier SHALL confine the network family to two socket modules
 and one connector: `orchestration/web/server.py` holds the loopback listener,
 `orchestration/web/client.py` only connects, and, named second and last,
-`orchestration/bridge.py` holds the single `AF_UNIX` endpoint. No other module
-of the package imports `socket`, `socketserver`, `http.server`, `ssl` or
-`urllib`.
+`orchestration/bridge.py` holds the single `AF_UNIX` endpoint. The one egress of
+`R-A-59` is held by that same module through `http.client`, so no other module of
+the package imports `socket`, `socketserver`, `http.server`, `ssl` or `urllib`,
+and `urllib` stays at `0` across the package.
 *Check:* the import scan's allowlist equals exactly those three paths, its path
-set is asserted non-empty, `urllib` reads `0` across the package, and the clause
-names the holder of the `AF_UNIX` endpoint after the holder of the loopback one,
-so a reader counts two listeners and finds no third; a plant that adds a fourth
-path to a temporary copy of the allowlist reddens it.
+set is asserted non-empty, `urllib` reads `0` across the package, the one
+`http.client` import sits in the module that holds the `AF_UNIX` endpoint, and
+the clause names the holder of the `AF_UNIX` endpoint after the holder of the
+loopback one, so a reader counts two listeners and finds no third; a plant that
+adds a fourth path to a temporary copy of the allowlist reddens it, and a plant
+that adds `urllib` to a temporary copy of the egress holder reddens the zero.
 
 **R-A-49 (redaction is `R-A-03`, and there is no second invariant).** The served
 tier SHALL reach redaction by citing `R-A-03`: it defines no second key set,
@@ -2682,6 +2703,48 @@ carries `0` occurrences of a route prefix and of every asset file name Part D
 lists, both read from that part rather than restated here; the window is asserted
 non-empty first, and a plant that appends one route path to a temporary copy
 reddens it.
+
+**R-A-58 (one confirmed gesture, and the peer's own user id).** The served tier
+SHALL act only on one confirmed gesture: a mutating route accepts a request only
+with `confirm: true`, forwards the action and its target, and the service
+compares each accepted connection's peer user id with its own before it reads a
+request. A gesture is not a credential - a scripted request can carry one - so
+what the gesture proves is that a person asked for this action on this page, and
+the peer comparison is what confines the request to the operator's own account.
+*Check:* a `POST` without `confirm: true` answers `declined` and opens no service
+connection, a peer that carries no user id (`socket.socketpair()` on this host)
+skips the comparison with its named reason in the evidence row, a request from
+another user id is refused before it is read where a real `AF_UNIX` peer exposes
+one, and a planted row that renders an authorisation in a served body reddens the
+response-body predicate of `R-A-45`.
+
+**R-A-59 (one egress, on a confirmed click, and its custody).** The one outbound
+call this surface makes SHALL be the usage probe of `R-OG-17`, made by the module
+that holds the `AF_UNIX` endpoint through `http.client`, on an explicit confirmed
+gesture and never on a page load or a timer: the request goes to a host that
+module names literally, follows no redirect, reads no proxy variable of this
+machine, verifies the peer, and carries the credential already configured here
+rather than one a page, a request body or a new environment name supplies.
+*Check:* a recorded probe reaches loopback only, with redirect following
+disabled, no proxy variable read and the host equal to the module literal; a
+planted `CERT_NONE`, a planted proxy read and a planted `follow_redirects` in a
+temporary copy of that module each redden; and a planted key's four-character
+suffix is absent from the response body, the response stderr, the process log,
+the audit rows, the reading sidecar and `git ls-files`, while the paired control
+finds it in the fixture that holds it.
+
+**R-A-60 (one agent and one model per step, named and validated).** A run SHALL
+carry the agent and the model chosen for each of its steps, store them with the
+run, record them on every attempt, keep them across a resume or a retry, and use
+them for that step's attempts; a value carrying a shell metacharacter, a
+whitespace, a leading `-` or a path separator is rejected before any process
+starts, and a chosen model that is no longer available fails that attempt with a
+message naming it instead of falling back to another.
+*Check:* two different pairs are both stored, a retried step keeps its pair, a
+vanished model fails the attempt naming it with one `Error: ` line, each of
+`a;b`, `$(id)`, `a b`, `-x` and `../m` is rejected before any child starts, and
+the read tier migrates nothing - the store's digest is identical on a v2.4.0
+shaped root after a full read walk.
 
 ---
 
@@ -3993,6 +4056,40 @@ in prose and the naive count does not reproduce.
     `R-A-07` and `R-A-33` are retired. No requirement id is minted; the `S1`
     markers run to 41.
 
+42. **S1-42 - a fourth accepted confirmation form, and the egress holder by
+    name.** §10 item 2 accepts, fourth, one confirmed gesture on a mutating route
+    of the console's web surface. `R-A-48` names the module that holds the one
+    egress - `orchestration/bridge.py`, reached through `http.client` - so
+    `urllib` keeps reading `0` across the package. No requirement id is minted;
+    the `S1` markers run to 42.
+
+43. **S1-43 - the console serves its own actions.** §2's in-scope list admits the
+    console's web surface and its host-side write service, §11's CLI block gains
+    `python -m orchestration web [--root PATH] [--port N]`, and §22 mints three
+    ids: `R-A-58` (one confirmed gesture and the peer's own user id), `R-A-59`
+    (the one egress, its custody and its credential) and `R-A-60` (one agent and
+    one model per step, validated before use). The `S1` markers run to 43 and the
+    requirement ids to `R-A-60`.
+
+44. **S1-44 - §22 stops counting modules.** The sentence that closed the module
+    list at fifteen files is replaced by the manifest's own count, because the
+    list moved on and the sentence could not follow it.
+
+45. **S1-45 - two listeners in one process, and one gesture.** `R-A-43` states
+    where the endpoint lives, that both listeners start from the one command and
+    that the peer's user id is compared before a request is read; `R-A-44` states
+    the confirmed gesture the served tier hands over; and R-OG-10.6's closed set
+    of three mutating routes becomes the set the route table declares, because
+    the request asks for five actions from the page and the reading probe beside
+    them.
+
+46. **S1-46 - the five refused behaviours are required.** Part D's R-OG-12.4,
+    R-OG-12.5, R-OG-12.6, R-OG-13.3 and R-OG-13.4 no longer read "Refused in this
+    build (`RS-06`)": each states the behaviour the request asks for and keeps
+    its supersession marker in place, R-OG-13.5 restates a control that cannot
+    act as disabled-with-reason, and `RS-06` is retired. No requirement id is
+    minted; the `S1` markers run to 46.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
@@ -4349,11 +4446,13 @@ served through the read-only opener of R-OG-14.4.
   masked; a hub read SHALL write no `audit` row (R-OG-14.1). *Check:* a crawl of
   the hub reads writes one masked line per call to the process log, and no line,
   body or audit row holds a planted secret.
-- R-OG-10.6 No hub route SHALL mutate: the only mutating routes of the served
-  surface are the three actions of §D.14. *Check:* every hub route in the route
-  table is a read, the route table's mutating entries are exactly the three
-  actions of §D.14, and every other method on a hub path answers `405` with its
-  `Allow` set.
+- R-OG-10.6 No hub route SHALL mutate: the served surface's mutating rows are
+  exactly the rows its route table declares mutating, each one a `POST` behind
+  one confirmed gesture (`R-A-58`) naming its action and target. *Check:* every
+  hub route in the route table is a read, the route table's mutating entries
+  equal the constant the tier enumerates, a per-row foreign `Origin` answers
+  `403` with the same request's positive control served, and every other method
+  on a hub path answers `405` with its `Allow` set.
 - R-OG-10.7 Every hub read SHALL be a GET, and no served route SHALL mint or
   consume a hub token. *Check:* the route table's hub entries are `GET` only, a
   scan of `orchestration/web/` finds no token mint and no token spend while the
@@ -4408,20 +4507,24 @@ NOT be shared with a common project.
   `type="password"` field, and the host command present as text inside no form.
 - R-OG-12.4 The page SHALL show usage as a percentage with its reset (session,
   `weekly_all`, 7-day window, monthly subscription); an exhausted quota SHALL
-  show the refusal date and the reading taken at the CLI's last call. Refused in
-  this build (`RS-06`): no usage probe leaves the machine. *Check:* the
-  R-OG-12.4 row renders one `not in this build` row naming this clause
-  (R-OG-13.5), and the crawl records no outbound request.
+  show the refusal date and the reading taken at the CLI's last call, and every
+  reading SHALL carry the source it came from and the time it was taken. *Check:*
+  a stub CLI status report renders its percentage, its window and its reset date,
+  a page load shows the last reading with its source and its time, and the crawl
+  records no outbound request. *(Superseded: `S1-46` withdraws `RS-06`'s refusal
+  of this clause; the withdrawn sentence is quoted once in that item.)*
 - R-OG-12.5 Where a provider publishes no percentage (Antigravity), the page
   SHALL show the hub's own measure: tokens used in the current window, an
-  estimate drawn from exhausted windows, and the runs behind it. Refused in this
-  build (`RS-06`). *Check:* the R-OG-12.5 row renders one `not in this build` row
-  naming this clause, and the seeded tokens-used figure is absent from every
-  served body.
-- R-OG-12.6 A "Test" button SHALL report the number of models detected. Refused
-  in this build (`RS-06`): the probe needs a live provider call. *Check:* the
-  R-OG-12.6 row renders one `not in this build` row naming this clause, and a
-  disconnected card still renders its state.
+  estimate drawn from exhausted windows and the runs behind it, labelled as an
+  estimate. *Check:* a provider with no percentage renders the three values and
+  the estimate label, and a provider that publishes one renders no estimate.
+  *(Superseded: `S1-46` withdraws `RS-06`'s refusal of this clause.)*
+- R-OG-12.6 A "Test" button SHALL report the number of models detected, on one
+  confirmed click and through the service, and SHALL answer with the card's state
+  and one sanitized `Error: ` line when the provider cannot be reached. *Check:*
+  a stub provider answers with the number of its models, an unreachable one
+  renders its state and one `Error: ` line, and no test leaves the machine.
+  *(Superseded: `S1-46` withdraws `RS-06`'s refusal of this clause.)*
 - R-OG-12.7 For an agent not yet connected (Qwen Code, Kimi Code), the page SHALL
   show how to sign in from a WSL terminal: `qwen`, then `kimi login --region
   global`, or the optional host script `./host_bridge/agent_clis_setup.sh`, which
@@ -4437,23 +4540,28 @@ NOT be shared with a common project.
   `http://127.0.0.1:11434/v1` only, because Ollama has no authentication.
   *Check:* the port is not reachable on another address.
 - R-OG-13.3 The card SHALL list models with size and quantization, with
-  "Measure", "Download" and "Uninstall". Refused in this build (`RS-06`): each is
-  an egress or a process spawn. *Check:* the three controls each render their
-  confirmation, and confirming one renders one `not in this build` row naming
-  R-OG-13.3 with the model list unchanged.
+  "Measure", "Download" and "Uninstall", each acting once after a confirmation
+  that names the model and its size in GB, and the list SHALL reflect the result
+  of the action. *Check:* the three controls each render their confirmation, a
+  confirmed download and a confirmed uninstall each change the list once, and a
+  declined confirmation changes nothing. *(Superseded: `S1-46` withdraws
+  `RS-06`'s refusal of this clause.)*
 - R-OG-13.4 "Measure" SHALL probe native tool calls: a model that answers with a
   native tool call MAY serve agent runs through OpenCode; one that answers in
-  text SHALL be limited to Discussions. The selection rule is delivered, the
-  probe is refused in this build (`RS-06`). *Check:* a text-only model cannot be
-  selected for a run on seeded model state, and confirming a "Measure" renders
-  one `not in this build` row naming R-OG-13.4.
-- R-OG-13.5 A control refused in this build SHALL render as one `not in this
-  build` row naming the clause that refuses it, and no acceptance check SHALL
-  assert the behaviour of a refused control: a refused clause is verified by its
-  refusal rendering, never by the action it describes. *Check:* each of
-  R-OG-12.4, R-OG-12.5, R-OG-12.6, R-OG-13.3 and R-OG-13.4 renders exactly one
-  `not in this build` row naming its own clause, and a planted refusal row that
-  names no clause makes the scan redden.
+  text SHALL be limited to Discussions, and the card SHALL show both verdicts.
+  *Check:* a text-only model cannot be selected for a run on seeded model state,
+  a confirmed "Measure" renders both verdicts, and a probe that cannot answer
+  leaves the model's verdict unset with its reason. *(Superseded: `S1-46`
+  withdraws `RS-06`'s refusal of this clause.)*
+- R-OG-13.5 A control that cannot act SHALL render disabled with its reason, a
+  sentence naming the clause it cannot meet, and no acceptance check SHALL assert
+  the behaviour of a disabled control: a disabled clause is verified by its
+  disabled rendering and its reason, never by the action it describes. *Check:*
+  each control whose clause names a precondition renders disabled with one reason
+  sentence naming that clause, the enabled control answers its action once
+  confirmed, and a planted control that renders enabled with no reason reddens
+  the scan. *(Superseded: `S1-46` restates this clause; `RS-06`'s "refused in
+  this build" wording is withdrawn.)*
 
 ### D.13 Open points (decided at v2.1)
 

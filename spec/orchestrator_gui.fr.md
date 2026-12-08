@@ -123,9 +123,16 @@ jamais partagés avec un projet commun.
 **Nouveau en v2.5.** Les cinq contrôles fournisseurs refusés auparavant
 agissent (R-OG-12.4 à 12.6, 13.3, 13.4), les actions de la page fonctionnent sur
 cet hôte (R-OG-16), l'utilisation est lue selon R-OG-17, et dix thèmes sont
-proposés (R-OG-18). La page d'un run montre ses phases
-le transcript lisible de chacune et le plan (R-OG-19). Une fenêtre de lancement choisit un
-agent et un modèle par phase (R-OG-20).
+proposés (R-OG-18). La page d'un run montre ses étapes,
+le transcript lisible de chacune et le plan (R-OG-19). Une fenêtre de lancement
+choisit un agent et un modèle par étape (R-OG-20).
+
+## Version et journal des changements
+
+| Version | Date | Changement |
+| --- | --- | --- |
+| `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-46` ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
+| `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
 
 ## Comment ça tourne
 
@@ -559,37 +566,41 @@ un projet commun.
   contrôles, focus, jauges), sans ressource externe ni style ou script en ligne.
   *Check* : les paires calculées passent pour les dix ; une paire plantée échoue.
 
-### 19. Phases d'un run et transcript lisible (R-OG-19)
+### 19. Étapes d'un run et transcript lisible (R-OG-19)
 
-- R-OG-19.1 La page d'un run SHALL montrer ses phases dans l'ordre (plan,
+Une **étape** est ici une ligne de la table `steps` du run - plan, plan-review,
+approval, implement, review, validate, dans l'ordre où la console les consigne -
+et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
+
+- R-OG-19.1 La page d'un run SHALL montrer ses étapes dans l'ordre (plan,
   plan-review, approval, implement, review, validate), chacune avec son état,
-  son nombre de tentatives et sa durée, la phase en cours étant marquée, en texte
+  son nombre de tentatives et sa durée, l'étape en cours étant marquée, en texte
   et pas seulement en couleur. *Check* : un run de test à états variés affiche les
-  six phases avec les valeurs du magasin.
-- R-OG-19.2 Choisir une phase, ou une de ses tentatives, SHALL ouvrir le
+  six étapes avec les valeurs du magasin.
+- R-OG-19.2 Choisir une étape, ou une de ses tentatives, SHALL ouvrir le
   transcript de cette seule action, lisible par un humain : dans l'ordre, avec qui
   parle (agent, outil, console), les messages de l'agent en texte continu (les
   fragments recollés), chaque appel d'outil sur une ligne avec son résultat et un
   détail dépliable, les réflexions repliées, les erreurs mises en évidence, aucun
   JSON brut ; la vue brute reste à un clic. *Check* : un message en trois
   fragments s'affiche comme un paragraphe, aucune accolade JSON n'apparaît, et
-  aucune ligne d'une autre phase n'est présente.
-- R-OG-19.3 La vue d'une phase en cours SHALL suivre en direct, et le masquage des
+  aucune ligne d'une autre étape n'est présente.
+- R-OG-19.3 La vue d'une étape en cours SHALL suivre en direct, et le masquage des
   secrets s'applique comme à R-OG-5.4. *Check* : un enregistrement ajouté apparaît
   sans rechargement, et un secret planté est masqué dans les deux vues.
 - R-OG-19.4 La page d'un run SHALL permettre de lire son plan, le fichier que la
   console écrit dans `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), mis en forme
-  (titres, listes, tableaux) dès la phase plan ; tant qu'il n'existe pas, la page
+  (titres, listes, tableaux) dès l'étape plan ; tant qu'il n'existe pas, la page
   SHALL le dire. Les secrets sont masqués et aucun HTML du fichier n'est exécuté.
   *Check* : un plan de test affiche titres et tableau ; un run sans plan le dit ;
   une balise plantée s'affiche en texte.
 
-### 20. Fenêtre de lancement et modèle par phase (R-OG-20)
+### 20. Fenêtre de lancement et un agent et un modèle par étape (R-OG-20)
 
 - R-OG-20.1 Un bouton « Nouveau run » SHALL ouvrir une fenêtre de navigateur à part
   avec le formulaire (un fichier spec de R-OG-11 ou une demande saisie, la phase
-  `dev` ou `prod`, l'agent et le modèle de chaque phase). Après le lancement
-  confirmé, la même fenêtre SHALL suivre le run : phases, transcripts et plan
+  `dev` ou `prod`, un agent et un modèle pour chaque étape). Après le lancement
+  confirmé, la même fenêtre SHALL suivre le run : étapes, transcripts et plan
   (R-OG-19). *Check* : une fenêtre s'ouvre, un lancement confirmé crée un run, la
   fenêtre l'affiche.
 - R-OG-20.2 Le formulaire SHALL permettre de choisir, pour plan, plan-review,
@@ -598,9 +609,9 @@ un projet commun.
   construire, avec un « appliquer à toutes ». *Check* : deux choix différents sont
   tous deux enregistrés.
 - R-OG-20.3 La console SHALL accepter le même choix en ligne de commande, le garder
-  avec le run, l'utiliser à chaque tentative de la phase, y compris après resume
+  avec le run, l'utiliser à chaque tentative de l'étape, y compris après resume
   ou retry, et montrer sur la page quel agent et quel modèle ont produit chaque
-  tentative. *Check* : avec des agents bouchons, chaque phase reçoit son modèle et
+  tentative. *Check* : avec des agents bouchons, chaque étape reçoit son modèle et
   le garde après retry.
 - R-OG-20.4 Seuls les agents et modèles utilisables sur la machine SHALL être
   sélectionnables ; les autres sont désactivés avec la raison (R-OG-13.5). Un
@@ -608,6 +619,6 @@ un projet commun.
   en ACP, modèles locaux avec outils natifs, R-OG-13.4) SHALL être pris en charge
   par la console quand ce client est installé. Le développeur SHALL vérifier avec
   les versions installées comment chaque agent liste et choisit un modèle. Un
-  choix devenu indisponible SHALL faire échouer la phase en le nommant, sans
+  choix devenu indisponible SHALL faire échouer l'étape en le nommant, sans
   bascule silencieuse. *Check* : un modèle indisponible n'est pas sélectionnable,
   un modèle disparu échoue avec son nom.

@@ -115,6 +115,11 @@ AMENDED_BLOCKS = (
     ("### 11.8 Forced continuation in dev (normative)", 1),
     # `S1-39`: earlier findings at planning, one id.
     ("### 11.9 Earlier findings at planning (normative)", 1),
+    # `S1-43` (`v2.5.0`): section 22 gains three ids - the confirmed gesture and
+    # the peer's user id, the one egress and its custody, and the agent and model
+    # a step runs with - so a mint without its keyword or its check reddens here.
+    ("## 22. The console's web surface and its two declared listeners (normative)",
+     15),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -471,6 +476,10 @@ class RequirementDisciplineTests(unittest.TestCase):
         # in the new section 22, `R-A-42`..`-53`, one web surface and its two
         # declared listeners.
         declared += [f"R-A-{number:02d}" for number in range(42, 58)]
+        # The v2.5.0 request's amendment set (`S1-43`): three mints in section 22
+        # - one confirmed gesture and the peer's own user id, the one egress and
+        # its custody, and one agent and one model per step.
+        declared += [f"R-A-{number:02d}" for number in range(58, 61)]
         self.assertEqual(ids, declared)
         for held in ("R-A-22", "R-A-28", "R-A-29"):
             self.assertNotIn(held, ids, "a held id is not a landed id")
@@ -493,7 +502,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 42)]
+        expected = [f"S1-{number:02d}" for number in range(1, 47)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
