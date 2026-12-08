@@ -1401,6 +1401,18 @@ lists two increments, then one, then none and finds three `implement` attempts
 and a completed run with no retry allowed, finds exit 1 when the list does not
 shrink, and finds no further attempt after a stop request.
 
+### 11.8 Forced continuation in dev (normative)
+
+**R-A-56 (a dev run does not loop on a refused check).** In phase `dev`, when
+`review` or `validate` returns a structured failure after two consecutive
+failures of that step, the console SHALL record the attempt as passed, append its
+findings to `docs/tasks/run-<RUN_ID>-decisions.md` and continue; a result that
+lists remaining increments, a missing verdict and phase `prod` are unaffected.
+*Check:* `tests/test_orchestration_dev_force.py` finds the third consecutive
+refusal accepted in `dev` and refused in `prod`, finds a result with remaining
+increments untouched, finds the count restarting after a pass, and reads the
+findings in the decisions file.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -3987,6 +3999,11 @@ in prose and the naive count does not reproduce.
     version moves to `v2.4.0`. The file `orchestrator_gui.md` under `spec/`
     carries the `R-OG-*` clauses of Part D as the working specification of a run.
     No requirement id is minted; the `S1` markers run to 37.
+
+38. **S1-38 - a dev run stops looping on a refused check.** A run returned from
+    `review` to `implement` thirteen times on minor findings. New section 11.8
+    and `R-A-56`. The `S1` markers run to 38 and the requirement ids to
+    `R-A-56`.
 
 Two consequences worth stating once, because they are easy to lose:
 

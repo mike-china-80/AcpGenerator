@@ -41,6 +41,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A `dev` run no longer loops on a refused check: the third `review` or `validate`
+  refusal in a row is accepted and recorded as a reservation (`R-A-56`).
+
 - The served tier's `ROUTE_TABLE` is a pattern table: placeholders compile once
   into anchored segment classes, the path is never percent-decoded, a known path
   with a foreign method answers `405` with its own `Allow`, and the process log

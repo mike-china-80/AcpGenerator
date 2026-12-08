@@ -236,8 +236,9 @@ def step_prompt(store, run, step, operator_answers=None):
             f"reversible option, record it in docs/tasks/run-{run['id']}-decisions.md (choice, "
             "reason, question for the operator; open findings as reservations with owner and "
             "reopen condition), commit it and continue. Answers the operator wrote in that "
-            "file are binding. A defect that implement can fix still fails review. Never "
-            "commit a secret."
+            "file are binding. A defect that implement can fix still fails review. A result "
+            "marked accepted in dev with reservations is closed: do not fail a later step "
+            "for those findings. Never commit a secret."
         )
     if step["status"] == "stopped" and step["thread_id"]:
         sections.append(
