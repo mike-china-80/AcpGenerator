@@ -22,12 +22,11 @@ from pathlib import Path
 # The one authority-path literal (`D-33`, `Part B §20.1 V4`).
 AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
-# The blob the specification gate and the ITSO review are owed at. Measured on
-# the committed text of `T2a-1` (`2621e1b`), the write that admits the console's
-# web surface and its two declared listeners (Part A section 22).
-PINNED_COMMIT = "2621e1b805d72fe214923f2c420c85682e8b3897"
-AUTHORITY_SHA256 = "47d2e0b888b9802a8f5ad92b5660b6b8bb23bb34443614c22ae08aced04df323"
-AUTHORITY_LINE_COUNT = 3964
+# The blob the specification gate and the ITSO review are owed at: the write of
+# `S1-31` (delivery merge source, release v2.3.1).
+PINNED_COMMIT = "f284dd30bfe9e0b723a63b07cef343c34ee4449b"
+AUTHORITY_SHA256 = "343574a1f2ac33f968b2705e788721a1e1333b6735f4943bab094ad38a876329"
+AUTHORITY_LINE_COUNT = 3971
 
 PINNED = "pinned"
 MOVED = "moved"
