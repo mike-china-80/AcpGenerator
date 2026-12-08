@@ -90,7 +90,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 2009 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at this code** — 184.691 s and 187.441 s launched as a **concurrent pair**, then 177.003 s, 177.261 s and 173.457 s, the last two after the carrier edits (§21.2) — and the census that matters is the aggregate: **thirteen full discovers at `96597d6` across three sessions gave ten green and three red**, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect` with the seeded root directory absent (`file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2`), against **five green of five at this code** — the same five timings this row prints above (184.691 s and 187.441 s as a concurrent pair, then 177.003 s, 177.261 s and 173.457 s), each `Ran 2009 tests`, `OK (skipped=11)`, exit 0 — (`RG-51`, `RG-53`, `RG-56`, `RD-228`). Floor 1860 met on every run (`RD-80`). Green is stated as a census and never as an identity: this note said the `7671b43` flake was absorbed by a retry, and it was not (`RG-46`, `RG-48`). Before this round `Ran 2004 tests` at `96597d6`, `Ran 2001 tests` at `7671b43`, `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (§16.2); this round adds five items and removes none (`2004 + 5 = 2009`, `RD-212`…`RD-216`) |
+| Project driver, full discover | **At the tree these carriers describe — `e669edf`, the merge commit — `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in three runs of the reconcile round (187.996 s, 211.905 s and 203.376 s, the last two after the carrier edits); `2012 + 4 = 2016`, the four items coming from the merged `task/dev-force-continue` (`RD-252`, §24.2).** Every other figure in this row is the census its own commit measured: three green of three at `fd7388c` (`Ran 2012 tests`, §23.2); five of five at `9286db3` (`Ran 2011 tests`); **thirteen full discovers at `96597d6` across three sessions gave ten green and three red**, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect` with the seeded root directory absent (`file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2`); five green of five at `5bf8a24` (`Ran 2009 tests`, 184.691 s and 187.441 s as a concurrent pair, then 177.003 s, 177.261 s and 173.457 s, §21.2); `Ran 2004 tests` at `96597d6`, `Ran 2001 tests` at `7671b43`, `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (§16.2). Floor 1860 met on every run (`RD-80`). Green is stated as a census and never as an identity: this note said the `7671b43` flake was absorbed by a retry, and it was not (`RG-46`, `RG-48`, `RG-51`, `RG-53`, `RG-56`, `RD-228`) |
 | Documentation and static-scan modules | the **named** set `test_static_scans`, `test_web_static_scans`, `test_achat_static_scans`, `test_spec_authority`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs` → `Ran 146 tests`, `OK`, 2.327 s, one run — the reproducible figure that replaces the `Ran 139 tests` row the tenth review could neither reproduce nor refute (`RG-47`'s evidence-gap row) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
@@ -99,7 +99,7 @@ no test is skipped and no assertion is weakened to make that fit.
 | Transport seam | one round trip at `socket.socketpair()` and the named refusal on the absence branch, no endpoint byte created on either (`RD-66`) |
 | Wedged peer | a service that connects and never answers raises the one unavailability, and the reading loop ends on its own timeout; both proved with the timeout patched to 0.05 s |
 | Header totality | `400` (malformed line), `414` (70 000-byte request line), `431` (refused header block), `501` (`TRACE`) and `505` (`HTTP/9.9`) each carry the five headers, `nosniff`, `X-Frame-Options: DENY` and no `Server:` line; a request line carrying **no** version, or the retired `HTTP/0.9`, is answered `400` with the same five headers instead of the bare `Forbidden.` body it used to answer, and putting the library's own `parse_request` back reddens that item (`RG-37`); a `HTTP/0.9` line whose header block the library refuses — 101 headers, or a 65 536-byte header line — answers **one** `431` with the five headers, one access line and no `Server:`, where the seventh-review fix answered a bare 30-byte body and then a complete `400` (`RG-39`, `RD-185`) |
-| Authority and working spec | unchanged: `1f721272…5420`, 4572 lines and `efceb487…c49ea`, 626 lines; no re-pin owed |
+| Authority and working spec | authority **moved by the merge of `task/dev-force-continue`**: `950124c7…86e2`, **4589** lines, written at `869ffad` (`S1-38`, `R-A-56`) and re-pinned by `b338210`, `pins.verdict()` = `pinned`; working spec `efceb487…c49ea`, 626 lines, unchanged by this run. This run writes neither file, so no re-pin pair of its own is owed; the ITSO verdict must be re-issued at the new blob (`RD-250`, `RS-234`, §24.2) |
 | `docker` under `tests/` and `orchestration/web/` | zero occurrences |
 | Key absence, read path | five read bodies and the stderr stream carry no suffix of four or eight characters of the planted key; the audit row carries an eight-character prefix and no token; the store **does** hold the planted key, because redaction happens at read and not at write (the paired control), so this row evidences the read path and not the write limb; none of the nine names is tracked by git |
 | Clean tree after the suite | confirmed before each commit |
@@ -265,10 +265,10 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 2001 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at this code** (174.424 s, 175.284 s, 169.582 s, 169.941 s, 167.990 s — §19.2), after `Ran 1997 tests` at `35567bb` (175.8 s; §18.2), `Ran 1995 tests` on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
+| 2 | full discover | at the tree these carriers describe (`e669edf`): `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in one run of the reconcile round, 187.996 s (§24.2). The figures that follow are the per-commit census: `Ran 2001 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at that code** (174.424 s, 175.284 s, 169.582 s, 169.941 s, 167.990 s — §19.2), after `Ran 1997 tests` at `35567bb` (175.8 s; §18.2), `Ran 1995 tests` on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
-| 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
+| 5 | authority and working-spec digests | working spec `efceb487…c49ea`/626, unchanged; authority **moved by the merge**: `950124c7…86e2`/**4589** at `869ffad`, re-pinned by `b338210`, `pins.verdict()` = `pinned` (`RD-250`, `RS-234`). This run writes neither file |
 | 6 | byte identity across the read crawl | asserted in `test_web_read_api`, with the paired `recover=True` control |
 | 7 | `git grep -n docker -- tests/ orchestration/web/` | 0 |
 | 8 | every `HTTPConnection(` in `tests/` resolves to loopback | confirmed; none uses another address |
@@ -851,6 +851,60 @@ stays as the control. No plant is left applied.
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin pair owed, no `spec/` or `old_spec/` write |
 | Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `git grep -n docker -- tests/ orchestration/web/` → 0; `orchestration/`, `acpgen/`, `achat/` untouched |
 | Not claimed | the `deliver-stale-*` leak (`RS-230`), the unattributed red (`RS-231`) and the standing limitations of §5 are unchanged: no browser, rendered pixel, contrast, focus traversal or AT pass; no real `AF_UNIX` bind; no `0600`/`0700` evidence; no container; no live Ollama |
+
+## 24. The reconcile of the merged task branch
+
+The console merged `task/dev-force-continue` into this branch after the thirteenth-review fix commit:
+merge **`e669edf`**, carrying `S1-38` and `R-A-56` (a `dev` run does not loop on a refused check),
+four new items in `tests/test_orchestration_dev_force.py`, three `orchestration/` files outside the
+console tier — `__main__.py`, `backends.py`, `delivery.py` — a fourth, `pins.py`, carrying the new
+pin, and a written release authority. This round is the reconcile and it delivers no increment
+change: `W0`…`W7` stand as `RD-96`…`RD-101` delivered them, every closure of §23 stands, no clause
+changes bucket, and coverage stays 55 behavioural + 5 refusal-rendered + 3 deferred of 63
+(`RS-88`). The merge is another task's approved work and this run does not review it; what this run
+owes is that its own carriers stop describing a tree that is no longer the one on disk
+(`RD-249`…`RD-253`). Findings: none returned to this step; reservations `RS-234`…`RS-236`.
+
+### 24.1 What the merge changes, and how each carrier answers it
+
+| Change | Carrier | Answer |
+| --- | --- | --- |
+| the release authority moved: `1f721272…5420` / 4572 → **`950124c7…86e2` / 4589** (written at `869ffad`) | `orchestration/pins.py` re-pinned by `b338210`; §4 and the validate checklist's item 5 of this note; the register's blob row and §5 | the new blob is recorded where the old one stood, `pins.verdict()` reads `pinned`, and the ITSO verdict is recorded as owed at the new blob rather than carried over (`RD-250`, `RS-234`) |
+| four items added by the merged module, so the suite reads `Ran 2016` where the thirteenth-review fix read `Ran 2012` | §4, §24.2, the register's §5.16 | `2012 + 4 = 2016`, with the cause measured — `test_orchestration_dev_force` loads **4** items — and the eight verification modules unmoved at 320 (`RD-252`) |
+| three product files outside the console tier, and `R-A-56`'s acceptance appending to the register at run time | §4's scope rows, the register's §2.39 | named rather than absorbed: `orchestration/web/` and `acpgen/` are byte-identical to `9286db3`, and the console's own writer is recorded as `RS-235` |
+| `git rev-list --merges main..HEAD` now reads **1** where every earlier row read 0 | §4, the register's §5.16 | the count is printed with the commit it names (`e669edf`), and the per-round rows keep their own figures rather than being rewritten (`RD-251`) |
+
+### 24.2 Gate rows measured at `e669edf`
+
+| Measurement | Result |
+| --- | --- |
+| Full discover, project driver | `Ran 2016 tests in 187.996s`, `211.905s` and `203.376s` — the last two after the carrier edits of this round — each `OK (skipped=11)`, exit 0; floor 1860 met |
+| Twelve-module guard set, one run per tree | `Ran 197 tests in 94.769s`, `108.215s` and `104.226s`, `OK`, no skip line, exit 0, all three |
+| Documentation and static-scan modules, one run | the named seven: `Ran 146 tests in 2.407s`, `OK`, exit 0 |
+| Eight verification modules, from the loader | 24 / 44 / 30 / 40 / 24 / 29 / 74 / 55 = **320**; `test_web_server` **46**; `test_orchestration_delivery` **11** |
+| The fixture's population, after the runs | `build/tmp/console-fixtures` **0** trees / **0** files / **0** bytes; `%TEMP%\console-fixture-*` **0**; no survivor line in any run's stderr |
+| Authority and working spec | `950124c7…86e2` / **4589** at `869ffad`, re-pinned by `b338210`, `pins.verdict()` = `pinned`; `efceb487…c49ea` / 626 unchanged; no `spec/` or `old_spec/` write of this run's own |
+| Scope | merges **1** (`e669edf`); tags at `HEAD` 0; no version branch; `PENDING` empty with 23 declared modules on disk; `git grep -n docker -- tests/ orchestration/web/` → 0; `orchestration/web/` and `acpgen/` byte-identical to `9286db3` |
+| `--root <absent>` | exit **1**, one `Error: ` line, nothing created |
+| Clean tree | `git status --porcelain` empty before and after every run |
+
+### 24.3 What this round does not claim
+
+- **No ITSO verdict at the new authority blob.** The thirteenth review's security verdict was issued at
+  `1f721272…5420` and binds to that blob; the blob on disk is `950124c7…86e2`, so the verdict is owed
+  again and `RS-14` stays `WITHHELD`, now at the new blob (`RS-234`).
+- **No independent verdict of this commit.** The tester and the ITSO approved `fd7388c`; `e669edf` adds
+  the merged branch's four product files, its four items and the moved authority beside them, and the
+  next `review` must approve **this** commit on its own evidence (`RS-236`).
+- **No claim about the merged work.** `R-A-56`'s behaviour, its four items and the authority write are
+  another task's; this run exercises them through the suite and reports the count, nothing more.
+- **The register is written by the console at run time.** `delivery.record_reservation()` appends its
+  own block when a `dev` run accepts a repeatedly refused check, outside this file's numbering and
+  structure (`RS-235`).
+- **`RS-230` and `RS-231` stand** as §23 left them: the `deliver-stale-*` family still writes in the
+  system temporary directory, and the actor that clears fixture trees is still unattributed.
+
+---
 
 ## Annex — the eight modules and their floors
 

@@ -90,6 +90,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   providers, local Ollama model and open points. `AGENTS.md` names its owners.
 - `orchestration start --max-retries` defaults to **50** instead of 3 (source:
   operator request; `spec/acpgen_and_monitor.spec` `S1-28`).
+- **The v2.4.0 carriers describe the tree they ship on, not the one before the merge** (source:
+  `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`): the console merged
+  `task/dev-force-continue` into the task branch (`e669edf`, `S1-38`, `R-A-56`), which moved the
+  release authority to `950124c7…86e2` / **4589** lines — re-pinned in `b338210`, so
+  `pins.verdict()` reads `pinned` — and added four items. The task note, the release document and
+  the run's register now state the merged tree: `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in three
+  full discovers at this tree, and
+  `0` trees, `0` files and `0` bytes left under `build/tmp/console-fixtures` after the run, with
+  `2012 + 4 = 2016` accounted for by `test_orchestration_dev_force`. Each earlier round keeps the
+  figure it measured at its own commit. No increment moves, no clause changes bucket, and the
+  eight verification modules stay at 320 items (`RD-249`…`RD-253`); the ITSO verdict is owed at
+  the new authority blob (`RS-234`).
 
 ### Fixed
 
