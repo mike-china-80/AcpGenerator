@@ -23,10 +23,10 @@ from pathlib import Path
 AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # The blob the specification gate and the ITSO review are owed at: the write of
-# `S1-31` (delivery merge source, release v2.3.1).
-PINNED_COMMIT = "045643fa2639e909420cdaec17742cdf6b1691cf"
-AUTHORITY_SHA256 = "a01dee043df33297177df1098cb055e24161eecbc83b1fb97fd71bd6a94abf25"
-AUTHORITY_LINE_COUNT = 4605
+# `S1-40` (release v2.5.0).
+PINNED_COMMIT = "678e6742268c9cecfe9c84eff8e57205ab6a503e"
+AUTHORITY_SHA256 = "b62f4f9b1ab674c37d52845c4e02f23fb0d232b74e0c507fa2a4127f109cc777"
+AUTHORITY_LINE_COUNT = 4609
 
 PINNED = "pinned"
 MOVED = "moved"
