@@ -7,14 +7,14 @@ phase `dev`.
 
 ```bash
 cd /mnt/c/DEV/AcpGenerator
-git switch task/orchestrator-gui 2>/dev/null || git switch -c task/orchestrator-gui
+git switch task/orchestrator-gui-w2 2>/dev/null || git switch -c task/orchestrator-gui-w2
 
-REQUEST='Implement spec/orchestrator_gui.spec (component v2.0).
-Goal: deliver as fast as possible, small increments, more iterations follow.
+REQUEST='Implement Part D (R-OG, component v2.1) of old_spec/acpgen_and_monitor.spec.
+Goal: deliver as fast as possible, small increments, all delivered by this run.
 Apply the operator answers in docs/tasks/orchestrator-gui-decisions.md and reuse
-the plan work already committed on this branch.
+the plan work already committed under docs/plans/.
 The release authority and the older specs live in old_spec/; leave them there.
-Work on branch task/orchestrator-gui and leave the worktree committed.'
+Work on branch task/orchestrator-gui-w2 and leave the worktree committed.'
 
 RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
 echo "$RUN_ID" > .acp-orchestrator/last-run-id

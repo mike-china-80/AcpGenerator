@@ -10,6 +10,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Release version `v2.3.2` (`S1-36`).
+- The specification mirrors describe the run plan file, incremental runs and
+  Part D, and the Part C pointer names `old_spec/monitoring.spec` (`S1-35`).
+- A run split into increments no longer completes after the first one: the
+  console goes back to `implement` while `validate` lists increments still to
+  deliver (`R-A-55`).
+- The orchestration console writes the plan of each run to
+  `docs/plans/run-<RUN_ID>-plan.md` after the `plan` and `plan-review` steps and
+  commits that file alone on the task branch (`R-A-54`).
+- The orchestrator web component specification is now Part D of
+  `old_spec/acpgen_and_monitor.spec` (`S1-32`), with the same `R-OG-*` ids and
+  the same standing (draft, not in force). The separate component file under
+  `spec/` is removed; its two readable mirrors point to Part D.
 - Every file of `spec/` except `orchestrator_gui.*` moved to `old_spec/`
   (source: operator request), contents unchanged. The release authority is
   still in force, now read from `old_spec/acpgen_and_monitor.spec`.

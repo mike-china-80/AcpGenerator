@@ -1,6 +1,6 @@
 # Achat web CLI — human-readable mirror (English)
 
-> Derived from spec/achat-web-cli.spec — the .spec file is the single authority;
+> Derived from old_spec/achat-web-cli.spec — the .spec file is the single authority;
 > this mirror states no rule the .spec does not state.
 
 ## What this is
@@ -42,8 +42,8 @@ unvalidated LLM output.
 ## Where the rules live
 
 All normative clauses and acceptance criteria are in
-[spec/achat-web-cli.spec](achat-web-cli.spec). Run monitoring and control of this
-CLI are specified in [spec/monitoring.spec](monitoring.spec); the web/Docker
+[old_spec/achat-web-cli.spec](achat-web-cli.spec). Run monitoring and control of this
+CLI are specified in [old_spec/monitoring.spec](monitoring.spec); the web/Docker
 interface over the ACP is out of scope, because Part A section 2 of
-[spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) admits no network
+[old_spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) admits no network
 listener besides the L5 local desktop monitoring GUI.

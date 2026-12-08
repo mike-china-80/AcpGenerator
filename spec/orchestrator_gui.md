@@ -1,8 +1,8 @@
 # Orchestrator GUI — human-readable mirror (English)
 
-> **Not in force:** this mirror is not the authority. The component text it mirrors, `spec/orchestrator_gui.spec`, is **component version v2.1**, a draft not in force; the governing authority is `old_spec/acpgen_and_monitor.spec`.
+> **Not in force:** this mirror is not the authority. The component text it mirrors, Part D of `old_spec/acpgen_and_monitor.spec`, is **revision v2.1**, a draft not in force.
 >
-> Derived from `spec/orchestrator_gui.spec` — the .spec file is the single authority; this mirror states no rule the .spec does not state.
+> Derived from Part D of `old_spec/acpgen_and_monitor.spec` — that part is the single authority; this mirror states no rule it does not state.
 >
 > History: the text of versions v1.0 to v1.2 was withdrawn from `spec/` at `bf2a923`. It was restored at v2.0 and is now at v2.1, still a draft, not in force.
 
@@ -27,6 +27,9 @@ only; the container limb was deferred to the next cycle (R-OG-14.5).
   run exits 1 in `prod`; in `dev` nothing blocks and the step runs again. To answer at the keyboard, ask
   for it with `start RUN_ID --stdin`. `create` never asks. A failed step is retried up to
   50 times by default (`--max-retries`).
+- The console writes each run's plan to `docs/plans/run-<RUN_ID>-plan.md`
+  (R-A-54). A run split into increments continues until none is left and is
+  delivered only then (R-A-55).
 - `create`, `start <spec-file>` and `sandbox run` carry `--phase {dev,prod}`:
   the phase is recorded at run creation (`runs.phase`, provenance
   `runs.phase_source` — `explicit` with an operand, `default` otherwise,
@@ -140,8 +143,7 @@ record (R-OG-14.5).
 ## Where the rules live
 
 All normative clauses, route tables, requirement IDs (`R-OG-*`) and acceptance
-checks are in [spec/orchestrator_gui.spec](orchestrator_gui.spec), component
-version v2.1, a draft not in force. That text cites the governing authority
-[acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec), and
+checks are in Part D of [acpgen_and_monitor.spec](../old_spec/acpgen_and_monitor.spec), revision
+v2.1, a draft not in force. The rest of that file is the governing authority, and
 [AGENTS.md](../AGENTS.md) carries the project build team workflow and the blob
 pin. The monitoring.spec GUI is not built.

@@ -1,6 +1,6 @@
 # CLI d'achat web — miroir lisible par un humain (français)
 
-> Derived from spec/achat-web-cli.spec — le fichier .spec est l'unique autorité ;
+> Derived from old_spec/achat-web-cli.spec — le fichier .spec est l'unique autorité ;
 > ce miroir n'énonce aucune règle que le .spec n'énonce pas.
 
 ## Ce que c'est
@@ -44,8 +44,8 @@ sortie LLM non validée.
 ## Où sont les règles
 
 Toutes les clauses normatives et critères d'acceptation sont dans
-[spec/achat-web-cli.spec](achat-web-cli.spec). Le monitoring et le contrôle des
-runs de ce CLI sont spécifiés dans [spec/monitoring.spec](monitoring.spec) ;
+[old_spec/achat-web-cli.spec](achat-web-cli.spec). Le monitoring et le contrôle des
+runs de ce CLI sont spécifiés dans [old_spec/monitoring.spec](monitoring.spec) ;
 l'interface web/Docker au-dessus de l'ACP est hors périmètre, la section 2 de
-la Part A de [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec)
+la Part A de [old_spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec)
 n'admettant aucun écouteur réseau hormis la GUI locale de monitoring L5.

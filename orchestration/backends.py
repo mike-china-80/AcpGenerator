@@ -42,7 +42,9 @@ STEP_TASKS = {
         "assignments from the primary thread. Include scope, task order and ownership, decisions, "
         "and concrete acceptance checks. Collect specialist contributions in Markdown responses for "
         "task notes to prepare after approval. In the summary, record each role's input or why it had "
-        "no impact or was unavailable. Identify material decisions and any required-role gaps for review."
+        "no impact or was unavailable. Identify material decisions and any required-role gaps for review. "
+        "Write the complete plan as Markdown in your final message, before the OUTCOME line: the "
+        "console saves that message as the run's plan file."
     ),
     "plan-review": (
         "Review the draft plan in read-only mode with the Project Lead (team_lead). Reuse the recorded "
@@ -53,12 +55,18 @@ STEP_TASKS = {
         "thread. Return the "
         "complete revised plan for operator approval, including the checks and each role's contribution "
         "or reason for no impact or unavailability. Return ok=false if a material decision or a "
-        "required-role gap remains unresolved. Identify what the operator needs to decide or authorize."
+        "required-role gap remains unresolved. Identify what the operator needs to decide or authorize. "
+        "Write the complete revised plan as Markdown in your final message, before the OUTCOME "
+        "line, with every increment of the request: the console saves that message as the run's plan "
+        "file. This run delivers all the increments, one after another: never end the cycle or "
+        "defer an increment after the first one, except what the operator excluded."
     ),
     "implement": (
         "The operator explicitly approved the reviewed plan through the orchestration console. "
         "Implement only that plan and run the assigned checks. If scope must change, return "
-        "ok=false with an explanation for the operator. Give the task-note owner the Markdown "
+        "ok=false with an explanation for the operator. When the plan is split into increments, "
+        "implement the next ones not delivered yet; a previous validate finding lists them. "
+        "The full plan is the run's plan file under docs/plans/. Give the task-note owner the Markdown "
         "contributions for docs/tasks/<id>.md and hand the Documentalist the version documentation "
         "inputs for docs/releases/vX.Y.Z.md when included in the approved plan. Report files and results."
     ),
@@ -66,13 +74,16 @@ STEP_TASKS = {
         "Review the working-tree diff against the approved plan in read-only mode. Use the tester "
         "for independent acceptance verification and the ITSO (itso) for independent security review. "
         "Return verification contributions in Markdown for the task-note owner. Report defects, regressions "
-        "and missing evidence. Return ok=false for blocking findings."
+        "and missing evidence. Return ok=false for blocking findings. Judge the increments "
+        "implemented so far: increments still to come are not findings."
     ),
     "validate": (
         "Validate each approved acceptance criterion against concrete evidence in read-only mode. "
         "State its status, evidence and any gap, including task-note and version-document evidence "
         "for the approved scope. Return ok=false for unresolved blockers or missing "
-        "mandatory evidence."
+        "mandatory evidence. Always add \"remaining\": [\"...\"] to the OUTCOME: the names of the "
+        "planned increments not delivered yet, or [] when all are. The console goes on with "
+        "implement until that list is empty."
     ),
 }
 
@@ -280,6 +291,7 @@ class Codex:
         self.env = env
         self.client = None
         self.last_questions = []
+        self.last_message = ""
 
     @property
     def process(self):
@@ -358,6 +370,7 @@ class Codex:
                 if item["type"] == "agentMessage":
                     agent_message = item["text"]
             if method == "turn/completed" and params["turn"]["id"] == turn_id:
+                self.last_message = agent_message
                 status, result, self.last_questions = self._outcome(params["turn"], agent_message)
                 return status, result
 
@@ -417,6 +430,7 @@ class VibeAcp:
         self.env = env
         self.client = None
         self.last_questions = []
+        self.last_message = ""
 
     @property
     def process(self):
@@ -503,6 +517,7 @@ class VibeAcp:
             if message.get("id") == prompt_id:
                 if "error" in message:
                     raise WorkflowError(f"session/prompt: {message['error'].get('message', 'failed')}")
+                self.last_message = agent_message
                 status, result, self.last_questions = self._outcome(
                     (message.get("result") or {}).get("stopReason"), agent_message
                 )

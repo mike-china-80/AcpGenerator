@@ -93,9 +93,16 @@ and feeds the answers into the next attempt's prompt
 - `show RUN_ID STEP` prints the attempt history and results; `list` prints all
   run IDs.
 
+## Incremental runs
+
+When the plan is split into increments, `validate` lists the ones still to
+deliver and the console goes back to `implement` until the list is empty. The run
+is delivered once, after the last increment. A cycle that shortens the list costs
+no retry; one that does not costs one against `--max-retries`.
+
 ## Delivery (merge, push, release)
 
-The console delivers finished work itself — it never commits (the agent
+The console delivers finished work itself — it commits only the run plan, `docs/plans/run-<RUN_ID>-plan.md` (the agent
 commits on the `task/*` branch with the Mistral Vibe trailer), but when a run
 completes on a `task/*` branch, `start` automatically merges the branch into
 the repository's default branch (`main` here, resolved as described in

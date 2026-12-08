@@ -141,13 +141,13 @@ with the Functional Analyst:
   between that content and the code. The **ITSO** is the redaction reviewer for
   its security clauses. Neither role settles a clause of the other's dimension
   without the other's review.
-- **Component-spec ownership.** Every file under `spec/` that carries a
+- **Component-spec ownership.** Every file under `old_spec/` that carries a
   `Component version` row and no `Version` row gets exactly one accountable
   owner — content by the **developer**, security redaction by the **itso**,
   verdict by the **spec_specialist** — and the owner is named here by path:
   `old_spec/monitoring.spec` (Part C) and `old_spec/achat-web.spec` (the `achat`
-  web-purchase component). `spec/orchestrator_gui.spec` (the orchestrator web
-  UI, a draft not in force) is named on the same terms. A component spec MUST NOT carry a `Version` row, MUST
+  web-purchase component). The orchestrator web UI has no file of its
+  own: it is Part D of the authority, a draft not in force. A component spec MUST NOT carry a `Version` row, MUST
   NOT be named by `AUTHORITY_SPEC_PATH`, and MUST be reviewed by a role other
   than its only writer. A file that carries a `Component version` row and that
   no line above names reopens the question — that is what the ownership

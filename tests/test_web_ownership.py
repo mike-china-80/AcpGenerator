@@ -4,7 +4,7 @@
 and this predicate over it. The predicate is the acceptance check itself:
 
 * the component-spec set is **derived** from the enumeration — every file under
-  ``spec/`` that carries a ``Component version`` row and no ``Version`` row —
+  ``old_spec/`` that carries a ``Component version`` row and no ``Version`` row —
   and never typed, so a withdrawal of one file moves the set without amending a
   constant here;
 * every derived path is named in the ownership bullet, which is what ``0 unnamed
@@ -25,7 +25,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SPEC_DIR = REPO_ROOT / "spec"
+SPEC_DIR = REPO_ROOT / "old_spec"
 AGENTS_MD = REPO_ROOT / "AGENTS.md"
 
 # The two header rows, line-anchored on the row label, exactly as the specs
@@ -58,7 +58,7 @@ def component_specs(spec_dir):
 
 
 def spec_files(spec_dir):
-    """Every file under ``spec/``, derived, for the universe-first assertion."""
+    """Every file under ``old_spec/``, derived, for the universe-first assertion."""
 
     return sorted(
         path.relative_to(Path(spec_dir).parent).as_posix()
@@ -77,9 +77,9 @@ def ownership_bullet(text):
 
 
 def named_specs(bullet):
-    """Every ``spec/<name>.spec`` path the bullet names."""
+    """Every ``old_spec/<name>.spec`` path the bullet names."""
 
-    return sorted(set(re.findall(r"spec/[\w.-]+\.spec", bullet)))
+    return sorted(set(re.findall(r"old_spec/[\w.-]+\.spec", bullet)))
 
 
 def unnamed(derived, named):
@@ -99,7 +99,7 @@ class ComponentSpecOwnershipPredicateTests(unittest.TestCase):
         self.assertGreater(
             len(spec_files(SPEC_DIR)),
             0,
-            "an empty spec/ passes every subset test vacuously",
+            "an empty old_spec/ passes every subset test vacuously",
         )
         self.assertGreater(
             len(self.derived),
@@ -124,7 +124,7 @@ class ComponentSpecOwnershipPredicateTests(unittest.TestCase):
 
     def test_the_set_is_derived_and_not_typed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tree = Path(tmp) / "spec"
+            tree = Path(tmp) / "old_spec"
             shutil.copytree(SPEC_DIR, tree)
             derived_before = component_specs(tree)
             (tree / "neither-row.spec").write_text(
@@ -149,7 +149,7 @@ class ComponentSpecOwnershipPredicateTests(unittest.TestCase):
             )
             self.assertEqual(
                 component_specs(tree),
-                sorted(derived_before + ["spec/new-component.spec"]),
+                sorted(derived_before + ["old_spec/new-component.spec"]),
                 "a new component spec joins the set with no code change",
             )
 
@@ -159,21 +159,21 @@ class ComponentSpecOwnershipPredicateTests(unittest.TestCase):
         )
         self.assertNotEqual(planted, self.bullet, "the planting must change the text")
         self.assertIn(
-            "spec/monitoring.spec",
-            unnamed(["spec/monitoring.spec"], named_specs(planted)),
+            "old_spec/monitoring.spec",
+            unnamed(["old_spec/monitoring.spec"], named_specs(planted)),
             "an ownerless Part C spec must redden the predicate",
         )
 
     def test_a_component_spec_outside_the_bullet_reddens(self):
         self.assertIn(
-            "spec/brand-new.spec",
-            unnamed(["spec/brand-new.spec"], self.named),
+            "old_spec/brand-new.spec",
+            unnamed(["old_spec/brand-new.spec"], self.named),
             "a component spec the bullet does not name must redden the predicate",
         )
 
     def test_the_purchase_spec_is_named_before_it_exists(self):
         self.assertIn(
-            "spec/achat-web.spec",
+            "old_spec/achat-web.spec",
             self.named,
             "the bullet names the component spec the next increment lands",
         )

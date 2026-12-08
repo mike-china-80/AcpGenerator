@@ -1,8 +1,8 @@
 """Delivery: merge a finished task branch into the integration branch, push, and
 cut a release.
 
-The console never commits: the agent commits its work on the `task/*` branch
-(with the Mistral Vibe trailer); delivery only fetches, merges `--no-ff` into
+The agent commits its work on the `task/*` branch (with the Mistral Vibe
+trailer); the console commits one file only, the run plan. Delivery only fetches, merges `--no-ff` into
 the integration branch in a temporary worktree, pushes, verifies the published
 ref with `ls-remote`, and optionally creates the `vX.Y.Z` release branch +
 annotated tag at the published commit.
@@ -29,7 +29,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import pins
+from . import pins, transcripts
 
 
 class DeliveryError(Exception):
@@ -106,6 +106,43 @@ def current_task_branch(workspace, git_fn=None):
     except OSError:
         return None
     return branch if branch.startswith("task/") else None
+
+
+def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
+    """Write the plan an agent returned to `docs/plans/` (spec Part A section 11.6).
+
+    The final message is redacted and written without its `OUTCOME:` line. On a
+    `task/*` branch that one file is committed by path, so delivery still finds a
+    clean worktree. Best-effort: a plan that cannot be written or committed is
+    reported and never fails the step.
+    """
+    body = "\n".join(
+        line for line in (message or "").splitlines()
+        if not line.lstrip().upper().startswith("OUTCOME:")
+    ).strip()
+    if not body:
+        return None
+    relative = Path("docs") / "plans" / f"run-{run['id']}-plan.md"
+    name = relative.as_posix()
+    text = (
+        f"# Plan of run {run['id']}\n\n"
+        f"Written by the orchestration console from the `{step}` step ({status}), "
+        f"phase {run['phase']}.\n\n"
+        f"## Request\n\n{run['request'].strip()}\n\n## Plan\n\n{body}\n"
+    )
+    git = git_fn or default_git
+    try:
+        path = Path(workspace) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(transcripts.redact_text(text), encoding="utf-8", newline="\n")
+        log(f"{step}: plan written to {name}")
+        if current_task_branch(workspace, git):
+            git(workspace, "add", "--", name)
+            if git(workspace, "diff", "--cached", "--quiet", "--", name, check=False).returncode:
+                git(workspace, "commit", "-m", f"docs(plan): run {run['id']}, {step}", "--", name)
+    except (DeliveryError, OSError) as exc:
+        log(f"{step}: plan file not recorded ({exc})")
+    return relative
 
 
 def _plausible_branch_name(name):

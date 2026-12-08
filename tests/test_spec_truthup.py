@@ -76,6 +76,9 @@ EXPECTED_LABELS = (
     "RAW",
 )
 
+# The heading that opens the web component, the last part of the authority.
+PART_D = "## Part D — The orchestrator web component"
+
 # The four words the Part C pointer must not use (plan C6).
 PART_C_FORBIDDEN = ("removed", "legacy", "superseded", "informational")
 
@@ -115,6 +118,10 @@ AMENDED_BLOCKS = (
     # record and the release gate, five ids. The heading sits in Part A, before
     # `## Part B`, so the part letter the pin declares is `A`.
     ("## 21. Security review record and the release gate (normative)", 5),
+    # `S1-33`: the console writes the run plan file, one id.
+    ("### 11.6 Run plan file (normative)", 1),
+    # `S1-34`: a split run continues to its last increment, one id.
+    ("### 11.7 Incremental delivery (normative)", 1),
 )
 
 # The Part A version-history trail, which is not a numbered section: R-A-06 lives
@@ -492,13 +499,15 @@ class RequirementDisciplineTests(unittest.TestCase):
         # The console GUI's component v2.1 landing (`T2a-1`, `S1-30`): twelve mints
         # in the new section 22, `R-A-42`..`-53`, one web surface and its two
         # declared listeners.
-        declared += [f"R-A-{number:02d}" for number in range(42, 54)]
+        declared += [f"R-A-{number:02d}" for number in range(42, 56)]
         self.assertEqual(ids, declared)
         for held in ("R-A-22", "R-A-28", "R-A-29"):
             self.assertNotIn(held, ids, "a held id is not a landed id")
 
     def test_no_uppercase_keyword_lives_outside_a_requirement_item(self):
-        keywords = len(KEYWORD_RE.findall(self.text))
+        # Part D is the folded component text: its keywords belong to `R-OG-*`
+        # items, measured by `WebComponentPartTests`.
+        keywords = len(KEYWORD_RE.findall(self.text.split(PART_D)[0]))
         items = len(REQUIREMENT_RE.findall(self.text))
         self.assertEqual(
             keywords,
@@ -513,7 +522,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 32)]
+        expected = [f"S1-{number:02d}" for number in range(1, 37)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -732,8 +741,8 @@ class PostImplementationRegisterTests(unittest.TestCase):
         self.assertEqual(self.text.count(self.REGION_START), 1)
         self.assertEqual(
             len([line for line in rows if re.match(r"^### 11\.", line)]),
-            5,
-            "five numbered headings under section 11",
+            7,
+            "seven numbered headings under section 11",
         )
         doubled = self.text.replace(
             self.HEADING_14, f"{self.HEADING_14}\n\n{self.HEADING_14}", 1
@@ -935,7 +944,10 @@ class PartCPointerTests(unittest.TestCase):
         self.assertIn("spec/monitoring.spec", body)
 
     def test_a_forbidden_word_reddens_the_pointer_check(self):
-        planted = self.text + "\nThe legacy copy is kept for reference.\n"
+        heading = "## Part C — Programme monitoring"
+        planted = self.text.replace(
+            heading, heading + "\n\nThe legacy copy is kept for reference.", 1
+        )
         self.assertEqual(forbidden_words_in_part_c(planted), {"legacy": 1})
 
     def test_the_component_text_left_this_file(self):
@@ -954,6 +966,24 @@ class PartCPointerTests(unittest.TestCase):
         self.assertIn("Expiry", record, "the expiry")
         self.assertIn("v1.16", record, "the identifier the extraction carries")
         self.assertIn("7cd2307b998067815fc87375fbfa96252416363891ff12151d0360f933cfe576", record)
+
+
+class WebComponentPartTests(unittest.TestCase):
+    """`S1-32`: the web component lives in Part D and in no file of its own."""
+
+    def setUp(self):
+        self.part = _block(_text(AUTHORITY), PART_D)
+
+    def test_every_og_item_carries_its_check(self):
+        items = re.split(r"^(?=- R-OG-)|^(?=##)", self.part, flags=re.M)
+        items = [item for item in items if item.startswith("- R-OG-")]
+        self.assertGreater(len(items), 60)
+        ids = [item.split()[1] for item in items]
+        self.assertEqual(len(set(ids)), len(ids), "an id is stated once")
+        self.assertEqual([i for i in items if "*Check:*" not in i], [])
+
+    def test_the_component_has_no_file_of_its_own(self):
+        self.assertEqual(list(REPO_ROOT.glob("*spec/orchestrator_gui.spec")), [])
 
 
 class TranslatedComponentSpecTests(unittest.TestCase):
@@ -976,7 +1006,7 @@ class TranslatedComponentSpecTests(unittest.TestCase):
                 continue
             for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
                 matches.append((path.name, found.group(1)))
-        self.assertEqual(matches, [(AUTHORITY.name, "2.3.1")])
+        self.assertEqual(matches, [(AUTHORITY.name, "2.3.2")])
 
     def test_a_planted_version_row_reddens_the_uniqueness(self):
         with tempfile.TemporaryDirectory() as temporary:
