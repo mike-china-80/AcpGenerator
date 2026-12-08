@@ -90,7 +90,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1997 tests`, `OK (skipped=11)`, exit 0 at this tree (175.8 s; §18.2), after `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on **five consecutive runs** at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s — the rows and the guard figures are in §16.2, and those five runs are the sixth-review code's) — the two items these fixes add are the header-refusal item and the stall-branch control (`1995 + 2 = 1997`, nothing removed), on top of the fifth-review round's five items — four in `test_web_security` and one in `test_web_gate`, with one item renamed (`RG-33`, `RD-175`) — and the seventh-review round's one, the version-less request line (`1994 + 1 = 1995`); floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`, `RS-172`, `RS-182`) |
+| Project driver, full discover | **five full discovers at this code, all green**: `Ran 2001 tests in 174.424s`, `175.284s`, `169.582s` (three consecutive, before the carrier edits), `169.941s` (during them) and `167.990s` (the last; the carrier wording changed after it, and the documentation and static-scan predicate modules re-ran green: `Ran 139 tests`, `OK`), each `OK (skipped=11)`, exit 0 (§19.2). Green is stated as **this census**, not as an identity, because the ninth review measured **2 red of 6** full discovers at `35567bb` in two independent sessions at `test_web_security.MutatingRouteTests.test_each_mutating_route_answers_503_with_one_line_and_no_change` → `support/web_fixtures.snapshot` → `connect` → `sqlite3.OperationalError: unable to open database file` (`RG-41`, `RS-200`): the fixture now retries that open three times and names itself if it still fails (`RD-194`), and the census above is what this step measured. Before this round `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s — §16.2); the four items these fixes add are the two fixture items in `test_web_server`, the empty-request-line item and the early-tail item (`1997 + 4 = 2001`, nothing removed, `RD-198`); floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`, `RS-172`, `RS-182`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
@@ -264,7 +264,7 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1997 tests`, `OK (skipped=11)`, exit 0 at this code (175.8 s; §18.2), after `Ran 1995 tests` on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
+| 2 | full discover | `Ran 2001 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at this code** (174.424 s, 175.284 s, 169.582 s, 169.941 s, 167.990 s — §19.2), after `Ran 1997 tests` at `35567bb` (175.8 s; §18.2), `Ran 1995 tests` on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
@@ -623,6 +623,48 @@ red-first lines are §18.1.
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause added |
 | Scope | no merge, no tag, no version branch; only the task branch at `HEAD` (`RD-77`) |
 
+## 19. The ninth review's four defects, and their closure
+
+[run-b4123a8825d5-review-9.md](../plans/run-b4123a8825d5-review-9.md) verified the eighth
+review's two rows at `35567bb` — both **closed** on measurement, on both interpreters and by
+both independent sessions — and returned four defects, all fixable by this step. All four
+are closed here; **four items are added** and none removed (`1997 + 4 = 2001`). No increment
+is at stake: all eight `W0`…`W7` criteria were green at `35567bb` and stay green. The
+decisions are `RD-194`…`RD-198`; `RS-200`, `RS-201` and `RS-193` close by their own reopen
+conditions (register §2.30). Gate rows are §19.2, red-first lines §19.1.
+
+| Finding | What the review returned | What closes it | Where |
+| --- | --- | --- | --- |
+| `RG-41` — Medium. The gate identity does not reproduce: 2 red of 6 full discovers at one fixture | two independent sessions read `FAILED (errors=1, skipped=11)` at `test_web_security.MutatingRouteTests.test_each_mutating_route_answers_503_with_one_line_and_no_change` → `support/web_fixtures.snapshot` → `connect` → `sqlite3.OperationalError: unable to open database file`, while `test_web_security` alone was green 53/53, and three carriers stated a flat green — a reservation records an absence, it does not license a claim no second session reproduces | `web_fixtures.connect` takes the `RD-152` shape: three attempts 0.05 s apart, the failed one forgotten, and the last failure re-raised carrying the path, `os.name`, the `errno`/`winerror`/`sqlite_errorname` attributes and whether the file **and** its directory exist at that instant — so an occurrence the retry does not absorb names itself. Two items in `test_web_server` hold each limb, and the carriers state the census instead of an identity. The mechanism stays **unnamed**: it was not reproducible on demand, and this note does not claim it was found (`RD-194`) | `tests/support/web_fixtures.py`, `tests/test_web_server.py` |
+| `RG-42` — Low. The reason recorded for the stall control item is measurably false, and the mode it excludes is deterministic | the early-tail mode answers `200` in **3 of 3** repeats at 0.60 / 0.90 / 1.00 s, so a behavioural item was available and was not what shipped | one item runs the shipped rotating shape at a **local** `EARLY_TAIL_PAUSE = 0.6` s, asserts the `200` the tier answers after reading the declared body all at once, that the service was called exactly once (the body was forwarded, not refused), and the sentence the miss would carry; `stall_message` takes an explicit `pause` so that sentence prints the pause the observation used, and the control item pins the argument. The reason `RD-187` records for that control (`RD-186`'s round) is amended in place to "the shipped pause cannot reach it, so the control measures it at a pause that does" (`RD-195`) | `tests/test_web_security.py` |
+| `RG-43` — Low. The refused-route plant limb names one cause for two misses | at a pause inside the one-second budget the plant keeps its `403` and nothing is discarded, so "the plant kept an answer the reset discards" named the reset for a tail that landed **inside** the budget | `plant_message` branches on the observation: a kept answer (the deadline was never spent) or a plant that answers nothing either (it no longer separates the shipped read from the pre-fix one). The control item reads both sentences and asserts the refused item routes its plant through it; the elapsed-time alternative was rejected because it would pin a wall-clock band into a budget whose margin this host has already moved twice (`RS-179`, `RS-180`) (`RD-196`) | `tests/test_web_security.py` |
+| `RG-44` — Low. `RD-185`'s premise — the empty request line's one answer — is asserted by no item | the property is the reason the `send_error` normalisation was chosen over gating the guard on the parsed result, and `grep` found no item behind it, so it could regress unobserved | one item beside the version-less one sends `b"\r\n\r\n"` and requires exactly one `HTTP/1.0 400` with the five headers, no `Server:` and one access line, with `_declared_version` removed as its plant (`RD-197`) | `tests/test_web_security.py` |
+
+### 19.1 Red-first lines measured in the ninth-review fix round
+
+| Finding | Line |
+| --- | --- |
+| `RG-41` | with the pre-fix `connect` in place: `sqlite3.OperationalError: unable to open database file` straight out of the fixture after **one** attempt, and `AssertionError: 1 != 3 : unable to open database file` for the diagnostic item — no path, no interpreter, no existence fact. Shipped: three attempts, the connection opens, `snapshot(root)["runs"] == 1`, and a permanent refusal reads `unable to open database file; 3 attempts on the fixture's store [path=… file_exists=False directory_exists=True os.name=nt]` |
+| `RG-42` | at the class constant instead of the local pause: `AssertionError: 400 != 200 : the tail was past the one-second budget after all: the tier answered 400 where the all-at-once mode answers 200, so 1.2 s was not inside the budget; body 'HTTP/1.0 400 Bad Request\r\nDate: Tue, 08 '`. Shipped: `200` at 0.6 s with one service call and the budget sentence naming `0.6 s` and `200` |
+| `RG-43` | at a 0.9 s pause, where the subject passes and only the plant reddens: `AssertionError: 403 != 0 : the plant kept the answer (403) and nothing was discarded: the tail landed inside the one-second budget, so the pre-fix read drained it and the deadline was never spent; body 'HTTP/1.0 403 Forbidden\r\nDate: Tue, 08 De'` |
+| `RG-44` | against the pre-`RG-39` handler (the library's own `parse_request` and no `_declared_version`): `AssertionError: False is not true : the answer carries no status line: ''` — the library returns `False` for a line with no word and writes nothing. Shipped: 445 bytes, one `HTTP/1.0 400`, five headers, no `Server:`, one access line |
+
+### 19.2 Gate rows measured at this commit
+
+| Measurement | Result |
+| --- | --- |
+| Full discover, project driver | **five runs at this code, all green**: `Ran 2001 tests in 174.424s`, `175.284s`, `169.582s` (three consecutive, before the carrier edits), `169.941s` (during them) and `167.990s` (the last; the carrier wording changed after it, and the documentation and static-scan predicate modules re-ran green: `Ran 139 tests`, `OK`), each `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`); `1997 + 4 = 2001`, nothing removed (`RD-198`) |
+| Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** (was 318), every module `OK` |
+| Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line, re-measured after each round of carrier edits — 92.270 s, 87.192 s, 90.264 s, 92.702 s and 88.228 s (`RD-81`); neither touched module is a member |
+| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site or skip decorator added |
+| The round's items | **4** added `def test_`, **0** removed; **0** removed line matching `assert` or `skip`; `1997 + 4 = 2001` |
+| The fixture's retry | two attempts refused then the real open: the connection opens and the snapshot reads one run; three refusals raise one sentence carrying the path, `file_exists`, `directory_exists` and `os.name` |
+| The early-tail mode | `200` at 0.6 s with one forwarded body — the mode `RD-186` called unreachable, measured at a pause inside the one-second budget |
+| Header totality, the empty line | one `400` with the five headers and one access line for `b"\r\n\r\n"`; planted, zero status lines |
+| Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed, no `spec/` or `old_spec/` write (`RD-63`) |
+| Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
+| Scope | no merge, no tag, no version branch; only the task branch at `HEAD` (`RD-77`) |
+
 ## Annex — the eight modules and their floors
 
 | Module | Increment | Items (was) |
@@ -634,10 +676,12 @@ red-first lines are §18.1.
 | `test_web_profiles` | `W3` | 24 |
 | `test_web_providers` | `W4` | 29 |
 | `test_web_service` | `W5` | 74 (was 71) |
-| `test_web_security` | `W6` | 53 (was 51) |
+| `test_web_security` | `W6` | 55 (was 53) |
 
-The eight modules now total **318** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 53), the two items
-added by these fixes being `RG-39`'s header-refusal item and `RG-40`'s branch control. The
-twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
-`skipped=0` at this commit, unchanged (§10 item 4); it is not a row of this table,
-which counts the eight verification modules of the increments.
+The eight modules now total **320** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 55): the two items
+added by the ninth-review fixes are `RG-44`'s empty-request-line item and `RG-42`'s
+early-tail item. `RG-41`'s two fixture items live in `test_web_server`, which belongs to the
+increments' lane but not to this table's eight. The twelve-module guard set, read as one
+run, re-measured `Ran 197 tests`, `OK`, `skipped=0` at this commit, re-measured after each round of carrier edits (92.270 s, 87.192 s, 90.264 s, 92.702 s, 88.228 s), unchanged
+(§10 item 4); it is not a row of this table, which counts the eight verification modules of
+the increments.

@@ -32,6 +32,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import views  # noqa: E402
 from orchestration.web import gate, reader, server  # noqa: E402
 
@@ -186,6 +187,76 @@ class RunningServer:
                     break
                 chunks.append(chunk)
         return b"".join(chunks).decode("latin-1")
+
+
+class FixtureStoreOpenTests(unittest.TestCase):
+    """`RG-41`, `RS-200`: the harness's own store open is retried, and it says why.
+
+    Two of six full-discover runs at `35567bb`, read in two independent sessions,
+    answered `FAILED (errors=1, skipped=11)` at a mutating-route item whose first
+    act is a snapshot of the seeded root, and the traceback ended at the fixture:
+    `sqlite3.OperationalError: unable to open database file`, while the module on
+    its own was green 53/53. The fixture opened once, with no retry and no
+    diagnostic, so the mechanism stayed unnamed for four rounds and the green under
+    plan §10.1 became a claim a second session could not reproduce.
+    """
+
+    def test_a_transient_refusal_is_retried_and_the_store_still_opens(self):
+        """Two refusals then the real open: the fixture absorbs the transient."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            seeder.seed(root, runs=1, running=False, questions=False)
+            refused = sqlite3.OperationalError("unable to open database file")
+            original = sqlite3.connect
+            attempts = []
+
+            def flaky(*args, **kwargs):
+                attempts.append(args)
+                if len(attempts) < fixtures.CONNECT_ATTEMPTS:
+                    raise refused
+                return original(*args, **kwargs)
+
+            with mock.patch.object(fixtures.sqlite3, "connect", flaky):
+                connection = fixtures.connect(root)
+            try:
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
+                )
+            finally:
+                connection.close()
+            self.assertEqual(len(attempts), fixtures.CONNECT_ATTEMPTS, attempts)
+            self.assertEqual(fixtures.snapshot(root)["runs"], 1,
+                             "the snapshot reads the retried store")
+
+    def test_the_last_failure_names_the_path_the_interpreter_and_the_existence(self):
+        """A retry that succeeds leaves nothing behind: the last failure must explain.
+
+        The same class `RD-152` fixed by failing on the last error, so a real
+        breakage still reddens: this item refuses all three attempts and reads the
+        sentence a session would have to work from.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            state_file = root / fixtures.STATE_FILE
+            refused = sqlite3.OperationalError("unable to open database file")
+            calls = []
+
+            def always_refused(*args, **kwargs):
+                calls.append(args)
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused):
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    fixtures.connect(root)
+        sentence = str(caught.exception)
+        self.assertEqual(len(calls), fixtures.CONNECT_ATTEMPTS, sentence)
+        self.assertIn(str(state_file), sentence)
+        self.assertIn(f"os.name={os.name}", sentence)
+        self.assertIn("file_exists=False", sentence)
+        self.assertIn("directory_exists=True", sentence)
+        self.assertIn("unable to open database file", sentence)
 
 
 class PageTests(unittest.TestCase):

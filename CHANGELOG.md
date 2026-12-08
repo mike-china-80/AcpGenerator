@@ -161,6 +161,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   terminal; the `--no-stdin` flag is removed; `create` no longer asks whether to resume; the `acpgen` application
   step and delivery's `git` calls get no stdin. See
   `docs/tasks/console-never-waits-stdin.md`.
+- **The suite's own console fixture could fail a full discover under load, and three
+  failure sentences named the wrong cause** (source: `spec/orchestrator_gui.md`, phase
+  `dev` of run `b4123a8825d5`, `RG-41`…`RG-44`): `tests/support/web_fixtures.connect`
+  retries a refused store open three times and re-raises the last failure with the path,
+  the interpreter and whether the file and its directory exist at that instant, so the
+  red that two of six full discovers produced at `35567bb` no longer fails the run and an
+  occurrence the retry does not absorb names itself (`RD-194`). The two stalled-body
+  items' failure messages branch on what the client read — the reset, the tail landing
+  inside the one-second budget, or a plant that kept its answer — and a new item measures
+  the early-tail mode at a local 0.6 s pause instead of recording that no shipped pause
+  reaches it (`RD-195`, `RD-196`); an empty request line is pinned as one `400` carrying
+  the five headers, which is the premise the `send_error` normalisation was chosen on
+  (`RD-197`).
 
 ### Added
 

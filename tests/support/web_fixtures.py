@@ -17,10 +17,12 @@ served transcript is the same shape the renderer's own tests use.
 
 import hashlib
 import http.client
+import os
 import socket
 import sqlite3
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import support.renderer_fixtures as renderer_fixtures
@@ -215,10 +217,65 @@ def sentinel_transcript(root, run_id, step="plan", attempt=1):
     )
 
 
-def connect(root):
-    """A short-lived connection to a seeded store, for a fixture that needs SQL."""
+#: How many times a fixture retries a store open before it gives up (`RG-41`).
+#: The shape `RD-152` uses for the same class: three attempts, and the attempt
+#: that failed is forgotten rather than counted.
+CONNECT_ATTEMPTS = 3
 
-    return sqlite3.connect(Path(root) / STATE_FILE)
+#: How long the fixture waits between two attempts. Short enough that three cost
+#: a fraction of a second on an unloaded box, long enough to outlast the transient
+#: OS refusal that produced `sqlite3.OperationalError: unable to open database
+#: file` in two of six full-discover runs at `35567bb`.
+CONNECT_RETRY_SECONDS = 0.05
+
+
+def store_diagnostics(state_file, error=None):
+    """What the next round needs when the retry does not absorb the failure.
+
+    `RG-41` measured the red twice at two sessions and never named the mechanism,
+    because the raised sentence was the library's own seven words. A retry alone
+    would hide the next occurrence the same way this one was hidden, so the last
+    failure carries the path, whether the file and its directory exist **at that
+    instant**, the interpreter, and whatever error attributes the platform set.
+    """
+
+    state_file = Path(state_file)
+    attributes = [
+        f"{name}={getattr(error, name)}"
+        for name in ("errno", "winerror", "sqlite_errorname")
+        if getattr(error, name, None) is not None
+    ]
+    detail = (
+        f"path={state_file} file_exists={state_file.is_file()} "
+        f"directory_exists={state_file.parent.is_dir()} os.name={os.name}"
+    )
+    return f"[{detail}{' ' + ' '.join(attributes) if attributes else ''}]"
+
+
+def connect(root):
+    """A short-lived connection to a seeded store, for a fixture that needs SQL.
+
+    Retried, because the open refused twice under load at `35567bb` while the same
+    module was green on its own (`RG-41`, `RS-200`): a fixture that fails on a
+    transient turns the gate's green identity into a claim no second session can
+    reproduce. The last failure is re-raised with :func:`store_diagnostics`
+    attached, so an occurrence the retry does not absorb is diagnosable from the
+    failure line alone.
+    """
+
+    state_file = Path(root) / STATE_FILE
+    last = None
+    for attempt in range(1, CONNECT_ATTEMPTS + 1):
+        try:
+            return sqlite3.connect(state_file)
+        except sqlite3.Error as error:
+            last = error
+            if attempt < CONNECT_ATTEMPTS:
+                time.sleep(CONNECT_RETRY_SECONDS)
+    raise type(last)(
+        f"{last}; {CONNECT_ATTEMPTS} attempts on the fixture's store "
+        f"{store_diagnostics(state_file, last)}"
+    ) from last
 
 
 def copy_root(root, prefix="console-copy-"):

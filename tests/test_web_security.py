@@ -556,6 +556,40 @@ class HeaderTotalityTests(unittest.TestCase):
                     planted = self.running.raw(payload)
                 self.assertNotEqual(planted.count("HTTP/"), 1, planted)
 
+    def test_an_empty_request_line_is_answered_once_with_the_five_headers(self):
+        """`RD-185`'s premise, which no item asserted (`RG-44`).
+
+        `RD-185` rejected gating the version guard on the parsed result because the
+        base class writes nothing for a line with no word, so under that fix an
+        empty request line would answer nothing at all. That property is the reason
+        the `send_error` normalisation was chosen, and the review found no item
+        behind it: it could regress unobserved. Measured: 445 bytes, one
+        `HTTP/1.0 400`, the five headers, one access line `- - 400`; with
+        `_declared_version` planted out, 30 bytes and zero status lines.
+        """
+
+        access = io.StringIO()
+        with redirect_stdout(access):
+            raw = self.running.raw(b"\r\n\r\n")
+        head = raw.split("\r\n\r\n", 1)[0]
+        status_line = head.splitlines()[0] if head.splitlines() else ""
+        self.assertTrue(status_line.startswith("HTTP/"),
+                        f"the answer carries no status line: {raw[:60]!r}")
+        self.assertEqual(int(status_line.split(" ")[1]), 400, status_line)
+        self.assertEqual(raw.count("HTTP/"), 1,
+                         f"{raw.count('HTTP/')} responses for one empty request line")
+        for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                     "Referrer-Policy", "Cache-Control", "X-Frame-Options"):
+            self.assertIn(f"{name}:", head)
+        self.assertNotIn("Server:", head)
+        logged = access.getvalue().splitlines()
+        self.assertEqual(len(logged), 1,
+                         f"{len(logged)} access lines for one request: {logged}")
+        with mock.patch.object(server.ConsoleHandler, "_declared_version", lambda handler: None), \
+             redirect_stdout(io.StringIO()):
+            planted = self.running.raw(b"\r\n\r\n")
+        self.assertFalse(planted.startswith("HTTP/"), planted)
+
     def missing_headers(self, payload):
         """The five headers absent from one reply's head, in the clause's order."""
 
@@ -616,6 +650,13 @@ class MutatingRouteTests(unittest.TestCase):
     #: is ≤0.20 s (`RS-193`, `RG-40`). Both items therefore hand their failure to
     #: :meth:`stall_message`, which names the mode that happened.
     STALL_PAUSE = 1.2
+
+    #: A pause that lands the declared tail **inside** the one-second budget, so the
+    #: tier reads the body all at once - the mode `RD-186` used to call unreachable
+    #: (`RG-42`). Measured on this fixture: the rotating shape answers `200` from
+    #: 0.50 to 1.00 s and `400` from 1.05 s, so 0.6 s sits 0.4 s below the budget
+    #: boundary, the safer half of the band.
+    EARLY_TAIL_PAUSE = 0.6
 
     @classmethod
     def setUpClass(cls):
@@ -1019,7 +1060,7 @@ class MutatingRouteTests(unittest.TestCase):
                         "the plant, not the tier, is what bounds the wait",
                     )
 
-    def stall_message(self, expected, status, text):
+    def stall_message(self, expected, status, text, pause=None):
         """Name the miss that happened, not the one the round measured (`RG-40`).
 
         A stalled shape misses in one of two ways, and they read differently. The
@@ -1029,19 +1070,70 @@ class MutatingRouteTests(unittest.TestCase):
         status - the `200 != 400` the tester measured at pauses of 1.00, 0.90 and
         0.60 s. Explaining both with the close allowance would name the wrong cause
         for the second, which is `RG-34`'s defect in a narrower form.
+
+        ``pause`` defaults to the shipped :attr:`STALL_PAUSE`; the item that
+        observes the early-tail mode on purpose passes its own, so the sentence
+        prints the pause it actually used (`RG-42`).
         """
 
+        pause = self.STALL_PAUSE if pause is None else pause
         if status == 0:
             return (
-                f"no answer {self.STALL_PAUSE:.1f} s after the first half: the reset "
+                f"no answer {pause:.1f} s after the first half: the reset "
                 f"discarded it, so the pause landed outside the close allowance and "
                 f"this is not `RG-24` returning; body {text[:40]!r}"
             )
         return (
             f"the tail landed inside the one-second budget rather than past it: the "
             f"tier read the body all at once and answered {status} where this item "
-            f"expects {expected}, so {self.STALL_PAUSE:.1f} s was not past the "
+            f"expects {expected}, so {pause:.1f} s was not past the "
             f"budget; body {text[:40]!r}"
+        )
+
+    def early_tail_message(self, status, text):
+        """Name why the inside-the-budget shape did not reach that mode (`RG-42`).
+
+        The probe at :attr:`EARLY_TAIL_PAUSE` asserts a status the shipped tier only
+        answers when it read the declared body all at once, so a miss is either the
+        reset (the fixture's own latency, not the tier's behaviour) or a tail that
+        was past the budget anyway. Neither is "the tier forwards an unread body",
+        and saying so would be `RG-34`'s defect once more.
+        """
+
+        if status == 0:
+            return (
+                f"no answer {self.EARLY_TAIL_PAUSE:.1f} s after the first half: the "
+                f"reset discarded it, so this host is slower than the probe assumes "
+                f"rather than the mode being unreachable; body {text[:40]!r}"
+            )
+        return (
+            f"the tail was past the one-second budget after all: the tier answered "
+            f"{status} where the all-at-once mode answers 200, so "
+            f"{self.EARLY_TAIL_PAUSE:.1f} s was not inside the budget; "
+            f"body {text[:40]!r}"
+        )
+
+    def plant_message(self, status, text):
+        """Name which way a *plant* missed, rather than guessing (`RG-43`, `RS-201`).
+
+        The refused-route item's planted limb asserted one cause for two misses.
+        The plant restoring the pre-fix read loses the answer because nothing was
+        discarded and the tail landed *inside* the budget, in which case the plant
+        kept it (`403` here); or it answers nothing either, in which case the plant
+        no longer separates the shipped read from the pre-fix one. The two need
+        different sentences for the same reason the subjects do (`RG-40`).
+        """
+
+        if status == 0:
+            return (
+                f"the plant answered nothing either, so it no longer separates the "
+                f"shipped read from the pre-fix one: the pause was past the budget "
+                f"and the pre-fix read drained the tail anyway; body {text[:40]!r}"
+            )
+        return (
+            f"the plant kept the answer ({status}) and nothing was discarded: the "
+            f"tail landed inside the one-second budget, so the pre-fix read drained "
+            f"it and the deadline was never spent; body {text[:40]!r}"
         )
 
     def stalled(self, head, tail, stall):
@@ -1124,6 +1216,44 @@ class MutatingRouteTests(unittest.TestCase):
         self.assertIs(called.call_args[0][1]["confirm"], False, "the plant rewrote confirm")
         self.assertNotIn("max_bytes", called.call_args[0][1], "the plant dropped a field")
 
+    def test_a_tail_inside_the_budget_is_the_mode_the_control_reasons_about(self):
+        """`RD-186`'s premise measured, not assumed (`RG-42`).
+
+        `RD-186` recorded that no shipped pause can reach the early-tail mode
+        deterministically, which is why the control item reads the helper's strings
+        and the two call sites instead of the behaviour. The tester measured that
+        mode as deterministic - the rotating shape answers `200` in 3 of 3 repeats
+        at 0.60, 0.90 and 1.00 s - so the stated reason was false and the mode is
+        reachable. This item runs the shipped rotating shape at
+        :attr:`EARLY_TAIL_PAUSE` rather than at the class constant, and asserts both
+        halves of what a miss would report: the status the tier actually answered
+        after reading the declared body all at once, and the sentence the failure
+        would carry.
+        """
+
+        payload = json.dumps({"action": "rotate", "confirm": True, "max_bytes": 1}).encode()
+        half = len(payload) // 2
+        head = (
+            b"POST /api/transcripts/rotate HTTP/1.0\r\n"
+            b"Host: " + self.running.authority.encode() + b"\r\n"
+            b"Origin: " + self.running.origin.encode() + b"\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(payload)).encode() + b"\r\n\r\n" + payload[:half]
+        )
+        with mock.patch("orchestration.web.client.request",
+                        return_value={"code": bridge.OK, "action": "rotate"}) as called:
+            status, text = self.stalled(head, payload[half:], self.EARLY_TAIL_PAUSE)
+        self.assertEqual(status, 200, self.early_tail_message(status, text))
+        self.assertEqual(
+            called.call_count, 1,
+            "the tier read the whole declared body, so it forwarded it",
+        )
+        sentence = self.stall_message(400, status, text, pause=self.EARLY_TAIL_PAUSE)
+        self.assertIn("budget", sentence)
+        self.assertIn("200", sentence)
+        self.assertIn(f"{self.EARLY_TAIL_PAUSE:.1f} s", sentence)
+        self.assertNotIn("close allowance", sentence)
+
     def test_a_refused_route_whose_body_outlives_the_budget_keeps_its_answer(self):
         """`RG-24`'s second shape: `403` decided from the headers, body still inbound.
 
@@ -1153,8 +1283,10 @@ class MutatingRouteTests(unittest.TestCase):
             with mock.patch("orchestration.web.client.request",
                             side_effect=AssertionError("a service call")):
                 planted_status, planted_text = self.stalled(head, payload[10:], self.STALL_PAUSE)
-        self.assertEqual(planted_status, 0, planted_text[:40])
-        self.assertEqual(planted_text, "", "the plant kept an answer the reset discards")
+        self.assertEqual(
+            (planted_status, planted_text), (0, ""),
+            self.plant_message(planted_status, planted_text),
+        )
 
     def test_both_stall_misses_name_their_own_cause(self):
         """`RG-40`: the message branches on what the client saw, and both items use it.
@@ -1176,6 +1308,14 @@ class MutatingRouteTests(unittest.TestCase):
         self.assertIn("budget", early)
         self.assertIn("200", early)
         self.assertNotIn("close allowance", early)
+        self.assertIn("0.6 s", self.stall_message(400, 200, "", pause=0.6),
+                      "the sentence prints the pause the observation used")
+        kept = self.plant_message(403, "")
+        vacuous = self.plant_message(0, "")
+        self.assertNotEqual(kept, vacuous, "one sentence for two different plant misses")
+        self.assertIn("budget", kept)
+        self.assertIn("403", kept)
+        self.assertIn("plant", vacuous)
         for name in (
             "test_a_body_that_outlives_the_budget_is_a_400_and_keeps_its_answer",
             "test_a_refused_route_whose_body_outlives_the_budget_keeps_its_answer",
@@ -1183,6 +1323,10 @@ class MutatingRouteTests(unittest.TestCase):
             with self.subTest(item=name):
                 source = inspect.getsource(getattr(MutatingRouteTests, name))
                 self.assertIn("stall_message", source, f"{name} states one miss for both")
+        refused = inspect.getsource(
+            MutatingRouteTests.test_a_refused_route_whose_body_outlives_the_budget_keeps_its_answer
+        )
+        self.assertIn("plant_message", refused, "the refused plant states one miss for both")
 
 
 class TierAgreementTests(unittest.TestCase):
