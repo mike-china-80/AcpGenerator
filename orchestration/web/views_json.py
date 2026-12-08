@@ -217,20 +217,73 @@ def runs(store):
 
 
 def run_detail(store, run_id):
-    """`GET /api/runs/{id}`: the state word plus every step, decision included."""
+    """`GET /api/runs/{id}`: the state word plus every step, decision included.
+
+    Each step carries its attempt count, its derived duration and whether it is
+    the current one (`R-OG-19.1`), and the rows are ordered by
+    :data:`AGENT_STEP_ORDER` - the console's own six steps - rather than by the
+    order a listing happens to return. A duration with no finished timestamp is
+    `None`, never `0`.
+    """
 
     state, current = views.run_state(store, run_id)
     run = store.run(run_id)
     steps = []
     for step in store.steps(run_id):
         row = {name: step[name] for name in STEP_FIELDS if name in step.keys()}
+        row["attempt_count"] = len(store.history(run_id, step["name"]))
+        row["duration"] = step_duration(row)
+        row["current"] = current is not None and current["name"] == step["name"]
         steps.append(row)
+    steps.sort(key=lambda row: (
+        AGENT_STEP_ORDER.index(row["name"]) if row["name"] in AGENT_STEP_ORDER
+        else len(AGENT_STEP_ORDER),
+        row.get("ordinal") if isinstance(row.get("ordinal"), int) else 0,
+    ))
     return {
         "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
         "state": state,
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
     }
+
+
+def step_duration(step):
+    """A step's elapsed seconds, or ``None`` when it has not finished (`19.1`).
+
+    The subtraction is :func:`elapsed_seconds`' own, so the run page and the hub's
+    job list cannot disagree about what a duration is.
+    """
+
+    finished = step.get("finished")
+    if not finished:
+        return None
+    return elapsed_seconds(step.get("started"), [finished])
+
+
+def plan_text(workspace, run_id):
+    """The run's plan, masked, or ``""`` when no file exists (`R-OG-19.4`, `R-A-54`).
+
+    The path is the console's own: ``docs/plans/run-<RUN_ID>-plan.md`` under the
+    workspace. A run id that is not one segment cannot name a file - the check is
+    :func:`_safe_component`'s - so a served run id never escapes that directory.
+    """
+
+    root = _as_path(workspace)
+    if root is None or not _safe_component(str(run_id)):
+        return ""
+    try:
+        text = (root / PLAN_DIRECTORY / f"run-{run_id}-plan.md").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return mask(text)
+
+
+#: The console's six steps, in the order `R-OG-19.1` names them.
+AGENT_STEP_ORDER = ("plan", "plan-review", "approval", "implement", "review", "validate")
+
+#: Where the console writes each run's plan (`R-A-54`).
+PLAN_DIRECTORY = "docs/plans"
 
 
 def step_history(store, run_id, step):

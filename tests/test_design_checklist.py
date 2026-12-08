@@ -170,6 +170,10 @@ COMPONENT_NAMES = frozenset(
         "usage-gauge",
         "provider-action",
         "model-action",
+        # The two components `I3` of v2.5.0 ships (`RD-290`): the readable
+        # transcript of `R-OG-19.2`/`19.3` and the plan document of `R-OG-19.4`.
+        "transcript-block",
+        "plan-document",
     }
 )
 

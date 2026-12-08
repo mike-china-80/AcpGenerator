@@ -41,11 +41,12 @@ from orchestration.web import reader, server  # noqa: E402
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
 ASSETS = WEB_ROOT / "assets"
 
-#: The seven page documents of `RD-87`: pattern, the title the file must carry,
-#: and whether the Auto-refresh toggle belongs on it.
+#: The eight page documents of `RD-87` and `I3`: pattern, the title the file must
+#: carry, and whether the Auto-refresh toggle belongs on it.
 DOCUMENTS = (
     ("/", "Orchestrator console", True),
     ("/runs/{id}", "Run detail", True),
+    ("/runs/{id}/steps/{step}", "Step transcript", False),
     ("/questions", "Open questions", True),
     ("/profiles", "Role profiles", False),
     ("/profiles/{id}", "Role profile", False),
@@ -82,6 +83,7 @@ def fill(pattern, run_id):
 
     return (
         pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
+        .replace("{step}", "plan")
     )
 
 
@@ -104,7 +106,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 7)
+        self.assertEqual(len(DOCUMENTS), 8)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 

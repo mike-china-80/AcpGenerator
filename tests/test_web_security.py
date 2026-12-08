@@ -177,14 +177,14 @@ class RouteShapeTests(unittest.TestCase):
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_STATE], 503)
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_VALUE], 502)
 
-    def test_the_route_table_is_a_closed_set_of_twenty_three_reads_and_six_writes(self):
+    def test_the_route_table_is_a_closed_set_of_twenty_four_reads_and_six_writes(self):
         """`R-OG-10.6` as amended (`S1-45`): the count is an identity, not a floor."""
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(len(writes), 6)
-        self.assertEqual(len(reads), 23)
-        self.assertEqual(len(server.ROUTE_TABLE), 29)
+        self.assertEqual(len(reads), 24)
+        self.assertEqual(len(server.ROUTE_TABLE), 30)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

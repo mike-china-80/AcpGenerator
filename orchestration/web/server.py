@@ -35,9 +35,9 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, views
+from .. import bridge, pins, transcripts, views
 from ..state import WorkflowError
-from . import client, gate, views_json
+from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -76,6 +76,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
+    ("/runs/{id}/steps/{step}", ("HEAD", "GET"), "page:transcript", HTML_TYPE),
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
@@ -360,12 +361,13 @@ NAV_ITEMS = (
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")
 
 # A detail page marks its own section in the navigation.
-NAV_CURRENT = {"/runs/{id}": "/", "/profiles/{id}": "/profiles"}
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
     "/": "Orchestrator console",
     "/runs/{id}": "Run detail",
+    "/runs/{id}/steps/{step}": "Step transcript",
     "/questions": "Open questions",
     "/profiles": "Role profiles",
     "/profiles/{id}": "Role profile",
@@ -444,37 +446,135 @@ def refusal_row(clause, heading, note):
     )
 
 
-def render_run_page(store, run_id, authority, verdict):
-    """One run: its state, its steps and its open questions (`R-OG-5.2`, `6.1`)."""
+def duration_text(seconds):
+    """A step's duration as text, or `not finished` - never a fabricated `0`."""
 
-    detail = views_json.run_detail(store, run_id)
-    run = detail["run"]
+    if seconds is None:
+        return "not finished"
+    return f"{seconds} s"
+
+
+def step_rows(run_id, steps):
+    """The six step rows of `R-OG-19.1`: state, attempts, duration, current marker.
+
+    The order is :data:`views_json.AGENT_STEP_ORDER`'s, the current step is marked
+    in **text** (`(current)`) rather than by colour alone, and each name links to
+    that step's transcript page so a step - and one of its attempts - opens the
+    transcript of that action only (`R-OG-19.2`).
+    """
+
     rows = []
-    for step in detail["steps"]:
+    for step in steps:
+        marker = ' <span class="current">(current)</span>' if step.get("current") else ""
         attempt = step["current_attempt"] if step["current_attempt"] is not None else "-"
         rows.append(
             "<tr>"
-            f"<td>{_escape(step['name'])}</td>"
+            f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
+            f'{_escape(step["name"])}</a>{marker}</td>'
             f'<td data-state-for="{_escape(run_id)}/{_escape(step["name"])}">'
             f"{_escape(step['status'])}</td>"
-            f"<td>{_escape(attempt)}</td>"
+            f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
+            f"<td>{_escape(duration_text(step.get('duration')))}</td>"
             f"<td>{_escape(step['started'] or '-')}</td>"
             "</tr>"
         )
+    return rows
+
+
+def plan_block(workspace, run_id):
+    """The run's plan as a document, or the sentence that says there is none (`19.4`).
+
+    The file is the console's own (`R-A-54`); the text is masked before it reaches
+    the renderer, and the renderer emits no link and executes no tag, so a planted
+    `<script>` or `</table><script>` arrives as text.
+    """
+
+    text = views_json.plan_text(workspace, run_id)
+    if not text.strip():
+        return "<h2>Plan</h2>\n<p>No plan recorded for this run yet.</p>"
+    return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
+
+
+def render_run_page(store, run_id, authority, verdict, workspace=None):
+    """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
+
+    detail = views_json.run_detail(store, run_id)
+    run = detail["run"]
+    rows = step_rows(run_id, detail["steps"])
     body = (
         f"<h2>Run {_escape(run['id'])}</h2>"
         f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
         f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
         "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Step</th><th scope="col">Status</th>'
-        '<th scope="col">Attempt</th><th scope="col">Started</th>'
+        '<th scope="col">Attempts</th><th scope="col">Duration</th>'
+        '<th scope="col">Started</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="4">No steps recorded.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="5">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)
         + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_transcript_page(store, run_id, step, authority, verdict):
+    """One step's transcript, readable, with the raw view one click away (`19.2`).
+
+    The records come from the read-only opener's resolved path and are masked with
+    the console's own `redact()` before the renderer sees them (`R-OG-5.4`,
+    `R-OG-19.3`); the page appends nothing itself - the script polls the same
+    projection and appends what arrived, so a running step is followed live. A
+    step the run does not carry is a `404`; a step that has no attempt or no
+    transcript yet is a `200` saying so, because the step exists and the operator
+    asked for it.
+    """
+
+    if step not in {row["name"] for row in store.steps(run_id)}:
+        raise views.WorkflowError(f"Run {run_id} has no step {step}.")
+    entries = []
+    attempt_id = None
+    try:
+        attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
+        path = store.transcript_path(run_id, step, attempt_id)
+        details = transcripts.read_transcript_details(path)
+    except views.WorkflowError:
+        details = {"present": False}
+    if details["present"]:
+        entries = [
+            {"record": transcripts.redact(entry["record"])} if "record" in entry
+            else {"raw": transcripts.redact_text(entry["raw"])}
+            for entry in details["entries"]
+        ]
+    markup = document.render_transcript(entries)
+    if markup:
+        absent = ""
+    elif attempt_id is None:
+        absent = "<p>This step has no attempt yet, so there is no transcript.</p>"
+    elif not details["present"]:
+        absent = "<p>No transcript was captured for this attempt yet.</p>"
+    else:
+        absent = "<p>No record in this transcript yet.</p>"
+    raw_link = (
+        f'<p><a href="/api/runs/{_escape(run_id)}/transcript?step={_escape(step)}&raw=1">'
+        "Raw view</a>: the console's own stored lines.</p>"
+        if details["present"] else
+        "<p>The raw view appears once this attempt has a transcript.</p>"
+    )
+    body = (
+        f"<h2>Transcript of {_escape(run_id)}, {_escape(step)}"
+        + (f", attempt {_escape(attempt_id)}" if attempt_id is not None else "")
+        + "</h2>"
+        f'<div class="transcript" id="transcript" data-transcript-for="'
+        f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
+        f"{markup}{absent}</div>"
+        f"{raw_link}"
+        f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
+    )
+    return render_document(
+        _template(), "/runs/{id}/steps/{step}", body, footer(aside_verdict(authority, verdict))
+    )
 
 
 def render_control_block(run_id, steps):
@@ -1279,7 +1379,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     body = render_page(store, self.server.authority, self.server.verdict)
                 elif target == "run":
                     body = render_run_page(
-                        store, params["id"], self.server.authority, self.server.verdict
+                        store, params["id"], self.server.authority, self.server.verdict,
+                        workspace=self.server.workspace,
+                    )
+                elif target == "transcript":
+                    body = render_transcript_page(
+                        store, params["id"], params["step"],
+                        self.server.authority, self.server.verdict,
                     )
                 else:
                     body = render_questions_page(
@@ -1553,6 +1659,10 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     # The write service this page started, or ``None`` when the caller asked for
     # none (`RD-270`). `serve()` stops and joins it.
     server.service = service
+    # The tree the run plan is read from (`R-A-54`): this checkout's own root, so
+    # `docs/plans/run-<RUN_ID>-plan.md` resolves against the tree the tier was
+    # installed in rather than against the process's working directory.
+    server.workspace = REPO_ROOT
     return server
 
 

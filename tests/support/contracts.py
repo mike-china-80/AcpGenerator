@@ -48,5 +48,5 @@ SUITE_FLOOR = 1802
 
 # The authority's own counts at the `v2.5.0` pin (`S1-46`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 46
+LAST_S1_ITEM = 47
 LAST_REQUIREMENT = "R-A-60"

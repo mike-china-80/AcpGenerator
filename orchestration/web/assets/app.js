@@ -278,6 +278,68 @@
     cancelButton.addEventListener("click", closeConfirm);
   }
 
+  /* A transcript page follows its own step (`R-OG-19.3`): the same projection
+   * the console prints is polled, and only the records that arrived are added.
+   * Text is written with textContent through `speechNode`, so a mask in the
+   * record stays a mask and a planted tag stays text. */
+  var transcript = document.getElementById("transcript");
+
+  function speechNode(text, stamp) {
+    var line = document.createElement("p");
+    line.className = "rt-speech";
+    if (stamp) {
+      var when = document.createElement("span");
+      when.className = "rt-time";
+      when.textContent = stamp;
+      line.appendChild(when);
+      line.appendChild(document.createTextNode(" "));
+    }
+    var speaker = document.createElement("span");
+    speaker.className = "rt-speaker";
+    speaker.textContent = "Transcript";
+    line.appendChild(speaker);
+    line.appendChild(document.createTextNode(" " + text));
+    return line;
+  }
+
+  function followTranscript() {
+    var target = transcript.getAttribute("data-transcript-for") || "";
+    var parts = target.split("/");
+    if (parts.length !== 2) {
+      return;
+    }
+    var count = parseInt(transcript.getAttribute("data-transcript-count") || "0", 10);
+    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?step=" +
+      encodeURIComponent(parts[1]);
+    window.fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (payload) {
+        if (!payload || typeof payload.text !== "string") {
+          return;
+        }
+        var lines = payload.text.split("\n").filter(function (line) {
+          return line.trim() !== "" && line.indexOf("/") !== -1;
+        });
+        /* The console's rendering is the source: one appended record is one new
+         * tail line, and the header is never a record. */
+        var tail = lines.slice(1);
+        if (tail.length <= count) {
+          return;
+        }
+        var added = tail.slice(count);
+        added.forEach(function (line) { transcript.appendChild(speechNode(line, "")); });
+        transcript.setAttribute("data-transcript-count", String(tail.length));
+        announce(["The transcript has " + tail.length + " records."]);
+      })
+      .catch(function () {
+        /* A failed poll is left to the next tick. */
+      });
+  }
+
+  if (transcript) {
+    window.setInterval(followTranscript, POLL_MS);
+  }
+
   if (toggle) {
     toggle.addEventListener("click", function () {
       var pressed = toggle.getAttribute("aria-pressed") === "true";

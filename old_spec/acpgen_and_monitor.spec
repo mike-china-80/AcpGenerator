@@ -382,8 +382,8 @@ orchestration/views.py
 Any deviation between a generated file and this list is a defect: the run must
 fail loudly rather than silently skip a file.
 
-The web surface of §22 adds **eight** modules to this list, so the list carries
-**23** files:
+The web surface of §22 adds **nine** modules to this list, so the list carries
+**24** files:
 
 ```
 orchestration/pins.py
@@ -394,6 +394,7 @@ orchestration/web/reader.py
 orchestration/web/server.py
 orchestration/web/views_json.py
 orchestration/web/client.py
+orchestration/web/document.py
 ```
 
 Three loopback assets belong to that surface - `index.html`, `app.css` and
@@ -4089,6 +4090,17 @@ in prose and the naive count does not reproduce.
     its supersession marker in place, R-OG-13.5 restates a control that cannot
     act as disabled-with-reason, and `RS-06` is retired. No requirement id is
     minted; the `S1` markers run to 46.
+
+47. **S1-47 - the run page renders its transcript and its plan.** §4's normative
+    file list gains `orchestration/web/document.py`, the one renderer of a stored
+    transcript and of a run's plan into markup (headings from `<h3>`, lists,
+    tables, prose), which imports `html` and nothing else, emits no link and no
+    inline style, and executes no tag of the text it renders. The list carries
+    **24** files and the web surface adds **nine** modules. `R-OG-19.2`'s
+    readable transcript, `R-OG-19.3`'s live follow and `R-OG-19.4`'s plan are
+    rendered by this module; the run page gains the step rows of `R-OG-19.1`, and
+    a step's transcript is its own page row. No requirement id is minted; the
+    `S1` markers run to 47 and the requirement ids to `R-A-60`.
 
 Two consequences worth stating once, because they are easy to lose:
 
