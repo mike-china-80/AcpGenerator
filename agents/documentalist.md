@@ -36,9 +36,7 @@ that owns the agent control plane) one section documenting:
 - **the orchestrator**: the `orchestration` console — create/start/status/
   show/stop/resume/retry/approve, the agent control plane (agents
   list/detect/discover/interrupt/kill), sandboxes, the stdio MCP server and
-  the `agent-monitoring` GUI;
-- **the monitoring**: the Part C pointer to `old_spec/monitoring.spec` and the
-  `achat` verb set.
+  the `agent-monitoring` GUI.
 
 The write follows the standing blob-pin rule (`AGENTS.md`, "Specification
 custodianship and the blob pin"): record `git rev-parse HEAD`, the sha256 and

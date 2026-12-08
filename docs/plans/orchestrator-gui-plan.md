@@ -3,7 +3,6 @@
 | Key | Value |
 | --- | --- |
 | Status | **Revision v2, produced by the plan-review step (2026-12-06), prepared read-only.** The Project Lead reviewed revision v1 with eight seats re-consulted in three waves (`§10`). **No decision remains an open choice**: the seven the draft left to the operator are auto-resolved or reclassified (`§3.2`), and **four authorisations** go to the operator (`§3.3`). Submitted for the console's approval; the console owns approval and the step transition. |
-| Request | [`spec/orchestrator_gui.spec`](../spec/orchestrator_gui.spec) — 261 lines, `sha256` `dd9fbb8e15cc80a2a1b4c1d0946be361d2fa5a2a82a6e19b999fc1c4b8ec4388`, `Component version v1.2`, no `Version` row. Its reference [`spec/monitoring.spec`](../old_spec/monitoring.spec) is `8140ed22…c18ac` / 127 lines, unchanged by this work. |
 | Base | `54903a710b3b3f314600c1859a66e193c6f5debe`, branch `task/acpgen-v2.3.0` (the plan step's own commit; revision v1 measured `d0341de`, its parent). The review ran at `54903a7`; a concurrent writer advanced the branch to `922451b` (its own release-cut plan files) before this step committed. Every task branch is cut from the post-review HEAD by full SHA. |
 | Tree submitted from | `54903a7`. This step wrote only `docs/plans/orchestrator-gui-plan.md`, `docs/plans/orchestrator-gui-contributions.md` and one `CHANGELOG` bullet. A concurrent writer holds `CHANGELOG.md` and `docs/plans/acpgen-v2.3.0-release-*.md` in this worktree; those paths are not mine and are staged by nobody in this step. |
 | Authority blob | `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251** lines, measured on disk at `54903a7`. `tests/test_spec_blob_pin.py` pins the same pair and runs **green**: `Ran 26 tests … OK` (re-measured in this pass). |
@@ -32,7 +31,6 @@ The check matrix grows from 27 to **31** rows; the task count stays nine, with `
 | Measurement | Command | Value |
 | --- | --- | --- |
 | Base identity | `git rev-parse HEAD`; `git status --porcelain` at the review's opening | `54903a7…5debe`, clean |
-| Blobs | `sha256sum spec/*.spec`; `wc -l spec/*.spec` | authority `5364a72a…`/3251; monitoring `8140ed22…`/127; request `dd9fbb8e…`/261; `achat-web-cli` `64d175dc…`/186 |
 | Pin | `… -m unittest test_spec_blob_pin` | `Ran 26` **OK** — re-measured; the authority pin is current |
 | Design pair | `… -m unittest test_design_checklist test_design_asbuilt` | `Ran 54` **OK** — re-measured |
 | Full suite | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | **1419 tests, OK, 11 skipped** (plan step: 58.4 s developer, 70.4 s tester). Not re-run by the review: no source file changed. |
@@ -45,11 +43,9 @@ The check matrix grows from 27 to **31** rows; the task count stays nine, with `
 | Rotation race | rotate 5.75 MB under a concurrent appender | **5 of 355** appended records lost; `dry_run` byte-identical |
 | Questions today | `grep -rc recommended orchestration/*.py` | **0**; `ask_operator` reads a **TTY** (`__main__.py:299`); `outcome_questions:126` parses an in-turn `OUTCOME` |
 | Tokens today | `state.py:568-600` | `issue_token` begins `self.run(run_id)` and `consume_token` refuses actions outside stop/resume/retry — a hub scope cannot ride either (`DV-R-04`) |
-| Redaction | `transcripts.SECRET_KEYS` vs `achat/monitoring` redact | **9** names vs 19; `private_key`, `pwd`, `session_key` pass **unmasked**; the 9-name set is authority-derived (`R-A-03`) and no amendment widens it (`SEC-04`) |
 | Authority cross-check | `grep -n "V7-V15" spec/acpgen_and_monitor.spec` | §20.2 at **2936**; `V7` literal bind; `V10` `GET /`, `GET /about` only, "no static files"; `V12` no `<script>`; `V15` `acpgen/gui.py` the single socket module — the component is **excluded**, not merely unnamed (`A11`–`A13`) |
 | Container reality | `docker images`; registry lookup | `29.9.3`; no `python:3.14-slim` in the local store (3.11-slim, 3.12-slim, 3.12-alpine, 3.12-bookworm). Tag resolved **without a pull**: `python:3.14.7-slim` index `sha256:51dafde8…`, `linux/amd64` `sha256:7bf6c3111fe094f8ee1a1cbcdc63c4cfb345b0e3df42d5aa9a90b3b4b022ab6d`. No scanner on this host (`docker scout` → unknown command) |
 | Profiles | `ls agents/*.md \| wc -l`; gatekeeping table | **11** files vs **10** table rows (`operator_delegate` has no row) |
-| Packaging | `tests/test_suite_size.py:21-27`; `pyproject.toml` | first-party set = packaged include (`acpgen*`, `achat*`) ∪ `{orchestration, support}`; **no wheel carries `orchestration/`** |
 
 ---
 
@@ -72,7 +68,6 @@ The check matrix grows from 27 to **31** rows; the task count stays nine, with `
 - Any write under `spec/` (`R-OG-7.4`) and any write under `agents/` (`R-OG-7.3` is withdrawn, `SEC-06`, `R-OG-7.5`).
 - Any process signal or kill (`R-OG-8.2`; `orchestration/control.py` stays the single signal user on the console side).
 - Any Oracle connection, RDV object, `CDC_view` read or `acpgen` pipeline artifact: `grep -rciE "oracle|oracledb|rdv|cdc_view" orchestration/*.py` → no nonzero line, and `tests/test_static_scans.py:104` forbids `orchestration` importing `acpgen` at all.
-- Payment, cart, any live commerce action (reserved by `spec/achat-web-cli.spec`).
 
 ### 2.3 How a person notices a boundary violation
 
@@ -306,7 +301,6 @@ Preview artifacts stay out of the tree's contract surface: `build/` is ignored, 
 One note per task (`docs/tasks/og-w0.md`, `og-w1.md`, `og-w2.md`, `og-w3.md`, `og-w4.md`, `og-image.md`, `og-w6.md`, `og-w7.md`, `og-w8.md`, plus `docs/tasks/orchestrator-gui.md`), writer never reviewer, skeleton: user-visible change, how to try it, conformance register (one row per claimed `R-OG` id, each a command with its observed value or `blocked (<CODE>)`), verification evidence, documentation pointers moved, changelog as landed, decisions and bypassed findings, authority pin record, known limitations, what the note does not claim.
 
 - `docs/README.md`: rewrite the `spec/orchestrator_gui.spec` row (line 12, today "local GUI") and add one design-deliverables row after the command-line monitoring row.
-- `docs/monitoring.md`: a new `## Web console` section after `## Local desktop GUI (L5)` (ends line 191), settling that line's "The console keeps no web interface of its own" (`DOC-02`).
 - `docs/orchestration.md`: a new section between the monitoring GUI section and the long-run section; `README.md` lines 204-207 gain the component's row.
 - `CHANGELOG.md`: bullets at the top of each **existing** first `### Added` / `### Changed` / `### Security` block under `## [Unreleased]`, each reading `(source: spec/orchestrator_gui.spec, component v1.2, non-governing for v2.3.0 pending the operator's ruling)`.
 - Register and OD report: the written carriers only — `runs.request` and the closure note's per-landing table — and one append-only `## 7` table per task note; the OD follow-up report at `docs/tasks/<run>-od-report.md` (`§11`), one row per OD, headed "Determine before next run".

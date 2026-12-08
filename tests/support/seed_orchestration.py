@@ -1,9 +1,6 @@
 """Synthetic console state for the ``orchestration`` web tests (plan `D-36`).
 
-The ``achat`` seeder in :mod:`support.seed` writes the ``achat`` store; this one
-writes the console state, and it writes it the only way a console state can be
-written - through :class:`orchestration.state.Store`. There is no raw SQL here
-and no ``achat`` import, so the fixture cannot drift away from the writer's own
+It imports the console's own writer, so the fixture cannot drift away from the writer's own
 validation, stamping and mode handling.
 
 Two properties the web tests depend on:

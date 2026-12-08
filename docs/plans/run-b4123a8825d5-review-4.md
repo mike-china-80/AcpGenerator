@@ -179,7 +179,6 @@ predictions.
 | full discover, three runs (ITSO session) | `Ran 1972 tests`: `OK (skipped=11)` ×2 and `FAILED (errors=1, skipped=11)` ×1 (`test_orchestration_monitoring_gui`, green 12/12 in isolation) — `RG-21` |
 | twelve-module guard set | `Ran 197 tests`, `OK`, `skipped=0` |
 | the eight verification modules | 24 / 44 / 30 / 39 / 24 / 29 / 71 / 43 = **304**, every module `OK` |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*` |
 | blobs | authority `1f721272…5420`/4572, working spec `efceb487…c49ea`/626 — unchanged |
 | the nine third-review rows | **9 of 9 closed**, five of them re-proved red-first on copies (`RG-07`, `RG-08`, `RG-09`, `RG-10`, `RG-11`) |
 | refusal delivery | 300 of 300 refusals answered with a body; 0 aborts at `100 000` bytes; 0 at 120 chunked attempts; with the drain patched away 2–3 aborts per 300 |

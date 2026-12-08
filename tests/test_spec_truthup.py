@@ -18,13 +18,7 @@ its own check below:
 * **the redaction invariant and its two closed sets** (``C4``), stated once so
   this module can read the nine key names out of the authority and compare them
   with the code's own constant;
-* **the Part C pointer and the translated component spec** (``C6``), the
-  citation sweep (``C7``), and the increment register with the corrected
-  ``tests/`` sentence (``C8``).
 
-Every check is a predicate over a file's text, so a planted-violation control can
-mutate a temporary copy and require the same predicate to turn red. A check that
-cannot redden is not a check.
 """
 
 import re
@@ -44,8 +38,6 @@ from orchestration import delivery, transcripts  # noqa: E402
 
 SPEC_DIR = REPO_ROOT / "old_spec"
 AUTHORITY = SPEC_DIR / "acpgen_and_monitor.spec"
-MONITORING = SPEC_DIR / "monitoring.spec"
-
 # The commit the byte-identity record and the tracked-tree numeral are pinned to:
 # the parent of the commit that carries the record (spec Part A, `S1-20`).
 PINNED_COMMIT = "fed055d"
@@ -79,9 +71,6 @@ EXPECTED_LABELS = (
 # The heading that opens the web component, the last part of the authority.
 PART_D = "## Part D — The orchestrator web component"
 
-# The four words the Part C pointer must not use (plan C6).
-PART_C_FORBIDDEN = ("removed", "legacy", "superseded", "informational")
-
 # The blocks this landing amends, each anchored by the heading that opens it, and
 # the number of requirements it must carry. `T1b-1` writes the requirements; the
 # ownership table of the plan is what fixes the list.
@@ -92,7 +81,7 @@ AMENDED_BLOCKS = (
     ("## 13. Increments", 1),
     ("## 12. Tests (offline, synthetic fixtures only)", 1),
     ("## 15. References", 1),
-    ("## Part C — Programme monitoring", 1),
+    ("## Part C — Withdrawn", 1),
     ("## v2.3.0 amendments (S1)", 1),
     # Added by `T1b-1a`, which owns Part B section 7's select text: the block
     # gains one requirement id, one keyword and one acceptance check.
@@ -132,21 +121,6 @@ AMENDED_BLOCKS = (
 # inside it, next to the v1.14 governance amendment it repairs.
 TRAIL_START = "Note - Part A version history."
 TRAIL_END = "## 1. Goal"
-
-# The eleven `achat` verbs of the translated component spec (plan section 4.4).
-ACHAT_VERBS = (
-    "achat runs list",
-    "achat status RUN_ID",
-    "achat show RUN_ID STEP",
-    "achat transcript RUN_ID",
-    "achat stop RUN_ID",
-    "achat resume RUN_ID",
-    "achat retry RUN_ID STEP",
-    "achat rotate-transcripts",
-    "achat issue-token",
-    "achat monitor",
-    "achat mcp",
-)
 
 # Characters that only a French sentence carries here; the translation must not
 # keep one, and a stray accent is the cheapest way to notice that a clause was
@@ -286,13 +260,6 @@ def held_key_names(text):
     if match is None:
         raise AssertionError("the invariant names transcripts.SECRET_KEYS and its list")
     return tuple(re.findall(r"`([a-z_]+)`", match.group(1)))
-
-
-def forbidden_words_in_part_c(text):
-    """The forbidden words present in the Part C section, with their counts."""
-
-    body = _block(text, "## Part C — Programme monitoring").lower()
-    return {word: body.count(word) for word in PART_C_FORBIDDEN if word in body}
 
 
 def tracked_test_paths(commit=PINNED_COMMIT):
@@ -526,7 +493,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 41)]
+        expected = [f"S1-{number:02d}" for number in range(1, 42)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -606,7 +573,7 @@ class RequirementDisciplineTests(unittest.TestCase):
 
 
 class PostImplementationRegisterTests(unittest.TestCase):
-    """`S1-24` and `R-A-15`: the register's shape, and the front matter's pointer.
+    """`S1-24` and `R-A-15`: the register's shape, and the front matter.
 
     Two claims, each of which reddens when the change it asserts is reverted.
 
@@ -616,15 +583,9 @@ class PostImplementationRegisterTests(unittest.TestCase):
     "the increment register of the part it concerns", and carries no ``*Check:*``
     line of its own.
 
-    Five further claims serve `plan section 8.1 AC-29`, which reads the region
-    between the ``### 11.3`` heading and the first ``## 12.`` line: that region
-    holds no ``CR-nn`` item and therefore no item ``Evidence`` cell, no
-    ``| Residual scope`` row and no ``| Expiry, earlier event`` row, and no
-    ``DEV-WEB-`` identifier. The ``### 11.4`` pointer heading occurs once, names
-    ``spec/achat-web.spec`` and carries no keyword of ``KEYWORD_RE``. Each claim
-    reddens on a planted control: a duplicated heading, an injected ``SHALL`` in
-    the pointer, a planted ``CR-01`` block, the ``Reopen trigger`` row swapped
-    for a ``Residual scope`` row, and a planted ``DEV-WEB-1``.
+    Further claims read the region between the ``### 11.3`` heading and the first
+    ``## 12.`` line: it holds no ``CR-nn`` item, no ``Residual scope`` or
+    ``Expiry, earlier event`` row and no ``DEV-WEB-`` identifier.
 
     The last claim serves `plan section 8.1 AC-21`'s retirement element in the
     shape the released text carries: the front-matter clause survives as the
@@ -651,10 +612,6 @@ class PostImplementationRegisterTests(unittest.TestCase):
     FRONT_MATTER_END = "This single spec merges the two former specifications:"
     POINTER = "post-implementation recommendation register of §11.3"
     WITHDRAWN = "in the increment register of the part it concerns"
-    # The `### 11.4` pointer heading and the live text it names: the component
-    # specification the authority delegates to, stated as a heading and a path.
-    HEADING_14 = "### 11.4 Component specification of the purchase component"
-    COMPONENT_TEXT = "spec/achat-web.spec"
     # The region `AC-29` reads: the §11.3 heading to the first `## 12.` line.
     REGION_START = "### 11.3 "
     REGION_END = "## 12."
@@ -725,56 +682,22 @@ class PostImplementationRegisterTests(unittest.TestCase):
         self.assertNotIn(CHECK_MARKER, front, "the front matter carries no check line")
 
     def region(self, text):
-        """The `### 11.3` .. `## 12.` region, which now also holds `### 11.4`."""
+        """The `### 11.3` .. `## 12.` region, of the register."""
 
         return _region(text, self.REGION_START, self.REGION_END)
 
-    def pointer(self, text):
-        """The `### 11.4` section; a missing heading is a red test."""
-
-        return _block(text, self.HEADING_14)
-
-    def test_the_two_numbered_headings_are_written_once_each(self):
+    def test_the_numbered_headings_are_written_once_each(self):
         rows = _lines(self.text)
-        self.assertEqual(
-            [line for line in rows if line.startswith(self.HEADING_14)],
-            [self.HEADING_14],
-            "`### 11.4` is written once, as a heading and nothing else",
-        )
-        self.assertEqual(self.text.count(self.HEADING_14), 1)
         self.assertEqual(self.text.count(self.REGION_START), 1)
         self.assertEqual(
             len([line for line in rows if re.match(r"^### 11\.", line)]),
-            9,
-            "nine numbered headings under section 11",
+            8,
+            "eight numbered headings under section 11",
         )
-        doubled = self.text.replace(
-            self.HEADING_14, f"{self.HEADING_14}\n\n{self.HEADING_14}", 1
-        )
-        self.assertEqual(doubled.count(self.HEADING_14), 2)
         repeated = self.text.replace(
             self.SECTION_NEXT, f"{self.HEADING}\n\n{self.SECTION_NEXT}", 1
         )
         self.assertEqual(repeated.count(self.REGION_START), 2)
-
-    def test_the_pointer_names_the_component_text_and_carries_no_keyword(self):
-        block = self.pointer(self.text)
-        self.assertIn(self.COMPONENT_TEXT, block, "the pointer names the live text")
-        self.assertNotIn(
-            "spec/monitoring.spec", block, "the pointer names no second text"
-        )
-        self.assertEqual(
-            KEYWORD_RE.findall(block),
-            [],
-            "the pointer states a destination, never an obligation",
-        )
-        forged = self.text.replace(
-            "stated here.", "stated here and MUST be kept current.", 1
-        )
-        self.assertNotEqual(forged, self.text, "the planting must change the text")
-        self.assertEqual(KEYWORD_RE.findall(self.pointer(forged)), ["MUST"])
-        renamed = self.text.replace(self.COMPONENT_TEXT, "spec/achat-web.md", 1)
-        self.assertNotIn(self.COMPONENT_TEXT, self.pointer(renamed))
 
     def test_the_register_opens_empty_with_no_item_and_no_evidence_cell(self):
         region = self.region(self.text)
@@ -904,7 +827,6 @@ class RedactionInvariantTests(unittest.TestCase):
             line for line in body.splitlines() if re.match(r"^\d+\. ", line)
         ]
         self.assertEqual(len(shapes), 8, shapes)
-        self.assertIn("achat/monitoring/redact.py", body)
 
     def test_the_invariant_spans_the_reset_and_the_delta_paths(self):
         body = _block(self.text, "### 16.8 Live tail of the selected transcript")
@@ -919,57 +841,6 @@ class RedactionInvariantTests(unittest.TestCase):
         listed = held_key_names(planted)
         self.assertEqual(len(listed), 8, listed)
         self.assertNotEqual(listed, tuple(transcripts.SECRET_KEYS))
-
-
-class PartCPointerTests(unittest.TestCase):
-    """C6: an imperative pointer, one heading, four words kept out."""
-
-    def setUp(self):
-        self.text = _text(AUTHORITY)
-
-    def test_exactly_one_part_c_heading(self):
-        headings = [
-            line for line in _lines(self.text) if line.startswith("## Part C — ")
-        ]
-        self.assertEqual(len(headings), 1, headings)
-
-    def test_the_pointer_is_imperative_and_keeps_the_forbidden_words_out(self):
-        body = _block(self.text, "## Part C — Programme monitoring")
-        self.assertEqual(forbidden_words_in_part_c(self.text), {})
-        first = next(
-            line
-            for line in body.splitlines()[1:]
-            if line.strip()
-        )
-        self.assertTrue(
-            first.startswith("Read ") or first.startswith("Read the"),
-            f"the pointer opens with an imperative: {first!r}",
-        )
-        self.assertIn("spec/monitoring.spec", body)
-
-    def test_a_forbidden_word_reddens_the_pointer_check(self):
-        heading = "## Part C — Programme monitoring"
-        planted = self.text.replace(
-            heading, heading + "\n\nThe legacy copy is kept for reference.", 1
-        )
-        self.assertEqual(forbidden_words_in_part_c(planted), {"legacy": 1})
-
-    def test_the_component_text_left_this_file(self):
-        self.assertNotIn("Règle de priorité", self.text)
-        self.assertNotIn("achat issue-token", self.text)
-        self.assertNotIn("acheter", self.text)
-
-    def test_the_s1_record_carries_its_five_elements(self):
-        body = _block(self.text, "## v2.3.0 amendments (S1)")
-        record = body[body.index("**S1-20") :]
-        record = record[: record.index("Two consequences worth stating once")]
-        self.assertIn("S1-20", record, "the id")
-        self.assertIn("Q1 = A", record, "the answer")
-        self.assertIn(PINNED_COMMIT, record, "the commit")
-        self.assertIn("byte-identical at", record, "the byte-identity claim")
-        self.assertIn("Expiry", record, "the expiry")
-        self.assertIn("v1.16", record, "the identifier the extraction carries")
-        self.assertIn("7cd2307b998067815fc87375fbfa96252416363891ff12151d0360f933cfe576", record)
 
 
 class WebComponentPartTests(unittest.TestCase):
@@ -988,70 +859,6 @@ class WebComponentPartTests(unittest.TestCase):
 
     def test_the_component_has_no_file_of_its_own(self):
         self.assertEqual(list(REPO_ROOT.glob("*spec/orchestrator_gui.spec")), [])
-
-
-class TranslatedComponentSpecTests(unittest.TestCase):
-    """C6: the component spec is English, keeps every rule, and stays out of the seam."""
-
-    def setUp(self):
-        self.text = _text(MONITORING)
-
-    def test_the_header_names_a_component_version_and_no_version_row(self):
-        rows = [
-            line for line in _lines(self.text) if re.match(r"^\| *Version", line)
-        ]
-        self.assertEqual(rows, [], "a Component version row never matches the pattern")
-        self.assertIn("| Component version |", self.text)
-
-    def test_exactly_one_row_under_spec_matches_the_release_pattern(self):
-        matches = []
-        for path in sorted(SPEC_DIR.rglob("*")):
-            if not path.is_file():
-                continue
-            for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
-                matches.append((path.name, found.group(1)))
-        self.assertEqual(matches, [(AUTHORITY.name, "2.5.0")])
-
-    def test_a_planted_version_row_reddens_the_uniqueness(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            workspace = Path(temporary)
-            copy = workspace / "monitoring.spec"
-            copy.write_text(self.text + "\n| Version | v9.9.9 |\n", encoding="utf-8")
-            text = _text(copy)
-            self.assertEqual(
-                [found.group(1) for found in delivery.SPEC_VERSION_RE.finditer(text)],
-                ["9.9.9"],
-            )
-
-    def test_every_rule_of_the_component_survives_in_english(self):
-        for verb in ACHAT_VERBS:
-            self.assertIn(verb, self.text, f"the {verb!r} verb is missing")
-        self.assertIn("`achat status RUN_ID --watch`", self.text)
-        self.assertIn("Permissions `0600` on the transcript files", self.text)
-        self.assertIn("Exit code `0` on success", self.text)
-        self.assertIn("`ERROR: …`", self.text)
-        self.assertIn("`isError: true`", self.text)
-        self.assertIn("`***REDACTED***`", self.text)
-        self.assertIn("`default=\"no\"`", self.text)
-        self.assertIn("two-phase token", self.text)
-
-    def test_section_zero_inverts_the_proposal_rule(self):
-        body = _block(self.text, "## 0. ")
-        self.assertIn("SHALL NOT override", body)
-        self.assertIn("approval gate", body)
-        self.assertNotIn("priorité", body)
-
-    def test_no_french_sentence_survives(self):
-        for character in FRENCH_CHARS:
-            self.assertNotIn(character, self.text, f"{character!r} is not English")
-        lowered = self.text.lower()
-        for word in FRENCH_WORDS:
-            self.assertNotIn(word, lowered, f"{word!r} is not English")
-
-    def test_the_two_phase_token_rules_and_the_refusal_are_stated(self):
-        self.assertIn("single-use token", self.text)
-        self.assertIn("valid, unused and unexpired", self.text)
-        self.assertIn("refused and point back to the CLI", self.text)
 
 
 class CitationSweepTests(unittest.TestCase):
@@ -1105,6 +912,19 @@ class CitationSweepTests(unittest.TestCase):
 
     def test_the_false_no_tests_tree_sentence_is_gone(self):
         self.assertNotIn("No `tests/` tree is tracked", self.text)
+
+
+class ReleaseRowTests(unittest.TestCase):
+    """Exactly one file answers the version question."""
+
+    def test_exactly_one_row_under_spec_matches_the_release_pattern(self):
+        matches = []
+        for path in sorted(SPEC_DIR.rglob("*")):
+            if not path.is_file():
+                continue
+            for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
+                matches.append((path.name, found.group(1)))
+        self.assertEqual(matches, [(AUTHORITY.name, "2.5.0")])
 
 
 if __name__ == "__main__":

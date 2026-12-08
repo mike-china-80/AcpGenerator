@@ -2,9 +2,7 @@
 
 | Key | Value |
 | --- | --- |
-| Revision | **v2.** Reviewed read-only in two waves by ten seats at `54903a7` and rewritten against their findings (§8, §13). Revision v1 was written at `d0341de` and is superseded, never deleted. It does not rewrite [`acpgen-v2.3.0-review-plan.md`](acpgen-v2.3.0-review-plan.md) (revision v16) or [`achat-web-cli-plan.md`](achat-web-cli-plan.md) (revision v6); it orders what they leave open and rules which of their claims survives (§1.4) |
 | Base | measured at **`54903a7`** (`git rev-parse HEAD` → `54903a710b3b3f314600c1859a66e193c6f5debe`), branch `task/acpgen-v2.3.0`, `git status --porcelain` → **0 lines at `54903a7`**. Re-measured at every landing and never inherited (`D-27`): the head moved three times during this review (`0c0a2ad`, `4184bd2`, `54903a7`) and the dirty set changed three times (§1.2) |
-| Authority blob | on disk and at `1aaa4e2`: sha256 `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539`, **3251** lines. Component spec `spec/monitoring.spec`: `8140ed22…`, **127** lines. Pin literals in `tests/test_spec_blob_pin.py:81-85` already name that pair (`cfc596d`) |
 | Request | the release authority itself, [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec), Version `v2.3.0`, Environment **DEV**, Parts A/B/C |
 | Scope | Cut a defensible DEV release of `v2.3.0`: pin the mask norm the code breaks, close the four mask leaks and the build-range advisory, repair the defective requirement carrier, re-pin, re-issue the two verdicts at the new blob, withdraw the component spec that cannot govern, and correct the records that assert a blob nobody ships. No new capability, no `Version` bump, no component bump |
 | Operator set | one approval (this plan). **No decision is left open**: the five questions of the previous attempt were answered in one delegated batch (§9), and every other candidate is `auto` with its rule named (§5) |
@@ -18,9 +16,22 @@ Every numeral below names the command that produced it and the commit it was mea
 
 This is the plan for the **release cut**: the step that takes the tree as it stands and makes `v2.3.0` shippable under its own specification. Revision v2 keeps v1's shape — eight landings, one `spec/` write, one mask fix, one pair of verdicts — and changes what the review proved wrong.
 
-What the review changed, in one paragraph. The write had nowhere to live: `R-A-15` was to replace a front-matter clause that carries **no heading**, and the gate resolves a block only by a heading line, so the write could not be seen (`ARCH-01`, `SP-RC-01`, `TL-02`). Its `*Check:*` budget was arithmetically wrong: deleting one check and adding one leaves **15**, not 16 (`TL-03`, `SP-RC-02`, `DV-10`, `T2-06`). Its §12 numeral item repaired a defect that does not exist, because both numerals in the authority are true at the commits they name (`ARCH-03`, `SP-RC-05`, `T2-05`). The mask fix reached `clip()` but not `fit()`, and both split the mask token (`PD-D1`, `DV-09`, `ARCH-06`, `ITSO-04`). Two `--raw` surfaces print a stored line with neither clip nor redaction and had no check (`DV-12`). `AC-08`, `AC-13`, `AC-15` and `AC-22` could not redden, or reddened falsely (`T2-01`…`T2-05`). The plan reused `DB-02`, a code the release document already records as **closed** (`DBA-D-02`), and `DB-16` still has no carrier (`DBA-D-04`). The design gate was declared and never discharged: `docs/tasks/transcript-renderer.md:22` still reads `product_designer **pending**` (`PD-D2`). And the achat plan claims the same `R-A-15` id and the same `### 11.3` heading for its own register (`ARCH-08`).
-
-It does **not** reopen: the `v1.17` phase landings, the delivery seam, the Part B increments (L1-L7), the `achat` component work, or the decision to ship with blocks open — that decision is the authority's own design (§10, `D-05`).
+What the review changed, in one paragraph. The write had nowhere to live:
+`R-A-15` was to replace a front-matter clause that carries **no heading**, and
+the gate resolves a block only by a heading line, so the write could not be seen
+(`ARCH-01`, `SP-RC-01`, `TL-02`). Its `*Check:*` budget was arithmetically
+wrong: deleting one check and adding one leaves **15**, not 16 (`TL-03`,
+`SP-RC-02`, `DV-10`, `T2-06`). Its §12 numeral item repaired a defect that does
+not exist, because both numerals in the authority are true at the commits they
+name (`ARCH-03`, `SP-RC-05`, `T2-05`). The mask fix reached `clip()` but not
+`fit()`, and both split the mask token (`PD-D1`, `DV-09`, `ARCH-06`, `ITSO-04`).
+Two `--raw` surfaces print a stored line with neither clip nor redaction and had
+no check (`DV-12`). `AC-08`, `AC-13`, `AC-15` and `AC-22` could not redden, or
+reddened falsely (`T2-01`…`T2-05`). The plan reused `DB-02`, a code the release
+document already records as **closed** (`DBA-D-02`), and `DB-16` still has no
+carrier (`DBA-D-04`). The design gate was declared and never discharged:
+`docs/tasks/transcript-renderer.md:22` still reads `product_designer
+**pending**` (`PD-D2`).
 
 ---
 
@@ -57,10 +68,11 @@ Another run owns this worktree's `docs/plans/` and `CHANGELOG.md`. During the pl
 | `dff359e` | `AGENTS.md`, `agents/team_lead.md`, `agents/spec_specialist.md`, `docs/team-workflow.md`, `docs/README.md`, `agents/operator_delegate.md` | the OD channel this plan uses exists; the profile count is **11**, which `AGENTS.md`'s end-of-run paragraph still calls "ten" (`D-16`) |
 | `d0341de` | `spec/orchestrator_gui.spec` v1.2, its `CHANGELOG.md` bullet and its `docs/README.md` row | a second component spec sat in `spec/` and is **non-governing**; `D-12` now withdraws it (§9, `Q1`/`Q4`) |
 | `0c0a2ad` | plan revision v1, its contributions record, one `CHANGELOG.md` bullet | the record this revision supersedes |
-| `4184bd2` | `achat` plan revision v6 (+15 `CHANGELOG.md` lines) | its register claims the same `R-A-15` and `### 11.3` (`ARCH-08`) |
 | `54903a7` | `docs/plans/orchestrator-gui-plan.md` and its contributions record | a third plan competes for the same `spec/` and the same `CHANGELOG` anchors |
 
-Observed dirty sets during the review, in order: two modified `achat-web-cli-*.md`; then those two plus `CHANGELOG.md`; then two untracked `orchestrator-gui-*.md`; then empty at `54903a7`. This is why `D-14` is a **precondition** and not a preference, and why every landing row carries the five markers with its own measured suite value (`AC-22`).
+This is why `D-14` is a **precondition** and not a preference, and why every
+landing row carries the five markers with its own measured suite value
+(`AC-22`).
 
 ### 1.3 What is red, void or unowned today
 
@@ -81,7 +93,10 @@ Observed dirty sets during the review, in order: two modified `achat-web-cli-*.m
 Three plans are on disk and none is approved, so none is truth.
 
 - **This cut's single write lands first** and owns the text of `R-A-15` and of the `### 11.3` register (`AR-02`, rule 1, `D-01`).
-- **The `achat` plan's authority hunk is withdrawn**: it contributes no text and no second carrier. Because its revision v6 (`4184bd2`) claims the same `R-A-15` id and the same `### 11.3` heading, and announces a `### 11.4`, it must **renumber from `R-A-16`** and re-derive `^### 11.` from **3** when it resumes (`ARCH-08`, `D-19`, §6.2).
+- Because its revision v6 (`4184bd2`) claims the same `R-A-15` id and the same
+  `### 11.3` heading, and announces a `### 11.4`, it must **renumber from
+  `R-A-16`** and re-derive `^### 11.` from **3** when it resumes (`ARCH-08`,
+  `D-19`, §6.2).
 - **The review plan v16** contributes the scope it declares and its `D-` rulings where this plan cites them; its authority text is superseded by the same ruling.
 - **The orchestrator-gui plan (`54903a7`)** is a fourth claimant of `spec/` and `CHANGELOG.md`; `D-12`'s withdrawal removes the component spec it plans against, so that plan must re-derive before it runs. This cut schedules none of its work.
 
@@ -115,7 +130,6 @@ Every record written by this cut carries the sentence: *"Measured on win64 CPyth
 | Any Part A component bump (`orchestration/__init__.py` stays `1.17.0`) | the write is governance, no component capability — the `v1.14` precedent (`SP`-§4) |
 | Any `v1.x` increment row (§13 of the authority) | `R-A-05` keys that register by capability; `R-A-15` carries none (`D-20`, `SP-RC-08`) |
 | The §12 numeral restatement, `D-17` and `AC-13` | withdrawn: `101` at `fed055d` and `112` at `64effed` are both true, so no defect exists (`R3`) |
-| The `achat` plan's authority hunk, its `I0b`, its counts, its `R-A-15`/`### 11.3` claim | withdrawn by §1.4; that plan renumbers and re-derives after this write |
 | Part B (`acpgen`) code, load patterns, watermarks, generated artefacts, `out/` | no landing of this cut reads `acpgen/` or `out/`; the authority's own proof statuses stay Blocked (`DB-07`, §10) |
 | `BLK-ORACLE-05`, `BLK-ORACLE-06`, `BLK-ODT-07`, `BLK-WEB-RENDER`, `BLK-TTY-INTERACTIVE`, `NT-PARTA-SUITE`, `NT-TTY-SELECT` | each keeps its owner and reopen condition; none is closed, mitigated or re-scoped here |
 | Folding `spec/orchestrator_gui.spec` into this release | a capability change and a Part A §2 amendment; refused by `D-12`/`D-20` |
@@ -189,7 +203,6 @@ Rule 6 was applied before this revision was written: every row is either a settl
 
 | id | Decision | Determined by |
 | --- | --- | --- |
-| `D-01` | The cut's single `spec/` write lands **before** the `achat` plan's authority hunk, and that hunk is withdrawn | `AR-02`, rule 1 — `auto` |
 | `D-02` | The register is a numbered `### 11.3` inserted after §11.2's closing prose and before `## 12. Tests`, and the `R-A-15` item lives **inside that heading** — never in the heading-less front matter | `AR-04`, `ARCH-01`, `SP-RC-01`, `TL-02`, rule 1 |
 | `D-03` | The register carries six fields — Subject, Owner, Acceptance check, Expiry (UTC), Reopen trigger, Evidence — a set distinct from `RISK_FIELDS` | `AR-03`, `ARCH-02` |
 | `D-04` | The write leaves `R-A-12` and `R-A-13` byte-identical and touches `R-A-14` **only** through the one scoping sentence of the `SE-2` re-issuance; the six `SE-1` rows stay byte-identical; no declared security heading's title moves | `SP-06`, `DBA-03`, `IT-02`, `ARCH-01`, `AC-14` |
@@ -207,7 +220,6 @@ Rule 6 was applied before this revision was written: every row is either a settl
 | `D-16` | `AGENTS.md`'s end-of-run paragraph must say **eleven** profiles, not ten, and name `operator_delegate` | `DC-08`, measured: `ls agents/*.md \| wc -l` → `11` |
 | `D-17` | **Withdrawn.** The §12 numeral is not restated: both numerals are true at their commits, and the sentence joins the write's must-not-change list | `ARCH-03`, `SP-RC-05`, `T2-05`, `R3` |
 | `D-18` | No advisory closure rests on this pass: the six ITSO sources were not re-reached; the record states the four advisories by identifier | `ITSO` §5, `IT-05`, `ITSO-07` |
-| `D-19` | The `achat` plan re-derives its counts **and renumbers from `R-A-16`**, re-deriving `^### 11.` from 3 | `ARCH-08`, `D-01` — `auto` |
 | `D-20` | A `v1.x` increment row is **not** added: the write is governance, no component capability | `R-A-05`, `SP-RC-08` |
 | `D-21` | Each revision records, per cited finding id, whether it was adopted, withdrawn or rejected, with the ruling that settled it (§13) | `DOC-11`, rule 5 |
 | `D-22` | The mount finding is carried as `DB-24`; `DB-02` is never reused, because the release document records it as closed | `DBA-D-02`, `DBA-R-11` |
@@ -234,12 +246,6 @@ The write does five things, in this order, and nothing else.
 **Must not change:** the `Environment | DEV` row; the sentence carving nothing out of `agents/itso.md` §3; "still blocks the delivery"; "consigned forward to the next release"; `R-A-12`, `R-A-13`; `SE-1`'s six rows; the nine declared security headings and their titles; `## Part` (3); the `v1.x` increment rows (11); the §12 sentence and its two commit-anchored numerals (`D-17`).
 
 **Budget the write must produce** (measured at base in parentheses): requirement items **15** (14), keywords **15** (14), `*Check:*` lines **15** (15 — one deleted, one added), `S1` markers **24** (23), `^| v1.` rows **11** (11), `^## ` headings **44** (44), `^### 11.` headings **3** (2), `requirement_ids()` blocks **11** (10), and the only unblocked item **`R-A-06`** (one of two today).
-
-### 6.2 What a second writer owes, when the `achat` plan resumes
-
-A re-derivation of its counts from the landed text; its id range starting at **`R-A-16`**; its `^### 11.` count from 3 and its `### 11.4` claim re-derived; its `S1` range plus one; its pin literals; its heading count; its `CHANGELOG` anchor by heading text; and a fresh ITSO verdict. It may not delete the DEV clause: the clause is the envelope `SE-2`'s Subject and reopen trigger rest on (`AR-05`).
-
----
 
 ## 7. The mask and the build floor (`L1`, `L1b`)
 

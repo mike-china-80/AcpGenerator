@@ -160,7 +160,6 @@ independent sessions'.
 | twelve-module guard set | `Ran 197 tests`, `OK`, no skip line (92.260 s here) |
 | the eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / 50 = **315**, every module `OK` (was 311) |
 | the round's items | **5 new** (4 in `test_web_security`, 1 in `test_web_gate`), 1 renamed; `1989 + 5 = 1994` |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*` |
 | blobs | authority `1f721272…5420`/4572, working spec `efceb487…c49ea`/626 — unchanged, no re-pin owed |
 | the fifth review's four rows | **all four closed**, `RG-23` and `RG-26` in full, `RG-24` inside the close allowance, `RG-25` on the cause; each with its pre-fix plant reddening |
 | the inbound budget | a drip answers a concurrent `GET /` in **1.46–1.48 s** at three rates against 9.13 s, and holds it **4.71–5.48 s** with the pre-fix read planted |

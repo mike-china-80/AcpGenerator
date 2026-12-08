@@ -125,7 +125,7 @@ with the Functional Analyst:
 - Every implementation task contributes `docs/tasks/<id>.md` on its task branch. Record the user-visible changes, how to try them, the available verification evidence, and known limitations. Use repository-relative links and synthetic or redacted examples.
 - The Project Lead assigns one writer per task note. Specialists supply their findings and test evidence. The Documentalist reviews the note and prepares it for integration with the task. Include the reviewed note in the synchronized commit submitted to the tester and ITSO. Continue independent approved work while documentation is reviewed.
 - For an agreed version, the Documentalist selects useful material from the task notes and writes `docs/releases/vX.Y.Z.md`. Include usage guidance, links to relevant work, verification results, and known limitations. Use fenced Mermaid diagrams where they clarify the documentation. Integrate the version document before final verification and creation of the version branch.
-- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `old_spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them), the orchestrator console, and the monitoring pointer — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
+- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `old_spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them), and the orchestrator console — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
 
 ### Specification custodianship and the blob pin
 
@@ -135,24 +135,6 @@ with the Functional Analyst:
   `old_spec/acpgen_and_monitor.spec`. Every other file under `spec/` declares a
   `Component version` row and never a `Version` row, so exactly one file in
   `spec/` can answer the version question.
-- **Part C ownership.** Part C of the release authority (the `achat` monitoring
-  component, whose normative home is `old_spec/monitoring.spec`) has one accountable
-  owner: the **developer**, accountable for its content and for the agreement
-  between that content and the code. The **ITSO** is the redaction reviewer for
-  its security clauses. Neither role settles a clause of the other's dimension
-  without the other's review.
-- **Component-spec ownership.** Every file under `old_spec/` that carries a
-  `Component version` row and no `Version` row gets exactly one accountable
-  owner — content by the **developer**, security redaction by the **itso**,
-  verdict by the **spec_specialist** — and the owner is named here by path:
-  `old_spec/monitoring.spec` (Part C) and `old_spec/achat-web.spec` (the `achat`
-  web-purchase component). The orchestrator web UI has no file of its
-  own: it is Part D of the authority, a draft not in force. A component spec MUST NOT carry a `Version` row, MUST
-  NOT be named by `AUTHORITY_SPEC_PATH`, and MUST be reviewed by a role other
-  than its only writer. A file that carries a `Component version` row and that
-  no line above names reopens the question — that is what the ownership
-  predicate of `tests/test_web_ownership.py` measures — and a file that carries
-  neither row is not in the set at all.
 - **Standing blob-pin rule.** A specification verdict binds to a **blob**, not to
   a commit, a branch or a worktree. A write that touches the security clause set
   of the authority voids the ITSO verdict until the set is re-reviewed at the

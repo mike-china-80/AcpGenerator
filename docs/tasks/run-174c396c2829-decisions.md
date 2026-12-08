@@ -43,7 +43,6 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RD-15` | The console serves **its own** CSP literal, pinned at `T1`, admitting `script-src 'self'`, `style-src 'self'`, `img-src 'self'` and `connect-src 'self'`; `acpgen gui`'s `default-src 'none'` is untouched | three seats measured that the only delivered literal is `default-src 'none'` (`acpgen/gui.py:85`), which blocks the console's own assets and poll while the check still reads green | "None — a security control that makes the page unrenderable is not a control." |
 | `RD-16` | `Host` is mandatory and equal to the bound authority; `Origin`, when present, must be same-origin; an **absent** `Origin` is admissible on `GET`/`HEAD` and refused on every other method | the draft's "Origin on every request" contradicts `R-OG-8.5` ("state-changing routes SHALL require same-origin requests") and made `curl /` a `403`; the web tier reads exactly three environment names, each literal-`1` only (`D-32`) | "None." |
 | `RD-17` | **One** authority-path literal, `pins.AUTHORITY_PATH`; `delivery.AUTHORITY_SPEC_PATH` aliases it and `transcripts.py:61`'s literal folds into it; no served module imports `delivery`. Supersedes `RD-11` | Part B §20.1 `V4` pins the value and is corrected at `T2a-2`; two literals under `orchestration/` are what `V4`'s "no second path literal" forbids (architect ruling, `D-33`) | "None — this supersedes the previous cycle's `OD-11` as well." |
-| `RD-18` | The read path is read-only **including the MCP mirrors**: `orchestration/mcp.py:168,240` call `views.status_lines` without the flag, so a mirrored status of a `running` run takes a lock and writes; no `achat` verb is evidence for an orchestration item | measured: `views.status_lines(store, run_id, recover=True)` and `achat` reads `.achat-cli/state.sqlite3`, not `.acp-orchestrator/` (`D-35`, `D-36`) | "None." |
 | `RD-19` | The 41-carrier correction sweep lands **after** `T3`, which is the last write of the spec set, and records its selector | the draft put the sweep after the last `spec/` write while `T3` still writes `old_spec/`, so `T3` would re-create citations the sweep had just corrected (`D-45`) | "None." |
 | `RD-20` | The truthup's landed-id and `S1` registers move **with `T2a-1`**, not with the later pair | the twelve mints and `S1-30` redden those two literals at `T2a-1`'s own commit, and `T2b-1`'s predicate is six spec tests green with `skipped=0`; the move is two literals, reversible, and it records what landed (`D-49`) | "None — say so if you want the register to move only at `T2a-2`." |
 | `RD-21` | The module-manifest guard for Part A §4's closed list lands with **`W1b`**, not with `T2b-1` | its subject is the whole 23-file list, which exists in the tree only once the page's modules are committed; landing it earlier would ship a check whose "declared but absent" limb could not be green at the commit it names. Recorded, not waived (`D-42`) | "None." |
@@ -117,7 +116,6 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RS-18` | The loopback read is UID-agnostic — named debt, recorded because the draft dropped it (`OG4-AR-04`) | `itso` | with `RS-02`'s reopen condition |
 | `RS-19` | `R-A-36` carries no CISA KEV limb (`SEC-A-05`); no identifier in range is KEV-listed on the reviewer's reading (`OG4-ITSO-10`) | `itso` | the KEV limb written into `R-A-36` and approved by the operator |
 | `RS-20` | If the cycle stops after `L1`, `W2`…`W10` and `T3` return with this row and their acceptance checks unproven (`RD-14`) | `team_lead` | the next run's plan adopts or re-cuts them |
-| `RS-21` | The ownership predicate covers `spec/` only (`tests/test_web_ownership.py:28`), so an unnamed component spec under `old_spec/` cannot redden until `T2b-2` widens the universe (`OG4-SS-07`) | `spec_specialist` | the `T2b-2` landing |
 | `RS-22` | `orchestration/delivery.py:64` still cites "(spec Part A section 20 V4)"; `V4` lives in Part B §20.1 and is corrected at `T2a-2` (`OG4-SS-06`) | `spec_specialist` | the next edit of `orchestration/delivery.py` |
 | `RS-23` | The design checklist's rows that forbid what this cycle builds (14 rows, not 11; `4.1.3`'s "no live region may be introduced" against `W2`'s poll) are corrected at `W10` (`OG4-PD-03`, `-10`) | `product_designer` + `documentalist` | the `W10` commit |
 | `RS-24` | Documentation owed late: the task note's `§9` register, the CHANGELOG notice, the path-bounded citation guard, the `v2.3.0.md` correction line and the selector-bearing sweep (`OG4-DOC-01`…`-05`) | `documentalist` | the `W10` and `T3` commits |
@@ -157,18 +155,14 @@ Each row is a choice taken because a `prod` gate would have stopped the step. Ea
 | `RS-58` | `masked()` returns a `WorkflowError`'s text **verbatim**, and two shipped `WorkflowError`s already format a value (`reader.py:151,170`), so a store value can reach the operated line; a newline in one would also break "exactly one line". Latent, not reachable from a route today. Corrects `RS-39`'s premise (`RD-54`) | `developer` + `itso` | `W2`, whose status and transcript reads will pass store values into that path, or the total-mask commit |
 | `RS-59` | The request target reaches stdout **unfiltered** (`GET /A\x1b[2JB\x08C\x07D 404` measured — ESC, BS, BEL on the process log), and `Origin` being optional on `GET`/`HEAD` lets any page the operator visits write printable text to that line. Extends `RS-29`, which owned the raw target without the amplification | `developer` | `RS-29`'s log-sanitising commit: escaped or `%r`-quoted, control bytes stripped, with the two items |
 | `RS-60` | `render_page` substitutes `{{ROWS}}` **before** `{{AUTHORITY}}`/`{{VERDICT}}`, so a store value equal to a placeholder renders the constant instead of itself — measured with `runs.id = '{{AUTHORITY}}'`. No attacker-controlled value reaches it, so no injection; a data-integrity seam and a trap for the next writer | `developer` | `W2`'s page revision, with the planted-placeholder item |
-| `RS-61` | `D-42`'s **git-side limb** is a rule without a check: `grep` finds one `git check-ignore` in `tests/test_achat_state.py:603`, for `.achat-cli/` only, and **no** `git ls-files` scan anywhere — so the nine key names and eight shapes `D-42` promises have no subject, and nothing would redden if a state file or a token were committed under `.acp-orchestrator/` (which is ignored and untracked today) | `tester` + `itso` | `W10`'s guard commit: `git check-ignore -v` with a positive control, and the name/shape scan over `git ls-files` with a planted violation in a temp clone |
 
 | `RS-62` | `pins.measure()` and `pins.verdict()` resolve `AUTHORITY_PATH` against the **process cwd**: on the unchanged tree, `verdict()` returns `moved {'sha256': None, 'lines': None}` from `C:/tmp-val-cwd` (measured) and `pinned` only from the repository root. No item exercises either function; `W4`'s "pin: moved (re-pin required)" banner is their first consumer, where the defect renders a false notice | `spec_specialist` | the commit that lands `W4`'s banner, or the first consumer of `pins.verdict()` outside the repository root |
-| `RS-63` | The component spec's blob is pinned **in prose only**: `grep -rn cc62a748 --include=*.py` → `0`, so a write to `spec/orchestrator_gui.spec` reddens no test, while the authority, `monitoring.spec` and `achat-web.spec` each carry their own constants in `tests/test_spec_blob_pin.py` | `spec_specialist` | the next write under `spec/`, or `T2b-2`'s re-pin row |
-| `RS-64` | `D-42`'s promised `git ls-files` scan for the nine key names **cannot be green as worded**: five tracked paths carry one of them (`achat/monitoring/tokens.py`, `tests/test_achat_token_surface.py`, `tests/test_achat_tokens.py`, `docs/tasks/spec-authority.md`, `tests/test_spec_authority.py`), so the check needs its subject scoped — the state root and the key-bearing files — before it is written | `spec_specialist` + `itso` | the commit that writes the scan, or `T2a-2`'s wording of `R-OG-8.7` |
 | `RS-65` | Two sentences in force are not the check anyone can implement: `D-32`/`RD-16`/`R-OG-9.1` say the three environment names are "each literal-`1` only" while `ORCHESTRATOR_GUI_BIND` admits `127.0.0.1` (`gate.py:246-256`; measured `BIND=1` → exit 1), and `R-OG-4.9` asks for "exactly one `WARNING`" on a refusal whose own `*Check:*` measures **zero**. The code follows the check in both cases, so no gap exists in the served tier | `spec_specialist` | `T2a-2`'s authority write, which corrects both sentences |
 | `RS-66` | `RS-26`'s class list mis-names `431`: the tier's cap fires at `MAX_HEADER_COUNT = 40`, long before the library's `100`, and its `431` goes through `_send` with the five headers and no banner. The classes that carry none of the five are `400`, `414`, `501`, `505` — all re-measured at `3644d46`. Appended correction to `RS-26`; the row's property (not "every response") stands | `developer` + `itso` | the commit that routes the library's `send_error` through `_send`, or a wording correction that names the four classes |
 | `RS-67` | The CSP literal is attributed to `T1` by `D-31` and `RD-15`, but `git log -S 'R-A-50'` names `2621e1b` (`T2a-1`), and `T1`'s component text carries **no** CSP or header clause — so `T1`'s predicate could not have reddened if the literal were absent. The literal itself is byte-equal to the authority's and served on every routed status, so this is a record defect | `spec_specialist` | `T2a-2`/`T3`, which either add the clause to the component text or correct the attribution |
 | `RS-68` | The task note's `§9` register says "**No rule-8 reservation was taken this cycle**" (`docs/tasks/orchestrator-gui.md:366`) against `56` `RD` and `61` `RS` rows in this carrier, and its `§11` census tail reads "reader `17` since section 13 … server `29`" where `HEAD` measures `21` and `33`. Neither is in the note's own list of declared-false sections, so the debt list under-reports itself | `documentalist` | `W10`, with `§14`/`§15` (`RD-56`) and the whole-section revision `RS-24` owns |
 | `RS-69` | `CHANGELOG.md`'s header still reads "**Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923` … none of them is a current requirement", while its `[Unreleased]` `Added` bullet (`:1125-1144`) sources this landing from that spec at v2.1 §14 and the file exists at `HEAD` (`cc62a748…`/549). One of the two is wrong and the file cannot be read as one statement | `documentalist` | `W10`/`T3`, which corrects the header or the bullet; `RS-24` names the notice |
 | `RS-70` | Re-pin drift in the record: `RD-17` and `D-33` cite `transcripts.py:61`, measured `:62`; and `delivery.py:64` is the docstring carrying the **stale** `spec/acpgen_and_monitor.spec` path, while `V4`'s citation sits at `:68`. Extends `RS-22` | `spec_specialist` | the next edit of `orchestration/delivery.py` or `orchestration/transcripts.py`, or `T2a-2` |
-| `RS-71` | `T1`'s gate row omits the authority pair the `AGENTS.md` re-pin procedure asks for on **every** `spec/` write — `6a43e5a8…`/`3753` at `57833b4`, measured there and unchanged from its parent, present only in the plan-review row — and "six spec tests" is unenumerated. Measured, the six are `test_spec_blob_pin` `28`, `test_spec_truthup` `54`, `test_spec_authority` `6`, `test_web_ownership` `8`, `test_achat_web_spec` `19`, `test_orchestration_component_version` `20` → `Ran 135`, `OK`, `skipped=0` | `spec_specialist` | the appended gate row at the next `spec/` write, or `T2a-2` |
 
 `RS-28` is **restated with two more measurements**: a second `ConsoleServer` on an already-bound loopback port succeeds (`SO_REUSEADDR`), and a request carrying **two** `Host` headers is answered `200` on the first (`RFC 7230 §5.4` asks for `400`). Both measured by the `itso` at `d631d01`; owner and reopen condition unchanged.
 
@@ -224,7 +218,6 @@ One row per specification write, at that commit's blob (`AGENTS.md`, rule 11; `O
 | --- | --- | --- | --- | --- | --- |
 | plan-review (read-only) | `88df1b9` | `spec/orchestrator_gui.spec` | `2f38e053…e4374c` | 268 | unchanged; no spec gate owed |
 | plan-review (read-only) | `88df1b9` | `old_spec/acpgen_and_monitor.spec` | `6a43e5a8…a70e0f` | 3753 | unchanged; ITSO `WITHHELD` (`RS-14`) |
-| `T1` | `57833b4` | `spec/orchestrator_gui.spec` | `cc62a748…dd18f` | 549 | *accept with conditions*: 63 items, 63 checks, unique ids, `§13` decided, one `Changelog: v2.1`, `Part B §20.1 V1` = 1; `test_web_ownership` green |
 | `T2a-1` | `2621e1b` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | owed and re-issued as a reservation in `dev`: blob moved, so the ITSO verdict is `WITHHELD` here (`RS-14`); the commit itself is red on the pin by construction |
 | `T2b-1` | `fbc9f0c` | `old_spec/acpgen_and_monitor.spec` | `47d2e0b8…df323` | 3964 | pin green (`test_spec_blob_pin`, `skipped=0`); the three constants live in `orchestration/pins.py` and this act recorded them |
 | `T2a-2` | — | `old_spec/acpgen_and_monitor.spec` | — | — | owed with `RS-20`; `RS-21`, `RS-22` close here |
@@ -241,7 +234,10 @@ One row per specification write, at that commit's blob (`AGENTS.md`, rule 11; `O
 
 ## 6. The review of `L1` at `f34021a`
 
-Read-only step: the worktree was clean at `f34021a` when it started and clean when it ended, and nothing under `spec/`, `old_spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/` or `docs/design/` was written. Two independent seats contributed: `tester` (acceptance verification, verdict **reject**) and `itso` (security review, verdict **`WITHHELD`** at `47d2e0b8…`/3964). Their contributions are returned in the step's Markdown and owed to the task-note owner at the fix commit.
+Two independent seats contributed: `tester` (acceptance verification, verdict
+**reject**) and `itso` (security review, verdict **`WITHHELD`** at
+`47d2e0b8…`/3964). Their contributions are returned in the step's Markdown and
+owed to the task-note owner at the fix commit.
 
 ### 6.1 The verdict of this step
 
@@ -388,15 +384,12 @@ this commit makes true rather than amends.
 
 ## 10. The review of the second fix at `d46cd40`: four findings returned
 
-Read-only step: the worktree was clean at `b595f31` when it started and clean when it
-ended apart from this record and the review record, and nothing under `spec/`,
-`old_spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/`,
-`docs/design/` or `CHANGELOG.md` was written. Two independent seats contributed at
-`d46cd40` — `tester` (acceptance verification, verdict **reject**) and `itso`
-(security review, **accept with conditions** on the code, `WITHHELD` on the
-environment) — and the commit the code was reviewed at is byte-identical to `HEAD`
-for `orchestration/` and `tests/` (`git diff d46cd40..HEAD` touches `docs/` only).
-Their contributions are returned verbatim in
+Two independent seats contributed at `d46cd40` — `tester` (acceptance
+verification, verdict **reject**) and `itso` (security review, **accept with
+conditions** on the code, `WITHHELD` on the environment) — and the commit the
+code was reviewed at is byte-identical to `HEAD` for `orchestration/` and
+`tests/` (`git diff d46cd40..HEAD` touches `docs/` only). Their contributions
+are returned verbatim in
 [`docs/plans/orchestrator-gui-v3-review.md`](../plans/orchestrator-gui-v3-review.md)
 §7 and §8, for the task-note owner.
 
@@ -671,17 +664,13 @@ to §11 and the note's §11 to §14.
 
 ## 12. The review of the third fix at `d631d01`: `L1` accepted with conditions
 
-Read-only step: the worktree was clean at `d631d01` when it started and clean when it
-ended apart from this record and the review record
-([`docs/plans/orchestrator-gui-v3-review-of-fix-3.md`](../plans/orchestrator-gui-v3-review-of-fix-3.md)),
-and nothing under `spec/`, `old_spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`,
-`agents/`, `docs/design/`, `docs/releases/` or `CHANGELOG.md` was written. Three seats
-contributed at the same commit — `tester` (acceptance verification, **accept with
-conditions**), `itso` (security review, **accept with conditions** on the code and
-**`WITHHELD`** on the environment and at the authority blob) and this one — and the
-commit the code was reviewed at is byte-identical to `HEAD` for `orchestration/` and
-`tests/` (`git diff f14f4d9..HEAD` touches `docs/` only). Their contributions are
-returned verbatim in the review record's §7 and §8, for the task-note owner.
+Three seats contributed at the same commit — `tester` (acceptance verification,
+**accept with conditions**), `itso` (security review, **accept with conditions**
+on the code and **`WITHHELD`** on the environment and at the authority blob) and
+this one — and the commit the code was reviewed at is byte-identical to `HEAD`
+for `orchestration/` and `tests/` (`git diff f14f4d9..HEAD` touches `docs/`
+only). Their contributions are returned verbatim in the review record's §7 and
+§8, for the task-note owner.
 
 ### 12.1 The verdict of this step
 
@@ -778,21 +767,19 @@ already claims the behaviour this landing makes true.
 
 ## 13. The validate step: each approved criterion, its evidence, and its gap
 
-Read-only step, phase `dev`, at `HEAD` = `3644d46` (branch `task/orchestrator-gui`): the
-worktree was clean when the step started and clean when it ended apart from this section.
-The approved scope is the plan of record's `L1` cell and nothing else
-([`orchestrator-gui-v3-plan-review.md`](../plans/orchestrator-gui-v3-plan-review.md) §6.1;
-`RD-14`/`RD-23`, `RS-20`): `W2`…`W10`, `T3` and `W11` are not owed this cycle and their
-criteria are not validated here. Four independent seats ran at that commit —
-`tester` (acceptance verification), `itso` (security), `documentalist` (task note and
-version document), `spec_specialist` (specification evidence) — and this seat re-measured
-the counts itself; on the counts the four agree (`77` / `232` / `1648`, `skipped=11`,
-exit `0`). Nothing under `spec/`, `old_spec/`, `orchestration/`, `acpgen/`, `achat/`,
-`tests/`, `agents/`, `docs/design/`, `docs/releases/` or `CHANGELOG.md` was written: every
-mutation and every copy lived outside the worktree (`/tmp/val-copy`, `/tmp/val-journal`,
-`/tmp/spectask`, `C:/tmp-*`), was measured there, and was thrown away. The
-`orchestration/` and `tests/` bytes validated are `f14f4d9`'s (`git diff f14f4d9..HEAD`
-touches `docs/` only).
+Read-only step, phase `dev`, at `HEAD` = `3644d46` (branch
+`task/orchestrator-gui`): the worktree was clean when the step started and clean
+when it ended apart from this section. The approved scope is the plan of
+record's `L1` cell and nothing else
+([`orchestrator-gui-v3-plan-review.md`](../plans/orchestrator-gui-v3-plan-review.md)
+§6.1; `RD-14`/`RD-23`, `RS-20`): `W2`…`W10`, `T3` and `W11` are not owed this
+cycle and their criteria are not validated here. Four independent seats ran at
+that commit — `tester` (acceptance verification), `itso` (security),
+`documentalist` (task note and version document), `spec_specialist`
+(specification evidence) — and this seat re-measured the counts itself; on the
+counts the four agree (`77` / `232` / `1648`, `skipped=11`, exit `0`). The
+`orchestration/` and `tests/` bytes validated are `f14f4d9`'s (`git diff
+f14f4d9..HEAD` touches `docs/` only).
 
 ### 13.1 The verdict
 
@@ -832,7 +819,6 @@ gap of evidence, not of behaviour.
 | 14 | the note's §13.3 recipe, page half | **Pass** | `HTTP/1.0 503`, the five headers in module order with the CSP literal byte for byte, `Content-Length: 33`, `The console state is unavailable.`, one masked line, no `Traceback` (the `tester`, `itso` and the review) | one note-side wording: "one `warning …` line" is two under the opt-in — `RS-45` |
 | 15 | the handed §14.3 recipe, CLI half | **Pass** | `python -m orchestration.web.reader --root <drifted>` → exit `1`, stdout `0` bytes, **one** non-empty stderr line `Error: the console state could not be read (IndexError)`, no path | the recipe is handed by §11.4, not yet written into the note — `RD-56`, `RD-60` |
 | 16 | the pre-fix defect reproduced | **Pass** | `git archive d46cd40` into a copy, same drifted store: exit `1`, empty stdout, **25** non-empty stderr lines, `Traceback`, **5** lines naming the module's local path, **0** `Error: ` lines (the `documentalist` and the review; the `tester` measured the same) | — |
-| 17 | the never-committed list, git side | **Not delivered** | `grep -rn 'ls-files' --include=*.py` → no hit; the one `git check-ignore` covers `.achat-cli/` only (`tests/test_achat_state.py:603`). The state of the discipline is clean — `.acp-orchestrator/` is untracked (`git ls-files` `0`) and ignored (`.gitignore:12`), and no secret is in the 376 tracked files | `RS-61`, and `RS-64` for the reason the promised scan cannot be green as worded |
 | 18 | the six conditions of the second review (`TS-6-02`…`TS-6-09`) | **Not claimed** | they stay open as `RS-42`…`RS-46`; the third fix implemented the four blocking findings and nothing more (`RD-46`) | `RS-42`…`RS-46`; the id span is mis-stated — `RD-59` |
 
 ### 13.3 What this step measured itself
@@ -881,15 +867,12 @@ Ten findings were not in the review's register and are recorded here, never waiv
 | # | Seat | Finding | Row |
 | --- | --- | --- | --- |
 | 1 | `spec_specialist` + this seat | `pins.measure()`/`pins.verdict()` resolve `AUTHORITY_PATH` against the **cwd**, so an unchanged tree reports `moved {'sha256': None, 'lines': None}` from any other directory (measured from `C:/tmp-val-cwd`), and no item exercises either function; `W4`'s re-pin banner is their first consumer | `RS-62` |
-| 2 | `spec_specialist` | the component blob is pinned in **prose only**: the digest `cc62a748…` appears in no `.py`, so a write to `spec/orchestrator_gui.spec` reddens no test, while the authority, `monitoring` and `achat-web` each carry their own constants | `RS-63` |
-| 3 | `itso` | `D-42`'s promised `git ls-files` scan for the nine key names **cannot be green as worded**: five tracked paths carry one of them (`achat/monitoring/tokens.py`, `tests/test_achat_token_surface.py`, `tests/test_achat_tokens.py`, `docs/tasks/spec-authority.md`, `tests/test_spec_authority.py`), so the check needs scoping before it is written | `RS-64` |
 | 4 | `itso` | two sentences in force are not the check anyone can implement: `D-32`/`RD-16`/`R-OG-9.1` say the three environment names are "each literal-`1` only" while `ORCHESTRATOR_GUI_BIND` admits `127.0.0.1` (`gate.py:246-256`, `BIND=1` refused), and `R-OG-4.9` asks for "exactly one `WARNING`" on a refusal its own `*Check:*` measures as **zero** | `RS-65` |
 | 5 | `itso` | `RS-26`'s class list mis-names `431`: the tier's cap fires at `MAX_HEADER_COUNT = 40`, long before the library's `100`, and its `431` goes through `_send` with the five headers; the classes that carry none are `400`, `414`, `501`, `505` (all re-measured) | `RS-66` (appended correction to `RS-26`) |
 | 6 | `itso` | `D-31`/`RD-15` pin the CSP literal at **`T1`**, but `git log -S 'R-A-50'` shows it entered the **authority** at `2621e1b` (`T2a-1`) and `T1`'s component text carries no CSP or header clause — so nothing in `T1`'s predicate would redden if the literal were absent | `RS-67` |
 | 7 | `documentalist` | the note's `§9` register and its `§11` census tail are false at `HEAD` and are **not** in the note's own false-sections list (§13.4) | `RS-68` |
 | 8 | `documentalist` + this seat | `CHANGELOG.md`'s header contradicts its own `[Unreleased]` entry and the tree: "withdrawn at `bf2a923` … none of them is a current requirement" beside a bullet sourcing `L1` from that spec at v2.1 §14 | `RS-69` |
 | 9 | `spec_specialist` | re-pin drift in the record: `RD-17`/`D-33` cite `transcripts.py:61` (measured `:62`), and `delivery.py:64` is the docstring carrying the **stale** `spec/acpgen_and_monitor.spec` path while the `V4` citation sits at `:68` | `RS-70` (extends `RS-22`) |
-| 10 | `spec_specialist` | `T1`'s gate row omits the authority pair the `AGENTS.md` re-pin procedure asks for on **every** `spec/` write (`6a43e5a8…`/`3753` at `57833b4`, present only in the plan-review row), and "six spec tests" is unenumerated — measured, the six modules are `test_spec_blob_pin` `28`, `test_spec_truthup` `54`, `test_spec_authority` `6`, `test_web_ownership` `8`, `test_achat_web_spec` `19`, `test_orchestration_component_version` `20` → `Ran 135`, `OK`, `skipped=0` | `RS-71` |
 | 11 | `tester`, `documentalist`, `spec_specialist` | three record-precision items in the review's §4: the `Store(` row's "`0` and `0`" needs the item's lookbehind predicate (the literal count is `3`); "six of the behaviours are measured" understates the corpus (eight with items, a ninth unasserted); and "the six conditions (`TS-6-02`…`TS-6-09`, `RS-42`…`RS-46`)" is six conditions, **eight** ids and **five** rows with no mapping published | `RD-59` (appended, `D-41`'s protocol) |
 
 ### 13.6 What this step does not claim

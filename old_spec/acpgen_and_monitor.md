@@ -30,9 +30,7 @@ parts, each with its own section numbering:
   what earlier runs were refused for.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
-- **Part C** — a pointer only: the `achat` monitoring component lives in
-  [old_spec/monitoring.spec](monitoring.spec); Part C carries no behaviour clause of
-  its own.
+- Part C carries no behaviour clause of its own.
 - **Part D** — the orchestrator web component (`R-OG-*`), a draft not in
   force.
 
@@ -52,8 +50,7 @@ parts, each with its own section numbering:
 
 - New request? Read `AGENTS.md` first, then Part A §5 (allowed step commands)
   and §16-§19 for the control plane, Part B §5 for the `acpgen` command set.
-- Monitoring of `achat`? [old_spec/monitoring.spec](monitoring.spec) for the
-  component's rules. The orchestrator web component is Part D of
+- The orchestrator web component is Part D of
   [acpgen_and_monitor.spec](acpgen_and_monitor.spec), a draft not in force; its
   readable mirrors are [orchestrator_gui.md](../spec/orchestrator_gui.md) and
   [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md).

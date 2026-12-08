@@ -48,22 +48,10 @@ cycle suivant (R-OG-14.5).
 
 ### Monitoring
 
-- **Surveiller** : `achat runs list`, `achat status RUN_ID [--watch]`,
-  `achat show RUN_ID STEP`, `achat transcript RUN_ID [--raw] [--last N]`.
-- **Contrôler** (mutant, protégé par token) : `achat issue-token RUN_ID
-  {stop,resume,retry}` puis `achat stop|resume|retry RUN_ID --token …`. Sans
-  token valide, inutilisé et non expiré, l'action est refusée.
-- **Maintenir** : `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzippe
-  les transcripts trop gros.
-- **GUI** : `achat monitor` — fenêtre tkinter locale (polling lecture seule,
-  suivi en direct, WSL/SSH-X11/Windows natif, modale
-  `default="no"` pour la seule action mutante).
-- **MCP** : `mcp` — serveur stdio JSON-RPC, outils lecture seule
-  (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
-  token.
-- **Ollama** : le suivi du trafic Docker et l'inspection ne sont pas livrés —
-  un second contrôle dépenserait la seule action mutante de la surface locale
-  (élément refusé, voir `docs/tasks/orchestrator-gui.md`).
+- **Surveiller** : la liste des runs, l'état de chaque étape, l'historique des
+  tentatives et le transcript redacté avec suivi en direct.
+- **Contrôler** (mutant, confirmé) : stop, resume et retry.
+- **Maintenir** : rotation et compression des transcripts trop gros.
 
 ## Gestion des flux et des profils d'agent
 
@@ -135,7 +123,8 @@ jamais partagés avec un projet commun.
 **Nouveau en v2.5.** Les cinq contrôles fournisseurs refusés auparavant
 agissent (R-OG-12.4 à 12.6, 13.3, 13.4), les actions de la page fonctionnent sur
 cet hôte (R-OG-16), l'utilisation est lue selon R-OG-17, et dix thèmes sont
-proposés (R-OG-18).
+proposés (R-OG-18). La page d'un run montre ses phases
+le transcript lisible de chacune et le plan (R-OG-19).
 
 ## Comment ça tourne
 
@@ -162,15 +151,14 @@ d'écart avec le fichier anglais, le fichier anglais gagne.
 
 **Dans la portée.** La console `orchestration` vue du web (runs, étapes, phase,
 décisions ouvertes, lancement d'un flux sur un fichier `.spec` ou `.md`, en
-français ou en anglais, R-OG-11) ; le monitoring du composant `achat` exposé en
+français ou en anglais, R-OG-11) ; le monitoring des runs exposé en
 HTTP (R-OG-5) ; les profils `agents/` en lecture seule (R-OG-7) ; les lectures
 REST du hub (R-OG-10) ; la page des fournisseurs IA avec abonnements et
 utilisation, sans aucun caractère de clé ni contrôle (R-OG-12) ; le modèle local
 Ollama (R-OG-13) ; l'accès au magasin et le service d'écriture côté hôte, qui
 portent toutes les lectures et les trois actions exécutables (R-OG-14).
 
-**Hors portée.** Une GUI pour `old_spec/monitoring.spec` (la fenêtre tkinter
-`achat monitor` reste telle quelle) ; la surveillance du trafic Docker d'Ollama ;
+**Hors portée.** La surveillance du trafic Docker d'Ollama ;
 un journal de questions écrit sous `docs/` ; toute écriture sous `spec/` depuis
 l'interface ; tout paiement, panier ou action e-commerce réelle ; les caractères
 de clé et les contrôles `Replace`, `Save`, `Remove` (R-OG-12.3) ; l'émission ou
@@ -270,15 +258,15 @@ Les routes de lecture sont des GET sans effet de bord (R-OG-5.10), servies par
 l'ouvreur de R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL lister chaque run avec id, type, intention,
-  phase et date de création (`achat runs list`). *Check* : les lignes
+  phase et date de création. *Check* : les lignes
   correspondent à la commande.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL renvoyer le statut du run et de chaque
-  étape, rafraîchi chaque seconde côté client (`achat status`). *Check* : les
+  étape, rafraîchi chaque seconde côté client. *Check* : les
   champs correspondent.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL renvoyer l'historique des
-  tentatives d'une étape (`achat show`). *Check* : les tentatives correspondent.
+  tentatives d'une étape. *Check* : les tentatives correspondent.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL renvoyer le
-  transcript redacté avec suivi en direct (`achat transcript`). *Check* : un
+  transcript redacté avec suivi en direct. *Check* : un
   secret planté s'affiche `***REDACTED***`, même en `raw`, à côté d'un repère
   bénin.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzipper les
@@ -569,3 +557,28 @@ un projet commun.
 - R-OG-18.3 Chaque thème SHALL respecter le contraste WCAG 2.2 AA (texte,
   contrôles, focus, jauges), sans ressource externe ni style ou script en ligne.
   *Check* : les paires calculées passent pour les dix ; une paire plantée échoue.
+
+### 19. Phases d'un run et transcript lisible (R-OG-19)
+
+- R-OG-19.1 La page d'un run SHALL montrer ses phases dans l'ordre (plan,
+  plan-review, approval, implement, review, validate), chacune avec son état,
+  son nombre de tentatives et sa durée, la phase en cours étant marquée, en texte
+  et pas seulement en couleur. *Check* : un run de test à états variés affiche les
+  six phases avec les valeurs du magasin.
+- R-OG-19.2 Choisir une phase, ou une de ses tentatives, SHALL ouvrir le
+  transcript de cette seule action, lisible par un humain : dans l'ordre, avec qui
+  parle (agent, outil, console), les messages de l'agent en texte continu (les
+  fragments recollés), chaque appel d'outil sur une ligne avec son résultat et un
+  détail dépliable, les réflexions repliées, les erreurs mises en évidence, aucun
+  JSON brut ; la vue brute reste à un clic. *Check* : un message en trois
+  fragments s'affiche comme un paragraphe, aucune accolade JSON n'apparaît, et
+  aucune ligne d'une autre phase n'est présente.
+- R-OG-19.3 La vue d'une phase en cours SHALL suivre en direct, et le masquage des
+  secrets s'applique comme à R-OG-5.4. *Check* : un enregistrement ajouté apparaît
+  sans rechargement, et un secret planté est masqué dans les deux vues.
+- R-OG-19.4 La page d'un run SHALL permettre de lire son plan, le fichier que la
+  console écrit dans `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), mis en forme
+  (titres, listes, tableaux) dès la phase plan ; tant qu'il n'existe pas, la page
+  SHALL le dire. Les secrets sont masqués et aucun HTML du fichier n'est exécuté.
+  *Check* : un plan de test affiche titres et tableau ; un run sans plan le dit ;
+  une balise plantée s'affiche en texte.

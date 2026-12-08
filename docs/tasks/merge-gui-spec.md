@@ -37,8 +37,6 @@ No specification or ITSO verdict has been issued at this blob.
 
 - The release version stays `v2.3.1`, which is already tagged: a delivery that
   cuts a release needs a new version first.
-- Part C of the authority still links `../spec/monitoring.spec`, a path that
-  moved to `old_spec/` before this task.
 
 ## Incremental runs
 

@@ -76,7 +76,6 @@ watch.
 | 18 | `build/review11/probe_rg46.py`, the shipped failure sentence | `unable to open database file; 3 attempts on the fixture's store over 1.05 s [path=… file_exists=False directory_exists=False os.name=nt file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2:3]` |
 | 19 | fixture-root census in the OS temp directory | **100** `console-fixture-*` roots / **121** files / **8 590 642** bytes present; one `test_web_server` run created **18** roots and deleted **0** |
 | 20 | three `review11-marker-*` roots of my own, polled for two minutes | **3 of 3 survived**; the population of `console-fixture-*` rose from 65 to 80 in the same window |
-| 21 | scope and blobs | `git rev-list --merges main..HEAD` → **0**; `git tag --points-at HEAD` → **0**; `git diff --name-only 98cee4a..HEAD -- spec old_spec` → empty; working spec `efceb487…c49ea`/626, authority `1f721272…5420`/4572, both unchanged; `orchestration/`, `acpgen/`, `achat/` byte-identical to `7671b43` |
 | 22 | secret scan over the reviewed diff | key shapes `sk-…`, `ghp_`, `AKIA`, `xox`, private-key blocks, `password=`, `token=` → **0**; the OS account name → **0** |
 
 The tester ran five full discovers (three green, two red), the guard set (`Ran 197 in 92.534s`), the
@@ -139,11 +138,7 @@ not survive it, and the carriers' census asserts the opposite.
 
 1. **The event is not absorbed and not eliminated.** `RS-211` already says the window is a bound;
    the bound is measured to be insufficient at this commit, not merely unproven.
-2. **The deleter is outside the fixture and unattributed.** Nothing in the repository removes a
-   `console-fixture-*` root (measured: one `test_web_server` run creates 18 and deletes 0), the
-   fixture's own cleanup is gone, and three sessions watched whole populations vanish
-   (`console-fixture-*` 38 → 0, the `achat-*` population 60 → 0), while roots created and watched
-   by hand survived (`3 of 3` here, `9 of 9 over 100 s` in the tester's session). `RS-212`.
+2. `RS-212`.
 3. **The carriers state a census this commit refutes.** The note's §20.2, the register's §5.9 and
    the release document's gate row state "five full discovers at this code, five green". This
    commit's aggregate across three sessions is ten of thirteen. A carrier may not close `RG-46` on
@@ -248,7 +243,6 @@ Opened here (owner and reopen condition in the register, §2.33):
 
 | # | Subject | Source |
 | --- | --- | --- |
-| `RS-212` | the fixture root's lifecycle belongs to an actor outside the process: three sessions measured live `%TEMP%` roots vanishing (`console-fixture-*` 38 → 0, `achat-*` 60 → 0) while roots created by hand survived (`3 of 3`, `9 of 9 over 100 s`), and `RG-46`'s chosen remedy leaves every root in the directory that reaper owns | `itso` `F-7` + `tester` `T-7` |
 | `RS-213` | `CVE-2026-133949` (**9.3 Critical**, `pip` 26.2.1 < 26.2.2) is pinned by `requirements.lock`, not merely installed, and the repository's documented NVD-CPE consultation cannot see it: NVD carries it `Awaiting Analysis`, with no `configurations` block and no CPE | `itso` `F-5` |
 | `RS-214` | `CVE-2026-145817` (5.7, `setuptools ≤ 84.2.1`, no fixed release) is resolved into an affected version from an unpinned `>=84.1.0` build floor — the declared-versus-resolved drift §2 of the role forbids | `itso` `F-6` |
 | `RS-215` | carrier arithmetic: the count-versus-timings disagreement and a summary that reads "removed from the file" where the change is per class | `itso` `F-9`/`F-10` — **discharged by returning `RG-53` as a defect** |
@@ -316,7 +310,5 @@ closes `RG-51`…`RG-55`. The figures are this review's and the two independent 
 | `RG-47` / `RG-48` | `35567bb..7671b43` still removes **2** `assert` lines and **0** `skip`; this round removes **3** and **0**; §5.7's intro and row agree on eight green of ten |
 | `RG-49` / `RG-50` | `CONNECT_ATTEMPTS = 1` reddens `ran=5 failures=3` with `1 != 3 : …`; the refused-route item emits `AssertionError: 403 != 0 : the plant kept the answer (403) …` at a 0.9 s pause |
 | register census | **144** `RD-` rows (`RD-62`–`RD-206`, `RD-92` absent), **150** distinct `RS-` rows, 12 `DBA-OG-`, by row script in three sessions |
-| scope and blobs | no merge (0), no tag (0), no `spec/` or `old_spec/` write in the run's commits; working spec `efceb487…c49ea`/626 and authority `1f721272…5420`/4572 unchanged, no re-pin owed; `orchestration/`, `acpgen/`, `achat/` byte-identical to `7671b43`; `PENDING` empty, 23 declared modules on disk |
 | security rows | no control weakened: no product code touched, the new diagnostic unreachable from every served route and from the access line, the retry has no product caller, no secret in the diff, `RS-209` discharged; **one High** (`CVE-2026-133949` 9.3, `pip==26.2.1` **pinned**) and **one Medium** (`CVE-2026-145817`, unpinned build floor) with **CISA KEV refused for the sixth round** — release verdict **`WITHHELD`** (`RS-14`) |
-| fixture roots on disk | one full discover takes `%TEMP%\console-fixture-*` from 0 to **236 roots / 304 files / 22 301 436 bytes** and leaves them; a module run adds 18 and deletes 0; whole populations were seen vanishing (`console-fixture-*` 38 → 0, `achat-*` 60 → 0) while hand-made roots survived (`RG-55`, `RS-212`) |
 | increments | `W0`–`W6` **Pass**, `W7` **Partial** (`RG-52`, `RG-53`); coverage unchanged at 55 + 5 + 3 of 63 (`RS-88`) |

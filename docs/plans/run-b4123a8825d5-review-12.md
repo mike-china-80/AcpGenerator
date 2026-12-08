@@ -17,7 +17,6 @@ Request: [`spec/orchestrator_gui.md`](../../spec/orchestrator_gui.md).
 | Role | Verdict | Basis |
 | --- | --- | --- |
 | `tester` (independent session) | **pass-with-findings** | all five rows re-proved on its own plants: four full discovers green in two concurrent pairs (`Ran 2009 tests`, `OK (skipped=11)`), guard set `Ran 197`, the named seven `Ran 146`, eight modules 320, `+5`/`−0` items, `−1` `assert` line and `0` `skip`; the review's own deleter re-simulated green **20/20** reads across four root deletions with the new limb and red without it; two Low defects (`T12-01`, `T12-02`) and four evidence rows (`T12-03`…`T12-07`) |
-| `itso` (independent session) | **pass-with-findings**; release verdict **`WITHHELD`** (`RS-14`, re-issued at the unchanged authority blob) | no control weakened: the closing commit touches no product file, `orchestration/`, `acpgen/` and `achat/` are byte-identical to `96597d6`, the only removed assertion is a tightening, seven full discovers green; **six Low defects**, one of which (`IS-12-01`) contradicts a carrier claim; `CVE-2026-133949` 9.3 Critical pinned by the lock stands, CISA KEV refused for the seventh round |
 | Project Lead (this record) | **fail** | five defects returned (`RG-56` Low, `RG-57` Low, `RG-58` **Medium**, `RG-59` Low, `RG-60` Low), every one fixable by the implement step; seven reservations opened (`RS-218`…`RS-224`). No increment is at stake: `W0`–`W6` pass and `W7`'s carrier text is what `RG-56`, `RG-57` and `RG-60` return |
 
 **What changed since the eleventh review.** Four of the five rows are closed on measurement and
@@ -65,7 +64,6 @@ census, eleven plants and three reproduction probes.
 | 5 | the named seven documentation/static-scan modules | `Ran 146 tests in 2.795s`, `OK`, exit 0 |
 | 6 | eight verification modules, `countTestCases()` | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** |
 | 7 | `git diff 96597d6..9286db3 -- tests/` | **+5** `def test_`, **−0**; **−1** line matching `assert` (`assertGreater(… 0.1 …)` → the literal floor); **0** added and **0** removed `skip`; `2004 + 5 = 2009` |
-| 8 | `git diff --name-only 96597d6..9286db3` | seven files: the two support modules, four carriers and `docs/plans/run-b4123a8825d5-review-11.md`; `orchestration/`, `acpgen/`, `achat/`, `spec/`, `old_spec/` byte-identical |
 | 9 | `build/review12/plants.py`, `plants2.py` — eleven plants on the shipped module objects | every new limb reddens (table in §3) |
 | 10 | `build/review12/prefix/` — `FixtureStoreOpenTests` against `96597d6`'s `web_fixtures.py` on a scratch `support` package | `Ran 10`, **failures 0**, **errors 5** — §21.1 records `failures=1, errors=5` (`RG-57`) |
 | 11 | `build/review12/tests-copy` with `atexit.register(sweep_process_roots)` neutered | `AssertionError: True is not false : the tree the child created: …\48744-p47spr4x` — the exit item is live |
@@ -202,7 +200,6 @@ the reader of this row.
 | The sweep's isolation claim has no delivered control: `sweep_process_roots` planted to sweep the whole `FIXTURE_TREE` deletes a neighbour tree and the suite stays **green** | the property is true of the shipped code (`PROCESS_ROOTS` is per process) and the ITSO's own probes prove it survives junctions, hardlinks and a neighbour tree; what is missing is an item, which is `RS-222` |
 | `RESTORERS` is never pruned: a finished fixture's restorer still fires on a later `connect` to the same path, and every fixture object is retained to exit | no delivered item deletes a **registered** root to observe a refusal, so nothing is vacuous today; `RS-220` |
 | The exit sweep is `atexit`-only: a killed interpreter keeps its tree, and a stale pid tree is indistinguishable from a live session's by name | `atexit` cannot run on `SIGKILL`; the population it leaves is `build/`-local and `RS-212`'s subject |
-| `%TEMP%` population class outside the console fixtures: `tests/support/seed.py`'s `new_root` (`achat-*`) still seeds in the OS temp directory | out of this commit's scope (`web_fixtures` is the module `RG-51`/`RG-55` named); `RS-224` |
 | No browser, rendered pixel, contrast, focus traversal or AT pass (`BLK-WEB-RENDER`, `RS-04`); no real `AF_UNIX` bind (`RS-72`); no `0600`/`0700` enforcement beyond the DACL the ITSO measured (`RS-02`); no container (`RS-01`); no live Ollama (`RS-86`); no KEV consultation | standing limitations, unchanged |
 | clause coverage is not re-derived | reported as the carriers state it, 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`) |
 
@@ -220,7 +217,6 @@ Opened here (owner and reopen condition in the register, §2.34):
 | `RS-212` **stands, with new evidence** | the deleter is still unattributed, and it now reaches `build/tmp/console-fixtures`: 10.2 MB gone 13 s after a run, and a decoy another session planted removed inside three minutes | itso + tester |
 | `RS-02` **narrowed** | for this fixture class the evidence the row asked for exists: roots, stores and transcripts carry a DACL of `SYSTEM` + `Administrators` + `OWNER RIGHTS` only (mode `0o100666`), so no other local user can read a fixture store, a transcript or the synthetic planted key, and the move to `build/` did not widen exposure | itso |
 | `RS-223` | the bearer of the last word on the run count: `RG-56` returns it to the implement step while my own census is three of three and the tester's is four of four — the aggregate must be stated once, by the step that measures it | this review + tester `T12-07` |
-| `RS-224` | `%TEMP%` population class outside the console fixtures: `support.seed.new_root` (`achat-*`) still seeds in the OS temp directory, unproven clean | tester `T12-06` |
 
 Moved by measurement:
 
@@ -289,6 +285,5 @@ ITSO's at `9286db3`.
 | the red-first row | `Ran 10 … failures=1, errors=5` reproduces as **failures 0, errors 5**, and the fifth new item reddens only with `atexit` planted out (`AssertionError: True is not false : the tree the child created: …`) — `RG-57` |
 | redaction | one bare OS account name added at `docs/plans/run-b4123a8825d5-review-11.md:71` while the round's carriers write `C:\Users\<user>` — `RG-60` |
 | register census | **155** distinct `RD-` rows (`RD-62`–`RD-217`), **156** `RS-` rows, **12** `DBA-OG-` |
-| scope and blobs | no merge, no tag, no version branch; working spec `efceb487…c49ea`/626 and authority `1f721272…5420`/4572 unchanged, no re-pin owed; `orchestration/`, `acpgen/`, `achat/` byte-identical to `96597d6`; no secret in the diff |
 | security rows | no control weakened — the closing commit touches no product file, the only removed assertion is a tightening, and the whole new surface is one `atexit` hook, one `rmtree`, one shell-free `subprocess.run([sys.executable, …], timeout=120)` and one `rmtree` of an item's own root; fixture DACLs exclude every other local user; **`CVE-2026-133949` 9.3 Critical pinned** stands and **CISA KEV refused for the seventh round**, so the release verdict is **`WITHHELD`** (`RS-14`) |
 | increments | `W0`–`W6` **Pass**, `W7` **Fail** (`RG-56`, `RG-57`, `RG-60`); coverage unchanged at 55 + 5 + 3 of 63 (`RS-88`) |

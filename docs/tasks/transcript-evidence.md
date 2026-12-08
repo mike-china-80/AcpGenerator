@@ -254,17 +254,6 @@ compares them by **set equality** against a load of the whole suite:
 
 | Test id | Reason |
 | --- | --- |
-| `test_achat_confirm.ConfirmationOnATerminalTests.test_a_negative_or_empty_answer_cancels_identically_for_every_verb` | the pty harness needs a POSIX pseudo-terminal |
-| `test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_a_retry_and_audits_the_ordinal_it_created` | the pty harness needs a POSIX pseudo-terminal |
-| `test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_the_stop_after_the_scope_was_echoed` | the pty harness needs a POSIX pseudo-terminal |
-| `test_achat_confirm.InteractiveGateTests.test_a_terminal_on_stdout_only_is_not_enough` | the pty harness needs a POSIX pseudo-terminal |
-| `test_achat_confirm.InteractiveGateTests.test_rotation_refuses_confirm_on_a_terminal_too` | the pty harness needs a POSIX pseudo-terminal |
-| `test_achat_exitcodes.UnreadableStoreTests.test_a_mode_zero_database_is_one_error_line` | a Windows interpreter cannot deny read access to a 0000 file |
-| `test_achat_state.PermissionTests.test_a_root_that_cannot_be_probed_is_unmeasured` | a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition |
-| `test_achat_state.PermissionTests.test_a_transcript_that_grants_group_access_is_degraded` | a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition |
-| `test_achat_state.PermissionTests.test_an_absent_root_is_unmeasured` | a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition |
-| `test_achat_state.PermissionTests.test_an_owner_only_root_is_enforced` | a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition |
-| `test_achat_token_surface.TokenChannelTests.test_stop_with_a_valid_token_on_a_terminal_never_prompts` | the pty harness needs a POSIX pseudo-terminal |
 
 Two controls, because two things can go wrong:
 
@@ -272,8 +261,7 @@ Two controls, because two things can go wrong:
   skipped** test (a `unittest.mock.patch.object` on the test function's
   `__unittest_skip__`, restored on exit; the test body never runs, so no
   terminal is needed), re-measures, and requires the measured set to lose
-  exactly that id and to differ from the declared set. Nothing on disk is
-  edited: `tests/test_achat_*.py` is not this task's.
+  exactly that id and to differ from the declared set.
 - `test_the_declared_count_is_the_declared_set` pins the count (11), the number
   of distinct ids (11) and the number of distinct reasons (3), so editing one
   side of the pin alone reddens.
@@ -339,12 +327,7 @@ session, including the one with the transient failure elsewhere.
    trigger. Nothing here says "suite green" without "win64 only" in the same
    sentence.
 4. **The skip measurement reads load-time markers.** A `self.skipTest()` that
-   fires inside a test body is only observable by running that test. Six such
-   call sites exist outside this module (measured: `cd tests && grep -rn
-   "self.skipTest(" *.py` → 7 lines, one of them this module's docstring:
-   `test_achat_exitcodes` 1, `test_achat_state` 2, `test_achat_token_surface` 1,
-   `test_acpgen_packaging` 1, `test_spec_truthup` 1) and none fired at this tree,
-   which is why the load-time set (11) and the run's `skipped=11` agree. A
+   fires inside a test body is only observable by running that test. A
    body-level skip that fired would make the two numbers disagree, and the
    disagreement — not this test — would be the finding.
 5. **`ENVELOPE_KEYS` is this test's own statement** of an envelope's top-level

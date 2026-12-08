@@ -43,18 +43,10 @@ only; the container limb was deferred to the next cycle (R-OG-14.5).
 
 ### Monitoring
 
-- **Watch**: `achat runs list`, `achat status RUN_ID [--watch]`,
-  `achat show RUN_ID STEP`, `achat transcript RUN_ID [--raw] [--last N]`.
-- **Control** (mutating, token-gated): `achat issue-token RUN_ID
-  {stop,resume,retry}` then `achat stop|resume|retry RUN_ID --token …`. Without
-  a valid, unused, unexpired token the action is refused.
-- **Maintain**: `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzips
-  oversized transcripts.
-- **GUI**: `achat monitor` — local tkinter window (read-only polling, live
-  tail, WSL/SSH-X11/native Windows, modal `default="no"` for the
-  only mutating action).
-- **MCP**: `mcp` — stdio JSON-RPC server, read-only tools
-  (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
+- **Watch**: the list of runs, the status of each step, the attempt history and
+  the redacted transcript with a live tail.
+- **Control** (mutating, confirmed): stop, resume and retry.
+- **Maintain**: rotate and gzip oversized transcripts.
 
 ## Flow and agent profile management
 
@@ -120,7 +112,8 @@ a common project.
 
 **New in v2.5.** The five provider controls refused before now act (R-OG-12.4
 to 12.6, 13.3, 13.4), the page's actions work on this host (R-OG-16), usage is
-read as R-OG-17 says, and ten themes are offered (R-OG-18).
+read as R-OG-17 says, and ten themes are offered (R-OG-18). A run page shows
+its phases, the readable transcript of each one and the plan (R-OG-19).
 
 ## How it runs
 
@@ -149,7 +142,7 @@ this file's; "Part A" and "Part B" name parts of
 - The `orchestration` console seen from the web: runs, steps, phase, open
   decisions, and the launch of a flow on a `.spec` or `.md` file written in
   French or English (R-OG-11).
-- The monitoring features of the `achat` component exposed over HTTP (R-OG-5).
+- The run monitoring features exposed over HTTP (R-OG-5).
 - The agent profiles of `agents/`, read-only (R-OG-7).
 - The hub REST reads (R-OG-10).
 - The AI providers page with subscriptions and usage; the key area holds no key
@@ -160,8 +153,6 @@ this file's; "Part A" and "Part B" name parts of
 
 **Out of scope.**
 
-- Building a GUI for [monitoring.spec](../old_spec/monitoring.spec): the local `achat
-  monitor` tkinter window stays what that component defines.
 - Docker traffic monitoring and inspection for Ollama: refused, because a second
   control would spend the single mutating action of the local surface
   (`docs/tasks/orchestrator-gui.md`).
@@ -291,18 +282,17 @@ Read routes are GET and have no side effect (R-OG-5.10). Every read route is
 served through the read-only opener of R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL list every run with id, kind, intention, phase
-  and creation date (`achat runs list`). *Check:* rows match the verb.
+  and creation date. *Check:* rows match the console state.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL return the status of the run and of each
-  step, refreshed client-side every second (`achat status`). *Check:* fields
-  match the verb.
+  step, refreshed client-side every second. *Check:* fields match the console state.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL return the attempt history of
-  one step (`achat show`). *Check:* attempts match the verb.
+  one step. *Check:* attempts match the console state.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL return the redacted
-  transcript with a live tail (`achat transcript`). *Check:* a planted secret
+  transcript with a live tail. *Check:* a planted secret
   renders `***REDACTED***`, also under `raw`, and the same body carries a benign
   marker so the absence cannot pass on an empty response.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzip
-  oversized transcripts (`achat rotate-transcripts`), under the discipline of
+  oversized transcripts, under the discipline of
   R-OG-14.2. *Check:* a dry run at `max_bytes` `1` leaves every transcript
   byte-identical, and the paired live rotation gzips the oversized file.
 - R-OG-5.8 `GET /api/mcp/{runs_list|status|show|transcript}` SHALL mirror the
@@ -599,7 +589,7 @@ R-OG-14.5 the limb this cycle does not carry.
   `tests/support/seed_orchestration.py` drives `orchestration.state.Store`,
   stamps `application_id`, seeds one `running` attempt and writes a stub
   `AGENTS.md` where a console verb is compared. No browser, no image, no network
-  call and no `achat` verb as evidence.
+  call.
 - Every assertion that could pass vacuously carries a paired control: the
   `recover=True` read creates one `.lock` on a copy, a planted external
   `<script src>` reddens the crawl, a planted symlink answers `404`, a withheld
@@ -665,3 +655,26 @@ R-OG-14.5 the limb this cycle does not carry.
   ring and gauges, with no external asset and no inline style or script. *Check:*
   the computed contrast pairs pass for all ten, and a planted low-contrast pair
   fails.
+
+### 19. Run phases and readable transcript (R-OG-19)
+
+- R-OG-19.1 A run page SHALL show its phases in order (plan, plan-review,
+  approval, implement, review, validate), each with its state, attempt count and
+  duration, the current one marked, in text and not by colour only. *Check:* a
+  seeded run with mixed states renders the six phases with the stored values.
+- R-OG-19.2 Selecting a phase, or one of its attempts, SHALL open the transcript
+  of that action only, readable by a person: in time order, saying who speaks
+  (agent, tool, console), the agent's messages as running text (chunks joined),
+  each tool call on one line with its outcome and an expandable detail, thoughts
+  collapsed, errors highlighted, no raw JSON; the raw view stays one click away.
+  *Check:* a message sent in three chunks renders as one paragraph, no JSON brace
+  appears, and no line of another phase is present.
+- R-OG-19.3 The view of a running phase SHALL follow it live, and secrets are
+  masked as in R-OG-5.4. *Check:* an appended record appears without a reload, and
+  a planted secret is masked in both views.
+- R-OG-19.4 The run page SHALL let the operator read the run's plan, the file the
+  console writes at `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), formatted as a
+  document (headings, lists, tables) from the plan phase onwards; while there is
+  none the page SHALL say so. Secrets are masked and no HTML of the file is
+  executed. *Check:* a seeded plan renders its headings and a table; a run without
+  one says so; a planted tag renders as text.

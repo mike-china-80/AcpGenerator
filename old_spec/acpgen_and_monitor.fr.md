@@ -32,9 +32,6 @@ parties, chacune avec sa propre numérotation :
 - **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
   métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
   déploiement ODT.
-- **Partie C** — un simple pointeur : le composant de monitoring `achat` vit dans
-  [old_spec/monitoring.spec](monitoring.spec) ; la partie C ne porte aucune clause de
-  comportement.
 - **Partie D** — le composant web de l'orchestrateur (`R-OG-*`), un brouillon
   non en vigueur.
 
@@ -56,8 +53,7 @@ parties, chacune avec sa propre numérotation :
 - Nouvelle demande ? Lire `AGENTS.md` d'abord, puis la partie A §5 (commandes
   de step autorisées) et §16-§19 pour le plan de contrôle, la partie B §5 pour
   l'ensemble des commandes `acpgen`.
-- Monitoring d'`achat` ? [old_spec/monitoring.spec](monitoring.spec) pour les
-  règles du composant. Le composant web de l'orchestrateur est la partie D de
+- Le composant web de l'orchestrateur est la partie D de
   [acpgen_and_monitor.spec](acpgen_and_monitor.spec), un brouillon non en
   vigueur ; ses miroirs lisibles sont
   [orchestrator_gui.md](../spec/orchestrator_gui.md) et

@@ -152,7 +152,6 @@ implement step closes `RG-23`…`RG-26`. The figures are this review's.
 | full discover, two runs (tester session) / one run (ITSO session) | 1989 items, `OK (skipped=11)`, exit 0 each (141.3 / 143.3 s; 135.3 s) |
 | twelve-module guard set | `Ran 197 tests`, `OK`, no skip line |
 | the eight verification modules | 24 / 44 / 30 / 24 / 29 / 40 / 74 / 46 = **311**, every module `OK` |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*` |
 | blobs | authority `1f721272…5420`/4572, working spec `efceb487…c49ea`/626 — unchanged, no re-pin owed |
 | the seven fourth-review rows | **six closed**, `RG-18` closed for the stall and **open for the drip**; each of the six re-proved red-first on the planted limb |
 | the predicate | a stale `-wal`/`-shm`/hot journal, a forged `runs`, a foreign id, a WAL store and a stamped-empty file are refused by all three tiers, before the bind, with the whole-root census and the store digest unmoved; the `kind`-drifted store still serves |

@@ -34,10 +34,8 @@ Part A §16.8 `R-A-03`, quoted here by heading:
 > **`R-A-03` (one redaction invariant, one masked form, two closed sets).**
 > "Redaction SHALL be one invariant: the reset path and the delta path mask the
 > same forms, every surface that renders a transcript (the CLI pretty path, the
-> MCP tool, the GUI live tail) masks the same forms, and no surface un-masks. The
-> masked form is `key: ***REDACTED***`. The key set is closed, eight names, the
-> value of `transcripts.SECRET_KEYS` … The shape set is closed, eight shapes,
-> taken from `achat/monitoring/redact.py`."
+> MCP tool, the GUI live tail) masks the same forms, and no surface un-masks.
+> The masked form is `key: ***REDACTED***`.
 
 **Status sheet.** `T2b` is implemented and measured on the acceptance host. The
 format table is `T2`'s and is untouched: section 4 of
@@ -53,7 +51,6 @@ statement of every rendered string.
 | Code changed | `orchestration/transcripts.py` — the detector functions only (`SECRET_KEYS`, `redact`, `redact_text` and the patterns they are built from). The renderer, `fit`/`clip` and the frozen table are `T2`'s and are not touched |
 | Tests changed | `tests/test_orchestration_redaction.py` is **new**; no existing test module is edited |
 | Authority changed | **none** — `T2b` writes no `spec/` text and no `docs/design/` page |
-| Read only | `achat/monitoring/redact.py` (the differential), `tests/support/renderer_fixtures.py` |
 
 ## 1. Pins and host
 
@@ -139,9 +136,6 @@ Two consequences the reviewers should know:
   `api_key`, `apikey`, `authorization`, `auth` — **eight at that landing, nine at
   the current blob** (`cookie` added by `K-2`, whose closure of the dict key is
   §4's second entry).
-- **`orchestration` is not a distributed package** (`pyproject.toml` sets
-  `include = ["acpgen*", "achat*"]`), so the import-time read of `spec/` affects
-  this repository's console only, never an installed `acpgen` wheel.
 
 ## 4. The eight shapes, and the two residues — both closed
 
@@ -216,10 +210,8 @@ All commands run from `/mnt/c/DEV/AcpGenerator/tests` with
 | Check | Command | Result |
 | --- | --- | --- |
 | This task's module | `../.venv/Scripts/python.exe -m unittest test_orchestration_redaction` | **43 tests, OK** — 9 authority-read, 3 capture/surfaces, 5 pattern-stage, 4 dict-key family, 4 letters-only, 2 `--raw`, 5 argv array, 4 entry-point forms, 1 discipline, 4 differential (bonus), 2 closed residues (`28` at the landing, plus the five `ArgvArrayTest` fixtures of the implement pass and the ten of the closure pass) |
-| The renderer evidence must not move | `… -m unittest test_orchestration_redaction test_orchestration_transcripts test_achat_redaction` | **118 tests, OK** (43 + 57 + 18) |
 | Neighbouring modules that read `orchestration` | `PYTHONPATH=.. … -m unittest test_orchestration_monitor_follow test_spec_truthup test_spec_authority test_orchestration_delivery test_acpgen_packaging test_static_scans test_suite_size` | **125 tests, OK** |
 | The skip set is unchanged by the new module | `test_orchestration_transcripts.SkipSetTest` inside the run above | green: the declared 11-id set is still the measured one; this module skips nothing |
-| Red-before-green, measured | scratch copy of `orchestration/ spec/ tests/ achat/`, `git show HEAD:orchestration/transcripts.py` written over the copy, then `… -m unittest test_orchestration_redaction` there | **28 tests, 23 failures + 34 errors over 20 distinct ids** (the run of the `T2b` landing, kept as its record): 8 of 9 authority-read, 5 of 5 pattern-stage, 3 of 4 entry-point forms, 2 of 4 differential, 2 of 2 residues. The 8 that stay green assert properties that already held (`test_the_key_set_is_the_authority_list_in_order`, the capture and every-surface key-stage assertions and their gate-removal control, the CLI literal for a key-stage value, the differential's subset relation and its agreement on the closed names, the discipline scan); every one of them is paired with a control in a class that does redden |
 | The closure pass's own red-before-green | `test_the_old_exact_membership_test_reddens_on_the_same_fixtures`, `test_the_withdrawn_guard_reddens_on_the_letters_only_positive`, `test_a_pre_fix_record_is_masked_under_raw` | green at `406c238`: each fixture that the closure masks is asserted readable under the **withdrawn** rule it replaced, so the assertion measures the closure and not the fixture |
 
 Planted-violation controls in `tests/test_orchestration_redaction.py` (13
@@ -253,11 +245,6 @@ used as the control of its own class.
 4. **A header shape masks to the end of its line**, so a sentence that follows a
    credential on the same physical line is masked with it. Stored records are one
    JSON object per line, so this stays within a record.
-5. The `achat` differential is **bonus evidence only**: five recorded divergences
-   (the `client_secret` family, the flag shape, and the two header shapes masked
-   to end of line) and nine recorded agreements. If `achat`'s patterns change,
-   `DifferentialAgainstAchatRedactionTest` reddens with a re-record instruction;
-   nothing in this task reads `achat` at run time.
 
 ## 7. How to try it
 

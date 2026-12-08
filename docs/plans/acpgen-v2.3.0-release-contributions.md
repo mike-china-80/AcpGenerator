@@ -25,7 +25,8 @@ Routing, the rule-6 pre-check, the gate position and the landing skeleton. Quote
 - Routing: wave 0 `spec_specialist`; wave 1 `analyst`, `architect`, `dba_dwh_specialist`, `itso`; wave 2 `developer`, `tester`; wave 3 `documentalist`.
 - On the design seat: *"`product_designer`: must be consulted — impact present, not 'no design impact.' … If the plan parks that spec, the seat still owes a bounded statement — silence is not a no-impact record."* Adopted: the seat was consulted in wave 2 and its no-impact ruling on the `select` prompt is recorded as a ruling.
 - On the gate: *"The gate is **not discharged**. The re-pin restores attribution … but it is uncommitted, so no landing may cite it, and `L4`'s verdicts (spec gate + ITSO) must be re-issued at `5364a72a`/3251 — the `ef668c20`/3237 verdict is void."* Adopted as `L3`/`L4`.
-- OD pre-check: operator for the at-rest residue, for `SE-2`'s re-issuance, and for the scope of `spec/orchestrator_gui.spec`; `auto` for the landing order against the `achat` plan and for the base absorption.
+- OD pre-check: operator for the at-rest residue, for `SE-2`'s re-issuance, and
+  for the scope of `spec/orchestrator_gui.spec`;
 - Not verified by the seat: the full suite (it re-ran only the pin module), reachability of the six ITSO sources, any review of the new component spec, and whether a delegate is reachable.
 
 ---
@@ -59,7 +60,6 @@ Not verified: it ran only git, text and filesystem commands plus the pin module;
 | id | Sev | Contribution |
 | --- | --- | --- |
 | `AR-01` | blocking | the three landings are history; `L0`/`L0b`/`L0c` become verification rows that cite the commits |
-| `AR-02` | blocking | binding sequencing ruling: the cut's `L2` lands first; the `achat` plan's hunk A is dependent, contributes no second carrier, and its rows enter the landed register |
 | `AR-03` | blocking | the authority requires wording, owner **and acceptance check**; the six fields must therefore be Subject, Owner, Acceptance check, Expiry (UTC), Reopen trigger, Evidence — a set distinct from the risk fields, so the existing field-wise comparison stays green |
 | `AR-04` | blocking | the locator must be a numbered `### 11.3`, inserted after §11.2's closing prose and before `## 12. Tests`; a design index resolves `Derived from:` by exactly-one heading equality and `_section()` by heading prefix |
 | `AR-05` | blocking | the clause is re-pointed, never deleted: `SE-2`'s Subject and reopen trigger rest on it |
@@ -280,8 +280,6 @@ Read-only review of [`acpgen-v2.3.0-release-cut-plan.md`](acpgen-v2.3.0-release-
 
 | Moment | `git rev-parse --short HEAD` | `git status --porcelain` | Note |
 | --- | --- | --- | --- |
-| review opened | `0c0a2ad` | 2 paths | v1's own commit; the two `achat-web-cli-*.md` files were another run's |
-| during wave 1 | `4184bd2` | 3 paths, then 2 untracked | `achat` plan v6 landed; `CHANGELOG.md` was dirty; two `orchestrator-gui-*.md` appeared |
 | wave 2 and the write | `54903a7` | 0 lines | `orchestrator-gui` plan landed |
 
 Suite at the corrected base (`54903a7`): `.venv/Scripts/python.exe -B -m unittest discover -s tests` -> `Ran 1419 tests`, `OK (skipped=11)`. Modules: pin 26, truthup 43, packaging 40, transcripts 57, release-docs 19, design 54, demo `17 files` / `diff … empty`.
@@ -313,7 +311,6 @@ Rules: `TL-01` every measurement against the review head and no landed work re-s
 | `ARCH-05` | blocking | exactly **one** test reads the on-disk blob and line count: `AuthorityBlobPinTests.test_the_authority_blob_is_the_pinned_blob` |
 | `ARCH-06` | blocking | `clip()` and `fit()` must preserve the token; the exact 200-character shape is `collapsed[:183] + ELLIPSIS + REDACTED` |
 | `ARCH-07` | blocking | base row wrong again; `CHANGELOG.md` is co-owned by another run |
-| `ARCH-08` | blocking | the `achat` plan's v6 claims the same `R-A-15`, the same `### 11.3` and a new `### 11.4`: `D-01` withdraws the hunk but not the id collision |
 | `ARCH-09` | advisory | a `### 11.4` split is safe and keeps the parity test off the table prose |
 | `ARCH-10` | advisory | `SP-08` unfixed: the phrase "in the increment register of the part it concerns" must go |
 

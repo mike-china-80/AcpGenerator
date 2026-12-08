@@ -7,9 +7,7 @@
 | Base | `ac15120792fcdb642ba2d6c6e047b83296f9c2b8`, branch `task/acpgen-v2.3.0` — the commit this review measured at, and the fifth base the steps have used (`cfd6b8a` → `d6539bd` → `5b89b56` → `e4ae175` → `02afa0b` → `0b5420a` → `95e5796` → `ac15120`). Every tree figure names the commit it was measured at; every live-state figure names an instant (§1.1). |
 | Authority pin | `spec/acpgen_and_monitor.spec` — `sha256` `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd`, **3304** lines, **byte-identical** at `95e5796` and `ac15120` (`git diff --stat 95e5796..ac15120 -- spec/` → empty). The gate record and the ITSO verdict therefore **stand at this blob and no re-run is owed**; two re-issues fall due at the two writes this cycle schedules (`I2a`, `I7`). |
 | Consultations | **Plan step:** nine sessions in three waves. **Review v5 → v6:** eight in two waves. **Review v6 → v7:** ten in two waves plus two follow-ups. **Review v7 → v8 (this step): seven in two waves** — wave 1 `team_lead` + `product_designer`; wave 2 `spec_specialist`, `itso`, `tester`, `documentalist`, `architect`. Record: [`orchestrator-gui-reentry-review.md`](orchestrator-gui-reentry-review.md) §10. **No required role is unavailable.** `team_lead` reports no delegation tool in its runtime for the fourth session; its briefs and its arbitration were dispatched from the primary thread. |
-| Review mode | read-only. This step wrote no file under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `docs/design/` or `pyproject.toml`. |
 | Language | Committed content is English (`AGENTS.md`, "Language"); the operator-facing notices in §3.2 and §8.5 and the retained decision questions are French. |
-| ID space | Three spaces are kept apart and each citation names its document inline (§7.5): the plan-step IDs (`TL-R-*`, `SS-*`, `PD-*`, `IT-*`, `DV*`, `TS-R-*`, `DBA-*`, `DOC-*`, `AM-OG-*`, `ARC-*`), this step's rows (`TL8-*`, `PD-R-35`…, `SS-R-04`…, `TS-R-26`…, `DOC-R-*`, `IT-R-*`, `ARC-R-*`), and another plan's IDs (`DOC-13 (achat-web-cli-contributions)`). |
 
 ---
 
@@ -32,7 +30,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | 11 | `AC-02` compares mirror bytes to the template registered by `T-1b` | The template's bytes are **fixed in this plan** (§3.3), so `T-1a` does not wait on `T-1b`; the row reads each file with `sed -s` | `TS-R-27`, `TS-R-28`, `DOC-35` |
 | 12 | `I2a` mints **eight** ids `R-A-20`…`R-A-27` | **Seven**: `R-A-20`, `-21`, `-23`, `-24`, `-25`, `-26`, `-27`. `R-A-22` is **held** for the reader's fingerprint and lands with `R-A-28`/`R-A-29` in the surface blob — a clause may not be pinned with its only carrier outside the approved set | `SS-R-05`, `SS-R-06`, `ARC-R-02` |
 | 13 | `I2a`'s `:467` tuple is `(*range(1, 16), *range(20, 28))` | `range(1, 16)` plus `20, 21, 23, 24, 25, 26, 27` — 22 ids; `S1` to `range(1, 26)`, `AMENDED_BLOCKS` declares **7**, `### 11.` headings 4 → 5 | `SS-R-06` |
-| 14 | The plan's §3.1 says "the **nine** declared security prefixes" | **Eight** for the authority; the ninth belongs to `spec/monitoring.spec` | `SS-R-12` |
 | 15 | `### 11.5` may carry any body | Four further prohibitions: the region `### 11.3` → `## 12.` is read by a live test that forbids `CR-\d\d`, `\| Residual scope`, `\| Expiry, earlier event` and `DEV-WEB-` lines | `SS-R-07` |
 | 16 | `R-A-24` pins the marker literal only | `R-A-24` carries the block's **whole normative form** — the 80-column constant header (measured `__main__.py:334` → `80`), the `Q{j}/{n} ` question prefix, the two-space option row, the ` (recommended)` reservation, the budget, mask → clip → truncate, and the ASCII rule with its house precedent (`acpgen/presentation.py:87`, `ascii_only`, used at `:118`/`:182`) | `PD-R-40`, `PD-R-43`, `PD-R-44`, `PD-R-52` |
 | 17 | The clause texts are "frozen in the plan (rung 0′)" — no clause text existed | The texts are **written out in this plan** (§3.3), because both the `product_designer` gate and the spec gate compare `C1`'s bytes to a wording | `PD-R-52`, `TL8-R-12` |
@@ -49,7 +46,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | 28 | The advisory row carries `IT-N20`'s reader-side mitigation | `AC-47` — `CVE-2026-119371` is **disclosed, not mitigated**; `R-A-22` is pinned without an implementation and no mitigation is claimed | `IT-R-08`, `ARC-R-02` |
 | 29 | `SE-1` "is reopened by `I4`… if `OD-1` is refused it is never owed" | **Neither fired nor reopened**: no rendering surface lands, `BLK-WEB-RENDER` stays open, `I2a`/`I7` move no `Version` row. **Dormant, not discharged** — the obligation passes to the first run that admits a surface | `TL8-R-08`, `SS-R-08`, `SS-R-09`, `IT-R-06`, `ARC-R-07` |
 | 30 | `IT-C8` (a `0700`/`0600` gate) was a plan-step condition | **Re-worded by its own owner**: it binds the start gate of a *listener* and never the existing writer's writes, which run at `0777` on this host with `os.chmod` inert | `IT-R-03` |
-| 31 | `R-A-26` was described only as a stamp | It is **identity only**: it makes this store refused by `achat.monitoring.state.check_identity` with its "belongs to another application" sentence, and `I3b`'s gate runs `test_achat_state` | `ARC-R-06` |
 | 32 | The eight-path route table is a decision of this plan | It is a **proposed** record (`AD-02`), bound to the `I2b` blob; no artefact outside `spec/` may carry a second route enumeration, and `AC-45` compares `V10`'s parsed set with `ROUTES`, never a literal | `ARC-R-03` |
 | 33 | The reader's surface ruling lives in a §3.1 cell | It becomes **`AD-01`**, a numbered decision record with a lifetime, transcribed in the task note | `ARC-R-01` |
 | 34 | `I7`'s new section is `## 21` and its ids are "the next free id after `I2a`'s mint" | Part A takes **`## 20`** (Part A runs `## 1`…`## 19`; Part B restarts at `## 1`), ids from **`R-A-30`**, `S1-26` added, `R-A-22`/`-28`/`-29` held by a stated hold table | `SS-R-10`, `SS-R-14` |
@@ -83,7 +79,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | The pin did not move between the last two bases | `git diff --stat 95e5796..ac15120 -- spec/` | empty — **no gate re-run owed at this blob** |
 | `spec/` inventory | `git ls-tree --name-only HEAD spec/ \| wc -l` | `12` |
 | `orchweb/` absent | `git ls-files 'orchweb/*' \| wc -l`; `git status --porcelain -- orchweb/` | `0`; empty |
-| The only socket importer | `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'` | `acpgen/gui.py` |
 | Part A excludes a web surface | `sed -n '282,285p' spec/acpgen_and_monitor.spec` | "A web interface, and any interface other than the L5 local desktop monitoring GUI (§16) … **no sockets, no network listener**" |
 | Part A section series | `grep -n '^## ' spec/acpgen_and_monitor.spec` | Part A `## 1`…`## 19`; Part B restarts at `## 1` and reaches `## 20` (`:2924`) |
 | `### 11.` headings | `grep -c '^### 11\.'` | `4` |
@@ -93,7 +88,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | The id walk | `sed -n '467p' tests/test_spec_truthup.py` | `range(1, 16)` |
 | The `S1` walk and the heading count | `sed -n '485p;646,649p'` | `range(1, 25)`; `4` headings |
 | The region a live test reads | `sed -n '557,558p;686,735p'` | `### 11.3` → `## 12.`; forbids `CR-\d\d`, a `\| Residual scope` line, a `\| Expiry, earlier event` line, `DEV-WEB-` |
-| Declared security prefixes | `sed -n '120,136p' tests/test_spec_blob_pin.py` | **eight** for the authority (the ninth belongs to `spec/monitoring.spec`) |
 | `SE-1` | `sed -n '1090,1097p' spec/acpgen_and_monitor.spec` | expiry `2027-03-06T00:00:00Z`; trigger "any rendering or disclosure change on the loopback surface, `BLK-WEB-RENDER` closing, …" |
 | `SE-2`'s earlier event | `sed -n '1075,1084p'`; `:1096` | limbs (a) `Version` row, (b) a write touching `R-A-12`/`-13`/`-14` or that file's security clause set; `SE-1`'s own sentence names limb (a) only |
 | The authority's `Version` row | `sed -n '5p'`; `spec_release('.')` | `v2.3.0` — unchanged by this cycle |
@@ -103,7 +97,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | `recommended` has no producer | `grep -rc recommended orchestration/*.py` | `0` everywhere |
 | `PRAGMA application_id` / `user_version` | `grep -c 'PRAGMA application_id' orchestration/state.py`; same for `user_version` | `0`; `0` |
 | The pragma invariant | `sed -n '307p;309p' tests/test_orchestration_phase_migration.py` | `def test_no_schema_version_pragma_is_used`; `assertNotIn("PRAGMA user_version", …)` |
-| `achat`'s identity | `sed -n '42,43p;403,416p' achat/monitoring/state.py` | `APPLICATION_ID = 0x41434854`, `USER_VERSION = 1`; three refusal branches, incl. "carries no identity" and "belongs to another application" |
 | That taxonomy is unpinned | `grep -rn 'carries no identity' --include=*.py \| grep -c tests/` | `0` |
 | No read contract exists today | `grep -rn 'mode=ro\|query_only' orchestration/ \| wc -l` | `0` |
 | The reader's derivation | `grep -n 'store\.directory'`; `grep -o 'store\.[a-z_]*' monitor.py` | `views.py:155`, `:217`, `__main__.py:253`; `attempt 2`, no `attempt` in `views.py` |
@@ -128,7 +121,6 @@ v7 was a sound analysis of a plan that could not start: it was conditional on fo
 | The note's closed sections | `sed -n '96,105p;112,118p;119,125p;165,167p' tests/test_release_docs.py` | §12.1/§12.2 field-wise equal to the authority; `SE-\d` set equal; thirteen `## \d.` sections in order; **§2 is free** |
 | The cut note's spec-touching commits | `git show --name-only` over its five commits | **2** touch `spec/` — the control value |
 | `docs/README.md` conventions | `grep -c '^### ' docs/README.md`; `sed -n '81,85p'` | `3` (`:64`, `:79`, `:103`); house rule: one line, one `grep`, never reworded |
-| Dead citations | `git grep -n 'orchestrator_gui\.spec' HEAD -- 'spec/*.md' 'agents/' \| grep -vc '^HEAD:spec/orchestrator_gui'` | `4` — `agents/spec_specialist.md:69`, `:77`, `spec/achat-web-cli.md:47`, `.fr.md:50` |
 | The mirrors' shape and size | `sed -n '1,4p' spec/orchestrator_gui.md`; `wc -l` both | H1 line 1, blank 2, blockquote 3–4; `116` / `130` |
 | The claim copies | `grep -c 'release authority of the repository\|autorité de release du dépôt\|WCAG 2.2 AA\|Olloma\|décission'` | EN `:16`, `:41`; FR `:16`, `:27`, `:49`, `:54` — **6** lines, 6 instances |
 | The task note | `ls docs/tasks/orchestrator-gui.md` | absent; 57 notes exist |
@@ -193,7 +185,6 @@ A deferral is not a refusal: it postpones a build for want of authorisation and 
 | 8 | `<script>`, `<form>`, `<input>`, `<button>`, `http-equiv="refresh"`, inline style, external URL, `Refresh:` header, `aria-live` | `V11`, `V12`, `V13`; `PD-R-05` | `product_designer` | `V11`/`V12`/`V13` move in one blob with the pages, plus a designed pause control (SC 2.2.2) |
 | 9 | Launching a run on a `.spec`/`.md` file from a page | `V10` admits no `POST` path; `V14` bars any route reaching a command | `architect` | `V10` and `V14` re-open with the single-action budget |
 | 10 | The 1-second automatic refresh **on a served page** | `V11`/`V12`; SC 2.2.2; `PD-R-05` | `product_designer` | `V12` admits a mechanism and a pause control is designed |
-| 11 | The `spec/monitoring.spec` GUI (`achat monitor`) — the request says it is not built | the request's own words; Part C pointer | nobody — out | the operator asks for it with its own spec pass |
 | 12 | A decision/question log written to `/docs/<spec_name>.spec` | one release authority (`AUTHORITY_SPEC_PATH`); the gate reads `spec/`; a pushed `.spec` is irrevocable and unmaskable | `spec_specialist` + `itso` | an amendment moving `AUTHORITY_SPEC_PATH` |
 | 13 | Any change to the **content** of the eleven role profiles | `SEC-04`; a path repair inside `agents/spec_specialist.md` is a factual correction | `itso` reviews the diff | — |
 | 14 | Packaging `orchweb` in the wheel | `ARC-12`: `orchestration` is first-party **unpackaged** (`tests/test_suite_size.py:27`); `orchweb` joins `UNINSTALLED_FIRST_PARTY` instead | `architect` | one decision that packages the whole control plane together |
@@ -207,8 +198,6 @@ A deferral is not a refusal: it postpones a build for want of authorisation and 
 
 | Requested (French mirror) | Delivered by | Status |
 | --- | --- | --- |
-| List runs, per-step status, transcript viewer, redaction | `achat runs list`, `achat status --watch`, `achat show`, `achat transcript` | **shipped, terminal**; the page is deferred (`I4`) |
-| Transcript live follow | `orchestration transcript --follow` (`__main__.py:145`) and the `§16.8` live tail — **not** `achat transcript`, which has no `--follow` | shipped, terminal; the page cannot tail (rows 8, 10 of §2.3) |
 | "Rafraîchi chaque seconde" | `status RUN_ID --watch` (`sleep(1)`); `agent-monitoring --interval 1` | shipped, terminal; the page cannot carry it |
 | Pending decisions with numbered options and the endorsed one marked | `I2a`'s `R-A-24`/`R-A-25` + `I3a`'s renderer and verb | **console after `I3a`**; the page is deferred |
 | Where an answer is given | one printed closing line naming the `operator_delegate` in the primary thread (`I3a`) | **console after `I3a`** |
@@ -222,7 +211,6 @@ A deferral is not a refusal: it postpones a build for want of authorisation and 
 | Container, published port, loopback-only bind | — | **refused** (row 1); a local process, loopback only, in a later run |
 | "Aucun secret n'entre dans l'image ni dans son environnement" | — | **refused with the image** (row 1); the same invariant is **carried** for a local process: no secret in the served environment, no secret on a page |
 | "Arrêt propre sur SIGTERM" | **transferred in writing** to `I4`'s run: a printed stop line, `server_close()` in a `finally`, `KeyboardInterrupt` → `130`, no `signal` import; the literal delivery is **blocked** and measured | **deferred with its carrier named** — not delivered, not dropped |
-| MCP stdio server and the control/maintain verbs | shipped under Part C: `achat mcp`, `achat issue-token`, `achat stop`, `resume`, `retry`, `achat rotate-transcripts` | already delivered |
 | The console, the ACP flow and the eleven profiles documented in the authority | `I7` | **owed by `AGENTS.md`; absent today** |
 
 ### 2.5 The French-only elements
@@ -256,7 +244,6 @@ Measured at HEAD: the French mirror is `130` lines / 22 top-level bullets, the E
 | The questions register's creation contract | Statement-by-statement inside **one** `write()` transaction, **never `executescript`**, additive only, a partial register refused with one `Error:` line | `DBA-08`, `R-A-27`, `SS-24` |
 | The questions register's key and columns | `(run_id, attempt_id, ordinal)`; one `recommended` per question as a partial unique index; its own `text`; `REFERENCES runs(id)`; a lifecycle (`state`, `created`, `answered_at`, `answered_by`, `answer`) | `DBA-01`, `DBA-03`, `DBA-14`, `DV5-15` |
 | The store shapes (later run) | **Three**: `S0` seven tables + `(0,0)`; `S1` the writer's declared set + `(0,0)`; `S2` declared set + the stamp. Keys: table set, `runs` columns, identity pair, `journal_mode`. **Never `schema_version`** | `DBA-07`, `IT-N20`, `SS-25` |
-| The identity stamp | `R-A-26`; inside `write()`'s transaction; **reads `PRAGMA application_id` and skips when present**; identity **only** — it makes the store refused by `achat`'s reader, which `I3b` asserts | `DBA-03`, `DBA-04`, `DBA-09`, `ARC-R-06` |
 | `(recommended)` presentation | Numbered options, the endorsed one carrying the literal ASCII ` (recommended)`; reserved before truncation; never colour, weight or a glyph; no marker when the producer set none | rule 3 — `PD-13`, `R-A-24`/`R-A-25`; `agents/operator_delegate.md` rule 2 |
 | The block's form | Constant header measured at exactly `80` columns (today `__main__.py:334`), one question line prefixed `Q{j}/{n} `, options `  {j}) {label}`, budget `80 − len(prefix) − 14`, order **mask → clip → truncate**, ASCII with `?` substitution | rule 3 — `PD-R-15`, `PD-R-26`, `PD-R-40`, `PD-R-43`, `PD-R-44` |
 | ASCII and French input | The authority binds "plain ASCII, no ANSI escapes"; a non-ASCII character is rendered `?` through the house helper, so a French question prints with `?` for its accents | rule 3 — `PD-R-43`; precedent `acpgen/presentation.py:87` |
@@ -294,7 +281,17 @@ The operator was given the four questions below and answered "use your judgment"
 | `OD-3` | **Sort des deux miroirs `spec/orchestrator_gui.md` et `spec/orchestrator_gui.fr.md` ?** | **`auto` — kept, repaired** (option 1). The repair is rule-determined; the **deletion is not authorised** and stays open | rule 4 (superseded content is documented, never silently deleted); `AGENTS.md` "Autonomy"; `TL8-R-03` | **yes** — deletion remains the operator's |
 | `OD-4` | **Sort du magasin lisible par tout compte local (indépendant de la surface web) ?** | **Reservation, not an acceptance** (option 1): increment **`I9`**, owner `dba_dwh_specialist` + `itso`, a host-fact reopen condition, and a hard gate that **no listener opens before it lands** | rule 7(b)/8 (a reservation is a written carrier with owner and reopen condition); rule 2 (a nominative acceptance is the operator's alone); `TL8-R-04`, `TL8-R-14`, `IT-R-11` | **yes** — the acceptance is the operator's to give or refuse |
 
-**The `OD-4` reservation, as it must be worded and transcribed in the note.** Owner: `dba_dwh_specialist` (relocation, migration, reconciliation) and `itso` (write path, access control). Disclosed at 2026-12-07T11:40Z on base `ac15120`: `.acp-orchestrator` and `state.sqlite3` measure `777`, `os.chmod(0o700)` is inert on this mount, the tree holds `8` runs / `48` steps / `31` attempts, `81` transcript files, `24` lock files, and `125` transcript lines in `12` files carry `password=hunter2` in clear (`432` occurrences) while the read path re-masks. **Hard gate:** no listener opens — `git ls-files 'orchweb/*' | wc -l` → `0` **and** `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'` → `acpgen/gui.py` alone — until `I9` lands with a verified migration and its own ITSO review. **Reopen condition is a host fact**: a second local account reaching the tree, a `--network host` container, a proposed listener, or a mode a `stat` proves. A count over a `grep` whose operand is absent is not evidence: it exits `2`.
+**The `OD-4` reservation, as it must be worded and transcribed in the note.**
+Owner: `dba_dwh_specialist` (relocation, migration, reconciliation) and `itso`
+(write path, access control). Disclosed at 2026-12-07T11:40Z on base `ac15120`:
+`.acp-orchestrator` and `state.sqlite3` measure `777`, `os.chmod(0o700)` is
+inert on this mount, the tree holds `8` runs / `48` steps / `31` attempts, `81`
+transcript files, `24` lock files, and `125` transcript lines in `12` files
+carry `password=hunter2` in clear (`432` occurrences) while the read path
+re-masks. **Reopen condition is a host fact**: a second local account reaching
+the tree, a `--network host` container, a proposed listener, or a mode a `stat`
+proves. A count over a `grep` whose operand is absent is not evidence: it exits
+`2`.
 
 ### 3.3 Frozen texts — the notice, the markers, the block, the clauses, the held ids
 
@@ -333,7 +330,6 @@ Applied: `**Not in force:**` to `278`, `532`, `540`; `**Citation corrected:**` t
 | `R-A-23` | masking at write | A question's text, an option's label, an answer and `answered_by` SHALL be stored masked through `§16.8 R-A-03`, and every printed line SHALL pass the same form | `AC-46`, with the prose control |
 | `R-A-24` | the block's form | The `questions` verb SHALL print the block of `B-1`, character for character, with at most one ` (recommended)` per question | `AC-19`, with a 300-column label, a 300-column question text and a French label |
 | `R-A-25` | the unmarked state | When the producer set no endorsement, the block SHALL print no marker and no substitute for one | `AC-19`'s unmarked fixture |
-| `R-A-26` | the identity stamp | The writer SHALL stamp `PRAGMA application_id` inside `write()`'s transaction, idempotent by a presence read, with a value distinct from `achat`'s `0x41434854`, and the stamp SHALL make the store refused by `achat`'s reader | `AC-23` + `test_achat_state` |
 | `R-A-27` | the register's creation | The migration SHALL add tables statement by statement inside one `write()` transaction, SHALL NOT call `executescript`, and SHALL refuse a partial register with one `Error:` line | `AC-20`'s injected-failure row |
 
 **H-1 — the held ids** (`R-A-22`, `R-A-28`, `R-A-29`) are named here, with their consuming landing, and nowhere else; the `:467` tuple registers only what has landed.
@@ -392,7 +388,11 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 ### I3a — "The questions a run is blocked on become data" *(no socket)*
 
 - **Outcome:** an open operator decision or clarification is persisted with its numbered options and its lifecycle; one console verb prints them in a form readable in an 80-column terminal; the form has a design record.
-- **Owner:** `developer` — `orchestration/state.py`, `views.py`, `__main__.py`, `tests/test_orchestration_questions.py`; `docs/monitoring.md` + `docs/orchestration.md` (sequenced to the `documentalist`); **`product_designer`** — `docs/design/questions-block.md`, three `component-inventory` rows, `docs/design/interaction-guidelines.md` §3.3, `tests/test_design_checklist.py` (sequenced `T-1c → T-3a`).
+- **Owner:** `developer` — `orchestration/state.py`, `views.py`, `__main__.py`,
+  `tests/test_orchestration_questions.py`; **`product_designer`** —
+  `docs/design/questions-block.md`, three `component-inventory` rows,
+  `docs/design/interaction-guidelines.md` §3.3, `tests/test_design_checklist.py`
+  (sequenced `T-1c → T-3a`).
 - **Depends on:** `I2a` (`C2`), `T-1c`.
 - **Changes:** the register tables (key `(run_id, attempt_id, ordinal)`; the question row carries `text`, `state`, `created`, `answered_at`, `answered_by`, `answer`, `REFERENCES runs(id)`; the option rows carry `ordinal`, `label`, `recommended INTEGER CHECK (0,1)` with a partial unique index; an audit table without a foreign key and with a stated retention); the migration statement-by-statement inside one `write()` (`_migrate_register()`), **never `executescript`**, additive only, a partial register refused with one `Error:` line; the writer exports its declared table set from **one** declaration so a fresh store's `sqlite_master` table set equals it, and a test asserts the equality; the explicit delete inside `drop_run`'s transaction; `record_questions` masking through `orchestration/transcripts.py`; the `questions` verb rendering the block of `B-1`, ending with the closing line naming the `operator_delegate`; the design registration of `recommended-marker`, `option-row`, `question-block` (`COMPONENT_NAMES` 16 → 19, the five "sixteen" strings, three inventory rows with every state cell in words, the templates in `interaction-guidelines` §3.3) in the **same commit**.
 - **Test steps:** empty store → `No open questions for RUN.`, exit `0`; three options → three `  N) ` rows and exactly one ` (recommended)`; the header line measures `80`; under `cd "$(mktemp -d)"`, `awk 'length>80' build/previews/questions.txt | wc -l` → `0`; `LC_ALL=C grep -c '[^ -~]'` → `0` **on a French fixture** (`décision — «Oui», à valider`) with the marker intact and the budget `80 − len(prefix) − 14` respected; a 300-column option and a 300-column question text both fit; `grep -c 'operator_delegate'` in the block → `1`; a copy of the populated fixture after one open gains exactly the declared set with rows `8/48/31/16` unchanged, `quick_check ok`, `foreign_key_check` empty; an injected failure before the commit leaves `7` tables; a half-register fixture refused with the named sentence; `drop run` under **both** pragma states; `grep -c 'executescript' orchestration/state.py` → the pre-existing count only; `cd tests && PY -m unittest test_orchestration_questions test_design_checklist test_design_asbuilt` → OK.
@@ -401,9 +401,14 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 ### I3b — "The endorsed option, and the identity a future reader will check"
 
 - **Outcome:** the questions register can mark one option as recommended from data, and the store carries an identity a **future** read-only reader can verify without being able to write it; no reader is built this cycle.
-- **Owner:** `developer` — `orchestration/backends.py`, `state.py`, the same test module, `tests/test_orchestration_phase_migration.py`; `tests/test_achat_state` joins the gate.
-- **Changes:** `recommended` in the question envelope (optional, validated `< len(choices)`, at most one, never on the free-text row); masking at write extended to `answer` and `answered_by`, recorded as a retention decision naming the at-rest residue; `R-A-26`'s stamp inside `write()`'s transaction, idempotent by a presence read, distinct from `achat`'s id, with the identity-only sentence and the cross-consumer refusal asserted; the invariant test (`def :307`, `assert :309`) amended to admit exactly **one** `PRAGMA application_id` write and **no** `user_version` write or read.
-- **Test steps:** an unmarked question renders zero markers; two markers refused at write; the free-text row cannot take one; a fresh temporary root measures a non-zero pair with `application_id != 0x41434854`; a second open moves neither mtime nor sha; `grep -c 'PRAGMA user_version' orchestration/state.py` → `0`; `grep -c 'PRAGMA application_id' orchestration/state.py` → `1`; `cd tests && PY -m unittest test_orchestration_questions test_orchestration_phase_migration test_orchestration_phase test_orchestration_no_stdin test_achat_state` → OK, with the invariant test observed **red before** its amendment and the refusal sentence asserted.
+- **Owner:** `developer` — `orchestration/backends.py`, `state.py`, the same
+  test module, `tests/test_orchestration_phase_migration.py`;
+- **Changes:** `recommended` in the question envelope (optional, validated `<
+  len(choices)`, at most one, never on the free-text row); masking at write
+  extended to `answer` and `answered_by`, recorded as a retention decision
+  naming the at-rest residue;
+- `grep -c 'PRAGMA user_version' orchestration/state.py` → `0`; `grep -c 'PRAGMA
+  application_id' orchestration/state.py` → `1`;
 - **Gate:** `tester` + `itso` + `product_designer` (narrow: it defines the unmarked state and the free-text row).
 
 ### I7 — "The console, the flow and the eleven profiles enter the authority" *(second authority write)*
@@ -434,12 +439,21 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 | T-1b = `I1b` | `documentalist` | `CHANGELOG.md`, `docs/README.md`, the same note (§2–§10), `tests/test_release_docs.py`, **`docs/tasks/acpgen-v2.3.0-closure.md` §2** | T-0d | spec_specialist wording, tester |
 | T-1c = `I1c` | `product_designer` | `docs/design/*` for `agent-monitoring`, `tests/test_design_checklist.py`, `tests/test_design_asbuilt.py` | T-0d | documentalist, tester, an independent design session |
 | T-2a = `I2a` | `spec_specialist` | `spec/acpgen_and_monitor.spec`, `tests/test_spec_blob_pin.py`, `tests/test_spec_truthup.py`, `spec/acpgen_and_monitor.md`/`.fr.md` | T-0d, T-1a, T-1c, §3.3's freeze | spec gate **at the new blob**, ITSO re-issue, documentalist, **product_designer** |
-| T-3a = `I3a` | `developer` + `product_designer` | `orchestration/state.py`, `views.py`, `__main__.py`, `tests/test_orchestration_questions.py`; `docs/monitoring.md` + `docs/orchestration.md` (sequenced to the `documentalist`); **`docs/design/questions-block.md`, `docs/design/component-inventory.md`, `docs/design/interaction-guidelines.md`, `tests/test_design_checklist.py`** (sequenced after T-1c) | T-2a, T-1c | tester, itso, product_designer |
 | T-3b = `I3b` | `developer` | `orchestration/backends.py`, `state.py`, the same test module, `tests/test_orchestration_phase_migration.py` | T-3a | tester, itso, product_designer (narrow) |
 | T-7 = `I7` | `documentalist` (text) + `spec_specialist` (write) | the authority, the two spec tests, both mirrors | T-2a, end of run | spec gate, ITSO re-issue, documentalist, product_designer (narrow) |
 | T-9 = `I9` | `dba_dwh_specialist` + `itso` | its own plan, then the root and the migration | `OD-4`'s reservation | ITSO, DBA, tester |
 
-**Sequencing rule.** Every path has exactly one writer slot, *exclusive* or *sequenced* (the later task's base must contain the earlier task's commit, proven by `git merge-base --is-ancestor`). `pyproject.toml` has **no writer** (`ARC-12`). `tests/test_design_checklist.py` and `tests/test_design_asbuilt.py` are sequenced **T-1c → T-3a**. `docs/tasks/orchestrator-gui.md` has **one** writer. `docs/tasks/acpgen-v2.3.0-closure.md` is sequenced **T-1b (§2) → T-8 (§12)** and the two sections may not share a commit; the note's `I7` row lands in its own commit touching no `spec/` path. `docs/monitoring.md` and `docs/orchestration.md` are sequenced T-3a → `documentalist`. A task that finds a path it does not own already modified stops and reports. Concurrent writers stay in separate worktrees cut by full SHA; `tester` and `itso` verify the **same** synchronized commit in independent sessions.
+**Sequencing rule.** Every path has exactly one writer slot, *exclusive* or
+*sequenced* (the later task's base must contain the earlier task's commit,
+proven by `git merge-base --is-ancestor`). `pyproject.toml` has **no writer**
+(`ARC-12`). `tests/test_design_checklist.py` and `tests/test_design_asbuilt.py`
+are sequenced **T-1c → T-3a**. `docs/tasks/orchestrator-gui.md` has **one**
+writer. `docs/tasks/acpgen-v2.3.0-closure.md` is sequenced **T-1b (§2) → T-8
+(§12)** and the two sections may not share a commit; the note's `I7` row lands
+in its own commit touching no `spec/` path. A task that finds a path it does not
+own already modified stops and reports. Concurrent writers stay in separate
+worktrees cut by full SHA; `tester` and `itso` verify the **same** synchronized
+commit in independent sessions.
 
 ---
 
@@ -463,14 +477,11 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 | AC-10 | the surface stays excluded until a run is authorised | `grep -c "no sockets, no network listener" spec/acpgen_and_monitor.spec` | `1` this cycle — the `0` term belongs to the deferred `I2b` and is stated as withheld | S | `ARC-R-05` |
 | AC-11 | one socket importer, one other `sqlite3` knower, a non-vacuous scan | `git ls-files 'orchweb/*' \| wc -l`; `git status --porcelain -- orchweb/`; `git grep -ln '^import socket' -- orchweb/` | `0`; empty; nothing — the absent-package form, because the set-equality form has no left side this cycle | S | `ARC-R-04`, `DV6-07` |
 | AC-12 | no route constructs the writer or consumes a token | the same absent-package form; the `orchweb/` grep is **withheld** | `0` by index and empty status; **not** a count over a missing operand (which exits `2`) | S | `ARC-R-04` |
-| AC-13a | the three live scan modules stay green and redden on a plant | `cd tests && PY -m unittest test_static_scans test_achat_static_scans test_web_static_scans` | OK (`Ran 40`); a planted importer reddens the matching module | S | `DV5-12`, `TS-R-32` |
 | AC-14 | nothing is packaged and the suite still imports what exists | `git diff <base>..HEAD -- pyproject.toml`; `grep -n 'UNINSTALLED_FIRST_PARTY' tests/test_suite_size.py`; `cd tests && PY -m unittest test_suite_size` | empty diff (no surface increment this cycle); `{"orchestration", "support"}` today, `orchweb` added by the surface run; OK | S | `ARC-12`, `DV6-05` |
 | AC-17 | the design registry moves one surface per commit | `grep -rh '^surface:' docs/design \| sort`; the three dict sizes; `cd tests && PY -m unittest test_design_checklist test_design_asbuilt` | `5 → 6`; `5/7/3 → 6/8/4`; OK; the four literals move, `:499`'s floor stays; the `→ 7` term is stated as withheld, not as failing | S | `PD-R-49`, `ARC-R-05` |
 | AC-18 | every design page's locator resolves to exactly one authority heading | `cd tests && PY -m unittest test_design_checklist.DerivationTests.test_every_artifact_carries_one_locator_resolving_to_one_heading` | `Ran 1 test`, OK | S | `TS-R-10` |
 | AC-19 | the block renders inside 80 columns, ASCII, one marker, **in the module and on an artefact** | in-module `max(len(line)) <= 80` under `cd tests`; then `cd "$(mktemp -d)"`, a fixture store, `PY -m orchestration questions <RUN> > ../../build/previews/questions.txt`; `awk 'length>80'`; `LC_ALL=C grep -c '[^ -~]'`; `grep -c ' (recommended)'`; `grep -c 'operator_delegate'`; the header's length | `0`; `0`; `1`; `1`; `80`; with a 300-column option, a 300-column question text and a French label each holding the marker and the budget | S | `TS-R-20`, `TS-R-36`, `PD-R-40`, `PD-R-43`, `PD-R-44` |
 | AC-20 | `drop run` takes the register with it, both pragma states, and the audit row obeys its rule | same module, `DropRunTests`; the injected-failure and half-register rows | `0` rows left, `foreign_key_check` empty with `foreign_keys` **ON and OFF**; the audit row equals its stated retention; a partial register refused with one `Error:` line; `executescript` unchanged | S | `DBA-13`, `R-A-27` |
-| AC-21a | one masked form, three knowners, the exit status asserted | `grep -rn 'REDACTED = ' --include=*.py acpgen/ orchestration/ achat/`; `echo $?`; `cd tests && PY -m unittest test_orchestration_redaction.MaskedFormKnownersTest` | `3` lines; exit `0`; the plant reddens — **through the test, not the grep** (a fourth `REDACTED = ` definition fails `MaskedFormKnownersTest`, added at `5d165fc`; the grep alone stays green on an alias) | S | `IT-N25`, `TS-R-32` |
-| AC-23 | the writer stamps a distinct identity once, and a second open moves no mtime | under `cd "$(mktemp -d)"`, a `PY -c` probe over a temporary root; `grep -c 'PRAGMA application_id' orchestration/state.py`; `grep -c 'PRAGMA user_version' orchestration/state.py` | non-zero pair, `application_id != 0x41434854`; `mtime_2 == mtime_1` with equal sha; `3` (docstring, presence read, write — corrected at measurement, the `1` was written before the presence read); `0` | S | `DBA-03`, `DBA-09`, `TS-R-37` |
 | AC-28 | the guard suite is green at the base and at each landing, **parametrically** | `cd tests && PY -m unittest test_spec_blob_pin test_static_scans test_design_checklist test_design_asbuilt test_release_docs test_spec_truthup` | base `ac15120`: `Ran 165`, OK, `28/12/31/23/20/51`; `I1b`'s landing: `Ran 166`, `…/21/51`; each later landing records its own shape | S | `TS-R-26` |
 | AC-29 | the mode state is red, and no `st_mode` gate may be pinned | `ls -ld .acp-orchestrator`; `stat -c '%a' .acp-orchestrator/state.sqlite3`; the `os.chmod` probe | `777`/`777`; `0o777` after `chmod` — a permanent red whose cause is measured; the ephemeral-port limb is withheld with `I2b` | S | `DBA-10` |
 | AC-30 | the end-of-run documentation landed as a second blob under Part A `## 20` | `git log --oneline <I2a>..<I7>`; `grep -c '^## 20'`; `grep -c operator_delegate`; `grep -c 'clarification loop'`; the profile set; the Part A window's claim greps | two commits each moving the pin; `2`; `≥1`; `0` (the correction write replaced the self-referential check, so the phrase is the one thing the clause refuses; `test_spec_truthup` asserts its absence and the stage order instead — corrected at measurement); set-equal (`11`); `0` width/cadence/conformance claims and `≥1` citation of `R-A-24` | S | `SS-23`, `SS-R-14`, `PD-R-51` |
@@ -483,7 +494,6 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 | AC-46 | a shaped secret is masked **at write** and on the console path | after one `record_questions` on a fresh temporary root: the stored `text` equals `orchestration.transcripts.redact(<seed>)` (imported, never a duplicated literal); `grep -c hunter2` over a raw byte read of the new `state.sqlite3`; the printed block; a prose control | `0`; `password=***REDACTED***` present and `grep -c hunter2` → `0`; the prose control renders unchanged; reddens when the masking call is removed | S | `IT-R-01`, `IT-R-02`, `IT-N25` |
 | AC-47 | `CVE-2026-119371` is disclosed, not mitigated | the note's advisory row; `git grep -c 'mode=ro' -- 'orchweb/*.py'`; `echo $?` | the row carries feed, URL, stamp and scope, states `R-A-22` is pinned **without an implementation** and claims no mitigation; `0` occurrences and the command's exit status asserted | S | `IT-R-08`, `IT-N20` |
 | AC-48 | an absent subject is never measured by counting nothing | the checks of `AC-11`, `AC-12`, `AC-47`, and every count row over a grep | each uses an index form (`git ls-files`), a `unittest` module that errors, or a set equality against a non-empty set; every count over a grep asserts its exit status | S | `ARC-R-04` |
-| AC-49 | the reservation's hard gate holds | `git ls-files 'orchweb/*' \| wc -l`; `git status --porcelain -- orchweb/`; `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'`; the note's reservation row | `0`; empty; `acpgen/gui.py` alone; one row with owner, reopen condition and the gate, in `docs/tasks/acpgen-v2.3.0-closure.md` §2 | S | `TL8-R-14`, `IT-R-11`, `DOC-R-06` |
 | AC-50 | the deferred decisions do not decay | `grep -c 'AD-01' docs/tasks/orchestrator-gui.md`; `grep -c 'AD-02'` | `≥1` each, with the inheritance sentence ("inherits it as written") and the reopen condition | S | `ARC-R-01` |
 | AC-52 | the block has its own design record | `grep -c '^surface:' docs/design/questions-block.md`; its locator; `COMPONENT_NAMES`; `grep -c '^\| ' docs/design/component-inventory.md` | `0`; exactly one authority heading; `19` = the inventory's row count; the three rows' state cells all in words | S | `PD-R-41`, `PD-R-42`, `PD-R-24` |
 
@@ -502,7 +512,6 @@ Conventions: `PY = ./.venv/Scripts/python.exe -B`; every suite runs `cd tests &&
 | `team_lead` | Coordinated the assignment; no delegation tool in its runtime; supplied the per-role briefs; consolidated the OD classification | Delivered; **nested delegation unavailable** — the primary thread dispatched |
 | `spec_specialist` | Gate record at `2df8299c…`/3304: pass for the truth increments, withheld for every write; `### 11.5` placement; the two-blob order | Delivered; gate withheld for every write |
 | `analyst` | French mirror is a superset; the `/docs/<spec_name>.spec` claim is unsatisfiable; `--phase` ships; 41 `R-OG` ids resolve to nothing | Delivered |
-| `architect` | Local process, not container; the `achat` reader refuses this store; `recover=False`; no lawful transport for an answer route | Delivered; rulings final under rule 1 |
 | `dba_dwh_specialist` | The register's key and constraints; the explicit delete; the reader's fingerprint; **pipeline impact nil** | Delivered |
 | `itso` | Verdict at the blob; `IT-N7`–`IT-N13`; the disclosure of 8 request texts; the answer route withheld | Delivered; no listener admitted |
 | `developer` | Feasibility, ownership, sequencing; I6 not implementable; the I3 split; `orchweb/`'s file set | Delivered; two claims corrected by measurement |
@@ -550,7 +559,10 @@ Count corrected: **6 material, 3 narrow, 3 none** over twelve increments (the v7
 
 ### 7.5 The three ID spaces
 
-Each finding ID belongs to exactly one document, and a citation names its document inline. `DOC-13 (achat-web-cli-contributions)` is a different rule from `DOC-13` here. This step's rows are `TL8-*`, `PD-R-35`…`-52`, `SS-R-04`…`-15`, `IT-R-01`…`-12`, `TS-R-26`…`-38`, `DOC-R-01`…`-12`, `ARC-R-01`…`-08`; nothing is re-minted, and every ID cited in this plan has a row in the review record §10.
+Each finding ID belongs to exactly one document, and a citation names its
+document inline. This step's rows are `TL8-*`, `PD-R-35`…`-52`, `SS-R-04`…`-15`,
+`IT-R-01`…`-12`, `TS-R-26`…`-38`, `DOC-R-01`…`-12`, `ARC-R-01`…`-08`; nothing is
+re-minted, and every ID cited in this plan has a row in the review record §10.
 
 ---
 
@@ -597,7 +609,6 @@ Each finding ID belongs to exactly one document, and a citation names its docume
 | `team_lead` (v7 record): "three call sites need `store.directory`" | Four, and only the transcript renderers need it |
 | `itso` (v7 record): `IT-N19`'s nine names; and `IT-C8` as written | Superseded by `AD-01`; and `IT-C8` binds a listener's start gate, never the existing writer's writes |
 | `developer` (v7 record): `attempt` in the surface; `pyproject.toml` load-bearing | Both overridden by rule 1 (`AD-01`, `ARC-12`) and recorded as such |
-| v4/v5 errata: `tests/test_spec_blob_pin.py:112` | `:131` (`:112` is `ACHAT_WEB_LINE_COUNT`) |
 
 ### 8.3 What this plan does not claim
 

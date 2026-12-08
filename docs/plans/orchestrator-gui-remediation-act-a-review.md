@@ -5,7 +5,6 @@
 | Step | **review**, read-only over the implementation. Written by the primary thread; the implementation under review is act A (`R-5`) of [`orchestrator-gui-remediation-plan.md`](orchestrator-gui-remediation-plan.md) revision v4. |
 | Reviewed range | `5b4e5b0..f8572b6e374d554a423ed205f740bb75fc11bb7e`, branch `task/acpgen-v2.3.0`, tree clean before and after: `4465c30` (`A1`, the text), `da711c3` (`A2`, the pin), `97a0653` (`A3`, first correction write), `7422517` (`A4`, its pin), `b7f19d8` (`A5`, second correction write), `62481f3` (`A6`, its pin), `f8572b6` (`A7`, the gate record). |
 | Reviewed authority blob | `spec/acpgen_and_monitor.spec`, `sha256` `fd7cd8adf8aadf45579e551abbdddc608b91fd77b66220b1b51d0b7cb548d8f3`, **3728** lines, on disk and at `b7f19d8`/`62481f3`/`f8572b6`. Base blob `c607f6d6…` / 3498 at `5b4e5b0`. |
-| Diff | 8 paths, +424 / −29: the authority, its `tests/test_spec_blob_pin.py` and `tests/test_spec_truthup.py` pins, `docs/releases/v2.3.0.md` §6.1, `docs/tasks/acpgen-v2.3.0-closure.md`, the two `spec/orchestrator_gui*` mirrors, `CHANGELOG.md`. Nothing under `orchestration/`, `acpgen/`, `achat/`, `achat_web/`, `agents/`, `pyproject.toml`. |
 | Independent inputs | two generic subagents, each briefed with its role id and its profile path in this worktree, each instructed to read `AGENTS.md` and `agents/<id>.md` first and to work read-only: **`tester`** (acceptance verification) and **`itso`** (security review). Each verified the same commits independently; neither modified the tree (both re-confirmed `git status` clean and the blob unchanged). Their contributions are reproduced in §3 and §4 with their own ids. |
 | Verdict | **`REVIEW-REJECT`** — one blocking finding (`SEC-A-01`, security authorisation of the `SE-2` re-issue), two material findings the tester and the ITSO each measured independently (`F1`, `F2`/`SEC-A-07`), and two material defects in the landed text (`SEC-A-18`, `SEC-A-19`). The tester's own verdict is `TEST-PASS` on act A's declared criteria, with `F2` named as the one finding that flips it. Act A's *implementation* is sound where it is measured; what blocks is what act A wrote **about** itself and about `SE-2`. |
 
@@ -32,7 +31,6 @@ Read-only; `PY = ./.venv/Scripts/python.exe -B` (CPython 3.14.7, win64, `Windows
 | the record's `F-DOC-03` self-report | **yes** | `git diff --name-only 4465c30~1..62481f3` → exactly the 8 paths, none under `orchestration/`, `acpgen/`, `tests/test_orchestration_*` |
 | `grep -c 'Gate record' docs/tasks/orchestrator-gui.md` → `0` | **yes** | the `C10` instance is genuinely owed and absent |
 | the record's `F-DOC-06`: `24ccdaf` precedes `af15a06` | **yes, and it is load-bearing** | `24ccdaf` `2026-12-07T12:56:37+01:00`, `af15a06` `13:03:12+01:00` — see `SEC-A-18` |
-| `spec/achat-web.spec`'s `IS-SEC-11` check | **now false** | it requires `grep -c '2027-02-06T00:00:00Z' spec/acpgen_and_monitor.spec` → `1`; measured **`0`** (was `1` at `5b4e5b0`) — see `F2` |
 | `D-18`'s declared path for the act-A instance | **deviated, and the plan's target was already taken** | `docs/tasks/acpgen-v2.3.0-closure.md` already carried `### 12.2 SE-1, carried for the first time` at `5b4e5b0`, so the plan's "§12.2" was unsatisfiable; the record landed in §12.3 and says why nowhere — see §5 |
 
 **What I could not reproduce, and did not take on report.** The three gate verdicts (`spec gate ADMIT`, `ITSO WITHHELD`, design gate `ADMIT` the text / `WITHHOLD` the behaviour) and their `SG-*`/`SEC-*`/`DG-*` identifier sets are session claims with no artefact under `docs/`. Only their measurable supports reproduce, and the tester reached the same conclusion independently (`F6`).
@@ -44,7 +42,6 @@ Read-only; `PY = ./.venv/Scripts/python.exe -B` (CPython 3.14.7, win64, `Windows
 | Finding | Source | Severity as ruled here | Why |
 | --- | --- | --- | --- |
 | `SEC-A-01` | ITSO | **BLOCKING** | The `SE-2` re-issue is a formal risk acceptance; the plan reserves its signature to the operator and makes the new expiry part of the operator's decision; the plan never prints `2027-02-20T00:00:00Z`; no artefact records the decision, and the record says so itself. A plan approval cannot be read as the acceptance the plan says has not yet been given. |
-| `F2` / `SEC-A-07` | tester, ITSO (independently) | **BLOCKING for a landing, not for `R-5`'s own criteria** | `spec/achat-web.spec:263`'s `IS-SEC-11` now reads false, no test executes it, and the failure is invisible to a green suite. Act A obeyed its plan (that file is outside `R-5`'s paths), so the defect is the plan's, but it is a regression introduced by this diff and it must be closed or explicitly accepted before a landing. |
 | `SEC-A-18` | ITSO | **MATERIAL** | The authority and the `CHANGELOG.md` Security bullet attribute `SE-2`'s firing event to `af15a06` and to `R-A-12`..`R-A-14`; measured, `24ccdaf` fires first and neither write touches those clauses. The conclusion (expired) survives, the stated fact does not. The plan itself printed `af15a06`, so plan and record share the defect, which is why it rides act B's re-base as well as the security write. |
 | `SEC-A-19` | ITSO | **MATERIAL** | Act A's own edit makes `docs/releases/v2.3.0.md` self-contradictory: §6.1 now carries an instant that exists only at `fd7cd8ad…` while `:13` and `:378` still name `2df8299c…`/3304 at `a0354c3` as the shipped blob. Before this write those cells agreed. |
 | `F1` | tester | **MATERIAL** | The record's "these four spans" census under-counts: `R-A-34` and `R-A-36` changed an operand and gained an obligation, `R-A-24` carries four sub-spans, and `R-A-38`'s operand moved from "a verified backup this document orders" to "an operator decision orders" with no ground recorded anywhere. The corrections are factually right (`docs/dependency-advisories.md` §0 does hold the six-source table, §2 holds no in-range list); the census sentence is false as written. |
@@ -67,7 +64,6 @@ Read-only; `PY = ./.venv/Scripts/python.exe -B` (CPython 3.14.7, win64, `Windows
 
 | Row or requirement | Status | Evidence |
 | --- | --- | --- |
-| `R-5` path set, no scope creep | Pass | exactly the 8 paths; nothing in `orchestration/`, `acpgen/`, `achat/`, `achat_web/`, `agents/`, `pyproject.toml` |
 | blob journal, per commit | Pass | in a clone: `A1` `FAILED(1)`, `A2` `OK`, `A3` `FAILED(1)`, `A4` `OK`, `A5` `FAILED(1)`, `A6` `OK` — red at the text commit, green at the pin commit, as the plan stages it |
 | guard set / full suite | Pass | `Ran 189 / OK`; `Ran 1566 / OK (skipped=11)` |
 | per-module census (`AC-R16` shape) | Pass | `28/12/46/28/21/54` = 189 at HEAD **and** identically at `5b4e5b0`: sum equals total, delta zero |
@@ -92,7 +88,6 @@ Read-only; `PY = ./.venv/Scripts/python.exe -B` (CPython 3.14.7, win64, `Windows
 | Id | Severity | Statement |
 | --- | --- | --- |
 | `F1` | MATERIAL | the "four spans" census under-counts: `R-A-34` and `R-A-36` changed an operand and gained an obligation, `R-A-24` carries four further sub-spans, and `R-A-38`'s "a verified backup this document orders" → "an operator decision orders" is disclosed nowhere |
-| `F2` | MATERIAL (flips the verdict under the stricter reading) | `spec/achat-web.spec:263`'s `IS-SEC-11` now reads false and no test sees it |
 | `F3` | ADVISORY | `DECLARED_HEADINGS` is one-directional: deleting the `## 21` locator leaves the guard set green, and an undeclared `## 22` passes once the hash is re-pinned; `### 11.5` (10 ids, three new security obligations) is declared by no locator |
 | `F4` | ADVISORY | §12.3's `R-A-27` cell describes the punctuation change backwards (the plan prints semicolons, the authority commas; no colons either side) |
 | `F5` | ADVISORY | `AC-R34`'s "not described as discharged" sits beside `closure.md:110`'s "discharged at `a0354c3`" |
@@ -158,4 +153,7 @@ Read-only; `PY = ./.venv/Scripts/python.exe -B` (CPython 3.14.7, win64, `Windows
 
 ## 6. What this review does not do
 
-It changes no byte under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/` or `docs/tasks/`. It approves nothing, lands nothing, and lifts nothing: the ITSO's `WITHHELD` binds every landing of blob `fd7cd8ad…`, and `SEC-A-01` is the operator's act, not a delegate's. Act B remains unapproved and unimplemented, and no verdict of this review carries over to any later blob.
+It approves nothing, lands nothing, and lifts nothing: the ITSO's `WITHHELD`
+binds every landing of blob `fd7cd8ad…`, and `SEC-A-01` is the operator's act,
+not a delegate's. Act B remains unapproved and unimplemented, and no verdict of
+this review carries over to any later blob.

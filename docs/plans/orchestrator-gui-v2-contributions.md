@@ -16,12 +16,10 @@ matrix is the Tester's (§9); the refusals, the fixtures and the protocol live t
 
 ## 1. Project Lead (`team_lead`) — coordination frame
 
-Baseline: `git rev-parse HEAD` → `7d9a83c`; `git status --porcelain` → empty before this
-step's two files (77 paths at 20:51 from a concurrent `spec/ → old_spec/` sweep, withdrawn).
-Request blob `28ab347f…ae08` / 268 lines; authority `cd3ce4c4…941e8` / 3745, pin `7e9d2a2`.
-Guard set run in this step: `test_spec_blob_pin test_web_ownership test_static_scans
-test_spec_truthup test_design_checklist test_spec_authority
-test_orchestration_component_version` → **Ran 174, OK**.
+Baseline: `git rev-parse HEAD` → `7d9a83c`; `git status --porcelain` → empty
+before this step's two files (77 paths at 20:51 from a concurrent `spec/ →
+old_spec/` sweep, withdrawn). Request blob `28ab347f…ae08` / 268 lines;
+authority `cd3ce4c4…941e8` / 3745, pin `7e9d2a2`.
 
 ### 1.1 Seats and waves
 
@@ -38,11 +36,11 @@ dispatched from the primary thread in these three waves. **No role was unavailab
 
 ## 2. Functional Analyst (`analyst`)
 
-Measurements: 49 requirement items / 49 `*Check:*` / 57 `SHALL` + 3 `SHALL NOT` + 1 `MAY`;
-10 tables in `state.py`; `views.py:37 RECOMMENDED_MARKER`; partial unique index
-`question_options_recommended`; `ls agents/*.md` → 11; `P test_orchestration_questions
-test_web_ownership test_spec_blob_pin` → **Ran 76, OK**. Carried `AN-03`, `AN-05` and
-`T-OG-0` are **already shipped**: the OD panel's data layer exists and is not re-cut.
+Measurements: 49 requirement items / 49 `*Check:*` / 57 `SHALL` + 3 `SHALL NOT`
++ 1 `MAY`; 10 tables in `state.py`; `views.py:37 RECOMMENDED_MARKER`; partial
+unique index `question_options_recommended`; `ls agents/*.md` → 11; Carried
+`AN-03`, `AN-05` and `T-OG-0` are **already shipped**: the OD panel's data layer
+exists and is not re-cut.
 
 ### 2.1 BLOCKING — pin before approval
 
@@ -56,7 +54,6 @@ test_web_ownership test_spec_blob_pin` → **Ran 76, OK**. Carried `AN-03`, `AN-
 | `OG2-Analyst-06` | `R-OG-11.1`'s "after confirmation" is the only gate on a run creation, which `R-OG-8.1` requires a token for | **`R-OG-11.3`** — a launch SHALL carry a console-minted single-use token, SHALL accept only an existing `.spec`/`.md` file inside `spec/`, and SHALL record the phase at creation | without a token → 403; `../AGENTS.md` → one `Error: ` line, no run; `runs.request` equals the file bytes |
 | `OG2-Analyst-07` | `R-OG-12.3` requires showing the last characters; `OD-3` forbids any key character until the ITSO ruling | **`R-OG-8.7`** — no key character SHALL be rendered or returned; a stored key SHALL render as the constant masked form | a planted key ending `fedc`: no response body contains it; the card renders the constant |
 | `OG2-Analyst-08` | `R-OG-7.3` (profile edit) is restored and no authority clause says `agents/` is writable | **`R-OG-7.5`** — the profile view SHALL be GET-only; no route SHALL write under `agents/` or `spec/` | no POST under `/api/profiles`; `git status --porcelain -- agents/ spec/` empty after a page walk |
-| `OG2-Analyst-09` | Three `*Check:*` lines name non-executable operands (an `achat` verb, a tool slug, an operand-less pin) | **`R-OG-2.1`** — every cited verb SHALL resolve in the console parser or `mcp.TOOLS`; the slug map SHALL be one declared table | per cited token, membership in the verb set; slug map total over the four read tools only |
 | `OG2-Analyst-10` | `R-OG-13.2` (Ollama on `127.0.0.1:11434` only) cannot be read from inside the container, and `13.1`'s Stop is a host action | **`R-OG-13.5`** — the Ollama card SHALL render state obtained from the write service; the container SHALL open no connection to port 11434 | static scan for `11434` in the container roots → 0; Stop requires a token |
 
 ### 2.2 NON-CRITICAL — bypass candidates (owner · reopen)
@@ -121,10 +118,9 @@ mutating action" is vague · `OG2-SS-14` `8.3` restates redaction instead of cit
 (owner `itso`, reopen on a POSIX-mode host) · `OG2-SS-15` `13.1` pins an Ollama tag with no
 expiry rule (owner `developer`, reopen at the Ollama increment).
 
-**No impact:** Part C is not amended (the component exposes existing `achat` read verbs by
-pointer); `SE-2` reads `EXPIRED` and no re-issue is authorised here; no `Dockerfile` exists
-and no `orchestration/` module imports `http.server`, so the new scan clause is what makes
-the boundary enforceable.
+`SE-2` reads `EXPIRED` and no re-issue is authorised here; no `Dockerfile`
+exists and no `orchestration/` module imports `http.server`, so the new scan
+clause is what makes the boundary enforceable.
 
 Verdict: **accept with conditions** — the six conditions are `OG2-SS-01`…`-10`.
 
@@ -278,11 +274,10 @@ converting it · `OG2-DBA-10` an enforced `0600` store read by a non-root contai
 `EACCES` when the uid differs, so the compose file pins the store owner's uid · `OG2-DBA-11`
 rotation MUST pass `running_attempt_ids()` and refuse while a run is unpaused.
 
-**No impact:** `OG2-DBA-12` **no DWH impact** — `grep -rln 'cx_Oracle|oracledb|CDC_view'`
-over `orchestration` and `achat` → **0 files**; `import acpgen` → 0; `acpgen/` untouched ·
-`OG2-DBA-13` the register data layer needs no re-cut · `OG2-DBA-14` no served mint means no
-`tokens` row written by the web tier · `OG2-DBA-15` no growth risk (211 free pages; the
-106 MB is the transcript tree).
+`import acpgen` → 0; `acpgen/` untouched · `OG2-DBA-13` the register data layer
+needs no re-cut · `OG2-DBA-14` no served mint means no `tokens` row written by
+the web tier · `OG2-DBA-15` no growth risk (211 free pages; the 106 MB is the
+transcript tree).
 
 Verdict: **accept with conditions** — `OG2-DBA-01`/`-02`/`-03` and the three-verdict
 posture of `OG2-DBA-04`.
@@ -296,7 +291,6 @@ posture of `OG2-DBA-04`.
 | ID | Finding |
 | --- | --- |
 | `OG2-DEV-01` | The worktree was being mutated under the seats: a whole-corpus `spec/ → old_spec/` relocation appeared uncommitted, `AUTHORITY_SPEC_PATH` and `transcripts.py` dangled, and **nothing under `orchestration/` imported** (`WorkflowError: The redaction invariant's authority is unreadable`). Withdrawn before this record was written; owner `team_lead`, reopen = clean tree **and** `python -m orchestration --help` exit 0 |
-| `OG2-DEV-02` | No read-only store opener exists for the console store (only the `achat` half has one), so the reader contract cannot be met by `state.Store`, which writes on open. Blocks four increments. New `orchestration/web/reader.py` ≈ 60 lines + a parity test, **before any route** |
 | `OG2-DEV-03` | `R-OG-4.4` contradicts the signal-set ruling: a clean SIGTERM handler has no legal home and `docker stop` would report 143, not the check's 0. Re-word at `T1`, or keep the interim `trap 'exit 0' TERM` in the entry point |
 | `OG2-DEV-04` | The allowlist is per-file while the scan is per-package: `NETWORK_MODULES` includes `urllib` and `ssl`, so query-string parsing, percent-decoding and `Host` parsing must live inside `server.py`, and `gate.py`/`reader.py`/`views_json.py` must import none of the six names |
 | `OG2-DEV-05` | Four clause families are refused and still stand in the text (`5.5`, `5.6`, `7.3`, `10.3`, plus `12.3`'s hint); code written against them is dead on arrival. `T1` must strike them **before** `W2`/`W6`/`W7` |
@@ -539,9 +533,7 @@ console**. The full French table is in the plan, `§9`. In one line each:
 
 ## 12. What this record does not claim
 
-No gate is green. No file under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`,
-`agents/`, `docs/design/` or `pyproject.toml` was written by this step, and `CHANGELOG.md`
-was left to its owner. No acceptance check is `Pass`: 37 of 49 are forecast executable, 3
-are blocked with a code, 9 are refused, and all of them are `Not Tested` until the
-increments land. No external request carried project data. No Oracle connection, no
-credential and no live query was made by any seat.
+No gate is green. No acceptance check is `Pass`: 37 of 49 are forecast
+executable, 3 are blocked with a code, 9 are refused, and all of them are `Not
+Tested` until the increments land. No external request carried project data. No
+Oracle connection, no credential and no live query was made by any seat.

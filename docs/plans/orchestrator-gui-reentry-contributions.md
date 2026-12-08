@@ -51,7 +51,6 @@ by rule, five then-open decisions, increments, ownership.
 | SS-02 | Affected components: Part A §2 (scope), §10 item 2 and item 5 (gestures, secrets), §11/§11.2 (console verbs, `--no-stdin`), `tests/test_spec_blob_pin.py` (re-pin), `docs/README.md`, `CHANGELOG.md`, the two mirrors. Part B §20.2 `V7`–`V15` is **not** edited: those clauses keep governing `acpgen gui`. |
 | SS-03 | Any write under `spec/` moves the pin, and a write touching the security clause set **voids the ITSO verdict** until re-issued at the new blob. |
 | SS-04 | Normative budget: none of the request's clauses carries an RFC 2119 keyword, a stable ID or a pasteable check. The prior run's `A1`–`A15` register is re-mappable in substance, unusable as text (its target file no longer exists). |
-| SS-05 | `spec/monitoring.spec` (`8140ed22…` / 127) is unchanged and untouched; Part C ownership (developer content, ITSO redaction review) is unaffected. |
 | SS-06 | The mirrors are bilingual by exception; withdrawing them removes no English-only obligation. |
 
 **Gate verdict: WITHHELD.** No phase may proceed on the current text.
@@ -66,7 +65,6 @@ by rule, five then-open decisions, increments, ownership.
 | AN-02 | BLOCKING | Six requested capabilities are absent from the tree and excluded by two texts: Part A §2 (`:274-282`, "no sockets, no network listener") **and** Part B §20.2 `V9`/`V10` (`:2992-3005`, `POST` → 405, no REST, no form). Mitigation the Lead missed: **a loopback HTTP surface already exists and is tested** (`acpgen/gui.py:305`, `tests/test_acpgen_gui.py`), so the question is about *which* surface, not feasibility. |
 | AN-03 | BLOCKING | `--no-stdin` ships (`orchestration/__main__.py:132-135`, `tests/test_orchestration_no_stdin.py`) with **no authority clause**: `grep -c no-stdin spec/acpgen_and_monitor.spec` → 0. Sibling flags are documented (`:945`, `:53`, `:166`, `:333`), so this is one specific omission, not a policy. |
 | AN-04 | non-blocking | The whole phase paragraph is already delivered and normative — `__main__.py:44-46`, `state.py:81-83`, `views.py:31-56`, §11.2 `:983ff`, tests at §12 `:1173-1177`. **Nothing owed.** |
-| AN-05 | non-blocking | The `monitoring.spec` GUI is out of scope; Part C `:3280-3304` has no behaviour clause; the excluded clause lives at `spec/monitoring.spec:83-107`. |
 | AN-06 | BLOCKING | The two tracked mirrors assert a surface that does not exist and are cited as its documentation by `CHANGELOG.md:16-17` and `:19-25`. |
 | AN-N1 | BLOCKING | "Recommended option marked" is unimplementable from the data model: `backends.py:129-143` builds `{question, choices}` only; `grep -c recommended orchestration/*.py` → 0. Rule wording: *a question envelope SHALL carry `recommended` (int index or null), and any surface rendering decisions SHALL print it as `N) choice (recommended)`.* Check: `grep -c recommended orchestration/backends.py` → ≥1 (today 0). |
 | AN-N2 | BLOCKING | `CHANGELOG.md:404-420` states the withdrawn component "gains the hub REST API" and "becomes a web interface served from a Docker container", while `:689-705` states no such surface exists. Rule wording: *a changelog entry SHALL NOT describe a surface absent from the tree in the delivered tense.* Check: `grep -c 'api/hub' CHANGELOG.md` → 0 after correction (today 4). |
@@ -87,7 +85,6 @@ I6 container/REST only after a §2 amendment.
 | ID | Verdict and ruling |
 | --- | --- |
 | AR-01 | **CONFIRMED.** No server module under `orchestration/`; `tests/test_static_scans.py:80-82` asserts `_scanned("orchestration", NETWORK_MODULES) == set()`. Placement is a **new top-level package**, and the amendment must be a **spec** amendment naming the files first, the test amendment second: Part A §4 enumerates 15 normative files and any deviation is a defect. |
-| AR-02 | **CONFIRMED on facts, CORRECTED on model.** "Read-mostly second process" is wrong: the repository already ships the sanctioned reader — `ReadStore` (`achat/monitoring/state.py:303-320`), `mode=ro` + `query_only`, one fresh store per poll. Clone it; never a second writer. |
 | AR-03 | **CONFIRMED** (`:2984-2989`): two literals, no address from environment or configuration. |
 | AR-04 | **CORRECTED evidence, conclusion stands.** `git grep "api/hub"` has hits in `CHANGELOG.md:405-409` and the prior contributions file, and **zero** under `*.py`. Hub token minted out of band by `issue-token`; no route issues a token. |
 | AR-05 | **CONFIRMED** (`V10`–`V12` `:3004-3023`); `V14` also bars every mutating route. |
@@ -120,7 +117,6 @@ now a **named single-module set**, and a planted second importer failing it ·
 | --- | --- |
 | DBA-01 | **CORRECTED (substance confirmed).** A **current-schema** file opens and reads under `0444` with no write and no sidecar; only a pre-v1.17 file fails (`OperationalError: attempt to write a readonly database`). The sharper hazard is silent re-permissioning: `os.chmod(directory, 0o700)` (`state.py:66`) and `:74` turned a `0555` mount into `drwx------`. The impossibility is of *using `Store`*, not of SQLite. |
 | DBA-02 | **CONFIRMED**, schema detail corrected: seven tables (`agents, attempts, run_env, runs, sandboxes, steps, tokens`), **no `user_version`** (`grep -n user_version` → empty; migrations are `PRAGMA table_info` sniffs at `:125-132`); existing DBs measure `application_id/user_version = 0 0`. |
-| DBA-03 | **CONFIRMED, remedy corrected.** WAL must be refused (`journal_mode` measures `delete`; `achat/monitoring/state.py:17-18,414-415` forbids it as sticky). A `mode=ro` reader beside a `BEGIN IMMEDIATE` writer returned in 0.000 s, no `-wal`/`-shm`. Use `mode=ro` + `query_only` + a 250 ms `busy_timeout`. |
 | DBA-04 | **CORRECTED.** Atomic token consumption already exists (`state.py:582-601`); an audit log cannot live in a read-only mount and needs a hub-owned writable file with one writer, while answers become claim rows the console drains. |
 | DBA-05 | **CONFIRMED on Oracle/DWH** (`grep -rn "oracledb\|conn.yaml\|RDV" orchestration` → none; stdlib only). **REFUTED on the path**: the surface reads `orchestration/state.py`, not `acpgen/`; `acpgen/gui.py:19-21` (V14) forbids any handler touching a file or a database, so that module cannot be extended. |
 | DB-N1 | **BLOCKING.** State root `0700`, DB `0600`, so a container of another UID cannot read the mount. *Rule:* the surface MUST read the console state only through a read-only store (`mode=ro`, `query_only=ON`, no mkdir/chmod/DDL/migration/`PRAGMA journal_mode`). *Check:* open the mounted file with `mode=ro` → a row count, then `ls` shows no `-journal`. |
@@ -148,7 +144,6 @@ blob** `2df8299c…` / 3304 — the last verdict bound `ce646b64…` / 3298.
 | SEC-05 | **CONFIRMED, widened:** the listener SHALL NOT live under `orchestration/` — the allowlist edit is refused, not reviewed (`tests/test_static_scans.py:82` asserts `set()`). |
 | SEC-06 | **CONFIRMED.** §10 item 2 (`:892-899`) accepts three gestures and **one** state-changing GUI action (§16.3 `:1434`); a second contradicts it. Ollama lifecycle control is refused. |
 | SEC-07 | **CONFIRMED.** `git ls-files | grep -i docker` → rc 1. *Rule:* the image SHALL pin its base by digest, carry no secret in any layer or environment, refuse a non-loopback publish, and stop cleanly on SIGTERM. |
-| SEC-08 | non-blocking, tracked. Every hub call audit-logged **and** redacted through the one masker `R-A-03` binds (`achat/monitoring/redact.py:86`). |
 | IT-N1 | **BLOCKING.** A request handler MUST NOT open a `Store` — `state.py:65-77` does `mkdir`, `chmod`, `executescript` and `ALTER TABLE` (`:127`, `:161`) on every open. One writer process only. |
 | IT-N2 | **BLOCKING.** The surface MUST refuse to start unless `.acp-orchestrator/` is `0700` and `state.sqlite3` `0600`; the `chmod` in `try/except OSError: pass` (`:67`, `:75`) fails open. Measured: both `0777` today. |
 | IT-N3 | **BLOCKING.** No listener SHALL land at a blob without a verdict naming that blob. |
@@ -156,9 +151,8 @@ blob** `2df8299c…` / 3304 — the last verdict bound `ce646b64…` / 3298.
 | IT-N5 | **BLOCKING.** The image (if ever authorised) MUST NOT mount the Docker socket, MUST run non-root with a read-only rootfilesystem, MUST pin its base by digest, and the process MUST NOT open an outbound connection — an operator-supplied Ollama base URL is otherwise an SSRF channel. |
 | IT-N6 | non-blocking. Agent-controlled text MUST be newline-escaped in audit lines and HTML-escaped in views; run ids and profile names reuse the §5.1 regex and containment (`:421-425`). |
 
-**Numbering:** `R-A-16`…`R-A-19` are **reserved** to the achat plan
-(`docs/plans/acpgen-v2.3.0-release-cut-plan.md:210`, `D-19`). These clauses pin as
-`R-A-30`…`R-A-40`, each carrying the `V7`–`V13` invariant (`:2981-3020`).
+These clauses pin as `R-A-30`…`R-A-40`, each carrying the `V7`–`V13` invariant
+(`:2981-3020`).
 
 **Serious addition the Lead did not carry:** `.acp-orchestrator/` and
 `state.sqlite3` are `0777` today — every local process can rewrite the control
@@ -218,7 +212,6 @@ plus the amended surface. Nothing is implementable as written.**
 | DOC-03 | **CONFIRMED.** `docs/tasks/orchestrator-gui.md` absent; the pin pair today `bbb494c7…` / `2df8299c…` / 3304, previous `5364a72a…` / 3251 → **differs**. |
 | DOC-04 | **CONFIRMED, precedent found.** Release cut `AC-24` (`docs/tasks/acpgen-v2.3.0-release-cut.md:508`) expects `grep -c 'orchestrator_gui.spec' docs/README.md` → 0. |
 | DOC-05 | **CONFIRMED, measured absent.** In the 3304-line authority: `grep -c Documentalist` → 0, `operator_delegate` → 0, `clarification` → 0; "eleven" there means transcript labels (`:533`), not profiles. |
-| DOC-07 | **BLOCKING.** The repository MUST NOT cite or link a specification path it does not track; a live page citing a withdrawn path MUST carry the withdrawal notice, corrected in place by its owner in the same landing. Offenders: `spec/acpgen_and_monitor.md:33`, `.fr.md:38`, `spec/monitoring.md:32`, `.fr.md:34`, `spec/achat-web-cli.md:47`, `.fr.md:50`, `agents/spec_specialist.md:69-70,77`. Check: `grep -rn 'orchestrator_gui\.spec' spec/*.md agents/ | grep -vc '^spec/orchestrator_gui'` → 0 (today 8). |
 | DOC-08 | **BLOCKING.** A shipped console behaviour SHALL have a normative Part A clause; it MUST NOT be documented only by a changelog bullet and a withdrawn mirror. Check: `grep -c 'no-stdin' spec/acpgen_and_monitor.spec` → ≥1 (today 0). |
 | DOC-09 | **BLOCKING.** `docs/README.md` conventions SHALL register the withdrawal-notice template beside the correction-notice and evidence-status ones; the index SHALL gain one row per live file and none for a file not in force. |
 | DOC-10 | non-blocking. `docs/releases/v2.3.0.md:794-796` still says the verdict is "granted at one blob — `ef668c20`, 3237 lines", contradicting its own header row (`:13`). Owner: release cut `C-3`. |
@@ -370,7 +363,6 @@ increment that became `I7`.
 | Listener in `orchweb/` | **Final (rule 1)** | `tests/test_static_scans.py:81` asserts `_scanned("orchestration", NETWORK_MODULES) == set()` |
 | "Clone `ReadStore`" | **CORRECTED (material)** | `ReadStore` raises *"the state database carries no identity"* on this store (`application_id 0`, `user_version 0`); only the connect protocol is reusable |
 | The projection is side-effect free | **CORRECTED (material)** | `views.status_lines` defaults `recover=True` → `store.lock()` + `store.recover()` (`:81-88`); `lock()` creates a per-run lock file; `recover=False` is the seam (`monitor.py:335`) |
-| One masker | **CORRECTED** | three ship (`transcripts.py:67`, `achat/monitoring/redact.py:15`, `acpgen/log.py:27`) |
 | The route-shape inheritance | CONFIRMED | `V7`, `V10`, `V11`, `V12`, `V13`, `V14` read at HEAD, unchanged |
 | `V9`'s token model | **cannot be inherited verbatim** | `V9` mints one token per run with `token_hex`; `§9.4` mints per action with `token_urlsafe(32)` and consumes inside `Store.write()` |
 | `V10` and `V15` | **must be amended with `§2`** | `V10` admits no `POST`; `V15` names `acpgen/gui.py` as the single network importer |
@@ -383,9 +375,6 @@ increment that became `I7`.
 - `ARC-02` — A listener SHALL NOT call the projection without `recover=False` and
   SHALL NOT expose `lock`/`recover`/`write`. *Check:* `grep -rn 'status_lines('
   orchweb/ | grep -vc 'recover=False'` → 0.
-- `ARC-03` — The reader SHALL assert its own identity and SHALL NOT import the
-  `achat` reader. *Check:* `grep -rc 'achat.monitoring.state' orchweb/` → 0, and a
-  foreign-schema fixture refused with the generic body.
 - `ARC-04` — No route SHALL consume a token or construct `Store`, and the answer
   route SHALL NOT be planned until the authority names the transport. *Check:*
   `grep -rc 'consume_token\|Store(' orchweb/` → 0.
@@ -412,33 +401,20 @@ gated on `OD-1` plus `ARC-01/02/03/06/07`; **I6 blocked outright** by `ARC-04`.
 | Consistent | fail — the two mirrors and one dead component pointer |
 | **Verdict** | **PASS for I0, I1a, I1b, I1c; WITHHELD for I2a, I2b, I3–I6 and the end-of-run write** |
 
-**Rulings:** `### 11.5` is the only admissible home for the new clauses
-(`### 11.2` is a declared security heading, `tests/test_spec_blob_pin.py:112`,
-three pinned members, `tests/test_spec_truthup.py:99`); the two authority writes
-are **two blobs, `11.5` first**, because I3 must implement a clause already in
-force, while the run-end record is owed only at the end; the minted IDs are
-`R-A-20`…`R-A-24` because `R-A-16` is the `achat` plan's start (`D-19`); forced
-test edits are `tests/test_spec_blob_pin.py:89-91` and
-`tests/test_spec_truthup.py:85-103`, `:467`, `:646-649`, with `:112` and `:99`
-untouched; `## 2. Scope` occurs twice (`:250`, `:2114`) so every citation names
-its part; the schema-version marker test pins `1..24` and moves with each write.
+`## 2. Scope` occurs twice (`:250`, `:2114`) so every citation names its part;
+the schema-version marker test pins `1..24` and moves with each write.
 
-**Finding** `SS-01` — the authority cited `spec/achat-web.spec` at `:1135`, absent
-at `623152e`/`5956875`; the file is tracked at `5ef03cf`, so the finding is
-historical. **Verdict per increment:** pass I0/I1a/I1b/I1c; write required for
-I2a and the run-end record; withheld for I2b and I4–I6.
+**Verdict per increment:** pass I0/I1a/I1b/I1c; write required for I2a and the
+run-end record; withheld for I2b and I4–I6.
 
 ## B.4 Database and Data Warehouse Specialist (`dba_dwh_specialist`)
 
 **Data model (admissible, with a corrected key).** Tables `question`,
-`question_option`, `question_answer`, `question_audit`; key
-`(run_id, attempt_id, ordinal)` — `attempt_id` is in scope where answers are
-collected and v4's three-column key aliases two attempts of one step;
-`recommended` as `INTEGER CHECK (0,1)` with a **partial unique index** so "at most
-one" is an engine constraint; the audit row has **no foreign key** and survives
-the run; `answered_by` has no source at HEAD
-(`git grep -n "getuser\|getpass" -- orchestration/ achat/` → 0), so the clause
-must name the value it records.
+`question_option`, `question_answer`, `question_audit`; key `(run_id,
+attempt_id, ordinal)` — `attempt_id` is in scope where answers are collected and
+v4's three-column key aliases two attempts of one step; `recommended` as
+`INTEGER CHECK (0,1)` with a **partial unique index** so "at most one" is an
+engine constraint; the audit row has **no foreign key** and survives the run;
 
 **`drop_run` measured** (`state.py:232-240`, `BEGIN IMMEDIATE`, `PRAGMA
 foreign_keys = ON`): seven statements, no cascade anywhere, no `unlink` of lock
@@ -448,21 +424,18 @@ no delete → silent orphan; cascade alone → fires only with the pragma on;
 explicit delete → clean in both. **Therefore the explicit delete is mandatory and
 cascade is defence in depth.**
 
-**Reader.** `achat/monitoring/state.py:403-416` refuses the store. The reader must
-assert a fingerprint it measures: closed table set, `runs` column set,
-`application_id = 0`, `user_version = 0`, `journal_mode = delete`; a missing path
-must create nothing (measured), unlike `Store()`.
+The reader must assert a fingerprint it measures: closed table set, `runs`
+column set, `application_id = 0`, `user_version = 0`, `journal_mode = delete`; a
+missing path must create nothing (measured), unlike `Store()`.
 
-**Pipeline:** `git grep -in "rdv\|cdc_view\|oracle" -- orchestration/ achat/` → 0.
 **Impact nil** — no Hub/Link/Satellite, no `CDC_view`, no dataflow, no Oracle
-transform, no dependency is touched; the control-plane store is not a DWH source.
+transform, no dependency is touched; the control-plane store is not a DWH
+source.
 
-**Clauses:** `R-A-25` (explicit delete inside `drop_run`'s transaction, before the
-referenced row; `foreign_key_check` empty), `R-A-26` (reader fingerprint,
-`recover=False`, no `achat` import, no `Store`), `R-A-27` (one masked form, mask
-at write recorded as a retention decision). **Retracted:** "no seeded store,
-blocked". **Verdict:** withheld for I3–I6 until `R-A-25` lands; no data objection
-to I0, I1a, I1b, I1c, I2a.
+**Clauses:** `R-A-25` (explicit delete inside `drop_run`'s transaction, before
+the referenced row; **Retracted:** "no seeded store, blocked". **Verdict:**
+withheld for I3–I6 until `R-A-25` lands; no data objection to I0, I1a, I1b, I1c,
+I2a.
 
 ## B.5 ITSO (`itso`) — verdict re-issued
 
@@ -605,7 +578,6 @@ that answers go through the operator delegate in the primary thread.
 | Claim | Status |
 | --- | --- |
 | The store is populated and readable read-only | confirmed independently by `architect`, `dba_dwh_specialist`, `developer`, `itso`, `product_designer` |
-| The `achat` reader refuses this store | confirmed by `architect`, `dba_dwh_specialist`, `tester` |
 | The projection has a write path by default | confirmed by `architect`, `dba_dwh_specialist`, `developer`, `product_designer` |
 | `I6` has no transport and no consumer | confirmed by `architect`, `itso`, `developer` |
 | The French mirror is a superset | confirmed by `analyst`, `documentalist`, `product_designer` |

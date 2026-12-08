@@ -319,11 +319,8 @@ deliberately did not disturb.
   (`git ls-files tests | grep -c 'test_agent_control_plane_'` → 0); §12 now says
   both.
 - **No POSIX measurement**, no real TTY, no browser. Every row above is win64.
-- **`docs/monitoring.md` is now stale and is `T9`'s.** Its table row still reads
-  "`__version__` (currently `1.11.0`)"
-  (`grep -n 'currently' docs/monitoring.md`), which the bump made false. The plan
-  §4.6 assigns that literal to `T9`, so I left it, and this note is the record
-  that the file is stale until `T9` lands.
+- The plan §4.6 assigns that literal to `T9`, so I left it, and this note is the
+  record that the file is stale until `T9` lands.
 - **The two redaction residues are not in the norm, on purpose.**
   `BLK-REDACT-OPEN-KEYS` and `BLK-REDACT-PROSE-VALUE`
   ([transcript-reader-redaction.md](transcript-reader-redaction.md) §7) and the
@@ -357,7 +354,6 @@ deliberately did not disturb.
 | --- | --- | --- |
 | the agreement test, and its four planted violations | `T1b-3` | needs the value this landing sets |
 | the reviewed-blob pin, and the enumerated security headings | `T11` | it must pin the final blob, after `T9` |
-| `docs/monitoring.md`'s `1.11.0`, `docs/orchestration.md`, `README.md`, `CHANGELOG.md`, the two published notes | `T9` | prose surfaces, written once after every code landing |
 | `BLK-REDACT-OPEN-KEYS`, `BLK-REDACT-PROSE-VALUE`, the sandbox `cwd` residue | `T9`'s register | the two redaction residues were registered as blocked items of the release rather than clauses of Part A, and **both are now closed by code** in the implement pass ([acpgen-v2.3.0.md](acpgen-v2.3.0.md) §4.7 and §5), so the register keeps them and Part A still carries none of them; the sandbox `cwd` residue stays the register's |
 | the §16.10 `... truncated ...` marker sentence | named in §8 | not in this task's block list |
 | the gate re-run at `39d7620b` | the Lead | a verdict binds to a blob, and this write moved it |

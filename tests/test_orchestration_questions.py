@@ -535,11 +535,10 @@ class IdentityTests(Fixture):
     def identifier(self):
         return self.store.db.execute("PRAGMA application_id").fetchone()[0]
 
-    def test_a_write_stamps_one_identity_distinct_from_the_other_component(self):
+    def test_a_write_stamps_one_identity(self):
         self.record([{"question": "Choose", "choices": ["a"]}])
         stamped = self.identifier()
         self.assertNotEqual(stamped, 0, "the store carries an identity after a write")
-        self.assertNotEqual(stamped, 0x41434854, "`achat`'s value is never reused")
         self.assertEqual(
             self.store.db.execute("PRAGMA user_version").fetchone()[0], 0,
             "the stamp is identity only: no schema version is written",
@@ -556,21 +555,6 @@ class IdentityTests(Fixture):
         after = (path.stat().st_mtime_ns, path.read_bytes())
         self.assertEqual(after[0], before[0], "a second open writes nothing")
         self.assertEqual(after[1], before[1], "a second open changes no byte")
-
-    def test_the_other_component_refuses_this_store_by_identity(self):
-        from achat import errors as achat_errors
-        from achat.monitoring.state import check_identity
-
-        self.record([{"question": "Choose", "choices": ["a"]}])
-        connection = sqlite3.connect(self.directory / "state.sqlite3")
-        try:
-            with self.assertRaises(achat_errors.StoreError) as caught:
-                check_identity(connection)
-        finally:
-            connection.close()
-        self.assertIn("belongs to another application", str(caught.exception),
-                      "the refusal is the other reader's own sentence")
-
 
 class ProducerTests(unittest.TestCase):
     """`R-A-24`, `R-A-25`: the endorsement the envelope may and may not carry."""

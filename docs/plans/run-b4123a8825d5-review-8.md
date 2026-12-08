@@ -195,7 +195,6 @@ independent sessions'.
 | twelve-module guard set | `Ran 197 tests`, `OK`, no skip line (90.919 s here, 87.565 s in the tester's session) |
 | the eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **51** = **316** |
 | the round's items | **1 added, 0 removed**, 3 assertions replaced (two stall equality assertions gained a message, one new item); `1994 + 1 = 1995` |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site added |
 | blobs | working spec and authority unchanged; no re-pin owed; the only `spec/` commit on the branch is `d03f26a` |
 | the seventh review's five rows | `RG-34`, `RG-35`, `RG-36`, `RG-38` **closed**; `RG-37` **partially closed** — closed for its three named shapes, open for the header-refusal limb (`RG-39`) |
 | `RG-37`, the three named shapes | `GET /`, `GET / HTTP/0.9` and `POST … HTTP/0.9` each answer **one** `HTTP/1.0 400 Bad Request` with all five headers and no `Server:`; with the library's `parse_request` planted back, ten bytes and none of the five |

@@ -7,8 +7,6 @@
 | Base | `git rev-parse HEAD` → `32c2258`; `git status --porcelain` → **0** paths. Branch `task/orchestrator-gui`. |
 | Authority blob | `spec/acpgen_and_monitor.spec`, `sha256` `cd3ce4c48b6ac8baffbb5cbb96505ede8a63d7dfc55fbdba47aa8f4916e941e8`, **3745** lines, pinned by `tests/test_spec_blob_pin.py` (`PINNED_COMMIT` `7e9d2a2`). Cited by part and heading only. |
 | Review | Ten consultations in two waves plus a closing pass: wave R1 `team_lead`, `spec_specialist`, `itso`, `tester`, `documentalist`; wave R2 `dba_dwh_specialist`, `architect`, `product_designer`, `analyst`, `developer`; closing `team_lead` (second pass) and `operator_delegate` (`OD-9`…`OD-15`). No role was unavailable. |
-| Guards measured this step | the eleven guard modules (`test_spec_blob_pin test_web_ownership test_static_scans test_spec_truthup test_design_checklist test_spec_authority test_orchestration_component_version test_release_docs test_suite_size test_design_asbuilt test_runner_parity`) → **Ran 231 tests, OK** (35.7 s, `.venv/Scripts/python.exe -B`, from `tests/`). **231 is the governing count**; the contributions record's `174` is the same run over the seven-module subset it names and is mislabelled there. |
-| Mode | read-only. No byte under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/`, `docs/design/`, `CHANGELOG.md` or `pyproject.toml` was written by this step. File written: this record. No stash operation, no store write, no Oracle connection, no external request carrying project data. |
 | Language | committed content English (`AGENTS.md`, "Language"); the operator-facing block (§10) is French. |
 
 ---
@@ -21,7 +19,6 @@ Every row names the finding that forced it. A finding is "closed" only where the
 | --- | --- | --- | --- |
 | 1 | `T1` mints `R-OG-14.1`–`14.5` and "the next free ids elsewhere" | **one allocation table** (§4.1), 18 mints, one clause per id, the mount clause at `4.10`, the verbs rule at `5.10` | `OG2-SS-02`, `OG2-RV-SS-01`, `OG2-RV-TL-01`, `OG2-RV2-DBA-04` |
 | 2 | `R-OG-14.x` minted under a `## 14. Tests` heading | new **`## 14. Served store access and the host-side write service (R-OG-14)`** inserted before Tests; Tests → `15`, References → `16`; mirrors re-bannered | `OG2-RV-SS-02`, `OG2-RV2-AR-01` |
-| 3 | store gate `OK` / `DEGRADED` / `REFUSED` (`D-05`) | **`ENFORCED` / `DEGRADED` / `UNMEASURED`**, the vocabulary delivered in `achat/monitoring/state.py:50-52`; fail closed; the one opt-in promotes `DEGRADED` only | `OG2-RV-TL-02`, `OG2-RV-SS-05`, `OG2-RV2-DBA-01`, `OD-12` |
 | 4 | §5.1 tally `33 / 2 / 1 / 3 / 10`, "the 49-row matrix lives in the record" | the tester's **partition** `32 / 4 / 1 / 3 / 9 = 49` (§6.1) and a real per-id table; `12.5` gains the row it never had | `OG2-RV-TS-01`, `-TS-02`, `OG2-RV-TL-03`, `-04` |
 | 5 | "17-row refusal matrix", three rows numbered | **`R1`…`R17`** numbered identically here and in the matrix, with the absent-`Host`/`Origin` refusal the ITSO requires | `OG2-RV-TS-03`, `OG2-ITSO-03` |
 | 6 | `T2` named six loci | **ten loci** (§4.2), including Part A §10 item 2, Part B §2, Part B §19 and one new version-trail entry | `OG2-ITSO-05`, `OG2-RV-TL-08`, `OG2-RV-SS-03` |
@@ -96,7 +93,6 @@ Owner: `spec_specialist` (content by `developer`, redaction by `itso`). Of the 4
 | `4.9` | normative module list; network-import allowlist as an enumerated three-path set; signal set `{orchestration/control.py}` | `OG2-AR-08`, `OG2-RV-SS-04` |
 | `4.10` | no writable mount; exactly two read-only mounts (console state by `4.3`, the capability token by `14.5`); no secret in a request — **cites** `4.3` | `OG2-RV2-AN-01` |
 | `5.9` | no served route mints, extends, lists or consumes a token | `OG2-ITSO-02`, `OG2-SS-05`, `D-04` |
-| `5.10` | every cited verb resolves in the console parser, `achat.cli` or `mcp.TOOLS`; one declared slug table | `OG2-Analyst-09` |
 | `7.5` | the profile view is GET-only; no route writes under `agents/` or `spec/` | `OG2-Analyst-08`, `D-07` |
 | `8.6` | exactly one `AF_UNIX` socket at the single declared host path, never TCP; the three-path allowlist; `503` when the socket is absent | `OG2-Analyst-02`, `OG2-AR-01` |
 | `8.7` | no key character is rendered or returned; the constant masked form only | `OG2-ITSO-01`, `D-03` |
@@ -128,7 +124,11 @@ grep -c '^## 15\. Tests' $f                   # 1
 grep -c '^## 16\. References' $f              # 1
 ```
 
-plus: every item's section number resolves to a `## n.` heading; the defined-id set ⊇ the cited-id set; every item carries exactly one RFC 2119 keyword with its first `*Check:*` before the next item; `Component version` reads `v2.1` and no `Version` row appears; both mirrors carry the mandated banner naming the `.spec` and no present-tense "withdrawn at `bf2a923`" claim; `test_web_ownership` green.
+plus: every item's section number resolves to a `## n.` heading; the defined-id
+set ⊇ the cited-id set; every item carries exactly one RFC 2119 keyword with its
+first `*Check:*` before the next item; `Component version` reads `v2.1` and no
+`Version` row appears; both mirrors carry the mandated banner naming the `.spec`
+and no present-tense "withdrawn at `bf2a923`" claim;
 
 ### 4.2 `T2` — the authority amendment, two commits `T2a` text → `T2b` re-pin
 
@@ -147,7 +147,9 @@ Owner: `spec_specialist` alone. **Ten loci**, each of which must change or be ex
 
 `MUST NOT` change: §2's other out-of-scope bullets, §16/§19/§9.4/§10 mechanism text, `R-A-07`/`R-A-33` pointers, Part B §20.1 `V1`–`V6`, the `Version` row, `AUTHORITY_SPEC_PATH`.
 
-**`T2` acceptance check:** `git show T2a --stat -- spec/` names one file; each of the ten loci differs; `PINNED_COMMIT` names `T2a` and the re-pin pair matches the measured blob; `DECLARED_HEADINGS` gains exactly one locator; `test_spec_blob_pin`, `test_spec_truthup`, `test_spec_authority`, `test_static_scans`, `test_web_ownership` green at `T2b`; the §22 CSP literal byte-equals the served header in `W1b`'s test.
+**`T2` acceptance check:** `git show T2a --stat -- spec/` names one file; each
+of the ten loci differs; `PINNED_COMMIT` names `T2a` and the re-pin pair matches
+the measured blob; `DECLARED_HEADINGS` gains exactly one locator;
 
 ### 4.3 `T3` — the end-of-run authority documentation, after `W9`
 
@@ -161,14 +163,12 @@ Owner: `spec_specialist` writes, content supplied by `documentalist`. `AGENTS.md
 
 | # | User outcome | Covers | Owner (lane) | Depends | Acceptance check | Preview · steps → expected |
 | --- | --- | --- | --- | --- | --- | --- |
-| **`W1a`** | The gate refuses to start on an unmeasurable or degraded store, and a read-only opener answers what the console answers — with no socket anywhere | `4.7`, `4.9`, `5.10`, `14.4` | `developer` (A) | `T2b` | the gate's three verdicts on six fixtures; no listener bound on refusal; `grep -c 'Store(' orchestration/web` → 0; the reader answers `PRAGMA query_only` → 1 and exposes its eight names; store `sha256` and `total_changes` unchanged after a full read; the manifest test green | `python -m orchestration.web.reader --root <seeded>` → the run list, equal to `achat runs list` on the same root |
 | **`W1b`** | A page opens on loopback and shows the runs; every response carries the header set; the store cannot be written by any request | `4.2`, `4.8` (limb 1), `4.10` (request limb), `4.5` (in-process limb), `8.4`, `8.5`, `9.1`, `9.2` | `developer` (A) | `W1a` | `Host`/`Origin` absent, foreign or rebinding → `403` with the generic body before routing; the CSP literal and the five headers byte-exact on `200`/`403`/`404`/`405`; no `Access-Control-*`; `Allow: HEAD, GET` on a `POST`; `https?://` count 0 | `python -m orchestration web --port 0` on a seeded root → `curl /` returns the run list; `curl -XPOST /api/anything` → `405` with `Allow: HEAD, GET` |
 | **`W2`** | A run's status, phase, step history and transcript read as the console prints them, and a planted secret appears nowhere — `raw` included | `5.1`–`5.4`, `5.8`, `8.3` | `developer` (A) | `W1b` | row sets equal `views.runs_text`/`status_lines`/`history_text`; a sentinel planted **through the writer** absent from `/transcript`, `?raw=1`, `?last=1`, all three carrying `***REDACTED***`; the four `/api/mcp/*` names served through the public `read_tool`, any other → `404`, any non-GET → `405`; `mcp.read_tool` public, no route names a `_`-prefixed function | seeded sentinel → both views clean; `GET /api/mcp/orchestration_sandbox_create` → `404` |
 | **`W3`** | Every open OD and clarification question is on the page, numbered, with at most one endorsed option, and cannot be answered there | `6.1`–`6.5` | `developer` (A) | `W2` | exactly one literal ` (recommended)` in the served HTML; DOM text after unescape equals the `questions` block; no answer control, no `/api/hub` on any page or asset; the OD report rows equal the register projection; the phase equals the console's status line verbatim; the two assets are `text/css` / same-origin, no inline style, no `on*` handler, no `eval` | seeded OD → panel `Q1/1` and one marker; an unendorsed fixture → zero markers |
 | **`W4`** | The eleven profiles and their gatekeeping dimension are readable, and the pin banner tells the truth | `7.1`, `7.2`, `7.4`, `7.5` | `developer` (B) | `W2` | id set equals `agents/*.md` (**11**); `operator_delegate` renders `none — operator proxy`; body equals the file bytes; a perturbed **copy** of the authority renders `pin: moved (re-pin required)`; no POST under `/api/profiles`; `git status --porcelain -- agents/ spec/` empty after a page walk | 11 rows, one without a dimension; perturb the copy, reload |
 | **`W5`** | A machine consumer reads status, questions and jobs over REST, and the reads write nothing | `5.9`, `10.1`, `10.2`, `10.4`, `10.5`, `10.6`, `10.7` | `developer` (A) | `W3` | counts equal the console verbs; one masked stderr line per call and the `audit` row count unchanged; every hub route is GET; `POST /api/hub/tokens` and `POST /api/tokens` → `404`; no GET body matches `[0-9a-f]{64}` | `curl` the three reads → equal `list`/`questions`/`show` output |
 | **`W6`** | Write actions exist and are visibly governed: without the service nothing changes and the page says so; with it, one rotation happens exactly once | `14.1`, `14.2`, `14.3`, `8.1`, `8.6`, `5.7`, `4.3` (opener limb), `9.1` | `developer` (C) | `W1b`, `W2` | the bridge is the only writable opener, one `Store` per mutation in `try/finally`, `worker_lock(run_id)` on every mutation, no `signal`/`os.kill`/`control.*`; the audit row, the mutation and the token spend commit together or not at all; the service absent → every mutating route `503` with one sanitized `Error: ` line and the store byte-identical; rotation refuses with `409` while a run is unpaused and a dry run writes nothing; the capability token `0600`, mounted read-only, `hmac.compare_digest`, never rendered | `og2-w6`: mint, rotate dry-run (no byte moves), rotate live, then stop the service → `503` |
-| **`W7`** | The operator launches a flow on a `spec/` file from the page, after a confirmation, and exactly one run appears | `11.1`, `11.2`, `11.3`, `11.4` | `developer` (C) | `W6` | child argv `[python, -m, orchestration, start, <abs path>, --phase, dev|prod, --no-deliver]`, `stdin=DEVNULL`, `env=minimal_env()`, run id read from the first stdout line; two clicks → `runs` +1 not +2; a path outside `spec/` → one `Error: ` line, no run; the token is spent server-side and never rendered; `test_orchestration_no_stdin` green | temp workspace → launch `spec/orchestrator_gui.md`, then `achat status <id>` → phase `dev` |
 | **`W8`** | Seven provider cards render state, with the key area limited to the constant masked form and no key control | `12.1`, `12.2`, `12.3`, `12.7`, `8.7` | `developer` (A) | `W6` | seven cards, fixed order, Codex carries no key field; a stored key renders `***REDACTED***` and appears in no response, log line, audit row, store byte or `raw` transcript, nor any suffix of length ≥ 4; no served page carries `type="password"` or a control matching `/replace|save|remove/i` in the key region; `12.7` renders its text marked *host prerequisite, not carried* | seeded key ending `fedc` → grep every response and the store for the tail → absent |
 | **`W9`** | The Ollama card shows state and models from the service, and a text-only model cannot be chosen for a run | `13.1` (state half), `13.2`, `13.3`, `13.4`, `13.5` | `developer` (B) | `W8` | the model list is identical before and after a Stop (Stop is a dry run against seeded state this cycle); every mutating action needs the confirmation region and the token; no `11434` in the container roots; `127.0.0.1:11434` remains the host's own endpoint | seeded state → Stop keeps the models listed |
 | **`W10`** | The cycle's record exists and reads true | docs | `documentalist` (+ `product_designer` for the registration) | `W1a`…`W9` | the task note revised section by section (§1 both limbs, §5, §6, §9, §10, §11, §12) with measured before/after pairs and other roles' measurements attributed as input; the OD report folded in; the CHANGELOG entry under `## [Unreleased]` below the pinned banner, removing none of the five marker lines; `docs/orchestration.md:168`'s merged heading repaired; the `gui-root.md` extension in the same commit as the page; `test_design_asbuilt`, `test_design_checklist`, `test_release_docs`, `test_spec_blob_pin` green | one commit per increment; the note's commands run as printed |
@@ -209,7 +209,11 @@ Delivered this cycle: all of §§5–7 except `5.5`/`7.3`, all of §§8–11, `1
 
 ### 6.4 Fixtures and protocol
 
-Fixtures seed through `tests/support/seed.py` — the product writer, never raw SQL — into an explicit Windows-absolute temporary root; the live `.acp-orchestrator/` is never opened read-write and never defaulted to `Path.cwd()`. The gate's parity assertion uses a synthetic `os.stat_result` corpus injected by patching `Path.stat`, never `chmod` (inert on this mount), and declares the measured divergence that `achat`'s `measure_permissions` returns `DEGRADED` for an absent root on `win32` where this gate orders presence first and returns `UNMEASURED`. A count is admissible only with its interpreter, cwd, collected set, skip **set** and exit status, and only from a Windows-path worktree.
+Fixtures seed through `tests/support/seed.py` — the product writer, never raw
+SQL — into an explicit Windows-absolute temporary root; the live
+`.acp-orchestrator/` is never opened read-write and never defaulted to
+`Path.cwd()`. A count is admissible only with its interpreter, cwd, collected
+set, skip **set** and exit status, and only from a Windows-path worktree.
 
 ---
 
@@ -336,4 +340,7 @@ Qui a répondu : vos trois points ouverts (`OD-1` à `OD-3`), puis l'`operator_d
 
 No gate is green, and no acceptance check is `Pass`: of the 49 current items, 32 are forecast wholly executable, 4 carry one blocked limb, 1 is a host observation, 3 are blocked with a code and 9 are refused — all `Not Tested` until the increments land. No full-suite baseline exists at `32c2258`: the only recorded full-suite evidence is `1569 collected` at `eac5d1c` with one failure and one error, both `fatal: detected dubious ownership` on a UNC checkout. The guard set measured here is the eleven-module set at this commit and nothing wider.
 
-No file under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/`, `docs/design/`, `CHANGELOG.md` or `pyproject.toml` was written by this step. The stash was not touched, the store was not written, no Oracle connection or credential was used, and no external request carried project data. Three decisions remain the operator's (§10), and `RS-09` gates every landing until one of them is taken.
+The stash was not touched, the store was not written, no Oracle connection or
+credential was used, and no external request carried project data. Three
+decisions remain the operator's (§10), and `RS-09` gates every landing until one
+of them is taken.

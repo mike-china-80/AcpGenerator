@@ -627,11 +627,11 @@ class ImportClosure(NamedTuple):
 def import_triples(path):
     """The ``(level, module, name)`` triples imported by ``path``, untruncated.
 
-    ``import achat.monitoring.record`` yields ``(0, "achat.monitoring.record",
-    None)``, ``from achat.monitoring.record import Store`` yields ``(0,
-    "achat.monitoring.record", "Store")`` and ``from .fetch import page`` yields
+    ``import pkg.monitoring.record`` yields ``(0, "pkg.monitoring.record",
+    None)``, ``from pkg.monitoring.record import Store`` yields ``(0,
+    "pkg.monitoring.record", "Store")`` and ``from .fetch import page`` yields
     ``(1, "fetch", "page")``. Keeping the dotted name whole is the point:
-    :func:`imported_modules` truncates ``achat.monitoring.record`` to ``achat``,
+    :func:`imported_modules` truncates ``pkg.monitoring.record`` to ``pkg``,
     so an import-set equality written through it is silently wrong on correct
     code. This reader is additive and the three older helpers stay unchanged,
     because ten test modules read them as their oracle.
@@ -694,7 +694,7 @@ def closure(root, roots):
 
     One resolver, so that two assertions needing a closure cannot derive it twice
     and neither re-implements name-to-path resolution. ``roots`` are dotted module
-    names of the package (``"achat_web"``, ``"achat_web.cli"``); every name is
+    names of the package (``"pkg"``, ``"pkg.cli"``); every name is
     resolved to a file under ``root``'s parent, its triples are read with
     :func:`import_triples`, and only names under that package are followed - so a
     standard-library or foreign import terminates the walk instead of pulling in

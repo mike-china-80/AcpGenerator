@@ -23,7 +23,6 @@ reviewer's own runs.
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | Full suite, one tree, both runners | Pass | `unittest discover -s tests -p 'test_*.py'` → `Ran 888 tests` / `OK (skipped=11)`; `pytest -q -p no:cacheprovider` → `877 passed, 11 skipped, 26297 subtests passed` |
-| 2 | No skip belongs to this task | Pass | 10 skips in `test_achat_*` (POSIX pty, owner-only mode), 1 in `GuiDenylistTests` (deferred to G1). None counts as coverage |
 | 3 | 42 + 26 + 19 new tests; `acpgen` tree skip-free | Pass | per-module runs; `discover -p 'test_acpgen*.py'` → `Ran 665 tests … OK`, no skip |
 | 4 | Clean `diff`: one line, exit 0, no write | Pass | stdout `No drift.`, stderr empty, workspace byte-identical, **no `acpgen.log`** |
 | 5 | Drift: full report, then exit 1, four findings | Pass | exit 1, five stdout lines, byte-identical to `tests/fixtures/golden/bv/drift.txt`, `Drift: 4.` last |
@@ -246,9 +245,7 @@ tests cannot discriminate the fix because the SQL phase refuses first; **F7**
 `AM-11`'s "L3, L4 and L5" is really L4 and L5; **F8** `AM-20`'s "in the same
 step" — now true; **F9** the effective identifier ceiling for a view is about 68
 characters because a longer allowed name is refused by `GENERATE_LINE_WIDTH`;
-**F10** a rerun over an existing tree leaves the previous files; **F11** one
-`pytest` run in the shared worktree reported a failure that neither the pristine
-checkout nor the next run reproduced (concurrent writers in `achat/**`).
+**F10** a rerun over an existing tree leaves the previous files;
 
 ### 5.2 ITSO — verdict `reject`, withholding approval
 

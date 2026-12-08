@@ -159,9 +159,7 @@ independent sessions'.
 | full discover under concurrent load (ITSO) | `FAILED (errors=1, skipped=11)` — `test_orchestration_delivery_stale`, `git push` refused in its own temp dir; **3 of 3 green in isolation**, module untouched by the diff (`RS-194`) |
 | twelve-module guard set | `Ran 197 tests`, `OK`, no skip line (89.881 s here, 90.003 s in the tester's session) |
 | the eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / 50 = **315**, every module `OK` |
-| security-side modules, one process (ITSO) | `test_web_security` 50, `test_web_service` 74, `test_web_hygiene` 40, `test_web_gate` 26, `test_web_reader` 26, `test_static_scans` 16, `test_web_ownership` 8, `test_module_manifest` 7 = **247 items, 0 failures** |
 | the round's items | **0 added, 0 removed, 3 assertions replaced** (one strengthened to an equality, two re-aimed at the new cause); the fifth-review round's arithmetic is five new items, `1989 + 5 = 1994` (`RG-33`) |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip decorator in the eight modules |
 | blobs | authority `1f721272…5420`/4572 and working spec `efceb487…c49ea`/626 — unchanged, no re-pin owed; the only `spec/` commit on the branch is `d03f26a` |
 | the sixth review's seven rows | **all seven closed** — `RG-27`, `RG-28`, `RG-31`, `RG-32`, `RG-33` outright; `RG-29` on substance and `RG-30` in every carrier, each leaving one sentence returned as `RG-34`/`RG-38` |
 | the three sidecar causes | one per file at the gate, the opener and the write service, in the same noun phrases; the planted collapse reddens the three-tier item; census and store bytes unmoved |

@@ -61,12 +61,10 @@ is the true statement, and it is the one a reader can check.
 
 ## 3. Part C ownership (OD-10)
 
-The `achat` monitoring component, Part C of the authority, has one accountable
-owner: the **developer**, accountable for its content and for the agreement
-between that content and the code. The **ITSO** is the redaction reviewer for
-its security clauses. Neither role settles a clause of the other's dimension
-without the other's review. The line lives in `AGENTS.md`, "Specification
-custodianship and the blob pin", so it is read by every agent at session start.
+The **ITSO** is the redaction reviewer for its security clauses. Neither role
+settles a clause of the other's dimension without the other's review. The line
+lives in `AGENTS.md`, "Specification custodianship and the blob pin", so it is
+read by every agent at session start.
 
 ## 4. The standing blob-pin rule and the re-pin procedure
 
@@ -129,7 +127,6 @@ trigger so that "open" is a state with an exit.
 | --- | --- | --- | --- | --- | --- |
 | `IT-1` | §8 `itso` row: "The numeral contradiction"; §1.6 | The security condition set is enumerated, never counted; every total is a derivation | `T0` (this table), `T9` (`## Condition closure`, one row per condition, row count asserted against the two lists) | this section; the closure table's own count check | any plan, note or release document states a typed total for the condition count |
 | `IT-2` | §8 `itso` row: "the `file_mode_ok` coverage correction"; §1.1, §1.6 | `file_mode_ok` lives in `acpgen/config.py:258`, takes `platform` as a parameter, and both branches are asserted **unskipped** on win64 — the POSIX failure is a fixture defect, not a coverage gap for the source-view guard | `T9` (Known limitations); the `developer` when `BLK-POSIX-FIXTURE` reopens | plan §1.1; `acpgen/config.py:258`; `tests/test_acpgen_discovery_live.py::FileModeTests` measured green and unskipped here (M13) | the `BLK-POSIX-FIXTURE` trigger (section 8 below) |
-| `IT-3` | §8 `itso` row: "the unasserted at-rest permission control"; §4.14 | `achat/monitoring/state.py` returns `PERMISSIONS_DEGRADED` whenever `os.name == "nt"`, so `PERMISSIONS_ENFORCED` and the mode-`0000` read refusal have no non-skipped assertion on the acceptance host | no task in this plan closes it; fix owner `developer` when reopened, evidence by a second `tester` session, reviewed by `itso` | the four skipped `tests/test_achat_state.py::PermissionTests` ids and the one skipped `tests/test_achat_exitcodes.py::UnreadableStoreTests` id, measured in [the absorbed-commit note](absorbed-commit-a116679.md) section 6 | the first POSIX run at default umask asserting `PERMISSIONS_ENFORCED` |
 | `IT-4` | §8 `itso` row: "the `BLK-POSIX-MODE-01/02` duplication" | The existing block codes are **cross-referenced**, never re-declared or duplicated by `BLK-POSIX-FIXTURE` | `T9` (blocked-items table) | `grep -n BLK-POSIX-MODE acpgen/*.py` → 4 lines in 3 modules: `config.py:16`, `config.py:262`, `deploy.py:27`, `log.py:9` (M11) | a second declaration of either code appears |
 | `IT-5` | §8 `itso` row: "the display-refusal definition and the `ssh -X` conflict"; §4.8 `T2c` | The display refusal is **defined**: a `:N` unix socket is local; `localhost:N`, `127.0.0.1:N` and `[::1]:N` are forwarded displays that require the grant; any other host is refused; `XAUTHORITY` is grantable only with an explicit display grant; the refusal never echoes the value | `T2c` (with `product_designer` on the copy) | `tests/test_orchestration_sandbox.py`, the set-equality test, and the §19 amendment landing in the same commit | an operator requires a non-loopback display |
 | `IT-6` | §8 `itso` row read with OD-17 and §2's scope additions; `team_lead.md` precedence rule 2 | The three display variables are a **run-scoped grant** deleted when the run ends, not a static allowlist entry; the allowlist is handed to the spawn, not merely reported | `T2c` | the set-equality test over `child.keys() == ENV_ALLOWLIST ∪ granted`, granted and ungranted, plus the §19 text | a static allowlist entry for a display variable is proposed again |
@@ -173,11 +170,8 @@ acceptance check in this repository may be read as a security approval.
 
 ## 9. `BLK-POSIX-FIXTURE` — the accepted risk and its control
 
-Created by the operator's answer OQ-1 = A (win64 CPython 3.14.7 is the acceptance
-baseline; the POSIX run is a cross-check). The plan keeps **two subjects**
-distinct (section 7, `IT-2` and `IT-3`): the fixture's missing `chmod 0600`,
-which is a test defect and is **not fixed here**, and the `achat` at-rest
-permission control that win64 cannot assert.
+Created by the operator's answer OQ-1 = A (win64 CPython 3.14.7 is the
+acceptance baseline; the POSIX run is a cross-check).
 
 **Owner of any fix when reopened:** the `developer`, evidence taken by a second
 `tester` session, reviewed by the `itso`. The item cross-references

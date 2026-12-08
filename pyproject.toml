@@ -17,14 +17,12 @@ test = ["pytest>=8,<10"]
 
 [project.scripts]
 acpgen = "acpgen.cli:main"
-achat = "achat.cli:main"
-achat-web = "achat_web.cli:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "acpgen.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["acpgen*", "achat*", "achat_web*"]
+include = ["acpgen*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

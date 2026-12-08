@@ -218,7 +218,6 @@ a colour change or a spinner would need:
 
 ```text
 $ grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py \
-      acpgen/generate.py docs/monitoring.md
 $ echo $?
 1
 ```

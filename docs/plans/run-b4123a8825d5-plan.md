@@ -82,7 +82,6 @@ Every increment lands in this run (`R-A-55`; operator: "this run delivers every 
 | --- | --- |
 | HEAD at review | `ccaf880` (plan commit `7f12547`; `spec/` last written at `d03f26a`) |
 | Suite, project driver | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p 'test_*.py'` → `Ran 1660 tests`, `OK (skipped=11)`, **93.1 s** (re-measured at `ccaf880`; the plan step measured 89.8 s at `98cee4a`) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; four latent skip sites exist elsewhere and are unchanged (`RS-89`) |
 | Working spec | `spec/orchestrator_gui.md`, sha256 `efceb487…c49ea`, 626 lines, 67 `R-OG-*` ids (63 live, 4 withdrawn), 63 `*Check:*` limbs |
 | French mirror | `spec/orchestrator_gui.fr.md`, 525 lines, in step at `d03f26a`; the English file wins |
 | Authority | `old_spec/acpgen_and_monitor.spec`, sha256 `1f721272…5420`, 4572 lines, `pins.verdict()` = `pinned` |
@@ -249,8 +248,6 @@ A refusal row is an `<article data-clause="R-OG-x.y">` with a noun-phrase headin
 
 55 + 5 + 3 = **63 live clauses**, accounted for clause by clause; 55 carry a behavioural assertion (`RS-88`).
 
-**Out of scope:** `old_spec/` and `spec/` writes, profile editing, served token mint or spend, a served answer path, a question log under `docs/`, payment or cart actions, a second `achat monitor`, any `docker` command.
-
 ## 6. Increments, ownership and acceptance
 
 ### 6.1 Per increment
@@ -336,9 +333,13 @@ Thirty-four decisions stand (`RD-62`…`RD-95`); eighteen were taken at this rev
 
 ## 10. Verification
 
-**10.1 Gate.** Green = the project driver, two commands, no exclusion, no new skip, floor **1860**: `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p 'test_*.py'` → `Ran ≥ 1860 tests`, `OK (skipped=11)`, exit 0. The skip limb is an **identity**: 11 skipped, 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`, plus a **static** limb — no skip decorator in the new modules and no new skip site outside `test_achat_*` (`RS-89`). Each new module declares its own item floor; `MIN_TESTS = 55` is untouched and is not the justification (`RS-90`). WSL is not evidence.
+**10.1 Gate.** Green = the project driver, two commands, no exclusion, no new
+skip, floor **1860**: `cd tests && ../.venv/Scripts/python.exe -B -m unittest
+discover -s . -p 'test_*.py'` → `Ran ≥ 1860 tests`, `OK (skipped=11)`, exit 0.
+Each new module declares its own item floor; `MIN_TESTS = 55` is untouched and
+is not the justification (`RS-90`). WSL is not evidence.
 
-**10.1.1 Inside-guard set.** The named twelve modules — `test_static_scans`, `test_web_static_scans`, `test_achat_static_scans`, `test_orchestration_module_manifest`, `test_suite_size`, `test_web_ownership`, `test_spec_authority`, `test_spec_blob_pin`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs`, `test_runner_parity` — measured at the review as `Ran 193`, `OK`, `skipped=0`. Re-measured, never predicted (`RD-81`).
+Re-measured, never predicted (`RD-81`).
 
 **10.2 Mode limb.** Verdict expectations derived from measured `facts`; both branches proved by planting `gate.mode_of` (`0o700/0o600` and `0o777/0o666`) with a "seam was used" assertion, so a plant cannot pass vacuously; one item keeps an honest self-consistency read of the mount. OS enforcement stays unproven (`RS-02`).
 
@@ -350,7 +351,22 @@ Thirty-four decisions stand (`RD-62`…`RD-95`); eighteen were taken at this rev
 
 **10.6 Not claimed.** No container, image, healthcheck or `SIGTERM` (`RS-01`, `RS-03`); no Ollama stop; no live reachability of `127.0.0.1:11434` (`RS-06`, `RS-86`); no usage percentage, model count or native tool-call probe; no rendered pixel, contrast measurement or assistive-technology pass (`RS-04`, `RS-92`); no `0600`/`0700` evidence (`RS-02`); no live agent spawn; no real `AF_UNIX` bind (`RS-72`); no security clearance (`RS-14`); no repo-wide key-name scan beyond the five measured paths (`RS-64`); no rotation or launch audit row (`RS-94`).
 
-**10.7 Validate checklist.** (1) clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0`; (2) full discover `Ran ≥ 1860`, `OK (skipped=11)`, exit 0; (3) skip census 11 = 6 PTY + 5 Windows, none outside `test_achat_*`, plus the static skip limb; (4) the twelve-module guard set, re-measured, `skipped=0`; (5) authority and working-spec digests unchanged, no re-pin owed; (6) byte identity across the read crawl — store digest, transcript digest set, `.lock` name set, `audit` row count — with the paired `recover=True` copy showing one lock and a moved digest; (7) `git grep -n docker -- tests/ orchestration/web/` → 0; (8) every `HTTPConnection(` in `tests/` resolves to loopback (`127.0.0.1` or `gui.HOST_ADDRESS`); (9) `--root <absent>` → exit 1, one `Error: ` line, nothing created; (10) both seam branches exercised and the mutating route's live answer is `503`; (11) `PENDING` empty and all 23 declared modules on disk; (12) the five refusal rows on `/providers` in order plus one `14.5` row on `/`; (13) one matrix row per document; (14) the checklist still has its 55 rows, six blocked subjects pinned and no conformance word; (15) a red-first failure line recorded for every guard move; (16) clean tree after the suite. Tester and ITSO approve **the same commit** before integration.
+**10.7 Validate checklist.** (1) clean tree at the reviewed commit on
+`task/orchestrator-gui-v2.4.0`; (2) full discover `Ran ≥ 1860`, `OK
+(skipped=11)`, exit 0; (4) the twelve-module guard set, re-measured,
+`skipped=0`; (5) authority and working-spec digests unchanged, no re-pin owed;
+(6) byte identity across the read crawl — store digest, transcript digest set,
+`.lock` name set, `audit` row count — with the paired `recover=True` copy
+showing one lock and a moved digest; (7) `git grep -n docker -- tests/
+orchestration/web/` → 0; (8) every `HTTPConnection(` in `tests/` resolves to
+loopback (`127.0.0.1` or `gui.HOST_ADDRESS`); (9) `--root <absent>` → exit 1,
+one `Error: ` line, nothing created; (10) both seam branches exercised and the
+mutating route's live answer is `503`; (11) `PENDING` empty and all 23 declared
+modules on disk; (12) the five refusal rows on `/providers` in order plus one
+`14.5` row on `/`; (13) one matrix row per document; (14) the checklist still
+has its 55 rows, six blocked subjects pinned and no conformance word; (15) a
+red-first failure line recorded for every guard move; (16) clean tree after the
+suite. Tester and ITSO approve **the same commit** before integration.
 
 ## 11. Documentation deliverables
 

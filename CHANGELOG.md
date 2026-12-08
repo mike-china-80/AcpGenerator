@@ -69,8 +69,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   version carry every `R-OG-*` clause and are the working specification of the
   web interface (`S1-37`).
 - Release version `v2.3.2` (`S1-36`).
-- The specification mirrors describe the run plan file, incremental runs and
-  Part D, and the Part C pointer names `old_spec/monitoring.spec` (`S1-35`).
 - A run split into increments no longer completes after the first one: the
   console goes back to `implement` while `validate` lists increments still to
   deliver (`R-A-55`).
@@ -252,42 +250,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   read-only review over `5b4e5b0..e16bc7e` with two fresh independent
   contributions, the `tester`'s (`TEST-PASS` on act A's declared criteria,
   `T-01`…`T-11`) and the `itso`'s (`ITSO-WITHHELD` at blob `58cd2caf…`/3733,
-  `SEC-A-24` blocking, `SEC-A-25`…`SEC-A-30`). The previous review's two
-  blocking findings are closed **in fact**: `SEC-A-01` on the withdrawal rather
-  than on a signature, `SEC-A-07` on the restoration of `2027-02-06T00:00:00Z`,
-  which puts `spec/achat-web.spec`'s `IS-SEC-11` pair back at `1`/`1` without a
-  byte written under that file. The step reproduces every figure the range
-  claims — guard set `Ran 189, OK`, full suite `Ran 1566, OK (skipped=11)`, the
-  per-module census `28/12/46/28/21/54`, parity `34 == 34`, the six `SE-2`
-  fields equal in all three carriers, and the withdrawal's byte-identical
-  restoration of the cell at `5b4e5b0`. What blocks now was created by the
-  withdrawal itself: the `SE-2` record's cells still assert the re-issue its own
-  narrative says was withdrawn, in all three carriers, so the table alone reads
-  as a live acceptance to `2027-02-06`; and `R-A-34`, one of the twelve texts
-  act A lands, carries an own-`*Check:*` that reads false at this blob because
-  the consultation record it obliges, with its `REFUSED` rows and its in-range
-  table, is absent. Five record figures no longer reproduce and are named, and
-  closing the blocking finding collides with two greps of a component spec
-  outside act A's path set. No gate is lifted: the spec gate, the design gate
-  and the ITSO verdict are owed at `58cd2caf…`/3733, act B stays held, and no
-  verdict of this review carries over to any later blob.
+  `SEC-A-24` blocking, `SEC-A-25`…`SEC-A-30`). The step reproduces every figure
+  the range claims — guard set `Ran 189, OK`, full suite `Ran 1566, OK
+  (skipped=11)`, the per-module census `28/12/46/28/21/54`, parity `34 == 34`,
+  the six `SE-2` fields equal in all three carriers, and the withdrawal's
+  byte-identical restoration of the cell at `5b4e5b0`. What blocks now was
+  created by the withdrawal itself: the `SE-2` record's cells still assert the
+  re-issue its own narrative says was withdrawn, in all three carriers, so the
+  table alone reads as a live acceptance to `2027-02-06`; and `R-A-34`, one of
+  the twelve texts act A lands, carries an own-`*Check:*` that reads false at
+  this blob because the consultation record it obliges, with its `REFUSED` rows
+  and its in-range table, is absent. Five record figures no longer reproduce and
+  are named, and closing the blocking finding collides with two greps of a
+  component spec outside act A's path set. No gate is lifted: the spec gate, the
+  design gate and the ITSO verdict are owed at `58cd2caf…`/3733, act B stays
+  held, and no verdict of this review carries over to any later blob.
 
 - **The implementation review of act A, and what it withholds** (source:
   `spec/acpgen_and_monitor.spec`, act A of the orchestrator-GUI remediation
-  plan, `R-5`): `docs/plans/orchestrator-gui-remediation-act-a-review.md` records
-  the review over `5b4e5b0..f8572b6` with two independent contributions, the
-  `tester`'s (`TEST-PASS` on act A's declared criteria, `F1`…`F7`) and the
+  plan, `R-5`): `docs/plans/orchestrator-gui-remediation-act-a-review.md`
+  records the review over `5b4e5b0..f8572b6` with two independent contributions,
+  the `tester`'s (`TEST-PASS` on act A's declared criteria, `F1`…`F7`) and the
   `itso`'s (`ITSO-WITHHELD` at blob `fd7cd8ad…`/3728, `SEC-A-01` blocking,
-  `SEC-A-18`…`SEC-A-23`). The step reproduces every count act A claimed — guard
-  set `Ran 189, OK`, full suite `Ran 1566, OK (skipped=11)`, the three blob
-  pairs, parity `34 == 34`, the seven `AC-12` token counts — and records what
-  does not hold: the `SE-2` re-issue rests on an operator decision no artefact
-  carries, `spec/achat-web.spec`'s `IS-SEC-11` check now reads `0` where it
-  requires `1` and no test executes it, the authority and this file attribute
-  `SE-2`'s firing event to the wrong commit, and the release document
-  contradicts itself about the blob it ships. No byte under `spec/`,
-  `orchestration/`, `acpgen/`, `achat/`, `tests/` or `docs/tasks/` is written,
-  and no gate is lifted.
+  `SEC-A-18`…`SEC-A-23`).
 
 - **The authority pins the questions block's form, the register's semantics and
   the security release gate** (source: `spec/acpgen_and_monitor.spec`, act A of
@@ -351,16 +336,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `R-3` is material, so §7.3 reads 6/4/1; `D-01`…`D-24` and `AC-R01`…`AC-R34`
   are declared with `AC-R20a`/`-R20b`; `AC-R19` no longer expects "revision v2";
   and `SE-2`'s expired event is attributed to `af15a06`, the write that fired it.
-- **`OD-18`** is minted for the `SE-2` re-issue — `OD-10`/`OD-11` are already
-  borne by `achat-web-cli-intake.md` — and the `operator_delegate` answered
-  `OD-6`, `OD-7`, `OD-8` and `OD-9` at option 1, reserving the two signatures
-  that are the operator's alone (`D-23`).
 - The step re-ran its checks rather than citing them: guard set `Ran 189, OK`,
   full suite `Ran 1566, OK (skipped=11)`, authority `c607f6d6…`/3498 at
   `PINNED_COMMIT` `5668747`, and `git diff 04d0c09..dab9164 -- spec/` empty.
-  Nothing under `spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/` or
-  `docs/design/` was written; no gate is claimed green, and the four refusals
-  stand with a named closing event each.
 
 - The **plan-review step's** revision of that proposed plan
   (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v3**,
@@ -400,9 +378,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is registered with its disposition; three gate refusals stand and are recorded
   as open, not passed.
 - The step re-ran its checks rather than citing them: guard set `Ran 189, OK`,
-  full suite `Ran 1566, OK (skipped=11)`. Nothing under `spec/`, `orchestration/`,
-  `acpgen/`, `achat/`, `tests/` or `docs/design/` was written; the authority pin
-  is unchanged at `c607f6d6…`/3498.
+  full suite `Ran 1566, OK (skipped=11)`.
 
 - A **proposed** remediation plan for the orchestrator GUI re-entry
   (`docs/plans/orchestrator-gui-remediation-plan.md`, **revision v2** of the
@@ -450,45 +426,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   docs/plans/orchestrator-gui-reentry-plan.md revision v8; the governing authority
   is spec/acpgen_and_monitor.spec)
 
-- The `achat` web-purchase component's frozen contract (source:
-  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
-  increment `I2a`): `achat_web` now exists as six of its fifteen declared modules
-  — the two key sets (`OFFER_FIELDS`, fourteen names, and `JSON_KEYS`, eleven),
-  the nine step names, `SCHEMA_VERSION`, the exit surface with `EXIT_DECLINED`
-  reading `3` and no base code re-declared, the `achat-web` console script and
-  `python -m achat_web`, and the closed exit table in the parser's epilog. The
-  declared-module literal is fifteen and carries no `actions` module: the
-  purchase stops at gate 2. `tests/support/staticscan.py` gains an additive
-  `import_triples` and one shared `closure` resolver, its three legacy helpers
-  unchanged, and `tests/test_web_models.py` with
-  `tests/test_web_static_scans.py` assert the literals, the containment of the
-  created set, the empty network-import set and the reverse equality over the
-  complete fifteen-name universe, each with a planted control. Task note:
-  `docs/tasks/achat-web-cli-i2a.md`.
+- The declared-module literal is fifteen and carries no `actions` module: the
+  purchase stops at gate 2.
 
-- The `achat` web-purchase component's governing specification (source:
-  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
-  increment `I1`): `spec/achat-web.spec` lands as the component's one live text —
-  296 rule items over ten families, each with one RFC 2119 keyword and one
-  `*Check:*`, a `Component version` row and no `Version` row, and no bare `AC-nn`
-  or `OD-nn` token. `tests/test_achat_web_spec.py` is its discipline test: the
-  identifier set, the keyword and check parity item by item, the header rule and
-  the literal and token prohibitions, each with a planted control. The rule set
-  is the plan's section 8.2 list re-derived; the identifiers whose bodies came
-  from the contribution record's findings rather than from rule wording are named
-  in the task note. Task note: `docs/tasks/achat-web-cli-i1.md`.
-
-- Component specifications get one accountable owner each (source:
-  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
-  increment `I1a`, decision `D-46`): `AGENTS.md` gains a
-  `**Component-spec ownership.**` bullet in the custodianship section — content
-  by the `developer`, security redaction by the `itso`, verdict by the
-  `spec_specialist`, no `Version` row, no membership of `AUTHORITY_SPEC_PATH`,
-  and a writer who is never the only reviewer — and
-  `tests/test_web_ownership.py` measures it: the component-spec set is derived
-  from the `spec/` enumeration (1 file today, 2 once the purchase component's
-  spec lands), an unnamed one reddens, and each assertion carries a planted
-  control. Task note: `docs/tasks/achat-web-cli-i1a.md`.
+- The rule set is the plan's section 8.2 list re-derived; the identifiers whose
+  bodies came from the contribution record's findings rather than from rule
+  wording are named in the task note.
 
 - The orchestrator GUI re-entry plan (source: the operator request whose named
   authority `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`):
@@ -599,40 +542,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   grant issued at `ce646b64…` / 3298 is void and the token at `2df8299c…` / 3304 is
   `WITHHELD` - see the `Security` entry.
 
-- Increment `I0a` of the `achat` web-purchase CLI, V1 (source:
-  `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
-  v7): `docs/plans/achat-web-cli-intake.md` is the durable record of the
-  clarification loop — the framing, eleven questions each with its numbered
-  options and the answer taken, the register seed `REG-01`…`REG-14` with the
-  eight declared cells and the `no-run-row (SE-2 residual 3)` run-state cell,
-  the four deviation rows (`DEV-WEB-1`…`DEV-WEB-3` with `Expiry: none`,
-  `DEV-WEB-4` with `class: process`) and the analyst's closure. The request
-  file is byte-unchanged, no file under `spec/` is touched and no test module
-  is created. Task note: `docs/tasks/achat-web-cli-i0a.md`. Increment `I0b` and
-  every increment after it stay blocked by a landed conflict: another request
-  committed `R-A-15` and `### 11.3` at `7ff8e79` with six register fields that
-  differ from the plan's declared set and with `SE-2` re-issued at
-  `2027-03-06T00:00:00Z`, where the plan requires `2027-02-06T00:00:00Z`. The
-  routing decision belongs to the operator (`REG-14`).
+- The request file is byte-unchanged, no file under `spec/` is touched and no
+  test module is created. Increment `I0b` and every increment after it stay
+  blocked by a landed conflict: another request committed `R-A-15` and `###
+  11.3` at `7ff8e79` with six register fields that differ from the plan's
+  declared set and with `SE-2` re-issued at `2027-03-06T00:00:00Z`, where the
+  plan requires `2027-02-06T00:00:00Z`. The routing decision belongs to the
+  operator (`REG-14`).
 
-- Plan-review revision v7 of the `achat` web-purchase CLI, V1 (source:
-  `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` is reconciled
-  against every recorded contribution by ten read-only seats in four waves,
-  recorded in `docs/plans/achat-web-cli-contributions.md` `§45`–`§55`. The
-  revision keeps the settled rulings and repairs their carriers: the console's
-  200-column line is 198 and derived rather than typed, the delivery mode gains
-  a per-offer source, four acceptance rows stop outrunning the landing that
-  owns them, the gate table sees the one file that moved under `spec/`, the
-  release document stops certifying a void verdict, and three narrowed request
-  clauses plus one ordering departure become named deviations. Six items are
-  returned to the operator: the plan approval, a 28-day shortening of an
-  accepted-risk instant, three deviation identifiers with the delivery-mode
-  vocabulary, three corrections to two published documents, the fixture corpus,
-  and the pin-before-review ordering deviation. A seventh item, added when the
-  branch moved under the review, is an ordering decision shared with another
-  request: its unstaged write already lands the `R-A-15` register this plan's
-  `C1` is specified to create, so this revision states both outcomes and
-  re-measures its anchors at `C1`'s own parent instead of assuming it lands
+- The revision keeps the settled rulings and repairs their carriers: the
+  console's 200-column line is 198 and derived rather than typed, the delivery
+  mode gains a per-offer source, four acceptance rows stop outrunning the
+  landing that owns them, the gate table sees the one file that moved under
+  `spec/`, the release document stops certifying a void verdict, and three
+  narrowed request clauses plus one ordering departure become named deviations.
+  Six items are returned to the operator: the plan approval, a 28-day shortening
+  of an accepted-risk instant, three deviation identifiers with the
+  delivery-mode vocabulary, three corrections to two published documents, the
+  fixture corpus, and the pin-before-review ordering deviation. A seventh item,
+  added when the branch moved under the review, is an ordering decision shared
+  with another request: its unstaged write already lands the `R-A-15` register
+  this plan's `C1` is specified to create, so this revision states both outcomes
+  and re-measures its anchors at `C1`'s own parent instead of assuming it lands
   first.
 
 - Plan-review revision v2 of the orchestrator GUI web console, component v1.2
@@ -701,12 +632,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `spec/`, re-issue `SE-2` at the same ceiling, accept the at-rest residue with
   a bounded formal acceptance, authorise the file withdrawal, and batch future
   decisions through the `operator_delegate`.
-- The spec_specialist is the garantor of cross-spec synchronization (source:
-  `agents/spec_specialist.md` §4): the spec files under `spec/` (the authority
-  `acpgen_and_monitor.spec`, `monitoring.spec`, `achat-web-cli.spec`) form one
-  set — a change to any one of them adapts the others in the same landing
-  (cross-references, the Part C pointer, heading-anchored citations, bilingual
-  mirrors), with a citation sweep after each landing and the blob-pin procedure
+- The spec_specialist is the garantor of cross-spec synchronization, with the
+  blob-pin procedure
   on every write. `orchestrator_gui.spec` left that set when the `v2.3.0` release
   cut withdrew it (see `### Removed`), so a citation sweep no longer has to adapt
   it.
@@ -716,9 +643,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `spec/<name>.fr.md` (French) — derived, banner-marked, heading-anchored, never
   a second source of truth. The spec_specialist formalizes a human spec (EN or
   FR) into an agent spec through the approval gate and regenerates both mirrors
-  in the same landing as each `.spec` write. Mirrors created for every spec:
-  `spec/orchestrator_gui`, `spec/acpgen_and_monitor`, `spec/monitoring`,
-  `spec/achat-web-cli` (each in `.md` EN and `.fr.md` FR).
+  in the same landing as each `.spec` write.
 - A new component spec `spec/orchestrator_gui.spec` (component version v1.0,
   `Component version` row, no `Version` row): a local tkinter GUI to manage the
   ACP run flow (runs, steps, phases, pending ODs with the `recommended` option
@@ -730,21 +655,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   team_lead's OD follow-up report ("determine before next run") destined to the
   spec_specialist's end-of-cycle spec write.
   **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
-- Revision v5 of the plan-step records for the `achat` web-purchase CLI
-  (source: `spec/achat-web-cli.spec`), prepared read-only at `78edab3` with ten
-  seats: `docs/plans/achat-web-cli-plan.md` re-measures the base and the tree,
-  corrects fourteen falsified values, replaces the authority write's three
-  hunks (one keyword on the consignment obligation, a six-field register, a
-  numbered `### 11.4` locator), gives `SE-2` and `SE-1` their two distinct
-  effect dates, closes the acceptance set at thirty-four rows over thirty-four
-  identifiers with a runnable command and a planted control each, states the
-  envelope as a redaction fixpoint, removes `I3b` from the critical path, and
-  allocates the seventeen paths that had no writer;
-  `docs/plans/achat-web-cli-contributions.md` appends the ten consultations
-  (`§23`–`§33`) with every rule line and `*Check:*`. The specification gate
-  stays withheld at the committed authority blob `5364a72a…`/3251, and three
-  items remain open to the operator: the `SE-2`/`SE-1` re-decision, the cart
-  action of request §2.5/§7.8, and the "modifie" half of request §7.7.
+- The specification gate stays withheld at the committed authority blob
+  `5364a72a…`/3251, and three items remain open to the operator: the
+  `SE-2`/`SE-1` re-decision, the cart action of request §2.5/§7.8, and the
+  "modifie" half of request §7.7.
 - The second review return for the pass-5 closure row and the DEV-environment
   rule (source: `docs/plans/acpgen-v2.3.0-review-plan.md` revision v16 and its
   `acpgen-v2.3.0-dev-contributions.md`): ten read-only consultations at
@@ -768,16 +682,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   conditional landing, and finding identifiers namespaced per seat with a rule
   line and a check each. The step writes no `spec/`, code or test byte; the
   specification write belongs to the landing that follows approval.
-- The plan-step records of the `achat` web-purchase CLI (source:
-  `spec/achat-web-cli.spec`): `docs/plans/achat-web-cli-plan.md` moves to revision v3,
-  re-measured at `1aaa4e2`, with the base settled by the architect's final recommendation,
-  `AC-01…AC-20` each carrying its base commit and one falsifiable control, an amended
-  redaction source, parallel source fetch, a report for every terminal state, and five
-  open operator decisions; `docs/plans/achat-web-cli-contributions.md` collects the nine
-  read-only contributions of the plan step with the RFC 2119 rule lines and `*Check:*`
-  commands the specification pass must pin. The specification gate is withheld at the
-  committed authority blob `5364a72a…`/3251, and no purchase increment is cut before the
-  re-pin lands.
+- The specification gate is withheld at the committed authority blob
+  `5364a72a…`/3251, and no purchase increment is cut before the re-pin lands.
 - The run entry phase is declared and readable (source: `spec/acpgen_and_monitor.spec`,
   Part A `v1.17`, section 11.2 `R-A-12` to `R-A-14`): `runs.phase_source` records why a
   run holds its phase (`explicit`, `default` or `unrecorded`), `orchestration list` and
@@ -908,86 +814,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or any code path was written, and implementation authorisation is not
   granted. Record: `docs/plans/orchestrator-gui-reentry-review.md` section 10.
 
-- `AC-21`'s retirement element is closed on its landed subject (source:
-  `spec/achat-web-cli.spec`; plan `docs/plans/achat-web-cli-plan.md` revision v7,
-  decision `D-120`): row `AC-21` and plan §7.1's last check line counted the
-  front-matter `**DEV environment` clause, which the release cut keeps as the
-  consignment register's pointer and which `AC-16` asserts at `1`, so the `0`
-  was unreachable without deleting a clause another approved plan forbids
-  deleting. The element
-  now reads the two counts the landed text supports — the surviving clause at
-  `1` as the register's pointer, the retired self-quoting check line at `0`
-  (`1` at `1aaa4e2`) — and `tests/test_spec_truthup.py` pins both with a planted
-  control each. No `spec/` byte moves, so the authority blob and the verdict
-  owed at it are unchanged. Task note: `docs/tasks/achat-web-cli-i0b.md`
-  section 5.
+- The element now reads the two counts the landed text supports — the surviving
+  clause at `1` as the register's pointer, the retired self-quoting check line
+  at `0` (`1` at `1aaa4e2`) — and `tests/test_spec_truthup.py` pins both with a
+  planted control each. No `spec/` byte moves, so the authority blob and the
+  verdict owed at it are unchanged.
 
-- The `v2.3.0` release cut's record at the branch's delivery blob (source:
-  `spec/acpgen_and_monitor.spec`, DEV environment; plan
-  `docs/plans/acpgen-v2.3.0-release-cut-plan.md` revision v2, reconciled at the
-  delivery head): the two authority writes are reconciled rather than re-lit —
-  this cut's single write at `7ff8e79` (`ce646b64…` / 3298) stands, the `achat`
-  web-purchase `I0b` landing's write at `a0354c3` (`2df8299c…` / 3304, its
-  `### 11.4` beside this cut's `### 11.3`) is the blob the branch ships, and the
-  pin names it at `e72aa40`. `docs/releases/v2.3.0.md` stops asserting a granted
-  security verdict "at the blob this version ships": its `Authority` row names
-  the shipped pair, and its `Security status` row and section 6 lead-in state
-  that no verdict is in force at that blob and that the `itso` re-issue is owed.
-  No `spec/` byte moves and no `SE-` cell changes. Task note:
-  `docs/tasks/acpgen-v2.3.0-release-cut.md` section 6.1.
+- `docs/releases/v2.3.0.md` stops asserting a granted security verdict "at the
+  blob this version ships": its `Authority` row names the shipped pair, and its
+  `Security status` row and section 6 lead-in state that no verdict is in force
+  at that blob and that the `itso` re-issue is owed. No `spec/` byte moves and
+  no `SE-` cell changes. Task note: `docs/tasks/acpgen-v2.3.0-release-cut.md`
+  section 6.1.
 
-- Increment `I0b` of the `achat` web-purchase CLI, V1 (source:
-  `spec/achat-web-cli.spec`, plan `docs/plans/achat-web-cli-plan.md` revision
-  v7): the one release-authority write of this work. Section 11.4 names
-  `spec/achat-web.spec` as the purchase component's single live text; the
-  accepted risk `SE-2` is re-issued to expiry `2027-02-06T00:00:00Z`, earlier
-  than the ceiling this release delegates, with its earlier event re-keyed to
-  the authority file and the issuing landing consumed; and the two restating
-  carriers, `docs/releases/v2.3.0.md` and
-  `docs/tasks/acpgen-v2.3.0-closure.md`, carry the same cells byte for byte.
-  The release document's `Security status` cell stops certifying a verdict this
+- The release document's `Security status` cell stops certifying a verdict this
   write voids, and `tests/test_spec_truthup.py` pins the landed six-field
   register, the new heading and the empty register region. `AC-21`'s retirement
   element is carried as an **owed plan revision** and not repaired — the release
   cut keeps the front-matter clause as the register's pointer, so a count of `0`
   would revert a landed decision of that plan — its landed shape is pinned
   instead by one appended test in `tests/test_spec_truthup.py`, and no byte
-  under `spec/` moved in that follow-up. Task note:
-  `docs/tasks/achat-web-cli-i0b.md`.
+  under `spec/` moved in that follow-up.
 
-- Bilingual spec-mirror backport (source: `spec/orchestrator_gui.fr.md`,
-  `spec/acpgen_and_monitor.fr.md`, `spec/monitoring.fr.md`): the English
-  human-readable mirrors `spec/orchestrator_gui.md`,
-  `spec/acpgen_and_monitor.md` and `spec/monitoring.md` now carry the same
-  content as their French counterparts, per `AGENTS.md` "Language" — the
-  Orchestrator and Monitoring sections and the flow/agent-profile and
-  agent-key-subscription headings in the GUI mirror, the Part B / Part C
-  bullets dropped from the authority mirror, and the safety-rules section
-  dropped from the monitoring mirror.
-
-- `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
-  revision v6 of `docs/plans/achat-web-cli-plan.md` folds the operator's three
-  answers on `OD-9`, `OD-10` and `OD-11` after two read-only consultation waves
-  recorded in `docs/plans/achat-web-cli-contributions.md` §34–§44. The cart step
-  of request §2.5/§7.8 becomes the named deviation `DEV-WEB-1`, cited with
-  `BLK-WEB-PAY` and never deleted: V1 ends at gate 2, which records an
-  authorisation and executes nothing, so the module set drops to fifteen and the
-  payment guard is proven as an absence. Gate 1's intended behaviour is stated
-  (confirm rank 1, substitute another retained offer by rank, or abort) with one
-  retry and `rc 3` for every refusal. `SE-2` is re-issued at `C1` to
+- The cart step of request §2.5/§7.8 becomes the named deviation `DEV-WEB-1`,
+  cited with `BLK-WEB-PAY` and never deleted: V1 ends at gate 2, which records
+  an authorisation and executes nothing, so the module set drops to fifteen and
+  the payment guard is proven as an absence. Gate 1's intended behaviour is
+  stated (confirm rank 1, substitute another retained offer by rank, or abort)
+  with one retry and `rc 3` for every refusal. `SE-2` is re-issued at `C1` to
   `2027-02-06T00:00:00Z` and `SE-1` at `I8`, each in three carriers within one
-  landing, each naming its issuing landing consumed. `statut` keeps four declared
-  words and assigns three, exit `3` gets its single declaration site, the report
-  page set is derived at five, and ten acceptance rows are amended while the set
-  stays closed at thirty-four.
-- `achat` web-purchase CLI V1 plan (source: `spec/achat-web-cli.spec`):
-  revision v4 of `docs/plans/achat-web-cli-plan.md` folds the operator's five
-  answers into one authority write with its re-pin, the `v2.4.0` release line,
-  four time-bound reservations, the `AGENTS.md` component-spec ownership
-  landing and an operator-recorded fixture corpus; the acceptance set is closed
-  at thirty-two rows, and the nine read-only consultations are recorded in
-  `docs/plans/achat-web-cli-contributions.md`. No `spec/`, code or test byte is
-  written by this change.
+  landing, each naming its issuing landing consumed. `statut` keeps four
+  declared words and assigns three, exit `3` gets its single declaration site,
+  the report page set is derived at five, and ten acceptance rows are amended
+  while the set stays closed at thirty-four.
+- No `spec/`, code or test byte is written by this change.
 - End-of-run authority documentation (source: `agents/documentalist.md`
   "End-of-run authority documentation", `AGENTS.md` "Documentation"): at the end
   of every run, the Documentalist writes into `spec/acpgen_and_monitor.spec`
@@ -1016,12 +876,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `spec/orchestrator_gui.spec` moves to component v1.1: the local tkinter window
   becomes a **web interface served from a Docker container** (loopback bind by
   default, non-root image, read-only state mount, healthcheck, SIGTERM clean
-  shutdown) and gains the full monitoring feature set of
-  `spec/monitoring.spec` over HTTP (runs/status/show/transcript, rotation with
-  dry-run, two-phase tokens for stop/resume/retry, read-only MCP JSON routes),
-  plus the ACP flow view, the OD panel with the `recommended` option marked,
-  the `agents/` profile browser with confirmed draft edits, and the read-only
-  OD follow-up report ("determine before next run").
+  shutdown) and gains run monitoring over HTTP (runs/status/show/transcript,
+  rotation with dry-run, two-phase tokens for stop/resume/retry, read-only MCP
+  JSON routes), plus the ACP flow view, the OD panel with the `recommended`
+  option marked, the `agents/` profile browser with confirmed draft edits, and
+  the read-only OD follow-up report ("determine before next run").
   **Not in force:** `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; this bullet records what was decided then and states no current requirement.
 - Operator-facing questions are written in French (source: `agents/team_lead.md`
   "Request intake and clarification", rule 6): every clarification question and
@@ -1104,12 +963,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   has three carriers, each named in the note. Asserted by
   `tests/test_spec_truthup.py`.
 - Part C leaves the release authority for its own normative home (source:
-  `spec/acpgen_and_monitor.spec`, the `## Part C` pointer; `spec/monitoring.spec`,
-  §0): the pointer is imperative, one heading matches it, and it records the
-  extraction; `spec/monitoring.spec` is now English with a rewritten §0 that
-  says a proposal SHALL NOT override it and amends through the approval gate.
-  The translation is lossless against the removed slice as a one-shot,
-  commit-pinned record; it is not a live assertion.
+  `spec/acpgen_and_monitor.spec`, the `## Part C` pointer; The translation is
+  lossless against the removed slice as a one-shot, commit-pinned record; it is
+  not a live assertion.
 - Part B §7 records the `select` norm before the code that emits it (source:
   `spec/acpgen_and_monitor.spec`, Part B §7 `R-A-11`): the closed key map, the
   header literal, the three status words with one spelling each, the two empty
@@ -1160,15 +1016,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that cited a test file which does not exist. The Part C ownership line names
   the `developer` as accountable owner and the `itso` as redaction reviewer.
   `AGENTS.md` gains the standing blob-pin rule and the re-pin procedure.
-- Live documentation corrected against the implementation: `docs/monitoring.md`
-  (`--version` reads `1.15.0`; the `deliver` and `acpgen --version` rows name
-  the authority; the `select` row loses a `--schema` option the parser does not
-  have; the `gui` row describes what serves), `docs/orchestration.md` and
-  `docs/team-workflow.md` (the authority path; the unlanded-command sentence),
-  and `README.md` (the snapshot-selection paragraph, the unlanded-command
-  sentence and the authority link). **Superseded by `v1.17`:** those two pages
-  now read `--version` → `1.17.0`, and `docs/monitoring.md` gained the run entry
-  phase section and the `--phase` rows this entry predates.
 
 ### Fixed
 
@@ -1203,17 +1050,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   open. No byte under `spec/` moves, no finding is paid by a delegate, and no
   gate is called green.
 
-- Three committed regressions in the human-readable mirrors are repaired (source:
-  `AGENTS.md`, "Language"; commit `08c61a6`). The two
-  `spec/acpgen_and_monitor.md` mirrors claimed "three parts" while listing only
-  Part A - the Part B and Part C bullets are restored verbatim from `262da8a`, so
-  the mirror again states what the authority states; both `spec/monitoring.md`
-  mirrors regain the safety-rules section that `08c61a6` deleted; and the French
-  mirror's three blank lines, unmirrored by the English one, are normalised. All
+- Three committed regressions in the human-readable mirrors are repaired
+  (source: `AGENTS.md`, "Language"; commit `08c61a6`). All
   four mirrors also carried a dead link to `spec/orchestrator_gui.spec`, withdrawn
   from `spec/` at `bf2a923`; it is replaced by a sentence that states the
-  withdrawal and points at the mirror that remains. No `.spec` byte moves: the pin
-  still reads `2df8299c…` / 3304 and `8140ed22…` / 127.
+  withdrawal and points at the mirror that remains. No `.spec` byte moves.
 
 - Redaction closes the two residues the previous build registered as admissible
   (source: `spec/acpgen_and_monitor.spec`, Part A §16.8 `R-A-03`; both closures
@@ -1253,15 +1094,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tests/test_orchestration_redaction.py::RawSurfaceRedactsTest`.
 - A sandbox run's child works in the sandbox worktree (source: the v2.3.0
   implement pass, `K-3`; `spec/acpgen_and_monitor.spec` §19.1): `execute_step`
-  resolved `store.sandbox_for_run(run_id)` for the environment only, so the child
-  inherited the console workspace as its `cwd` while §19.1 says the sandbox path.
-  The start call site now hands the backend
+  resolved `store.sandbox_for_run(run_id)` for the environment only, so the
+  child inherited the console workspace as its `cwd` while §19.1 says the
+  sandbox path. The start call site now hands the backend
   `sandbox.resolve_contained(workspace, row["path"])` for a sandbox run and the
   console workspace for any other run, with no column added and no specification
   clause amended. Evidence: the seam assertion plus the child's own recorded
   `cwd` through `execute_step`, one sandbox run and one ordinary run
-  (`tests/test_orchestration_sandbox.py`). `docs/tasks/sandbox-env.md` and
-  `docs/monitoring.md` follow.
+  (`tests/test_orchestration_sandbox.py`).
 - The per-run `acpgen gui` token is no longer republished in documentation:
   `docs/tasks/L7.md` printed a run's `secrets.token_hex(16)` value verbatim and
   now prints `<32 hex characters, redacted>`.
@@ -1289,21 +1129,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/releases/v2.2.1.md`: acceptance criterion 7 is quoted from
   `spec/acpgen.spec` as "yield a compliant RDV" instead of "yield a compliant
   ACP".
-- `docs/monitoring.md`: documents `python -m orchestration --version`,
-  `agents kill AGENT_ID`, the five `sandbox` commands, `acpgen --version` and
-  `acpgen gui` (loopback-only, not a console step), and its agent-control
-  table is a single table again.
-  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
-- Consistency sweep of the same defect class (task M0 follow-up): `README.md`
-  ("Team workflow" paragraph), `docs/README.md` (git best-practices row,
-  previously "fast-forward master"), `docs/orchestration.md` (delivery
-  section), `docs/team-workflow.md` (sub-sub-task integration bullet) and the
-  `docs/monitoring.md` `deliver` row no longer name `master`; they use the
-  default-branch wording of `AGENTS.md`. `docs/orchestration.md` and
-  `docs/team-workflow.md` also stop claiming that only `discover` and `select`
-  are implemented, and the `deliver` row now records that `--release` takes no
-  argument (version read from the `spec/acpgen.spec` header, Part A §11.1).
-  Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+- Source: `spec/acpgen.spec` (M0 documentation truth-up, plan revision v3).
+- `docs/orchestration.md` and `docs/team-workflow.md` also stop claiming that
+  only `discover` and `select` are implemented, and the `deliver` row now
+  records that `--release` takes no argument (version read from the
+  `spec/acpgen.spec` header, Part A §11.1). Source: `spec/acpgen.spec` (M0
+  documentation truth-up, plan revision v3).
 - Five generator defects confirmed on the committed goldens before the change
   and fixed in one commit (source: `spec/acpgen_and_monitor.spec`, Part B §10,
   §10.3, §11 and §15.6): `DB-1` a Python tuple repr reached the `first_seen`
@@ -1353,6 +1184,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- One component, with its code, tests, specifications and every mention of it
+  (`S1-41`).
 - `spec/orchestrator_gui.spec` is **withdrawn from `spec/`** by the `v2.3.0`
   release cut (source: `spec/acpgen_and_monitor.spec`, Part A §2 and Part B
   §20.2 `V7`, `V9`, `V10`; plan decision `D-12`, operator authorisation `Q4` of
@@ -1394,16 +1227,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gave no answer, and a delegate signs no formal acceptance, so the fail-closed
   course was taken at `18774c6`: the cell returns to `2027-02-06T00:00:00Z`,
   byte-identical to its state at `5b4e5b0`, in the three carriers `AC-27`
-  compares, with the other five fields untouched. The paragraph under the
-  record states the withdrawal and corrects a fact the bullet below records:
-  the firing write is `24ccdaf`, not `af15a06` — it is the first authority
-  write after `a0354c3` and the one that widens the security clause set by
-  landing `### 11.5` and its seven clauses, while neither write edits
-  `R-A-12` to `R-A-14`. Two review findings close on the withdrawal rather than
-  on a signature: the missing authorisation (`SEC-A-01`) and the regression the
-  component specification `spec/achat-web.spec` carried, whose `IS-SEC-11`
-  check requires one `2027-02-06T00:00:00Z` in the authority and had read `0`:
-  both of its greps read `1` again, and no byte under that file was written.
+  compares, with the other five fields untouched. The paragraph under the record
+  states the withdrawal and corrects a fact the bullet below records: the firing
+  write is `24ccdaf`, not `af15a06` — it is the first authority write after
+  `a0354c3` and the one that widens the security clause set by landing `###
+  11.5` and its seven clauses, while neither write edits `R-A-12` to `R-A-14`.
   `SE-2` still reads neither live nor discharged, and re-opening it stays the
   operator's own act. Authority blob `58cd2caf…` / 3733 lines; the spec gate,
   the design gate and the ITSO verdict are owed at that blob, the verdict stays
@@ -1948,11 +1776,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (Mistral Vibe, Codex, Claude Code, Google Antigravity) defines its model; the
   repository pins no model.
 
-- `docs/monitoring.md`: reference of all command-line monitoring commands —
-  orchestration runs, agent control plane (`agents detect/list/discover/interrupt`,
-  `transcript`, `rotate-transcripts`, `mcp`, `issue-token`), `acpgen --verbose`
-  / `acpgen.log`, and test commands — linked from the documentation index and
-  `README.md`. Cites `spec/acpgen.spec (Part A)`.
+- Cites `spec/acpgen.spec (Part A)`.
 
 - Add a Designer role for visual direction, user interaction, and accessibility
   on tasks with design impact.

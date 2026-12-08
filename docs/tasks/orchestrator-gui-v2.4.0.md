@@ -91,8 +91,6 @@ no test is skipped and no assertion is weakened to make that fit.
 | Check | Result |
 | --- | --- |
 | Project driver, full discover | **At the tree these carriers describe — `e669edf`, the merge commit — `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in three runs of the reconcile round (187.996 s, 211.905 s and 203.376 s, the last two after the carrier edits); `2012 + 4 = 2016`, the four items coming from the merged `task/dev-force-continue` (`RD-252`, §24.2).** Every other figure in this row is the census its own commit measured: three green of three at `fd7388c` (`Ran 2012 tests`, §23.2); five of five at `9286db3` (`Ran 2011 tests`); **thirteen full discovers at `96597d6` across three sessions gave ten green and three red**, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect` with the seeded root directory absent (`file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2`); five green of five at `5bf8a24` (`Ran 2009 tests`, 184.691 s and 187.441 s as a concurrent pair, then 177.003 s, 177.261 s and 173.457 s, §21.2); `Ran 2004 tests` at `96597d6`, `Ran 2001 tests` at `7671b43`, `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (§16.2). Floor 1860 met on every run (`RD-80`). Green is stated as a census and never as an identity: this note said the `7671b43` flake was absorbed by a retry, and it was not (`RG-46`, `RG-48`, `RG-51`, `RG-53`, `RG-56`, `RD-228`) |
-| Documentation and static-scan modules | the **named** set `test_static_scans`, `test_web_static_scans`, `test_achat_static_scans`, `test_spec_authority`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs` → `Ran 146 tests`, `OK`, 2.327 s, one run — the reproducible figure that replaces the `Ran 139 tests` row the tenth review could neither reproduce nor refute (`RG-47`'s evidence-gap row) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
 | Mutating rows on this host | all three answer `503`, one sanitised `Error: ` line each, store byte-identical (`RS-72`) |
@@ -266,7 +264,6 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
 | 2 | full discover | at the tree these carriers describe (`e669edf`): `Ran 2016 tests`, `OK (skipped=11)`, exit 0 in one run of the reconcile round, 187.996 s (§24.2). The figures that follow are the per-commit census: `Ran 2001 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at that code** (174.424 s, 175.284 s, 169.582 s, 169.941 s, 167.990 s — §19.2), after `Ran 1997 tests` at `35567bb` (175.8 s; §18.2), `Ran 1995 tests` on three runs at the seventh-review-fixes code (167.8 s, 167.1 s, 169.8 s — the last at the commit itself, §17.2), `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
-| 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
 | 5 | authority and working-spec digests | working spec `efceb487…c49ea`/626, unchanged; authority **moved by the merge**: `950124c7…86e2`/**4589** at `869ffad`, re-pinned by `b338210`, `pins.verdict()` = `pinned` (`RD-250`, `RS-234`). This run writes neither file |
 | 6 | byte identity across the read crawl | asserted in `test_web_read_api`, with the paired `recover=True` control |
@@ -321,8 +318,6 @@ against `8b9d103` in a throwaway worktree; the rest were green there and say so
 | `RV-12` — the widened `os.stat_result` (`R-OG-8.3`) | `WindowsPath(…)/state, WindowsPath(…)/state.sqlite3 : the gate must read the planted stat results, or this item proves nothing`, observed with the plant neutered |
 | `RV-10` — one red-first line per plan §6.3 move | no line: `RV-10` is the rewrite of §11 itself. This section **is** the fix, and its seven rows are the §6.3 moves in the plan's order (`RD-112`, `RS-117`) |
 | `RV-11` — the launch symlink plant | no line: the substance sits in §7.1 (`RS-118`'s discharge), where `test_a_symlink_resolving_outside_spec_creates_no_run` plants a real link or the resolved path and asserts `path_outside_spec`, no spawn and an unchanged run count |
-
-
 
 Four red-first observations were made while landing the increments and belong to
 no §6.3 move. They are kept because each is a real failure line, and none of them
@@ -536,7 +531,6 @@ zero, and the file is rebuilt on import.
 | `test_web_service`, `test_web_security`, `test_web_gate` at this tree | `Ran 150 tests`, `OK` (27.5 s) — the three modules the round changed |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / 50 = **315**, every module `OK` |
 | `test_web_gate`, `test_web_service` | 25 and 74 items, both `OK`; the two pinned sidecar items now assert the cause `bridge` answers (`RG-28`) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip decorator in the eight modules (`RS-89`) |
 | Red-first lines | `RG-28` with `bridge.REFUSAL_CAUSES` emptied the tier answers "…cannot be read as a console store" and the three-tier item reddens; `RG-29`/`RS-180` kept at 1.2 / 1.6 / 1.7 s and lost from 1.8 s; `RS-179` four samples 1.754 / 1.774 / 1.768 / 1.758 s; `RG-27` `hasattr(server.ConsoleHandler, "body_expired")` → `False` with every figure unchanged |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626 — no re-pin owed, no `spec/` or `old_spec/` write |
 | Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch (`RD-77`) |
@@ -577,7 +571,6 @@ green at both ends of the round). The decisions are `RD-177`…`RD-181`; `RS-193
 | Full discover, project driver, three runs at this code | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 each: **167.785 s**, **167.069 s**, and **169.792 s** at the commit itself (`68652a9`, clean tree before and after) — floor 1860 met 3 of 3 (`RD-80`); between the first two only the `STALL_PAUSE` comment and the carriers changed, never an assertion |
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (88.902 s) — unchanged by this round |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **51** = **316**, every module `OK` |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip decorator in the eight modules (`RS-89`) |
 | `RG-37` | before: three shapes answered `Forbidden.` alone, ten bytes, no status line, none of the five headers; after: each answers `400` with the five headers and no `Server:`, and the library's `parse_request` planted back reddens the item; `test_web_security` 50 → **51** items |
 | `RG-34`, `RG-35`, `RG-36`, `RG-38` | the four lines of §17.1; no behaviour moves and no item count changes on any of them |
 | `R-OG-4.15` | recorded in register §2.3, **not** written back: no `spec/` write (`RD-63`), so the working blob is unchanged |
@@ -617,7 +610,6 @@ red-first lines are §18.1.
 | Full discover, project driver | `Ran 1997 tests in 175.808s`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`); `1995 + 2 = 1997`, nothing removed |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **53** = **318**, every module `OK` |
 | Twelve-module guard set, one run | `Ran 197 tests in 89.892s`, `OK`, no skip line (`RD-81`) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site added |
 | Header totality, the new limb | the two header-refusal shapes on a `HTTP/0.9` line answer one `431` with the five headers; the nine-shape sweep answers once on the driver and on CPython 3.11.16 |
 | Stall messages | the reset sentence at 1.9 s and the budget sentence at 0.9 s, green at 1.2 s; the control item reads both sentences and both call sites |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed, no `spec/` or `old_spec/` write (`RD-63`) |
@@ -657,7 +649,6 @@ conditions (register §2.30). Gate rows are §19.2, red-first lines §19.1.
 | Full discover, project driver | **eight green of ten full discovers across three sessions at `7671b43`**, the two reds at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `snapshot` → `connect` (`RG-46`, `RG-48`); this step's own runs at the fix commit are §20.2. The round's instruments measured `Ran 2001 tests`, `OK (skipped=11)`, exit 0 per run — floor 1860 met (`RD-80`); `1997 + 4 = 2001`, nothing removed (`RD-198`) |
 | Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** (was 318), every module `OK` |
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line, re-measured after each round of carrier edits — 92.270 s, 87.192 s, 90.264 s, 92.702 s and 88.228 s (`RD-81`); neither touched module is a member |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site or skip decorator added |
 | The round's items | **4** added `def test_`, **0** removed; **2** removed lines matching `assert`, folded into one tuple assertion of equal strength, and **0** removed lines matching `skip` (`RG-47`); `1997 + 4 = 2001` |
 | The fixture's retry | two attempts refused then the real open: the connection opens and the snapshot reads one run; three refusals raise one sentence carrying the path, `file_exists`, `directory_exists` and `os.name` (amended by the tenth-review fix: the window is `CONNECT_PAUSES = (0.05, 1.0)` = 1.05 s and the sentence carries `file_stat`/`directory_stat`, §20.1) |
 | The early-tail mode | `200` at 0.6 s with one forwarded body — the mode `RD-186` called unreachable, measured at a pause inside the one-second budget |
@@ -678,7 +669,6 @@ added** and none removed (`2001 + 3 = 2004`). No increment is at stake: all eigh
 
 | Finding | What the review returned | What closes it | Where |
 | --- | --- | --- | --- |
-| `RG-46` — Medium. `RG-41` is not closed: the retry does not absorb the mechanism, and one carrier said it did | ten full discovers across three sessions at `7671b43` gave eight green and two red, both at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `snapshot` → `connect`; the window the retry spanned was `3 × 0.05 = 0.10 s`, and the live diagnostic read `file_exists=False directory_exists=False`, which is what `Path.is_file()`/`is_dir()` return for **any** `OSError` | (a) `store_diagnostics` asks `os.stat` in `try/except OSError` and prints `file_stat=`/`directory_stat=` with the platform's own `errno`/`winerror`, so the next occurrence separates removed, unreadable and unstatable; (b) the fixture's root is no longer a `TemporaryDirectory` deleted in `close()`/`tearDownClass` — both `RunningServer`s build it with `new_root()` and `close()` only stops the server, so no teardown can delete a root a later item still reads, as every `achat` fixture already behaves; (c) the retry pauses are `CONNECT_PAUSES = (0.05, 1.0)`, a **1.05 s** window instead of 0.10 s; (d) the carriers state the census this review measured and **drop "absorbed"** — the mechanism stays unnamed (`RS-209`, `RS-210`) | `tests/support/web_fixtures.py`, `tests/test_web_server.py` |
 | `RG-47` — Low. "0 removed line matching `assert` or `skip`" is false at this commit | `git diff 35567bb..7671b43 -- tests/` removes **2** lines matching `assert` — the `RG-43` plant pair, folded into one tuple assertion of equal strength — and 0 matching `skip` | the carriers now read "**2** removed `assert` lines, folded into one tuple assertion of equal strength; **0** removed `skip` lines" | note §4/§19.2, release row, register §5.7 |
 | `RG-48` — Low. The register's §5.7 introduction states a run count its own table contradicts | the section opened "Three full-discover runs at this code" and its first row read "five full discovers … all green", and two of the five were themselves a later addition | one number in every place, stated as the aggregate census (`RD-203`) | note §4, §19.2, release row, register §5.7, `RD-194` |
 | `RG-49` — Low. The two new fixture items are pinned to the constant they exist to protect | with `fixtures.CONNECT_ATTEMPTS = 1` — the retry disabled — **both items stayed green**, so they locked the diagnostic text and not the retry | each item now asserts the literal (`assertEqual(len(attempts), 3, …)`, `assertEqual(len(calls), 3, …)`) and keeps the constant as its second limb, and a third item records the pauses the loop actually takes and requires them to span more than the 0.10 s window the review measured the condition outliving | `tests/test_web_server.py` |
@@ -703,7 +693,6 @@ added** and none removed (`2001 + 3 = 2004`). No increment is at stake: all eigh
 | Eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** — unchanged, because this round's three items are in `test_web_server` |
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (`RD-81`) — 91.276 s before the carrier edits and **93.719 s** after them |
 | Documentation and static-scan modules, one run | the named seven: `Ran 146 tests`, `OK`, 2.327 s — the reproducible figure that replaces `Ran 139 tests` |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site and no decorator added (`RS-89`) |
 | The fixture's sentence | `unable to open database file; 3 attempts on the fixture's store over 1.05 s [path=… file_exists=False directory_exists=True os.name=nt file_stat=unstatable:FileNotFoundError:2 directory_stat=directory sqlite_errorname=SQLITE_CANTOPEN]` |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed, no `spec/` or `old_spec/` write (`RD-63`) |
 | Scope | no merge, no tag, no version branch; `PENDING` empty and 23 declared modules on disk |
@@ -749,9 +738,7 @@ decisions are `RD-212`…`RD-217`; red-first lines are §21.1, gate rows §21.2.
 | Eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** — unchanged, because this round's five items are in `test_web_server` |
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (`RD-81`) — 93.667 s after the carrier edits |
 | Documentation and static-scan modules, one run | the named seven: `Ran 146 tests`, `OK`, 2.444 s |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site and no decorator added (`RS-89`) |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed, no `spec/` or `old_spec/` write (`RD-63`) |
-| Scope | no merge, no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `orchestration/`, `acpgen/` and `achat/` byte-identical to `96597d6` |
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
 | Not claimed | the deleter of a live root is still unattributed (`RS-212`) and a re-seeded store carries new run ids (`RS-217`): this round moves the roots out of the reaper's directory and re-seeds on absence, and it does not call the event absorbed or eliminated |
 
@@ -794,9 +781,7 @@ review named and in its own carriers, and **two items are added** and none remov
 | Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line, exit 0 — 97.098 s and 91.386 s, both after the carrier edits |
 | Documentation and static-scan modules, one run | the named seven: `Ran 146 tests`, `OK`, exit 0 — 2.407 s and 2.346 s, both after the carrier edits |
 | The fixture's population, measured | after each of the five full discovers: `build/tmp/console-fixtures` holds **0** trees / **0** files / **0** bytes and no survivor line is printed; `%TEMP%\console-fixture-*` **0**. Unlike the figures this replaces, these are stated with the mechanism that makes them hold: the handles are closed first, the sweep retries, and a survivor is printed rather than swallowed (`RD-225`, `RS-225`) |
-| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site and no decorator added (`RS-89`) |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin pair owed, no `spec/` or `old_spec/` write (`RD-63`) |
-| Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `orchestration/`, `acpgen/` and `achat/` byte-identical to `9286db3` |
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
 | Redaction | a `git grep` for the account-name prefix, quoted with the placeholder the register writes it as (`<user>_`) → **3** occurrences in **2** files, every one written before this run; the occurrences this round and the round before added are redacted, and the two that quoted the bare prefix are among them (`RD-230`, `RG-63`) |
 | Not claimed | the handles a caller opens outside the fixtures' own funnel are not in the registry (`RS-225`); the sweep is still `atexit`-only, so a killed interpreter keeps its tree (`RS-212`); the actor that clears fixture trees is still **not** attributed, and this round does not attribute it |
@@ -849,7 +834,6 @@ stays as the control. No plant is left applied.
 | Register census at this commit | **186** distinct `RD-` rows at line start (`RD-62`–`RD-248`, `RD-92` absent), **172** `RS-` rows at line start (`RS-01`…`RS-233`), **12** `DBA-OG-` rows; ids anywhere: **189** / **175**. The rule is printed with the figure (`RD-242`) |
 | Redaction | the placeholder pattern `<user>_` → **3** occurrences in **2** files, both pre-dating this run. The round's first draft of its own `RS-228` row quoted the bare prefix and was corrected before the commit: the census read 4 in 3 files then and reads 3 in 2 now (`RD-244`) |
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin pair owed, no `spec/` or `old_spec/` write |
-| Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `git grep -n docker -- tests/ orchestration/web/` → 0; `orchestration/`, `acpgen/`, `achat/` untouched |
 | Not claimed | the `deliver-stale-*` leak (`RS-230`), the unattributed red (`RS-231`) and the standing limitations of §5 are unchanged: no browser, rendered pixel, contrast, focus traversal or AT pass; no real `AF_UNIX` bind; no `0600`/`0700` evidence; no container; no live Ollama |
 
 ## 24. The reconcile of the merged task branch

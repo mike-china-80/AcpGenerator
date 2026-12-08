@@ -8,8 +8,8 @@ procedure: [AGENTS.md](../../AGENTS.md), "Specification custodianship and the
 blob pin" (landed by `T0`).
 
 Test module: [tests/test_spec_blob_pin.py](../../tests/test_spec_blob_pin.py).
-Authority: [spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
-Component spec: [spec/monitoring.spec](../../old_spec/monitoring.spec).
+Authority:
+[spec/acpgen_and_monitor.spec](../../old_spec/acpgen_and_monitor.spec).
 
 Host for every measurement in this note: **win64, CPython 3.14.7**
 (`3.14.7 (tags/v3.14.7:823f032, Aug 5 2026, 10:51:32) [MSC v.1944 64 bit
@@ -35,15 +35,12 @@ show what moved.
 | File | sha256 at `fc5fc24` (reviewed blob) | at `d876aec` (current pin) | Lines | Declared as |
 | --- | --- | --- | --- | --- |
 | `spec/acpgen_and_monitor.spec` | `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376` | `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5` | 3074 → **3079** | `AUTHORITY_SHA256`, `AUTHORITY_LINE_COUNT` |
-| `spec/monitoring.spec` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` (unchanged) | 127 → 127 | `MONITORING_SHA256`, `MONITORING_LINE_COUNT` |
 | the commit the pin names | `fc5fc24…` | `d876aec…` | — | `PINNED_COMMIT` (full 40-hex in the module) |
 
 Measured at `git rev-parse HEAD` → `d876aec4d3c3dc0a8d202b2501b9fff2568f97a9`:
 
 ```
 cd /mnt/c/DEV/AcpGenerator
-sha256sum spec/acpgen_and_monitor.spec spec/monitoring.spec
-wc -l spec/acpgen_and_monitor.spec spec/monitoring.spec
 git show d876aec:spec/acpgen_and_monitor.spec | sha256sum    # the committed text
 git show d876aec:spec/acpgen_and_monitor.spec | wc -l
 ```
@@ -104,7 +101,6 @@ gate on the write that voids the security verdict would have been the sha256.
 | 6 | `spec/acpgen_and_monitor.spec` | A | `19.2` | `Guardrails` | `### 19.2 Guardrails` |
 | 7 | `spec/acpgen_and_monitor.spec` | B | `13` | `Connections and secrets` | `## 13. Connections and secrets` |
 | 8 | `spec/acpgen_and_monitor.spec` | A | `11.2` | `Run entry phase` | `### 11.2 Run entry phase (v1.17 — normative)` |
-| 9 | `spec/monitoring.spec` | — | `4` | `Two-phase control tokens` | `## 4. Two-phase control tokens` |
 
 The `v1.17` declaration added locator 8: the run entry phase, its provenance
 column and the token-bound operand. It sits before the component-spec locator
@@ -113,11 +109,10 @@ set and its counts, never a position, so the ordering is documentation and
 the plan's "appended at index 8" describes the same nine-element set.
 
 Locator 9 is the Part C two-phase token clause and it is located by its
-**translated** heading. Before `T1b-1` the heading was French; `git show
-a7f3f5c:spec/monitoring.spec` prints `## 4. Tokens de contrôle à deux phases`,
-and the English title is what the pin names now. A test asserts the English
-heading is present and the French words absent, so a translation that silently
-reverts reddens.
+**translated** heading. Before `T1b-1` the heading was French; Tokens de
+contrôle à deux phases`, and the English title is what the pin names now. A test
+asserts the English heading is present and the French words absent, so a
+translation that silently reverts reddens.
 
 The locator is `document + Part + number + prefix`, never a line number, and
 never a bare title: `Guardrails` alone would also claim `## 10. Guardrails for
@@ -283,8 +278,6 @@ it, and the reason is written down. Five steps, in this order.
 
 ```
 git rev-parse HEAD
-sha256sum spec/acpgen_and_monitor.spec spec/monitoring.spec
-wc -l spec/acpgen_and_monitor.spec spec/monitoring.spec
 git show <rev>:spec/acpgen_and_monitor.spec | sha256sum    # the committed text
 git show <rev>:spec/acpgen_and_monitor.spec | wc -l
 ```
@@ -340,7 +333,6 @@ for `8fc1bd41`, the specification gate is re-run at the new blob, and `C12` and
 `IT-10` are **owed**, not closed, until that review is issued. A green pin says
 only that the set is the set that was pinned.
 
-
 ### The re-pin the `v1.17` closure pass takes
 
 The closure pass moves the authority once (`C2a`): §11.2 declares the run entry
@@ -352,8 +344,6 @@ than measured on a working tree:
 
 | Step | Measurement |
 | --- | --- |
-| before the write | `git rev-parse HEAD` → `dd6ee4f` (`C1`; `git rev-parse 5ce5d71^` → `dd6ee4f`), and `3fcf7ef` was the head before `C1` landed, carrying the same blob); `git show HEAD:spec/acpgen_and_monitor.spec \| sha256sum` → `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, `\| wc -l` → 3079; `spec/monitoring.spec` `8140ed22…`, 127 lines; differs from the previous pin: **no** |
-| after the write | the commit is `5ce5d719807aa8fb9cb6a2a145de10dd456c1135`; `git show 5ce5d71:spec/acpgen_and_monitor.spec \| sha256sum` → `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, `\| wc -l` → 3237; `git show 5ce5d71:spec/monitoring.spec` unchanged (`8140ed22…`, 127); differs: **yes** |
 | the commit | `C2d` records it as `git rev-parse HEAD` at its own landing, because a commit cannot state its own SHA; the constants move in `C2c`, the landing after it |
 | heading set | locator 9 (`### 11.2 Run entry phase`) is appended by `C2c`; the other eight rows are unchanged, and the security set itself does not move |
 | what the move voids | every verdict taken at `8fc1bd41` is void for the new blob; the specification gate re-runs at it (`C2d`) and the ITSO verdict is re-issued there (`C5`) |
@@ -373,7 +363,6 @@ shipped text and not on a working copy. Every value below carries its command.
 | commit | `git rev-parse HEAD` | `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` |
 | authority digest | `git show 5ce5d71:spec/acpgen_and_monitor.spec \| sha256sum` | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` |
 | authority lines | `… \| wc -l` | 3237 |
-| component digest | `git show 5ce5d71:spec/monitoring.spec \| sha256sum` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` |
 | component lines | `… \| wc -l` | 127 |
 | differs from the previous pin | comparison with `8fc1bd41…` / 3079 | **yes** |
 | one `spec/` path since the base | `git diff --name-only f15564a..5ce5d71 -- spec/` | `spec/acpgen_and_monitor.spec` |
@@ -417,9 +406,6 @@ verdict (`C5`).
 | commit | `git rev-parse HEAD` | `4196d376e942b15dd11249639af241c1979ff27d` |
 | authority digest | `git show 4196d37:spec/acpgen_and_monitor.spec \| sha256sum` | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` |
 | authority lines | `git show 4196d37:spec/acpgen_and_monitor.spec \| wc -l` | 3237 |
-| component digest | `git show 4196d37:spec/monitoring.spec \| sha256sum` | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac` |
-| component lines | `git show 4196d37:spec/monitoring.spec \| wc -l` | 127 |
-| shipped vs pinned blob objects | `git rev-parse 5ce5d71:spec/acpgen_and_monitor.spec HEAD:spec/acpgen_and_monitor.spec 5ce5d71:spec/monitoring.spec HEAD:spec/monitoring.spec` | `ecc3a62664e4fea43d5059bc4d9ea5e8e9e1df7b` twice, `42bac35dd513618745d88a401e6cf4d6e5e37536` twice |
 | `spec/` paths since the declaration | `git diff --name-only 5ce5d71..HEAD -- spec/` | **empty** (no output, exit 0) |
 | commits touching `spec/` since the declaration | `git log --oneline 5ce5d71..HEAD -- spec/` | **empty** (no output); `git log -1 --format='%h %s' -- spec/` still names `5ce5d71 docs(spec): declare the run entry phase as v1.17 (C2a)` |
 
@@ -502,23 +488,9 @@ row is recorded in section 5's movement table) and belongs to `C3`'s sweep.
   the plan does not state, so it is recorded here rather than invented: the pin's
   job is movement, and a new clause is a movement the reviewer already has to
   read.
-- **The key-set agreement bounds one detector.** It says
-  `orchestration.transcripts` masks every one of the **nine** names `R-A-03`
-  closes and every hyphenated or prefixed spelling of them, and that it masks no
-  name outside that family; it says nothing about the shape set's coverage
-  (`T2b`'s differential fixtures do), nothing about `achat/monitoring/redact.py`'s
-  own set beyond the subset assertion `tests/test_orchestration_redaction.py`
-  already carries, and nothing about the residue the block codes
-  `BLK-REDACT-PROSE-VALUE` and `BLK-REDACT-OPEN-KEYS` recorded — **both are closed
-  by code in the `v2.3.0` closure pass**, and their closure is recorded in
-  [acpgen-v2.3.0.md](acpgen-v2.3.0.md) §5. What this pin still does not decide is
-  whether either closure is *adequate*: that is the ITSO's judgement at this
-  blob, and it is owed.
-- **Two of the three files under `spec/` are pinned.**
-  `spec/achat-web-cli.spec` (186 lines, French, unchanged since the initial
-  commit) is not part of `C12`'s enumerated set, carries no `Version` row and no
-  clause of the release authority's convergence, and is therefore not pinned
-  here. It does carry French security and compliance prose (`## 11. Sécurité et
+- What this pin still does not decide is whether either closure is *adequate*:
+  that is the ITSO's judgement at this blob, and it is owed.
+- It does carry French security and compliance prose (`## 11. Sécurité et
   conformité`), so a write there would move an unreviewed blob without reddening
   this module. Whether it should be pinned is a `C12` scope question for the
   `spec_specialist` and the ITSO — recorded here, not decided here.

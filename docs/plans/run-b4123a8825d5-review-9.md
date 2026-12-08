@@ -213,7 +213,6 @@ independent sessions'.
 | twelve-module guard set | `Ran 197 tests`, `OK`, no skip line (94.062 s here, 92.558 s and 92.650 s in the two sessions) |
 | the eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **53** = **318** |
 | the round's items | **2 added, 0 removed**; **0** assertion or skip line removed; `1995 + 2 = 1997` |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; none in the eight modules |
 | `RG-39`, the two header-refusal shapes | `GET / HTTP/0.9` + 101 headers and + a 65 536-byte header line: **465 bytes**, one `HTTP/1.0 431`, five headers, no `Server:`, one access line `GET - 431` — on 3.14.10 and on 3.11.16 |
 | `RG-39`, the wider sweep | 15 shapes here, 25 in the ITSO's and 15 in the tester's: one status line, five headers, no `Server:`, one access line each (400 445 B, 431 465 B, 414 446 B, 501 449 B, 505 460 B); two pipelined `GET`s answer once |
 | `RG-39`, the plant | `_declared_version` removed: 60 bytes, **zero** status lines, access `GET - 431` then `GET - 400`; on 3.11.16 `HTTP/9.9`, `HTTP/2.0` and `FOO/1.1` answer twice; a reconstruction of the pre-fix handler reproduces 475 bytes and reddens the new item |

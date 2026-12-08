@@ -1117,8 +1117,7 @@ The acceptance `SE-2` records expired before act A of the orchestrator-GUI
 remediation, and the re-issue that act proposed is withdrawn rather than made:
 no operator decision names a new instant, approving act A does not authorise the
 re-issue being made without one, and a delegate signs no formal acceptance, so
-the `Expiry (UTC)` cell keeps the instant a recorded decision set (`a0354c3`,
-the `achat` web-purchase `I0b` landing, which wrote it and is consumed by its own
+the `Expiry (UTC)` cell keeps the instant a recorded decision set (`a0354c3`, the landing which wrote it and is consumed by its own
 write). Under the content reading the earlier event (b) fired at `24ccdaf`, the
 first authority write after the landing that wrote the cell, and the write that
 widens this file's security clause set: `### 11.5` and its seven clauses enter
@@ -1172,12 +1171,6 @@ carries exactly one `| Acceptance check |` row and one row per field, so
 | Expiry (UTC) | The calendar instant after which an unclosed recommendation is re-decided rather than carried. |
 | Reopen trigger | The event that reopens a closed recommendation; a re-opened row keeps its identifier and gains a new expiry. |
 | Evidence | The path of the review note or test that records the closing observation, never a credential and never a transcript excerpt. |
-
-### 11.4 Component specification of the purchase component
-
-The `achat` web-purchase component is specified in exactly one live text,
-`spec/achat-web.spec`, reached from this heading; no clause of its behaviour is
-stated here.
 
 ### 11.5 Console questions, masking and writer identity (normative)
 
@@ -1300,13 +1293,9 @@ occurrences of ` (recommended)` and the plain text of every option.
 
 **R-A-26 (the writer's identity, and nothing else).** The writer SHALL stamp
 `PRAGMA application_id` inside `write()`'s transaction, idempotent by a presence
-read so a second open moves neither the mtime nor the digest of the file, and to
-a value distinct from `achat`'s `0x41434854`; the stamp carries identity and
-nothing else, and it makes this store refused by `achat`'s reader with that
-reader's own sentence rather than read as one of its own.
-*Check:* a probe over a temporary root reads a non-zero pair with
-`application_id != 0x41434854`, a second open changes no byte, and
-`tests/test_achat_state.py` reports the refusal.
+read so a second open moves neither the mtime nor the digest of the file, and to a non-zero value; the stamp carries identity and
+nothing else.
+*Check:* a probe over a temporary root reads a non-zero identity and a second open changes no byte.
 
 **R-A-27 (the register's creation contract).** The migration SHALL add the
 register's tables statement by statement inside one `write()` transaction,
@@ -1432,7 +1421,7 @@ Both halves of that sentence are measured. The `tests/` tree **is** tracked:
 commit, and the count grows with each landing (`git ls-tree -r --name-only
 64effed -- tests | wc -l` → 112 at the commit this revision was written
 against). What does not exist is a module that runs the case list below - the
-tree carries the Part B, `achat`, `design`, `spec` and `orchestration` modules,
+tree carries the Part B, `design`, `spec` and `orchestration` modules,
 and the presence of a file under `tests/` is never evidence that a §12 case is
 covered. The case list below is the contract a future Part A suite must satisfy:
 it is normative for that suite and evidence for nothing today. No Part A test
@@ -1588,8 +1577,7 @@ eleven `v1.x` rows, the set `tests/test_spec_truthup.py` extracts, and
   (`NT-PARTA-SUITE`), and a reference never points at a file this repository
   does not carry.
 - [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) — this file; its Part B
-  is the `acpgen` application specification, and its Part C is the pointer to
-  `spec/monitoring.spec`.
+  is the `acpgen` application specification.
 
 **R-A-09 (references).** Every reference in this section SHALL name a path that
 exists in this repository, and a retired path is stated as retired rather than
@@ -1890,7 +1878,7 @@ MCP tool, the GUI live tail) masks the same forms, and no surface un-masks. The
 masked form is `key: ***REDACTED***`. The key set is closed, nine names, the
 value of `transcripts.SECRET_KEYS`: `password`, `passwd`, `secret`, `token`,
 `api_key`, `apikey`, `authorization`, `auth`, `cookie`. The shape set is closed,
-eight shapes, taken from `achat/monitoring/redact.py`:
+eight shapes:
 
 1. a `digest` authorization header, masked to the end of its line;
 2. a `digest` credential set, with or without an `authorization` keyword;
@@ -2268,8 +2256,7 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
   `WAYLAND_DISPLAY`, `XAUTHORITY` — are absent from the allowlist on purpose:
   the console environment can carry a display this run did not ask for, and a
   static entry would hand every sandboxed agent synthetic input, clipboard and
-  screen capture, while a GUI client (monitoring GUI §16, or the achat
-  monitoring client of Part C §6) only needs one when the operator wants it to
+  screen capture, while a GUI client (monitoring GUI §16) only needs one when the operator wants it to
   render under **WSL/WSLg** or **SSH X11 forwarding**. A run asks for the grant
   with `sandbox run NAME "REQUEST" --display`, or with `"display": true` on
   `orchestration_sandbox_run` of §7; the console then records the grant against
@@ -2379,8 +2366,7 @@ Part A describes a control plane; this section states, once, what a run of that
 plane is for and who carries it - the flow from the operator's request to a
 landed change, the eleven role profiles of `agents/` and the quality dimension
 each one gates, and the console surface that shows a run's state. It restates no
-behaviour clause: where a mechanism is specified elsewhere in this part or in
-Part C, this section names it by identifier.
+behaviour clause: where a mechanism is specified elsewhere in this part, this section names it by identifier.
 
 **R-A-30 (the flow is one sequence).** A run SHALL follow the flow below, in this
 order: **intake**, where the operator's request is read whole - a path under
@@ -2437,11 +2423,9 @@ this clause forbids, and the clause names that vocabulary without writing the
 literal the section itself is asserted to lack; the window it reads is stated
 here rather than implied.
 
-**R-A-33 (the monitoring pointer).** The monitoring of a run SHALL be reached
-through Part C and its own text, `spec/monitoring.spec`, which this section
-names once and whose behaviour it does not restate.
-*Check:* the file's own name appears once in this section, the section carries no
-`achat` verb, and the Part C pointer of `R-A-07` remains the second carrier.
+**R-A-33 (retired).** This identifier SHALL NOT be reused for another
+requirement.
+*Check:* one requirement item of this file carries it.
 
 ---
 
@@ -3776,27 +3760,9 @@ in prose and the naive count does not reproduce.
     every other former-file path in this document (the merge note, both part
     headings, Part A §14's changelog citation and the §18 example command), so no
     path to a file that does not exist survives in the spec. (OD-8a)
-20. **S1-20 - identifier assignment, and the Part C extraction.** One landing
-    assigned two identifiers, and one item records both because they are one
-    decision. (1) The renderer takes `v1.15`: its earlier token named two
-    claimants, so §16.12 keeps that token and the renderer moves (§5.2
-    `R-A-01`, §16.8 `R-A-02`, §16.12 `R-A-04`, and the `v1.15` row of §13).
-    (2) The Part C text left this file for its own normative home and carries
-    the identifier `v1.16`; it has no §13 row, because a structural extraction
-    is not a capability (`R-A-05`), and the Part C pointer (`R-A-07`) names the
-    file that holds it. **Answers:** Q1 = A in plan revision v7 section 5.1 -
-    Part C leaves this file, `spec/monitoring.spec` is its normative home, and
-    that file's §0 says a proposal does not override the text but amends it
-    through the approval gate. **Byte identity:** the extraction is lossless -
-    `git show fed055d:spec/acpgen_and_monitor.spec` lines 2607-2675 and
-    `git show fed055d:spec/monitoring.spec` lines 3-71 are 69 lines each and are
-    **byte-identical at `fed055d`**, both sha256
-    `7cd2307b998067815fc87375fbfa96252416363891ff12151d0360f933cfe576`.
-    **Commit:** measured at `fed055d`, the parent of the commit carrying this
-    record, because a commit cannot state its own SHA. **Expiry:** the claim
-    dies with this landing, since the English translation writes the second
-    slice; from then on it is a historical statement about `fed055d` and never a
-    live assertion. (Q1 = A, OD-1 b)
+20. **S1-20 - identifier assignment.** The renderer takes `v1.15`: its earlier
+    token named two claimants, so §16.12 keeps that token and the renderer moves
+    (§5.2 `R-A-01`, §16.8 `R-A-02`, §16.12 `R-A-04`, and the `v1.15` row of §13).
 21. **S1-21 - Part B §7's select text, as its own landing before the code.** §7
     now carries the console prompt's norm: the closed key map of seven keys
     (`text`, `Backspace`, `Up`, `Down`, `Tab`, `Enter`, `Esc`), the header row as a
@@ -3904,7 +3870,7 @@ in prose and the naive count does not reproduce.
     dimension each gates, `operator_delegate` among them with no gated
     dimension; `R-A-32` reaches the console's presentation by citing `R-A-24`
     and `R-A-25` and states no width, no cadence and no conformance; `R-A-33`
-    keeps the monitoring pointer to `spec/monitoring.spec`. The two declared
+    is since retired. The two declared
     ranges move again: the `S1` markers run to 26 and the requirement ids to
     `R-A-33`. `R-A-22`, `R-A-28` and `R-A-29` stay held for the landing that
     implements the reader, so the id set carries the same gap it carried at
@@ -3997,9 +3963,7 @@ in prose and the naive count does not reproduce.
     11.7 and `R-A-55`. The `S1` markers run to 34 and the requirement ids to
     `R-A-55`.
 
-35. **S1-35 - the Part C pointer names the component's path.** The pointer and
-    `R-A-07` still gave the path `monitoring.spec` had before it moved to
-    `old_spec/`; its dead link is removed. No requirement id is minted and no rule
+35. **S1-35 - a dead link is removed.** No requirement id is minted and no rule
     changes; the `S1` markers run to 35.
 
 36. **S1-36 - release `v2.3.2`.** `v2.3.1` is tagged, so the next delivery
@@ -4025,6 +3989,10 @@ in prose and the naive count does not reproduce.
     component's working text asks for working actions, usage readings and ten
     themes. No requirement id is minted; the `S1` markers run to 40.
 
+41. **S1-41 - one component is withdrawn.** Part C and §11.4 leave this file;
+    `R-A-07` and `R-A-33` are retired. No requirement id is minted; the `S1`
+    markers run to 41.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
@@ -4037,30 +4005,11 @@ Two consequences worth stating once, because they are easy to lose:
 
 ---
 
-## Part C — Programme monitoring
+## Part C — Withdrawn
 
-Read the `achat` monitoring component in
-`old_spec/monitoring.spec` and amend it there. That file is
-the component's single live text from this landing on: it holds the eleven
-`achat` verbs, the two-phase control tokens, the `0600` transcript permission,
-the log and exit-code rules, the local GUI, the MCP server, and the refusal that
-guards every mutating action. Keep this section as the pointer and the ownership
-record, and carry no clause of that component's behaviour here.
-
-**R-A-07 (Part C pointer).** The `achat` monitoring component SHALL be specified
-in exactly one live text, `old_spec/monitoring.spec`, reached from this section,
-which carries no behaviour clause of its own and no second copy of that text; an
-amendment to the component's behaviour lands in that file through its §0 gate.
-*Check:* `tests/test_spec_truthup.py` requires exactly one level-2 heading for
-this part, requires no `achat` verb of the component inside this section,
-requires the pointer to open the section, and requires the four words this
-pointer must not use to be absent from the section;
-`grep -c 'Component version' old_spec/monitoring.spec` → 1.
-
-The component has one accountable owner, the **developer**, and the **ITSO** is
-the redaction reviewer for its security clauses; neither settles a clause of the
-other's dimension without the other's review (`AGENTS.md`, "Specification
-custodianship and the blob pin").
+**R-A-07 (retired).** This identifier SHALL NOT be reused for another
+requirement.
+*Check:* one requirement item of this file carries it.
 
 ---
 
@@ -4103,7 +4052,7 @@ file and the lifecycle limbs are deferred to the next cycle (R-OG-14.5).
 - The `orchestration` console seen from the web: runs, steps, phase, open
   decisions, and the launch of a flow on a `.spec` or `.md` file written in
   French or English (R-OG-11).
-- The monitoring features of the `achat` component exposed over HTTP (R-OG-5).
+- The run monitoring features exposed over HTTP (R-OG-5).
 - The agent profiles of `agents/`, read-only (R-OG-7).
 - The hub REST reads (R-OG-10).
 - The AI providers page with subscriptions and usage; the key area holds no key
@@ -4114,8 +4063,6 @@ file and the lifecycle limbs are deferred to the next cycle (R-OG-14.5).
 
 **Out of scope.**
 
-- Building a GUI for [monitoring.spec](monitoring.spec): the local `achat
-  monitor` tkinter window stays what that component defines.
 - Docker traffic monitoring and inspection for Ollama: refused, because a second
   control would spend the single mutating action of the local surface
   (`docs/tasks/orchestrator-gui.md`).
@@ -4270,18 +4217,17 @@ Read routes are GET and have no side effect (R-OG-5.10). Every read route is
 served through the read-only opener of R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL list every run with id, kind, intention, phase
-  and creation date (`achat runs list`). *Check:* rows match the verb.
+  and creation date. *Check:* rows match the console state.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL return the status of the run and of each
-  step, refreshed client-side every second (`achat status`). *Check:* fields
-  match the verb.
+  step, refreshed client-side every second. *Check:* fields match the console state.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL return the attempt history of
-  one step (`achat show`). *Check:* attempts match the verb.
+  one step. *Check:* attempts match the console state.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL return the redacted
-  transcript with a live tail (`achat transcript`). *Check:* a planted secret
+  transcript with a live tail. *Check:* a planted secret
   renders `***REDACTED***`, also under `raw`, and the same body carries a benign
   marker so the absence cannot pass on an empty response.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzip
-  oversized transcripts (`achat rotate-transcripts`), under the discipline of
+  oversized transcripts, under the discipline of
   R-OG-14.2. *Check:* a dry run at `max_bytes` `1` leaves every transcript
   byte-identical, and the paired live rotation gzips the oversized file.
 - R-OG-5.8 `GET /api/mcp/{runs_list|status|show|transcript}` SHALL mirror the
@@ -4586,7 +4532,7 @@ R-OG-14.5 the limb this cycle does not carry.
   `tests/support/seed_orchestration.py` drives `orchestration.state.Store`,
   stamps `application_id`, seeds one `running` attempt and writes a stub
   `AGENTS.md` where a console verb is compared. No browser, no image, no network
-  call and no `achat` verb as evidence.
+  call.
 - Every assertion that could pass vacuously carries a paired control: the
   `recover=True` read creates one `.lock` on a copy, a planted external
   `<script src>` reddens the crawl, a planted symlink answers `404`, a withheld
@@ -4605,5 +4551,4 @@ R-OG-14.5 the limb this cycle does not carry.
 
 - [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md): the text this component follows.
 - [orchestrator_gui.md](../spec/orchestrator_gui.md): the English mirror of this part.
-- [monitoring.spec](monitoring.spec): the `achat` verbs mirrored in §D.5.
 - [AGENTS.md](../AGENTS.md): team workflow and the blob pin.

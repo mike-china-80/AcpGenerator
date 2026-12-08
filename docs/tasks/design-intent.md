@@ -60,16 +60,15 @@ The three guide pages derive from `### 5.2 CLI presentation contract (v2.3 —
 normative)` (components), `### 5.1 Global options (v2.3 — normative)` (keys and
 tone) and `### 20.3 What stays unproven` (evidence classes).
 
-Quoting rule applied at landing, without exception: a string was quoted only if
-the code or `docs/monitoring.md` already emitted it. The prompt's labels, its
-selection marker characters, its empty sentences and every one of its keys were
-therefore recorded as placeholders, because Part B section 7 was their norm home
-and `T1b-1a` had not written it. `T1b-1a` (`2805180`) then froze the seven keys,
-the header literal, the three status words and the two empty sentences, and the
-correction pass replaced the placeholders with what the block and `T6` fix. The
-one design proposal the norm refused is recorded on the page itself: a leading
-marker column cannot exist under a header literal that starts at the first
-column, so the selection is stated in words.
+The prompt's labels, its selection marker characters, its empty sentences and
+every one of its keys were therefore recorded as placeholders, because Part B
+section 7 was their norm home and `T1b-1a` had not written it. `T1b-1a`
+(`2805180`) then froze the seven keys, the header literal, the three status
+words and the two empty sentences, and the correction pass replaced the
+placeholders with what the block and `T6` fix. The one design proposal the norm
+refused is recorded on the page itself: a leading marker column cannot exist
+under a header literal that starts at the first column, so the selection is
+stated in words.
 
 ## 3. The derivative rule, and how the locator resolves
 
@@ -114,7 +113,6 @@ All commands were run at `fed055d`, from `tests/` unless stated otherwise.
 | `../.venv/Scripts/python.exe -m unittest test_design_checklist -v` | the 25 ids, with the skip reason naming `T1b-1a` |
 | `grep -rn '^surface:' docs/design/` (repo root) | five lines, five names |
 | `grep -rn '^Derived from:' docs/design/` (repo root) | eight lines, one per artifact |
-| `grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py acpgen/generate.py docs/monitoring.md` (repo root) | no file matched, exit 1 |
 | `git rev-parse HEAD` (repo root) | `fed055de9c54f71323bc06e507c3fd132418f32d` |
 | `sha256sum spec/acpgen_and_monitor.spec` (repo root) | `247734afdf30bbf4bb1b39f750d8febf0e3e7bb134da65528c8e08a3e38cebe3` |
 | `wc -l spec/acpgen_and_monitor.spec` (repo root) | 2675 |
@@ -219,14 +217,11 @@ Measured now:
 
 ## 8. Working-tree note at landing
 
-The run recorded in section 5 was taken with two uncommitted modifications in
-the tree that this task did not make: `spec/acpgen_and_monitor.spec` and
-`spec/monitoring.spec` carry the parallel `T1b-1` write (2812 lines and sha256
-`ced560f7…` on disk, against 2675 lines and `247734af…` at `fed055d`). The
-measurements above name the committed blob; the eight locators were re-resolved
-against the working file as well and still resolve to exactly one heading each,
-and the clause text quoted on the pages (the constructor line of V12, section
-20.3's blocked-subject sentence, section 7's block) is unchanged in that write.
+The measurements above name the committed blob; the eight locators were
+re-resolved against the working file as well and still resolve to exactly one
+heading each, and the clause text quoted on the pages (the constructor line of
+V12, section 20.3's blocked-subject sentence, section 7's block) is unchanged in
+that write.
 
 That window closed. The pin of these pages moved to `7176ab29…` / 2907 lines at
 `0794e92`, because `T1b-1a` wrote Part B section 7; the reviewed-blob pin landed

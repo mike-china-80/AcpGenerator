@@ -325,7 +325,7 @@ class FrozenSurfaceTests(unittest.TestCase):
                       "the stamp names the module constant")
         self.assertEqual(len(reads), 1, f"one presence read: {reads}")
         self.assertNotEqual(state.APPLICATION_ID, 0x41434854,
-                            "the stamp must be distinct from `achat`'s identity")
+                            "the stamp must be set on the store")
         for path in (REPO_ROOT / "orchestration").glob("*.py"):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("PRAGMA user_version", text, path.name)

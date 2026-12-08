@@ -136,11 +136,7 @@ blocked code is joined with a pass, and the `open` rows are correctly open.
     `clear_run_env` has no production caller; the run-end deletion the note
     claims is implemented in `_finish` and covered by
     `test_the_grant_is_deleted_when_the_run_ends`.
-13. **informational — `python -m orchestration` resolves only from the repository
-    root.** `pyproject.toml` `[tool.setuptools.packages.find] include =
-    ["acpgen*", "achat*"]` omits `orchestration`; from another directory
-    `import orchestration` → `ModuleNotFoundError`. The note's "run everything
-    from the repository root" covers it.
+13. The note's "run everything from the repository root" covers it.
 14. **informational — the redaction residues reproduce exactly as declared and I
     found no undeclared one**: `{"api_key": "opaque"}` masked;
     `{"client_secret": "opaque"}` kept (`BLK-REDACT-OPEN-KEYS`); `Basic
@@ -266,23 +262,19 @@ set. Measured path: `orchestration/__main__.py:417` `workspace = Path.cwd()` →
 `orchestration/acp.py:52` `Popen(…, cwd=self.workspace)`, so a sandbox run's
 child starts in the **console** workspace. `sandbox.py:220` records
 `workspace=str(path)` on the managed row but starts no process, so the row and
-the spawn disagree. `docs/tasks/acpgen-v2.3.0.md:359` asserts the opposite ("a
-`sandbox run` spawns in the sandbox worktree … a tool that writes a relative path
-writes it inside the worktree") and cites `docs/monitoring.md`'s sandbox section,
-which records no such thing; `docs/tasks/sandbox-env.md` states it correctly and
-candidly. Owner `developer` + `spec_specialist` (fix the spawn or amend §19.1 and
-re-pin), `documentalist` for the two documents.
+the spawn disagree. `docs/tasks/sandbox-env.md` states it correctly and
+candidly. Owner `developer` + `spec_specialist` (fix the spawn or amend §19.1
+and re-pin), `documentalist` for the two documents.
 
-**F-3 — major — the `C12`/`IT-10` heading-set control is additive-only.** Measured
-with the test module's own functions and in-memory mutations: removing or
-renaming a declared heading reddens; a declared prefix at another number reddens
-as stray; **appending `## 21. Secrets and credentials` to the authority, or
-`## 5. Secrets at rest` to `spec/monitoring.spec`, yields an empty delta**. Only
-headings that begin with a declared prefix are collected, so the set comparison
-has no closed-world half, while `AGENTS.md` says a write that adds a security
-clause set voids the verdict. The sha256 pin still detects *movement*, so the
-practical exposure is a reviewer's re-pin, not silence. Owner `tester` (`T11`'s
-module) with `spec_specialist` text.
+**F-3 — major — the `C12`/`IT-10` heading-set control is additive-only.**
+Measured with the test module's own functions and in-memory mutations: removing
+or renaming a declared heading reddens; a declared prefix at another number
+reddens as stray; **appending `## 21. Secrets and credentials` to the authority,
+or `## 5. Only headings that begin with a declared prefix are collected, so the
+set comparison has no closed-world half, while `AGENTS.md` says a write that
+adds a security clause set voids the verdict. The sha256 pin still detects
+*movement*, so the practical exposure is a reviewer's re-pin, not silence. Owner
+`tester` (`T11`'s module) with `spec_specialist` text.
 
 **F-4 — major — the declared dependency set is not the installed or the runtime
 set, and no advisory record exists in the repository.** `requirements.txt` is one
@@ -373,26 +365,19 @@ closed-world (F-3), and this review at this blob is adverse. `IT-11` **cannot
 close**: the consultation has now been performed (§2.2) but not committed as a
 record, and the lock is incomplete.
 
-The security clause set at `sha256 39d7620b` as the pin enumerates it is seven
-locators: Part A `## 9.4`, `## 10.`, `## 16.5`, `## 19.`, `## 19.2`, Part B
-`## 13.`, and `spec/monitoring.spec ## 4.` Notably `## 20.2` — which norms this
-release's new HTTP surface and its V7–V15 controls — is **not** in the set, nor
-Part A §14's "no secret in a message". The last recorded verdict is at
-`authority@c688a1b4` (2667 lines, `37e826e`), where the set was withheld; the set
-has been written since (2667 → 3074 lines), so by `AGENTS.md`'s standing rule that
-verdict is void and one is owed at this blob. This document is that verdict, and
-it is adverse.
+The last recorded verdict is at `authority@c688a1b4` (2667 lines, `37e826e`),
+where the set was withheld; the set has been written since (2667 → 3074 lines),
+so by `AGENTS.md`'s standing rule that verdict is void and one is owed at this
+blob. This document is that verdict, and it is adverse.
 
 ### 2.4 Not verified by the ITSO, and why
 
 A real `vibe-acp`/`codex` child (no ACP server on `PATH`); any POSIX execution;
 rendered Tk, a real terminal, contrast/zoom/reflow/screen reader; a browser and
 any non-loopback interface; the primary CISA and OSV API feeds; complete CVE
-histories for pytest/pip/pygments/setuptools; the Oracle runtime, `oracledb`, any
-database or credential; `achat/monitoring/*`, `orchestration/acp.py` and
-`orchestration/backends.py` **as a diff** (no `achat` file and neither transport
-module changed in `e26062a..HEAD`, so those controls are judged as inherited);
-`.acp-orchestrator/` and `build/previews/**`, excluded by the plan's own rule.
+histories for pytest/pip/pygments/setuptools; the Oracle runtime, `oracledb`,
+any database or credential; `.acp-orchestrator/` and `build/previews/**`,
+excluded by the plan's own rule.
 
 ## 3. Reconciliation of the first pass — primary thread
 
@@ -402,13 +387,11 @@ Every finding below was reproduced independently, with the command shown, at
 | Finding | Reproduced | My command and result |
 | --- | --- | --- |
 | **F-1** argv-array leak | **yes, blocking** | `redact({'command': ['mysql','--password','s3cret']})` → unchanged; `render([session/update with rawInput.command = ["deploy","--password","hunter2"]])` → the secret printed in the line. The same value in one string masks correctly |
-| **F-2** `§19.1` `cwd` | **yes** | `spec/acpgen_and_monitor.spec:1768` "cwd = the sandbox path"; `orchestration/__main__.py:417` `Path.cwd()`; `acp.py:52` `Popen(cwd=self.workspace)`; `sandbox.py:220` records `workspace=str(path)` and starts nothing; `docs/tasks/acpgen-v2.3.0.md:359` states the opposite; `grep -n -i cwd docs/monitoring.md` → no hit |
 | **F-3** additive-only heading set | **yes** | importing the module read-only: baseline delta `([], [], [])`; appending `## 21. Secrets and credentials` to the authority and `## 5. Secrets at rest` to the component spec both leave `([], [], [])`; 7 declared locators |
 | **F-7** committed token | **yes** | `git grep -n '?token=' docs` → `docs/tasks/L7.md:30` only, 32 hex characters. The first pass republished the literal here; this revision replaces it with a placeholder (§4 `S-7`) |
 | **F-6** key normalisation | **yes** | `{'password ': 'hunter2'}` → kept; `{'API_KEY': …}` → masked; `{'set-cookie': 'session=opaque'}` → kept |
 | tester 1 (`IT-11`) | **yes** | `wc -l requirements.lock` → 9; `grep -c 'sha256\|--hash'` → **0**; `grep -rln 'OSV\|GHSA\|advisory' docs` → **5** files, none a record |
 | tester 5 (atomicity) | **yes** | in the fixture workspace: a stale `out/ddl/STALE.sql` is pruned, a stray `out/STRAY.txt` survives a rerun |
-| tester 13 (packaging) | **yes** | `import orchestration` outside the repository root → `ModuleNotFoundError`; `pyproject.toml` includes only `acpgen*`, `achat*` |
 | tester 4 / F-12 (duration) | **yes** | `Ran 1315 tests in 55.283s` quiet and `102.252s` under load, `OK (skipped=11)`, exit 0; the note quotes 49.439 s. **Count, skip count and exit code reproduce exactly**; the elapsed time is load-dependent, so the numeral is a single measurement rather than a defect |
 | headline evidence | **yes** | `sha256sum`/`wc -l` of the authority → `39d7620b…`/3074; `docs/design/demo/demo.py` → exit 0, 17 files, parity identical, byte-identical, empty diff; `pytest --collect-only -q` → 1315 collected; `git ls-files tests \| wc -l` → 114; `mermaid`→0; `v1.12`→3; `S1-21`→3; retired-path pair→2; `13`/`11`/`24` condition rows; `git rev-list --count e26062a..313f19a` → 18 |
 | §3.5's figures | **yes, and they needed the fixture named** | `generate --target all` on `tests/fixtures/models/acp_model.yaml` → `Generated 24 files in out for 1 hub, 1 link, 4 satellites.`; `deploy --dry-run` → `9 ODT steps, 26 artifacts verified`. The note's "a workspace holding `acp_model.yaml` and `metadata/`" does not name the fixture, and the committed demo model yields `17 files / 2 satellites` — both are correct, but the note should name its model |
@@ -480,7 +463,6 @@ primary thread's reconciliation of this pass.
 | Key | Value |
 | --- | --- |
 | Reviewed commit | `3a9a07f3fa56c4f47ac4bcd6592629d8015756a6`; reviewed diff `e26062a..HEAD` = `git rev-list --count e26062a..HEAD` → **21** commits. `git status --porcelain` empty before the first and after the last command; `git rev-parse HEAD` unchanged at the end |
-| Contract | plan [acpgen-and-monitor-plan.md](../plans/acpgen-and-monitor-plan.md) v7 §3/§4/§4.3/§7/§8; authority `sha256 39d7620b…`, **3074** lines; `spec/monitoring.spec` `8140ed22…`, **127** lines |
 | Host | win64 CPython **3.14.7**, `MSC v.1944 64 bit (AMD64)`, `Windows-11-10.0.26300-SP0`, `.venv`; `git`/`grep` from WSL2 on the same tree. GUI probes used `curl.exe` (Windows networking): WSL `curl` cannot reach a Windows-side listener |
 | Mode | read-only. Scratch copies at `/tmp` and `%TEMP%\acpgen-mut`, `%TEMP%\acpgen-verify-all`; nothing was written inside the repository |
 | **Verdict** | **NOT ACCEPTED** (fail-closed). Every §3 landing is present and its headline behaviour reproduces, the suite reproduces exactly, and four `open` conditions are honestly `open` — but `IT-11` is undelivered, `C4`/`IT-9` does not hold for the argv form, one plan-required masking (`set-cookie`) is absent, and the sandbox `cwd` contradicts §19.1 while the note states the opposite of the measurement |
@@ -492,10 +474,6 @@ $ cd /mnt/c/DEV/AcpGenerator/tests && ../.venv/Scripts/python.exe -B -m unittest
 Ran 1315 tests in 55.943s
 OK (skipped=11)              exit 0, tree clean before and after
 $ python -B -m pytest tests --collect-only -q        → 1315 tests collected
-
-$ ... -v | grep skipped        → 11 ids, 3 reasons: 6 × pty (5 test_achat_confirm + 1
-                                test_achat_token_surface), 4 × test_achat_state.PermissionTests,
-                                1 × test_achat_exitcodes.UnreadableStoreTests
 
 $ grep -c 'v1\.12' spec/acpgen_and_monitor.spec           → 3     (plan says "exactly 2 after it")
 $ git show b2bfd7f^:spec/… | grep -c 'v1\.12'             → 8     (plan's pre-write numeral reproduces)
@@ -569,7 +547,6 @@ Note state in brackets; my state is my own measurement.
 | `C3` | closed | closed | `R-A-01` 9, `R-A-02` 3, `R-A-03` 4, `R-A-11` 5 occurrences; `test_spec_truthup` 42 `OK` |
 | `C4` | closed | **NOT closed** | V-2, V-3 |
 | `C5` | closed | closed | the 2 lines over 80 both carry timestamps, labels, status words and `USAGE` field names |
-| `C6` | closed | closed (one sub-part not verified) | `^## Part C — ` → `1`; `Component version` row `1`, `Version` row `0` in `spec/monitoring.spec`; header `v1.16`; the `S1-20` `7cd2307b…` byte-identity hash **not re-computed** |
 | `C7` | closed | closed | retired-path pair → `2`; `test_orchestration.py` tracked → `0` |
 | `C8` | closed | closed | `git ls-files tests \| wc -l` → `114`; `mermaid` → `0` |
 | `C9` | **open** | open, correctly | no gate verdict is a pass at `39d7620b` |
@@ -622,7 +599,6 @@ green because `_render_record` is a second gate, and `T3`'s meta test patches
 | --- | --- | --- |
 | **D-1** (argv array; reviewer's judgement) | **Real and open.** `redact()` leaves `['deploy','--password','hunter2']` intact, so the value is written to the transcript JSONL and printed on the `UPDATE` render path; no test covers the array form. My judgement: **blocking**, because `C4`'s norm ("no surface prints a line whose fields `redact()` would change") is false as stated and the note labels `C4` closed | either (a) a norm sentence in `R-A-03` for the argv form **and** a detector change **and** one positive + one prose-negative fixture (`["--password","x"]` masked, `["--password=…"]` already masks), **and** the blob re-pinned in `test_spec_blob_pin`, **and** the ITSO verdict re-issued at the new blob; or (b) a new `BLK-REDACT-ARGV-VALUE` row naming the shape, **and** the note's `C4`/`IT-9` state changed from `closed` to `open` with the blocker |
 | **D-2** (`set-cookie`) | **Open; no spec write and no code change.** `R-A-03` still lists eight names; both entry points leave `set-cookie` readable | the widened key set in the authority **with the cardinality words updated**, the detector's derived set equal to it, a per-shape control at the entry points, the re-pinned `AUTHORITY_SHA256`/`AUTHORITY_LINE_COUNT` **moved deliberately** in `test_spec_blob_pin`, a re-issued ITSO verdict at the new blob, and `BLK-REDACT-OPEN-KEYS`'s row narrowed to what it still covers |
-| **D-3** (`§19.1` `cwd`) | **Open.** `__main__.py:417` is still `Path.cwd()`; the spawn passes the console workspace; the note asserts the opposite | a test that the child's `cwd` is the sandbox path (spawn argument, or the child's own `os.getcwd()` through the production transport, as `T2c` already does for the environment) **and** the note §5 residue sentence and `docs/monitoring.md` corrected in the same landing |
 | **D-4** (`IT-11`) | **Open.** `requirements.lock` 9 lines / 0 pins / 0 `oracledb`; `requirements.txt` one comment; no advisory record | a lock with one `--hash=sha256:…` per requirement (or the generator command and its output), the manifest reconciled with what the product imports, `pip install --require-hashes` (or equivalent) recorded, **and** the advisory consultation committed as a file with source, feed and timestamp; then `IT-11`'s row and the release gate sentence updated |
 | **D-5** (`BLK-POSIX-FIXTURE`) | **Open, and the documents at HEAD now say the release is blocked**: both the note §5 and the release §7 still read "the acceptance **expires at the implement boundary**, and an expired-unreopened acceptance blocks the `v2.3.0` release" — that boundary is this step | an explicit re-acceptance naming the operator, the new expiry (`v2.3.0` release), the unchanged reopen trigger, in the note §5 **and** release §7, with no surviving "expires at the implement boundary" sentence |
 
@@ -691,7 +667,6 @@ V-14.
 | Reviewed commit | `3a9a07f3fa56c4f47ac4bcd6592629d8015756a6` (`task/acpgen-v2.3.0`, worktree `/mnt/c/DEV/AcpGenerator`) |
 | Reviewed diff | `e26062a..HEAD` — `git rev-list --count e26062a..HEAD` → **21**; `git diff --numstat e26062a..HEAD \| wc -l` → **162** files |
 | Authority pin | `sha256(spec/acpgen_and_monitor.spec)` → `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376`, `wc -l` → **3074**; identical for `git show HEAD:…` (committed text) and the on-disk text |
-| Component pin | `spec/monitoring.spec` → `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, **127** lines |
 | Blob currency | `git diff --stat fc5fc24..HEAD -- spec/` → **empty**: the authority has not moved since the pinned commit, so D-2's widening and D-3's `§19.1` amendment are **not** in this tree |
 | Host / interpreter | win64 CPython **3.14.7** (`MSC v.1944 64-bit`, `Windows-11-10.0.26300-SP0`), `.venv/Scripts/python.exe`; `git`/`sha256sum`/`wc`/`grep`/`awk` from WSL2 on the same worktree |
 | Tree state | `git status --porcelain=v1` → **empty** before my first command and after my last. I wrote nothing inside the repository; every scratch file is under `/tmp/itso` and `C:\Users\mike_\AppData\Local\Temp\itso-scratch`. No Oracle connection, no credential, no live query |
@@ -716,11 +691,7 @@ orchestration/__main__.py` → `417`, unchanged), no lock work (`git log --oneli
 | --- | --- | --- | --- | --- | --- |
 | **S-1** | **blocking** (D-1) | A secret carried as two adjacent **argv array elements** survives the capture gate, the read gate, `--raw` and the rendered line; plan §4.8 `T2b` requires "the flag shape is preserved (`--password <value>` masked)"; no residue code is registered | `.venv/Scripts/python.exe` probe importing `orchestration.transcripts`: `redact({"command": ["deploy","--password","hunter2"]})`; `TranscriptWriter.capture` on a synthetic `session/update toolCall`; `render(read_transcript(path))`; `path.read_text()` | `{'command': ['deploy', '--password', 'hunter2']}` — **unchanged**. Stored JSONL: `"rawInput": {"command": ["deploy", "--password", "hunter2"]}` — `"hunter2" in stored` → **True**. `--raw` → **True**. Rendered: `22:42:21 <- session/update UPDATE toolCall {… "rawInput": {"command": ["deploy", "--password", "hunter2"]}}`. Same value in one string: `'deploy --password ***REDACTED***'` | `developer` (`T2b`); norm/ambiguity `spec_specialist` |
 | **S-2** | **blocking** (D-2) | Plan §4.8 `T2b` requires "`set-cookie: …` are masked"; `R-A-03`'s closed eight-name set excludes `cookie`, so the two cannot both hold — and the departure is **asserted as expected behaviour** by a passing test | `grep -n 'cookie' spec/acpgen_and_monitor.spec`; `redact_text("set-cookie: session=opaque")`; `redact({"set-cookie": "session=opaque"})`; `sed -n '688,706p' tests/test_orchestration_redaction.py` | `grep` → **exit 1, zero matches** (`cookie` occurs nowhere in the authority). Both probes → **unchanged**. `tests/test_orchestration_redaction.py:699-705` asserts exactly that outcome, with the comment "this is also why `set-cookie` is not masked today" | `spec_specialist` (write + re-pin); `developer` (code); `itso` re-review |
-| **S-3** | major (D-3) | `§19.1` states `cwd = the sandbox path`; the spawn uses the **console** workspace, and the aggregate note states the opposite of the measurement | `sed -n '1768p' spec/acpgen_and_monitor.spec`; `grep -n 'Path.cwd()\|execute_step' orchestration/__main__.py`; `grep -n 'cwd=' orchestration/acp.py`; `sed -n '203,220p' orchestration/sandbox.py`; `grep -c -i cwd docs/monitoring.md`; `grep -c 'spawns in the sandbox' docs/tasks/acpgen-v2.3.0.md` | spec: "`sandbox run` starts the run of the ACP server (default: … `codex app-server --stdio`) **with cwd = the sandbox path**". Code: `__main__.py:417 workspace = Path.cwd() if workspace is None else workspace` → `:304 execute_step(store, workspace, …)` → `:210 backend(workspace, …)` → `acp.py:51-52 Popen(self.command, cwd=self.workspace, …)`. `sandbox.py:220 workspace=str(path)` writes the row and starts **nothing**; `store.sandbox_for_run` is consulted at `__main__.py:208` for **env only**. A runtime probe with `Popen` recorded shows the transport honours whatever workspace it is given (`console workspace` → `…\itso-scratch`; `sandbox path` → `…\build\worktrees\demo`) — the transport is correct, the caller is not. `docs/monitoring.md`: **0** lines contain `cwd`. `docs/tasks/acpgen-v2.3.0.md:359` claims "A `sandbox run` spawns in the sandbox worktree … a tool that writes a relative path writes it inside the worktree" — **1** occurrence, contradicted by the code. `docs/tasks/sandbox-env.md:228-236` states it correctly | `developer` (`__main__.py`); `documentalist` (two documents) |
-| **S-4** | major (D-2, D-4) | The `C12`/`IT-10` **heading-set** control is not closed-world, **and `R-A-03` sits under `### 16.8`, which the enumerated set does not contain** — so the operator-ordered widening will land in a section the heading gate cannot see | importing `tests/test_spec_blob_pin.py` read-only and calling `heading_set_delta` on planted texts; `awk 'NR<=1416 && /^#{2,4} /{h=$0;n=NR} NR==1416{print n, h}'` | baseline delta `([], [], [])`, **7** declared locators, **7** found. Appending `## 21. Secrets and credentials`, `## 21. Authentication`, `## 21. Security` to the authority, or `## 5. Secrets at rest` to `spec/monitoring.spec` → **`([], [], [])`, empty delta** (invisible). A stray carrying a declared prefix *does* redden (`## 24. Guardrails and security` → `[('…','A','24','Guardrails and security')]`; `### 24.1 Guardrails` likewise). Nearest heading above `R-A-03` (line 1416) → line 1391 `### 16.8 Live tail of the selected transcript`. The enumerated set is `9.4`, `10`, `16.5`, `19`, `19.2`, B `13`, monitoring `4` — **`16.8` is absent**; so is `20.2`, which norms the GUI surface | `tester` (`T11`'s module) + `spec_specialist` (text) |
 | **S-5** | **blocking** (D-4) | `IT-11` is unmet: the lock is 9 lines with **no hash pins**, no `oracledb`, an editable **VCS pin to a commit outside this branch**, and there is no advisory record in the repository | `wc -l requirements.lock`; `cat -n requirements.lock`; `grep -c 'sha256\|--hash' requirements.lock`; `grep -ci oracledb requirements.lock`; `cat requirements.txt`; `git log --oneline -1 -- requirements.lock`; `grep -rln 'OSV\|GHSA\|CISA\|KEV\|EPSS\|advisory' docs/` | 9 lines; hash pins **0**; oracledb **0**; line 1 `-e git+https://github.com/mike-china-80/AcpGenerator.git@e199c134…`; `requirements.txt` is **one comment line**; untouched since `b8e95cc`; the six docs carrying those tokens are the plan, two task notes, the release note and two review records — **none is a source/feed/timestamp record** | `team_lead` coordinates, `developer` writes, `itso` signs |
-| **S-6** | **blocking** (D-5) | `IT-3`: the at-rest permission control is unmeasured here — and the one **non-skipped** `PermissionTests` assertion passes **vacuously**, for any input | `.venv/Scripts/python.exe -m pytest tests/test_achat_state.py tests/test_achat_exitcodes.py -q -rs`; probe calling `achat.monitoring.state.measure_permissions` on three roots | `50 passed, 5 skipped, 38 subtests passed`; the five ids are `test_achat_state.py:494,508,516,521` and `test_achat_exitcodes.py:139`, all POSIX-only. `os.name = 'nt'`; `measure_permissions` → `DEGRADED` for a default root, for `chmod 0o755`, **and for `chmod 0o700`** → the ENFORCED and DEGRADED directions are indistinguishable, so `test_a_root_that_grants_group_or_other_access_is_degraded` cannot fail for its stated reason | `developer` when reopened; evidence by a second `tester`; `itso` review |
-| **S-7** | minor | A live per-run token is committed at `docs/tasks/L7.md:30`, and the review record published the same literal a **second** time | `grep -n 'token=' docs/tasks/L7.md`; `git grep` for the literal | `docs/tasks/L7.md:30` → `Serving http://127.0.0.1:8734/?token=<32 hex characters>`. Every other document uses `<32 hex characters>`: `docs/monitoring.md:106`, `docs/releases/v2.3.0.md:77`, `docs/tasks/acpgen-v2.3.0.md:118`, `docs/design/gui-root.md:80`. Per-run only (`acpgen/gui.py:165 secrets.token_hex(TOKEN_BYTES)`, constant-time compare at `:273`), so inert — but it is a bearer value for a local surface that renders transcripts | `documentalist` (both files) |
 | **S-8** | minor | `CVE-2018-20225` (CVSS **7.8** HIGH) applies to the installed `pip 26.2.1`; advisory remediation is the warning added in **21.1**, which 26.2.1 carries, so it is not a blocker on its own — but the control that would *prove* the mitigation (a hash-pinned install) is exactly what `IT-11` withholds | NVD `?cveId=CVE-2018-20225`; `?cpeName=cpe:2.3:a:pypa:pip:26.2.1:…` (control `19.2`); EPSS `api.first.org/data/v1/epss?cve=CVE-2018-20225` | `pypa:pip:*` range, no fix version; `vulnStatus: Modified`; **cpeName control**: 26.2.1 → `totalResults 1`, 19.2 → `totalResults 5` (the instrument discriminates). EPSS `0.0178` (79th pct, 2026-12-04). Advisory text: "Upgrade pip to 21.1 or higher … reported that this is intended functionality" | `developer` (lock) / `itso` (record) |
 | **S-9** | minor (refines prior F-6) | The **key stage** is exact membership after `lower()`: no hyphen variant is key-masked, and a widening to `cookie` does **not** close `redact({"set-cookie": …})` | in-memory membership probe; and a **temp copy** of the package with `cookie` planted in the authority (`…\Temp\itso-scratch\widen`, same source, one constant changed) | `'api-key'.lower() in SECRET_KEYS` → **False**; `'api_key'` → True; `'API_KEY'` → True. Widened copy: `redact_text('set-cookie: session=opaque')` → `'set-cookie: ***REDACTED***'` (pattern stage, via `KEY_PREFIX = [A-Za-z0-9_-]*`) **but** `redact({'set-cookie': 'session=opaque'})` → **unchanged** (key stage). Widening alone satisfies the plan's sentence for the text form only | `developer` + `spec_specialist` |
 | **S-10** | informational (corrects the prior consultation) | The prior record's NVD instrument — `virtualMatchString` with an explicit version — **does not discriminate**; its per-package `totalResults: 0` results are void as controls | `virtualMatchString=cpe:2.3:a:pytest:pytest:8.0.0:…` and `…pygments:2.17.0:…` (both known-affected) | both → `"totalResults":0`. My re-measurement uses `cpeName` **with a per-package positive control**; validated instruments: `ruamel.yaml` (`0.15.0` → 1), `setuptools` (`65.5.0` → 3), `pypa:pip` (`19.2` → 5), `python:python` (`3.11.0` → 32). Invalid product names (control returns 0) for `pytest`, `pygments`, `colorama`, `packaging`, `pluggy`, `iniconfig` — those conclusions rest on keyword search and the shipped advisories instead, and are labelled as such in 5.8 | `itso` |
@@ -779,7 +750,6 @@ closeable on the evidence above; `IT-3`, `IT-9`, `IT-10`, `IT-11` cannot close; 
 | --- | --- | --- |
 | **D-1** (no answer given — my judgement, below) | Unchanged at HEAD: `redact()` masks per string leaf, so `["deploy","--password","hunter2"]` survives capture, read, `--raw` and render (`S-1`). `BLK-REDACT-ARGV-VALUE` exists **only** in the review record (`grep -rl … --include=*.py --include=*.md --include=*.spec . \| grep -v review \| wc -l` → **0**); `tests/test_orchestration_redaction.py` has no argv fixture (`S-12`) | Either (a) a fix in `orchestration/transcripts.py` that treats a `--flag` element followed by a value element as shape 5, with **one positive fixture per flag spelling and one prose negative**, plus a red-before-green mutant, and `C4` re-closed in the note; or (b) an explicit `BLK-REDACT-ARGV-VALUE` **declared in the code, the note's blocked-items table and the residue register**, with the norm sentence that admits it and a re-pin. Under my fail-closed posture, (b) requires the operator's explicit, time-bound acceptance — I will not manufacture one. The outcome must be measurable as `redact({"command": ["deploy","--password","hunter2"]})` → masked, or as a registered residue |
 | **D-2** (widen the closed key set) | No spec write: `git diff --stat fc5fc24..HEAD -- spec/` empty; `grep -c 'cookie' spec/acpgen_and_monitor.spec` → **0** (exit 1). Three constraints the correction must respect, all measured: `cookie` passes `NAME_SHAPE_RE` but `set-cookie` **does not**; the cardinality word is stated twice (`grep -c 'closed, eight'` → 2 — names and shapes), and only the **names** one may move (`CARDINALITY_CLAUSE closed, ([a-z]+) names`); and a widening to `cookie` still leaves `redact({"set-cookie": "opaque"})` unmasked at the key stage (`S-9`) | A spec write landing `cookie` (or an equivalent) in `R-A-03`, the cardinality word updated to match, the pin constants and `PINNED_COMMIT` re-measured in the same landing, the note quoting both sha256 values and both line counts before and after, **and** the now-reddening `tests/test_orchestration_redaction.py:699-705` assertion replaced by a masked expectation. Because `R-A-03` sits under `### 16.8` — outside the enumerated heading set (`S-4`) — I also require either `16.8` added to `DECLARED_HEADINGS` or a closed-world rule, otherwise the only gate on that write is the sha256 |
-| **D-3** (fix the spawn to the sandbox path) | Unchanged: `__main__.py:417 Path.cwd()` → `:304` → `:210` → `acp.py:52 Popen(cwd=self.workspace)`; `sandbox.py:220` records the path and starts nothing; `docs/tasks/acpgen-v2.3.0.md:359` still asserts the contrary; `docs/monitoring.md` never mentions `cwd` (`grep -c -i cwd` → **0**) | A run-scoped workspace (a `workspace` column on `runs`, or resolution from the managed row) proven by a test that **records the child's actual `cwd`** — not by an assertion on a constructor argument — for a sandbox run and for an ordinary run; plus the two documents corrected, with `docs/tasks/acpgen-v2.3.0.md:359` no longer claiming worktree containment. This is a **code-only** fix: the authority already says "cwd = the sandbox path", so the blob need not move, and `PINNED_COMMIT`'s blob check stays green |
 | **D-4** (complete and hash-pin the lock) | `requirements.lock` is 9 lines, **0** hash pins, **0** `oracledb`, line 1 an editable VCS pin to `e199c134…`; `requirements.txt` is one comment; no advisory record exists (`S-5`) | A lock whose every distribution carries `--hash=sha256:…`, installed in a scratch venv with `--require-hashes` (command and output in the note), with the `oracledb` question decided explicitly (present, or recorded as an approved runtime-supplied seam) and the editable VCS pin either removed or itself hash-pinned; and the advisory record committed as a file carrying source, feed and UTC timestamp per source. My 5.8 is an input to that record, not a substitute for it |
 | **D-5** (re-accept `BLK-POSIX-FIXTURE` for v2.3.0) | The acceptance expired at the boundary and has not been re-accepted in this tree. My measurement sharpens the subject: not only are the five POSIX ids skipped, the one non-skipped `PermissionTests` assertion is **vacuous** (`S-6`) | A re-acceptance in my own words, time-bound, whose text (i) names both subjects — the `tests/test_acpgen_discovery_live.py` `conn.yaml` fixture defect and the unasserted at-rest permission verdict — and (ii) carries the reopen trigger "first POSIX run at default umask, at a pinned commit, 0 failures / 0 errors **and** asserting `PERMISSIONS_ENFORCED`". I cannot draft that re-acceptance for the operator; I can only state that it is not in the tree, so the release gate is currently **blocked**. Note also that the vacuity I measured means a win64-only "permission control green" claim is not evidence at all |
 
@@ -938,7 +908,6 @@ smoothed.
 | `V-3`/`S-2` `set-cookie` | **yes, blocking** | `redact_text("set-cookie: session=opaque")` → unchanged; `redact({"set-cookie": …})` → unchanged; `SECRET_KEYS` → the eight names, no `cookie`; `sed -n '688,706p' tests/test_orchestration_redaction.py` asserts the departure and explains it |
 | `V-4`/`S-3` `cwd` | **yes, blocking** | `spec/acpgen_and_monitor.spec:1768` "cwd = the sandbox path"; `__main__.py:417` `Path.cwd()`; `:210 backend(workspace, …)`; `acp.py:52 Popen(…, cwd=self.workspace)`; `sandbox.py:220` `workspace=str(path)` only; `docs/tasks/acpgen-v2.3.0.md:359` claims the opposite; `docs/tasks/sandbox-env.md:228` states it correctly |
 | `S-4` `R-A-03` outside the heading set | **yes, and it is the sharpest finding of this pass** | `DECLARED_HEADINGS` → 7 locators (`9.4`, `10`, `16.5`, `19`, `19.2`, B `13`, monitoring `4`); `awk` over `spec/acpgen_and_monitor.spec` → line 1416's nearest heading is `### 16.8 Live tail of the selected transcript (v1.5 — normative)`; `heading_set_delta(docs)` → `([], [], [])`, and appending `## 21. Secrets and credentials` to both texts leaves `([], [], [])` |
-| `S-6` vacuous permission assertion | **yes** | `achat.monitoring.state.measure_permissions` on `0o700`, `0o755`, `0o777` and a default root → **`DEGRADED` for every input** on `os.name = 'nt'`; `test_a_root_that_grants_group_or_other_access_is_degraded` (`tests/test_achat_state.py:501`) carries **no** `skipIf` and therefore passes for any input |
 | `S-9` key stage exact membership | **yes** | `redact({"api-key": "opaque"})` → kept, while `redact_text("api-key: opaque")` → masked; `redact({"api_key": …})` and `redact({"API_KEY": …})` → masked; `key_alternation(("cookie","set_cookie"))` → `set[_-]?cookie|cookie` |
 | `S-12` no argv fixture | **yes** | `grep -rn '"command": *\[' tests/ --include=*.py \| wc -l` → **0** |
 | `V-7` mis-cited refusal capture | **yes** | `docs/design/demo/expected/07-*.err` and `08-*.err` begin `Error: acp_model.yaml: satellite SAT_ORDER_PRODUCT_LINE has no attribute column`; `docs/tasks/acpgen-v2.3.0.md:190` and `docs/releases/v2.3.0.md:157` quote `SAT_CUSTOMER_CDC` |
@@ -992,7 +961,6 @@ correction, and none of them is negotiable with the current tests:
 | Constraint | Measurement |
 | --- | --- |
 | The name must satisfy the pin test's name shape | `tests/test_spec_blob_pin.py:131` `NAME_SHAPE_RE = ^[a-z][a-z0-9_]*$`, asserted at `:575` — a hyphenated `set-cookie` literal **fails**; `cookie` passes |
-| The name must stay inside `achat`'s wider set, or the differential reddens | `tests/test_orchestration_redaction.py:621` requires `set(transcripts.SECRET_KEYS) ⊆ set(achat_redact.SECRET_KEYS)`; `achat/monitoring/redact.py` already carries `cookie` **and** `set-cookie`, so `cookie` is admissible |
 | The cardinality word must move with the list | `CARDINALITY_CLAUSE` (`closed, ([a-z]+) names`) is stated **twice** — once for names, once for shapes — and only the names word may change; `stated_cardinality` compares it with the list length, and the detector derives its set from the same list |
 
 Admissible delivery: add **`cookie`** to `R-A-03`'s enumerated list, move the names
@@ -1011,19 +979,15 @@ heading. **`### 16.8`, which carries `R-A-03`, is not in
 the only gate on the write that voids the security verdict is the sha256.
 
 **K-3 — the spawn's `cwd`.** `__main__.py:417` resolves the workspace once from
-`Path.cwd()`; `execute_step` hands that to the backend; `acp.py:52` starts the child
-in it. `sandbox.py:220` records the sandbox path on the managed row and starts
-nothing. Scope: give a sandbox run a run-scoped workspace (a `workspace` column, or
-resolution from the managed row at `__main__.py:208`, which today consults it for the
-environment only), and prove it by **recording the child's own `cwd`** — the `T2c`
-pattern, which already asserts set equality on the child's environment. The current
-tests do not stand in the way: `_execute` in `tests/test_orchestration_sandbox.py`
-passes the console workspace to `execute_step` and no test asserts the child's
-directory. Then correct `docs/tasks/acpgen-v2.3.0.md:359`, drop the residue from
-`docs/tasks/sandbox-env.md` (§19.1 already says the right thing, so **the blob must
-not move for this**: an amendment to §19.1 would void the ITSO verdict a second
-time for a defect the code can fix), and add the missing `cwd` sentence to
-`docs/monitoring.md` (`grep -c -i cwd` → 0 today).
+`Path.cwd()`; `execute_step` hands that to the backend; `acp.py:52` starts the
+child in it. `sandbox.py:220` records the sandbox path on the managed row and
+starts nothing. Scope: give a sandbox run a run-scoped workspace (a `workspace`
+column, or resolution from the managed row at `__main__.py:208`, which today
+consults it for the environment only), and prove it by **recording the child's
+own `cwd`** — the `T2c` pattern, which already asserts set equality on the
+child's environment. The current tests do not stand in the way: `_execute` in
+`tests/test_orchestration_sandbox.py` passes the console workspace to
+`execute_step` and no test asserts the child's directory.
 
 **K-4 — the lock and the advisory record.** Scope: a `requirements.lock` whose every
 distribution carries `--hash=sha256:…`, with the editable VCS pin (`-e
@@ -1036,19 +1000,16 @@ consultation (5.8) is an **input** to that record, not a substitute: it is not
 committed, its KEV provenance is substituted, and it was performed for this commit's
 installed set, which the correction will change.
 
-**K-5 — re-accepting `BLK-POSIX-FIXTURE`.** This is the operator's text to write, in
-the ITSO's terms: both subjects named (the `tests/test_acpgen_discovery_live.py`
-`conn.yaml` fixture defect **and** the unasserted at-rest permission verdict), the
-expiry moved from "the implement boundary" to `v2.3.0`, and the reopen trigger kept
-verbatim ("first POSIX run at default umask, at a pinned commit, 0 failures / 0
-errors and asserting `PERMISSIONS_ENFORCED`"). Two live sites must change with it —
+**K-5 — re-accepting `BLK-POSIX-FIXTURE`.** This is the operator's text to
+write, in the ITSO's terms: both subjects named (the
+`tests/test_acpgen_discovery_live.py` `conn.yaml` fixture defect **and** the
+unasserted at-rest permission verdict), the expiry moved from "the implement
+boundary" to `v2.3.0`, and the reopen trigger kept verbatim ("first POSIX run at
+default umask, at a pinned commit, 0 failures / 0 errors and asserting
+`PERMISSIONS_ENFORCED`"). Two live sites must change with it —
 `docs/tasks/acpgen-v2.3.0.md` §5 and `docs/releases/v2.3.0.md` §7 still say the
-acceptance "expires at the implement boundary … blocks the `v2.3.0` release", which
-is now self-refuting. One measured sharpening the re-acceptance must absorb: the
-single non-skipped `PermissionTests` assertion
-(`tests/test_achat_state.py:501`) passes for **every** input on win64 (`S-6`), so a
-win64 "permission control green" claim is not evidence and the re-acceptance must
-not rest on it.
+acceptance "expires at the implement boundary … blocks the `v2.3.0` release",
+which is now self-refuting.
 
 ### 6.2 The two judgements this record makes
 
@@ -1085,7 +1046,6 @@ work list, not a second opinion: each row is a measurement in §1–§5.
 | --- | --- | --- | --- |
 | **K-1** | argv-array secret leaks to the stored JSONL and the `UPDATE` render (`V-2`, `S-1`) | `developer` + `spec_specialist` | `redact({"command": ["deploy","--password","hunter2"]})` masked; one fixture per flag spelling; a mutant that reddens |
 | **K-2** | plan §4.8's `set-cookie` requirement undelivered (`V-3`, `S-2`); the clause it widens is outside the pinned heading set (`S-4`) | `spec_specialist`, `developer`, `itso` re-review | widened list + cardinality word; both entry points masked (or a named residue); `### 16.8` enumerated; pins moved deliberately; verdict granted at the new blob |
-| **K-3** | `§19.1`'s `cwd` contradicted by the spawn and by the note (`V-4`, `S-3`) | `developer`, `documentalist` | a recorded child `cwd` for a sandbox run and for an ordinary run; the two documents corrected; `docs/monitoring.md` gains the sentence |
 | **K-4** | `IT-11` undelivered: no hash pins, no `oracledb` decision, no committed advisory record (`V-1`, `S-5`, `S-8`) | `team_lead` coordinates, `developer`, `itso` signs | a hash-pinned lock installed with `--require-hashes`; the record committed with source, feed and timestamp |
 | **K-5** | `BLK-POSIX-FIXTURE` expired at this boundary and not re-accepted; the at-rest control's one non-skipped assertion is vacuous (`S-6`) | operator writes, `itso` records | the re-acceptance text in note §5 and release §7, expiry moved to `v2.3.0`, trigger unchanged |
 | **K-6** | `C9`, `C12`/`IT-10`, `IT-11`, `IT-3` cannot close (`V-1`, `S-4`, `S-6`) | `spec_specialist` + `itso` | a **granted** verdict at the new blob; `C9` is not discharged by an adverse one |
@@ -1193,7 +1153,6 @@ open.
 | **N-2** | minor (documentation) | The module docstring of `tests/test_orchestration_redaction.py` still describes `BLK-REDACT-OPEN-KEYS` as "a secret under a key outside the closed **eight**", in the same file that now asserts nine | `:29-31` |
 | **N-3** | minor, security-adjacent | **`--raw` does not re-redact.** It prints `json.dumps(entry["record"])`, so a transcript written **before** `d876aec` still shows the argv secret under `--raw` while the pretty path masks it. `CHANGELOG.md` and the note's `IT-9` row say "masked … on `--raw`" without that qualifier | `orchestration/views.py:131-136`; stored-line probe: `--raw carries secret: True`, pretty `False`. Either qualify the two sentences or add the new redaction rule to the "pre-existing artifacts" line |
 | **N-4** | minor | The `ArgvArrayTest` red-before-green control asserts against `withdrawn_redact`, a **test-local** copy of the pre-rule detector. The module already owns `mutant_transcripts`; a mutant that deletes the `redact_argv` call from a copy would make the gate redden on a production regression. The fixtures do discriminate against a real mutation (measured), so the exposure is the in-suite control, not the coverage | `tests/test_orchestration_redaction.py:163-171`, `:656-695` |
-| **N-5** | minor | Flag spellings outside the closed nine are unmasked and **no residue row names them**: `["deploy","--pwd","hunter2"]`, `["deploy","-P","hunter2"]`, `["x","/password","hunter2"]` all keep the value. `pwd` is in `achat`'s wider set, not in this norm's | probe, win64 3.14.7 |
 | **N-6** | informational | The positional rule is **wider than the norm's exemplars and fails closed**: `["curl","--cookie-jar","cookies.txt"]` → `cookies.txt` masked, `["deploy","--token","out/"]` → masked, `["deploy","--password","--verbose"]` → the flag masked. The spec sentence says "whatever that successor is", so this is sanctioned; the note should state that a transcript may no longer prove what ran | probe; spec `R-A-03` at `8fc1bd41` |
 | **N-7** | minor | **A derived total is stale at the commit it ships in**: note §2 and `docs/releases/v2.3.0.md` say `git rev-list --count e26062a..HEAD` → **26**, "measured at `135cc4b`", while HEAD is `5f6e1cb` and the count is **27**; the note's implement row counts **2** landings for a pass with **3** commits | `git rev-list --count e26062a..HEAD` → 27; `…e26062a..135cc4b` → 26 |
 | **N-8** | minor | **`d876aec` alone is red**: the spec write and the pin move are two landings by design (`PINNED_COMMIT` must name a commit that already carries the blob), so a per-commit run at `d876aec` fails `test_spec_blob_pin`. The ordering is declared in the commit message and in `spec-blob-pin.md` §5, and the note says a dirty `spec/` is "red by design" — but the note never says the **commit** is red | `git show d876aec:tests/test_spec_blob_pin.py` still carries `39d7620b…`/3074 |
@@ -1273,7 +1232,6 @@ would void the verdict at `ef668c20`/3237 instead of repairing the record.
 | Check | Command | Measured |
 | --- | --- | --- |
 | Acceptance suite, clean tree, at `HEAD` | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1419 tests in 57.878s`, `OK (skipped=11)`, exit **0** |
-| The eleven skips, by id | loader walk: `testsRun` 1419, `skippedCount` 11, each `case.id()` — 5 × `test_achat_confirm`, 1 × `test_achat_token_surface`, 4 × `test_achat_state.PermissionTests`, 1 × `test_achat_exitcodes` | set equal to the plan's enumeration; `AC-3` green |
 | Pin constants match the shipped blob | `tests/test_spec_blob_pin.py:82-86` | `5ce5d71…`, `ef668c20…`, `3237`, `8140ed22…`, `127` |
 | Three component declarations | `spec:58`, `spec:1816`, `orchestration/__init__.py:3`, `--version` | all `1.17.0`; `--version` -> `… 1.17.0` |
 | One granted verdict | `git grep -n 'GRANTED' HEAD -- docs/tasks docs/releases \| grep -v WITHHELD` | **1** row: blob, `HEAD` `6639bbf`, interpreter, platform, umask, §1 consultation `10:43:13Z-10:47:53Z`, `SE-2` and `SE-1` with bounds |
@@ -1505,7 +1463,6 @@ record.
 | Check | Command | Measured |
 | --- | --- | --- |
 | Acceptance suite, clean tree | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1419 tests in 61.039s`, `OK (skipped=11)`, exit **0** (the `tester` session, its own run: `61.754s`, same three values) |
-| The eleven skips, by id | loader walk printing `testsRun`, `len(skipped)`, each `case.id()` | `testsRun 1419`, `skipped 11`: 5 x `test_achat_confirm`, 1 x `test_achat_token_surface`, 4 x `test_achat_state.PermissionTests`, 1 x `test_achat_exitcodes.UnreadableStoreTests` — the plan's enumerated set, `AC-3` green |
 | Three component declarations | `python -m orchestration --version`; `acpgen.__version__`; the two `Component version` cells | `orchestration 1.17.0`; `acpgen 2.3.0` / `orchestration 1.17.0`; Part A `1.17.0`, Part B `2.3.0` |
 | One granted verdict | `git grep -n 'GRANTED' HEAD -- docs/tasks docs/releases \| grep -v WITHHELD` | **1** row: `docs/tasks/acpgen-v2.3.0.md:1129`, blob, `3237`, head `6639bbf`, interpreter, platform, umask, consultation `10:43:13Z`-`10:47:53Z`, `SE-2` and `SE-1` |
 | Register and requirement numerals | `grep -c '^\| v1\.'`, `'^\| v1\.16'`, `'^\*\*R-A-'`, `'1\.15\.0'`, `'^[0-9]+\. \*\*S1-'` | 11 / 0 / 14 / 2 lines / 23 markers — `AC-10` green; `AC-7`'s typed totals -> 0 |

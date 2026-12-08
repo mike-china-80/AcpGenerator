@@ -347,7 +347,7 @@ class FixtureStoreOpenTests(unittest.TestCase):
         The tenth review measured a store open refusing inside a class whose own
         `setUpClass` had built the root, and the only code that can delete a live
         root is the fixture's own cleanup. It is gone: the root is left where the
-        seeder wrote it, as every `achat` fixture already leaves its root.
+        seeder wrote it, as a real writer leaves its root.
         """
 
         running = RunningServer(runs=1)

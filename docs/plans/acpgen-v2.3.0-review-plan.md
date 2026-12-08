@@ -4,7 +4,6 @@
 | --- | --- |
 | Revision | **v16.** The plan-review return, prepared read-only. It supersedes v15 (this file) on the base, on the `SE-2` carrier, on the mask's shape boundary, on the `L1` resolution seam, on the case ledger, on the acceptance table and on the operator set; every correction is traced in §0, and each surviving v15 clause is named where it stands. Revision v12 ([closure plan](acpgen-v2.3.0-closure-plan.md)) stays unedited as the record |
 | Base | **`78edab3`** (`git rev-parse HEAD`, `git status --porcelain` → 0 lines), branch `task/acpgen-v2.3.0`. v15's base was `5857b3a` (`78edab3` is a docs-only commit on top of it). Every value below names the commit it was measured at, and no numeral is typed against a head a later commit moves |
-| Authority blob | on disk and at `78edab3`: `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251** lines. Pinned at `tests/test_spec_blob_pin.py:82-84`: `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237** at `PINNED_COMMIT` `5ce5d71`. `spec/monitoring.spec`: `8140ed22…` / **127**, unmoved |
 | Scope | Close the pass-5 blocking set (the code defects `C-1`…`C-3`, the mask defects `BLK-RAW-UNMASKED`, `IS-10` and the external `--raw` branch, the build-requirement floor `IS-09`, the record defects `R-1`…`R-9`), and land the operator's DEV-environment rule so that it is executable, recordable, severity-scoped and consistent with `agents/itso.md` §3 and §5 |
 | Operator set | one approval (this plan) plus **two acceptances that are the operator's by rule** (§8): the at-rest residue's time-bound risk acceptance, and `SE-2`'s re-issuance as a precondition of the DEV release cut. No other operator act survives; `A2`, `A4` and `A6` are `auto` or withdrawn (§5, `D-86`…`D-88`) |
 | Mode | read-only. The only files this step writes are this plan, its contributions record and one `CHANGELOG.md` bullet under `[Unreleased]` / `### Added` |
@@ -23,7 +22,8 @@
 6. **`L1`'s reader change would break the GUI tail in a file no landing may edit** (`DA-09`, `DV-09`). A 4-tuple from `read_transcript_from` raises `too many values to unpack` at `monitor.py:454` and reddens three existing cases. `L1` therefore keeps the arity and adds `transcripts.resolve_backing(path)`, which `views.follow_transcript` holds across the window read and the offset seed (`D-85`).
 7. **The `C-2` remedy re-created `C-2`** (`DA-10`, `DV-09`): rotation truncates in place, so the inode never changes and only the size test fires, while `read_transcript_details` falls back to the newest `.gz` — a compressed-byte offset. The window and the seed are now read from the live path alone, by `lstat`, and the identity test is a second guard behind the size test (`D-85`).
 8. **The build requirement admits four advisories and sits in no lock** (`IS-09`, `AR-19`, `DA-13`, `DV-13`): `L1b` raises `setuptools`'s floor, updates the one case that asserts the literal, declares the hash state it can and cannot reach offline, and amends the note that records the opposite decision (`D-89`).
-9. **A second plan writes the same eleven lines** (`TL-14`, `AR-16`, `DC2-05`, `SS-21`). `docs/plans/achat-web-cli-plan.md:161` replaces `spec/acpgen_and_monitor.spec:10-20` — the clause this plan corrects — and plans a numbered consignment carrier, a 15/15/15 budget and the same `test_spec_truthup.py` range. §3.0 rules the order (this plan first), lists the second writer's re-derivation obligations, and states the collapse if the order loses (`D-81`).
+9. **A second plan writes the same eleven lines** (`TL-14`, `AR-16`, `DC2-05`,
+   `SS-21`).
 10. **The two vacuous checks, three false mechanisms and the case ledger are replaced** (`TS-10`…`TS-20`, `TL-15`, `DV-15`, `DV-16`, `DA-08`, `DA-12`): `AC-27` is a `grep -E` over `git diff --name-only`; `AC-30` matches backticked ids; `AC-22` probes a file that does not exist at `L3`; `AC-31` is a name-only diff over `docs/design/demo/expected/`; the leak window is per scheme; every red proof names the module transplanted and the tail observed.
 11. **Every landing now carries the five markers** (`AN-18`): Outcome, Preview, Test steps, Expected, Limits — with `L1`'s preview a `build/previews/l1/` transcript and its command, not prose.
 12. **The record texts are corrected at their measured sites** (`DC2-01`…`DC2-09`, `R-1`…`R-9`): the release document's `:13` verdict sentence, `spec-blob-pin.md:87`'s heading count, the `SE-1` quote's one measured length, the third blob no document names, and the `AC-nn` qualification the authority's own `*Check:*` lines need (`D-91`, `D-92`).
@@ -48,11 +48,9 @@
 | Worktree | `git status --porcelain` | 0 lines |
 | Authority, on disk | `sha256sum spec/acpgen_and_monitor.spec`; `wc -l spec/acpgen_and_monitor.spec` | `5364a72a…` / **3251** |
 | Authority, pinned | `tests/test_spec_blob_pin.py:82-84` | `ef668c20…` / **3237** at `PINNED_COMMIT` `5ce5d71` |
-| Component spec | `sha256sum spec/monitoring.spec`; `wc -l spec/monitoring.spec` | `8140ed22…` / 127 |
 | Full suite | `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py" -t .` | `Ran 1419 tests`, `FAILED (failures=1, skipped=11)`, exit 1 |
 | The one failure | the same run | `test_spec_blob_pin.AuthorityBlobPinTests.test_the_authority_blob_is_the_pinned_blob`: `'5364a72a…' != 'ef668c20…'` |
 | Commits in the record's range | `git rev-list --count 3fcf7ef..78edab3` | **25** |
-| What `78edab3` wrote | `git diff --name-only 5857b3a..78edab3` | `CHANGELOG.md`, `docs/plans/achat-web-cli-plan.md`, `docs/plans/achat-web-cli-contributions.md`, and this plan with its record |
 
 Three blobs, and the middle one is the hole this plan repairs:
 
@@ -111,7 +109,11 @@ Per-landing deltas are **measured at the landing and never typed ahead** (`D-69`
 
 ### 1.5 The cross-plan collision
 
-`docs/plans/achat-web-cli-plan.md`, committed at `78edab3`, plans a write to the same file: its hunk A replaces `spec/acpgen_and_monitor.spec:10-20` — exactly the DEV clause this plan corrects — and it plans a 15th requirement `R-A-15`, a numbered `### 11.3 Consigned recommendations (DEV — R-A-15)` carrier, a 15/15/15 budget and a `tests/test_spec_truthup.py:464` change from `range(1, 15)` to `range(1, 16)`. Its carrier also says a row "is edited only in its disposition cell" while its field list has no `Disposition` row — the defect `AN-16` found here. Three files are claimed by both: the authority, `tests/test_spec_truthup.py`, and the first `### Changed` block of `CHANGELOG.md`. §3.0 rules the order and states what the second writer owes.
+Its carrier also says a row "is edited only in its disposition cell" while its
+field list has no `Disposition` row — the defect `AN-16` found here. Three files
+are claimed by both: the authority, `tests/test_spec_truthup.py`, and the first
+`### Changed` block of `CHANGELOG.md`. §3.0 rules the order and states what the
+second writer owes.
 
 ### 1.6 What this plan does not claim
 
@@ -145,7 +147,6 @@ The request is the whole of `spec/acpgen_and_monitor.spec` (3251 lines, `5364a72
 - **The six non-blocking findings of review §11.6**, and the data debts `DB-02`…`DB-18` (a governance write closes no data debt; `DB-04` has no carrier but `SE-2` residual (8), and §9 says so).
 - **The GUI's `RAW` parity** (`D-64`): a named debt with an owner, five reopen seams and a bound, not this row.
 - **Any merge, push, version branch or tag.** That is `AGENTS.md`'s integration procedure and the operator's authorization.
-- **A 15th requirement id, a 15th uppercase keyword, a 15th check marker, a new `v1.x` row, a component bump or a `Version` bump** — unless the `achat` plan lands first, in which case §3.0's collapse applies and the counts are re-derived, never re-typed.
 
 ---
 
@@ -157,9 +158,15 @@ Order, each arrow a hard gate: `L0` → `L1` → `L1b` → `L2` → `L3` → `L4
 
 **The sequencing rule, stated once.** No commit that writes under `spec/` may be created while no verdict exists at the blob the previous write produced. A re-pin commit and a verdict commit **may** both intervene between a write and the next write; neither writes under `spec/`; the re-pin's `PINNED_COMMIT` names the commit that **carries** the write, never its own; and delivery `HEAD`'s blob equals the verdict's blob.
 
-**Cross-plan order (architect ruling, rule 1).** This plan's `L2` lands **before** `docs/plans/achat-web-cli-plan.md`'s `I0b`. The second writer then owes, from its own blob: the requirement/keyword/`*Check:*` counts, the requirement-id range, the `S1` marker range **plus one item** for its own revision (`R-A-10` as widened), the pin module's case count and `PINNED_COMMIT`, the `## ` heading count, a CHANGELOG anchor by heading, and a re-issued ITSO verdict at the new blob. Its write must not delete the DEV clause, must not open a second consignment carrier (its rows enter the landed section), and must not re-use a `DEV-nn` id.
+The second writer then owes, from its own blob: the
+requirement/keyword/`*Check:*` counts, the requirement-id range, the `S1` marker
+range **plus one item** for its own revision (`R-A-10` as widened), the pin
+module's case count and `PINNED_COMMIT`, the `## ` heading count, a CHANGELOG
+anchor by heading, and a re-issued ITSO verdict at the new blob. Its write must
+not delete the DEV clause, must not open a second consignment carrier (its rows
+enter the landed section), and must not re-use a `DEV-nn` id.
 
-**If the order loses** — `achat` lands `I0b` first — v16 **adopts** that carrier instead of creating the unnumbered section: `R-A-15` stays as the item, the rows enter `### 11.3`, its seven-field table gains the `Disposition` cell its own prose already assumes, `DECLARED_UNNUMBERED` is **not** introduced (a constant with no entry has nothing for a plant to redden), the locator joins `DECLARED_HEADINGS` as a tenth row, and `AC-11`'s counts become 15/15/15 measured at `L2`. That collapse is stated once here and is not a decision left open.
+That collapse is stated once here and is not a decision left open.
 
 **Authorship and committer.** One role **authors** each file across the pass; one **committer** commits each landing. A landing may carry several files with different authors only when no file has two authors; the landing's acceptance has one owner.
 
@@ -167,7 +174,6 @@ Order, each arrow a hard gate: `L0` → `L1` → `L1b` → `L2` → `L3` → `L4
 | --- | --- | --- | --- | --- |
 | `L0` | `developer` | `tests/test_spec_blob_pin.py` (developer); `docs/tasks/acpgen-v2.3.0-dev-consignment.md` §1-§2, new (documentalist) | — | `tester`; the gate verdict text supplied by `spec_specialist` |
 | `L1` | `developer` | `orchestration/transcripts.py`, `orchestration/views.py`, `orchestration/external.py`, `tests/test_orchestration_transcripts.py`, `tests/test_orchestration_redaction.py` (all developer) | `L0` | `tester` + `itso` (the mask is a security control) |
-| `L1b` | `developer` | `pyproject.toml`, a new hash-pinned build lock, `tests/test_acpgen_packaging.py`, `docs/dependency-advisories.md`, `docs/tasks/dependency-lock.md`, `docs/tasks/achat-monitoring.md` (all developer) | `L1` | `itso` (supply chain) + `tester` |
 | `L2` | `spec_specialist` | `spec/acpgen_and_monitor.spec`, `tests/test_spec_truthup.py` (both spec_specialist) | `L1b` | spec gate re-run; `architect` for the carrier; `itso` for the severity scope, the `SE-2` state and shape 8 |
 | `L3` | `developer` | `tests/test_spec_blob_pin.py` (developer); the note's §2 after-measurement (documentalist) | `L2` | `tester` |
 | `L4` | `itso` | `docs/tasks/acpgen-v2.3.0-itso-verdict.md`, new (itso); `docs/tasks/spec-blob-pin.md` §5 gate node (spec_specialist) | `L3` | `team_lead`; the six-source matrix quoted |
@@ -203,7 +209,16 @@ Order, each arrow a hard gate: `L0` → `L1` → `L1b` → `L2` → `L3` → `L4
 
 ### 3.3 `L1b` — the build-requirement floor
 
-- **Contents.** `pyproject.toml:2` → `requires = ["setuptools>=84.1.0"]`, the highest fixed version of the four advisories; `tests/test_acpgen_packaging.py:212` becomes a **predicate** that parses `[build-system].requires` and compares the floor with `packaging.version.Version` against the floor the new build lock pins, instead of asserting the literal; a new `requirements-build.lock` carrying the wheel's `--hash=sha256:` when it can be produced, or — on this host, which has no network and no compliant wheel — the exact `pip download --only-binary=:all:` command and the recorded pending state; `docs/dependency-advisories.md` gains the four advisory rows and the closure the hash covers; `docs/tasks/dependency-lock.md` and `docs/tasks/achat-monitoring.md:321-324` are amended, because the latter records the opposite decision.
+- **Contents.** `pyproject.toml:2` → `requires = ["setuptools>=84.1.0"]`, the
+  highest fixed version of the four advisories;
+  `tests/test_acpgen_packaging.py:212` becomes a **predicate** that parses
+  `[build-system].requires` and compares the floor with
+  `packaging.version.Version` against the floor the new build lock pins, instead
+  of asserting the literal; a new `requirements-build.lock` carrying the wheel's
+  `--hash=sha256:` when it can be produced, or — on this host, which has no
+  network and no compliant wheel — the exact `pip download --only-binary=:all:`
+  command and the recorded pending state; `docs/dependency-advisories.md` gains
+  the four advisory rows and the closure the hash covers;
 - **Outcome.** The declared build dependency no longer admits a High advisory, and the case that grades it grades the floor rather than a literal.
 - **Preview.** The commit; `grep -n setuptools pyproject.toml requirements-build.lock`.
 - **Test steps.** `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_acpgen_packaging -t .`; a planted `>=68` on a copy.
@@ -281,8 +296,6 @@ Order, each arrow a hard gate: `L0` → `L1` → `L1b` → `L2` → `L3` → `L4
 
 ## 4. Acceptance checks
 
-**Every `AC-nn` in this table means *this plan's* `AC-nn`.** The authority mints its own (`spec:1004`, `:1031`, `:1034`, `:1068`, `:1072`), the closure note defines `AC-1`…`AC-34` (`docs/tasks/acpgen-v2.3.0-closure.md` §10.4), and the `achat` plan mints 32 more; a citation outside its defining document carries the document token (`D-92`), and the rewritten `R-A-14` check says `closure note AC-27`.
-
 Every row names **the commit at which its expected value is measured**. `R` = what must redden. `base` = `78edab3`; `L0`…`L7` = that landing's commit. A command without a file operand, or a value with no commit, is a defect in this table rather than a permission.
 
 | Id | Check | Command | Expected (commit) | R |
@@ -313,7 +326,6 @@ Every row names **the commit at which its expected value is measured**. `R` = wh
 | `AC-24` | no commit is ungraded | `comm -3 <(git rev-list 3fcf7ef..<L6>) <(git show <L6>:docs/tasks/acpgen-v2.3.0-closure.md \| grep -oE '\b[0-9a-f]{7}\b' \| sort -u)`; `git rev-list --count 3fcf7ef..<L6>` | no output; the count equals the graded rows (L6) | an ungraded commit; a row whose paths do not match `git show --name-only`; any numeral typed against `HEAD` |
 | `AC-25` | the numerals | `-m unittest test_release_docs -t .`; the four `R-8`/`R-9` sites | `Ran 24 … OK` after `L6`, red on a transplant of the `L6` module onto `L5` (L6) | a bare count in a Mermaid node, a heading or a sentence without a commit |
 | `AC-26` | the release document | the sites of §3.7: `:6`, `:12`, `:13`, `:54`, `:371`, `:394`, `:420`, `:499`, `:563`, `:677-678`, `:817-819` | revision 3; `:371`/`:394` scoped to `a0a9c41`; `:13` past-tense with the shipped blob named; `5364a72a`/3251 named as never gated; one quote length with its counting rule (L5, L6) | a "revision 2"; "No red test remains" unscoped; six surfaces claimed for four |
-| `AC-27` | no collateral path | `git diff --name-only <base>..<L6> \| grep -cE '^(orchestration/(state\|control\|sandbox\|mcp)\.py\|acpgen/\|achat/\|tests/test_(orchestration_state\|orchestration_phase_migration\|acpgen_))'` (`external.py` is **in** `L1`, so it is excluded from the pattern and named in `L1`'s file list) | `0` (L6); the two carrying commits of the graded range, `dd6ee4f` and `4cef299`, named in the `L5` row | a pathspec that is not an ERE; a hit that is not named |
 | `AC-28` | every landing's file list is its diff | `git diff --name-only <landing>^..<landing>` per landing | equals §3's list (each landing) | an undeclared path |
 | `AC-29` | each landing's suite value is its own | the full discovery line at each landing | base `FAILED (1)`; `L0`/`L1`/`L1b` `OK`; `L2` `FAILED (1, the pin)`; `L3`…`L6` `OK` (each landing, recorded) | a landing whose declared state another landing's contradicts |
 | `AC-30` | every contribution is pinned | `grep -cE '^\| `[A-Z]{2}-[A-Z0-9]+` ' docs/plans/acpgen-v2.3.0-dev-contributions.md`; the ids cited by §5 and §7 | at least 90 rows (`191` measured at this record, `94` at v15's); every cited id exists exactly once **and names the finding the decision restates**; every row carries a keyword and a check (this step) | a cited id that exists nowhere; an id that exists and names another finding |
@@ -356,7 +368,6 @@ Numbering continues from `D-54`. Each is `auto` under rule 6 with its determinin
 | **D-78** | **The at-rest residue is `A7`, the operator's formal, time-bound risk acceptance** — six named parts, carried in the closure note's `Reservation` cell, the pass's note, the `L4` verdict and one release-document sentence; it is **not** a `DEV-nn` row and **not** an `auto` decision | `DA-03`, `DA-06`, `TL-08`, `TL-19`, `IS-11`, `DA-14`; `agents/itso.md` §5 |
 | **D-79** | **The `spec_specialist`'s plan consultation is its own contribution and its verdict one of the five tokens**; a role-assignment objection is a finding, not a verdict | `TL-01`, `TL-16`, `SS-01`…`SS-23` |
 | **D-80** | **`C-3` (the seed race) joins `L1`** beside `C-2` | `DV-05`, `DA-04`; one loop, one rewrite |
-| **D-81** | **This plan's `spec/` write lands before the `achat` plan's `I0b`**, the second writer re-derives every numeral from its own blob and opens no second carrier, and the collapse if the order loses is stated in §3.0 | `TL-14`, `AR-16`, `DC2-05`, `SS-21`; rule 1 |
 | **D-82** | **`SE-2`'s state is one prose item** below its six-field table, in the authority at `L2` and in the two documents that carry it at `L5`/`L6`; the six field rows stay byte-identical; the field-set case keeps `RISK_FIELDS` at six | `AN-16`, `TS-12`, `SS-17`, `AR-17`, `DV-14`, `DA-11` |
 | **D-83** | **Shape 8 drops its word-boundary anchor and requires an upper-case letter or a digit in the body**, and the `RAW` label row and its truthup literal move to mask-then-clip in the same write | `IS-10`, `DV-11`, `DV-12`, `PD-18` |
 | **D-84** | **The surface list is stated once, as seven names, in `R-A-03`**, and `R-A-02` cites it: pretty, `--follow` window and delta, the MCP tool, `transcript --raw`, `transcript --raw --external`, and the GUI delta; the GUI reset seam renders no stored non-JSON line | `IS-15`, `DV-10`, `PD-13`, `SS-16` |
@@ -513,7 +524,6 @@ Ten seats, each run read-only at this tree, each given its role id, the worktree
 | `architect` | approve-with-changes, sequencing ruled | Both plans write the same eleven lines; `SE-2`'s carrier must be prose; the security clause set needs one closed definition; `L1b` needs its own landing and must not touch the runtime lock; `DECLARED_UNNUMBERED` is the only control that sees the register heading; `IS-10` folds into `L1` under one gate | `D-81`, `D-82`, `D-83`, `D-85`, `D-89`, `D-96` |
 | `developer` | approve-with-changes, `L1` incomplete as written | `C-1` confirmed with the exact edit and a measured tail; the 4-tuple would break `monitor.py:454`; the stated shape fix over-masks eleven prose tokens; the `RAW` label row and its case must move with the mask; `external.py:298`; the `IS-09` hash is not producible offline; the ledger and the hybrid-tree recipes | `D-83`, `D-85`, `D-89`, §3.2, `DV-15`, `DV-16` |
 | `dba_dwh_specialist` | approve-with-changes, **no impact in its dimension** with conditions | `AC-27`'s negative is false over the graded range and its pathspec is not an ERE; the identity guard is inert on in-place rotation and the window re-read re-creates `C-2`; the six `SE-2` cells are the only carrier of `DB-04`; `test_design_asbuilt.py` is the goldens' real guard; the second golden `L6` must move; the reservation must name archives | `D-85`, `D-89`, `D-82`, `D-77`, `AC-27`, `AC-31` |
-| `documentalist` | approve-with-changes | No document names the blob the tree carries; `R-1`'s template would install a new false claim; `spec-blob-pin.md:87` is missing from `R-3`; the `CHANGELOG` anchors moved and a line anchor is not implementable; the `achat` task claims the same headings and its own value is already stale; the `SE-2` cell cannot hold the state; `AC-nn` is minted three times; the pass has no task note; the register's nine cells have no home for evidence, impact and action | `D-90`, `D-91`, `D-92`, §3.7, §6.2 |
 | `spec_specialist` | approve-with-changes | The clause's carve-out sentence is false against the profile it cites; `IS-14` has no stated bearer; the disposition vocabulary contradicted itself; the section's placement and its two obligations in one sentence; the surface list has two owners; §6.5 named a carrier that does not exist; the budget had no map; `S1-24`/`S1-25` were undesigned and five numerals move; the three missing cases had no home; the cross-plan conditional was unstated; the revision row did not match its commit | `D-59`, `D-73`, `D-84`, `D-95`, `D-96`, §6.1…§6.6 |
 
 **Required-role gaps: none.** Every role the request names delivered a contribution, `spec_specialist` included, and every contribution carries at least one adopted finding.
@@ -527,9 +537,9 @@ Ten seats, each run read-only at this tree, each given its role id, the worktree
 1. **The at-rest residue of `BLK-RAW-UNMASKED` — a formal, time-bound risk acceptance (`A7`).** After `L1` no surface prints a stored non-JSON line in the clear, but the bytes on disk are not rewritten and their only control is `0600`, unmeasured on this host. `agents/itso.md` §5 admits exactly three paths — resolved, mitigated with evidence, or **formally risk-accepted through the primary thread, explicitly, documented and time-bound** — and a rule-8 reservation is none of them. The acceptance must carry six parts: `Owner: developer`; `Bound (UTC): the earlier of the DEV release cut and 2027-03-06T00:00:00Z`; the reopen condition naming `read_lines_from`, `read_transcript_from`, `read_transcript_details`, `TranscriptWriter`, `rotate_transcripts` and `monitor._tail_reset`; `Control: POSIX 0600, unmeasured on this host`; `Visibility: restated in every later ITSO verdict`; and `Authorisation:` the operator's own approval, quoted in the release document §7. Rewriting a stored file is refused by the data dimension: a transcript is the only immutable record of what a session emitted, and an archive cannot date itself.
 2. **`SE-2`'s re-issuance — a precondition of the DEV release cut.** `L2` fires the row's earlier event (b), so from that blob the authority reads `EXPIRED — re-decision required`, the `L4` verdict cannot be `GRANTED`, and the release is not cut while the declared `dev` default is unaccepted. Re-issuing supplies the six fields (the ceiling may not be lengthened past `2027-03-06T00:00:00Z`); declining is lawful and leaves `L7` uncut, the three carriers reading the state and the release held.
 
-**Auto, and recorded as such:** `A2` = replace `1aaa4e2`'s clause (`auto (recommended, spec_specialist)` — the alternative is red by four rules, `D-86`); `A4` = `1aaa4e2` is graded `O1` and never rewritten (`auto`, `D-87`); `A6` = withdrawn for having no object at approval (`D-88`); the `L4` reachability question is replaced by a measured matrix (`D-93`); the landing order against the `achat` plan is an architect ruling (`D-81`).
-
-**Not authorized by this plan:** the merge into the default branch, the `v2.3.0` branch or tag, any `spec/` write beyond `L2` and `L7`, any second component or `Version` bump, the `achat` plan's write, any fix outside `L0`…`L7`, and any claim that a `BLK-*`, `NT-*` or `DB-*` code is closed.
+**Auto, and recorded as such:** `A2` = replace `1aaa4e2`'s clause (`auto
+(recommended, spec_specialist)` — the alternative is red by four rules, `D-86`);
+`A4` = `1aaa4e2` is graded `O1` and never rewritten (`auto`, `D-87`);
 
 ---
 

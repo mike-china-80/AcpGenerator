@@ -113,7 +113,8 @@ Nothing above is a blocking finding. Two of them (`RS-38`, `RS-52`) are the diff
 
 No gate is green, no acceptance check is `Pass` across the board, and no count is claimed outside the three runs §1 names at `d631d01` (CPython 3.14.10, `sqlite3` 3.50.4, cwd `tests/`, skip set ∅, exit 0). No rendered surface, no POSIX mode, no SIGTERM delivery, no image, no provider probe and no egress is claimed; the Ctrl-C instance of `ISO-7-01` is reasoned from the code plus a planted `KeyboardInterrupt`, not delivered (`RS-03`); the reader differential remains self-referential (`RS-30`); the KEV catalogue was consulted at search level and **not** read first-party, so no "no KEV entry in scope" claim is made (`RS-36`).
 
-Files written by this step: this record and `docs/tasks/run-174c396c2829-decisions.md`. Nothing under `spec/`, `old_spec/`, `orchestration/`, `acpgen/`, `achat/`, `tests/`, `agents/`, `docs/design/`, `docs/releases/` or `CHANGELOG.md` was written; both stash entries are untouched; no secret is committed.
+Files written by this step: this record and
+`docs/tasks/run-174c396c2829-decisions.md`.
 
 ---
 
@@ -227,8 +228,6 @@ Every finding below is **advisory**. Severity is assigned on the project's own r
 | `test_web_server` | `Ran 33 tests`, `OK`, exit 0 | 33 ✓ |
 | `test_orchestration_module_manifest` | `Ran 7 tests`, `OK`, exit 0 | 7 ✓ |
 | the landing's four modules, summed | **77**, `OK`, exit 0 | **77 (16/21/33/7) confirmed** |
-| `test_web_models` (asked for in the assignment) | `Ran 17 tests`, `OK`, exit 0 | **not part of `L1`**: this module is `achat_web`'s purchase-component key sets/exit surface (`AC-15`, `D-116`); the landing's fourth module is `test_orchestration_module_manifest` (7). Do not use 17 as an `L1` figure |
-| eleven guard modules `test_spec_blob_pin test_web_ownership test_static_scans test_spec_truthup test_design_checklist test_spec_authority test_orchestration_component_version test_release_docs test_suite_size test_design_asbuilt test_runner_parity` | `Ran 232 tests`, `OK`, exit 0, 47.603 s, skipped 0 | **232 confirmed** |
 | full suite (`-m unittest discover -s . -t .`) | `Ran 1648 tests`, `OK (skipped=11)`, exit 0, 83.449 s | **1648 / skipped=11 confirmed** |
 
 Per-commit item counts, verified without a checkout (`git show <rev>:tests/<m>.py | grep -cE '^    def test_'`): `93fc0ae` `13/13/17/7`, `3c874a8` `16/16/24/7`, `d46cd40` `16/17/29/7`, `9478b21` `16/20/33/7`, `f14f4d9` `16/21/33/7` — every figure the note and the carrier publish reproduces.
@@ -255,7 +254,16 @@ Per-commit item counts, verified without a checkout (`git show <rev>:tests/<m>.p
 
 **Bound to**: `git rev-parse HEAD` = `d631d0152c4e8c436691b7bdb55cd8f87ae53928`; `git diff --name-only f14f4d9..HEAD` = `docs/tasks/run-174c396c2829-decisions.md` only; worktree clean (`git status --porcelain | wc -l` → `0`). Bytes reviewed: `gate.py` `d2faec80…e357fb` (256 L), `reader.py` `6144f6f0…d9bd5c0f` (267 L), `server.py` `27e17801…967f9e11` (319 L), `__init__.py` `44143764…e9b799b`, `assets/index.html` `5a89b21e…85540ea`, `assets/app.css` `6ef894f2…cb3f6c`; tests `test_web_gate.py` `24cb56a7…a1ce2`, `test_web_reader.py` `d61d5a8a…355e94`, `test_web_server.py` `7b028755…798081e6`. Spec blobs re-measured at this commit: authority `47d2e0b8…df323` / 3964 L, component `cc62a748…dd18f` / 549 L.
 
-**Scope deviation I must report first.** The assignment names four files including `orchestration/web/models.py`. That file **does not exist and never has**: `ls orchestration/web/` lists `__init__.py gate.py reader.py server.py assets/`; `find . -name models.py -not -path './.venv/*'` finds only `achat_web/models.py`; `git log --all --oneline -- orchestration/web/models.py` is empty. I read the tier's actual fourth module (`__init__.py`) plus the two modules the tier binds to (`orchestration/views.py` — `runs_text`, `status_lines`, `phase_label`; `orchestration/transcripts.py:567` `check_transcript_path`). The data model the page serves is `orchestration/state.py`'s schema. If a `models.py` was intended, the assignment and the tree disagree and the note should say which.
+**Scope deviation I must report first.** The assignment names four files
+including `orchestration/web/models.py`. That file **does not exist and never
+has**: `ls orchestration/web/` lists `__init__.py gate.py reader.py server.py
+assets/`; `git log --all --oneline -- orchestration/web/models.py` is empty. I
+read the tier's actual fourth module (`__init__.py`) plus the two modules the
+tier binds to (`orchestration/views.py` — `runs_text`, `status_lines`,
+`phase_label`; `orchestration/transcripts.py:567` `check_transcript_path`). The
+data model the page serves is `orchestration/state.py`'s schema. If a
+`models.py` was intended, the assignment and the tree disagree and the note
+should say which.
 
 #### (a) Verdict at `d631d01`
 
@@ -319,7 +327,10 @@ Neither limb is a gate this step waits on (`dev`). Had this been `prod`, the env
 **ISO-7-07 — `D-42`'s git-side limb is half delivered: the rule exists, the check does not**
 
 - **Severity**: Low (verification gap; the class `D-42` calls "a check that cannot fail").
-- **Evidence**: `grep -rn "check-ignore" tests/*.py` → exactly one hit, `tests/test_achat_state.py:603`, covering `.achat-cli/` only. `grep -rn "ls-files" tests/*.py tests/support/*.py` → **no hits**, so the "tracked-file scan for the nine key names and eight shapes" `D-42` promises does not exist. `.acp-orchestrator/` **is** in `.gitignore` and `git ls-files | grep -c acp-orchestrator` → `0`, so the state root is not committed today.
+- `grep -rn "ls-files" tests/*.py tests/support/*.py` → **no hits**, so the
+  "tracked-file scan for the nine key names and eight shapes" `D-42` promises
+  does not exist. `.acp-orchestrator/` **is** in `.gitignore` and `git ls-files
+  | grep -c acp-orchestrator` → `0`, so the state root is not committed today.
 - **Impact**: nothing would redden if a state file, a key or a token were committed under `.acp-orchestrator/`; the nine names (`tests/test_orchestration_redaction.py:146`) have no git-side subject.
 - **Closes when**: one item runs `git check-ignore -v .acp-orchestrator/state.sqlite3` with a positive control, and one runs the nine-name/eight-shape scan over `git ls-files` with a planted violation in a temp clone.
 

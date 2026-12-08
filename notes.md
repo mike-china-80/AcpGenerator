@@ -12,7 +12,7 @@ git switch task/orchestrator-gui-v2.5.0
 REQUEST='release v2.5.0
 Implement spec/orchestrator_gui.md. That file is the request and defines the scope.
 Build on the code already delivered in v2.4.0: fix and extend it, do not rewrite it.
-Priority: R-OG-16, then R-OG-17 with R-OG-12 and R-OG-13, then R-OG-18.
+Priority: R-OG-16, then R-OG-17 with R-OG-12 and R-OG-13, then R-OG-19 and R-OG-18.
 Where a clause of old_spec/acpgen_and_monitor.spec forbids what these ask (module
 list, network family, mutating routes), amend it with an S1 item and re-pin.
 Split into increments if useful; this run delivers every one of them.

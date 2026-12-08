@@ -154,7 +154,6 @@ rsync -a --exclude=.venv --exclude='__pycache__' /mnt/c/DEV/AcpGenerator/ /mnt/c
 
 # counts and suites, cwd = <copy>/tests, PY = /mnt/c/DEV/AcpGenerator/.venv/Scripts/python.exe
 $PY -B -m unittest test_web_gate test_web_reader test_web_server test_orchestration_module_manifest   # 69, OK, 5.5-6.7 s
-$PY -B -m unittest test_spec_blob_pin test_web_ownership test_static_scans test_spec_truthup test_design_checklist \
    test_spec_authority test_orchestration_component_version test_release_docs test_suite_size test_design_asbuilt \
    test_runner_parity                                                                                # 232, OK, 42.7 s
 $PY -B -m unittest discover -s . -t .                                                                # 1640, OK (skipped=11)
@@ -263,7 +262,6 @@ git diff ad35c1f..HEAD                            # the increment, 676 lines
 
 # 1. the landing's four modules and the plan's eleven guard modules
 cd tests && ../.venv/Scripts/python.exe -B -m unittest test_web_gate test_web_reader test_web_server test_orchestration_module_manifest -v
-cd tests && ../.venv/Scripts/python.exe -B -m unittest test_spec_blob_pin test_web_ownership test_static_scans test_spec_truthup test_design_checklist test_spec_authority test_orchestration_component_version test_release_docs test_suite_size test_design_asbuilt test_runner_parity
 cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.py"      # Ran 1640 tests, OK (skipped=11), exit 0
 
 # 2. the environment and its advisory consultation

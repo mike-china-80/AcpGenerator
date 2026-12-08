@@ -179,9 +179,7 @@ Five hunks, Part A §19 only:
    is handed to the spawn, not reported"** with `sandbox.spawn_env` and the
    transport named as the seam.
 3. §19.1's static sentence **loses** `` plus `DISPLAY`, `WAYLAND_DISPLAY`,
-   `XAUTHORITY` `` — struck, not weakened. The GUI-client rationale that
-   sentence carried (monitoring GUI §16, the `achat` client of Part C §6, WSL/WSLg,
-   SSH X11 forwarding) is preserved inside the new grant bullet.
+   `XAUTHORITY` `` — struck, not weakened.
 4. Two new §19.1 bullets: **"The display grant is run-scoped, never an allowlist
    entry"** (`OD-17`, `sandbox.display_grant`, the flag and the MCP property, the
    `run_env` table, the two deletion points, the no-fallback rule, `XAUTHORITY`'s

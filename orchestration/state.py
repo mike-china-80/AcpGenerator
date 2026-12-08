@@ -41,9 +41,7 @@ REGISTER_TABLES = ("questions", "question_options", "audit")
 
 # v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
 # `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
-# write it - and it is deliberately distinct from `achat`'s `0x41434854`, so
-# `achat.monitoring.state.check_identity` refuses this store with its own
-# "belongs to another application" sentence instead of reading it as its own.
+# write it.
 APPLICATION_ID = 0x41434F52
 # The seven tables the base schema owns, plus the register's three.
 STORE_TABLES = frozenset(

@@ -51,8 +51,6 @@ only on reset loads, torn-line hold-back, single tail state per selection,
   reset/append/rotation/error-contract/elision, static scan of `external.py`.
 - `tests/test_agent_control_plane_l5.py`: the §16.5 static scan now also
   covers `orchestration/external.py`.
-- Docs: `CHANGELOG.md`, spec v1.5 header + §13 L5 row, `docs/monitoring.md`,
-  `docs/orchestration.md`, `README.md`.
 
 ## Try it
 
