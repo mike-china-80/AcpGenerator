@@ -93,12 +93,18 @@ class RunningServer:
 
     ``questions`` implies ``running``: the register keys a question on the
     attempt it was asked in, and a run with no attempt has none.
+
+    The root outlives the object (`RG-46`, `RS-210`). It used to be a
+    :class:`tempfile.TemporaryDirectory` deleted in ``close()``/``tearDownClass``,
+    and the tenth review measured a store open refusing inside a class whose own
+    ``setUpClass`` had built that root - so the fixture no longer deletes a root
+    a later item may still read, and the root is left to the system temporary
+    directory, as every ``achat`` fixture already does (`support.seed.new_root`).
     """
 
     def __init__(self, runs=2, build=None, running=True, questions=True,
                  seed_request="seed the console state", verbose=False):
-        self.directory = tempfile.TemporaryDirectory()
-        self.root = Path(self.directory.name) / "state"
+        self.root = new_root() / "state"
         if build is None:
             self.run_ids = seeder.seed(
                 self.root, runs=runs, running=running, questions=questions,
@@ -173,10 +179,11 @@ class RunningServer:
         return b"".join(chunks).decode("latin-1")
 
     def close(self):
+        """Stop the server; the root stays where it was seeded (`RG-46`)."""
+
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=10)
-        self.directory.cleanup()
 
 
 def write_transcript(root, run_id, step, attempt, entries=None, extra_lines=()):
@@ -222,11 +229,33 @@ def sentinel_transcript(root, run_id, step="plan", attempt=1):
 #: that failed is forgotten rather than counted.
 CONNECT_ATTEMPTS = 3
 
-#: How long the fixture waits between two attempts. Short enough that three cost
-#: a fraction of a second on an unloaded box, long enough to outlast the transient
-#: OS refusal that produced `sqlite3.OperationalError: unable to open database
-#: file` in two of six full-discover runs at `35567bb`.
-CONNECT_RETRY_SECONDS = 0.05
+#: How long the fixture waits before each retry, in seconds (`RG-46`). The earlier
+#: shape waited a flat 0.05 s, so the whole window was 0.10 s - and the tenth
+#: review measured the condition outliving it. The pauses grow, so the third
+#: attempt lands 1.05 s after the first refusal instead of 0.10 s.
+CONNECT_PAUSES = (0.05, 1.0)
+
+
+def _stat_sentence(label, path):
+    """``label=<kind>``, or the platform's own reason when the stat refused.
+
+    `RS-209`: `Path.is_file()`/`is_dir()` swallow `OSError`, so the live
+    occurrence read `file_exists=False directory_exists=False` and "removed",
+    "unreadable" and "unstatable" were indistinguishable (`RG-46`).
+    """
+
+    try:
+        stat = os.stat(path)
+    except OSError as refused:
+        reason = f"{type(refused).__name__}:{refused.errno}"
+        winerror = getattr(refused, "winerror", None)
+        if winerror is not None and winerror != refused.errno:
+            reason = f"{reason}:{winerror}"
+        return f"{label}=unstatable:{reason}"
+    return (
+        f"{label}="
+        f"{'directory' if (stat.st_mode & 0o170000) == 0o040000 else 'file'}"
+    )
 
 
 def store_diagnostics(state_file, error=None):
@@ -237,6 +266,11 @@ def store_diagnostics(state_file, error=None):
     would hide the next occurrence the same way this one was hidden, so the last
     failure carries the path, whether the file and its directory exist **at that
     instant**, the interpreter, and whatever error attributes the platform set.
+
+    `RG-46`: "exist" was the wrong question to ask with `Path.is_file()`/
+    `is_dir()`, which report `False` for *any* `OSError`. Each subject now carries
+    the `os.stat` outcome beside it, so an occurrence says whether the store was
+    removed, unreadable, or unstatable (`RS-209`).
     """
 
     state_file = Path(state_file)
@@ -246,10 +280,22 @@ def store_diagnostics(state_file, error=None):
         if getattr(error, name, None) is not None
     ]
     detail = (
-        f"path={state_file} file_exists={state_file.is_file()} "
-        f"directory_exists={state_file.parent.is_dir()} os.name={os.name}"
+        f"path={state_file} file_exists={_exists(state_file)} "
+        f"directory_exists={_exists(state_file.parent)} os.name={os.name} "
+        f"{_stat_sentence('file_stat', state_file)} "
+        f"{_stat_sentence('directory_stat', state_file.parent)}"
     )
     return f"[{detail}{' ' + ' '.join(attributes) if attributes else ''}]"
+
+
+def _exists(path):
+    """Whether ``os.stat`` accepts ``path`` - the answer `Path.exists()` hides."""
+
+    try:
+        os.stat(path)
+    except OSError:
+        return False
+    return True
 
 
 def connect(root):
@@ -261,6 +307,9 @@ def connect(root):
     reproduce. The last failure is re-raised with :func:`store_diagnostics`
     attached, so an occurrence the retry does not absorb is diagnosable from the
     failure line alone.
+
+    The window spans `CONNECT_PAUSES`, 1.05 s rather than 0.10 s, because at
+    `7671b43` the condition outlived three attempts 0.05 s apart (`RG-46`).
     """
 
     state_file = Path(root) / STATE_FILE
@@ -271,9 +320,10 @@ def connect(root):
         except sqlite3.Error as error:
             last = error
             if attempt < CONNECT_ATTEMPTS:
-                time.sleep(CONNECT_RETRY_SECONDS)
+                time.sleep(CONNECT_PAUSES[attempt - 1])
     raise type(last)(
-        f"{last}; {CONNECT_ATTEMPTS} attempts on the fixture's store "
+        f"{last}; {CONNECT_ATTEMPTS} attempts on the fixture's store over "
+        f"{sum(CONNECT_PAUSES):.2f} s "
         f"{store_diagnostics(state_file, last)}"
     ) from last
 

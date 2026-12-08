@@ -143,11 +143,17 @@ def seeded_with_hostile_values(root):
 
 
 class RunningServer:
-    """One seeded root, one loopback server on a free port, one thread."""
+    """One seeded root, one loopback server on a free port, one thread.
+
+    The root outlives this object (`RG-46`): it used to be a
+    :class:`tempfile.TemporaryDirectory` deleted in ``close()``, and a class
+    whose own ``setUpClass`` built a root then measured a store open refusing
+    inside it at `7671b43`. The root is left where the seeder wrote it, as
+    `support.seed.new_root` already leaves every ``achat`` fixture's root.
+    """
 
     def __init__(self, runs=2, build=None):
-        self.directory = tempfile.TemporaryDirectory()
-        self.root = Path(self.directory.name) / "state"
+        self.root = fixtures.new_root() / "state"
         if build is None:
             self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
         else:
@@ -161,10 +167,11 @@ class RunningServer:
         self.thread.start()
 
     def close(self):
+        """Stop the server; the root stays where it was seeded (`RG-46`)."""
+
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=10)
-        self.directory.cleanup()
 
     def request(self, method, path, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -225,7 +232,11 @@ class FixtureStoreOpenTests(unittest.TestCase):
                 )
             finally:
                 connection.close()
-            self.assertEqual(len(attempts), fixtures.CONNECT_ATTEMPTS, attempts)
+            self.assertEqual(len(attempts), 3, attempts)
+            self.assertEqual(
+                len(attempts), fixtures.CONNECT_ATTEMPTS,
+                "the constant the failure sentence prints (`RG-49`)",
+            )
             self.assertEqual(fixtures.snapshot(root)["runs"], 1,
                              "the snapshot reads the retried store")
 
@@ -247,16 +258,92 @@ class FixtureStoreOpenTests(unittest.TestCase):
                 calls.append(args)
                 raise refused
 
-            with mock.patch.object(fixtures.sqlite3, "connect", always_refused):
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep"):
                 with self.assertRaises(sqlite3.OperationalError) as caught:
                     fixtures.connect(root)
         sentence = str(caught.exception)
-        self.assertEqual(len(calls), fixtures.CONNECT_ATTEMPTS, sentence)
+        self.assertEqual(len(calls), 3, sentence)
+        self.assertEqual(
+            len(calls), fixtures.CONNECT_ATTEMPTS,
+            "the constant the failure sentence prints (`RG-49`)",
+        )
         self.assertIn(str(state_file), sentence)
         self.assertIn(f"os.name={os.name}", sentence)
         self.assertIn("file_exists=False", sentence)
         self.assertIn("directory_exists=True", sentence)
         self.assertIn("unable to open database file", sentence)
+
+    def test_the_window_is_wider_than_the_condition_it_absorbs(self):
+        """`RG-46`: three attempts 0.05 s apart was a 0.10 s window, and the
+        tenth review measured the store refusal outliving it at `7671b43`.
+
+        Measured from the shipped loop rather than read off the constant: the
+        pauses the loop actually takes are recorded and must span more than the
+        window the review measured the condition outliving.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            seeder.seed(root, runs=1, running=False, questions=False)
+            refused = sqlite3.OperationalError("unable to open database file")
+            pauses = []
+
+            def always_refused(*args, **kwargs):
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep", pauses.append):
+                with self.assertRaises(sqlite3.OperationalError):
+                    fixtures.connect(root)
+        self.assertEqual(len(pauses), 2, pauses)
+        self.assertGreater(sum(pauses), 0.1,
+                           f"the window the retry spans: {pauses}")
+
+    def test_the_diagnostic_names_why_the_stat_refused(self):
+        """`RG-46`, `RS-209`: two `False` facts cannot tell absent from unstatable.
+
+        `Path.is_file()`/`is_dir()` swallow `OSError`, so the live occurrence in
+        the tenth review read `file_exists=False directory_exists=False` whether
+        the root had been removed, could not be read, or could not be stat-ed.
+        Each subject now carries its own `os.stat` outcome.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "gone"
+            refused = sqlite3.OperationalError("unable to open database file")
+
+            def always_refused(*args, **kwargs):
+                raise refused
+
+            with mock.patch.object(fixtures.sqlite3, "connect", always_refused), \
+                 mock.patch.object(fixtures.time, "sleep"):
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    fixtures.connect(root)
+        sentence = str(caught.exception)
+        self.assertIn("file_exists=False", sentence)
+        self.assertIn("directory_exists=False", sentence)
+        self.assertIn("file_stat=unstatable:FileNotFoundError", sentence)
+        self.assertIn("directory_stat=unstatable:FileNotFoundError", sentence)
+        with tempfile.TemporaryDirectory() as directory:
+            present = fixtures.store_diagnostics(Path(directory) / "absent")
+        self.assertIn("directory_stat=directory", present)
+        self.assertNotIn("directory_stat=unstatable:", present)
+
+    def test_the_root_outlives_the_fixture_that_served_it(self):
+        """`RG-46`: the root is no longer a `TemporaryDirectory` a tearDown deletes.
+
+        The tenth review measured a store open refusing inside a class whose own
+        `setUpClass` had built the root, and the only code that can delete a live
+        root is the fixture's own cleanup. It is gone: the root is left where the
+        seeder wrote it, as every `achat` fixture already leaves its root.
+        """
+
+        running = RunningServer(runs=1)
+        store = Path(running.root) / fixtures.STATE_FILE
+        running.close()
+        self.assertTrue(store.is_file(), store)
+        self.assertEqual(fixtures.snapshot(running.root)["runs"], 1)
 
 
 class PageTests(unittest.TestCase):

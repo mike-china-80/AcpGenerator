@@ -1283,10 +1283,13 @@ class MutatingRouteTests(unittest.TestCase):
             with mock.patch("orchestration.web.client.request",
                             side_effect=AssertionError("a service call")):
                 planted_status, planted_text = self.stalled(head, payload[10:], self.STALL_PAUSE)
-        self.assertEqual(
-            (planted_status, planted_text), (0, ""),
-            self.plant_message(planted_status, planted_text),
-        )
+        # Two assertions, not one tuple: `unittest` renders a tuple comparison as a
+        # diff and appends the sentence after it, so no carrier could quote the
+        # `403 != 0 : …` line the shipped item actually emits (`RG-50`).
+        self.assertEqual(planted_status, 0,
+                         self.plant_message(planted_status, planted_text))
+        self.assertEqual(planted_text, "",
+                         self.plant_message(planted_status, planted_text))
 
     def test_both_stall_misses_name_their_own_cause(self):
         """`RG-40`: the message branches on what the client saw, and both items use it.
