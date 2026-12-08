@@ -3976,7 +3976,7 @@ in prose and the naive count does not reproduce.
 
 35. **S1-35 - the Part C pointer names the component's path.** The pointer and
     `R-A-07` still gave the path `monitoring.spec` had before it moved to
-    `old_spec/`, and the link was dead. No requirement id is minted and no rule
+    `old_spec/`; its dead link is removed. No requirement id is minted and no rule
     changes; the `S1` markers run to 35.
 
 Two consequences worth stating once, because they are easy to lose:
@@ -3994,7 +3994,7 @@ Two consequences worth stating once, because they are easy to lose:
 ## Part C — Programme monitoring
 
 Read the `achat` monitoring component in
-[old_spec/monitoring.spec](monitoring.spec) and amend it there. That file is
+`old_spec/monitoring.spec` and amend it there. That file is
 the component's single live text from this landing on: it holds the eleven
 `achat` verbs, the two-phase control tokens, the `0600` transcript permission,
 the log and exit-code rules, the local GUI, the MCP server, and the refusal that
