@@ -1,0 +1,108 @@
+"""The release's suite floor, measured where it can redden (`RD-291`).
+
+``tests/test_suite_size.py`` carries ``MIN_TESTS = 55``, a floor fixed at ``L0``.
+It would let a commit delete sixteen hundred tests and stay green. This module is
+the release's own floor: the gate interpreter collected **1723** tests at
+`762b96e` (3.14.10, `Ran 1723 ... OK`), and this landing raises that figure with
+each increment.
+
+Two readings, kept apart on purpose (`L8`):
+
+* the **gate reading** is what the runner reports - `Ran N` on the 3.14.10
+  interpreter. It is recorded in the note, never re-derived here;
+* the **census** below counts the test methods the tree carries by scanning the
+  files, so it needs no import and no second discovery. It is a *proxy*: it
+  counts `def test_` definitions on disk (1726 at `762b96e`) and a deleted test
+  reddens it. A skipped or generated test is counted here and not by the runner,
+  which is why the two numbers differ and why neither is called the other.
+
+The census interpreter is not a verdict (`RD-293`): `/usr/bin/python3` 3.11.16
+collects fewer modules (the `ruamel` peers are absent), so a floor asserted there
+would measure the environment. The floor is asserted on the gate interpreter only
+and skipped elsewhere with its named reason, and the skip is recorded.
+"""
+
+import ast
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.contracts as contracts  # noqa: E402
+
+#: The interpreter the gate is measured with, as its `major.minor` string.
+GATE_INTERPRETER = "3.14"
+
+#: The floor itself, declared in one place (`tests/support/contracts.py`).
+FLOOR = contracts.SUITE_FLOOR
+
+
+def test_methods(directory):
+    """``(count, files)``: every ``def test_*`` a ``test_*.py`` under ``directory`` carries."""
+
+    total = 0
+    files = []
+    for path in sorted(Path(directory).glob("test_*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:  # pragma: no cover - a broken module reddens elsewhere
+            continue
+        found = sum(
+            1
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+        )
+        total += found
+        files.append((path.name, found))
+    return total, files
+
+
+class SuiteFloorTests(unittest.TestCase):
+    """The tree carries at least the release's floor of tests."""
+
+    def setUp(self):
+        self.total, self.files = test_methods(TESTS_DIR)
+
+    def test_the_floor_is_the_release_figure(self):
+        self.assertEqual(FLOOR, 1723, "the floor is the release's own count")
+
+    def test_the_tree_carries_at_least_the_floor(self):
+        if sys.version_info[:2] < tuple(int(part) for part in GATE_INTERPRETER.split(".")):
+            self.skipTest(
+                f"census interpreter {sys.version.split()[0]}: the floor is asserted "
+                f"on {GATE_INTERPRETER} only (BLK-GATE-CENSUS)"
+            )
+        self.assertTrue(self.files, "the scan's file set must be non-empty first")
+        self.assertGreaterEqual(
+            self.total,
+            FLOOR,
+            f"the tests tree carries {self.total} test methods, below the floor {FLOOR}",
+        )
+
+    def test_a_deleted_test_lowers_the_census(self):
+        # The paired control: the same scan over a copy with one test removed
+        # reads one fewer, so the floor above is not a number compared with itself.
+        with tempfile.TemporaryDirectory() as scratch:
+            copy = Path(scratch) / "tests"
+            copy.mkdir()
+            (copy / "test_plant.py").write_text(
+                "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                "    def test_one(self):\n        pass\n\n"
+                "    def test_two(self):\n        pass\n",
+                encoding="utf-8",
+            )
+            before, _ = test_methods(copy)
+            (copy / "test_plant.py").write_text(
+                "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                "    def test_one(self):\n        pass\n",
+                encoding="utf-8",
+            )
+            after, _ = test_methods(copy)
+        self.assertEqual(before, 2, "the planted module carries two tests")
+        self.assertEqual(after, 1, "removing one lowers the census by one")

@@ -18,6 +18,8 @@ The run launched from the block in [notes.md](../../notes.md) implements it.
 | --- | --- | --- | --- |
 | Previous pin | `045643f` | `a01dee043df33297177df1098cb055e24161eecbc83b1fb97fd71bd6a94abf25` | 4605 |
 | Earlier pin | `678e674` | `b62f4f9b1ab674c37d52845c4e02f23fb0d232b74e0c507fa2a4127f109cc777` | 4609 |
+| v2.4.0 pin | `c0f48f4` | `7e5988f415e5727be3d1d0b2d05c54e20497009ac2316eb4aa982f8f80adf94c` | 4554 |
+| This run's amendment write (P0) | `d1a4e73` | `e3c5db54d5577dd4473f3c4b21356bd78c8318a4df2c15c3ecf69fa53575461a` | 4662 |
 | New pin | `c0f48f4` | `7e5988f415e5727be3d1d0b2d05c54e20497009ac2316eb4aa982f8f80adf94c` | 4554 |
 
 The blob differs, so the specification gate and the ITSO verdict are owed at the

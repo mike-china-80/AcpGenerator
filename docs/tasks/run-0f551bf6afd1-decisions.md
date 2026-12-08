@@ -61,6 +61,17 @@ team_lead again). The rows below are what the review changed.
 
 ---
 
+## 2a. Implement-phase decisions
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-296 | The amendment write is `S1-42`..`S1-46` as the plan words it, plus the working specification's version table and the `step`/`phase` harmonisation of `R-OG-19.1`-`19.4` and `R-OG-20.2`-`20.4`; `R-OG-20.1`'s window wording is untouched (`RD-282`) | the plan's P0 increment names each edit, and `RD-294` records the harmonisation; the request's own clause text keeps the reading `RD-282` protects | — | — |
+| RD-297 | The specification gate's measurable checks (`test_spec_truthup`, `test_spec_blob_pin`, `test_spec_authority`, `test_release_docs`, `test_static_scans`, `test_carrier_figures`) pass at the new pin; the ITSO verdict at the new blob is recorded as **owed in review**, not as taken | in `dev` nothing blocks and no role's verdict is taken by the implement step; a verdict recorded as taken would be a false claim (`L17`) | — | RS-275 |
+| RD-298 | `tests/support/contracts.py` carries the closed sets `AGENT_STEPS`, `RUN_PHASES`, `MUTATING_ACTIONS`, `LAUNCH_ENV_KEYS`, `SUITE_FLOOR = 1723`, `LAST_S1_ITEM = 46` and `LAST_REQUIREMENT = R-A-60`; `tests/test_v250_floor.py` counts `def test_` definitions by AST (1726 on disk) instead of re-discovering the suite inside the running one | a second `discover()` inside a running suite re-imports every module and measures the loader rather than the tree; the two readings are stated apart (`L8`) and the AST census reddens on a deleted test | — | RS-274 |
+| RD-299 | `tests/test_carrier_figures.py` opens with the rows P0 can already regenerate - the authority's pair, the last `S1` marker, the last requirement id, the request's 18 clauses and the mirror's identifier set - and each later increment adds its own row | a figure row that cannot regenerate its figure is not written as a figure (`L1`); the file is created here because three lessons and `RD-279` rested on a file that did not exist | — | — |
+
+---
+
 ## 3. Reservations opened in `dev`
 
 Owner in parentheses, reopen condition after the semicolon. A reservation is
@@ -83,6 +94,8 @@ closed by measurement, never by a later review's opinion.
 | RS-271 | The 3.11.16 gate is a census, never a verdict; its 21 failures and 17 runtime errors are unclassified until I7's table | tester | I7 writes the per-module table with a cause per row |
 | RS-272 | A browser opens a window or a tab; `target`/`rel` is measured, the opened surface is not (`BLK-WEB-RENDER`) | product_designer | a manual pass over one preview opens the window and records what it got |
 | RS-273 | The `state.sqlite3` handle and `worker_lock` stay on the 9p mount while only the socket moves (architect's advisory) | architect | an open+lock is measured on the mount, or the state root moves |
+| RS-274 | The suite floor is asserted by an AST census of `def test_` (1726 at the pin) while the gate reports 1723 collected; the two readings differ by the tests the loader does not collect | tester | a runner-reported count is captured into a file the suite reads, so one number serves both |
+| RS-275 | The ITSO verdict at the `S1-42`..`S1-46` blob is owed, not taken: the implement step records the gate's measurable checks only | itso | the review phase re-issues the verdict at this blob |
 
 ---
 
