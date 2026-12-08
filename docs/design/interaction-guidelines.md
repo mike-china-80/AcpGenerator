@@ -279,6 +279,12 @@ closing it returns focus to the button that opened it; a refresh moves no focus.
 skip link, the navigation, the toggle and the page's own controls is the whole
 keyboard surface, and `2.4.3` is asserted by declaring no positive `tabindex`.
 
+**The confirmation.** One `<dialog id="confirm">`, titled `Confirm this action`,
+whose copy names the verb and the run - `Confirm <verb> for run <run id>?` - and
+whose two buttons read `Cancel` and `Confirm`. `Cancel` takes the focus when the
+dialog opens and closing it returns focus to the button that opened it, so the
+safe choice is the default (`R-OG-8.1`).
+
 **Error templates.** The console's own refusals, quoted verbatim:
 
 | Template | Where |
@@ -286,4 +292,14 @@ keyboard surface, and `2.4.3` is asserted by declaring no positive `tabindex`.
 | `Error: the host-side write service is unavailable.` | a mutating row with the service absent (`R-OG-8.6`) |
 | `Error: the console page could not bind its loopback port.` | a bind that fails after the gate admitted the store |
 | `Error: the host-side write service could not bind its loopback port.` | the service's own bind |
-| `Error: the host-side write service already holds service.sock.` | a second `serve` on the same root |
+| `Error: The host-side write service already holds service.sock.` | a second `serve` on the same root |
+
+The service's sentences are its own and carry the reason after the colon, so the
+served page never invents wording:
+
+| Template | Where |
+| --- | --- |
+| `The host-side write service is unavailable: this host has no AF_UNIX.` | `bridge.REFUSAL_FAMILY`, no family on this host (`RD-66`) |
+| `The host-side write service is unavailable: no endpoint at the declared path.` | `bridge.REFUSAL_ABSENT`, nothing listening |
+| `The host-side write service is unavailable: the endpoint refused the connection.` | `bridge.REFUSAL_UNREACHABLE`, the endpoint refused, or a peer that timed out |
+| `The request line is too long for the service.` | `bridge.REFUSAL_TOO_LARGE`, one line over `MAX_REQUEST_BYTES` |

@@ -146,13 +146,25 @@ class RunningServer:
         return status, json.loads(body)
 
     def raw(self, payload):
-        """Send bytes as they are, so an absent `Host` or a huge header is expressible."""
+        """Send bytes as they are, so an absent `Host` or a huge header is expressible.
+
+        An oversized request line makes the tier answer and close while bytes are
+        still in flight, and Windows reports the trailing reset as an abort on the
+        next `recv`. What arrived before it is the answer; a reset before any byte
+        leaves the caller with an empty string, which reddens its status assertion.
+        """
 
         with socket.create_connection(("127.0.0.1", self.port), timeout=10) as connection:
-            connection.sendall(payload)
+            try:
+                connection.sendall(payload)
+            except (ConnectionResetError, ConnectionAbortedError):
+                pass
             chunks = []
             while True:
-                chunk = connection.recv(65536)
+                try:
+                    chunk = connection.recv(65536)
+                except (ConnectionResetError, ConnectionAbortedError):
+                    break
                 if not chunk:
                     break
                 chunks.append(chunk)

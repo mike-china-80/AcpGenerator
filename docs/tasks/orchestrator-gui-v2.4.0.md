@@ -27,7 +27,13 @@ Eight increments, all landed on the task branch in this run (`R-A-55`).
 | `W4` | the provider cards, the Ollama card, the selection rule, the five refusal rows | `013653a` | landed |
 | `W5` | `orchestration/bridge.py`, the three additive `state.py` methods | `8835a4a` | landed with `W6` (see §10) |
 | `W6` | `web/client.py`, the three mutating rows, the `503` limb, the header totality | `8835a4a` | landed |
-| `W7` | this note, the register, the release document, the design artifacts | this commit | landed |
+| `W7` | this note, the register, the release document, the design artifacts | `e8252ba` | landed |
+
+The designer and ITSO findings on this step are closed in a follow-up commit on
+the same branch, without touching the increments: socket timeouts on both ends of
+the service, the symlink check ahead of `resolve()`, the audit row as the
+injection point, `414`/`501`/`505` measured off the wire, and the document
+corrections of §4 and `§6` of the interaction guidelines (`RS-106`…`RS-112`).
 
 ## 2. What runs today
 
@@ -62,15 +68,17 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1927 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
+| Project driver, full discover | `Ran 1931 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met (`RD-80`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
 | Mutating rows on this host | all three answer `503`, one sanitised `Error: ` line each, store byte-identical (`RS-72`) |
 | Transport seam | one round trip at `socket.socketpair()` and the named refusal on the absence branch, no endpoint byte created on either (`RD-66`) |
+| Wedged peer | a service that connects and never answers raises the one unavailability, and the reading loop ends on its own timeout; both proved with the timeout patched to 0.05 s |
+| Header totality | `400` (malformed line), `414` (70 000-byte request line), `501` (`TRACE`) and `505` (`HTTP/9.9`) each carry the five headers, `nosniff`, `X-Frame-Options: DENY` and no `Server:` line |
 | Authority and working spec | unchanged: `1f721272…5420`, 4572 lines and `efceb487…c49ea`, 626 lines; no re-pin owed |
 | `docker` under `tests/` and `orchestration/web/` | zero occurrences |
-| Key absence | no suffix of four or more characters of a planted key in a body, a log line, an `audit` row or the store bytes; none of the nine names tracked |
+| Key absence | five read bodies, the stderr stream and the service's reply carry no suffix of four or eight characters of the planted key; the audit row carries an eight-character prefix and no token; the store **does** hold the planted key, because redaction happens at read and not at write (the paired control); none of the nine names is tracked by git |
 | Clean tree after the suite | confirmed before each commit |
 
 ## 5. What this cycle does not claim
@@ -81,7 +89,8 @@ model count or native tool-call probe; no rendered pixel, contrast measurement o
 assistive-technology pass (`RS-04`); no `0600`/`0700` evidence (`RS-02`); no live
 agent spawn; no real `AF_UNIX` bind (`RS-72`); no security clearance (`RS-14`); no
 repo-wide key-name scan beyond the five measured paths (`RS-64`); no rotation or
-launch audit row (`RS-94`).
+launch audit row (`RS-94`); no peer-uid check of the caller (`RS-106`); no
+rendered-title distinction per record (`RS-110`).
 
 ## 6. Decisions taken in this step
 
@@ -132,19 +141,19 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | --- | --- | --- |
 | `test_web_routes` | `W0` | 24 |
 | `test_web_read_api` | `W1` | 43 |
-| `test_web_pages` | `W2` | 27 |
+| `test_web_pages` | `W2` | 28 |
 | `test_web_hygiene` | `W2` | 37 |
 | `test_web_profiles` | `W3` | 24 |
 | `test_web_providers` | `W4` | 29 |
-| `test_web_service` | `W5` | 43 |
-| `test_web_security` | `W6` | 37 |
+| `test_web_service` | `W5` | 45 |
+| `test_web_security` | `W6` | 38 |
 
 ## 10. The validate checklist, item by item
 
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1927 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
+| 2 | full discover | `Ran 1931 tests`, `OK (skipped=11)`, exit 0 — floor 1860 met |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured | `Ran 196 tests`, `OK`, `skipped=0` (the plan's review measured 193 on the set as it stood then) |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
@@ -173,3 +182,13 @@ what the check printed before the change landed.
 | the reference scan (`R-OG-4.6`) | `AssertionError: 'stop' and 'resume' are not local paths` — a `data-action` matched an `action=` scan, so the scan was tightened to a reference attribute with a lookbehind and a test now asserts the difference |
 | the MCP mirror set (`R-OG-5.8`) | `AssertionError: 11 != 10` — the four read tools are `orchestration_*`-prefixed, so the mirror table gained `MIRROR_TOOL_NAMES` |
 | the component set (`RD-86`) | `test_design_checklist` compares the inventory's names with a declared frozenset, so the seven web rows reddened it until the set was widened in the same commit |
+| the index's recommended marker (`R-OG-6.1`) | the served `/` carried no `(recommended)` at all - `AssertionError: 0 != 1` - because `render_page` did not render the questions block, so the block landed together with the assertion |
+
+Four assertions added at the review's close-out were green on their first run -
+the no-positive-`tabindex` scan, the `414`/`501`/`505` statuses, the wedged peer
+and the audit row as the injection point. They measure behaviour that was already
+there, so they are measurements rather than guard moves. The two code changes
+they accompany are `SOCKET_TIMEOUT_SECONDS` on both ends of the connection (so a
+peer that accepts and never answers becomes the one unavailability) and the
+symlink check moved ahead of `resolve()` in the rotation walk; neither alters a
+served byte.

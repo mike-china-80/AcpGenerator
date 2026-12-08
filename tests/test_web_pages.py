@@ -52,6 +52,7 @@ DOCUMENTS = (
 
 HEADING = re.compile(r"<h([1-6])[ >]")
 SUBRESOURCE = re.compile(r'(?:src|href)="([^"]+)"')
+TABINDEX = re.compile(r'tabindex="(-?\d+)"')
 
 
 def page_rows():
@@ -161,6 +162,15 @@ class DocumentMatrixTests(unittest.TestCase):
                 self.assertNotIn("<script>", body)
                 self.assertNotIn("onclick", body)
                 self.assertNotIn("type=\"password\"", body)
+
+    def test_no_document_carries_a_positive_tabindex(self):
+        """`interaction-guidelines.md` §6: the tab order is the markup's, never a number."""
+
+        for pattern, _title, _refresh in live_documents():
+            with self.subTest(document=pattern):
+                _path, body = self.body(pattern)
+                for value in TABINDEX.findall(body):
+                    self.assertLessEqual(int(value), 0, f"tabindex={value} in {pattern}")
 
 
 class RefreshToggleTests(unittest.TestCase):
@@ -339,8 +349,12 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertNotIn("question", pattern)
 
     def test_the_recommended_marker_renders_on_exactly_one_option(self):
-        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
-        self.assertEqual(body.count("(recommended)"), 1)
+        """`R-OG-6.1`: one recommended option, on the run page and on the index."""
+
+        for path in (f"/runs/{self.run_id}", "/"):
+            with self.subTest(document=path):
+                _status, _headers, body = self.running.get(path)
+                self.assertEqual(body.count("(recommended)"), 1)
 
 
 class RendererUnitTests(unittest.TestCase):

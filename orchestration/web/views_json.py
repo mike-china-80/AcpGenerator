@@ -181,10 +181,20 @@ def escaped(value):
 
 
 def runs(store):
-    """`GET /api/runs`: every run with its id, kind, intention, phase and date."""
+    """`GET /api/runs`: every run with its id, kind, intention, phase, state and date.
 
-    rows = [_row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])}
-            for run in store.list_runs()]
+    The state word is the one :func:`orchestration.views.run_state` decides, so a
+    poll that rewrites the page's State column writes the value the server
+    rendered and never the phase word (`R-OG-6.1`).
+    """
+
+    rows = []
+    for run in store.list_runs():
+        state, _current = views.run_state(store, run["id"])
+        rows.append(_row(run, RUN_FIELDS) | {
+            "phase": views.phase_label(run["phase"]),
+            "state": state,
+        })
     return {"count": len(rows), "runs": rows}
 
 

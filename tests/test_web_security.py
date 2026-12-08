@@ -420,6 +420,30 @@ class HeaderTotalityTests(unittest.TestCase):
             with self.subTest(header=name):
                 self.assertIn(name, headers)
 
+    def test_every_library_status_carries_the_same_five_headers(self):
+        """`RD-68`: `414`, `501` and `505` are measured, not assumed.
+
+        The base class picks the status itself in all four cases; the override is
+        only worth its name if each one is read off the wire.
+        """
+
+        authority = self.running.authority.encode()
+        host = b"Host: " + authority + b"\r\n"
+        cases = {
+            414: b"GET /" + b"a" * 70000 + b" HTTP/1.1\r\n" + host + b"\r\n",
+            501: b"TRACE / HTTP/1.1\r\n" + host + b"\r\n",
+            505: b"GET / HTTP/9.9\r\n" + host + b"\r\n",
+        }
+        for expected, payload in cases.items():
+            with self.subTest(status=expected):
+                head = self.running.raw(payload).split("\r\n\r\n", 1)[0]
+                status_line = head.splitlines()[0]
+                self.assertEqual(int(status_line.split(" ")[1]), expected, status_line)
+                for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                             "Referrer-Policy", "Cache-Control", "X-Frame-Options"):
+                    self.assertIn(f"{name}:", head)
+                self.assertNotIn("Server:", head)
+
     def test_a_malformed_request_line_answers_one_status_with_the_headers(self):
         raw = self.running.raw(b"BADLINE\r\n\r\n")
         head = raw.split("\r\n\r\n", 1)[0]

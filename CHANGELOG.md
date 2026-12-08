@@ -23,8 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `orchestration/web/views_json.py`: every served projection, JSON and escaped
   HTML, from a received opener and never from one it opens itself.
 - `orchestration/bridge.py`: the host-side write service — one `Store` per
-  mutation under the run's own lock, the single-use token minted, held and spent
-  in the same transaction as the mutation and the audit row, rotation with a
+  mutation under the run's own lock, the single-use token minted under that lock
+  and spent inside the transaction that carries the mutation and the audit row
+  (so a failure rolls all three back), rotation with a
   lock-free dry run and `O_EXCL` archives, and flow launch with the clause's own
   argv, `cwd`, `DEVNULL` and minimal environment.
 - `orchestration/web/client.py`: the connector, which connects and never mints,

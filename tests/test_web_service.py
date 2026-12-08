@@ -9,7 +9,8 @@ Six subjects, each with its paired control:
   spent once, and refused when expired or reused (`R-OG-14.3`, `RS-96`);
 * the **transport seam** (`RD-66`): a round trip at `socket.socketpair()` and the
   named refusal when the family is absent, with no endpoint byte created and the
-  store digest unchanged on both branches (`RS-72`);
+  store digest unchanged on both branches (`RS-72`), and a wedged peer on either
+  side ending in the one unavailability rather than a hang (`RD-68`);
 * **rotation** (`R-OG-14.2`): the dry run moves nothing, a running attempt answers
   `running_attempts`, a second rotation creates a distinct archive, a symlink is
   skipped, runs are enumerated first and a held lock is skipped rather than
@@ -133,9 +134,16 @@ class OneStoreOneLockTests(unittest.TestCase):
         self.assertEqual(rows[0][1], 1, "the one token was spent")
 
     def test_an_injected_failure_leaves_none_of_the_three(self):
+        """`RS-95`: the failure is injected at the audit row, the last of the three.
+
+        Planting it in the audit write is what proves the whole transaction: the
+        spend has already been consumed when the row fails, so a surviving spend
+        would be visible here (`R-OG-14.1`).
+        """
+
         before_audit = audit_count(self.root)
         with mock.patch.object(
-            state.Store, "consume_token_in_transaction",
+            state.Store, "audit",
             side_effect=state.WorkflowError("injected"),
         ):
             reply = bridge.handle(
@@ -303,6 +311,32 @@ class TransportSeamTests(unittest.TestCase):
         self.assertEqual(reply["code"], bridge.DECLINED)
         self.assertEqual(run_row(self.root, self.run_id)["paused"], 0)
 
+    def test_a_silent_service_becomes_the_one_unavailability(self):
+        """`RD-68`: a peer that connects and never answers is a `503`, not a hang.
+
+        `AF_UNIX` is absent on this host, so the endpoint is planted: the pair
+        stands in for the served socket and the service simply never answers.
+        """
+
+        from orchestration.web import client
+
+        served, caller = socket.socketpair()
+        with served, caller:
+            caller.settimeout(0.05)
+            with mock.patch.object(client, "connect", lambda root: caller):
+                with self.assertRaises(client.ClientUnavailable):
+                    client.request(self.root, {"action": "read"})
+            self.assertEqual(caller.fileno(), -1, "the caller closed the socket it opened")
+
+    def test_a_silent_client_does_not_wedge_the_service_thread(self):
+        """`R-OG-8.6`: the reading loop ends on its own timeout and raises nothing."""
+
+        server_end, client_end = socket.socketpair()
+        with server_end, client_end:
+            with mock.patch.object(bridge, "SOCKET_TIMEOUT_SECONDS", 0.05):
+                self.assertIsNone(bridge.serve_connected(server_end, self.root))
+            self.assertEqual(run_row(self.root, self.run_id)["paused"], 0)
+
     def test_the_reply_is_one_json_line(self):
         self.assertIn("\n", json.dumps({"code": bridge.OK}) + "\n")
         server_end, client_end = socket.socketpair()
@@ -453,18 +487,27 @@ class RotationTests(unittest.TestCase):
         try:
             link.symlink_to(target)
         except (OSError, NotImplementedError):
-            self.skipTest("this host cannot create a symlink") if False else None
+            # This host cannot create a symlink, so the branch is planted rather
+            # than skipped: Windows-like hosts take the same code path.
+            link.write_text("x" * 64, encoding="utf-8")
+            real_is_symlink = Path.is_symlink
+            with mock.patch.object(
+                Path, "is_symlink",
+                lambda candidate: (
+                    True if candidate.name == "linked.jsonl" else real_is_symlink(candidate)
+                ),
+            ):
+                reply = bridge.handle(
+                    self.root,
+                    {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True},
+                )
+        else:
             reply = bridge.handle(
                 self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
             )
-            self.assertEqual(reply["code"], bridge.OK)
-            return
-        reply = bridge.handle(
-            self.root, {"action": "rotate", "max_bytes": 1, "dry_run": True, "confirm": True}
-        )
-        self.assertEqual(reply["code"], bridge.OK)
+        self.assertEqual(reply["code"], bridge.OK, reply)
         self.assertIn("linked.jsonl", reply["skipped"])
-        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_text(encoding="utf-8"), "x" * 64, "the target is untouched")
 
     def test_the_route_table_carries_no_delete_or_prune_row(self):
         from orchestration.web import server

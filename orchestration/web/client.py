@@ -9,6 +9,10 @@ rendered" a property of the module list rather than of a careful reviewer.
 The unavailability is one named exception with one sentence, and the server
 answers `503` from it (`R-OG-8.6`). A refusal that raised a library error would
 reach the client as a status-less reply, which is the defect `R-OG-8.4` refuses.
+Both ends of the connection carry a timeout (`bridge.SOCKET_TIMEOUT_SECONDS`), so
+a peer that accepts and never answers arrives here as the same unavailability
+rather than holding the served thread; `socket.timeout` is an `OSError`, so the
+two `except OSError` arms below already carry it.
 """
 
 import json

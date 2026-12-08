@@ -90,7 +90,7 @@
         var changes = [];
         if (target.shape === "runs") {
           changes = applyStates(payload.runs.map(function (run) {
-            return { key: run.id, state: run.phase };
+            return { key: run.id, state: run.state };
           }), "run");
         } else if (target.shape === "run") {
           var detail = payload;

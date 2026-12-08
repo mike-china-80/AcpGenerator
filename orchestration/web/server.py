@@ -323,13 +323,22 @@ def nav_block(current):
 
 
 def refresh_block(current):
-    """One toggle, named, on the three polling routes and on no other."""
+    """The polling surface: one toggle, the updated timestamp, the live region.
+
+    All three belong to the routes that poll, and to no other document. A profile
+    page carries the pin banner and no live region, so "one live region" stays
+    true of every page that has one (`R-OG-4.5`, `R-OG-7.4`).
+    """
 
     if current not in REFRESH_ROUTES:
         return ""
     return (
         f'<button type="button" id="auto-refresh" aria-pressed="true"'
         f' data-poll="{_escape(current)}">{REFRESH_LABEL}</button>'
+        '<noscript><p class="noscript">Auto-refresh needs JavaScript; reload this page'
+        " to refresh it.</p></noscript>"
+        '<p class="updated" id="updated"></p>'
+        '<div class="live" id="live" aria-live="polite" aria-atomic="true"></div>'
     )
 
 
@@ -624,7 +633,12 @@ def footer(aside):
 
 
 def render_page(store, authority, verdict):
-    """The runs page: one row per run, and the two fixed notices.
+    """The main page: the run list **and** every open question (`R-OG-6.1`).
+
+    `R-OG-6.1` names the main page for both halves - the run list with each
+    step's status, and every open OD and clarification question with its numbered
+    options and the `recommended` one marked. Both are rendered here from the
+    register, in the same block the run detail uses.
 
     Every value comes from the store through the read-only opener and is escaped;
     the page carries no URL but its own authority, so nothing on it can be fetched
@@ -633,6 +647,7 @@ def render_page(store, authority, verdict):
 
     runs = store.list_runs()
     rows = []
+    open_questions = []
     for run in runs:
         state, _current = views.run_state(store, run["id"])
         rows.append(
@@ -644,6 +659,9 @@ def render_page(store, authority, verdict):
             f"<td>{_escape(run['created'])}</td>"
             "</tr>"
         )
+        open_questions.extend(
+            (run["id"], entry) for entry in store.questions(run["id"])
+        )
     body = (
         "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
@@ -651,6 +669,16 @@ def render_page(store, authority, verdict):
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="5">No runs recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        f'<h2>Open questions (<span data-open-questions>{len(open_questions)}</span>)</h2>'
+        '<p>Answers go through the operator_delegate in the primary thread; nothing is '
+        "answered from this page.</p>"
+        + (
+            '<p class="empty">No open questions.</p>'
+            if not open_questions
+            else "".join(
+                questions_block([entry], run_id) for run_id, entry in open_questions
+            )
+        )
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"

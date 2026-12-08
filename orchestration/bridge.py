@@ -77,6 +77,12 @@ CODES = (
 #: One request line, one reply line, both bounded.
 MAX_REQUEST_BYTES = 8192
 
+#: A wedged peer must not hold a served thread forever: both ends carry a
+#: timeout, and the resulting `socket.timeout` is an `OSError`, so the caller
+#: turns it into the one unavailability and the served tier answers `503`
+#: (`R-OG-8.6`, `RD-68`).
+SOCKET_TIMEOUT_SECONDS = 10.0
+
 REFUSAL_FAMILY = "The host-side write service is unavailable: this host has no AF_UNIX."
 REFUSAL_ABSENT = "The host-side write service is unavailable: no endpoint at the declared path."
 REFUSAL_UNREACHABLE = "The host-side write service is unavailable: the endpoint refused the connection."
@@ -125,6 +131,7 @@ def connect(root):
         raise BridgeUnavailable(REFUSAL_ABSENT)
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
+        client.settimeout(SOCKET_TIMEOUT_SECONDS)
         client.connect(str(path))
     except OSError as exc:
         client.close()
@@ -164,6 +171,10 @@ def serve_connected(connected, root, workspace=None, spawn=None):
     """
 
     workspace = _workspace(workspace, root)
+    try:
+        connected.settimeout(SOCKET_TIMEOUT_SECONDS)
+    except (AttributeError, OSError):
+        pass
     buffer = b""
     while True:
         try:
@@ -347,8 +358,13 @@ def _rotate_run(directory, max_bytes, dry_run, report):
         return report
     root = directory.resolve()
     for path in sorted(directory.rglob("*.jsonl")):
+        # A symlink is refused **before** it is resolved: `resolve()` would follow
+        # it and the check would then be looking at the target, never at the link.
+        if path.is_symlink():
+            report["skipped"].append(path.name)
+            continue
         resolved = path.resolve()
-        if root not in resolved.parents or resolved.is_symlink() or not resolved.is_file():
+        if root not in resolved.parents or not resolved.is_file():
             report["skipped"].append(path.name)
             continue
         if resolved.stat().st_size <= max_bytes:
@@ -461,7 +477,10 @@ def _first_line(child):
     stream = getattr(child, "stdout", None)
     if stream is None:
         return ""
-    line = stream.readline()
+    try:
+        line = stream.readline()
+    except (OSError, ValueError):
+        return ""
     if isinstance(line, bytes):
         line = line.decode("utf-8", "replace")
     return str(line).strip().splitlines()[0] if str(line).strip() else ""

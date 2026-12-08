@@ -98,7 +98,7 @@ over from an earlier build.
 | 2.3.1 | Three Flashes or Below Threshold | A | measured | Nothing can flash: the escape-byte scan finds no file carrying a colour or animation sequence (M1), and `acpgen gui`'s pages carry no script (V12). The orchestrator console's one script declares no animation and no transition, and the stylesheet's only motion block zeroes both (surface-scoped, `RD-86`). |
 | 2.4.1 | Bypass Blocks | A | proxy | The navigation band precedes the main region, so the first focusable element is the way to the other page (V12). |
 | 2.4.2 | Page Titled | A | proxy | V12 requires one non-empty `title` equal to the single `h1`; asserted in-process since `T5`. |
-| 2.4.3 | Focus Order | A | proxy | At most one link per page, in document order (V12). |
+| 2.4.3 | Focus Order | A | proxy | `acpgen gui`'s pages: at most one link per page, in document order (V12). The orchestrator console declares no positive `tabindex`, so its focus order is the markup's own: the skip link, the navigation, the toggle, then the page's controls (surface-scoped, `RD-86`). |
 | 2.4.4 | Link Purpose (In Context) | A | proxy | The one link names its target page in its own text; the label ships with `T5` and its bytes belong to `T10b`'s record. |
 | 2.4.5 | Multiple Ways | AA | proxy | Not applicable: two pages, each reachable from the other and by direct address (V10). |
 | 2.4.6 | Headings and Labels | AA | proxy | One `h1` per page equal to the title, no skipped level (V12); the console has one header row per table. |
