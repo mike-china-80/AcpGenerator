@@ -5,7 +5,7 @@
 
 ## What this is
 
-The release authority of the repository (release v2.3.1). One file merges four
+The release authority of the repository (release v2.3.2). One file merges four
 parts, each with its own section numbering:
 
 - **Part A** — the local agent control plane: the `orchestration` console

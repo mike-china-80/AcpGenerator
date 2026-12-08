@@ -135,7 +135,7 @@ class RiskCarrierTests(unittest.TestCase):
                 self.assertIn("(2 items)", block)
 
     def test_the_release_version_did_not_move(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.3.1")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.3.2")
 
 
 class ReleaseClaimTests(unittest.TestCase):

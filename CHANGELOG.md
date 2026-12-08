@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Release version `v2.3.2` (`S1-36`).
 - The specification mirrors describe the run plan file, incremental runs and
   Part D, and the Part C pointer names `old_spec/monitoring.spec` (`S1-35`).
 - A run split into increments no longer completes after the first one: the
