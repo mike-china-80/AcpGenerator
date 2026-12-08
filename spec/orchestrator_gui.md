@@ -113,7 +113,8 @@ a common project.
 **New in v2.5.** The five provider controls refused before now act (R-OG-12.4
 to 12.6, 13.3, 13.4), the page's actions work on this host (R-OG-16), usage is
 read as R-OG-17 says, and ten themes are offered (R-OG-18). A run page shows
-its phases, the readable transcript of each one and the plan (R-OG-19).
+its phases, the readable transcript of each one and the plan (R-OG-19). A launch window picks an agent and a
+model per phase (R-OG-20).
 
 ## How it runs
 
@@ -678,3 +679,29 @@ R-OG-14.5 the limb this cycle does not carry.
   none the page SHALL say so. Secrets are masked and no HTML of the file is
   executed. *Check:* a seeded plan renders its headings and a table; a run without
   one says so; a planted tag renders as text.
+
+### 20. Launch window and model per phase (R-OG-20)
+
+- R-OG-20.1 A "New run" button SHALL open a separate browser window with the launch
+  form (a spec file of R-OG-11 or a typed request, the phase `dev` or `prod`, the
+  agent and model of each phase). After the confirmed launch the same window SHALL
+  follow the run: its phases, transcripts and plan (R-OG-19). *Check:* the button
+  opens one window, a confirmed launch creates one run, and the window shows it.
+- R-OG-20.2 The form SHALL let the operator choose, for each of plan, plan-review,
+  implement, review and validate, an agent and a model, for example a large model
+  to plan and a fast one (such as a GLM "flash" model) to implement, with one
+  "apply to all" default. *Check:* two different choices are both recorded.
+- R-OG-20.3 The console SHALL accept the same choice from the command line, store
+  it with the run, use it for every attempt of that phase, including after a
+  resume or retry, and show on the run page which agent and model produced each
+  attempt. *Check:* with stub agents each phase receives its own model, and a
+  retried phase keeps it.
+- R-OG-20.4 Only agents and models usable on this machine SHALL be selectable; the
+  others render disabled with the reason (R-OG-13.5). An agent reached only
+  through another client (OpenRouter models through OpenCode over ACP, local
+  models with native tools, R-OG-13.4) SHALL be supported by the console when that
+  client is installed. The builder SHALL verify against the installed versions how
+  each agent lists and selects a model. A choice that stops being available SHALL
+  fail the phase with a message naming it, never fall back silently to another
+  model. *Check:* an unavailable model cannot be selected, and a vanished one
+  fails with its name.

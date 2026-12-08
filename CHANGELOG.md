@@ -42,7 +42,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Release version `v2.5.0`; the working specification of the web interface asks
-  for working actions, usage readings and ten themes (`S1-40`).
+  for working actions, usage readings and ten themes (`S1-40`), then run phases,
+  readable transcripts, the run plan and a launch window with a model per phase.
 - The planning steps receive what earlier runs were refused for in `review` and
   `validate` (`R-A-57`).
 - A `dev` run no longer loops on a refused check: the third `review` or `validate`

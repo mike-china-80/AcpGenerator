@@ -124,7 +124,8 @@ jamais partagés avec un projet commun.
 agissent (R-OG-12.4 à 12.6, 13.3, 13.4), les actions de la page fonctionnent sur
 cet hôte (R-OG-16), l'utilisation est lue selon R-OG-17, et dix thèmes sont
 proposés (R-OG-18). La page d'un run montre ses phases
-le transcript lisible de chacune et le plan (R-OG-19).
+le transcript lisible de chacune et le plan (R-OG-19). Une fenêtre de lancement choisit un
+agent et un modèle par phase (R-OG-20).
 
 ## Comment ça tourne
 
@@ -582,3 +583,31 @@ un projet commun.
   SHALL le dire. Les secrets sont masqués et aucun HTML du fichier n'est exécuté.
   *Check* : un plan de test affiche titres et tableau ; un run sans plan le dit ;
   une balise plantée s'affiche en texte.
+
+### 20. Fenêtre de lancement et modèle par phase (R-OG-20)
+
+- R-OG-20.1 Un bouton « Nouveau run » SHALL ouvrir une fenêtre de navigateur à part
+  avec le formulaire (un fichier spec de R-OG-11 ou une demande saisie, la phase
+  `dev` ou `prod`, l'agent et le modèle de chaque phase). Après le lancement
+  confirmé, la même fenêtre SHALL suivre le run : phases, transcripts et plan
+  (R-OG-19). *Check* : une fenêtre s'ouvre, un lancement confirmé crée un run, la
+  fenêtre l'affiche.
+- R-OG-20.2 Le formulaire SHALL permettre de choisir, pour plan, plan-review,
+  implement, review et validate, un agent et un modèle, par exemple un grand
+  modèle pour planifier et un modèle rapide (comme un GLM « flash ») pour
+  construire, avec un « appliquer à toutes ». *Check* : deux choix différents sont
+  tous deux enregistrés.
+- R-OG-20.3 La console SHALL accepter le même choix en ligne de commande, le garder
+  avec le run, l'utiliser à chaque tentative de la phase, y compris après resume
+  ou retry, et montrer sur la page quel agent et quel modèle ont produit chaque
+  tentative. *Check* : avec des agents bouchons, chaque phase reçoit son modèle et
+  le garde après retry.
+- R-OG-20.4 Seuls les agents et modèles utilisables sur la machine SHALL être
+  sélectionnables ; les autres sont désactivés avec la raison (R-OG-13.5). Un
+  modèle accessible seulement via un autre client (modèles OpenRouter via OpenCode
+  en ACP, modèles locaux avec outils natifs, R-OG-13.4) SHALL être pris en charge
+  par la console quand ce client est installé. Le développeur SHALL vérifier avec
+  les versions installées comment chaque agent liste et choisit un modèle. Un
+  choix devenu indisponible SHALL faire échouer la phase en le nommant, sans
+  bascule silencieuse. *Check* : un modèle indisponible n'est pas sélectionnable,
+  un modèle disparu échoue avec son nom.

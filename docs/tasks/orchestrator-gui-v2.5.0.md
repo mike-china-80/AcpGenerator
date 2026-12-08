@@ -6,7 +6,8 @@ Preparation only. The [working specification](../../spec/orchestrator_gui.md) no
 asks for page actions that work on this host (R-OG-16), usage gauges read from
 each CLI's status command first (R-OG-17), "Test" and the Ollama model actions
 (R-OG-12, R-OG-13), ten themes (R-OG-18), and run phases, readable
-transcripts and the run plan (R-OG-19). One component is withdrawn with its code,
+transcripts and the run plan (R-OG-19), and a launch window with an agent and
+model per phase (R-OG-20). One component is withdrawn with its code,
 tests, specifications and every mention (`S1-41`); git history keeps the earlier
 commits. The release version is `v2.5.0`.
 The run launched from the block in [notes.md](../../notes.md) implements it.
