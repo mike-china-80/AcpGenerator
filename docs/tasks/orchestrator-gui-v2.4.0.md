@@ -90,14 +90,14 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 1994 tests`, `OK (skipped=11)`, exit 0 on **five consecutive runs** at this step's code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s — the last two at this exact tree; the rows and the guard figures are in §16.2), the five new items of the fifth-review round included — four in `test_web_security` and one in `test_web_gate`, with one item renamed (`RG-33`, `RD-175`) — after two runs at this count before the sixth-review fixes; floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`, `RS-172`, `RS-182`) |
+| Project driver, full discover | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 at this tree (167.8 s; §17.2), after `Ran 1994 tests` on **five consecutive runs** at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s — the rows and the guard figures are in §16.2), the five new items of the fifth-review round included — four in `test_web_security` and one in `test_web_gate`, with one item renamed (`RG-33`, `RD-175`) — plus the one item the seventh-review fixes add, the version-less request line (`1994 + 1 = 1995`, nothing removed); floor 1860 met on every one (`RD-80`, `RS-143`, `RS-159`, `RS-172`, `RS-182`) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
 | Read crawl | store digest, transcript digest set, `.lock` name set and `audit` count identical before and after; the paired `recover=True` read creates one `.lock` and moves the digest |
 | Mutating rows on this host | all three answer `503`, one sanitised `Error: ` line each, store byte-identical (`RS-72`) |
 | Transport seam | one round trip at `socket.socketpair()` and the named refusal on the absence branch, no endpoint byte created on either (`RD-66`) |
 | Wedged peer | a service that connects and never answers raises the one unavailability, and the reading loop ends on its own timeout; both proved with the timeout patched to 0.05 s |
-| Header totality | `400` (malformed line), `414` (70 000-byte request line), `501` (`TRACE`) and `505` (`HTTP/9.9`) each carry the five headers, `nosniff`, `X-Frame-Options: DENY` and no `Server:` line |
+| Header totality | `400` (malformed line), `414` (70 000-byte request line), `501` (`TRACE`) and `505` (`HTTP/9.9`) each carry the five headers, `nosniff`, `X-Frame-Options: DENY` and no `Server:` line; a request line carrying **no** version, or the retired `HTTP/0.9`, is answered `400` with the same five headers instead of the bare `Forbidden.` body it used to answer, and putting the library's own `parse_request` back reddens that item (`RG-37`) |
 | Authority and working spec | unchanged: `1f721272…5420`, 4572 lines and `efceb487…c49ea`, 626 lines; no re-pin owed |
 | `docker` under `tests/` and `orchestration/web/` | zero occurrences |
 | Key absence, read path | five read bodies and the stderr stream carry no suffix of four or eight characters of the planted key; the audit row carries an eight-character prefix and no token; the store **does** hold the planted key, because redaction happens at read and not at write (the paired control), so this row evidences the read path and not the write limb; none of the nine names is tracked by git |
@@ -119,12 +119,12 @@ no test is skipped and no assertion is weakened to make that fit.
 | The flaky monitoring item (`RG-21`) | the mechanism is a single OS refusal on the directory `stat`/listing of the throwaway package directory created milliseconds earlier (`FileFinder` starts at `_path_mtime = -1`), so `from .monitor import …` reports a sibling the copy carries as missing; fixed in `tests/test_orchestration_monitoring_gui.py` by `IMPORT_ATTEMPTS = 3` with `forget_copy` (`importlib.invalidate_caches()`, the finder's cache entry, every `sys.modules` key of the synthetic package) and by raising the last error, so a broken copy still reddens — before/after on the same worst-case script: pre-fix W2/W3/W4/W5 red with the reported `ModuleNotFoundError`, post-fix W1–W4 green and W5 (a sustained refusal) red by design; after: 6 items, 10 of 10 module runs green, 600 items in one process, 80 in 40 cold processes, 400 under 4 churning workers, all green (`RD-152`) |
 | 431 with a body, and a `%` in the path (`RG-22`) | 20 of 20 431 refusals carrying a body answer their status and sentence, and with `ConsoleHandler._drain_body` planted to a no-op the same item aborts and reports `IndexError: list index out of range` on the empty reply; a root named `pct%2froot` is served by all three tiers, the URI carries `%252f`, and no entry is created outside the named root — three items, one per tier (`RD-153`, `RS-155`, `RS-156` closed) |
 | A drip on a refused route, with a concurrent client (`RG-23`) | one byte every half-budget, a declared 25 000-byte body and a second client on `GET /`: the concurrent answer arrives in **1.47 s** against 9.13 s before; with the pre-fix per-call read planted back the same client waits **5.0 s** and the item reddens on its own `> 2 × budget` limb. The budget is recomputed before **every** socket read, one `read1` per pass (`RD-161`, `RS-172` closed) |
-| A mutating `POST` whose body outlives the budget (`RG-24`) | the declared body in two halves 1.5 s apart answers `400` with `The request could not be read.` and **466 readable bytes**, and the service is handed nothing; with both pre-fix halves planted back — the per-call read and `if not raw: return {}` — the same call forwards `{"action": "rotate", "confirm": false}`, drops `max_bytes`, and the answer is lost to the reset (`RD-162`, `R-OG-4.12`) |
+| A mutating `POST` whose body outlives the budget (`RG-24`) | the declared body in two halves `STALL_PAUSE` (`1.2 s`) apart answers `400` with `The request could not be read.` and **466 readable bytes** (re-measured at the seventh-review fixes; the figure is the same one the fifth-review round measured at its own 1.5 s pause, `RG-35`), and the service is handed nothing; with both pre-fix halves planted back — the per-call read and `if not raw: return {}` — the same call forwards `{"action": "rotate", "confirm": false}`, drops `max_bytes`, and the answer is lost to the reset (`RD-162`, `R-OG-4.12`) |
 | The three sidecar causes at the write service (`RG-28`) | one sentence per sidecar, not one for all three: `state_refusal` answers "…carries a hot journal" for `-journal`, "…an abandoned write-ahead log" for `-wal` and "…a residual wal-index" for `-shm`, the same causes and the same noun phrases the gate and the opener name; with `bridge.REFUSAL_CAUSES` emptied the tier answers "…cannot be read as a console store" again and `test_web_security.TierAgreementTests.test_all_three_tiers_name_a_lone_wal_index_and_not_a_hot_journal` reddens on `service != REFUSAL_STALE_WAL_INDEX` (`RD-171`) |
 | The per-request worst case (`RS-179`) | four requests that never finish their declared body: the answer is readable at **1.754 / 1.774 / 1.768 / 1.758 s**, so the bound is the budget plus the close allowance (`1.0 + 0.75 s`) and not an exact 1.75 s (`RG-30`, `RD-173`) |
 | The post-allowance boundary (`RS-180`) | the same body in two halves answers `400` + 466 readable bytes at **1.2 / 1.6 / 1.7 s** and is lost entirely at **1.8 / 2.0 s** (status `0`, `0` bytes) — the window is the allowance, not the shape of the peer (`RG-31`, `RD-173`) |
-| The two stall items' margin (`RG-29`) | both pause `STALL_PAUSE = 1.2` s, 0.55 s inside the 1.75 s allowance where 1.5 s sat 0.25 s inside it, so a miss reddens as the timing it is rather than as `0 != 400` (`RD-172`) |
-| A refused route whose body outlives the budget (`RG-24`) | the same `403` item with ten bytes sent and the rest at 1.5 s answers `403` with `Forbidden.` and no service call; with the pre-fix read planted back the reply is **0 bytes**, which is the shape the tester measured on the same fixture (`RD-162`) |
+| The two stall items' margin (`RG-29`) | both pause `STALL_PAUSE = 1.2` s, 0.55 s inside the budget plus the close allowance (`1.0 + 0.75 s`) where 1.5 s sat 0.25 s inside it, so a miss is that much less likely — and a miss still reads as the status the answer did not get (`0 != 400` / `0 != 403`), not as a timing, because the reset discards the answer; both items now say the pause and the margin in their own failure message (`RD-172`, `RG-34`) |
+| A refused route whose body outlives the budget (`RG-24`) | the same `403` item with ten bytes sent and the rest at `STALL_PAUSE` (`1.2 s`) answers `403` with `Forbidden.` — 423 readable bytes, re-measured here — and no service call; with the pre-fix read planted back the reply is **0 bytes**, which is the shape the tester measured on the same fixture (`RD-162`, `RG-35`) |
 | A lone non-empty `-shm` (`RG-25`) | `stale-wal-index` at the gate, `The console state carries a residual wal-index; refusing to serve it.` at the opener and a refusal at the write service, with the whole-root census and the store's own bytes unchanged; with `SIDECAR_CAUSES` patched back to the three-to-one collapse the same root answers `hot-journal` again, and a stale `-wal` answers `unfinished-wal` (`RD-163`, `RS-171`) |
 
 ## 5. What this cycle does not claim
@@ -264,7 +264,7 @@ branch, the push, the `v2.4.0` branch and the tag are the console operator's act
 | # | Check | Result |
 | --- | --- | --- |
 | 1 | clean tree at the reviewed commit on `task/orchestrator-gui-v2.4.0` | confirmed before and after every commit |
-| 2 | full discover | `Ran 1994 tests`, `OK (skipped=11)`, exit 0 on **five consecutive runs** at this step's code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s), on top of the tester's five at `5bf8a24` — floor 1860 met on every one |
+| 2 | full discover | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 on two runs at the seventh-review-fixes code (167.8 s, 167.1 s — the second at this tree, §17.2), after `Ran 1994 tests` on five consecutive runs at the sixth-review code (169.7 s, 169.1 s, 168.0 s, 168.1 s, 165.1 s) and the tester's five at `5bf8a24` — floor 1860 met on every one |
 | 3 | skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight new modules carry no skip decorator, and the one latent `SkipTest` site (`test_runner_parity.py:67`) is pre-existing |
 | 4 | the twelve-module guard set, re-measured at this commit | `Ran 197 tests`, `OK`, `skipped=0`, unchanged |
 | 5 | authority and working-spec digests | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed |
@@ -540,6 +540,50 @@ zero, and the file is rebuilt on import.
 | Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626 — no re-pin owed, no `spec/` or `old_spec/` write |
 | Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch (`RD-77`) |
 
+## 17. The seventh review's five defects, and their closure
+
+[`run-b4123a8825d5-review-7.md`](../plans/run-b4123a8825d5-review-7.md) verified the seven
+sixth-review closures on measurement — all seven closed — and returned five Low defects:
+four sentences and one request-shape item. All five are closed in this commit, one item is
+added for the shape that had none, and no increment is at stake (all eight criteria were
+green at both ends of the round). The decisions are `RD-177`…`RD-181`; `RS-193` and
+`RS-194` stay open exactly as the review recorded them, and `RS-47` of run
+`174c396c2829` is discharged because this is the commit its reopen condition named
+(register §2.24).
+
+| Finding | What the review returned | What closes it | Where |
+| --- | --- | --- | --- |
+| `RG-37` — header totality and `CHANGELOG.md`'s "every response" are false for a request line carrying no version | `GET /`, `GET / HTTP/0.9` and a `POST … HTTP/0.9` each answered the fixed `Forbidden.` body alone — ten bytes, no status line, none of the five headers — because the library reads a two-word line as `HTTP/0.9` and skips both the status line and every header for it | `ConsoleHandler.parse_request` normalises `request_version` to the declared `HTTP/1.0` and refuses that shape `400` through the one `send_error`, so it carries the five headers, the masked body and the sanitised access line; one item sits beside the malformed-line item with the library's own `parse_request` as its plant; `CHANGELOG.md` is narrowed to what the tier writes, and the ITSO's wording is recorded as `R-OG-4.15` (`RD-177`) | `orchestration/web/server.py`, `tests/test_web_security.py`, `CHANGELOG.md`, register §2.3 |
+| `RG-34` — the `STALL_PAUSE` comment claims a miss will not read as `RG-24` returning, and a miss reads as exactly that | both items assert only `assertEqual(status, 400/403, text)`, so a miss at 1.9 s reddens with `0 != 400` and nothing says why | the comment now says what changed — 1.2 s is 0.55 s inside the allowance where 1.5 s was 0.25 s, and a miss still reads as the status the answer did not get — and both items fail with a message naming the pause and the margin (`RD-178`) | `tests/test_web_security.py` |
+| `RG-35` — note §4 states two pauses for the same two items | the rows carried from the fifth-review round still said 1.5 s while the row six lines below said `STALL_PAUSE = 1.2` | both rows name `STALL_PAUSE` (1.2 s) and their figures were **re-measured at that pause**: `400` + 466 bytes and `403` + 423 bytes, `0` bytes at 1.9 s (`RD-179`) | note §4 |
+| `RG-36` — `RD-163` still names the owed amendment `R-OG-4.9` | `4.9` is the store gate, so a reader who follows the pointer finds no sidecar check | repointed to `R-OG-4.13`, with the renumber stated inline (`RD-180`) | register §1.9 |
+| `RG-38` — `server.py` keeps the `1.75 x the budget` figure `RG-30` took out of every carrier | it was the only remaining `1.75` under `orchestration/` or `tests/` | one sentence: the budget plus the close allowance (`1.0 + 0.75 s`; measured 1.75–1.79 s), inside the twice-the-budget ceiling (`RD-181`) | `orchestration/web/server.py` |
+
+### 17.1 Red-first lines measured in the seventh-review fix round
+
+| Finding | Line |
+| --- | --- |
+| `RG-37` | before the fix all three shapes answered the bare body — `AssertionError: False is not true : Forbidden.`, ten bytes, no status line and none of the five headers; with the library's own `parse_request` planted back on the shipped handler the same item reports the bare body again, so the override is what carries the headers; shipped, each shape answers `HTTP/1.0 400 Bad Request` with all five and no `Server:` line |
+| `RG-34` | with `STALL_PAUSE` planted at 1.9 s, `AssertionError: 0 != 400 : no answer 1.9 s after the first half: the pause landed outside the close allowance, it is not RG-24 returning; body ''`, and `0 != 403` with the same message on the refused shape; green at 1.2 s |
+| `RG-35` | the two rows' figures re-measured at their own pause: `400` + **466** bytes and `403` + **423** bytes at 1.2 s, status `0` and `0` bytes at 1.9 s |
+| `RG-36` | the register's remaining `R-OG-4.9` mentions all name the store gate or the amendment's parent clause; the `RD-163` pointer reads `R-OG-4.13` |
+| `RG-38` | `grep -rn "1\.75" orchestration/ tests/` before: one hit, `server.py:154`; after: the measured band `1.75-1.79 s` inside the stated design maximum, and no sentence claiming an upper bound |
+
+### 17.2 Gate rows measured at this commit
+
+| Measurement | Result |
+| --- | --- |
+| Full discover, project driver, two runs at this code | `Ran 1995 tests`, `OK (skipped=11)`, exit 0 both: **167.785 s**, **167.069 s** — floor 1860 met 2 of 2 (`RD-80`); the second run is at the tree committed here, and between the two only the `STALL_PAUSE` comment and the carriers changed, never an assertion |
+| Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (88.902 s) — unchanged by this round |
+| Eight verification modules, one run each | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **51** = **316**, every module `OK` |
+| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip decorator in the eight modules (`RS-89`) |
+| `RG-37` | before: three shapes answered `Forbidden.` alone, ten bytes, no status line, none of the five headers; after: each answers `400` with the five headers and no `Server:`, and the library's `parse_request` planted back reddens the item; `test_web_security` 50 → **51** items |
+| `RG-34`, `RG-35`, `RG-36`, `RG-38` | the four lines of §17.1; no behaviour moves and no item count changes on any of them |
+| `R-OG-4.15` | recorded in register §2.3, **not** written back: no `spec/` write (`RD-63`), so the working blob is unchanged |
+| Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626 — no re-pin owed |
+| Files touched | one code module (`orchestration/web/server.py`), one test module (`tests/test_web_security.py`), four carriers (`CHANGELOG.md`, this note, the register, the release document); no asset, no guard module, no `PENDING` move (`DECLARED_COUNT` stays 23) |
+| Scope | no merge (`git rev-list --merges main..HEAD` → 0), no tag, no version branch, no `spec/` or `old_spec/` write (`RD-77`) |
+
 ## Annex — the eight modules and their floors
 
 | Module | Increment | Items (was) |
@@ -551,9 +595,10 @@ zero, and the file is rebuilt on import.
 | `test_web_profiles` | `W3` | 24 |
 | `test_web_providers` | `W4` | 29 |
 | `test_web_service` | `W5` | 74 (was 71) |
-| `test_web_security` | `W6` | 50 (was 46) |
+| `test_web_security` | `W6` | 51 (was 50) |
 
-The eight modules now total **315** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 50). The
+The eight modules now total **316** (24 / 44 / 30 / 40 / 24 / 29 / 74 / 51), the one item
+added by these fixes being `RG-37`'s version-less request line. The
 twelve-module guard set, read as one run, re-measured `Ran 197 tests`, `OK`,
 `skipped=0` at this commit, unchanged (§10 item 4); it is not a row of this table,
 which counts the eight verification modules of the increments.

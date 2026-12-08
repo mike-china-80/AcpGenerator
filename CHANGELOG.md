@@ -50,8 +50,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `state.py` gains `audit()`, `consume_token_in_transaction()` and
   `token_prefix()`: the audit row joins the caller's transaction and the token
   spend is no longer opened by a second nested transaction.
-- Every response carries the five headers, including the library's own
-  `send_error` statuses. Source: `spec/orchestrator_gui.md`, phase `dev` of run
+- Every response the tier writes carries the five headers, including the
+  library's own `send_error` statuses, and a request line that carries no
+  version — or the retired `HTTP/0.9`, which parses the same way — is answered
+  `400` with the same five headers instead of the library's bare body. Source:
+  `spec/orchestrator_gui.md`, phase `dev` of run
   `b4123a8825d5`, which amends `spec/acpgen_and_monitor.spec` Part D.
 - Release version `v2.4.0`; `spec/orchestrator_gui.md` and its French
   version carry every `R-OG-*` clause and are the working specification of the

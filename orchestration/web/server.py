@@ -151,9 +151,9 @@ BODY_TIMEOUT_SECONDS = 1.0
 # still inbound makes Windows answer with a reset, and a reset discards the answer
 # the client has not read yet - measured as 0 delivered bytes where the pre-budget
 # code delivered 477. It is measured from the call, never from peer progress, and
-# the two allowances together hold the serving thread for 1.75 x the budget, inside
-# the twice-the-budget ceiling the inbound-deadline rule owes the next spec
-# write (`RD-161`).
+# the two allowances together hold the serving thread for the budget plus the close
+# allowance (`1.0 + 0.75 s`; measured 1.75-1.79 s), inside the twice-the-budget
+# ceiling the inbound-deadline rule owes the next spec write (`RD-161`, `RG-38`).
 CLOSE_DRAIN_SECONDS = 0.75
 # Never hand the socket a zero timeout: that makes it non-blocking and a legal
 # zero-byte read would surface as `BlockingIOError` rather than `timeout`.
@@ -926,6 +926,28 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             connection.settimeout(self.timeout)
         except OSError:
             return
+
+    def parse_request(self):
+        """A request line that carries no version answers like every other one (`RG-37`).
+
+        `BaseHTTPRequestHandler` reads a two-word line as `HTTP/0.9`, then skips
+        both the status line and every header for that version, so the console
+        answered its fixed body alone - ten bytes, no status line, none of the five
+        headers - for `GET /`, which refuted `R-A-51`'s totality as written
+        (`CHANGELOG.md`'s "every response" with it). The version is therefore
+        normalised to the declared `HTTP/1.0` before anything is written, and a
+        line in that shape - absent version, or the retired `HTTP/0.9` that parses
+        the same way - is refused as the malformed line it is, through the one
+        :meth:`send_error` that writes the five headers and the masked access line.
+        """
+
+        parsed = super().parse_request()
+        if self.request_version == "HTTP/0.9":
+            self.request_version = "HTTP/1.0"
+            self.close_connection = True
+            self.send_error(400)
+            return False
+        return parsed
 
     def send_response(self, code, message=None):
         """The status line and `Date` alone: no `Server` banner (`R-A-51`).

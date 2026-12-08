@@ -473,6 +473,41 @@ class HeaderTotalityTests(unittest.TestCase):
         self.assertIn("X-Frame-Options: DENY", head)
         self.assertNotIn("Server:", head)
 
+    def test_a_versionless_request_line_answers_a_status_and_the_headers(self):
+        """`R-A-51`, `RG-37`: the shapes the library answers for itself.
+
+        `BaseHTTPRequestHandler` reads a two-word request line as `HTTP/0.9`, and
+        both `send_response_only` and `send_header` skip that version - so the
+        shipped code answered the fixed body alone, ten bytes, with no status line
+        and none of the five headers, which is what refuted the totality claim.
+        The library's own `parse_request` is the plant: put back on the shipped
+        handler, the same three lines answer a bare body again.
+        """
+
+        from http.server import BaseHTTPRequestHandler
+
+        cases = (
+            b"GET /\r\n\r\n",
+            b"GET / HTTP/0.9\r\n\r\n",
+            b"POST /api/transcripts/rotate HTTP/0.9\r\n\r\n",
+        )
+        for payload in cases:
+            with self.subTest(payload=payload):
+                head = self.running.raw(payload).split("\r\n\r\n", 1)[0]
+                status_line = head.splitlines()[0] if head.splitlines() else ""
+                self.assertTrue(status_line.startswith("HTTP/"), head)
+                self.assertEqual(int(status_line.split(" ")[1]), 400, status_line)
+                for name in ("Content-Security-Policy", "X-Content-Type-Options",
+                             "Referrer-Policy", "Cache-Control", "X-Frame-Options"):
+                    self.assertIn(f"{name}:", head)
+                self.assertNotIn("Server:", head)
+        with mock.patch.object(
+            server.ConsoleHandler, "parse_request", BaseHTTPRequestHandler.parse_request
+        ):
+            bare = self.running.raw(cases[0])
+        self.assertFalse(bare.startswith("HTTP/"), bare)
+        self.assertNotIn("X-Frame-Options:", bare)
+
     def missing_headers(self, payload):
         """The five headers absent from one reply's head, in the clause's order."""
 
@@ -522,10 +557,14 @@ class MutatingRouteTests(unittest.TestCase):
     """
 
     #: How long the two stalled-body items pause before sending the declared
-    #: remainder (`RG-29`). The answer is kept at 1.7 s and lost from 1.8 s, so
-    #: 1.2 s sits 0.55 s inside the 1.75 s allowance where 1.5 s sat 0.25 s
-    #: inside it: a miss then reddens as the timing it is, not as `RG-24`
-    #: returning with `0 != 400`.
+    #: remainder (`RG-29`, `RS-193`). The answer is kept at 1.7 s and lost from
+    #: 1.8 s, so 1.2 s sits 0.55 s inside the budget plus the close allowance
+    #: (`1.0 + 0.75 s`) where 1.5 s sat 0.25 s inside it, and a miss is that much
+    #: less likely - but a miss still reads as the status the answer did not get
+    #: (`0 != 400`), not as a timing, because the reset discards the answer
+    #: (`RG-34`). Both items therefore name the pause and the margin in their own
+    #: failure message, so a miss says which pause it was rather than only
+    #: `0 != 400`.
     STALL_PAUSE = 1.2
 
     @classmethod
@@ -988,7 +1027,11 @@ class MutatingRouteTests(unittest.TestCase):
         with mock.patch("orchestration.web.client.request",
                         return_value={"code": bridge.OK, "action": "rotate"}) as called:
             status, text = self.stalled(head, payload[half:], self.STALL_PAUSE)
-        self.assertEqual(status, 400, text)
+        self.assertEqual(
+            status, 400,
+            f"no answer {self.STALL_PAUSE:.1f} s after the first half: the pause landed "
+            f"outside the close allowance, it is not `RG-24` returning; body {text[:40]!r}",
+        )
         self.assertIn(server.BODY_MALFORMED, text)
         self.assertEqual(called.call_count, 0, "an unread body reached the service")
         for patcher in planted:
@@ -1026,7 +1069,11 @@ class MutatingRouteTests(unittest.TestCase):
         with mock.patch("orchestration.web.client.request",
                         side_effect=AssertionError("a service call")) as called:
             status, text = self.stalled(head, payload[10:], self.STALL_PAUSE)
-        self.assertEqual(status, 403, text)
+        self.assertEqual(
+            status, 403,
+            f"no answer {self.STALL_PAUSE:.1f} s after the first half: the pause landed "
+            f"outside the close allowance, it is not `RG-24` returning; body {text[:40]!r}",
+        )
         self.assertIn(server.BODY_FORBIDDEN, text)
         self.assertEqual(called.call_count, 0)
         with mock.patch.object(server.ConsoleHandler, "_body_read", self.per_call_read):
