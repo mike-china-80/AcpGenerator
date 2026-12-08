@@ -90,7 +90,7 @@ no test is skipped and no assertion is weakened to make that fit.
 
 | Check | Result |
 | --- | --- |
-| Project driver, full discover | `Ran 2004 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at this code** — 182.926 s, 184.878 s and 174.247 s, then a **concurrent pair** at 186.381 s and 181.054 s (§20.2), floor 1860 met (`RD-80`). Green is stated as a census and never as an identity: at the ninth-review commit `7671b43` the aggregate was **eight green of ten across three sessions, both reds at the suite's own fixture's store open**, and this note said that flake was absorbed by a retry — it was not (`RG-46`, `RG-48`). Before this round `Ran 2001 tests` at `7671b43`, `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (§16.2); this round adds three items and removes none (`2001 + 3 = 2004`, `RD-202`…`RD-205`) |
+| Project driver, full discover | `Ran 2009 tests`, `OK (skipped=11)`, exit 0 in **five full discovers at this code** — 184.691 s and 187.441 s launched as a **concurrent pair**, then 177.003 s, 177.261 s and 173.457 s, the last two after the carrier edits (§21.2) — and the census that matters is the aggregate: **thirteen full discovers at `96597d6` across three sessions gave ten green and three red**, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect` with the seeded root directory absent (`file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2`), against **three green of three at this code** (`RG-51`, `RG-53`). Floor 1860 met on every run (`RD-80`). Green is stated as a census and never as an identity: this note said the `7671b43` flake was absorbed by a retry, and it was not (`RG-46`, `RG-48`). Before this round `Ran 2004 tests` at `96597d6`, `Ran 2001 tests` at `7671b43`, `Ran 1997 tests` at `35567bb`, `Ran 1995 tests` at `c9c3c39` and `Ran 1994 tests` on five consecutive runs at the sixth-review code (§16.2); this round adds five items and removes none (`2004 + 5 = 2009`, `RD-212`…`RD-216`) |
 | Documentation and static-scan modules | the **named** set `test_static_scans`, `test_web_static_scans`, `test_achat_static_scans`, `test_spec_authority`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs` → `Ran 146 tests`, `OK`, 2.327 s, one run — the reproducible figure that replaces the `Ran 139 tests` row the tenth review could neither reproduce nor refute (`RG-47`'s evidence-gap row) |
 | Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; the eight verification modules carry no skip decorator (`RS-89`) |
 | Mode limb | both branches planted at `gate.mode_of`; the mount reads `DEGRADED` and the opt-in admits it (`RD-65`) |
@@ -709,6 +709,51 @@ added** and none removed (`2001 + 3 = 2004`). No increment is at stake: all eigh
 | Scope | no merge, no tag, no version branch; `PENDING` empty and 23 declared modules on disk |
 | Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
 | Not claimed | the fixture's mechanism is still unnamed (`RS-210`): five green runs here do not close it, and this note does not say the window "absorbs" the event |
+
+## 21. The eleventh review's five defects, and their closure
+
+[run-b4123a8825d5-review-11.md](../plans/run-b4123a8825d5-review-11.md) closed `RG-47`,
+`RG-49`, `RG-50` and the evidence row on its own plants, left `RG-46` **open** and returned
+**five defects** (`RG-51` Medium, `RG-52`…`RG-55` Low), every one of them fixable by this
+step. All five are closed here, in the carriers and the two support modules the review
+named, and **five items are added** and none removed (`2004 + 5 = 2009`). No increment is
+at stake: `W0`–`W6` pass and `W7`'s carrier text is what `RG-52` and `RG-53` returned. The
+decisions are `RD-212`…`RD-217`; red-first lines are §21.1, gate rows §21.2.
+
+| Finding | What the review returned | What closes it | Where |
+| --- | --- | --- | --- |
+| `RG-51` — Medium. `RG-46` is not closed: the fixture's store refusal reproduces at `96597d6`, and the diagnostic names the seeded root absent | thirteen full discovers at `96597d6` across three sessions: ten green, three red, every red at `test_each_mutating_route_answers_503_with_one_line_and_no_change` → `fixtures.snapshot` → `connect`, `file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2`, the seeded root directory **absent**, all three roots gone from disk afterwards | (a) the roots leave the directory an actor outside the process owns: `new_root()` creates them in `build/tmp/console-fixtures/<pid>-<token>/` (`FIXTURE_TREE`) and `copy_root()` follows it; (b) a root whose directory is gone is **seeded again** before the next attempt (`restore_when_absent`, `_restored`), a limb that fires only on absence and so cannot sit under a byte-identity comparison; (c) the carriers state the census — ten green of thirteen at `96597d6`, three green of three here — and none of them calls the event absorbed, named or eliminated (`RS-210`) | `tests/support/web_fixtures.py`, §4, §21.2, release row |
+| `RG-52` — Low. `RD-194` still says the retry "absorbs the transient" | the register's answered-question column of `RD-194`, while `RD-202`/`RS-210` claimed the word was dropped | that column now reads "the retry **bounds** the transient and the carriers state the census; a red inside the bound names its own cause", and `RD-202`'s list names the column as a place the word was dropped | `docs/tasks/run-b4123a8825d5-decisions.md` (`RD-194`, `RD-202`, `RD-213`) |
+| `RG-53` — Low. The run count is five where the same rows print six timings | note §20.2, register §5.9 and the release gate row stated "five full discovers" over six timings, while note §4 and the release Status stated five for the same set | one census and its own list in all four places: ten green of thirteen at `96597d6` across three sessions, then **three** full discovers at this code — 184.691 s, 187.441 s (a concurrent pair) and 177.003 s — each `Ran 2009 tests`, `OK (skipped=11)`, exit 0 | §4, §21.2, register §5.11, release row |
+| `RG-54` — Low. The new window item is satisfied by a 0.101 s window | `len(pauses) == 2 and sum(pauses) > 0.1` stayed green at `(0.05, 0.051)` and at `(0.05, 0.06)`, so an edit that cut the shipped 1.05 s by ninety percent stayed green | the item keeps the measurement of the shipped loop and pins the literal floor `assertGreaterEqual(sum(pauses), 1.0, …)` instead of comparing against `sum(CONNECT_PAUSES)`, which would restore the vacuity `RG-49` removed; the constant stays the second limb in the two items beside it | `tests/test_web_server.py` |
+| `RG-55` — Low. Every full discover leaves ~236 roots and ~22 MB in the OS temp directory, with no retention rule and no cleanup | one full discover took `%TEMP%\console-fixture-*` from 0 to 236 roots / 304 files / 22 301 436 bytes and left them; a 38-item module run added 18 and deleted 0 | one retention rule for `console-fixture-*`, scoped to the process that made the roots: `PROCESS_ROOTS` holds the `pid`-named tree, `sweep_process_roots()` is registered with `atexit`, and `sweep_tree(path)` removes a named tree, so a sweep cannot delete anything a concurrent session still reads. Measured at exit in a child interpreter (§21.1), and after two concurrent full discovers `build/tmp/console-fixtures` holds **0 entries / 0 bytes** | `tests/support/web_fixtures.py`, §21.1 |
+
+### 21.1 Red-first lines measured in the eleventh-review fix round
+
+| Finding | Line |
+| --- | --- |
+| `RG-51`, root location | at `5431507`'s `new_root()`: `root= C:\Users\<user>\AppData\Local\Temp\console-fixture-n0urb01k`, `under_system_temp=True` — the pre-fix root is in the directory the review watched a population fall out of. Shipped: `build/tmp/console-fixtures/<pid>-<token>/console-fixture-*` |
+| `RG-51`, the five new items | against the pre-fix support module: `AttributeError: module 'support.web_fixtures' has no attribute 'process_tree'`, `… 'sweep_tree'`, `… 'restore_when_absent'` — `Ran 10 tests … FAILED (failures=1, errors=5)` |
+| `RG-51`, the absent root itself | with no restorer registered, the review's own sentence: `OperationalError: unable to open database file; 3 attempts on the fixture's store over 1.05 s [path=… file_exists=False directory_exists=False os.name=nt file_stat=unstatable:FileNotFoundError:2:3 directory_stat=unstatable:FileNotFoundError:2:3 sqlite_errorname=SQLITE_CANTOPEN]`. Shipped: the root is seeded again before the next attempt and the store reads `runs == 1` |
+| `RG-54` | with `CONNECT_PAUSES = (0.05, 0.051)`, the window `RG-54` measured: `AssertionError: 0.101 not greater than or equal to 1.0 : the window the retry spans: [0.05, 0.051]`. Shipped `(0.05, 1.0)`: `1.05`, green |
+| `RG-55` | a four-fixture module run at the pre-fix module leaves four roots in the system temp directory (`%TEMP%\console-fixture-*`: 59 → 63); shipped, the same run leaves `0` there and `build/tmp/console-fixtures` with `0` entries at exit, measured again in a child interpreter that creates a root and exits |
+
+### 21.2 Gate rows measured at this commit
+
+| Measurement | Result |
+| --- | --- |
+| Full discover, project driver | **five full discovers at this code, five green**: `Ran 2009 tests` each, `OK (skipped=11)`, exit 0 — 184.691 s and 187.441 s launched as a **concurrent pair**, then 177.003 s, 177.261 s and 173.457 s, the last two after the carrier edits; floor 1860 met on every one (`RD-80`) |
+| The census this replaces | at `96597d6`: thirteen full discovers across three sessions, **ten green and three red**, every red at the fixture's store open with the root absent — the eleventh review's figure, restated and not disputed (`RG-51`) |
+| The round's items | **5** added `def test_`, **0** removed; **1** removed line matching `assert` — `assertGreater(sum(pauses), 0.1, …)` replaced by the literal floor `assertGreaterEqual(sum(pauses), 1.0, …)`, a tightening — and **0** matching `skip`; `2004 + 5 = 2009` |
+| The fixture's population | pre-fix `%TEMP%\console-fixture-*` grew by **4** in one four-fixture module run; at this code **0** there and **0 entries / 0 bytes** under `build/tmp/console-fixtures` after two concurrent full discovers. The 63 roots the pre-fix runs left in `%TEMP%` fell to **0** within four minutes while no suite of this session was creating any — the deleter is outside the process (`RS-212`), and the roots now live where it does not reach |
+| Eight verification modules | 24 / 44 / 30 / 40 / 24 / 29 / 74 / **55** = **320** — unchanged, because this round's five items are in `test_web_server` |
+| Twelve-module guard set, one run | `Ran 197 tests`, `OK`, no skip line (`RD-81`) — 93.667 s after the carrier edits |
+| Documentation and static-scan modules, one run | the named seven: `Ran 146 tests`, `OK`, 2.444 s |
+| Skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*`; no skip site and no decorator added (`RS-89`) |
+| Authority and working spec | unchanged: `1f721272…5420`/4572 and `efceb487…c49ea`/626; no re-pin owed, no `spec/` or `old_spec/` write (`RD-63`) |
+| Scope | no merge, no tag, no version branch; `PENDING` empty and 23 declared modules on disk; `orchestration/`, `acpgen/` and `achat/` byte-identical to `96597d6` |
+| Coverage | unchanged at 55 behavioural + 5 refusal-rendered + 3 deferred of 63 (`RS-88`); no clause changes bucket |
+| Not claimed | the deleter of a live root is still unattributed (`RS-212`) and a re-seeded store carries new run ids (`RS-217`): this round moves the roots out of the reaper's directory and re-seeds on absence, and it does not call the event absorbed or eliminated |
 
 ## Annex — the eight modules and their floors
 

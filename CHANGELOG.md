@@ -174,6 +174,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reaches it (`RD-195`, `RD-196`); an empty request line is pinned as one `400` carrying
   the five headers, which is the premise the `send_error` normalisation was chosen on
   (`RD-197`).
+- **The suite's console fixture no longer keeps its roots in the directory an actor
+  outside the process deletes, and it leaves nothing behind** (source:
+  `spec/orchestrator_gui.md`, phase `dev` of run `b4123a8825d5`, `RG-51`, `RG-55`):
+  thirteen full discovers at
+  `96597d6` across three sessions gave ten green and three red, every red at
+  `web_fixtures.snapshot` → `connect` with the seeded root **absent**, and a full discover
+  left ~236 roots and 22 MB in the system temporary directory with no retention rule.
+  `tests/support/web_fixtures.new_root` now creates every served root inside a tree this
+  process owns (`build/tmp/console-fixtures/<pid>-<token>/`, untracked), a root whose
+  directory disappears is seeded again before the next attempt
+  (`restore_when_absent`), and the process sweeps its own tree when the interpreter exits
+  (`PROCESS_ROOTS`, `sweep_process_roots`, `sweep_tree`) — a sweep that cannot reach a
+  concurrent session's roots. The window item pins a literal 1.0 s floor instead of the
+  0.10 s comparison a 0.101 s window satisfied (`RG-54`, `RD-215`). Measured at this code:
+  five full discovers, the first two launched as a concurrent pair, `Ran 2009 tests`,
+  `OK (skipped=11)`, and `0` entries left in the fixture tree (`RD-212`, `RD-216`).
 
 ### Added
 

@@ -15,6 +15,7 @@ The transcript builder is **reused**, never re-grown (`DBA-OG-10`):
 served transcript is the same shape the renderer's own tests use.
 """
 
+import atexit
 import hashlib
 import http.client
 import os
@@ -55,10 +56,95 @@ KEY_NAMES = (
 )
 
 
-def new_root(prefix="console-fixture-"):
-    """A temporary directory that is not the working directory and not the live root."""
+#: Where the served tier's fixture roots live: one tree this process owns
+#: (`RG-51`, `RG-55`). The system temporary directory is **not** that tree - three
+#: sessions watched whole ``console-fixture-*`` populations vanish from it (38 → 0,
+#: the ``achat-*`` population 60 → 0) while roots created and watched by hand
+#: survived (3 of 3, 9 of 9 over 100 s) - so the fixtures stopped leaving their
+#: roots in the directory an OS reaper owns. ``build/`` is untracked and is where
+#: `AGENTS.md` already keeps every local artefact.
+FIXTURE_TREE = Path(__file__).resolve().parents[2] / "build" / "tmp" / "console-fixtures"
 
-    return Path(tempfile.mkdtemp(prefix=prefix))
+#: The trees this process created and will sweep at interpreter exit (`RG-55`).
+#: One entry per process: :func:`process_tree` appends it once and registers the
+#: sweep, so the retention rule is "the process removes what the process made".
+PROCESS_ROOTS = []
+
+#: How a root is put back when its directory is gone (`RG-51`(b)). Registered by
+#: the fixture that knows the seed it wrote, never guessed from the path.
+RESTORERS = {}
+
+
+def process_tree():
+    """The one directory this process seeds its fixture roots under.
+
+    Named after the pid, so two sessions discover at once without either one's
+    sweep being able to reach the other's roots (`RG-51`, `RG-55`).
+    """
+
+    if not PROCESS_ROOTS:
+        FIXTURE_TREE.mkdir(parents=True, exist_ok=True)
+        base = Path(tempfile.mkdtemp(prefix=f"{os.getpid()}-", dir=FIXTURE_TREE))
+        PROCESS_ROOTS.append(base)
+        atexit.register(sweep_process_roots)
+    return PROCESS_ROOTS[0]
+
+
+def new_root(prefix="console-fixture-", tree=None):
+    """A fresh directory inside ``tree`` - this process's tree by default.
+
+    ``tree`` exists for an item that measures the sweep on a tree of its own, so
+    the measurement cannot disturb a root a neighbouring fixture still reads.
+    """
+
+    base = process_tree() if tree is None else Path(tree)
+    base.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=base))
+
+
+def sweep_tree(tree):
+    """Remove one tree and everything under it; missing is success."""
+
+    import shutil
+
+    shutil.rmtree(Path(tree), ignore_errors=True)
+
+
+def sweep_process_roots():
+    """Remove the roots this process created, and nothing beside them (`RG-55`).
+
+    Scoped to the ``pid``-named trees in :data:`PROCESS_ROOTS`: a concurrent
+    session's tree is not in the list and cannot be deleted by this process.
+    """
+
+    while PROCESS_ROOTS:
+        sweep_tree(PROCESS_ROOTS.pop())
+    RESTORERS.clear()
+
+
+def restore_when_absent(root, restore):
+    """Teach :func:`connect` how to put ``root`` back when its directory is gone.
+
+    `RG-51`(b): a retry cannot outlast a deletion, so the fixture that knows the
+    seed it wrote hands the re-creation over here. The limb fires **only** when
+    the root directory does not exist, which is why it cannot collide with a
+    byte-identity comparison: there is no earlier state left to compare (`RD-202`
+    rejected an unconditional re-seed on exactly that ground).
+    """
+
+    RESTORERS[Path(root)] = restore
+
+
+def _restored(root):
+    """``True`` when the root was absent and its restorer put it back."""
+
+    root = Path(root)
+    restore = RESTORERS.get(root)
+    if restore is None or _exists(root):
+        return False
+    root.parent.mkdir(parents=True, exist_ok=True)
+    restore()
+    return True
 
 
 def read_run_ids(root):
@@ -94,25 +180,24 @@ class RunningServer:
     ``questions`` implies ``running``: the register keys a question on the
     attempt it was asked in, and a run with no attempt has none.
 
-    The root outlives the object (`RG-46`, `RS-210`). It used to be a
+    The root outlives the object (`RG-46`, `RS-210`) and lives in this process's
+    own tree (`RG-51`, `RG-55`). It used to be a
     :class:`tempfile.TemporaryDirectory` deleted in ``close()``/``tearDownClass``,
     and the tenth review measured a store open refusing inside a class whose own
     ``setUpClass`` had built that root - so the fixture no longer deletes a root
-    a later item may still read, and the root is left to the system temporary
-    directory, as every ``achat`` fixture already does (`support.seed.new_root`).
+    a later item may still read. The eleventh review measured the opposite
+    failure: the system temporary directory's population of them falling to zero
+    under sessions that never deleted anything, so the roots moved to a
+    ``build/`` tree named after the pid and are swept when the interpreter exits
+    (:func:`sweep_process_roots`). A root that disappears anyway is seeded again
+    before the next attempt (:func:`restore_when_absent`).
     """
 
     def __init__(self, runs=2, build=None, running=True, questions=True,
                  seed_request="seed the console state", verbose=False):
         self.root = new_root() / "state"
-        if build is None:
-            self.run_ids = seeder.seed(
-                self.root, runs=runs, running=running, questions=questions,
-                request=seed_request,
-            )
-        else:
-            self.root.mkdir(parents=True, exist_ok=True)
-            self.run_ids = build(self.root) or read_run_ids(self.root)
+        self._seed = (runs, build, running, questions, seed_request)
+        self._plant()
         self.server = web_server.build_server(
             self.root, 0, allow_degraded=True, verbose=verbose
         )
@@ -121,6 +206,20 @@ class RunningServer:
         self.origin = f"http://{self.authority}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+
+    def _plant(self):
+        """Write the seed this object re-writes if its root disappears (`RG-51`)."""
+
+        runs, build, running, questions, seed_request = self._seed
+        if build is None:
+            self.run_ids = seeder.seed(
+                self.root, runs=runs, running=running, questions=questions,
+                request=seed_request,
+            )
+        else:
+            self.root.mkdir(parents=True, exist_ok=True)
+            self.run_ids = build(self.root) or read_run_ids(self.root)
+        restore_when_absent(self.root, self._plant)
 
     # -- requests ---------------------------------------------------------
 
@@ -309,12 +408,17 @@ def connect(root):
     failure line alone.
 
     The window spans `CONNECT_PAUSES`, 1.05 s rather than 0.10 s, because at
-    `7671b43` the condition outlived three attempts 0.05 s apart (`RG-46`).
+    `7671b43` the condition outlived three attempts 0.05 s apart (`RG-46`). A
+    window is a bound and not a cure: `RG-51` measured the fourth round's reds
+    with the seeded root **absent**, so each attempt first asks whether the root
+    is still there and, when a restorer is registered, seeds it again
+    (:func:`restore_when_absent`).
     """
 
     state_file = Path(root) / STATE_FILE
     last = None
     for attempt in range(1, CONNECT_ATTEMPTS + 1):
+        _restored(root)
         try:
             return sqlite3.connect(state_file)
         except sqlite3.Error as error:
@@ -329,11 +433,11 @@ def connect(root):
 
 
 def copy_root(root, prefix="console-copy-"):
-    """A second temporary root holding a copy of ``root``'s state and transcripts."""
+    """A second root in this process's tree holding a copy of ``root``."""
 
     import shutil
 
-    destination = Path(tempfile.mkdtemp(prefix=prefix)) / "state"
+    destination = new_root(prefix=prefix) / "state"
     shutil.copytree(Path(root), destination)
     return destination
 

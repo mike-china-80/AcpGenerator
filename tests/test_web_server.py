@@ -14,6 +14,7 @@ import http.client
 import io
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -145,26 +146,34 @@ def seeded_with_hostile_values(root):
 class RunningServer:
     """One seeded root, one loopback server on a free port, one thread.
 
-    The root outlives this object (`RG-46`): it used to be a
-    :class:`tempfile.TemporaryDirectory` deleted in ``close()``, and a class
-    whose own ``setUpClass`` built a root then measured a store open refusing
-    inside it at `7671b43`. The root is left where the seeder wrote it, as
-    `support.seed.new_root` already leaves every ``achat`` fixture's root.
+    The root outlives this object (`RG-46`) and lives in this process's own tree
+    (`RG-51`, `RG-55`): it used to be a :class:`tempfile.TemporaryDirectory`
+    deleted in ``close()``, and a class whose own ``setUpClass`` built a root then
+    measured a store open refusing inside it at `7671b43`. It is seeded again if
+    it disappears anyway, and swept when the interpreter exits - not here.
     """
 
     def __init__(self, runs=2, build=None):
         self.root = fixtures.new_root() / "state"
-        if build is None:
-            self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
-        else:
-            self.root.mkdir()
-            build(self.root)
-            self.run_ids = []
+        self._seed = (runs, build)
+        self._plant()
         self.server = server.build_server(self.root, 0, allow_degraded=True)
         self.port = self.server.server_address[1]
         self.authority = self.server.authority
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+
+    def _plant(self):
+        """Write the seed this object re-writes if its root disappears (`RG-51`)."""
+
+        runs, build = self._seed
+        if build is None:
+            self.run_ids = seeder.seed(self.root, runs=runs, running=False, questions=False)
+        else:
+            self.root.mkdir(parents=True, exist_ok=True)
+            build(self.root)
+            self.run_ids = []
+        fixtures.restore_when_absent(self.root, self._plant)
 
     def close(self):
         """Stop the server; the root stays where it was seeded (`RG-46`)."""
@@ -279,8 +288,10 @@ class FixtureStoreOpenTests(unittest.TestCase):
         tenth review measured the store refusal outliving it at `7671b43`.
 
         Measured from the shipped loop rather than read off the constant: the
-        pauses the loop actually takes are recorded and must span more than the
-        window the review measured the condition outliving.
+        pauses the loop actually takes are recorded and must span the literal
+        floor `RG-54` pinned. Comparing against `sum(CONNECT_PAUSES)` would move
+        with the constant and stay green on a 90 % cut, which is the vacuity
+        `RG-49` removed from the two items beside this one.
         """
 
         with tempfile.TemporaryDirectory() as directory:
@@ -297,8 +308,8 @@ class FixtureStoreOpenTests(unittest.TestCase):
                 with self.assertRaises(sqlite3.OperationalError):
                     fixtures.connect(root)
         self.assertEqual(len(pauses), 2, pauses)
-        self.assertGreater(sum(pauses), 0.1,
-                           f"the window the retry spans: {pauses}")
+        self.assertGreaterEqual(sum(pauses), 1.0,
+                                f"the window the retry spans: {pauses}")
 
     def test_the_diagnostic_names_why_the_stat_refused(self):
         """`RG-46`, `RS-209`: two `False` facts cannot tell absent from unstatable.
@@ -344,6 +355,112 @@ class FixtureStoreOpenTests(unittest.TestCase):
         running.close()
         self.assertTrue(store.is_file(), store)
         self.assertEqual(fixtures.snapshot(running.root)["runs"], 1)
+
+    def test_the_fixture_root_is_created_where_the_process_owns_it(self):
+        """`RG-51`: the roots left the directory an OS reaper owns.
+
+        Three sessions watched whole ``console-fixture-*`` populations fall to
+        zero in the system temporary directory while roots created and watched by
+        hand survived, so the fixture root is now created inside this process's
+        own ``build/`` tree - untracked, and swept by this process alone.
+        """
+
+        root = fixtures.new_root()
+        self.assertTrue(root.is_dir(), root)
+        self.assertEqual(Path(root).parent, fixtures.process_tree())
+        self.assertIn(fixtures.FIXTURE_TREE, Path(root).parents)
+        system_temp = Path(tempfile.gettempdir()).resolve()
+        self.assertNotIn(system_temp, [path.resolve() for path in Path(root).parents])
+        self.assertEqual(fixtures.process_tree(), fixtures.process_tree(),
+                         "one tree per process, not one per call")
+
+    def test_the_sweep_removes_the_roots_it_was_given_and_no_neighbour(self):
+        """`RG-55`: the retention rule deletes unambiguously, and nothing else.
+
+        A tree of this item's own is swept whole; a root of another tree, which a
+        live fixture may still be reading, is untouched.
+        """
+
+        tree = Path(tempfile.mkdtemp(prefix="swept-tree-"))
+        neighbour_tree = Path(tempfile.mkdtemp(prefix="kept-tree-"))
+        try:
+            made = [fixtures.new_root(tree=tree) for _ in range(2)]
+            kept = fixtures.new_root(tree=neighbour_tree)
+            fixtures.sweep_tree(tree)
+            self.assertFalse(tree.exists(), tree)
+            self.assertTrue(all(not path.exists() for path in made), made)
+            self.assertTrue(kept.is_dir(),
+                            "a sweep of another tree leaves this one alone")
+        finally:
+            fixtures.sweep_tree(tree)
+            fixtures.sweep_tree(neighbour_tree)
+
+    def test_the_process_tree_is_swept_when_the_interpreter_exits(self):
+        """`RG-55`: the rule is measured at exit, in an interpreter of its own.
+
+        In-process sweeping cannot be measured without deleting the roots of the
+        fixtures around it, so the item reads the rule where it fires: a child
+        interpreter creates a root and the root tree is gone when it exits.
+        """
+
+        script = (
+            "import sys\n"
+            f"sys.path[:0] = [{str(REPO_ROOT)!r}, {str(TESTS_DIR)!r}]\n"
+            "import support.web_fixtures as fixtures\n"
+            "root = fixtures.new_root()\n"
+            "print(root)\n"
+            "print(fixtures.process_tree())\n"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=str(TESTS_DIR),
+            capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        root, tree = completed.stdout.split()
+        self.assertTrue(root.startswith(tree), completed.stdout)
+        self.assertFalse(Path(tree).exists(), f"the tree the child created: {tree}")
+
+    def test_an_absent_root_is_seeded_again_before_the_next_attempt(self):
+        """`RG-51`(b): a retry cannot outlast a deletion, so the root comes back.
+
+        The eleventh review's three reds all carried
+        `directory_stat=unstatable:FileNotFoundError`: the window was never the
+        mechanism. The store of a root whose directory is gone is now written
+        again before the next attempt - and only then, so an unconditional
+        re-seed cannot sit under a byte-identity comparison.
+        """
+
+        root = fixtures.new_root() / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        restored = []
+
+        def restore():
+            restored.append(root)
+            seeder.seed(root, runs=1, running=False, questions=False)
+
+        fixtures.restore_when_absent(root, restore)
+        shutil.rmtree(root.parent)
+        self.assertFalse(root.exists(), "the plant removed the whole root")
+        connection = fixtures.connect(root)
+        try:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
+            )
+        finally:
+            connection.close()
+        self.assertEqual(len(restored), 1, restored)
+        self.assertEqual(fixtures.snapshot(root)["runs"], 1)
+
+    def test_a_present_root_is_never_seeded_again(self):
+        """The control for the limb above: a root that is still there is left alone."""
+
+        root = fixtures.new_root() / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        restored = []
+        fixtures.restore_when_absent(root, lambda: restored.append(True))
+        connection = fixtures.connect(root)
+        connection.close()
+        self.assertEqual(restored, [], "a present root is not re-seeded")
 
 
 class PageTests(unittest.TestCase):
