@@ -78,10 +78,14 @@ ROUTE_TABLE = (
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
+    ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
+    ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
     ("/app.js", ("HEAD", "GET"), "asset:app.js", JS_TYPE),
     ("/api/profiles", ("HEAD", "GET"), "json:profiles", JSON_TYPE),
     ("/api/profiles/{id}", ("HEAD", "GET"), "json:profile", JSON_TYPE),
+    ("/api/providers", ("HEAD", "GET"), "json:providers", JSON_TYPE),
+    ("/api/ollama", ("HEAD", "GET"), "json:ollama", JSON_TYPE),
     ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
     ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
     ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
@@ -244,6 +248,10 @@ def projection(target, store, params, query, context):
         return views_json.profiles(context.profiles_dir)
     if target == "profile":
         return views_json.profile_text(context.profiles_dir, params["id"])
+    if target == "providers":
+        return views_json.providers(views_json.host_snapshot(context.root))
+    if target == "ollama":
+        return views_json.ollama(views_json.host_snapshot(context.root))
     if target == "hub_status":
         return views_json.hub_status(store, context.authority_file)
     if target == "hub_questions":
@@ -442,6 +450,99 @@ def render_profile_page(directory, profile_id, authority, verdict, authority_fil
     )
 
 
+#: The five refusal rows `R-OG-13.5` fixes on `/providers`, in this order, each
+#: naming its own clause. A row is static text: no interactive descendant, no
+#: disabled control, and the literal once.
+PROVIDER_REFUSALS = (
+    ("R-OG-12.4", "Usage percentages",
+     "No usage probe leaves this machine this cycle."),
+    ("R-OG-12.5", "The hub's own measure",
+     "The tokens-used estimate needs the usage probe above."),
+    ("R-OG-12.6", "The Test button",
+     "Counting models needs a live provider call."),
+    ("R-OG-13.3", "Measure, Download and Uninstall",
+     "Each is an egress or a process spawn."),
+    ("R-OG-13.4", "The native tool-call probe",
+     "The selection rule is delivered; the probe is refused."),
+)
+
+
+def render_providers_page(snapshot, authority, verdict):
+    """Seven cards, no key character, five refusal rows (`R-OG-12`, `13.5`)."""
+
+    report = views_json.providers(snapshot)
+    cards = []
+    for card in report["providers"]:
+        key_area = ""
+        if card["key_field"]:
+            key_area = (
+                '<p class="key-area">Key: '
+                f'<span class="key-mask">{_escape(card["key_mask"])}</span>. '
+                "The key stays on this machine and is never re-displayed.</p>"
+                f'<p class="key-command">{_escape(card["host_command"])}</p>'
+            )
+        sign_in = (
+            f'<p class="sign-in">{_escape(card["sign_in"])}</p>'
+            if card["sign_in"] and not card["connected"] else ""
+        )
+        cards.append(
+            f'<article class="card" data-provider="{_escape(card["id"])}">'
+            f'<h2>{_escape(card["label"])}</h2>'
+            f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}.</p>'
+            f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<span class="inert-control">Use this provider</span>'
+            f"{key_area}{sign_in}"
+            "</article>"
+        )
+    body = (
+        f"<h2>Providers ({report['count']})</h2>"
+        "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
+        + "\n".join(cards)
+        + "\n<h2>Refused controls</h2>\n"
+        + "\n".join(
+            refusal_row(clause, heading, note) for clause, heading, note in PROVIDER_REFUSALS
+        )
+    )
+    return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_ollama_page(snapshot, authority, verdict):
+    """The local model card: state, address, models and the selection rule (`13`)."""
+
+    card = views_json.ollama(snapshot)
+    rows = [
+        "<tr>"
+        f"<td>{_escape(model['name'])}</td>"
+        f"<td>{_escape(model['size'])}</td>"
+        f"<td>{_escape(model['quantization'])}</td>"
+        f"<td>{_escape(model['scope'])}</td>"
+        "</tr>"
+        for model in card["models"]
+    ]
+    enabled = "Enabled" if card["enabled"] else "Disabled"
+    body = (
+        f"<h2>Ollama ({_escape(enabled)})</h2>"
+        f"<p>Image {_escape(card['image'])}, version {_escape(card['version'])}, "
+        f"GPU {_escape(card['gpu'])}.</p>"
+        f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
+        "on loopback only: Ollama has no authentication.</p>"
+        '<p><span class="inert-control">Stop</span> keeps the models; stopping needs a '
+        "live container and is deferred with R-OG-14.5.</p>"
+        "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
+        '<th scope="col">Model</th><th scope="col">Size</th>'
+        '<th scope="col">Quantization</th><th scope="col">Scope</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + ("\n".join(rows) or '<tr><td colspan="4">No model measured.</td></tr>')
+        + "\n</tbody>\n</table>"
+        "<h2>Selection rule</h2>"
+        "<p>A model that answers with a native tool call can serve agent runs through "
+        "OpenCode. A model that answers in text is limited to Discussions and cannot be "
+        "selected for a run.</p>"
+        f"<p>Selectable for a run: {_escape(', '.join(card['selectable']) or 'none')}.</p>"
+    )
+    return render_document(_template(), "/ollama", body, footer(aside_verdict(authority, verdict)))
+
+
 def pin_banner(authority_file):
     """The static pin banner, and nothing when the pin still holds (`R-OG-7.4`)."""
 
@@ -511,12 +612,11 @@ def render_page(store, authority, verdict):
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
-        + '<p class="deferral">Not in this build: the container image, its healthcheck and the '
-        "host-side write service. The image lands in the next cycle (RS-01).</p>"
         + refusal_row(
             "R-OG-14.5",
             "Container image and clean shutdown",
-            "The image, the compose file and the SIGTERM limb reopen next cycle.",
+            "The image, the healthcheck, the compose file and the SIGTERM limb reopen in"
+            " the next cycle (RS-01).",
         )
     )
     return render_document(_template(), "/", body, aside)
@@ -647,6 +747,18 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self._send(404, BODY_NOT_FOUND)
                 return
             self._send(200, body)
+            return
+        if target == "providers":
+            snapshot = views_json.host_snapshot(self.server.root)
+            self._send(200, render_providers_page(
+                snapshot, self.server.authority, self.server.verdict
+            ))
+            return
+        if target == "ollama":
+            snapshot = views_json.host_snapshot(self.server.root)
+            self._send(200, render_ollama_page(
+                snapshot, self.server.authority, self.server.verdict
+            ))
             return
         store = ReadOnlyStore(self.server.root)
         try:

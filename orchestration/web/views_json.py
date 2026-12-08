@@ -70,6 +70,60 @@ PROVIDER_SLUGS = (
     "anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi",
 )
 
+#: The label each card carries, in the words of the specification.
+PROVIDER_LABELS = {
+    "anthropic": "Anthropic (Claude Code)",
+    "google": "Google (Antigravity)",
+    "openai": "OpenAI (Codex CLI)",
+    "mistral": "Mistral (Vibe CLI)",
+    "openrouter": "OpenRouter (through OpenCode)",
+    "qwen": "Qwen Code (Alibaba)",
+    "kimi": "Kimi Code (Moonshot AI)",
+}
+
+#: The two authentication modes of `R-OG-12.2`, and the one the Codex CLI admits.
+AUTH_SUBSCRIPTION = "subscription"
+AUTH_KEY = "api_key"
+AUTH_MODES = (AUTH_SUBSCRIPTION, AUTH_KEY)
+SUBSCRIPTION_ONLY = ("openai",)
+
+#: The two state words of `R-OG-12.1`.
+PROVIDER_CONNECTED = "Connected"
+PROVIDER_READY = "Ready for agents"
+
+#: The key area's masked form: one literal for every seeded key state (`12.3`).
+KEY_MASK = "********"
+
+#: What a card renders where the host publishes no version.
+PROVIDER_NO_VERSION = "-"
+
+#: The host command a card shows as inert text - a placeholder, never a value.
+PROVIDER_KEY_COMMANDS = {
+    "anthropic": "export ANTHROPIC_API_KEY=" + KEY_MASK,
+    "google": "export GOOGLE_API_KEY=" + KEY_MASK,
+    "mistral": "export MISTRAL_API_KEY=" + KEY_MASK,
+    "openrouter": "export OPENROUTER_API_KEY=" + KEY_MASK,
+    "qwen": "export DASHSCOPE_API_KEY=" + KEY_MASK,
+    "kimi": "export MOONSHOT_API_KEY=" + KEY_MASK,
+}
+
+#: The sign-in instructions of a card that is not connected yet (`R-OG-12.7`).
+PROVIDER_SIGN_IN = {
+    "qwen": "Run qwen in a WSL terminal to sign in.",
+    "kimi": "Run kimi login --region global in a WSL terminal to sign in.",
+}
+
+#: The Ollama API address, rendered as text: no scheme, because it is loopback
+#: only and carries no authentication (`R-OG-13.2`).
+OLLAMA_API_TEXT = "127.0.0.1:11434/v1"
+
+#: The two scope words of `R-OG-13.4`.
+OLLAMA_AGENT_SCOPE = "agent runs through OpenCode"
+OLLAMA_DISCUSSION_SCOPE = "Discussions only"
+
+#: The seeded host snapshot's file name under the console state root (`RD-73`).
+HOST_STATE_FILE = "host_state.json"
+
 #: The pinned Ollama image literal of `R-OG-13.1`, rendered as text.
 OLLAMA_IMAGE = "ollama/ollama:0.40.21"
 
@@ -443,6 +497,123 @@ def _first_heading(text):
         if line.startswith("# "):
             return line[2:].strip()
     return ""
+
+
+def host_snapshot(root):
+    """The seeded host state the provider and Ollama cards read (`RD-73`).
+
+    No probe leaves the machine: the snapshot is a JSON file under the console
+    state root, and an absent or unparsable file reads as an empty snapshot. Only
+    the fields this module projects are read; a `key_secret` or any other value a
+    fixture happens to carry is never touched, so no key character can reach a
+    body through this path.
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return {}
+    snapshot = root / HOST_STATE_FILE
+    try:
+        text = snapshot.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _provider_entry(snapshot, slug):
+    providers = snapshot.get("providers")
+    entry = providers.get(slug) if isinstance(providers, dict) else None
+    return entry if isinstance(entry, dict) else {}
+
+
+def providers(snapshot):
+    """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
+
+    Each card carries the installed version, the state word, its authentication
+    mode, the **constant** masked form and, when the mode is `api_key`, the host
+    command as inert text. The key area's masked form is :data:`KEY_MASK` for
+    every seeded key state: it is a literal, never a function of a value.
+    """
+
+    cards = []
+    for slug in PROVIDER_SLUGS:
+        entry = _provider_entry(snapshot, slug)
+        label = PROVIDER_LABELS[slug]
+        mode = entry.get("auth") if entry.get("auth") in AUTH_MODES else AUTH_KEY
+        connected = bool(entry.get("connected"))
+        card = {
+            "id": slug,
+            "label": label,
+            "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
+            "connected": connected,
+            "state": PROVIDER_CONNECTED if connected else PROVIDER_READY,
+            "auth": mode,
+            "key_field": mode == AUTH_KEY,
+            "key_present": bool(entry.get("key_present")),
+            "key_mask": KEY_MASK if mode == AUTH_KEY else "",
+            "host_command": (
+                PROVIDER_KEY_COMMANDS.get(slug, "") if mode == AUTH_KEY else ""
+            ),
+            "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
+        }
+        cards.append(card)
+    return {"count": len(cards), "providers": cards}
+
+
+def ollama(snapshot):
+    """`GET /api/ollama`: the local model card and the delivered selection rule.
+
+    The API address renders without a scheme, as text (`R-OG-13.2`), and each
+    model carries whether it may serve a run: a model whose measured native tool
+    calls are absent is `Discussions only` and is **not selectable**
+    (`R-OG-13.4`). No probe runs here - the measurement is seeded host state, and
+    the clause's probe limb is refused (`RS-86`).
+    """
+
+    entry = snapshot.get("ollama")
+    entry = entry if isinstance(entry, dict) else {}
+    models = []
+    for model in entry.get("models") or []:
+        if not isinstance(model, dict):
+            continue
+        native = bool(model.get("native_tools"))
+        models.append({
+            "name": mask(model.get("name") or ""),
+            "size": mask(model.get("size") or "") or PROVIDER_NO_VERSION,
+            "quantization": mask(model.get("quantization") or "") or PROVIDER_NO_VERSION,
+            "native_tools": native,
+            "selectable": native,
+            "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
+        })
+    return {
+        "enabled": bool(entry.get("enabled")),
+        "image": OLLAMA_IMAGE,
+        "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
+        "gpu": mask(entry.get("gpu") or "") or PROVIDER_NO_VERSION,
+        "api": OLLAMA_API_TEXT,
+        "models": models,
+        "selectable": [model["name"] for model in models if model["selectable"]],
+        "stop_is_deferred": True,
+    }
+
+
+def selectable_for_run(snapshot, model_name):
+    """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
+
+    A model the snapshot does not name, and a model whose native tool calls are
+    not measured, are both refused: the page renders that refusal as
+    `Discussions only`, and the check calls this function rather than reading the
+    rendering so the rule is one decision and not a formatting detail.
+    """
+
+    for model in ollama(snapshot)["models"]:
+        if model["name"] == model_name:
+            return model["selectable"]
+    return False
 
 
 def pin_verdict(authority=None):

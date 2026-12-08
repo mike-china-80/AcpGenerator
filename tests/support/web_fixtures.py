@@ -256,6 +256,73 @@ def snapshot(root):
     }
 
 
+#: A seeded machine state for the provider and Ollama cards (`RD-73`). No probe
+#: leaves the machine: the page reads this file, and `usage` carries a figure no
+#: served body may show (`R-OG-12.5`).
+HOST_USAGE_FIGURE = "42% consumed, resets 2026-02-01"
+HOST_TOKENS_FIGURE = "1234567"
+
+HOST_PROVIDERS = {
+    "anthropic": {"version": "2.4.1", "connected": True, "auth": "api_key",
+                  "key_present": True},
+    "google": {"version": "", "connected": False, "auth": "api_key", "key_present": False},
+    "openai": {"version": "0.51.0", "connected": True, "auth": "subscription"},
+    "mistral": {"version": "3.1.0", "connected": True, "auth": "api_key",
+                "key_present": True},
+    "openrouter": {"version": "", "connected": False, "auth": "api_key",
+                   "key_present": False},
+    "qwen": {"version": "", "connected": False, "auth": "api_key", "key_present": False},
+    "kimi": {"version": "", "connected": False, "auth": "api_key", "key_present": False},
+}
+
+HOST_OLLAMA = {
+    "enabled": True,
+    "version": "0.40.21",
+    "gpu": "NVIDIA RTX 4090",
+    "usage": HOST_USAGE_FIGURE,
+    "tokens_used": HOST_TOKENS_FIGURE,
+    "models": [
+        {"name": "llama3:8b-instruct", "size": "4.7 GB", "quantization": "Q4_K_M",
+         "native_tools": True},
+        {"name": "mistral:7b-text", "size": "4.1 GB", "quantization": "Q4_0",
+         "native_tools": False},
+    ],
+}
+
+
+def host_state(providers=None, ollama=None):
+    """The seeded machine state, with the parts a test wants to vary replaced."""
+
+    return {
+        "providers": dict(HOST_PROVIDERS if providers is None else providers),
+        "ollama": dict(HOST_OLLAMA if ollama is None else ollama),
+        "usage": HOST_USAGE_FIGURE,
+    }
+
+
+def write_host_state(root, providers=None, ollama=None):
+    """Write the seeded machine state beside the console state (`RD-73`)."""
+
+    import json
+
+    payload = host_state(providers=providers, ollama=ollama)
+    path = Path(root) / "host_state.json"
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
+
+
+def key_states():
+    """The three seeded key states the mask must be identical across (`12.3`)."""
+
+    def with_keys(present, version):
+        providers = dict(HOST_PROVIDERS)
+        providers["anthropic"] = {"version": version, "connected": present,
+                                  "auth": "api_key", "key_present": present}
+        return providers
+
+    return (with_keys(False, ""), with_keys(True, "2.4.1"), with_keys(True, "2.4.2"))
+
+
 def hostile_run(root):
     """Rewrite the first run's printable fields to markup with quotes in them."""
 

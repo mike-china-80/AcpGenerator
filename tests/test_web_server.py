@@ -210,7 +210,7 @@ class PageTests(unittest.TestCase):
 
     def test_the_container_is_named_once_and_no_external_url_is_served(self):
         _, _, body = self.running.request("GET", "/")
-        self.assertEqual(body.count("Not in this build"), 1)
+        self.assertEqual(body.lower().count("not in this build"), 1, "one refusal row")
         self.assertIn("RS-01", body)
         self.assertNotIn("://", body)
 

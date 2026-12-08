@@ -336,5 +336,54 @@ class ServedMarkupTests(unittest.TestCase):
         self.assertEqual(headers["Cache-Control"], "no-store")
 
 
+class RefusalRowOwnershipTests(unittest.TestCase):
+    """`R-OG-13.5` and `RS-80`: the literal appears only inside a refusal article.
+
+    This is the exemption predicate the scan needs: the copy of a page may not say
+    `not in this build` in prose, because a sentence that reads as a refusal is
+    indistinguishable from one to a reader and to the scan. The predicate is
+    asserted here, in the module that owns it (`RD-79`), and the rows themselves
+    are measured in :mod:`test_web_providers`.
+    """
+
+    LITERAL = "not in this build"
+    ARTICLE = re.compile(r'<article class="refusal" data-clause="[^"]+">.*?</article>', re.DOTALL)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        cls.pages = [row[0] for row in server.ROUTE_TABLE if row[2].startswith("page")]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def body(self, pattern):
+        return self.running.get(pattern.replace("{id}", "developer"))[2]
+
+    def test_the_literal_appears_only_inside_a_refusal_article(self):
+        for pattern in self.pages:
+            body = self.body(pattern)
+            stripped = self.ARTICLE.sub("", body)
+            with self.subTest(document=pattern):
+                self.assertNotIn(self.LITERAL, stripped.lower())
+
+    def test_the_predicate_bites_on_a_planted_sentence(self):
+        planted = '<p>Payment is not in this build.</p>'
+        self.assertIn(self.LITERAL, self.ARTICLE.sub("", planted).lower())
+
+    def test_the_providers_page_carries_five_rows_and_the_run_list_one(self):
+        providers = self.body("/providers")
+        self.assertEqual(len(self.ARTICLE.findall(providers)), 5)
+        self.assertEqual(len(self.ARTICLE.findall(self.body("/"))), 1)
+
+    def test_no_other_page_carries_a_refusal_article(self):
+        for pattern in self.pages:
+            if pattern in ("/providers", "/"):
+                continue
+            with self.subTest(document=pattern):
+                self.assertEqual(self.ARTICLE.findall(self.body(pattern)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

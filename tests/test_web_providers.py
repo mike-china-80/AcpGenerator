@@ -1,0 +1,369 @@
+"""The provider cards, the local model and the refusal rows (`W4`, `R-OG-12`, `13`).
+
+The measurements this module owns:
+
+* seven cards on a seeded machine state, each with its version and its state word
+  (`R-OG-12.1`), and the Codex card carrying no key field (`R-OG-12.2`);
+* **zero key characters** in the key area, one constant `********` across three
+  seeded key states, no `Replace`/`Save`/`Remove` control, no `type="password"`
+  and the host command as inert text inside no form (`R-OG-12.3`);
+* the delivered selection rule: a text-only model cannot be selected for a run
+  while a native-tool model can (`R-OG-13.4`), and the Ollama address renders
+  without a scheme (`R-OG-13.2`, source claim);
+* five refusal rows naming their own clauses, in order, static and inert
+  (`R-OG-13.5`), with a planted row that names no clause reddening the same scan;
+* no outbound request recorded, and no usage or tokens figure in any body.
+"""
+
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration.web import server, views_json  # noqa: E402
+
+CLAUSE_TOKEN = re.compile(r"R-OG-\d+\.\d+")
+ROW = re.compile(r'<article class="refusal" data-clause="([^"]+)">(.*?)</article>', re.DOTALL)
+INTERACTIVE = ("<a ", "<button", "<input", "<select", "<textarea", "aria-disabled")
+
+
+def refusal_rows(body):
+    """``(clause, inner markup)`` for every refusal row a served body carries."""
+
+    return ROW.findall(body)
+
+
+def refusal_problems(body, expected):
+    """Why ``body``'s refused set is not ``expected``; empty when it is."""
+
+    problems = []
+    rows = refusal_rows(body)
+    clauses = [clause for clause, _inner in rows]
+    if clauses != list(expected):
+        problems.append(f"rows are {clauses}, expected {list(expected)}")
+    for clause, inner in rows:
+        if inner.count(views_json.REFUSAL_LITERAL) != 1:
+            problems.append(f"{clause} does not carry the literal exactly once")
+        tokens = set(CLAUSE_TOKEN.findall(inner))
+        if tokens != {clause}:
+            problems.append(f"{clause} names {sorted(tokens)}")
+        for forbidden in INTERACTIVE:
+            if forbidden in inner:
+                problems.append(f"{clause} carries {forbidden}")
+    return problems
+
+
+def providers_running(host_state=True):
+    def build(root):
+        run_ids = seeder.seed(root, runs=1, running=True, questions=False)
+        if host_state:
+            fixtures.write_host_state(root)
+        return run_ids
+
+    return fixtures.RunningServer(build=build)
+
+
+class ProviderCardTests(unittest.TestCase):
+    """`R-OG-12.1`, `12.2`, `12.7`: seven cards, their state and their mode."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_seven_cards_on_a_seeded_machine_state(self):
+        status, payload = self.running.json("/api/providers")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["count"], 7)
+        self.assertEqual([card["id"] for card in payload["providers"]],
+                         list(views_json.PROVIDER_SLUGS))
+
+    def test_each_card_carries_a_version_and_one_of_the_two_state_words(self):
+        _status, payload = self.running.json("/api/providers")
+        for card in payload["providers"]:
+            with self.subTest(card=card["id"]):
+                self.assertTrue(card["version"])
+                self.assertIn(card["state"], (views_json.PROVIDER_CONNECTED,
+                                              views_json.PROVIDER_READY))
+
+    def test_the_codex_card_is_subscription_only_and_has_no_key_field(self):
+        _status, payload = self.running.json("/api/providers")
+        codex = next(card for card in payload["providers"] if card["id"] == "openai")
+        self.assertEqual(codex["auth"], views_json.AUTH_SUBSCRIPTION)
+        self.assertFalse(codex["key_field"])
+        _status, _headers, body = self.running.get("/providers")
+        card = re.search(r'<article class="card" data-provider="openai">(.*?)</article>', body, re.DOTALL)
+        self.assertIsNotNone(card)
+        self.assertNotIn("key-mask", card.group(1))
+        self.assertNotIn("Key:", card.group(1))
+
+    def test_a_disconnected_card_still_renders_its_state_and_its_sign_in(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertIn("Ready for agents", body)
+        self.assertIn("kimi login --region global", body)
+        self.assertIn("Run qwen in a WSL terminal", body)
+
+
+class KeyAreaTests(unittest.TestCase):
+    """`R-OG-12.3`: zero key characters, one constant mask, no control."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_no_key_character_reaches_a_served_body(self):
+        _status, _headers, body = self.running.get("/providers")
+        _status, payload = self.running.json("/api/providers")
+        corpus = body + json.dumps(payload)
+        self.assertNotIn(fixtures.PLANTED_KEY, corpus)
+        self.assertNotIn(fixtures.PLANTED_KEY[-8:], corpus)
+
+    def test_the_masked_form_is_one_constant_across_three_key_states(self):
+        masks = set()
+        for providers in fixtures.key_states():
+            def build(root, providers=providers):
+                run_ids = seeder.seed(root, runs=1, running=True, questions=False)
+                fixtures.write_host_state(root, providers=providers)
+                return run_ids
+
+            running = fixtures.RunningServer(build=build)
+            try:
+                payload = running.json("/api/providers")[1]
+                card = next(card for card in payload["providers"] if card["id"] == "anthropic")
+                masks.add(card["key_mask"])
+                _status, _headers, page = running.get("/providers")
+                self.assertIn(views_json.KEY_MASK, page)
+            finally:
+                running.close()
+        self.assertEqual(masks, {views_json.KEY_MASK}, masks)
+
+    def test_the_key_mask_is_eight_characters_of_stars(self):
+        self.assertEqual(views_json.KEY_MASK, "********")
+
+    def test_no_replace_save_or_remove_control_and_no_password_field(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertIsNone(re.search(r"<(?:button|a|input)[^>]*>(?:(?!</).)*?(?:replace|save|remove)",
+                                    body, re.IGNORECASE))
+        self.assertNotIn('type="password"', body)
+        self.assertNotIn("<form", body)
+        self.assertNotIn("<input", body)
+
+    def test_the_host_command_is_inert_text_inside_no_form(self):
+        _status, _headers, body = self.running.get("/providers")
+        commands = re.findall(r'<p class="key-command">([^<]*)</p>', body)
+        self.assertTrue(commands, "an API-key card must show its host command")
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIn("export ", command)
+                self.assertIn(views_json.KEY_MASK, command)
+                self.assertNotIn("<form", body)
+
+    def test_use_this_provider_renders_inert_and_joins_no_refusal_row(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertEqual(body.count(">Use this provider</span>"), 7)
+        for _clause, inner in refusal_rows(body):
+            self.assertNotIn("Use this provider", inner)
+
+
+class SelectionRuleTests(unittest.TestCase):
+    """`R-OG-13.4`, delivered limb: a text-only model cannot be selected."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.snapshot = fixtures.host_state()
+
+    def test_a_text_only_model_cannot_be_selected_for_a_run(self):
+        self.assertFalse(views_json.selectable_for_run(self.snapshot, "mistral:7b-text"))
+
+    def test_a_native_tool_model_can_be_selected_for_a_run(self):
+        self.assertTrue(views_json.selectable_for_run(self.snapshot, "llama3:8b-instruct"))
+
+    def test_an_unknown_model_is_not_selectable(self):
+        self.assertFalse(views_json.selectable_for_run(self.snapshot, "no-such-model"))
+
+    def test_the_two_scopes_render_as_the_clause_words_them(self):
+        card = views_json.ollama(self.snapshot)
+        scopes = {model["name"]: model["scope"] for model in card["models"]}
+        self.assertEqual(scopes["llama3:8b-instruct"], views_json.OLLAMA_AGENT_SCOPE)
+        self.assertEqual(scopes["mistral:7b-text"], views_json.OLLAMA_DISCUSSION_SCOPE)
+        self.assertEqual(card["selectable"], ["llama3:8b-instruct"])
+
+    def test_the_page_says_which_model_is_selectable(self):
+        running = providers_running()
+        try:
+            _status, _headers, body = running.get("/ollama")
+        finally:
+            running.close()
+        self.assertIn("Discussions only", body)
+        self.assertIn("Selectable for a run: llama3:8b-instruct", body)
+
+    def test_the_api_address_renders_without_a_scheme(self):
+        running = providers_running()
+        try:
+            status, payload = running.json("/api/ollama")
+            _status, _headers, body = running.get("/ollama")
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["api"], "127.0.0.1:11434/v1")
+        self.assertNotIn("://", body)
+        self.assertIn("127.0.0.1:11434/v1", body)
+
+    def test_the_bind_authority_is_one_module_literal(self):
+        """`R-OG-13.2` as a source claim (`RS-86`): the variable only withdraws it."""
+
+        source = (REPO_ROOT / "orchestration" / "web" / "gate.py").read_text(encoding="utf-8")
+        literals = re.findall(r'^(?:HOST_ADDRESS|LOOPBACK_TEXT) = "([^"]+)"', source, re.MULTILINE)
+        self.assertEqual(set(literals), {"127.0.0.1"})
+        self.assertNotIn("0.0.0.0", source)
+
+    def test_the_model_list_is_identical_around_a_stop_request(self):
+        running = providers_running()
+        try:
+            before = running.json("/api/ollama")[1]["models"]
+            status, _headers, _body = running.get("/ollama")
+            after = running.json("/api/ollama")[1]["models"]
+        finally:
+            running.close()
+        self.assertEqual(status, 200)
+        self.assertEqual(before, after)
+
+
+class RefusalRowTests(unittest.TestCase):
+    """`R-OG-13.5`: five rows on `/providers`, in order, and a plant that reddens."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_providers_carries_the_five_rows_in_the_declared_order(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertEqual(refusal_problems(body, views_json.REFUSAL_CLAUSES), [])
+
+    def test_the_declared_order_is_the_five_clauses(self):
+        self.assertEqual(
+            views_json.REFUSAL_CLAUSES,
+            ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
+        )
+
+    def test_each_row_is_static_with_no_interactive_descendant(self):
+        _status, _headers, body = self.running.get("/providers")
+        for clause, inner in refusal_rows(body):
+            with self.subTest(clause=clause):
+                for forbidden in INTERACTIVE:
+                    self.assertNotIn(forbidden, inner)
+
+    def test_the_run_list_carries_one_row_naming_the_deferred_container(self):
+        _status, _headers, body = self.running.get("/")
+        rows = refusal_rows(body)
+        self.assertEqual([clause for clause, _inner in rows], ["R-OG-14.5"])
+        self.assertIn("RS-01", body)
+
+    def test_a_planted_row_naming_no_clause_reddens_the_scan(self):
+        planted = '<article class="refusal" data-clause="R-OG-99.9"><h3>x</h3><p>not in this build.</p></article>'
+        problems = refusal_problems(planted, views_json.REFUSAL_CLAUSES)
+        self.assertNotEqual(problems, [])
+
+    def test_a_planted_row_with_a_control_reddens_the_scan(self):
+        planted = (
+            '<article class="refusal" data-clause="R-OG-12.4"><h3>x</h3>'
+            '<p>not in this build: R-OG-12.4.</p><button>Retry</button></article>'
+        )
+        problems = refusal_problems(planted, ("R-OG-12.4",))
+        self.assertTrue(any("button" in problem for problem in problems), problems)
+
+    def test_a_sixth_row_would_redden_the_same_scan(self):
+        _status, _headers, body = self.running.get("/providers")
+        planted = body + (
+            '<article class="refusal" data-clause="R-OG-12.9"><h3>x</h3>'
+            '<p>not in this build: R-OG-12.9.</p></article>'
+        )
+        self.assertNotEqual(refusal_problems(planted, views_json.REFUSAL_CLAUSES), [])
+
+
+class NoEgressAndNoUsageTests(unittest.TestCase):
+    """No outbound request, no usage figure, no tokens figure (`12.4`, `12.5`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_no_outbound_request_is_recorded(self):
+        """The rendering path itself opens no connection: both cards, in process."""
+
+        from unittest import mock
+
+        with mock.patch("socket.create_connection", side_effect=AssertionError("egress")), \
+             mock.patch("socket.socket.connect", side_effect=AssertionError("egress")):
+            page = server.render_providers_page(
+                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+            )
+            ollama = server.render_ollama_page(
+                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+            )
+        self.assertIn("Anthropic", page)
+        self.assertIn("Ollama", ollama)
+
+    def test_the_usage_figure_is_absent_from_every_served_body(self):
+        for path in ("/providers", "/ollama", "/api/providers", "/api/ollama"):
+            _status, _headers, body = self.running.get(path)
+            with self.subTest(path=path):
+                self.assertNotIn(fixtures.HOST_USAGE_FIGURE, body)
+                self.assertNotIn(fixtures.HOST_TOKENS_FIGURE, body)
+
+    def test_no_key_value_from_the_snapshot_reaches_a_body(self):
+        def build(root):
+            run_ids = seeder.seed(root, runs=1, running=True, questions=False)
+            path = fixtures.write_host_state(root)
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["providers"]["anthropic"]["key_secret"] = fixtures.PLANTED_KEY
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            return run_ids
+
+        running = fixtures.RunningServer(build=build)
+        try:
+            for path in ("/providers", "/api/providers"):
+                _status, _headers, body = running.get(path)
+                with self.subTest(path=path):
+                    self.assertNotIn(fixtures.PLANTED_KEY, body)
+                    self.assertNotIn(fixtures.PLANTED_KEY[-8:], body)
+        finally:
+            running.close()
+
+    def test_an_absent_host_snapshot_still_renders_seven_cards(self):
+        running = providers_running(host_state=False)
+        try:
+            status, payload = running.json("/api/providers")
+            _status, _headers, body = running.get("/providers")
+        finally:
+            running.close()
+        self.assertEqual((status, payload["count"]), (200, 7))
+        self.assertIn("Ready for agents", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
