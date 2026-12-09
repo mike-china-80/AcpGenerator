@@ -256,13 +256,24 @@ class SidecarTests(unittest.TestCase):
             stat.S_IMODE(path.parent.stat().st_mode), bridge.USAGE_DIRECTORY_MODE
         )
 
-    def test_a_reading_with_no_value_writes_no_byte(self):
+    def test_a_reading_with_no_value_writes_no_reading_and_stamps_the_read(self):
+        """`S1-50`: the reading stays absent, its stamp is written.
+
+        The stamp is what keeps a failing CLI throttled; it carries no window, no
+        source and no percentage, so nothing a later reader could mistake for a
+        measurement exists.
+        """
+
         reply = bridge.probe_usage(
             self.root, {"provider": "anthropic"},
-            spawn=StubSpawn(error=OSError("no cli")), home="",
+            spawn=StubSpawn(error=OSError("no cli")), home="", now=0.0,
         )
         self.assertEqual(reply["code"], bridge.NO_VALUE)
-        self.assertFalse((self.root / bridge.USAGE_DIRECTORY).exists())
+        self.assertFalse((self.root / bridge.USAGE_DIRECTORY / "anthropic.json").exists())
+        stamp = self.root / bridge.USAGE_DIRECTORY / "anthropic.read.json"
+        self.assertTrue(stamp.is_file())
+        self.assertEqual(sorted(bridge.json.loads(stamp.read_text(encoding="utf-8"))),
+                         ["read_epoch", "version"])
 
     def test_an_unknown_provider_is_refused_before_any_spawn(self):
         spawn = StubSpawn(STATUS_REPORT.encode())
@@ -464,7 +475,7 @@ class LocalModelActionTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.TestCase):
-    """`handle`: an unconfirmed request acts not at all, and spawns nothing."""
+    """`handle`: the load-time read is admitted, every other action is not."""
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -474,14 +485,27 @@ class ProtocolTests(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def test_an_unconfirmed_usage_probe_is_declined_and_spawns_nothing(self):
+    def test_an_unconfirmed_usage_read_is_admitted_and_spawns_once(self):
+        """`S1-50` reverses v2.5.0 here: the page load reads, the click confirms.
+
+        The same three assertions, in the direction the clause now gives them: the
+        request is admitted (`ok`), exactly one child runs, and only the reading
+        sidecar is written - no run row, no audit row, nothing a mutation records.
+        """
+
         spawn = StubSpawn(STATUS_REPORT.encode())
         reply = bridge.handle(
             self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn
         )
-        self.assertEqual(reply["code"], bridge.DECLINED)
-        self.assertEqual(spawn.calls, [])
-        self.assertFalse((self.root / bridge.USAGE_DIRECTORY).exists())
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(len(spawn.calls), 1)
+        self.assertTrue(reply["spawned"])
+        self.assertTrue((self.root / bridge.USAGE_DIRECTORY / "anthropic.json").is_file())
+        stamp = self.root / bridge.USAGE_DIRECTORY / "anthropic.read.json"
+        self.assertTrue(stamp.is_file(), "the throttle has a stamp to read")
+        self.assertEqual(
+            stamp.stat().st_mode & 0o600, 0o600, "the stamp is owner-only"
+        )
 
     def test_a_confirmed_usage_probe_answers_and_persists(self):
         reply = bridge.handle(
@@ -497,6 +521,95 @@ class ProtocolTests(unittest.TestCase):
             self.root, {"action": "delete", "confirm": True}, spawn=StubSpawn(b"")
         )
         self.assertEqual(reply["code"], bridge.BAD_REQUEST)
+
+
+class AutomaticReadTests(unittest.TestCase):
+    """`R-OG-17.1` as `S1-50` admits it: on each load, once per interval, two sources."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.directory.name) / "state"
+        seeder.seed(cls.root, runs=1, running=False, questions=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.directory.cleanup()
+
+    def test_two_loads_inside_the_interval_spawn_once_per_provider(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        first = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn,
+            now=1000.0,
+        )
+        second = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn,
+            now=1000.0 + bridge.USAGE_INTERVAL_SECONDS / 2,
+        )
+        self.assertEqual(first["code"], bridge.OK)
+        self.assertEqual(len(spawn.calls), 1, "the second load re-read inside the window")
+        self.assertEqual(second["code"], bridge.OK)
+        self.assertFalse(second["spawned"], "the second load reports the stored read")
+        self.assertEqual(second["reading"]["source"], first["reading"]["source"])
+        self.assertEqual(second["reading"]["read_at"], first["reading"]["read_at"])
+
+    def test_two_loads_apart_spawn_twice(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        bridge.handle(self.root, {"action": "usage", "provider": "kimi"},
+                      spawn=spawn, now=2000.0)
+        bridge.handle(self.root, {"action": "usage", "provider": "kimi"},
+                      spawn=spawn, now=2000.0 + bridge.USAGE_INTERVAL_SECONDS + 1)
+        self.assertEqual(len(spawn.calls), 2)
+
+    def test_a_failing_cli_is_throttled_too(self):
+        """A provider with no CLI must not spawn a child on every single load."""
+
+        spawn = StubSpawn(error=OSError("no cli"))
+        first = bridge.handle(self.root, {"action": "usage", "provider": "qwen"},
+                              spawn=spawn, now=3000.0)
+        second = bridge.handle(self.root, {"action": "usage", "provider": "qwen"},
+                               spawn=spawn, now=3000.0 + 1.0)
+        self.assertEqual(first["code"], bridge.NO_VALUE)
+        self.assertEqual(second["code"], bridge.NO_VALUE)
+        self.assertEqual(len(spawn.calls), 1)
+        self.assertFalse(
+            (self.root / bridge.USAGE_DIRECTORY / "qwen.json").is_file(),
+            "a reading with no value is never persisted",
+        )
+
+    def test_the_credentialed_source_makes_no_call_without_a_click(self):
+        """`R-OG-17.1`'s third form is the operator's, and a load never reaches it."""
+
+        spawn = StubSpawn(error=OSError("no cli"))
+        with mock.patch.object(
+            bridge.http.client, "HTTPConnection",
+            side_effect=AssertionError("a load connected to a provider"),
+        ):
+            reply = bridge.handle(
+                self.root, {"action": "usage", "provider": "google"},
+                spawn=spawn, interface=("127.0.0.1", 1), now=4000.0,
+            )
+        self.assertIn(reply["code"], (bridge.NO_VALUE, bridge.OK))
+        self.assertNotEqual(reply.get("reading", {}).get("source"),
+                            bridge.SOURCE_INTERFACE)
+
+    def test_a_confirmed_click_is_not_throttled(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        bridge.handle(self.root, {"action": "usage", "provider": "openrouter"},
+                      spawn=spawn, now=5000.0)
+        reply = bridge.handle(
+            self.root,
+            {"action": "usage", "provider": "openrouter", "confirm": True},
+            spawn=spawn, now=5000.0 + 1.0,
+        )
+        self.assertEqual(reply["code"], bridge.OK)
+        self.assertEqual(len(spawn.calls), 2, "a click reads what it asked for")
+
+    def test_the_two_automatic_sources_are_the_two_the_clause_names(self):
+        self.assertEqual(bridge.AUTO_SOURCES, (bridge.SOURCE_CLI, bridge.SOURCE_DISK))
+        self.assertNotIn(bridge.SOURCE_INTERFACE, bridge.AUTO_SOURCES)
+        self.assertGreater(bridge.USAGE_INTERVAL_SECONDS, 0)
+
 
 
 def seeded_reading(root, slug="anthropic", payload=None):

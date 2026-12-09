@@ -988,6 +988,12 @@ def usage_block(card, service):
         + _escape(card["id"])
         + '"></span></p>'
     )
+    # `S1-50`: the load-time read's own outcome. The page loads the stored reading
+    # above and the script fills this slot from the read it starts, so a person
+    # sees the time of the reading and the source that answered without a click.
+    lines.append(
+        '<p class="usage-state" data-usage-for="' + _escape(card["id"]) + '"></p>'
+    )
     return "\n".join(lines)
 
 
@@ -1777,6 +1783,15 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         body = {"code": code}
         if sentence:
             body["error"] = str(sentence)
+        else:
+            # The service's own operand for the outcome, forwarded whole for the
+            # keys the page reads: the count "Test" found (`R-OG-12.6`), the
+            # reading a load-time read answered with (`S1-50`), and the two
+            # provider choices (`R-OG-22.1`). A key the service did not answer is
+            # absent, so a page never reads a guessed value.
+            for key in ("count", "reading", "spawned", "provider", "selected", "mode"):
+                if key in reply:
+                    body[key] = reply[key]
         self._read_line(status)
         self._send(status, views_json.as_json(body), content_type=JSON_TYPE)
 

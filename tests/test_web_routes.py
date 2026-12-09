@@ -350,6 +350,44 @@ class RouteTableTests(unittest.TestCase):
         self.assertNotEqual(len(patterns + ["/"]), len(set(patterns + ["/"])))
 
 
+class LoadTimeReadTests(unittest.TestCase):
+    """`S1-50`: the usage row is a `POST` and nothing else (`R-OG-17.1`).
+
+    A `GET` would be reachable cross-origin through an `<img src>` under
+    `R-OG-10.6`, so the read is a same-origin `POST` - and its admission is the
+    service's, not a confirmation: the page runs it on each load. The refusal is
+    the table's, with the row's own `Allow`.
+    """
+
+    ROW = "/api/providers/{id}/usage"
+
+    def test_the_read_is_a_post_row_and_refuses_a_get(self):
+        row, params, status = server.match_route(
+            "POST", "/api/providers/anthropic/usage"
+        )
+        self.assertEqual((row[2], params, status), ("mutate:usage", {"id": "anthropic"}, 200))
+        refused, refused_params, refused_status = server.match_route(
+            "GET", "/api/providers/anthropic/usage"
+        )
+        self.assertEqual(refused[0], self.ROW, "the path is known, so never 404")
+        self.assertEqual(refused_params, {"id": "anthropic"})
+        self.assertEqual(refused_status, 405)
+
+    def test_the_refusal_names_the_rows_own_allow(self):
+        row = next(entry for entry in server.ROUTE_TABLE if entry[0] == self.ROW)
+        self.assertEqual(server.allow_header(row), "POST")
+        self.assertEqual(row[1], ("POST",))
+
+    def test_the_read_row_is_in_the_mutating_set_the_service_serves(self):
+        from orchestration import bridge
+
+        self.assertIn("usage", bridge.ACTIONS)
+        self.assertEqual(
+            [row[0] for row in server.ROUTE_TABLE if row[2] == "mutate:usage"],
+            [self.ROW],
+        )
+
+
 class AccessLineTests(unittest.TestCase):
     """The process log names the template, never the target (`RD-69`)."""
 

@@ -393,6 +393,52 @@
       openConfirm(select);
     });
   });
+  /* `R-OG-17.1`, `S1-50`: the first two sources of a gauge run on **each load of
+   * this page**, once per provider, with no click and no timer. The request is the
+   * same-origin POST the read is served on, admitted without a confirmation
+   * because a load spends nothing: the service limits it to the CLI's status
+   * command and the data the CLI keeps here, and the credentialed source still
+   * waits for the one confirmed "Read usage". The page renders the reading it
+   * already stored; this fills the slot with what the read answered. */
+  function primeUsage() {
+    var cards = document.querySelectorAll("article[data-provider]");
+    Array.prototype.forEach.call(cards, function (card) {
+      var slug = card.getAttribute("data-provider");
+      var slot = document.querySelector('[data-usage-for="' + slug + '"]');
+      window.fetch("/api/providers/" + encodeURIComponent(slug) + "/usage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sources: "auto" })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          if (!slot) {
+            return;
+          }
+          if (reply.code === "ok" && reply.reading && reply.reading.windows.length) {
+            text(slot, "Read at " + reply.reading.read_at + " from " +
+              reply.reading.source + (reply.spawned === false ? " (stored reading)." : "."));
+            return;
+          }
+          if (reply.code === "ok" && reply.spawned === false) {
+            text(slot, "Read at this load's interval: the stored reading stands.");
+            return;
+          }
+          text(slot, reply.error ? String(reply.error)
+            : "No percentage was read: the CLI gave none and no file held one.");
+        })
+        .catch(function () {
+          if (slot) {
+            text(slot, "The host-side write service is unavailable: nothing was read.");
+          }
+        });
+    });
+  }
+
+  if (document.querySelector("article[data-provider]")) {
+    primeUsage();
+  }
+
   var accept = document.getElementById("confirm-accept");
   if (accept) {
     accept.addEventListener("click", function () {

@@ -252,6 +252,23 @@ USAGE_DIRECTORY_MODE = 0o700
 USAGE_MODE = 0o600
 READING_VERSION = 1
 
+#: The two forms a page load may run (`S1-50`, `R-OG-17.1`): the CLI's status
+#: command and the data it keeps on this machine. The third form - the provider's
+#: documented interface, which spends the operator's credential - stays behind one
+#: confirmed click, and this tuple is the whole of what a load reaches.
+AUTO_SOURCES = (SOURCE_CLI, SOURCE_DISK)
+
+#: The most frequent automatic read of one provider (`S1-50`). A second load
+#: inside this window renders the stored reading and its time instead of spawning
+#: again, so a page refreshed ten times runs one child. A confirmed click is not
+#: throttled: the operator asked for that read.
+USAGE_INTERVAL_SECONDS = 30.0
+
+#: The stamp a read leaves whether it found a value or not (`S1-50`): the throttle
+#: has to hold for a failing CLI too, or every load of a page whose provider is
+#: uninstalled would spawn seven children.
+USAGE_STAMP_VERSION = 1
+
 #: A status command is bounded: a CLI that never answers is killed and the card
 #: says so (`R-OG-17.3`), never a probe that holds the service.
 STATUS_TIMEOUT_SECONDS = 10.0
@@ -539,22 +556,24 @@ def _workspace(workspace, root):
     return Path(workspace) if workspace is not None else Path(root).parent
 
 
-def handle(root, request, workspace=None, spawn=None):
+def handle(root, request, workspace=None, spawn=None, now=None, interface=None):
     """One request, one response: the protocol's whole dispatch, socket-free.
 
-    Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`): a
-    confirmation alone never acts and an action never runs unconfirmed. A root
-    with no console store is refused before anything is opened or spawned, so
-    this tier never creates the state it was asked to change (`RS-127`). The
-    service token is this module's own custody and never crosses the protocol, so
-    the token limb is proved against the store's API (`RS-98`).
+    Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`) - except
+    the usage read of `S1-50`, which the Providers page runs on each load with no
+    click: that row is admitted unconfirmed, refused on `GET` by the route table,
+    and bounded to the two sources that spend nothing. A root with no console
+    store is refused before anything is opened or spawned, so this tier never
+    creates the state it was asked to change (`RS-127`). The service token is this
+    module's own custody and never crosses the protocol, so the token limb is
+    proved against the store's API (`RS-98`).
     """
 
     try:
         action = request.get("action")
         if action not in ACTIONS:
             return {"code": BAD_REQUEST, "reason": "Unknown action."}
-        if request.get("confirm") is not True:
+        if action != "usage" and request.get("confirm") is not True:
             return {"code": DECLINED, "reason": "This action needs an explicit confirmation."}
         refusal = state_refusal(root)
         if refusal is not None:
@@ -564,7 +583,7 @@ def handle(root, request, workspace=None, spawn=None):
         if action == "rotate":
             return rotate(root, request)
         if action == "usage":
-            return probe_usage(root, request, spawn=spawn)
+            return probe_usage(root, request, spawn=spawn, now=now, interface=interface)
         if action == "provider":
             return provider_action(root, request, spawn=spawn)
         if action == "model":
@@ -1108,30 +1127,103 @@ def write_json_owner_only(path, payload):
     return path
 
 
-def probe_usage(root, request, spawn=None, home=None, interface=None,
-                timeout=STATUS_TIMEOUT_SECONDS):
-    """`usage`: read one provider's usage and persist it (`R-OG-17.1`, `RD-273`).
+def stamp_path(root, slug):
+    """Where one provider's last read is stamped (`S1-50`)."""
 
-    A reading with no value is answered and **not** persisted: the card says the
-    reason from the response, and a sidecar that stated nothing would be a byte a
-    later reader could mistake for a measurement.
+    return Path(root) / USAGE_DIRECTORY / f"{slug}.read.json"
+
+
+def _stamp(root, slug, clock):
+    """Record that one provider was read at ``clock``, and nothing else."""
+
+    write_json_owner_only(
+        stamp_path(root, slug),
+        {"version": USAGE_STAMP_VERSION, "read_epoch": clock},
+    )
+
+
+def _last_read(root, slug):
+    """The epoch of the last read of one provider, or ``None`` when never read.
+
+    Absent, unparsable and other-version stamps are all "never read": a stamp
+    this build did not write throttles nothing, so the read happens.
+    """
+
+    try:
+        payload = json.loads(stamp_path(root, slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != USAGE_STAMP_VERSION:
+        return None
+    value = payload.get("read_epoch")
+    return value if isinstance(value, (int, float)) else None
+
+
+def probe_usage(root, request, spawn=None, home=None, interface=None,
+                timeout=STATUS_TIMEOUT_SECONDS, now=None):
+    """`usage`: read one provider's usage and persist it (`R-OG-17.1`, `S1-50`).
+
+    Two admissions, one route. A **page load** reaches this without a
+    confirmation and without a token: it may run the CLI status command and the
+    data the CLI keeps here, once per provider per :data:`USAGE_INTERVAL_SECONDS`,
+    and it never reaches the credentialed interface. A **confirmed click** runs
+    the read the operator asked for, throttle or no throttle, and may name the
+    interface. A read with no value is answered and its reading is **not**
+    persisted - the card says the reason, and a sidecar that stated nothing would
+    be a byte a later reader could mistake for a measurement - but its stamp is,
+    so a failing CLI is not spawned on every load.
     """
 
     slug = request.get("provider")
     if slug not in PROVIDERS:
         return {"code": BAD_REQUEST, "reason": "Unknown provider."}
+    confirmed = request.get("confirm") is True
+    clock = time.time() if now is None else float(now)
+    if not confirmed:
+        last = _last_read(root, slug)
+        if last is not None and clock - last < USAGE_INTERVAL_SECONDS:
+            reading = _reading_payload(root, slug)
+            if reading is not None:
+                return {
+                    "code": OK,
+                    "provider": slug,
+                    "reading": reading,
+                    "spawned": False,
+                }
+            return {
+                "code": NO_VALUE,
+                "provider": slug,
+                "reading": None,
+                "spawned": False,
+                "reason": REFUSAL_NO_READING,
+            }
+        interface = None
     reading = usage_reading(
         slug, spawn=spawn, home=home, interface=interface, timeout=timeout
     )
+    _stamp(root, slug, clock)
     if reading["windows"]:
         write_json_owner_only(reading_path(root, slug), reading)
-        return {"code": OK, "provider": slug, "reading": reading}
+        return {"code": OK, "provider": slug, "reading": reading, "spawned": True}
     return {
         "code": NO_VALUE,
         "provider": slug,
         "reading": reading,
+        "spawned": True,
         "reason": reading["reason"],
     }
+
+
+def _reading_payload(root, slug):
+    """One stored reading of this build, or ``None`` (`RD-273`)."""
+
+    try:
+        payload = json.loads(reading_path(root, slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
+        return None
+    return payload if isinstance(payload.get("windows"), list) else None
 
 
 def count_models(text):
