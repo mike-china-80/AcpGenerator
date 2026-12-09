@@ -114,6 +114,8 @@ Implement section 29 (R-OG-29): a "Deliver at the end" checkbox in the launch wi
 drops --no-deliver from the spawned argv (amends R-OG-11.3); every gate of the command line still applies.
 Implement section 30 (R-OG-30): UTF-8 is the standard at every boundary, the ASCII fold of R-A-24 is withdrawn
 everywhere (S1 item, re-pin), unsafe characters show as '?', widths are per code point.
+Implement section 31 (R-OG-31): the launch page has nothing disabled for lack of proof; the typed request works,
+each model field is a choice among the available models read on load, with a single default entry otherwise.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.

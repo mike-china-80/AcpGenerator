@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), and UTF-8 is the standard everywhere (R-OG-30). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1151,3 +1151,40 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   the authority, and a clause of the specifications that limits output to ASCII
   SHALL be amended with an `S1-` item. *Check:* a search of `AGENTS.md` and of the
   authority finds the standard and no clause that prescribes an ASCII fold.
+
+### 31. A launch page with nothing disabled for lack of proof (R-OG-31)
+
+- R-OG-31.1 The launch page SHALL be fully functional: no control is disabled
+  because a feature is "not proven yet" or "not measured yet". The **typed request**
+  field is enabled and a confirmed launch of a typed request creates one run through
+  the host-side service, exactly as the launch of a spec file does (R-OG-11). This
+  withdraws the disabled limb of `RS-268`. *Check:* with a stub service a typed
+  request launched from the page creates one run whose request is that text; the
+  served page carries no "Disabled:" sentence for it.
+- R-OG-31.2 Each model field SHALL be a choice among the models that are available
+  for the chosen agent (R-OG-20.5), never an empty, disabled field. When the page
+  loads, the host-side service SHALL read each agent's catalogue by itself, without
+  waiting for a click, and fill the lists. An agent whose catalogue cannot be read
+  offers exactly one entry, "Agent default (not listed)", selected, and shows the
+  reason in text beside a working "Refresh" control; the agent's default model is
+  then used and recorded. *Check:* on load the stub service is asked for the
+  catalogue of every offered agent; a stub agent with a catalogue of three models
+  lists the three; a stub agent with no readable catalogue shows the single default
+  entry and a reason, and the field is enabled.
+- R-OG-31.3 "Apply to all steps" SHALL set the agent and the model of every step in
+  one action, and each step's own selection SHALL stay changeable afterwards. The
+  recorded run carries the agent and the model of each step as shown. *Check:* one
+  "apply" changes the five steps; changing one step afterwards changes only that one;
+  the created run records the five choices.
+- R-OG-31.4 From a freshly loaded page, a launch with every field left at its default
+  and a spec file or a typed request given SHALL succeed, with the launch control
+  enabled as soon as one of the two is given. *Check:* on a stub service a launch
+  with defaults creates a run, and the launch control is disabled only while neither
+  a spec file nor a request is given, with that reason in text.
+- R-OG-31.5 The tester's census of the launch page SHALL exercise every control of it
+  (R-OG-22.1, R-OG-22.4): flow, phase, typed request, "Apply to all", the five agent
+  selectors, the five model fields, the role section (R-OG-20.6), the parallel
+  limit (R-OG-23.2), the project selector (R-OG-24.1), "Deliver at the end"
+  (R-OG-29.1) and "Launch", each with its success, its refusal and its disabled
+  reason. *Check:* the census lists those controls from the served markup and
+  reddens when one is inert or disabled without a reason.

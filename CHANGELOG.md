@@ -31,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   default, amends R-OG-11.3; no gate is lowered.
 - Specification of UTF-8 as the standard (v2.7.0, R-OG-30): explicit UTF-8 at every boundary, the ASCII fold
   withdrawn everywhere, control and bidi characters shown as `?`, widths measured per code point.
+- Specification of a launch page with nothing disabled for lack of proof (v2.7.0, R-OG-31): the typed request is
+  enabled, each model field is a choice among the available models read on load, with a single default entry
+  when a catalogue cannot be read.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

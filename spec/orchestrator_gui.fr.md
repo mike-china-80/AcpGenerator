@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), et l'UTF-8 est la norme partout (R-OG-30). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -1094,3 +1094,44 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   dans l'autorité, et une clause des spécifications qui limite la sortie à l'ASCII
   SHALL être amendée par un item `S1-`. *Check* : une recherche dans `AGENTS.md` et
   dans l'autorité trouve la norme et aucune clause qui prescrit un repli en ASCII.
+
+### 31. Une page de lancement où rien n'est désactivé faute de preuve (R-OG-31)
+
+- R-OG-31.1 La page de lancement SHALL être entièrement fonctionnelle : aucun
+  contrôle n'est désactivé parce qu'une fonction est « pas encore prouvée » ou « pas
+  encore mesurée ». Le champ de **demande saisie** est activé et le lancement
+  confirmé d'une demande saisie crée un run par le service côté hôte, exactement
+  comme le lancement d'un fichier de spécification (R-OG-11). Ceci retire la limbe
+  désactivée de `RS-268`. *Check* : avec un service bouchon, une demande saisie
+  lancée depuis la page crée un run dont la demande est ce texte ; la page servie ne
+  porte aucune phrase « Disabled: » pour ce champ.
+- R-OG-31.2 Chaque champ de modèle SHALL être un choix parmi les modèles disponibles
+  pour l'agent choisi (R-OG-20.5), jamais un champ vide et désactivé. Au chargement de
+  la page, le service côté hôte SHALL lire de lui-même le catalogue de chaque agent,
+  sans attendre un clic, et remplir les listes. Un agent dont le catalogue ne peut pas
+  être lu propose exactement une entrée, « Agent default (not listed) », sélectionnée,
+  et en montre la raison en texte à côté d'un contrôle « Refresh » qui marche ; le
+  modèle par défaut de l'agent est alors utilisé et enregistré. *Check* : au chargement
+  le service bouchon est interrogé sur le catalogue de chaque agent proposé ; un agent
+  bouchon au catalogue de trois modèles liste les trois ; un agent bouchon sans
+  catalogue lisible montre l'entrée par défaut seule et une raison, et le champ est
+  activé.
+- R-OG-31.3 « Apply to all steps » SHALL fixer l'agent et le modèle de chaque étape en
+  une action, et le choix propre à chaque étape SHALL rester modifiable ensuite. Le
+  run enregistré porte l'agent et le modèle de chaque étape tels qu'affichés.
+  *Check* : un « apply » change les cinq étapes ; changer une étape ensuite ne change
+  que celle-là ; le run créé enregistre les cinq choix.
+- R-OG-31.4 Depuis une page fraîchement chargée, un lancement dont chaque champ est
+  laissé à sa valeur par défaut et auquel on donne un fichier de spécification ou une
+  demande saisie SHALL réussir, le contrôle de lancement étant activé dès que l'un des
+  deux est donné. *Check* : sur un service bouchon un lancement par défaut crée un
+  run, et le contrôle de lancement n'est désactivé que tant qu'aucun fichier ni
+  aucune demande n'est donné, avec cette raison en texte.
+- R-OG-31.5 Le recensement du tester sur la page de lancement SHALL exercer chacun de
+  ses contrôles (R-OG-22.1, R-OG-22.4) : flux, phase, demande saisie, « Apply to
+  all », les cinq sélecteurs d'agent, les cinq champs de modèle, la section des
+  rôles (R-OG-20.6), la limite de parallélisme (R-OG-23.2), le sélecteur de projet
+  (R-OG-24.1), « Deliver at the end » (R-OG-29.1) et « Launch », chacun avec son
+  succès, son refus et sa raison de désactivation. *Check* : le recensement liste ces
+  contrôles depuis le balisage servi et rougit quand l'un est inerte ou désactivé
+  sans raison.
