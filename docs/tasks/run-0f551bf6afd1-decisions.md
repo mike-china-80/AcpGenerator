@@ -993,3 +993,8 @@ the blob-pin procedure. No secret is recorded here, and none is committed.
 
 Accepted in dev with reservations after 2 returns:
 RF-12..RF-16, RF-18 and RF-19 close with plants that redden; RF-20 (S1-48 names a carrier row that does not exist) and RF-21 (test_web_service.py:1103 still a subset assertion the plan named and RD-295 records as raised) block I7 and I2a; RF-17 stays open as RS-301, and the ITSO verdict is restated as issued and withheld over an unchanged blob, which blocks nothing in dev.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+RV-5 and RV-6 close on their own reproductions (census table regenerated row by row, both plant directions redden, floor 1955 = AST census = runner), but the corrections ship three one-edit carrier defects of the same class: RV-7 attributes the pre-correction census readings to a0b55f8 where they held at 72b1cb0 (ten sites), RV-9 cites the floor at :54/:84 where the tree reads :57/:87 (six sites), RV-8 states three sentences the tree contradicts. I7 not accepted; P0-I6 unchanged. Tester and ITSO independently reproduce the closure and the same three defects; ITSO re-issues its withheld verdict at the unchanged blob, which blocks nothing in dev. Committed at 83227a5.
