@@ -842,15 +842,19 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   ni branche créés. *Check* : un dépôt jetable est accepté ; un dossier simple, un
   dépôt sale et un dépôt sans `origin` sont refusés chacun par une ligne et ne
   laissent rien.
-- R-OG-24.2 L'espace de travail du run SHALL être le projet cible : son état
-  (`.acp-orchestrator/`), sa branche de tâche (R-OG-21), ses worktrees (R-OG-23),
-  ses fichiers `docs/` et ses commits vivent tous dans la cible, et rien n'est
-  écrit dans le checkout propre de la console. Le chemin du projet est enregistré
-  avec le run ; une reprise ou un retry lancé depuis n'importe quel dossier utilise
-  le chemin enregistré et est refusé, en le nommant, quand ce chemin n'est plus un
-  dépôt git. *Check* : un run sur un projet bouchon laisse le checkout de la
-  console identique à l'octet ; une reprise depuis un autre dossier agit sur le
-  projet ; un projet supprimé est refusé en nommant le chemin.
+- R-OG-24.2 L'espace de travail du run SHALL être le projet cible, et la console
+  SHALL en garder ses propres fichiers à l'écart : l'état du run, ses journaux et
+  ses worktrees (R-OG-23) vivent dans le stockage propre de la console
+  (`.acp-orchestrator/projects/<id>/`), jamais dans la cible. Ce que le run écrit
+  dans la cible est uniquement le travail du projet : la branche de tâche
+  (R-OG-21), les commits des changements des développeurs et les fichiers `docs/`
+  de R-OG-24.6. Le chemin du projet est enregistré avec le run ; une reprise ou un
+  retry lancé depuis n'importe quel dossier utilise le chemin enregistré et est
+  refusé, en le nommant, quand ce chemin n'est plus un dépôt git. *Check* : un run
+  sur un projet bouchon laisse le checkout de la console identique à l'octet et
+  l'arbre de travail de la cible sans aucun contenu `.acp-orchestrator/` ; une
+  reprise depuis un autre dossier agit sur le projet ; un projet supprimé est
+  refusé en nommant le chemin.
 - R-OG-24.3 Seuls les projets enregistrés SHALL être acceptés. La console tient une
   liste de projets autorisés : `projects add CHEMIN`, `projects list` et `projects
   remove CHEMIN` en ligne de commande, et la fenêtre propose cette liste dans un
@@ -869,21 +873,66 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 - R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
   livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
   (`vX.Y.Z` ou `X.Y.Z`), et un fichier absent ou mal formé SHALL arrêter la
-  livraison avant toute fusion par une erreur codée qui nomme le fichier. Le blob
-  pin, la barrière de spécification et l'autorité `old_spec` (R-A-*) ne
-  s'appliquent qu'au dépôt de la console et ne sont jamais exigés d'un projet
-  cible. *Check* : un projet avec `VERSION` livre cette version ; un projet sans
-  elle, ou avec `latest`, s'arrête avant la fusion ; le test du pin est inchangé
-  pour le dépôt de la console.
-- R-OG-24.6 La note de tâche, le plan et la note de version SHALL être écrits dans
-  le projet cible sous `docs/tasks/`, `docs/plans/` et `docs/releases/`, créés
-  s'ils manquent ; la livraison résout la branche par défaut depuis l'`origin` de
-  la cible comme dans `AGENTS.md`, « Integration branch », et ne touche jamais un
-  autre dépôt. *Check* : un run sur un projet bouchon y écrit les trois fichiers,
-  fusionne dans la branche par défaut de ce projet et laisse le dépôt de la console
-  intact.
+  livraison avant toute fusion par une erreur codée qui nomme le fichier. L'autorité
+  de R-OG-25, son blob pin et la barrière de spécification ne s'appliquent qu'au
+  dépôt de la console et ne sont jamais exigés d'un projet cible. *Check* : un
+  projet avec `VERSION` livre cette version ; un projet sans elle, ou avec
+  `latest`, s'arrête avant la fusion ; le test du pin est inchangé pour le dépôt de
+  la console.
+- R-OG-24.6 La note de tâche, le plan et la note de version d'un run sur un projet
+  cible SHALL être écrits dans ce projet, sous `docs/tasks/`, `docs/plans/` et
+  `docs/releases/`, créés s'ils manquent, et jamais dans le dépôt de la console ;
+  la livraison résout la branche par défaut depuis l'`origin` de la cible comme
+  dans `AGENTS.md`, « Integration branch », et ne touche jamais un autre dépôt.
+  *Check* : un run sur un projet bouchon y écrit les trois fichiers, fusionne dans
+  la branche par défaut de ce projet et laisse le dépôt de la console intact.
 - R-OG-24.7 Le comportement SHALL être couvert hors ligne avec des dépôts jetables
   et des backends bouchons. La suite SHALL contenir une plante qui écrit dans le
   checkout propre de la console pendant un run sur un projet cible, et une qui
-  accepte un chemin hors de la liste, chacune faisant rougir un contrôle. *Check* :
-  les deux plantes échouent la suite.
+  accepte un chemin hors de la liste, et une qui laisse un développeur bouchon écrire un fichier de la
+  console dans la cible (R-OG-24.8), chacune faisant rougir un contrôle. *Check* :
+  les trois plantes échouent la suite.
+- R-OG-24.8 La console SHALL ne jamais fournir le moyen de déployer un ACP dans un
+  projet cible. Rien de la console, installé ou généré, n'est jamais écrit dans le
+  dépôt du projet : ni `agents/` (les profils de rôle sont lus depuis la console,
+  ou depuis les surcharges du projet, que la console ne fait que lire et n'écrit
+  jamais), ni `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.acp-orchestrator/`,
+  `orchestration/`, hooks, fichiers de workflow CI, scripts de lancement ou
+  configuration de la console. Il n'existe aucun verbe, option, bouton ou invite
+  qui les installe, les copie ou les commite, et les profils parviennent aux agents
+  par le prompt et un chemin en lecture seule. Avant chaque fusion et chaque commit
+  de livraison, la console SHALL contrôler le diff contre cette liste de chemins
+  et, en cas de correspondance, refuser la fusion, marquer la tâche `failed` et
+  nommer le chemin. *Check* : après un run sur un projet bouchon, l'historique et
+  l'arbre de travail de la cible ne contiennent aucun chemin de la liste ni aucun
+  fichier de la console ; un développeur bouchon qui écrit `AGENTS.md`,
+  `agents/x.md` ou `.github/workflows/acp.yml` voit sa tâche échouer en nommant le
+  chemin ; aucun verbe de la console ni contrôle servi ne porte une action
+  d'installation, de copie ou de déploiement (le recensement de R-OG-22.4 n'en
+  liste aucun).
+
+### 25. L'autorité de version (R-OG-25)
+
+- R-OG-25.1 La version de livraison du dépôt propre de la console SHALL être lue
+  dans la première ligne du tableau de versions de `spec/orchestrator_gui.md`
+  (`vX.Y.Z`), et `AUTHORITY_SPEC_PATH` (`orchestration/pins.py`,
+  `orchestration/delivery.py`) SHALL nommer ce fichier. La livraison ne lit aucun
+  autre fichier pour la version. Le miroir `spec/orchestrator_gui.fr.md` SHALL
+  porter la même version dans sa première ligne ; une différence arrête la
+  livraison avant toute fusion par une erreur codée qui nomme les deux fichiers.
+  *Check* : la version lue est la première ligne de `spec/orchestrator_gui.md` ; un
+  miroir d'une autre version, ou un tableau sans première ligne `vX.Y.Z`, arrête la
+  livraison en nommant les fichiers.
+- R-OG-25.2 Le blob pin d'`AGENTS.md` (« Specification custodianship and the blob
+  pin ») SHALL se lier aux blobs de `spec/orchestrator_gui.md` et
+  `spec/orchestrator_gui.fr.md` : `orchestration/pins.py` épingle les deux, et une
+  écriture dans l'un ou l'autre suit la procédure de re-pin et annule le verdict
+  ITSO jusqu'à ce que la paire soit réexaminée aux nouveaux blobs. *Check* : le
+  test du pin lit les deux fichiers et rougit quand l'un change sans re-pin.
+- R-OG-25.3 `old_spec/acpgen_and_monitor.spec` SHALL ne plus porter de ligne
+  `Version` : il déclare une ligne `Component version` comme toute autre spec
+  formelle, de sorte qu'un seul fichier sous `spec/` (R-OG-25.1) répond à la
+  question de la version, et la livraison ne le lit jamais pour la version.
+  `AGENTS.md` et `README.md` SHALL nommer la nouvelle autorité. *Check* : une
+  recherche de la constante d'autorité, d'`AGENTS.md` et de `README.md` trouve
+  `spec/orchestrator_gui.md` et aucune ligne `Version` dans `old_spec/`.

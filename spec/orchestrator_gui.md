@@ -922,13 +922,16 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   branch created. *Check:* a scratch repository is accepted; a plain folder, a
   dirty repository and a repository without `origin` are each refused with one
   line and leave nothing behind.
-- R-OG-24.2 The run's workspace SHALL be the target project: its state
-  (`.acp-orchestrator/`), its task branch (R-OG-21), its worktrees (R-OG-23), its
-  `docs/` files and its commits all live in the target, and nothing is written in
-  the console's own checkout. The project path is recorded with the run; a resume
-  or a retry started from any folder uses the recorded path and is refused, naming
-  it, when that path is no longer a git repository. *Check:* a run on a stub project
-  leaves the console's checkout byte-identical; a resume from another folder acts
+- R-OG-24.2 The run's workspace SHALL be the target project, and the console
+  SHALL keep its own files out of it: the run's state, its logs and its worktrees
+  (R-OG-23) live in the console's own store (`.acp-orchestrator/projects/<id>/`),
+  never inside the target. What the run writes in the target is the project's own
+  work only: the task branch (R-OG-21), the commits of the developers' changes and
+  the `docs/` files of R-OG-24.6. The project path is recorded with the run; a
+  resume or a retry started from any folder uses the recorded path and is refused,
+  naming it, when that path is no longer a git repository. *Check:* a run on a stub
+  project leaves the console's checkout byte-identical and the target's working
+  tree free of any `.acp-orchestrator/` content; a resume from another folder acts
   on the project; a removed project is refused naming the path.
 - R-OG-24.3 Only registered projects SHALL be accepted. The console keeps a list
   of allowed projects: `projects add PATH`, `projects list` and `projects remove
@@ -947,19 +950,62 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 - R-OG-24.5 For a target project other than the console's own, the release version
   SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
   and a missing or malformed file SHALL stop the delivery before any merge with a
-  coded error naming the file. The blob pin, the specification gate and the
-  `old_spec` authority (R-A-*) apply to the console's own repository only and are
-  never required of a target project. *Check:* a project with `VERSION` delivers
-  that version; a project without it, or with `latest`, stops before the merge; the
-  pin test is unchanged for the console's repository.
-- R-OG-24.6 The task note, the plan and the release note SHALL be written in the
-  target project under `docs/tasks/`, `docs/plans/` and `docs/releases/`, created
-  when missing; the delivery resolves the default branch from the target's own
-  `origin` as in `AGENTS.md`, "Integration branch", and never touches another
-  repository. *Check:* a run on a stub project writes the three files there,
-  merges into that project's default branch and leaves the console's repository
-  untouched.
+  coded error naming the file. The authority of R-OG-25, its blob pin and the
+  specification gate apply to the console's own repository only and are never
+  required of a target project. *Check:* a project with `VERSION` delivers that
+  version; a project without it, or with `latest`, stops before the merge; the pin
+  test is unchanged for the console's repository.
+- R-OG-24.6 The task note, the plan and the release note of a run on a target
+  project SHALL be written in that project, under `docs/tasks/`, `docs/plans/` and
+  `docs/releases/`, created when missing, and never in the console's repository;
+  the delivery resolves the default branch from the target's own `origin` as in
+  `AGENTS.md`, "Integration branch", and never touches another repository. *Check:*
+  a run on a stub project writes the three files there, merges into that project's
+  default branch and leaves the console's repository untouched.
 - R-OG-24.7 The behaviour SHALL be covered offline with scratch repositories and
   stub backends. The suite SHALL include a plant that writes into the console's
   own checkout during a run on a target project, and one that accepts a path
-  outside the list, each reddening a check. *Check:* both plants fail the suite.
+  outside the list, and one that lets a developer stub write a console file into
+  the target (R-OG-24.8), each reddening a check. *Check:* the three plants fail
+  the suite.
+- R-OG-24.8 The console SHALL never provide a way to deploy an ACP into a target
+  project. Nothing of the console, installed or generated, is ever written to the
+  project's repository: not `agents/` (role profiles are read from the console, or
+  from the project's own overrides, which the console only reads and never
+  writes), not `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.acp-orchestrator/`,
+  `orchestration/`, hooks, CI workflow files, launch scripts or configuration of
+  the console. There is no verb, option, button or prompt that installs, copies or
+  commits them, and the profiles reach the agents through the prompt and a
+  read-only path. Before every merge and every delivery commit the console SHALL
+  check the diff against this list of paths and, on a match, refuse the merge,
+  mark the task `failed` and name the path. *Check:* after a run on a stub project,
+  the target's history and working tree contain no path of the list and none of
+  the console's files; a developer stub that writes `AGENTS.md`, `agents/x.md` or
+  `.github/workflows/acp.yml` fails its task naming the path; no console verb or
+  served control carries an install, copy or deploy action (the census of
+  R-OG-22.4 lists none).
+
+### 25. The version authority (R-OG-25)
+
+- R-OG-25.1 The release version of the console's own repository SHALL be read from
+  the first row of the version table of `spec/orchestrator_gui.md`
+  (`vX.Y.Z`), and `AUTHORITY_SPEC_PATH` (`orchestration/pins.py`,
+  `orchestration/delivery.py`) SHALL name that file. The delivery reads no other
+  file for the version. The mirror `spec/orchestrator_gui.fr.md` SHALL carry the
+  same version in its first row; a difference stops the delivery before any merge
+  with a coded error naming both files. *Check:* the version read is the first row
+  of `spec/orchestrator_gui.md`; a mirror with another version, or a table without
+  a `vX.Y.Z` first row, stops the delivery naming the files.
+- R-OG-25.2 The blob pin of `AGENTS.md` ("Specification custodianship and the blob
+  pin") SHALL bind to the blobs of `spec/orchestrator_gui.md` and
+  `spec/orchestrator_gui.fr.md`: `orchestration/pins.py` pins both, and a write to
+  either one follows the re-pin procedure and voids the ITSO verdict until the pair
+  is re-reviewed at the new blobs. *Check:* the pin test reads the two files and
+  reddens when either changes without a re-pin.
+- R-OG-25.3 `old_spec/acpgen_and_monitor.spec` SHALL no longer carry a `Version`
+  row: it declares a `Component version` row like every other formal spec, so that
+  exactly one file under `spec/` (R-OG-25.1) answers the version question, and the
+  delivery never reads it for the version. `AGENTS.md` and `README.md` SHALL name
+  the new authority. *Check:* a search of the authority constant, of `AGENTS.md`
+  and of `README.md` finds `spec/orchestrator_gui.md` and no `Version` row in
+  `old_spec/`.

@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   merged one at a time with the Project Lead resolving conflicts.
 - Specification of a target project (v2.7.0, R-OG-24): `--project`, an allow-list of projects, the console's
   profiles overridable by the project, and the release version read from its `VERSION` file.
+- Specification of the version authority (v2.7.0, R-OG-25): the release version and the blob pin move to
+  `spec/orchestrator_gui.md` and its French mirror; and R-OG-24.8, the console never deploys an ACP into a
+  target project (its state and worktrees stay in its own store).
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

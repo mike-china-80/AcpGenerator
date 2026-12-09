@@ -100,6 +100,9 @@ task blocks only its dependents; resume runs only tasks not merged.
 Show the tasks on the run page, with no inert control and no horizontal scrollbar.
 Implement section 24 (R-OG-24.1 to R-OG-24.7): --project PATH, the projects allow-list, the project's
 profile overrides and its VERSION file, so the console can work on another git repository.
+Implement section 25 (R-OG-25): the release version and the blob pin come from spec/orchestrator_gui.md and
+spec/orchestrator_gui.fr.md, no longer from old_spec/acpgen_and_monitor.spec (update pins.py, delivery.py,
+AGENTS.md, README.md and the tests). R-OG-24.8: never write any console file into a target project.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.
