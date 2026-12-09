@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1040,3 +1040,26 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 - R-OG-26.5 The behaviour SHALL be covered offline. The suite SHALL include a plant
   that drops a shard without failing the run and one that makes two shards share
   one store directory, each reddening a check. *Check:* both plants fail the suite.
+
+### 27. Times in the system's time (R-OG-27)
+
+- R-OG-27.1 Every date and time the pages show (the steps table, the attempt
+  start and end, the transcript lines, the usage readings, the monitoring rows and
+  the raw view) SHALL be shown in the time zone of the viewer's system, as the
+  browser reports it, never in UTC by default. The stored values stay UTC and
+  unchanged. A time is shown as `YYYY-MM-DD HH:MM:SS` with the zone's offset
+  (for example `+01:00`) on the same line or in its `title`; a missing time reads
+  "not recorded". *Check:* with a browser zone of `Europe/Zurich` the served page
+  renders a stored `2026-12-09T14:14:28+00:00` as `15:14:28 +01:00`, and with the
+  zone `UTC` as `14:14:28 +00:00`; no stored string of the `...+00:00` form is
+  shown as it is.
+- R-OG-27.2 One formatting function SHALL serve every page, so two pages never show
+  the same instant differently, and an unparseable value SHALL be shown as it
+  is stored, never as `Invalid Date`. The zone SHALL come from the browser at
+  render time and the server SHALL not guess it. *Check:* a planted second
+  formatter, or an `Invalid Date`, reddens the check; the same instant on two pages
+  reads the same.
+- R-OG-27.3 The elapsed durations (R-OG-26.4) and the intervals between two times
+  SHALL be computed from the stored UTC values, so a change of zone or of daylight
+  saving time never alters a duration. *Check:* the same stored pair gives the same
+  duration under two zones, across a daylight-saving change.

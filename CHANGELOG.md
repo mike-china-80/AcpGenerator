@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   target project (its state and worktrees stay in its own store).
 - Specification of faster verification (v2.7.0, R-OG-26): checks per task in parallel, a suite sharded with
   `--jobs N`, parallel tester and ITSO reviews, and one full-suite gate on the integrated branch.
+- Specification of times in the system's time zone (v2.7.0, R-OG-27): the pages show every time in the
+  viewer's zone through one formatter, while stored values stay UTC.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

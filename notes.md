@@ -106,6 +106,8 @@ AGENTS.md, README.md and the tests). R-OG-24.8: never write any console file int
 Implement section 26 (R-OG-26): each developer runs its task's checks in its own worktree, the test command takes
 --jobs N (sharded, isolated state), tester and ITSO reviews start in parallel, and one full-suite gate runs
 after the last merge.
+Implement section 27 (R-OG-27): every time the pages show is in the viewer's system time zone, through one
+formatter; stored values stay UTC.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.

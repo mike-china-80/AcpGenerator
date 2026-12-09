@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -972,3 +972,28 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   une plante qui abandonne une tranche sans faire échouer le run et une qui fait
   partager un même dossier de stockage à deux tranches, chacune faisant rougir un
   contrôle. *Check* : les deux plantes échouent la suite.
+
+### 27. Des heures dans l'heure du système (R-OG-27)
+
+- R-OG-27.1 Chaque date et heure que les pages affichent (le tableau des étapes,
+  le début et la fin d'une tentative, les lignes de transcription, les lectures
+  d'utilisation, les lignes de surveillance et la vue brute) SHALL être affichée
+  dans le fuseau horaire du système du lecteur, tel que le navigateur le
+  rapporte, jamais en UTC par défaut. Les valeurs stockées restent en UTC et
+  inchangées. Une heure s'affiche `AAAA-MM-JJ HH:MM:SS` avec le décalage du fuseau
+  (par exemple `+01:00`) sur la même ligne ou dans son `title` ; une heure absente
+  se lit « not recorded ». *Check* : avec un fuseau de navigateur `Europe/Zurich`,
+  la page servie rend `2026-12-09T14:14:28+00:00` en `15:14:28 +01:00`, et avec le
+  fuseau `UTC` en `14:14:28 +00:00` ; aucune chaîne stockée de forme `...+00:00`
+  n'est affichée telle quelle.
+- R-OG-27.2 Une seule fonction de formatage SHALL servir toutes les pages, de sorte
+  que deux pages ne montrent jamais le même instant différemment, et une valeur
+  illisible SHALL être affichée telle que stockée, jamais comme `Invalid Date`. Le
+  fuseau SHALL venir du navigateur au moment du rendu et le serveur SHALL ne pas
+  le deviner. *Check* : un second formateur planté, ou un `Invalid Date`, fait
+  rougir le contrôle ; le même instant sur deux pages se lit pareil.
+- R-OG-27.3 Les durées écoulées (R-OG-26.4) et les intervalles entre deux heures
+  SHALL être calculés depuis les valeurs UTC stockées, de sorte qu'un changement de
+  fuseau ou d'heure d'été n'altère jamais une durée. *Check* : la même paire
+  stockée donne la même durée sous deux fuseaux, à travers un changement d'heure
+  d'été.
