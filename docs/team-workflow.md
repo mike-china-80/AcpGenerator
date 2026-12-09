@@ -62,10 +62,7 @@ When the Project Lead delegates a sub-task to a specialist:
    never shadow-delegated to another profile. Before fan-out, the sub-task
    lead fixes shared cross-cutting conventions (e.g. ACP model conventions)
    in one owned file; sub-sub-tasks may consume but not redefine them.
-   Database-backed sub-sub-tasks are not parallelizable against a shared
-   target: they are serialized through the sub-task lead, or run in parallel
-   only against separate per-sub-sub-task target schemas in the approved test
-   environment, through the application's supported entry points. Every
+   Every
    spawned agent inherits the global rules: never read, handle, or exfiltrate
    `conn.yaml`, `.acp-orchestrator/` state, or control-plane tokens; never run
    `issue-token` or the token-gated mutating MCP tools; `.acp-orchestrator/`
@@ -137,9 +134,7 @@ When the Project Lead delegates a sub-task to a specialist:
   `PATH`. Codex runs additionally require `.codex/config.toml` and a trusted
   project. See [README.md](../README.md#workflow-console) for the full console
   reference.
-- Run database-backed commands such as `deploy` only against an approved test
-  environment, through the application entry points. Keep credentials out of
-  manifests and requests.
+- Keep credentials out of manifests and requests.
 
 ## Role gatekeeping
 

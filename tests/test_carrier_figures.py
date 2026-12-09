@@ -154,6 +154,17 @@ CENSUS_ROW = re.compile(
     r"^\| `(test_[a-z0-9_]+)` \| (\d+) (OK|FAILED)[^|]*\|", re.MULTILINE
 )
 
+# v2.7.0 deleted the Oracle generator and its tests on purpose. The shipped v2.5.0 records keep
+# what they published (`ShippedRecordTests` holds them byte for byte), so the readings below
+# skip the modules that were removed and compare the two modules whose count changed with the
+# figure the record published.
+REMOVED_BY_V270_PREFIX = "test_acpgen_"
+PUBLISHED_BEFORE_V270 = {"test_design_checklist": 52, "test_static_scans": 16}
+
+
+def removed_on_purpose(module):
+    return module.startswith(REMOVED_BY_V270_PREFIX)
+
 
 def release_figures(text=None):
     """The module counts the release document states, as `{module: count}`."""
@@ -741,6 +752,9 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
         for module, stated in sorted(figures.items()):
             with self.subTest(module=module):
                 self.assertGreater(stated, 0)
+                if module in PUBLISHED_BEFORE_V270:
+                    self.assertEqual(stated, PUBLISHED_BEFORE_V270[module])
+                    continue
                 self.assertEqual(
                     collected(module), stated, f"{RELEASE_DOCUMENT.name} states {stated}"
                 )
@@ -758,6 +772,8 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
 
     def test_the_document_states_no_module_this_tree_does_not_collect(self):
         for module in sorted(release_figures()):
+            if removed_on_purpose(module):
+                continue
             with self.subTest(module=module):
                 self.assertTrue(
                     (TESTS_DIR / f"{module}.py").is_file(), "a figure for a module that is gone"
@@ -785,12 +801,19 @@ class CensusTableFigureTests(unittest.TestCase):
         verdicts = census_verdicts()
         self.assertEqual(sorted(verdicts), sorted(figures), "one verdict per row")
         for module, stated in sorted(figures.items()):
+            if removed_on_purpose(module):
+                continue
             with self.subTest(module=module):
                 self.assertTrue(
                     (TESTS_DIR / f"{module}.py").is_file(),
                     "a count for a module this tree does not carry",
                 )
                 self.assertGreater(stated, 0)
+                if module in PUBLISHED_BEFORE_V270:
+                    self.assertEqual(stated, PUBLISHED_BEFORE_V270[module])
+                    self.assertNotEqual(census_of(module), stated, "the module changed on purpose")
+                    self.assertEqual(verdicts[module], "OK")
+                    continue
                 self.assertEqual(
                     census_of(module), stated, f"the census table states {stated}"
                 )

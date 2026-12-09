@@ -5,24 +5,18 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "acpgen"
 dynamic = ["version"]
-description = "Discover Oracle CDC source metadata and select objects for the Raw Data Vault."
+description = "Orchestrator that drives a team of AI agents through a request: console and local web page."
 requires-python = ">=3.11"
-dependencies = [
-    "ruamel.yaml>=0.18,<0.20",
-]
+dependencies = []
 
 [project.optional-dependencies]
-db = ["oracledb>=3,<5"]
 test = ["pytest>=8,<10"]
 
-[project.scripts]
-acpgen = "acpgen.cli:main"
-
 [tool.setuptools.dynamic]
-version = {attr = "acpgen.__version__"}
+version = {attr = "orchestration.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["acpgen*"]
+include = ["orchestration*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

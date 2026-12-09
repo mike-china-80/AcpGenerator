@@ -296,7 +296,7 @@ class HelpTests(unittest.TestCase):
     """`AC-18`: one help constant, one gloss, and no second spelling."""
 
     SIX = (
-        ("create", "vibe"), ("create", "codex"), ("create", "acp"),
+        ("create", "vibe"), ("create", "codex"),
         ("start",), ("sandbox", "run"), ("issue-token",),
     )
 
@@ -331,7 +331,7 @@ class HelpTests(unittest.TestCase):
 class HelpWidthTests(unittest.TestCase):
     """`AC-30`: one pinned formatter, six pages byte-identical at 40/80/200."""
 
-    SIX = (("create", "vibe"), ("create", "codex"), ("create", "acp"),
+    SIX = (("create", "vibe"), ("create", "codex"),
            ("start",), ("sandbox", "run"), ("issue-token",))
 
     def test_every_parser_is_pinned(self):

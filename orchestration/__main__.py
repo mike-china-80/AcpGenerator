@@ -14,8 +14,8 @@ from . import delivery as delivery_module
 from . import sandbox as sandbox_module
 from . import views
 from .backends import (
-    AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, acp_steps, agent_server_command,
-    default_agent_kind, parse_outcome, run_acp, step_prompt,
+    AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, agent_server_command,
+    default_agent_kind, parse_outcome, step_prompt,
 )
 
 #: The kind a registered worker agent carries, by backend (`agents.SIGNATURES`).
@@ -115,7 +115,6 @@ def parser():
     kinds.add_parser(
         "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
     ).add_argument("request")
-    kinds.add_parser("acp").add_argument("manifest", type=Path)
     for kind_parser in kinds.choices.values():
         kind_parser.add_argument(
             "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
@@ -443,12 +442,6 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
     attempt = store.attempt(attempt_id)
     started = False
     try:
-        if run["kind"] == "acp":
-            if store.run(run_id)["paused"]:
-                return "stopped", "Stop requested before the application step started.", []
-            status, result = run_acp(workspace, json.loads(step["args"]))
-            return status, result, []
-
         transcript = None
         try:
             transcript = TranscriptWriter(
@@ -698,7 +691,7 @@ def run_steps(store, workspace, args):
         # §11.7: a run interrupted between two increments goes on with `implement`.
         current = store.current(run_id)
         if (
-            args.action != "retry" and run["kind"] != "acp" and not run["paused"]
+            args.action != "retry" and not run["paused"]
             and current is not None and current["name"] == "validate"
             and current["status"] == "failed" and remaining_increments(current["result"])
         ):
@@ -728,10 +721,7 @@ def run_steps(store, workspace, args):
                 operator_answers = None
                 store.finish(run_id, attempt_id, status, result)
                 print(f"{step['name']}: {status}. {result}", flush=True)
-                left = (
-                    remaining_increments(result)
-                    if run["kind"] != "acp" and step["name"] == "validate" else []
-                )
+                left = remaining_increments(result) if step["name"] == "validate" else []
                 if left:
                     # §11.7: go on with the next increment. A cycle that shortens
                     # the list costs no retry; one that does not costs one.
@@ -845,7 +835,7 @@ def run_steps(store, workspace, args):
         current = store.current(run_id)
         if current is None:
             print("Run completed.")
-            if run["kind"] != "acp" and not getattr(args, "no_deliver", False):
+            if not getattr(args, "no_deliver", False):
                 if delivery_module.current_task_branch(workspace):
                     try:
                         delivery_module.deliver(
@@ -986,8 +976,6 @@ def main(argv=None, workspace=None):
                         branch_source=branch["branch_source"] if branch else None,
                         checkout=str(workspace) if branch else None,
                     )
-                else:
-                    run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
                 print(run_id)
             elif args.action == "drop":
                 store.drop_run(args.run)

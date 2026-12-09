@@ -60,6 +60,9 @@ GATE_INTERPRETER = "3.14"
 #: The floor itself, declared in one place (`tests/support/contracts.py`).
 FLOOR = contracts.SUITE_FLOOR
 
+#: The floor of the tree as it is now (the Oracle generator's tests are deleted).
+LIVE_FLOOR = contracts.LIVE_SUITE_FLOOR
+
 
 def scan_test_methods(directory):
     """``(count, files)``: every ``def test_*`` a ``test_*.py`` under ``directory`` carries."""
@@ -99,8 +102,8 @@ class SuiteFloorTests(unittest.TestCase):
         self.assertTrue(self.files, "the scan's file set must be non-empty first")
         self.assertGreaterEqual(
             self.total,
-            FLOOR,
-            f"the tests tree carries {self.total} test methods, below the floor {FLOOR}",
+            LIVE_FLOOR,
+            f"the tests tree carries {self.total} test methods, below the floor {LIVE_FLOOR}",
         )
 
     def test_a_deleted_test_lowers_the_census(self):

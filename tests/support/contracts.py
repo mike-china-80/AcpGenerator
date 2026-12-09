@@ -82,6 +82,11 @@ REVIEW_FINDINGS = 21
 # two documents may state them and no document may state another one.
 SUITE_FLOOR = 1959
 
+# The floor of the tree as it is now. v2.7.0 deleted the Oracle generator and its tests on
+# purpose, so the live census (1230) is below the v2.5.0 release's own figure above, which the
+# v2.5.0 records keep quoting.
+LIVE_SUITE_FLOOR = 1230
+
 # The gate's own discover figures, one per landing of this release, in the order
 # they were measured on 3.14.10 (`RV-3`, `TN-3`). `docs/tasks/orchestrator-gui-v2.5.0.md`
 # and `docs/releases/v2.5.0.md` state each of them as a `Ran N` row; a document

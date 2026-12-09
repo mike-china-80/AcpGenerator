@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), Claude peut exécuter des étapes comme agent (R-OG-32), et deux spécialistes du design, un analyste UX et un designer UI, remplacent le product designer (R-OG-33). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -739,7 +740,7 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   blocs préformatés et les tableaux, aucune règle ne fixe une largeur supérieure à
   la fenêtre ni n'interdit le retour à la ligne, et un `white-space: nowrap` planté
   sur le texte d'un profil fait échouer la vérification. Le rendu est vérifié par
-  l'aperçu manuel de l'opérateur à 320, 768 et 1280 px.
+  l'aperçu manuel de l'opérateur aux cinq tailles 320, 768, 1024, 1440 et 2560 px.
 - R-OG-22.4 Le recensement du testeur de R-OG-22.1 SHALL faire partie de la suite :
   il tourne avec le reste et échoue quand un contrôle est ajouté sans gestionnaire,
   sans route ni raison. *Check* : ajouter un bouton sans les trois fait échouer la
@@ -761,7 +762,380 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   CLI bouchon placée seulement sous `~/.local/bin` est détectée ; une carte ne
   disparaît jamais faute de CLI.
 
-<!-- R-OG-23 to R-OG-31 are reserved for the next release; this section is delivered ahead of them. -->
+### 23. Implémentation en parallèle (R-OG-23)
+
+- R-OG-23.1 Le plan SHALL déclarer, pour chaque tâche d'implémentation, son
+  identifiant, les tâches dont elle dépend et les fichiers dont elle est
+  propriétaire. La console SHALL en déduire les vagues de tâches sans dépendance
+  non satisfaite et SHALL exécuter les tâches d'une vague en même temps, un agent
+  développeur par tâche, dans la limite de R-OG-23.2. Deux tâches dont les fichiers
+  possédés se recouvrent ne SHALL jamais tourner ensemble (elles sont sérialisées
+  dans l'ordre du plan) ; un plan à cycle de dépendances ou une tâche sans fichier
+  possédé SHALL être refusé par une ligne `Error: ` qui nomme la tâche. *Check* :
+  sur un backend bouchon, un plan de trois tâches indépendantes les démarre toutes
+  ensemble, une tâche chaînée ne démarre qu'après la fusion de sa dépendance, deux
+  tâches possédant le même fichier tournent l'une après l'autre, et un cycle est
+  refusé.
+- R-OG-23.2 Le nombre de développeurs au travail en même temps SHALL être un
+  paramètre par run, `--max-parallel N` en ligne de commande et un champ
+  « Développeurs en parallèle » dans la fenêtre de lancement (dans la section
+  repliée de R-OG-20.6), **20** par défaut. `N` est un entier d'au moins 1 ; `1`
+  donne le comportement séquentiel de la v2.6.0. Une valeur qui n'est pas un tel
+  entier SHALL être refusée par une ligne `Error: `, sans run créé. La valeur est
+  enregistrée avec le run et affichée sur sa page. *Check* : le défaut est 20 ; le
+  nombre de tâches simultanées ne dépasse jamais `N` sur un plan de 30 tâches
+  indépendantes ; `0`, `-3` et `abc` sont refusés ; `1` exécute les tâches une à
+  une.
+- R-OG-23.3 Chaque tâche SHALL tourner dans son propre worktree git, sous
+  `.acp-orchestrator/worktrees/<run>/<task>`, sur sa propre sous-branche
+  `task/<id>/<task>` créée depuis la pointe de la branche de tâche du run
+  (R-OG-21). Aucun agent n'écrit dans le checkout principal, la délégation ne
+  descend que d'un niveau (un agent de tâche ne délègue pas) et chaque agent lit
+  `AGENTS.md` et son profil de rôle depuis son worktree. *Check* : le worktree et
+  la sous-branche d'une tâche existent pendant son exécution, l'arbre de travail du
+  checkout principal n'est pas modifié par une tâche, et un agent bouchon qui
+  demande à déléguer est refusé.
+- R-OG-23.4 Quand une tâche se termine avec succès, la console SHALL fusionner sa
+  sous-branche dans la branche de tâche, une fusion à la fois, avec `--no-ff`.
+  Quand une fusion est en conflit, la console SHALL confier le conflit à l'agent
+  Project Lead, qui le résout dans la branche de tâche ; la résolution et les
+  fichiers concernés sont consignés dans le fichier de décisions du run. Quand le
+  Project Lead ne peut pas le résoudre, la tâche est marquée `failed` et la fusion
+  est abandonnée, laissant la branche de tâche propre. *Check* : deux tâches
+  bouchons qui modifient la même ligne produisent un conflit qui atteint le Project
+  Lead bouchon ; une résolution est commitée et consignée ; un refus marque la
+  tâche `failed` et ne laisse aucun marqueur de conflit dans la branche de tâche.
+- R-OG-23.5 Une tâche en échec SHALL n'arrêter que les tâches qui en dépendent
+  (marquées `blocked`) ; les tâches indépendantes continuent et se terminent.
+  L'étape se termine en échec et son message liste chaque tâche `failed` et
+  `blocked`. *Check* : dans un plan où une des trois tâches indépendantes échoue,
+  les deux autres sont fusionnées, un dépendant de la tâche en échec est `blocked`,
+  et l'étape se lit en échec avec les trois nommées.
+- R-OG-23.6 L'état du run SHALL enregistrer, par tâche, son statut (`queued`,
+  `running`, `done`, `merged`, `failed`, `blocked`), son worktree, sa sous-branche
+  et son agent. Une reprise, ou `start` avec `--acknowledge-uncertain`, SHALL
+  n'exécuter que les tâches non `merged` ; une tâche fusionnée n'est jamais
+  rejouée. Le worktree d'une tâche fusionnée est supprimé, celui d'une tâche en
+  échec est conservé pour inspection. *Check* : un run interrompu avec deux tâches
+  fusionnées et deux en cours reprend en n'exécutant que les deux inachevées ; les
+  worktrees fusionnés ont disparu, ceux en échec restent.
+- R-OG-23.7 La page du run SHALL lister les tâches avec leur statut, leur agent et
+  leur worktree et afficher la limite de R-OG-23.2 ; la liste est en lecture seule
+  et obéit à R-OG-22.1 et R-OG-22.3 (aucun contrôle inerte, aucune barre de
+  défilement horizontale dès 320 px CSS). Un tour de n'importe quelle tâche
+  imprime la ligne de battement de `AGENTS.md`, préfixée de l'identifiant de la
+  tâche. *Check* : la page servie liste les tâches du plan bouchon avec leurs
+  états et la limite, et le recensement de R-OG-22.4 reste vert.
+- R-OG-23.8 Le comportement SHALL être couvert hors ligne, avec des backends
+  bouchons et un dépôt jetable, sans aucun fournisseur. La suite SHALL contenir une
+  plante qui fait dépasser `N` à la concurrence et une qui fusionne deux tâches
+  ensemble, chacune faisant rougir un contrôle. *Check* : les deux plantes
+  échouent la suite.
+
+### 24. Un autre projet comme cible (R-OG-24)
+
+- R-OG-24.1 Un run SHALL pouvoir travailler sur un autre dépôt git, le **projet
+  cible** : `--project CHEMIN` à la création en ligne de commande et un champ
+  « Projet » dans la fenêtre de lancement (dans la section repliée de R-OG-20.6) ;
+  sans lui la cible est le checkout propre de la console, comme avant. Le chemin
+  SHALL être un dépôt git existant, à arbre de travail propre et dont l'`origin`
+  est joignable ; sinon la création est refusée par une ligne `Error: `, sans run
+  ni branche créés. *Check* : un dépôt jetable est accepté ; un dossier simple, un
+  dépôt sale et un dépôt sans `origin` sont refusés chacun par une ligne et ne
+  laissent rien.
+- R-OG-24.2 L'espace de travail du run SHALL être le projet cible, et la console
+  SHALL en garder ses propres fichiers à l'écart : l'état du run, ses journaux et
+  ses worktrees (R-OG-23) vivent dans le stockage propre de la console
+  (`.acp-orchestrator/projects/<id>/`), jamais dans la cible. Ce que le run écrit
+  dans la cible est uniquement le travail du projet : la branche de tâche
+  (R-OG-21), les commits des changements des développeurs et les fichiers `docs/`
+  de R-OG-24.6. Le chemin du projet est enregistré avec le run ; une reprise ou un
+  retry lancé depuis n'importe quel dossier utilise le chemin enregistré et est
+  refusé, en le nommant, quand ce chemin n'est plus un dépôt git. *Check* : un run
+  sur un projet bouchon laisse le checkout de la console identique à l'octet et
+  l'arbre de travail de la cible sans aucun contenu `.acp-orchestrator/` ; une
+  reprise depuis un autre dossier agit sur le projet ; un projet supprimé est
+  refusé en nommant le chemin.
+- R-OG-24.3 Seuls les projets enregistrés SHALL être acceptés. La console tient une
+  liste de projets autorisés : `projects add CHEMIN`, `projects list` et `projects
+  remove CHEMIN` en ligne de commande, et la fenêtre propose cette liste dans un
+  sélecteur, jamais un chemin libre. Un chemin non listé, qui est un lien
+  symbolique sortant de son emplacement, ou qui contient `..` SHALL être refusé par
+  une ligne `Error: `. *Check* : un chemin non listé, un lien symbolique sortant
+  d'un chemin listé et un chemin avec `..` sont refusés chacun ; un chemin listé
+  est accepté.
+- R-OG-24.4 Les profils de rôle SHALL venir de `agents/` et `AGENTS.md` de la
+  console, et le projet cible PEUT les surcharger : un fichier `agents/<id>.md` ou
+  un `AGENTS.md` à la racine du projet l'emporte sur la copie de la console pour ce
+  rôle ou ce fichier. Le run enregistre, par rôle, la source utilisée et la page du
+  run l'affiche. *Check* : sans surcharge chaque rôle lit le profil de la console ;
+  un `agents/tester.md` du projet ne remplace que celui du tester ; la page nomme
+  la source de chaque rôle.
+- R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
+  livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
+  (`vX.Y.Z` ou `X.Y.Z`), et un fichier absent ou mal formé SHALL arrêter la
+  livraison avant toute fusion par une erreur codée qui nomme le fichier. L'autorité
+  de R-OG-25, son blob pin et la barrière de spécification ne s'appliquent qu'au
+  dépôt de la console et ne sont jamais exigés d'un projet cible. *Check* : un
+  projet avec `VERSION` livre cette version ; un projet sans elle, ou avec
+  `latest`, s'arrête avant la fusion ; le test du pin est inchangé pour le dépôt de
+  la console.
+- R-OG-24.6 La note de tâche, le plan et la note de version d'un run sur un projet
+  cible SHALL être écrits dans ce projet, sous `docs/tasks/`, `docs/plans/` et
+  `docs/releases/`, créés s'ils manquent, et jamais dans le dépôt de la console ;
+  la livraison résout la branche par défaut depuis l'`origin` de la cible comme
+  dans `AGENTS.md`, « Integration branch », et ne touche jamais un autre dépôt.
+  *Check* : un run sur un projet bouchon y écrit les trois fichiers, fusionne dans
+  la branche par défaut de ce projet et laisse le dépôt de la console intact.
+- R-OG-24.7 Le comportement SHALL être couvert hors ligne avec des dépôts jetables
+  et des backends bouchons. La suite SHALL contenir une plante qui écrit dans le
+  checkout propre de la console pendant un run sur un projet cible, et une qui
+  accepte un chemin hors de la liste, et une qui laisse un développeur bouchon écrire un fichier de la
+  console dans la cible (R-OG-24.8), chacune faisant rougir un contrôle. *Check* :
+  les trois plantes échouent la suite.
+- R-OG-24.8 La console SHALL ne jamais fournir le moyen de déployer un ACP dans un
+  projet cible. Rien de la console, installé ou généré, n'est jamais écrit dans le
+  dépôt du projet : ni `agents/` (les profils de rôle sont lus depuis la console,
+  ou depuis les surcharges du projet, que la console ne fait que lire et n'écrit
+  jamais), ni `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.acp-orchestrator/`,
+  `orchestration/`, hooks, fichiers de workflow CI, scripts de lancement ou
+  configuration de la console. Il n'existe aucun verbe, option, bouton ou invite
+  qui les installe, les copie ou les commite, et les profils parviennent aux agents
+  par le prompt et un chemin en lecture seule. Avant chaque fusion et chaque commit
+  de livraison, la console SHALL contrôler le diff contre cette liste de chemins
+  et, en cas de correspondance, refuser la fusion, marquer la tâche `failed` et
+  nommer le chemin. *Check* : après un run sur un projet bouchon, l'historique et
+  l'arbre de travail de la cible ne contiennent aucun chemin de la liste ni aucun
+  fichier de la console ; un développeur bouchon qui écrit `AGENTS.md`,
+  `agents/x.md` ou `.github/workflows/acp.yml` voit sa tâche échouer en nommant le
+  chemin ; aucun verbe de la console ni contrôle servi ne porte une action
+  d'installation, de copie ou de déploiement (le recensement de R-OG-22.4 n'en
+  liste aucun).
+
+### 25. L'autorité de version (R-OG-25)
+
+- R-OG-25.1 La version de livraison du dépôt propre de la console SHALL être lue
+  dans la première ligne du tableau de versions de `spec/orchestrator_gui.md`
+  (`vX.Y.Z`), et `AUTHORITY_SPEC_PATH` (`orchestration/pins.py`,
+  `orchestration/delivery.py`) SHALL nommer ce fichier. La livraison ne lit aucun
+  autre fichier pour la version. Le miroir `spec/orchestrator_gui.fr.md` SHALL
+  porter la même version dans sa première ligne ; une différence arrête la
+  livraison avant toute fusion par une erreur codée qui nomme les deux fichiers.
+  *Check* : la version lue est la première ligne de `spec/orchestrator_gui.md` ; un
+  miroir d'une autre version, ou un tableau sans première ligne `vX.Y.Z`, arrête la
+  livraison en nommant les fichiers.
+- R-OG-25.2 Le blob pin d'`AGENTS.md` (« Specification custodianship and the blob
+  pin ») SHALL se lier aux blobs de `spec/orchestrator_gui.md` et
+  `spec/orchestrator_gui.fr.md` : `orchestration/pins.py` épingle les deux, et une
+  écriture dans l'un ou l'autre suit la procédure de re-pin et annule le verdict
+  ITSO jusqu'à ce que la paire soit réexaminée aux nouveaux blobs. *Check* : le
+  test du pin lit les deux fichiers et rougit quand l'un change sans re-pin.
+- R-OG-25.3 `old_spec/acpgen_and_monitor.spec` SHALL ne plus porter de ligne
+  `Version` : il déclare une ligne `Component version` comme toute autre spec
+  formelle, de sorte qu'un seul fichier sous `spec/` (R-OG-25.1) répond à la
+  question de la version, et la livraison ne le lit jamais pour la version.
+  `AGENTS.md` et `README.md` SHALL nommer la nouvelle autorité. *Check* : une
+  recherche de la constante d'autorité, d'`AGENTS.md` et de `README.md` trouve
+  `spec/orchestrator_gui.md` et aucune ligne `Version` dans `old_spec/`.
+
+### 26. Une vérification plus rapide (R-OG-26)
+
+- R-OG-26.1 Un agent développeur SHALL exécuter les contrôles d'acceptation de sa
+  propre tâche dans son propre worktree (R-OG-23.3) avant que la tâche se déclare
+  terminée, en même temps que les autres tâches et dans la limite de R-OG-23.2 ;
+  une tâche dont les contrôles échouent n'est pas `done` et n'est pas fusionnée.
+  *Check* : sur un backend bouchon, deux tâches exécutent leurs contrôles en même
+  temps, et une tâche dont le contrôle bouchon échoue est marquée `failed` et n'est
+  pas fusionnée.
+- R-OG-26.2 La commande de test de la console SHALL accepter `--jobs N` et répartir
+  les modules de test sur `N` processus, par défaut le nombre de CPU plafonné à 8 ;
+  `1` donne l'exécution sérielle actuelle. Chaque processus SHALL utiliser son
+  propre dossier temporaire, son propre stockage et son propre port (port 0), de
+  sorte que deux processus ne partagent aucun état. Les résultats des tranches sont
+  fusionnés en un seul rapport ; une tranche en échec, plantée ou manquante fait
+  échouer le run. *Check* : l'union des tests des tranches égale l'ensemble sériel,
+  aucun test ne tourne deux fois, `--jobs 1` imprime le rapport sériel, et une
+  tranche qui plante fait rougir le run.
+- R-OG-26.3 Les revues indépendantes d'un même commit synchronisé (celle du tester
+  et celle de l'ITSO, `AGENTS.md`, « Task branches and releases ») SHALL être
+  démarrées en parallèle, chacune avec son agent et son verdict. Après la dernière
+  fusion d'un run, la suite complète SHALL tourner une fois sur la branche de tâche
+  intégrée, par tranches comme en R-OG-26.2, et cette exécution est la barrière : les
+  contrôles par tâche de R-OG-26.1 ne la remplacent jamais. *Check* : les deux
+  revues d'un commit bouchon tournent en même temps ; un plan dont toutes les
+  tâches ont passé leurs contrôles exécute quand même la suite complète une fois
+  avant la revue et y échoue quand la branche intégrée est rouge.
+- R-OG-26.4 Le temps écoulé des contrôles de chaque tâche et de chaque tranche SHALL
+  être enregistré et affiché sur la page du run à côté des tâches de R-OG-23.7, en
+  lecture seule, sans contrôle inerte. *Check* : la page servie d'un run bouchon
+  montre une durée pour chaque tâche et chaque tranche.
+- R-OG-26.5 Le comportement SHALL être couvert hors ligne. La suite SHALL contenir
+  une plante qui abandonne une tranche sans faire échouer le run et une qui fait
+  partager un même dossier de stockage à deux tranches, chacune faisant rougir un
+  contrôle. *Check* : les deux plantes échouent la suite.
+
+### 27. Des heures dans l'heure du système (R-OG-27)
+
+- R-OG-27.1 Chaque date et heure que les pages affichent (le tableau des étapes,
+  le début et la fin d'une tentative, les lignes de transcription, les lectures
+  d'utilisation, les lignes de surveillance et la vue brute) SHALL être affichée
+  dans le fuseau horaire du système du lecteur, tel que le navigateur le
+  rapporte, jamais en UTC par défaut. Les valeurs stockées restent en UTC et
+  inchangées. Une heure s'affiche `AAAA-MM-JJ HH:MM:SS` avec le décalage du fuseau
+  (par exemple `+01:00`) sur la même ligne ou dans son `title` ; une heure absente
+  se lit « not recorded ». *Check* : avec un fuseau de navigateur `Europe/Zurich`,
+  la page servie rend `2026-12-09T14:14:28+00:00` en `15:14:28 +01:00`, et avec le
+  fuseau `UTC` en `14:14:28 +00:00` ; aucune chaîne stockée de forme `...+00:00`
+  n'est affichée telle quelle.
+- R-OG-27.2 Une seule fonction de formatage SHALL servir toutes les pages, de sorte
+  que deux pages ne montrent jamais le même instant différemment, et une valeur
+  illisible SHALL être affichée telle que stockée, jamais comme `Invalid Date`. Le
+  fuseau SHALL venir du navigateur au moment du rendu et le serveur SHALL ne pas
+  le deviner. *Check* : un second formateur planté, ou un `Invalid Date`, fait
+  rougir le contrôle ; le même instant sur deux pages se lit pareil.
+- R-OG-27.3 Les durées écoulées (R-OG-26.4) et les intervalles entre deux heures
+  SHALL être calculés depuis les valeurs UTC stockées, de sorte qu'un changement de
+  fuseau ou d'heure d'été n'altère jamais une durée. *Check* : la même paire
+  stockée donne la même durée sous deux fuseaux, à travers un changement d'heure
+  d'été.
+
+### 28. Une transcription lisible sans phrase d'attente (R-OG-28)
+
+- R-OG-28.1 La vue lisible d'une transcription (R-OG-19) SHALL ne jamais montrer la
+  ligne « an update this page renders in the raw view only » à la place d'un
+  contenu. Chaque enregistrement que le rendu ne transforme pas en texte SHALL être
+  traité de l'une de deux façons : un enregistrement qui porte une information pour
+  le lecteur (un plan, un statut, un mode ou une valeur d'utilisation) est rendu
+  en une courte ligne lisible, et un enregistrement purement technique (commandes
+  annoncées, échos de configuration, fragments vides) est écarté de la vue lisible
+  et compté dans une ligne de fin, « N technical records are in the raw view ».
+  *Check* : une transcription contenant chaque type de mise à jour présent dans les
+  runs stockés se rend sans la phrase d'attente ; une mise à jour de plan montre ses
+  éléments ; la ligne de fin donne le compte exact des enregistrements écartés ; la
+  vue brute les liste toujours tous.
+- R-OG-28.2 Un appel d'outil SHALL apparaître en une seule ligne dont le statut suit
+  l'appel (`pending`, `in_progress`, `completed`, `failed`) : les mises à jour
+  suivantes du même identifiant d'appel remplacent le statut de cette ligne et
+  n'ajoutent jamais de ligne, de sorte que « Waiting for background work -
+  in_progress » est remplacé par son issue quand il se termine. Un appel encore
+  `in_progress` à la fin de la tentative se lit « not finished ». *Check* : un
+  appel à trois mises à jour donne une ligne portant le dernier statut ; un appel
+  jamais terminé se lit « not finished » une fois la tentative finie.
+- R-OG-28.3 Des lignes consécutives de même texte et de même locuteur SHALL être
+  montrées une fois avec un compteur de répétitions. *Check* : cinq lignes
+  identiques se rendent en une ligne avec « x5 », et deux lignes différentes
+  restent deux lignes.
+
+### 29. Livraison depuis la fenêtre de lancement (R-OG-29)
+
+- R-OG-29.1 Le formulaire de lancement SHALL porter une case « Livrer à la fin »,
+  **cochée par défaut**. Cochée, le lancement démarre le run sans `--no-deliver`,
+  de sorte que le run livre à son achèvement comme le `start` en ligne de commande
+  (fusion dans la branche par défaut, push, branche et tag de version,
+  `AGENTS.md`, « Task branches and releases »). Décochée, il démarre avec
+  `--no-deliver`. Ceci amende R-OG-11.3, dont l'argv portait toujours
+  `--no-deliver`. La confirmation énonce le choix en toutes lettres (« Ce run
+  livrera dans `main` à son achèvement » ou « Ce run ne livrera pas »), et la page
+  du run l'affiche. *Check* : un interpréteur bouchon enregistre l'argv sans
+  `--no-deliver` pour le formulaire par défaut et avec lui quand la case est
+  décochée ; le texte de confirmation nomme chaque cas ; une confirmation refusée
+  n'enregistre aucun lancement.
+- R-OG-29.2 La livraison depuis la fenêtre SHALL obéir à toutes les barrières de la
+  ligne de commande : en phase `prod` elle attend les approbations et les verdicts
+  du tester et de l'ITSO, en phase `dev` elle consigne les décisions ouvertes et
+  continue, et une livraison qui ne peut pas aboutir (checkout de la branche par
+  défaut sale, push rejeté, conflit de version) s'arrête avec sa raison affichée
+  sur la page du run, sans rien de fusionné à moitié. La case n'abaisse jamais une
+  barrière. *Check* : en phase `prod` avec un verdict manquant le run bouchon ne
+  livre pas ; en phase `dev` il livre ; un push rejeté laisse la branche par défaut
+  inchangée et montre la raison.
+- R-OG-29.3 La livraison d'un run sur un projet cible (R-OG-24) va dans la branche
+  par défaut de ce projet, et la case SHALL être affichée avec le nom du projet à
+  côté, pour que l'opérateur voie quel dépôt recevra la fusion. *Check* : le
+  formulaire nomme le projet sélectionné à côté de la case.
+
+### 30. L'UTF-8 est la norme (R-OG-30)
+
+- R-OG-30.1 Tout texte que la console, les pages, les transcriptions, les
+  journaux, le stockage et les fichiers qu'elle écrit produisent ou lisent SHALL
+  être en UTF-8, déclaré à chaque frontière et jamais laissé à la locale de
+  l'hôte : les flux standard, chaque fichier ouvert en texte (avec un `encoding`
+  explicite), les tubes des processus enfants, les colonnes texte du stockage et
+  chaque réponse HTTP (`Content-Type` avec `charset=utf-8`). Une console dont la
+  locale dit `cp1252`, `latin-1` ou `C` SHALL imprimer les mêmes octets qu'une
+  console dont la locale dit UTF-8. *Check* : sous un flux `cp1252` et une locale
+  `C`, une ligne française avec accents, une ligature, un mot non latin et un
+  émoji s'imprime en mêmes octets UTF-8 ; une analyse statique d'`orchestration/`
+  ne trouve aucun `open()` en mode texte sans `encoding` ni réponse sans le jeu de
+  caractères ; une occurrence plantée fait rougir l'analyse.
+- R-OG-30.2 Aucune sortie SHALL replier le texte en ASCII. Le repli que `R-A-24`
+  appliquait au bloc de questions est retiré partout, pas seulement pour ce bloc :
+  accents, ligatures, écritures non latines et émojis sont imprimés tels quels,
+  dans la console, dans les pages et dans les journaux. L'autorité SHALL consigner
+  ce retrait dans un item `S1-` et le contrôle interne au module de R-A-24 SHALL
+  vérifier le texte imprimé, non sa forme repliée. *Check* : le bloc de questions,
+  un message d'étape et une ligne de transcription imprimés avec accents sont
+  identiques à l'octet à leur source ; aucune fonction nommée pour replier ne reste
+  dans `orchestration/`.
+- R-OG-30.3 Seul un texte imprimable SHALL atteindre un terminal ou une page tel
+  quel. Les caractères de contrôle (C0 et C1, sauf le saut de ligne et la
+  tabulation), les caractères de format (catégorie `Cf`) et les surcharges et
+  isolats bidirectionnels SHALL s'afficher en un `?` visible et jamais en tant que
+  le caractère, de sorte qu'une ligne stockée ne puisse ni déplacer le curseur, ni
+  masquer du texte, ni le réordonner. *Check* : une ligne contenant une séquence
+  d'échappement, une surcharge droite-à-gauche et un joint de largeur nulle
+  imprime chacun en `?`, et le texte imprimable voisin est inchangé.
+- R-OG-30.4 Là où la console coupe le texte à 80 colonnes d'affichage, la largeur
+  SHALL se mesurer à une colonne par point de code, une marque combinante comptant
+  zéro, de sorte qu'un mot accentué, en forme précomposée ou décomposée, occupe la
+  même largeur. *Check* : `é` en un point de code et `e` suivi d'un accent aigu
+  combinant mesurent chacun une colonne, et une ligne de 80 tels caractères n'est
+  pas coupée.
+- R-OG-30.5 La norme SHALL être écrite une fois, dans `AGENTS.md` (« Language ») et
+  dans l'autorité, et une clause des spécifications qui limite la sortie à l'ASCII
+  SHALL être amendée par un item `S1-`. *Check* : une recherche dans `AGENTS.md` et
+  dans l'autorité trouve la norme et aucune clause qui prescrit un repli en ASCII.
+
+### 31. Une page de lancement où rien n'est désactivé faute de preuve (R-OG-31)
+
+- R-OG-31.1 La page de lancement SHALL être entièrement fonctionnelle : aucun
+  contrôle n'est désactivé parce qu'une fonction est « pas encore prouvée » ou « pas
+  encore mesurée ». Le champ de **demande saisie** est activé et le lancement
+  confirmé d'une demande saisie crée un run par le service côté hôte, exactement
+  comme le lancement d'un fichier de spécification (R-OG-11). Ceci retire la limbe
+  désactivée de `RS-268`. *Check* : avec un service bouchon, une demande saisie
+  lancée depuis la page crée un run dont la demande est ce texte ; la page servie ne
+  porte aucune phrase « Disabled: » pour ce champ.
+- R-OG-31.2 Chaque champ de modèle SHALL être un choix parmi les modèles disponibles
+  pour l'agent choisi (R-OG-20.5), jamais un champ vide et désactivé. Au chargement de
+  la page, le service côté hôte SHALL lire de lui-même le catalogue de chaque agent,
+  sans attendre un clic, et remplir les listes. Un agent dont le catalogue ne peut pas
+  être lu propose exactement une entrée, « Agent default (not listed) », sélectionnée,
+  et en montre la raison en texte à côté d'un contrôle « Refresh » qui marche ; le
+  modèle par défaut de l'agent est alors utilisé et enregistré. *Check* : au chargement
+  le service bouchon est interrogé sur le catalogue de chaque agent proposé ; un agent
+  bouchon au catalogue de trois modèles liste les trois ; un agent bouchon sans
+  catalogue lisible montre l'entrée par défaut seule et une raison, et le champ est
+  activé.
+- R-OG-31.3 « Apply to all steps » SHALL fixer l'agent et le modèle de chaque étape en
+  une action, et le choix propre à chaque étape SHALL rester modifiable ensuite. Le
+  run enregistré porte l'agent et le modèle de chaque étape tels qu'affichés.
+  *Check* : un « apply » change les cinq étapes ; changer une étape ensuite ne change
+  que celle-là ; le run créé enregistre les cinq choix.
+- R-OG-31.4 Depuis une page fraîchement chargée, un lancement dont chaque champ est
+  laissé à sa valeur par défaut et auquel on donne un fichier de spécification ou une
+  demande saisie SHALL réussir, le contrôle de lancement étant activé dès que l'un des
+  deux est donné. *Check* : sur un service bouchon un lancement par défaut crée un
+  run, et le contrôle de lancement n'est désactivé que tant qu'aucun fichier ni
+  aucune demande n'est donné, avec cette raison en texte.
+- R-OG-31.5 Le recensement du tester sur la page de lancement SHALL exercer chacun de
+  ses contrôles (R-OG-22.1, R-OG-22.4) : flux, phase, demande saisie, « Apply to
+  all », les cinq sélecteurs d'agent, les cinq champs de modèle, la section des
+  rôles (R-OG-20.6), la limite de parallélisme (R-OG-23.2), le sélecteur de projet
+  (R-OG-24.1), « Deliver at the end » (R-OG-29.1) et « Launch », chacun avec son
+  succès, son refus et sa raison de désactivation. *Check* : le recensement liste ces
+  contrôles depuis le balisage servi et rougit quand l'un est inerte ou désactivé
+  sans raison.
 
 ### 32. Claude comme agent qui exécute des étapes (R-OG-32)
 
@@ -799,3 +1173,64 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 - R-OG-32.5 Le comportement SHALL être couvert hors ligne avec des exécutables
   bouchons et sans réseau. *Check* : la suite porte les contrôles de R-OG-32.1 à
   32.4 sans vrai `claude` ni compte.
+
+### 33. Deux spécialistes du design au lieu d'un (R-OG-33)
+
+- R-OG-33.1 Le rôle `product_designer` SHALL être remplacé par deux rôles ayant
+  chacun son profil : `ux_analyst` (`agents/ux_analyst.md`, la dimension du flux :
+  tâches, flux, états et formulations, comptés et cités depuis l'application telle
+  qu'elle est) et `ui_designer` (`agents/ui_designer.md`, la dimension visuelle,
+  d'interaction et d'accessibilité : maquettes mesurées, spécimens, jetons et
+  états). Les deux profils sont écrits sur autorisation de l'opérateur au début de
+  cette version et ne sont pas réécrits par le run ; `agents/product_designer.md`
+  SHALL être supprimé. Les rôles passent à douze partout où les onze étaient
+  comptés : le tableau des rôles d'`AGENTS.md`, `docs/team-workflow.md`,
+  `README.md`, la page Profils et ses étiquettes de barrière (`UX` et `UI`,
+  R-OG-7), la section des rôles de la fenêtre de lancement (R-OG-20.6), les prompts
+  d'`orchestration/backends.py`, les règles d'`agents/team_lead.md`, et le compte
+  des profils dans l'autorité (avec son re-pin et la barrière de spécification).
+  *Check* : `agents/` porte `ux_analyst.md` et `ui_designer.md` et aucun
+  `product_designer.md` ; une recherche ne trouve aucun `product_designer` hors de
+  l'historique sous `docs/` ; la page Profils liste douze rôles et la fenêtre de
+  lancement offre chacun ; le compte de profils de la suite se lit douze.
+- R-OG-33.2 La règle de planification SHALL consulter les deux rôles quand une
+  tâche touche l'interaction, une interface visuelle, la présentation du terminal ou
+  un livrable visuel, en deux vagues : l'`ux_analyst` d'abord, dont le contrat de
+  flux est ensuite consommé par l'`ui_designer`. Chacun fait entrer ses
+  constats bloquants dans les exigences par le `spec_specialist` comme tout autre
+  spécialiste (`AGENTS.md`, « Planning »). La recommandation de l'un ou de l'autre,
+  quand une décision d'opérateur à option recommandée atteint la pré-vérification,
+  est suivie sans être posée (`agents/team_lead.md`, règle 6). *Check* : le prompt
+  de planification nomme les deux rôles et leur ordre ; un plan bouchon avec un
+  changement d'interface consigne deux contributions, ou deux constats « no
+  impact ».
+- R-OG-33.3 Les livrables SHALL avoir des places fixes : l'analyse de flux sous
+  `docs/design/flows/<task>.md`, les spécimens et captures sous `build/previews/`, et
+  le tableau de couverture (chaque état de l'inventaire du flux face à la maquette
+  qui le montre) dans la note de design. Un design dont le tableau de couverture
+  a une case vide SHALL ne pas être approuvé. *Check* : un test lit le tableau de
+  couverture de chaque note de design et rougit sur une case vide.
+- R-OG-33.4 Ce run SHALL mettre les deux rôles au travail sur la page qu'il
+  construit : l'`ux_analyst` écrit l'analyse de flux de la tâche « lancer un run » et
+  de la tâche « suivre un run et agir dessus » depuis les pages servies, avec les
+  comptes, l'inventaire des états et le journal des frictions, et l'`ui_designer`
+  livre le spécimen, la feuille de cotes et le livret de textes de la page de
+  lancement, que R-OG-31 et R-OG-23 à R-OG-29 implémentent ensuite. *Check* :
+  `docs/design/flows/` contient les deux analyses avec un compte actuel et un
+  compte proposé, et `build/previews/` contient le spécimen aux cinq tailles 320, 768, 1024, 1440 et 2560 px.
+- R-OG-33.5 Pour démarrer le design d'une application, l'`ui_designer` SHALL
+  toujours créer des thèmes CSS candidats : **3 dans un run `dev` et 6 dans un run
+  `prod`**. Ces valeurs par défaut SHALL ne pas être diminuées par le rôle, et un
+  nombre de thèmes indiqué dans la demande SHALL primer sur elles. Un tiers des
+  thèmes (1 sur 3, 2 sur 6, arrondi au supérieur, au moins 1) SHALL être des thèmes de projet,
+  tirés du contexte du projet (README, nom et domaine du produit, palette existante,
+  logo, terminologie, public) avec une courte justification nommant les éléments de
+  contexte utilisés ; les autres sont des thèmes neutres nettement différents les uns
+  des autres. Chaque thème SHALL respecter les règles de contraste du profil en clair
+  et en sombre et venir avec un spécimen aux cinq tailles et un favicon dans la
+  palette du thème (source SVG avec variante pour le thème sombre, `favicon.ico` en
+  16 et 32 px, icône tactile de 180 px) ; le favicon du thème choisi SHALL être celui
+  que les pages référencent. *Check* :
+  `build/previews/themes/` contient 3 fichiers de thème dans un run `dev` et 6 dans
+  un run `prod` (ou le nombre indiqué par la demande), et la note de design liste lesquels sont des thèmes de projet avec
+  leur justification.

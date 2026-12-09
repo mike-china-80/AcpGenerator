@@ -4,10 +4,9 @@ Instructions for agents (Claude Code, Codex, etc.) working on this repository.
 
 ## Project
 
-**AcpGenerator**: Oracle Data Transforms (Python API) mapping generator used to build and load the **Raw Data Vault (RDV)** schema of the DWH from the `CDC_view` layer (views unifying active and history tables extracted by GoldenGate).
+**AcpGenerator**: an orchestrator that drives a team of AI agents through a request (plan, review, approval, implement, review, validate, delivery), from a command-line console and a local web page (`python -m orchestration`).
 
-- Initial load, then micro-batches.
-- Reference: https://docs.oracle.com/en/database/data-integration/data-transforms/using/python-api-oracle-data-transforms1.html
+- Working specification of the web page: `spec/orchestrator_gui.md` (English) and `spec/orchestrator_gui.fr.md` (French).
 - Local Python environment: `.venv/`.
 
 ## Autonomy

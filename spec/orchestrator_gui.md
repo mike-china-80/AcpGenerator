@@ -2,7 +2,7 @@
 
 > This file is the working specification of the web interface: a run launched on
 > it implements what it says, summary and requirements. It carries the `R-OG-*`
-> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.6.0. The
+> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.7.0. The
 > console's own rules (Part A) still apply.
 
 ## What this is
@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), Claude can run steps as an agent (R-OG-32), and two design specialists, a UX analyst and a UI designer, replace the product designer (R-OG-33). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -828,7 +829,7 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   styles carry the wrapping rules for text, preformatted blocks and tables, no
   content rule fixes a width wider than the viewport or forbids wrapping, and a
   planted `white-space: nowrap` on profile text reddens the check. The rendering
-  itself is verified by the operator's hands-on preview at 320, 768 and 1280 px.
+  itself is verified by the operator's hands-on preview at the five sizes 320, 768, 1024, 1440 and 2560 px.
 - R-OG-22.4 The tester's census of R-OG-22.1 SHALL be part of the suite: it runs
   with the rest and fails when a control is added without a handler, a route or a
   reason. *Check:* adding a button without any of the three reddens the suite.
@@ -849,7 +850,345 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   found only under `~/.local/bin` is detected as installed; a card never
   disappears for lack of a CLI.
 
-<!-- R-OG-23 to R-OG-31 are reserved for the next release; this section is delivered ahead of them. -->
+### 23. Parallel implementation (R-OG-23)
+
+- R-OG-23.1 The plan SHALL declare, for every implementation task, its identifier,
+  the tasks it depends on and the files it owns. The console SHALL compute from it
+  the waves of tasks with no unmet dependency and SHALL run the tasks of a wave
+  concurrently, one developer agent per task, up to the limit of R-OG-23.2. Two
+  tasks whose owned files overlap SHALL never run at the same time (they are
+  serialized in plan order); a plan with a dependency cycle or a task without owned
+  files SHALL be refused with one `Error: ` line naming the task. *Check:* on a
+  stub backend a plan of three independent tasks starts all three together, a
+  chained task starts only after its dependency is merged, two tasks owning the same
+  file run one after the other, and a cycle is refused.
+- R-OG-23.2 The number of developers working at once SHALL be a per-run parameter,
+  `--max-parallel N` on the command line and a "Parallel developers" field in the
+  launch window (inside the collapsed section of R-OG-20.6), default **20**. `N` is
+  an integer of at least 1; `1` gives the sequential behaviour of v2.6.0. A value
+  that is not such an integer SHALL be refused with one `Error: ` line, no run
+  created. The value is recorded with the run and shown on its page. *Check:* the
+  default is 20; the number of simultaneously running tasks never exceeds `N` on a
+  plan of 30 independent tasks; `0`, `-3` and `abc` are refused; `1` runs the tasks
+  one at a time.
+- R-OG-23.3 Every task SHALL run in its own git worktree, under
+  `.acp-orchestrator/worktrees/<run>/<task>`, on its own sub-branch
+  `task/<id>/<task>` created from the tip of the run's task branch (R-OG-21). No
+  agent writes to the main checkout, fan-out is one level deep (a task agent does
+  not delegate further) and each agent reads `AGENTS.md` and its role profile from
+  its worktree. *Check:* each task's worktree and sub-branch exist while it runs,
+  the main checkout's working tree is unchanged by a task, and a stub agent that
+  asks to delegate is refused.
+- R-OG-23.4 When a task ends successfully the console SHALL merge its sub-branch
+  into the task branch, one merge at a time, with `--no-ff`. When a merge
+  conflicts, the console SHALL hand the conflict to the Project Lead agent, which
+  resolves it in the task branch; the resolution and the files concerned are
+  recorded in the run's decisions file. When the Project Lead cannot resolve it,
+  the task is marked `failed` and the merge is aborted, leaving the task branch
+  clean. *Check:* two stub tasks that edit the same line produce a conflict that
+  reaches the Project Lead stub; a resolution is committed and recorded; a refusal
+  marks the task `failed` and leaves no conflict marker in the task branch.
+- R-OG-23.5 A failed task SHALL stop only the tasks that depend on it (marked
+  `blocked`); independent tasks continue and finish. The step ends as failed, and
+  its message lists every `failed` and `blocked` task. *Check:* in a plan where one
+  of three independent tasks fails, the other two are merged, a dependent of the
+  failed one is `blocked`, and the step reads failed with the three named.
+- R-OG-23.6 The run's state SHALL record, per task, its status (`queued`,
+  `running`, `done`, `merged`, `failed`, `blocked`), its worktree, its sub-branch
+  and its agent. A resume, or `start` with `--acknowledge-uncertain`, SHALL run
+  only the tasks that are not `merged`; a merged task is never run again. The
+  worktree of a merged task is removed, that of a failed task is kept for
+  inspection. *Check:* a run interrupted with two merged and two running tasks
+  resumes by running the two unfinished ones only; merged worktrees are gone,
+  failed ones remain.
+- R-OG-23.7 The run page SHALL list the tasks with their status, agent and
+  worktree and show the limit of R-OG-23.2; the list is read-only and obeys
+  R-OG-22.1 and R-OG-22.3 (no inert control, no horizontal scrollbar from 320 CSS
+  px). A turn of any task prints the heartbeat line of `AGENTS.md`, prefixed with
+  its task identifier. *Check:* the served page lists the stub plan's tasks with
+  their states and the limit, and the census of R-OG-22.4 stays green.
+- R-OG-23.8 The behaviour SHALL be covered offline, with stub backends and a
+  scratch repository, and SHALL not require any provider. The suite SHALL include a
+  plant that raises the concurrency above `N` and one that merges two tasks
+  together, each reddening a check. *Check:* both plants fail the suite.
+
+### 24. Another project as the target (R-OG-24)
+
+- R-OG-24.1 A run SHALL be able to work on another git repository, the **target
+  project**: `--project PATH` at creation on the command line and a "Project"
+  field in the launch window (inside the collapsed section of R-OG-20.6); without
+  it the target is the console's own checkout, as before. The path SHALL be an
+  existing git repository with a clean working tree and an `origin` that can be
+  reached; otherwise the creation is refused with one `Error: ` line, no run and no
+  branch created. *Check:* a scratch repository is accepted; a plain folder, a
+  dirty repository and a repository without `origin` are each refused with one
+  line and leave nothing behind.
+- R-OG-24.2 The run's workspace SHALL be the target project, and the console
+  SHALL keep its own files out of it: the run's state, its logs and its worktrees
+  (R-OG-23) live in the console's own store (`.acp-orchestrator/projects/<id>/`),
+  never inside the target. What the run writes in the target is the project's own
+  work only: the task branch (R-OG-21), the commits of the developers' changes and
+  the `docs/` files of R-OG-24.6. The project path is recorded with the run; a
+  resume or a retry started from any folder uses the recorded path and is refused,
+  naming it, when that path is no longer a git repository. *Check:* a run on a stub
+  project leaves the console's checkout byte-identical and the target's working
+  tree free of any `.acp-orchestrator/` content; a resume from another folder acts
+  on the project; a removed project is refused naming the path.
+- R-OG-24.3 Only registered projects SHALL be accepted. The console keeps a list
+  of allowed projects: `projects add PATH`, `projects list` and `projects remove
+  PATH` on the command line, and the window offers that list in a selector, never
+  a free path. A path that is not listed, that is a symbolic link leaving its own
+  location, or that contains `..` SHALL be refused with one `Error: ` line. *Check:*
+  an unlisted path, a symbolic link out of a listed one and a path with `..` are
+  each refused; a listed one is accepted.
+- R-OG-24.4 The role profiles SHALL come from the console's own `agents/` and
+  `AGENTS.md`, and the target project MAY override them: a file `agents/<id>.md`
+  or an `AGENTS.md` at the project's root wins over the console's copy for that
+  role or file. The run records, per role, which source it used and the run page
+  shows it. *Check:* with no override every role reads the console's profile; a
+  project `agents/tester.md` replaces only the tester's; the page names the source
+  of each role.
+- R-OG-24.5 For a target project other than the console's own, the release version
+  SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
+  and a missing or malformed file SHALL stop the delivery before any merge with a
+  coded error naming the file. The authority of R-OG-25, its blob pin and the
+  specification gate apply to the console's own repository only and are never
+  required of a target project. *Check:* a project with `VERSION` delivers that
+  version; a project without it, or with `latest`, stops before the merge; the pin
+  test is unchanged for the console's repository.
+- R-OG-24.6 The task note, the plan and the release note of a run on a target
+  project SHALL be written in that project, under `docs/tasks/`, `docs/plans/` and
+  `docs/releases/`, created when missing, and never in the console's repository;
+  the delivery resolves the default branch from the target's own `origin` as in
+  `AGENTS.md`, "Integration branch", and never touches another repository. *Check:*
+  a run on a stub project writes the three files there, merges into that project's
+  default branch and leaves the console's repository untouched.
+- R-OG-24.7 The behaviour SHALL be covered offline with scratch repositories and
+  stub backends. The suite SHALL include a plant that writes into the console's
+  own checkout during a run on a target project, and one that accepts a path
+  outside the list, and one that lets a developer stub write a console file into
+  the target (R-OG-24.8), each reddening a check. *Check:* the three plants fail
+  the suite.
+- R-OG-24.8 The console SHALL never provide a way to deploy an ACP into a target
+  project. Nothing of the console, installed or generated, is ever written to the
+  project's repository: not `agents/` (role profiles are read from the console, or
+  from the project's own overrides, which the console only reads and never
+  writes), not `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.acp-orchestrator/`,
+  `orchestration/`, hooks, CI workflow files, launch scripts or configuration of
+  the console. There is no verb, option, button or prompt that installs, copies or
+  commits them, and the profiles reach the agents through the prompt and a
+  read-only path. Before every merge and every delivery commit the console SHALL
+  check the diff against this list of paths and, on a match, refuse the merge,
+  mark the task `failed` and name the path. *Check:* after a run on a stub project,
+  the target's history and working tree contain no path of the list and none of
+  the console's files; a developer stub that writes `AGENTS.md`, `agents/x.md` or
+  `.github/workflows/acp.yml` fails its task naming the path; no console verb or
+  served control carries an install, copy or deploy action (the census of
+  R-OG-22.4 lists none).
+
+### 25. The version authority (R-OG-25)
+
+- R-OG-25.1 The release version of the console's own repository SHALL be read from
+  the first row of the version table of `spec/orchestrator_gui.md`
+  (`vX.Y.Z`), and `AUTHORITY_SPEC_PATH` (`orchestration/pins.py`,
+  `orchestration/delivery.py`) SHALL name that file. The delivery reads no other
+  file for the version. The mirror `spec/orchestrator_gui.fr.md` SHALL carry the
+  same version in its first row; a difference stops the delivery before any merge
+  with a coded error naming both files. *Check:* the version read is the first row
+  of `spec/orchestrator_gui.md`; a mirror with another version, or a table without
+  a `vX.Y.Z` first row, stops the delivery naming the files.
+- R-OG-25.2 The blob pin of `AGENTS.md` ("Specification custodianship and the blob
+  pin") SHALL bind to the blobs of `spec/orchestrator_gui.md` and
+  `spec/orchestrator_gui.fr.md`: `orchestration/pins.py` pins both, and a write to
+  either one follows the re-pin procedure and voids the ITSO verdict until the pair
+  is re-reviewed at the new blobs. *Check:* the pin test reads the two files and
+  reddens when either changes without a re-pin.
+- R-OG-25.3 `old_spec/acpgen_and_monitor.spec` SHALL no longer carry a `Version`
+  row: it declares a `Component version` row like every other formal spec, so that
+  exactly one file under `spec/` (R-OG-25.1) answers the version question, and the
+  delivery never reads it for the version. `AGENTS.md` and `README.md` SHALL name
+  the new authority. *Check:* a search of the authority constant, of `AGENTS.md`
+  and of `README.md` finds `spec/orchestrator_gui.md` and no `Version` row in
+  `old_spec/`.
+
+### 26. Faster verification (R-OG-26)
+
+- R-OG-26.1 A developer agent SHALL run the acceptance checks of its own task in
+  its own worktree (R-OG-23.3) before the task reports done, concurrently with the
+  other tasks and within the limit of R-OG-23.2; a task whose checks fail is not
+  `done` and is not merged. *Check:* on a stub backend two tasks run their checks
+  at the same time, and a task whose stub check fails is marked `failed` and is not
+  merged.
+- R-OG-26.2 The console's test command SHALL accept `--jobs N` and shard the test
+  modules over `N` worker processes, default the number of CPUs capped at 8; `1`
+  gives today's serial run. Each worker SHALL use its own temporary directory,
+  store and port (port 0), so no two share state. The shards' results are merged
+  into one report; a failing, crashed or missing shard fails the run. *Check:* the
+  union of the shards' tests equals the serial set, no test runs twice, `--jobs 1`
+  prints the serial report, and a shard that crashes reddens the run.
+- R-OG-26.3 The independent reviews of the same synchronized commit (the tester's
+  and the ITSO's, `AGENTS.md`, "Task branches and releases") SHALL be started in
+  parallel, each with its own agent and verdict. After the last merge of a run the
+  full suite SHALL run once on the integrated task branch, sharded as in R-OG-26.2,
+  and this run is the gate: the per-task checks of R-OG-26.1 never replace it.
+  *Check:* both reviews of a stub commit are running at the same time; a plan whose
+  tasks all passed their own checks still runs the full suite once before review
+  and fails there when the integrated branch is red.
+- R-OG-26.4 The elapsed time of each task's checks and of each shard SHALL be
+  recorded and shown on the run page beside the tasks of R-OG-23.7, read-only, with
+  no inert control. *Check:* the served page of a stub run shows a duration for
+  every task and every shard.
+- R-OG-26.5 The behaviour SHALL be covered offline. The suite SHALL include a plant
+  that drops a shard without failing the run and one that makes two shards share
+  one store directory, each reddening a check. *Check:* both plants fail the suite.
+
+### 27. Times in the system's time (R-OG-27)
+
+- R-OG-27.1 Every date and time the pages show (the steps table, the attempt
+  start and end, the transcript lines, the usage readings, the monitoring rows and
+  the raw view) SHALL be shown in the time zone of the viewer's system, as the
+  browser reports it, never in UTC by default. The stored values stay UTC and
+  unchanged. A time is shown as `YYYY-MM-DD HH:MM:SS` with the zone's offset
+  (for example `+01:00`) on the same line or in its `title`; a missing time reads
+  "not recorded". *Check:* with a browser zone of `Europe/Zurich` the served page
+  renders a stored `2026-12-09T14:14:28+00:00` as `15:14:28 +01:00`, and with the
+  zone `UTC` as `14:14:28 +00:00`; no stored string of the `...+00:00` form is
+  shown as it is.
+- R-OG-27.2 One formatting function SHALL serve every page, so two pages never show
+  the same instant differently, and an unparseable value SHALL be shown as it
+  is stored, never as `Invalid Date`. The zone SHALL come from the browser at
+  render time and the server SHALL not guess it. *Check:* a planted second
+  formatter, or an `Invalid Date`, reddens the check; the same instant on two pages
+  reads the same.
+- R-OG-27.3 The elapsed durations (R-OG-26.4) and the intervals between two times
+  SHALL be computed from the stored UTC values, so a change of zone or of daylight
+  saving time never alters a duration. *Check:* the same stored pair gives the same
+  duration under two zones, across a daylight-saving change.
+
+### 28. A readable transcript without placeholders (R-OG-28)
+
+- R-OG-28.1 The readable view of a transcript (R-OG-19) SHALL never show the
+  line "an update this page renders in the raw view only" in place of content.
+  Each record the renderer does not turn into text SHALL be handled in one of two
+  ways: a record that carries information for the reader (a plan, a status, a mode
+  or a usage figure) is rendered as a short readable line, and a purely technical
+  record (advertised commands, configuration echoes, empty chunks) is left out of
+  the readable view and counted in one closing line, "N technical records are in
+  the raw view". *Check:* a transcript holding every update kind the stored runs
+  contain renders without the placeholder sentence; a plan update shows its items;
+  the closing line gives the exact count of omitted records; the raw view still
+  lists them all.
+- R-OG-28.2 A tool call SHALL appear as one line whose status follows the call
+  (`pending`, `in_progress`, `completed`, `failed`): the later updates of the same
+  call identifier replace the status of that line and never add a line, so
+  "Waiting for background work - in_progress" is replaced by its outcome when it
+  ends. A call still `in_progress` when the attempt ended reads "not finished".
+  *Check:* a call with three updates gives one line carrying the last status; a
+  call never completed reads "not finished" once the attempt has ended.
+- R-OG-28.3 Consecutive lines of identical text and speaker SHALL be shown once
+  with a repeat count. *Check:* five identical lines render as one line with
+  "x5", and two lines that differ stay two lines.
+
+### 29. Delivery from the launch window (R-OG-29)
+
+- R-OG-29.1 The launch form SHALL carry a "Deliver at the end" checkbox, **checked
+  by default**. Checked, the launch starts the run without `--no-deliver`, so the
+  run delivers on completion as the command-line `start` does (merge into the
+  default branch, push, release branch and tag, `AGENTS.md`, "Task branches and
+  releases"). Unchecked, it starts with `--no-deliver`. This amends R-OG-11.3, whose
+  argv carried `--no-deliver` always. The confirmation shows the choice in words
+  ("This run will deliver to `main` when it completes" or "This run will not
+  deliver"), and the run page shows it. *Check:* a stub interpreter records the
+  argv without `--no-deliver` for the default form and with it when the box is
+  unchecked; the confirmation text names each case; a declined confirmation records
+  no spawn.
+- R-OG-29.2 Delivery from the window SHALL obey every gate of the command line: in
+  phase `prod` it waits for the approvals and the tester and ITSO verdicts, in
+  phase `dev` it records the open decisions and goes on, and a delivery that cannot
+  complete (a dirty default-branch checkout, a rejected push, a version conflict)
+  stops with its reason shown on the run page, with nothing half-merged. The box
+  never lowers a gate. *Check:* in phase `prod` with a missing verdict the stub run
+  does not deliver; in phase `dev` it does; a rejected push leaves the default
+  branch unchanged and shows the reason.
+- R-OG-29.3 Delivery of a run on a target project (R-OG-24) goes to that project's
+  default branch, and the box SHALL be shown with the project's name beside it, so
+  the operator sees which repository will receive the merge. *Check:* the form
+  names the selected project next to the box.
+
+### 30. UTF-8 is the standard (R-OG-30)
+
+- R-OG-30.1 Every text the console, the pages, the transcripts, the logs, the store
+  and the files it writes produce or read SHALL be UTF-8, declared at every
+  boundary and never left to the host's locale: the standard streams, every file
+  opened for text (with an explicit `encoding`), the child processes' pipes, the
+  text columns of the store and every HTTP response (`Content-Type` with
+  `charset=utf-8`). A console whose locale says `cp1252`, `latin-1` or `C` SHALL
+  print the same bytes as one whose locale says UTF-8. *Check:* under a `cp1252`
+  stream and a `C` locale a French line with accents, a ligature, a non-Latin word
+  and an emoji prints as the same UTF-8 bytes; a static scan of `orchestration/`
+  finds no text-mode `open()` without `encoding` and no response without the
+  charset; a planted one reddens the scan.
+- R-OG-30.2 No output SHALL fold text to ASCII. The fold that `R-A-24` applied to
+  the questions block is withdrawn everywhere, not for that block only: accents,
+  ligatures, non-Latin scripts and emoji are printed as they are, in the console,
+  in the pages and in the logs. The authority SHALL record the withdrawal as an
+  `S1-` item and R-A-24's in-module check SHALL assert the printed text, not its
+  folded form. *Check:* the questions block, a step message and a transcript line
+  printed with accents are byte-identical to their source; no function named for
+  folding remains in `orchestration/`.
+- R-OG-30.3 Printable text only SHALL reach a terminal or a page as itself.
+  Control characters (C0 and C1, except the line feed and the tab), format
+  characters (category `Cf`) and bidirectional overrides and isolates SHALL render
+  as a visible `?` and never as the character, so a stored line cannot move the
+  cursor, hide text or reorder it. *Check:* a line holding an escape sequence, a
+  right-to-left override and a zero-width joiner prints each as `?`, and the
+  neighbouring printable text is unchanged.
+- R-OG-30.4 Where the console wraps text to 80 display columns, the width SHALL be
+  measured one column per code point, with a combining mark counting zero, so an
+  accented word, in precomposed or decomposed form, occupies the same width.
+  *Check:* `é` as one code point and as `e` followed by a combining acute both
+  measure one column, and a line of 80 such characters is not wrapped.
+- R-OG-30.5 The standard SHALL be written once, in `AGENTS.md` ("Language") and in
+  the authority, and a clause of the specifications that limits output to ASCII
+  SHALL be amended with an `S1-` item. *Check:* a search of `AGENTS.md` and of the
+  authority finds the standard and no clause that prescribes an ASCII fold.
+
+### 31. A launch page with nothing disabled for lack of proof (R-OG-31)
+
+- R-OG-31.1 The launch page SHALL be fully functional: no control is disabled
+  because a feature is "not proven yet" or "not measured yet". The **typed request**
+  field is enabled and a confirmed launch of a typed request creates one run through
+  the host-side service, exactly as the launch of a spec file does (R-OG-11). This
+  withdraws the disabled limb of `RS-268`. *Check:* with a stub service a typed
+  request launched from the page creates one run whose request is that text; the
+  served page carries no "Disabled:" sentence for it.
+- R-OG-31.2 Each model field SHALL be a choice among the models that are available
+  for the chosen agent (R-OG-20.5), never an empty, disabled field. When the page
+  loads, the host-side service SHALL read each agent's catalogue by itself, without
+  waiting for a click, and fill the lists. An agent whose catalogue cannot be read
+  offers exactly one entry, "Agent default (not listed)", selected, and shows the
+  reason in text beside a working "Refresh" control; the agent's default model is
+  then used and recorded. *Check:* on load the stub service is asked for the
+  catalogue of every offered agent; a stub agent with a catalogue of three models
+  lists the three; a stub agent with no readable catalogue shows the single default
+  entry and a reason, and the field is enabled.
+- R-OG-31.3 "Apply to all steps" SHALL set the agent and the model of every step in
+  one action, and each step's own selection SHALL stay changeable afterwards. The
+  recorded run carries the agent and the model of each step as shown. *Check:* one
+  "apply" changes the five steps; changing one step afterwards changes only that one;
+  the created run records the five choices.
+- R-OG-31.4 From a freshly loaded page, a launch with every field left at its default
+  and a spec file or a typed request given SHALL succeed, with the launch control
+  enabled as soon as one of the two is given. *Check:* on a stub service a launch
+  with defaults creates a run, and the launch control is disabled only while neither
+  a spec file nor a request is given, with that reason in text.
+- R-OG-31.5 The tester's census of the launch page SHALL exercise every control of it
+  (R-OG-22.1, R-OG-22.4): flow, phase, typed request, "Apply to all", the five agent
+  selectors, the five model fields, the role section (R-OG-20.6), the parallel
+  limit (R-OG-23.2), the project selector (R-OG-24.1), "Deliver at the end"
+  (R-OG-29.1) and "Launch", each with its success, its refusal and its disabled
+  reason. *Check:* the census lists those controls from the served markup and
+  reddens when one is inert or disabled without a reason.
 
 ### 32. Claude as an agent that runs steps (R-OG-32)
 
@@ -885,3 +1224,60 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 - R-OG-32.5 The behaviour SHALL be covered offline with stub executables and no
   network. *Check:* the suite carries the checks of R-OG-32.1 to 32.4 with no real
   `claude` and no account.
+
+### 33. Two design specialists instead of one (R-OG-33)
+
+- R-OG-33.1 The `product_designer` role SHALL be replaced by two roles with their own
+  profiles: `ux_analyst` (`agents/ux_analyst.md`, the flow dimension: tasks, flows,
+  states and wording, counted and cited from the application as it is) and
+  `ui_designer` (`agents/ui_designer.md`, the visual, interaction and accessibility
+  dimension: measured mockups, specimens, tokens and states). Both profiles are
+  written by the operator's authorisation at the start of this release and are not
+  rewritten by the run; `agents/product_designer.md` SHALL be deleted. The roles
+  become twelve everywhere the eleven were counted: the role table of `AGENTS.md`,
+  `docs/team-workflow.md`, `README.md`, the Profiles page and its gate labels
+  (`UX` and `UI`, R-OG-7), the role section of the launch window (R-OG-20.6), the
+  prompts of `orchestration/backends.py`, the rules of `agents/team_lead.md`, and
+  the count of profiles in the authority (with its re-pin and the spec gate).
+  *Check:* `agents/` carries `ux_analyst.md` and `ui_designer.md` and no
+  `product_designer.md`; a search finds no `product_designer` outside the history
+  under `docs/`; the Profiles page lists twelve roles and the launch window offers
+  each; the suite's profile count reads twelve.
+- R-OG-33.2 The planning rule SHALL consult both roles when a task affects user
+  interaction, a visual interface, terminal presentation or a visual deliverable, in
+  two waves: the `ux_analyst` first, whose flow contract the `ui_designer` then
+  consumes. Each pins its blocking findings into the requirements through the
+  `spec_specialist` like every other specialist (`AGENTS.md`, "Planning"). The
+  recommendation of either, when an operator decision with a recommended option
+  reaches the pre-check, is followed without posing it (`agents/team_lead.md`, rule
+  6). *Check:* the planning prompt names both roles and their order; a stub plan
+  with an interface change records two contributions, or two "no impact" findings.
+- R-OG-33.3 The deliverables SHALL have fixed places: the flow analysis under
+  `docs/design/flows/<task>.md`, the specimens and screenshots under
+  `build/previews/`, and the coverage table (each state of the flow's inventory
+  against the mock that shows it) in the design note. A design with an empty cell
+  in the coverage table SHALL not be approved. *Check:* a test reads the coverage
+  table of each design note and reddens on an empty cell.
+- R-OG-33.4 This run SHALL put the two roles to work on the page it builds: the
+  `ux_analyst` writes the flow analysis of the task "launch a run" and of the task
+  "follow a run and act on it" from the served pages, with the counts, the
+  state inventory and the friction log, and the `ui_designer` delivers the specimen,
+  the redline sheet and the copy deck of the launch page, which R-OG-31 and R-OG-23
+  to R-OG-29 then implement. *Check:* `docs/design/flows/` holds both analyses with
+  a current and a proposed count, and `build/previews/` holds the specimen at
+  the five sizes 320, 768, 1024, 1440 and 2560 px.
+- R-OG-33.5 To start the design of an application, the `ui_designer` SHALL always
+  create candidate CSS themes: **3 in a `dev` run and 6 in a `prod` run**. These
+  defaults SHALL NOT be lowered by the role, and a number of themes stated in the
+  request SHALL prevail over them. One third of the themes (1 of 3, 2 of 6, rounded
+  up, at least 1) SHALL be project themes, drawn from the project's context
+  (README, product name and domain, existing palette, logo, terminology, audience)
+  with a short rationale naming the context items used; the others are neutral
+  themes that differ clearly from each other. Each theme SHALL meet the contrast
+  rules of the profile in light and dark and come with a specimen at the five sizes
+  and a favicon in the theme's palette (an SVG source with a dark-scheme variant,
+  `favicon.ico` at 16 and 32 px, and a 180 px touch icon); the chosen theme's
+  favicon SHALL be the one the pages link.
+  *Check:* `build/previews/themes/` holds 3 theme files in a `dev` run and 6 in a
+  `prod` run (or the number the request states), and the design note lists which ones are project themes with their
+  rationale.

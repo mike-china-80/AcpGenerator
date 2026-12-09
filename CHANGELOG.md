@@ -25,6 +25,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     feed the same path, a resume from another branch is refused naming both, and
     the run page shows the branch.
   - One short-lived listing child per agent and per load (`R-A-62`).
+- Specification of parallel implementation (v2.7.0, `spec/orchestrator_gui.md`, `.fr.md`, R-OG-23):
+  independent tasks run concurrently in their own worktrees, up to `--max-parallel` (default 20),
+  merged one at a time with the Project Lead resolving conflicts.
+- Specification of a target project (v2.7.0, R-OG-24): `--project`, an allow-list of projects, the console's
+  profiles overridable by the project, and the release version read from its `VERSION` file.
+- Specification of the version authority (v2.7.0, R-OG-25): the release version and the blob pin move to
+  `spec/orchestrator_gui.md` and its French mirror; and R-OG-24.8, the console never deploys an ACP into a
+  target project (its state and worktrees stay in its own store).
+- Specification of faster verification (v2.7.0, R-OG-26): checks per task in parallel, a suite sharded with
+  `--jobs N`, parallel tester and ITSO reviews, and one full-suite gate on the integrated branch.
+- Specification of times in the system's time zone (v2.7.0, R-OG-27): the pages show every time in the
+  viewer's zone through one formatter, while stored values stay UTC.
+- Specification of a readable transcript without placeholders (v2.7.0, R-OG-28): no "renders in the raw
+  view only" line, one line per tool call that follows its status, repeats counted.
+- Specification of delivery from the launch window (v2.7.0, R-OG-29): a "Deliver at the end" box, checked by
+  default, amends R-OG-11.3; no gate is lowered.
+- Specification of UTF-8 as the standard (v2.7.0, R-OG-30): explicit UTF-8 at every boundary, the ASCII fold
+  withdrawn everywhere, control and bidi characters shown as `?`, widths measured per code point.
+- Specification of a launch page with nothing disabled for lack of proof (v2.7.0, R-OG-31): the typed request is
+  enabled, each model field is a choice among the available models read on load, with a single default entry
+  when a catalogue cannot be read.
+- Specification of Claude as an agent that runs steps (v2.7.0, R-OG-32): a `claude` agent kind driven through a
+  documented non-interactive interface, its models from its own catalogue, the guardrails of the other agents.
+- Two design specialists (v2.7.0, R-OG-33): the profiles `agents/ux_analyst.md` (flow analysis, counted and cited from
+  the application) and `agents/ui_designer.md` (measured mockups, specimens, tokens, states) replace the product designer;
+  the run wires them and writes the flow analyses and the launch page specimen.
+- Candidate themes (v2.7.0, R-OG-33.5): the UI designer always starts an app design with CSS themes, 3 in `dev` and 6
+  in `prod`, one third of them project themes drawn from the project's context; the request's number prevails, and each
+  theme comes with a favicon (SVG with a dark variant, ICO, touch icon).
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

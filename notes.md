@@ -77,3 +77,115 @@ tmux kill-session -t acpgen
 git status
 python -m orchestration start "$RUN_ID" --no-deliver --acknowledge-uncertain
 ```
+
+## Launch v2.7.0 (parallel implementation)
+
+Start it only after v2.6.0 is delivered on `main`: update this branch first
+(`git fetch origin && git merge origin/main`), then run:
+
+```bash
+cd /mnt/c/DEV/AcpGenerator-v2.7.0
+source ~/.venvs/acpgen/bin/activate
+git switch task/orchestrator-gui-v2.7.0
+
+REQUEST='release v2.7.0
+Implement spec/orchestrator_gui.md section 23 (R-OG-23.1 to R-OG-23.8): the implement step
+runs independent tasks in parallel.
+Build on the delivered code: fix and extend it, do not rewrite it.
+The plan declares, per task, an identifier, its dependencies and the files it owns; the
+console computes the waves and runs each wave concurrently, one developer agent per task,
+in its own worktree and sub-branch, up to --max-parallel N (default 20, 1 = sequential).
+Merge one task at a time with --no-ff; a conflict goes to the Project Lead agent; a failed
+task blocks only its dependents; resume runs only tasks not merged.
+Show the tasks on the run page, with no inert control and no horizontal scrollbar.
+Implement section 24 (R-OG-24.1 to R-OG-24.7): --project PATH, the projects allow-list, the project's
+profile overrides and its VERSION file, so the console can work on another git repository.
+Implement section 25 (R-OG-25): the release version and the blob pin come from spec/orchestrator_gui.md and
+spec/orchestrator_gui.fr.md, no longer from old_spec/acpgen_and_monitor.spec (update pins.py, delivery.py,
+AGENTS.md, README.md and the tests). R-OG-24.8: never write any console file into a target project.
+Implement section 26 (R-OG-26): each developer runs its task's checks in its own worktree, the test command takes
+--jobs N (sharded, isolated state), tester and ITSO reviews start in parallel, and one full-suite gate runs
+after the last merge.
+Implement section 27 (R-OG-27): every time the pages show is in the viewer's system time zone, through one
+formatter; stored values stay UTC.
+Implement section 28 (R-OG-28): no placeholder line in the readable transcript, one line per tool call that
+follows its status, repeated lines counted.
+Implement section 29 (R-OG-29): a "Deliver at the end" checkbox in the launch window, checked by default, that
+drops --no-deliver from the spawned argv (amends R-OG-11.3); every gate of the command line still applies.
+Implement section 30 (R-OG-30): UTF-8 is the standard at every boundary, the ASCII fold of R-A-24 is withdrawn
+everywhere (S1 item, re-pin), unsafe characters show as '?', widths are per code point.
+Implement section 31 (R-OG-31): the launch page has nothing disabled for lack of proof; the typed request works,
+each model field is a choice among the available models read on load, with a single default entry otherwise.
+Implement section 32 (R-OG-32): a `claude` agent kind (the CLI is at ~/.local/bin/claude in WSL), driven through a
+non-interactive interface, with its models (for example claude-haiku-5-5) in the combo box of each step.
+Implement section 33 (R-OG-33): agents/ux_analyst.md and agents/ui_designer.md are already written on this branch,
+do not rewrite them; delete agents/product_designer.md and wire the two roles everywhere the eleven were counted.
+The ux_analyst writes docs/design/flows/ for 'launch a run' and 'follow a run and act on it', then the ui_designer
+delivers the launch page specimen, redline sheet and copy deck before the page is built.
+Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
+Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
+Split into increments if useful; this run delivers every one of them.
+Work on branch task/orchestrator-gui-v2.7.0 and leave the worktree committed.'
+
+RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
+echo "$RUN_ID" > .acp-orchestrator/last-run-id
+mkdir -p build/previews
+tmux new-session -d -s acpgen270 \
+  "python -u -m orchestration start $RUN_ID --acknowledge-uncertain 2>&1 | tee -a build/previews/run-$RUN_ID.log"
+```
+
+This checkout is separate from the v2.6.0 one, so both runs can exist; deliver v2.6.0 first.
+
+## Launch v2.7.0 from the orchestrator GUI
+
+Same request as the command-line block above, started from the "New run" window instead.
+
+Before you start:
+
+1. v2.6.0 is delivered (merged into `main`, tagged). The GUI features below (R-OG-20, R-OG-21)
+   come from it.
+2. The v2.7.0 specification is on `main`. A new request creates its task branch from the latest
+   `origin/main` (R-OG-21.1) and never reuses an existing branch, so the spec commits of
+   `task/orchestrator-gui-v2.7.0` must be merged there first:
+
+   ```bash
+   cd /mnt/c/DEV/AcpGenerator
+   git switch main && git pull
+   git merge --no-ff task/orchestrator-gui-v2.7.0   # only the spec, notes and changelog commits
+   git push origin main
+   ```
+
+   Asking the operator before the push is the rule of `AGENTS.md`.
+3. The working tree of the checkout is clean (R-OG-21.2) and no other run is `running` on it.
+
+Start the page, from that checkout:
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+source ~/.venvs/acpgen/bin/activate
+tmux new-session -d -s acpweb "python -m orchestration web --port 8765"
+```
+
+Open `http://127.0.0.1:8765/`, then:
+
+1. Click **New run**; the launch form opens in its own window.
+2. Choose **Typed request** and paste the `REQUEST` text of the "Launch v2.7.0" block above (the
+   lines between the quotes), with the sections 23 to 28 lines.
+3. Set the phase to **dev**.
+4. Optional: open the collapsed section to give a role its own agent and model, for example a
+   larger model for the architect and a fast one for the developer.
+5. Leave the branch field empty: the branch is derived from the request (`task/v2.7.0`). Type
+   `task/orchestrator-gui-v2.7.1` or another free name to choose one.
+6. Confirm. The window follows the run: steps, transcripts, plan.
+
+Differences from the command line:
+
+- The window's **Deliver at the end** box is checked by default (R-OG-29, from v2.7.0): the run
+  merges into `main`, pushes and cuts the release when its last step has passed, like `start` from
+  a terminal. Uncheck it to start with `--no-deliver`, then deliver from a terminal with
+  `python -m orchestration resume "$RUN_ID"`. Before v2.7.0 is delivered the GUI launch always
+  starts with `--no-deliver` (R-OG-11.3), so the first v2.7.0 run delivers from the terminal.
+- The run id is shown in the window and written to `.acp-orchestrator/last-run-id`.
+- Stop is the **Stop** button; it closes a run no worker holds (R-OG-16.5).
+- The worker runs in the page's service: restart the service after a delivery
+  (`tmux kill-session -t acpweb`, then the command above), because it reads the checkout as it is.
