@@ -25,3 +25,24 @@ Status: proposed on 2026-12-09, not decided ("pas encore").
 - Times in the command line output are not aligned on the system's zone (R-OG-27 covers the pages
   only).
 - A `resume` script for an interrupted run, and `PYTHONUTF8=1` in the launch block of `notes.md`.
+
+## A later version: move the run store from SQLite to PostgreSQL?
+
+Question raised on 2026-12-09, not decided. Today the console keeps its state in
+`.acp-orchestrator/state.sqlite3` (runs, steps, attempts, agents, tokens), which is why a recent
+SQLite (3.54, kept by `uv`) was a requirement.
+
+For:
+- several consoles or hosts could share one store, and the page could run on another machine;
+- many parallel writers (R-OG-23 with up to 20 developers) are better served by a server database;
+- no more dependence on the SQLite version of the host.
+
+Against:
+- the console is a single-user tool on one host, and SQLite in WAL mode handles that load;
+- a server to install, secure and back up, and credentials to keep (a new secret to manage);
+- `state.py` (about 1,400 lines) and the host-side write service are written for SQLite, and the
+  console's tests use a scratch file as a store.
+
+Suggested path if it goes ahead: first put a storage interface in front of `state.py`, keep SQLite
+as the default, add PostgreSQL as an option behind it, and decide after measuring the parallel runs
+of v2.7.0. Do not start before that measure.
