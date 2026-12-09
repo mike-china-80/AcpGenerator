@@ -77,3 +77,37 @@ tmux kill-session -t acpgen
 git status
 python -m orchestration start "$RUN_ID" --no-deliver --acknowledge-uncertain
 ```
+
+## Launch v2.7.0 (parallel implementation)
+
+Start it only after v2.6.0 is delivered on `main`: update this branch first
+(`git fetch origin && git merge origin/main`), then run:
+
+```bash
+cd /mnt/c/DEV/AcpGenerator-v2.7.0
+source ~/.venvs/acpgen/bin/activate
+git switch task/orchestrator-gui-v2.7.0
+
+REQUEST='release v2.7.0
+Implement spec/orchestrator_gui.md section 23 (R-OG-23.1 to R-OG-23.8): the implement step
+runs independent tasks in parallel.
+Build on the delivered code: fix and extend it, do not rewrite it.
+The plan declares, per task, an identifier, its dependencies and the files it owns; the
+console computes the waves and runs each wave concurrently, one developer agent per task,
+in its own worktree and sub-branch, up to --max-parallel N (default 20, 1 = sequential).
+Merge one task at a time with --no-ff; a conflict goes to the Project Lead agent; a failed
+task blocks only its dependents; resume runs only tasks not merged.
+Show the tasks on the run page, with no inert control and no horizontal scrollbar.
+Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
+Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
+Split into increments if useful; this run delivers every one of them.
+Work on branch task/orchestrator-gui-v2.7.0 and leave the worktree committed.'
+
+RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
+echo "$RUN_ID" > .acp-orchestrator/last-run-id
+mkdir -p build/previews
+tmux new-session -d -s acpgen270 \
+  "python -u -m orchestration start $RUN_ID --acknowledge-uncertain 2>&1 | tee -a build/previews/run-$RUN_ID.log"
+```
+
+This checkout is separate from the v2.6.0 one, so both runs can exist; deliver v2.6.0 first.
