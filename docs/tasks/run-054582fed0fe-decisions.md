@@ -926,3 +926,76 @@ is `orchestration/web/assets/app.js` (`W10`). The gate-interpreter verdict and t
 ITSO verdict remain owed and withheld, recorded with owners; the thirteen
 increments stay as delivered and no scope is added. Committed with this step's
 carriers.
+
+## 44. Implement-step decisions of the sixth attempt (`RD-594`…`RD-601`)
+
+The console returned `implement` with `W7` and `W10` owing evidence. That is the
+whole scope of this attempt: the eleven increments the validation marked **met**
+are delivered and are not reopened, no increment is added or renumbered, and the
+scope of the approved plan is unchanged.
+
+| Id | The decision | The choice | The reason, and the option not taken |
+| --- | --- | --- | --- |
+| `RD-594` | what this attempt implements | `W7` (`R-OG-20.6`) and `W10` (the carriers), the two increments the second validation names as owing | rule 10 forbids a question and the plan's §5 already fixes both increments' acceptance checks; re-delivering the eleven met increments would renumber the tally and re-open evidence that stands |
+| `RD-595` | `D1`, `W7`'s row | judge the **matched `<details>` start tag's attribute names**, wherever `open` sits among them, and plant the three spellings a later edit could produce | the plan's own `W7` check already read "`grep -c '<details'` → 1 with no `open`", so the literal `"<details open"` was narrower than the check it certified. The option not taken - narrowing the claim to "the shipped attribute order" - would keep a row that cannot redden |
+| `RD-596` | `D2`, the release's usage-table provenance | **extend** `UsageFormTableTests` to read both carriers, one parameter, rather than narrow the release's sentence | the two tables are one figure, the note's copy is already guarded by the same class, and the release's sentence is then true as written. The option not taken - deleting "and they are regenerated" from the release - would leave the release's table unguarded and contradict the note |
+| `RD-597` | `D3`, the component count | give the number a row whose operand is the checklist's declared set (`COMPONENT_NAMES`) and the inventory's own rows, rather than drop `42` from the prose | the release needs the size of the corpus it moved, and plan §9 row 1 allows a stated number only where a row reproduces it; dropping it would lose the figure the operator's `20.6` work moved |
+| `RD-598` | `D4`, the four citations | write the full path in all four places **and** sweep `.js`/`.css` anchors from the repository root, not through the `.py` sweep's `BASES` | `BASES` includes `orchestration/web/`, so a resolver run through it would find `assets/app.js` and hide the defect. The root is where a reader opens the citation |
+| `RD-599` | `D5`, the restated counts (`RS-539`) | one row over **both** live carriers, reading every backticked module name followed by a number | the class the validation's fifth section names twice: the release row reads one section, the census row one table, and both carriers' prose was read by nothing. The shape is the tight one, so a citation such as `tests/test_web_launch.py` with a line number is left to the anchor sweep |
+| `RD-600` | the interpreter of this attempt's readings | `~/.venvs/acpgen/bin/python3` (CPython 3.14.10 over Linux/9p), the interpreter the fifth attempt's readings and the carriers state, one process per module with `< /dev/null` | the plan's §10 names `.venv/Scripts/python.exe` as the gate interpreter, and that interpreter was measured too: it collects the same 76 rows, and fails two of them - `CatalogueTests.test_each_step_names_its_own_agent_and_no_step_the_first_one` and `RoleSectionTests.test_a_client_that_cannot_receive_a_pair_has_the_role_disabled` - because no agent executable is on the Windows `PATH`. Publishing its counts as this tree's would state a figure the tree does not carry. `RS-542` keeps the gate verdict owed |
+| `RD-601` | the figures this attempt moves | re-stated in the same commit, each with its regenerating row: `test_web_launch` 57, `test_carrier_figures` 53, `test_design_checklist` 53, the as-built record's `Ran 76 tests`, and the three carriers quoting it | plan §2's cross-cutting rule. `SUITE_FLOOR` stays `1959` (`RD-495`): the floor's row is `assertGreaterEqual`, so a higher census does not move it, and raising it to a reading this branch cannot print on the gate interpreter would publish a figure the gate never printed |
+
+## 45. Reservations opened, closed or re-affirmed by this step (`RS-541`…`RS-547`)
+
+| Id | State | What it is, with its owner and its reopen condition |
+| --- | --- | --- |
+| `RS-539` | **closed** | the counts both carriers restate in their prose are compared with the runner by `RestatedFigureTests` (`RD-599`); the plant moves this note's own figure by one and reddens it |
+| `RS-541` | closed | `D2`'s provenance claim: the class now reads both carriers, so the release's sentence is true as written |
+| `RS-542` | **open**, owner the Project Lead with the `tester` | the release's verdict at the gate interpreter stays owed (`RS-409`, `RD-495`), and this attempt adds the measurement that makes it concrete: `.venv/Scripts/python.exe` collects the same 76 rows of the web tier and fails two of them, `CatalogueTests.test_each_step_names_its_own_agent_and_no_step_the_first_one` and `RoleSectionTests.test_a_client_that_cannot_receive_a_pair_has_the_role_disabled`, because no agent executable is on the Windows `PATH` - both rows are green on the interpreter the carriers state. Reopen when a run reads this branch on the gate interpreter: the floor then rises to that reading and `SUITE_HISTORY` gains it |
+| `RS-543` | **re-affirmed**, unchanged | `R-OG-17.1`'s "verify each form against the installed CLI version" is recorded as "none" for all seven providers, with its reason (`RS-444`); an honest absence is the measured answer |
+| `RS-544` | **re-affirmed**, unchanged | the ITSO verdict at the authority's blob stays withheld (`RS-530`). No byte under `spec/` or `old_spec/` moved in this attempt, so the pin, the sha256 and the 4993 lines are the ones `W1b` recorded (`2bdbf77`) |
+| `RS-545` | **open**, owner the `developer` | the `.js`/`.css` sweep anchors on the **first** form of a citation: a bare continuation such as the `:308` of "`orchestration/web/assets/app.js:299`, `:308`" is resolved by no row, so a stale continuation number would stand. Reopen on a carrier edit that rewrites a continuation, or when the sweep learns the paired form |
+| `RS-546` | **re-affirmed**, unchanged | the rendering at 320/768/1280 px is the operator's preview (`RS-390`), and the wide/emoji column limb stays unmeasured (`RS-397`) |
+| `RS-547` | **open**, owner the `documentalist` | the two carriers state the module counts this attempt measured on Linux/9p 3.14.10 with one process per module; a run that reads them on the gate interpreter (`RS-542`) owes the same re-statement in the commit that prints them. Reopen with that reading |
+
+## 46. The readings of this step
+
+Host and interpreter as `RD-600` records them. Every figure below is a command of
+this step on this host, one process per module, `< /dev/null`, and each is
+regenerated by a row of the carriers where the carriers state it.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| `test_web_launch` + `test_web_controls` | `Ran 76`, `OK` | one command, both modules by name |
+| `test_carrier_figures` | `Ran 53`, `OK` | one process |
+| `test_design_checklist` | `Ran 53`, `OK` | one process |
+| `test_design_asbuilt` | `Ran 36`, `OK` | one process |
+| `test_v250_floor` | `OK`; `SUITE_FLOOR` 1959 unchanged, the tree's census above it | one process; `assertGreaterEqual` |
+| The whole tree, one process per module | **no new failure**: the same host-caused set fails here as at `6bc9f7f`, thirteen modules against the copy's fifteen, and the two that differ (`test_release_docs`, `test_web_profiles`) are rows that pass and fail by themselves on this host | two runs of the same script over this worktree and over a `git archive` copy of `6bc9f7f`; the difference set is empty in the direction that would matter |
+| The fifteen modules that read the specifications and the carriers, one command | `Ran 443`, `OK` | `test_carrier_figures`, `test_design_checklist`, `test_design_asbuilt`, `test_release_docs`, `test_web_launch`, `test_web_controls`, `test_v250_floor`, `test_spec_blob_pin`, `test_spec_truthup`, `test_spec_authority`, `test_web_hygiene`, `test_web_usage` and the three orchestration modules this release's records name |
+| The carriers' `.py` anchors | the note 32, the release 11, `CHANGELOG` 19, this register 25, all resolving; the `.js`/`.css` sweep resolves every script anchor of the three live carriers | the suite's own patterns, per document |
+| The pin | `2bdbf77`, 4993 lines, `pins.verdict()` = `pinned`, no `spec/` byte moved in this attempt | `git diff --name-only` over the attempt, `tests.test_spec_blob_pin` |
+
+### The modules that fail on this host before any change
+
+Measured at `6bc9f7f` in a clean `git archive` copy under `/var/tmp`, one process
+per module: `test_acpgen_deploy_dryrun`, `test_acpgen_discovery_live`,
+`test_acpgen_gui`, `test_acpgen_packaging`, `test_orchestration_sandbox`,
+`test_release_docs`, `test_runner_parity`, `test_static_scans`,
+`test_suite_size`, `test_web_gate`, `test_web_profiles`, `test_web_runtime`,
+`test_web_security`, `test_web_server`, `test_web_service`. Their causes are the
+host's (`RS-400`'s `777` mode bits, a bare-module import, `AF_UNIX`, a port bind),
+not this branch's, and no one of them is a module this attempt touches.
+
+### The four plants this attempt ran, in copies outside the worktree
+
+| Plant | Reverts | Result |
+| --- | --- | --- |
+| the role section rendered `… id="role-models" open>` | `D1`, `R-OG-20.6` | `test_web_launch` + `test_web_controls` `FAILED (failures=14)`, `test_the_section_is_one_closed_details_under_the_five_steps` among them - the row that passed this plant before |
+| the release's usage-table cell `~/.claude/usage.json` → `~/.claude/other.json` | `D2` | `UsageFormTableTests` `FAILED` on `test_the_table_carries_one_row_per_card_in_the_card_order` (`document='v2.6.0.md'`) and on `test_the_release_document_states_the_same_seven_rows` |
+| the release's `(42 in all` → `(43 in all` | `D3` | `ComponentInventoryTests.test_the_release_document_states_this_inventory_s_count` `FAILED`: `43 != 42 : the declared set's size` |
+| the note's `orchestration/web/assets/app.js:557` → `assets/app.js:557` | `D4` | `CitationAnchorTests.test_every_script_or_style_anchor_names_a_path_the_tree_carries` `FAILED`: "cites assets/app.js, which the root lacks" |
+
+No plant is committed; each ran on a copy under `/var/tmp`, and this worktree's
+`git status --porcelain` carried only this attempt's carriers and rows before and
+after.
