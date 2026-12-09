@@ -19,7 +19,9 @@ script (:class:`StubGit`), so the module never touches this worktree's own
 repository and no test asserts a live branch.
 """
 
+import contextlib
 import gc
+import io
 import json
 import os
 import re
@@ -37,6 +39,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import __main__ as console  # noqa: E402
 from orchestration import bridge, delivery, state  # noqa: E402
 from orchestration.state import Store, WorkflowError  # noqa: E402
 
@@ -624,6 +627,93 @@ class LaunchFieldTests(unittest.TestCase):
         }, workspace=workspace, spawn=lambda argv, **kwargs: None)
         self.assertEqual(reply["code"], bridge.BAD_REQUEST)
         self.assertEqual(reply["reason"], bridge.REFUSAL_BRANCH)
+
+
+class ConsoleWiringTests(unittest.TestCase):
+    """`R-OG-21.1`: **the console's own call** creates the branch before step one.
+
+    Every other class here proves the module: `delivery.create_task_branch` creates,
+    refuses and records. The clause is about the launch, and the launch is
+    `__main__.begin_task_branch` reached from `main()`. Neutering that wiring to
+    `return None` left 115 rows of three modules green, so "every launch begins by
+    creating its branch" was proved by its parts and not by the whole. These rows
+    drive `main()` and read the run row back.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.workspace = Path(self.directory.name)
+        (self.workspace / "AGENTS.md").write_text("# fixture\n", encoding="utf-8")
+        self.store = Store(self.workspace / ".acp-orchestrator")
+
+    def launch(self, request="release v2.6.0", begin=None):
+        """Run the console's `create` on this fixture and answer (code, row, stub)."""
+
+        calls = []
+
+        class StubDelivery:
+            """The git tier, recording what the console asked it for and when."""
+
+            def is_git_repository(self, workspace):
+                return True
+
+            def create_task_branch(self, workspace, text, run_id=None, name=None,
+                                   running_fn=None):
+                calls.append({
+                    "request": text,
+                    "run_id": run_id,
+                    "name": name,
+                    "runs_here": len(Store(workspace / ".acp-orchestrator").list_runs()),
+                })
+                return {"branch": f"task/{run_id}", "branch_source": "derived"}
+
+        stub = StubDelivery()
+        out = io.StringIO()
+        patches = [
+            mock.patch.object(console, "delivery_module", stub),
+            mock.patch.object(console, "agent_server_command",
+                              lambda kind: "/usr/bin/vibe-acp"),
+        ]
+        if begin is not None:
+            patches.append(mock.patch.object(console, "begin_task_branch", begin))
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = console.main(
+                    ["create", "vibe", request, "--phase", "dev"],
+                    workspace=self.workspace,
+                )
+        run_id = out.getvalue().strip().splitlines()[-1] if out.getvalue().strip() else ""
+        row = self.store.run(run_id) if run_id else None
+        return code, row, calls
+
+    def test_a_launch_creates_its_branch_through_the_console_s_own_call(self):
+        code, row, calls = self.launch()
+        self.assertEqual(code, 0)
+        self.assertIsNotNone(row, "the console created no run")
+        self.assertEqual(len(calls), 1, "the console asked for exactly one branch")
+        self.assertEqual(calls[0]["request"], "release v2.6.0",
+                         "the branch is named from the request's own words")
+        self.assertTrue(calls[0]["run_id"], "the id is minted before the branch")
+        self.assertEqual(calls[0]["runs_here"], 0,
+                         "no run row exists when the branch is created")
+        self.assertEqual(row["branch"], f"task/{calls[0]['run_id']}",
+                         "the run records the branch the console created")
+        self.assertEqual(row["branch_source"], "derived")
+        self.assertEqual(row["checkout"], str(self.workspace))
+
+    def test_neutering_the_wiring_leaves_the_run_with_no_branch(self):
+        """The paired control: with `begin_task_branch` neutered, the row is blank."""
+
+        code, row, calls = self.launch(begin=lambda *args, **kwargs: None)
+        self.assertEqual(code, 0)
+        self.assertIsNotNone(row)
+        self.assertEqual(calls, [], "the neutered wiring reaches no git")
+        self.assertIsNone(row["branch"])
+        self.assertIsNone(row["branch_source"])
+        self.assertIsNone(row["checkout"])
 
 
 if __name__ == "__main__":

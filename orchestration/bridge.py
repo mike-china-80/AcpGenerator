@@ -1393,12 +1393,16 @@ REFUSAL_LISTING_FAILED = (
     "The agent's listing command exited with status {status}; its output is not a "
     "catalogue, so the last reading stands."
 )
-#: `F14`: the five readings of one listing attempt, so a read that failed is never
+#: `F14`: the readings of one listing attempt, so a read that failed is never
 #: mistaken for "this agent has no listing command" - the confusion that let a
-#: failed read overwrite a measured catalogue.
+#: failed read overwrite a measured catalogue. `F23`: a child that **never
+#: answered** and an answer naming **no model** are two of them, because one
+#: sentence for both told the operator the agent had answered when it had not.
 LISTING_NO_COMMAND = "no listing command"
 LISTING_UNRESOLVED = "no executable"
 LISTING_FAILED = "read failed"
+LISTING_TIMEOUT = "never answered"
+LISTING_EMPTY = "answered no model"
 LISTING_STATUS = "exited with a status"
 LISTING_ANSWERED = "answered"
 #: `R-A-62`: a read that answered no list names why, in the last catalog's own
@@ -1406,6 +1410,14 @@ LISTING_ANSWERED = "answered"
 REFUSAL_LISTING_UNRESOLVED = (
     "The agent's listing command is not a spawnable executable on this machine, so "
     "no catalogue was read and the last reading stands."
+)
+REFUSAL_LISTING_NOT_STARTED = (
+    "The agent's listing command could not be started on this machine, so no "
+    "catalogue was written and the last reading stands."
+)
+REFUSAL_LISTING_TIMEOUT = (
+    "The agent's listing command did not answer within the clause's timeout, so no "
+    "catalogue was written and the last reading stands."
 )
 REFUSAL_LISTING_EMPTY = (
     "The agent's listing command answered no model, so no catalogue was written and "
@@ -1494,9 +1506,14 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
     command" and "a read that failed" both answer no list and only one of them may
     replace a measurement (`F14`): :data:`LISTING_NO_COMMAND` when the kind has no
     command at all, :data:`LISTING_UNRESOLVED` when its executable is not on this
-    machine, :data:`LISTING_FAILED` when the child could not be spawned or never
-    answered, :data:`LISTING_STATUS` when it exited non-zero, and
-    :data:`LISTING_ANSWERED` when it printed a report this build may read.
+    machine, :data:`LISTING_FAILED` when the child could not be started,
+    :data:`LISTING_TIMEOUT` when it never answered, :data:`LISTING_EMPTY` when it
+    answered nothing this build may read, :data:`LISTING_STATUS` when it exited
+    non-zero, and :data:`LISTING_ANSWERED` when it printed a report.
+
+    `F23`: the two readings of a list-less child - one that never answered and one
+    that answered with no model - are distinct here and carry distinct sentences
+    below, because a timeout is not an answer.
     """
 
     argv = AGENT_MODEL_COMMANDS.get(kind)
@@ -1521,12 +1538,14 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
         return None, None, LISTING_FAILED
     try:
         output, _error = child.communicate(timeout=timeout)
-    except (subprocess.TimeoutExpired, OSError):
+    except subprocess.TimeoutExpired:
         try:
             child.kill()
             child.communicate(timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             pass
+        return None, None, LISTING_TIMEOUT
+    except OSError:
         return None, None, LISTING_FAILED
     status = getattr(child, "returncode", None)
     if isinstance(output, bytes):
@@ -1535,7 +1554,7 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
         return None, status, LISTING_STATUS
     models = [line.strip() for line in (output or "").splitlines() if line.strip()]
     if not models:
-        return None, status, LISTING_FAILED
+        return None, status, LISTING_EMPTY
     return models, status, LISTING_ANSWERED
 
 
@@ -1573,13 +1592,17 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
     if not refresh and previous is not None:
         return previous
     models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
-    if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_UNRESOLVED):
-        if outcome == LISTING_STATUS:
-            reason = REFUSAL_LISTING_FAILED.format(status=status)
-        elif outcome == LISTING_UNRESOLVED:
-            reason = REFUSAL_LISTING_UNRESOLVED
-        else:
-            reason = REFUSAL_LISTING_EMPTY
+    if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_TIMEOUT, LISTING_EMPTY,
+                   LISTING_UNRESOLVED):
+        # `F23`: one sentence per outcome. Only an answer naming no model says the
+        # agent answered nothing; a child that never answered says that instead.
+        reason = {
+            LISTING_STATUS: REFUSAL_LISTING_FAILED.format(status=status),
+            LISTING_UNRESOLVED: REFUSAL_LISTING_UNRESOLVED,
+            LISTING_FAILED: REFUSAL_LISTING_NOT_STARTED,
+            LISTING_TIMEOUT: REFUSAL_LISTING_TIMEOUT,
+            LISTING_EMPTY: REFUSAL_LISTING_EMPTY,
+        }[outcome]
         return _kept_catalogue(root, kind, previous, status, reason)
     source = CATALOGUE_SOURCE_LISTING
     reason = ""

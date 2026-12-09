@@ -59,6 +59,87 @@ def width_in_px(value, unit):
     return number
 
 
+#: One step's block of the launch form, with the agent it names (`F21`).
+ONE_STEP = re.compile(
+    r'<fieldset class="one-step" id="step-([a-z-]+)" data-agent="([^"]*)">(.*?)'
+    r"</fieldset>",
+    re.S,
+)
+#: The entries of one step's datalist.
+ONE_MODEL = re.compile(r'<option value="([^"]*)"></option>')
+#: The option one step's picker shows as chosen.
+ONE_SELECTED = re.compile(r'<option value="([^"]*)" selected>')
+#: The step's own Refresh, with the agent and the route it names.
+ONE_REFRESH = re.compile(
+    r'<button type="button" class="action" data-action="refresh"'
+    r' data-scope="catalogue" data-name="([^"]*)"'
+    r' data-step="([a-z-]+)" data-route="([^"]*)">'
+)
+#: The sentence a step shows beside its model field.
+ONE_NOTE = re.compile(
+    r'<p class="catalogue" data-catalogue-for="([a-z-]+)">([^<]*)</p>'
+)
+
+#: What the script must carry so a step's Refresh follows its own picker (`F21`):
+#: declared here, so a build that drops the retarget reddens a row rather than a
+#: page. The last entry is the call site, which is what a plant removes.
+RETARGET_TOKENS = (
+    "function retargetCatalogue(step, kind)",
+    'button[data-scope="catalogue"][data-step="',
+    'button.setAttribute("data-name", kind)',
+    'button.setAttribute("data-route", "/api/catalogue/" + kind + "/action")',
+    "retargetCatalogue(step, select.value);",
+)
+
+
+def catalogue_bindings(body):
+    """``{step: {...}}``: the agent each step's controls name, judged as one tuple.
+
+    One row of it per step: the agent the fieldset declares, the option its picker
+    shows as chosen, the models of its own datalist, the sentence beside the field
+    and the agent and route of its own Refresh (`F21`).
+    """
+
+    notes = dict(ONE_NOTE.findall(body))
+    refreshes = {
+        step: (name, route) for name, step, route in ONE_REFRESH.findall(body)
+    }
+    found = {}
+    for step, agent, inner in ONE_STEP.findall(body):
+        selected = ONE_SELECTED.findall(inner)
+        name, route = refreshes.get(step, ("", ""))
+        found[step] = {
+            "agent": agent,
+            "selected": selected[0] if selected else "",
+            "models": ONE_MODEL.findall(inner),
+            "note": notes.get(step, ""),
+            "refresh": name,
+            "route": route,
+        }
+    return found
+
+
+def misdirected(bindings):
+    """The steps whose controls name an agent other than the one they show."""
+
+    wrong = []
+    for step, row in sorted(bindings.items()):
+        expected = f"/api/catalogue/{row['agent']}/action"
+        if (
+            row["selected"] != row["agent"]
+            or row["refresh"] != row["agent"]
+            or row["route"] != expected
+        ):
+            wrong.append(step)
+    return wrong
+
+
+def retarget_missing(source):
+    """The tokens the script is missing to keep a step's Refresh in step."""
+
+    return [token for token in RETARGET_TOKENS if token not in source]
+
+
 class LaunchLinkTests(unittest.TestCase):
     """`R-OG-20.1`: one link, one browsing context, no script in the gesture."""
 
@@ -464,6 +545,74 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(swapped["models"], ["gpt-5", "gpt-5-mini"])
         self.assertIn('data-catalogue="plan"', first, "the field reloads on change")
 
+    def test_each_step_names_its_own_agent_and_no_step_the_first_one(self):
+        """`F21`: the Refresh of a step measures **that step's** agent.
+
+        Two agents with distinct catalogues, the second step set to the second
+        agent: that step's datalist, its reading time and its Refresh are `codex`'s,
+        and the four others stay the first pickable agent's. The paired control
+        hands the *served* body one step's controls pointing at another agent -
+        the defect as a string - and the same predicate reports it.
+        """
+
+        self.write("vibe", ["large-1", "fast-2"], read_at="2026-12-09T10:00:00Z")
+        self.write("codex", ["gpt-5", "gpt-5-mini"], read_at="2026-12-09T11:30:00Z")
+        body = server.render_launch_page(
+            "127.0.0.1:1", "OK", root=self.root,
+            step_agents={"plan-review": "codex"},
+        )
+        bindings = catalogue_bindings(body)
+        self.assertEqual(sorted(bindings), sorted(views_json.launch_steps()),
+                         "one row per step")
+        self.assertEqual(misdirected(bindings), [],
+                         "every step's controls name the agent it shows")
+        second = bindings["plan-review"]
+        self.assertEqual(second["agent"], "codex")
+        self.assertEqual(second["models"], ["gpt-5", "gpt-5-mini"])
+        self.assertIn("2026-12-09T11:30:00Z", second["note"],
+                      "the reading time is that agent's own")
+        self.assertEqual(second["route"], "/api/catalogue/codex/action")
+        first = bindings["plan"]
+        self.assertEqual(first["agent"], "vibe")
+        self.assertEqual(first["models"], ["large-1", "fast-2"])
+        self.assertIn("2026-12-09T10:00:00Z", first["note"])
+        self.assertEqual(len({row["agent"] for row in bindings.values()}), 2,
+                         "the two agents the form offers are both in use")
+        self.assertEqual(body.count(">Refresh models"), 5, "one Refresh per step")
+        # The plant: the same body with the second step's Refresh and datalist
+        # pointed at the first agent - the defect `F21` records, as a string.
+        planted = (
+            body.replace('data-name="codex" data-step="plan-review"',
+                         'data-name="vibe" data-step="plan-review"')
+                .replace('data-route="/api/catalogue/codex/action"',
+                         'data-route="/api/catalogue/vibe/action"')
+                .replace('<datalist id="models-plan-review">'
+                         '<option value="gpt-5"></option>'
+                         '<option value="gpt-5-mini"></option></datalist>',
+                         '<datalist id="models-plan-review">'
+                         '<option value="large-1"></option>'
+                         '<option value="fast-2"></option></datalist>')
+        )
+        self.assertNotEqual(planted, body, "the plant changed the body")
+        self.assertEqual(misdirected(catalogue_bindings(planted)), ["plan-review"],
+                         "the row reddens when a step names another agent")
+
+    def test_the_script_keeps_a_step_s_refresh_on_that_step_s_agent(self):
+        """`F21`, the second limb: the click after a change measures the new agent.
+
+        The served markup is the precondition; the script is what keeps it true
+        when a person changes the picker, and the paired control is the same source
+        with the call site removed - a plant built from a string, not from an edit.
+        """
+
+        source = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(retarget_missing(source), [],
+                         "the script retargets the step's Refresh")
+        planted = source.replace("        retargetCatalogue(step, select.value);\n", "")
+        self.assertNotEqual(planted, source, "the plant removed the call site")
+        self.assertIn("retargetCatalogue(step, select.value);",
+                      retarget_missing(planted))
+
     def test_an_unreadable_catalogue_states_its_reason(self):
         body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
         self.assertIn("model catalogue could not be read on this machine", body)
@@ -797,7 +946,10 @@ class ListingChildTests(unittest.TestCase):
         self.assertEqual(payload["models"], ["m1", "m2"], "the last reading stands")
         self.assertEqual(payload["read_at"], "2026-12-09T10:00:00Z",
                          "a failed read moves no reading time")
-        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_EMPTY)
+        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_TIMEOUT,
+                         "a child that never answered says so (`F23`)")
+        self.assertNotEqual(payload["reason"], bridge.REFUSAL_LISTING_EMPTY,
+                            "a timeout is not an answer")
         self.assertEqual(self.stored(), before, "no byte of the sidecar moved")
 
     def test_an_absent_executable_keeps_the_previous_catalogue(self):
@@ -844,8 +996,51 @@ class ListingChildTests(unittest.TestCase):
         empty, _calls = self.spawn(b"", 0)
         self.assertEqual(
             bridge.listing_reading("opencode", spawn=empty, resolve=self.resolve)[2],
-            bridge.LISTING_FAILED,
+            bridge.LISTING_EMPTY,
         )
+
+    def test_every_listing_outcome_carries_its_own_sentence(self):
+        """`F23`: five outcomes, five sentences, and no two of them the same.
+
+        One sentence for two outcomes told the operator an agent had answered when
+        it had not. The rows below are asserted one per sentence, against the
+        constants themselves: a build that folds two outcomes back into one
+        sentence reddens here without any fixture.
+        """
+
+        sentences = {
+            bridge.LISTING_UNRESOLVED: bridge.REFUSAL_LISTING_UNRESOLVED,
+            bridge.LISTING_FAILED: bridge.REFUSAL_LISTING_NOT_STARTED,
+            bridge.LISTING_TIMEOUT: bridge.REFUSAL_LISTING_TIMEOUT,
+            bridge.LISTING_EMPTY: bridge.REFUSAL_LISTING_EMPTY,
+            bridge.LISTING_STATUS: bridge.REFUSAL_LISTING_FAILED.format(status=1),
+        }
+        self.assertEqual(len(set(sentences.values())), len(sentences),
+                         "two outcomes share one sentence")
+        self.assertEqual(len({bridge.LISTING_NO_COMMAND, bridge.LISTING_UNRESOLVED,
+                              bridge.LISTING_FAILED, bridge.LISTING_TIMEOUT,
+                              bridge.LISTING_EMPTY, bridge.LISTING_STATUS,
+                              bridge.LISTING_ANSWERED}), 7,
+                         "the outcomes are told apart by their own words")
+        self.assertIn("did not answer", bridge.REFUSAL_LISTING_TIMEOUT)
+        self.assertNotIn("answered no model", bridge.REFUSAL_LISTING_TIMEOUT)
+        self.assertIn("answered no model", bridge.REFUSAL_LISTING_EMPTY)
+
+    def test_a_child_that_cannot_be_started_is_not_an_empty_answer_either(self):
+        """`F23`: the third list-less reading - a spawn that raised - says it did."""
+
+        before = self.measured()
+
+        def refuses(argv, **kwargs):
+            raise OSError("no child")
+
+        payload = bridge.agent_catalogue(
+            self.root, "opencode", refresh=True, spawn=refuses, resolve=self.resolve,
+            now="2026-12-09T11:00:00Z",
+        )
+        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_NOT_STARTED)
+        self.assertEqual(payload["models"], ["m1", "m2"])
+        self.assertEqual(self.stored(), before)
 
     def test_the_kind_is_a_closed_set_on_the_read_and_the_write_path(self):
         """`F10`: a URL segment is not a file name, on either tier."""

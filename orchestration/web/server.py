@@ -741,7 +741,8 @@ def render_control_block(run_id, steps):
     )
 
 
-def render_launch_page(authority, verdict, service=None, root=None, roles=()):
+def render_launch_page(authority, verdict, service=None, root=None, roles=(),
+                       step_agents=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -760,17 +761,27 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
     No `<form>`: the CSP pins `form-action 'none'`, so a form would fail at its
     own submission. The gesture is the run page's confirmation dialog, reused
     rather than re-invented, and the POST is the script's (`RD-276`).
+
+    `F21`: every step names **its own** agent. The catalogue behind a step's model
+    list, the reading time beside it and the Refresh that re-measures it all come
+    from :func:`orchestration.web.views_json.step_agent` - the first agent a person
+    can pick, unless ``step_agents`` records a decided one for that step - so a
+    step whose picker shows `codex` never offers `vibe`'s models.
     """
 
     agents = views_json.launch_agents()
-    agent_options = "".join(
-        f'<option value="{_escape(name)}"'
-        + ("" if available else " disabled")
-        + f'>{_escape(name)}'
-        + ("" if available else f" - disabled: {_escape(reason)}")
-        + "</option>"
-        for name, available, reason in agents
-    )
+
+    def agent_options(selected):
+        return "".join(
+            f'<option value="{_escape(name)}"'
+            + ("" if available else " disabled")
+            + (" selected" if name == selected and available else "")
+            + ">" + _escape(name)
+            + ("" if available else f" - disabled: {_escape(reason)}")
+            + "</option>"
+            for name, available, reason in agents
+        )
+
     # `R-OG-20.7`: a role's pair reaches only a client that can run a role on a
     # model other than its session's. An incapable client keeps its option, disabled
     # with the one reason sentence, and a role whose offered clients are all
@@ -794,13 +805,15 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         else "No agent client is available, so no role can be given its own pair."
     )
     measured = any(available for _name, available, _reason in agents)
+    chosen = dict(step_agents or {})
     rows = []
     for step in views_json.launch_steps():
-        # `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
-        # measured catalogue, shown with the time of that reading and one Refresh.
-        # A catalogue this build could not read offers the agent's default model
-        # and says why, and the field never accepts a value outside the list.
-        kind = agents[0][0] if agents else ""
+        # `R-OG-20.5`: the model field is a combo box fed by the step's own agent's
+        # measured catalogue, shown with the time of that reading and one Refresh
+        # of that same agent (`F21`). A catalogue this build could not read offers
+        # the agent's default model and says why, and the field never accepts a
+        # value outside the list.
+        kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
         models = measured["models"] if measured else []
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
@@ -810,11 +823,13 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         )
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
-            f'<fieldset class="one-step" id="step-{_escape(step)}">'
+            f'<fieldset class="one-step" id="step-{_escape(step)}"'
+            f' data-agent="{_escape(kind)}">'
             f"<legend>{_escape(step)}</legend>"
             f'<p><label for="agent-{_escape(step)}">Agent</label> '
             f'<select id="agent-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-catalogue="{_escape(step)}" data-choice="agent">{agent_options}</select></p>'
+            f' data-catalogue="{_escape(step)}" data-choice="agent">'
+            f"{agent_options(kind)}</select></p>"
             f'<p><label for="model-{_escape(step)}">Model</label> '
             f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
             f' data-choice="model" list="models-{_escape(step)}"'

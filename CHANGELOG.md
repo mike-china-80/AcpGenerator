@@ -236,25 +236,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   beside each statement.
 - The two served controls the second `v2.6.0` review found dead (`F12`, `F13`, phase
   `dev`): the launch page's Branch field now reaches the service — the tier
-  forwards `branch` on the launch row at `orchestration/web/server.py:1932`, so a
+  forwards `branch` on the launch row at `orchestration/web/server.py:1946-1947`, so a
   name typed in the window creates the run `--branch` creates (`R-OG-21.1`) — and
   the "Refresh models" reply carries the measured `catalogue` and the `kind` it
-  belongs to (`orchestration/web/server.py:1957`), so the click fills that step's
+  belongs to (`orchestration/web/server.py:1971-1972`), so the click fills that step's
   model list and its reading time instead of blanking both (`R-OG-20.5`). Rows:
   `tests/test_orchestration_task_branch.py` (the request the tier sends, its
   no-branch control, the sentence the window shows and the service's own answer)
-  and `tests/test_web_launch.py:404` (the reply's list and time). Source:
+  and `tests/test_web_launch.py:485` (the reply's list and time). Source:
   `spec/orchestrator_gui.md`, the working specification whose `R-OG-*` clauses land
   in this release.
 - A catalogue read that fails no longer erases a measurement (`F14`, `R-A-62`,
   phase `dev`): `bridge.listing_reading` answers `(models, exit_status, outcome)`
-  with five outcomes — `LISTING_NO_COMMAND`, `LISTING_UNRESOLVED`,
-  `LISTING_FAILED`, `LISTING_STATUS` and `LISTING_ANSWERED` — and
+  with seven outcomes — `LISTING_NO_COMMAND`, `LISTING_UNRESOLVED`,
+  `LISTING_FAILED`, `LISTING_TIMEOUT`, `LISTING_EMPTY`, `LISTING_STATUS` and
+  `LISTING_ANSWERED` — and
   `bridge.agent_catalogue` keeps the stored catalogue with its reading time
-  (`orchestration/bridge.py:1604`) through `_kept_catalogue`, so a child that never
+  (`orchestration/bridge.py:1606`, built by `_kept_catalogue` at `:1627`), so a child that never
   answered, an absent executable, a non-zero status and an answer naming no model
-  all leave the previous list standing and record why, writing no byte
-  (`orchestration/bridge.py:1484`). An agent whose listing genuinely names no
+  all leave the previous list standing and record why, writing no byte. An agent whose listing genuinely names no
   model cannot erase a previous reading either (`RS-461`, `RD-526`). Rows:
   `tests/test_web_launch.ListingChildTests`, four of them, one per failure shape.
 - A client that cannot run a role on another model has that role disabled with its
@@ -271,7 +271,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and no vendor was verified per installed client (`RS-462`).
 - Every child of the tier is spawned by its resolved absolute path, and `git`
   receives a closed environment (`F16`, `R-A-62`, plan `W4`, phase `dev`): one
-  resolver, `bridge.spawnable_executable` (`orchestration/bridge.py:1468`), names
+  resolver, `bridge.spawnable_executable` (`orchestration/bridge.py:1480`), names
   an executable this build may run for the usage probe, the model verbs and
   `delivery`'s `git`; an unresolvable child is refused in one sentence with no
   spawn, and a file named like a client sitting in the operator's own checkout is
@@ -303,20 +303,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the one scroll scan, the behaviour-first permission row, the per-document
   citation anchor and the four `secret_shapes` plants (`tests/test_web_controls.py`,
   `tests/test_release_docs.py:325`, `tests/test_carrier_figures.py:771`,
-  `tests/test_web_launch.py:335`, `tests/test_web_provider_verbs.py`,
+  `tests/test_web_launch.py:416`, `tests/test_web_provider_verbs.py`,
   `tests/test_web_hygiene.py`, `tests/test_web_providers.py:60`). The seven-row
   usage-form table is regenerated from `bridge`'s own tables by
   `tests/test_carrier_figures.UsageFormTableTests`, one row per card in the card
   order (`RD-531`).
+
+- The three defects the third `v2.6.0` review found (`F21`…`F23`, phase `dev`): the
+  model list, its reading time and "Refresh models" of every step named the form's
+  **first** agent rather than the agent that step shows, so a step set to another
+  agent was filled with the wrong catalogue (`views_json.step_agent`, one
+  resolution per step at `orchestration/web/server.py:816`, and `retargetCatalogue`
+  in `orchestration/web/assets/app.js:541`); a listing child that never answered,
+  one that could not be started and one that answered no model all took the
+  "answered no model" sentence, so a timeout said the agent had answered
+  (`orchestration/bridge.py:1404-1425` names the seven outcomes and `:1599-1606`
+  gives each its own sentence); and rows that certified fixes without being able to
+  redden — the shipped resolver behind a module-wide patch, the as-built record's
+  figures, the console's own branch call and this release's four anchor counts
+  (`F22`, `RS-481`). Rows: `tests/test_web_launch.py` `CatalogueTests` and
+  `ListingChildTests`, `tests/test_web_usage.ShippedResolverTests`,
+  `tests/test_orchestration_task_branch.ConsoleWiringTests`,
+  `tests/test_design_asbuilt.FigureClaimTests`,
+  `tests/test_carrier_figures.AttributionTests` and `AnchorCountTests`. Source:
+  `spec/orchestrator_gui.md`, `run-054582fed0fe-review-3.md`.
+- The two limbs of `R-OG-17.1` that were proved by their parts only: the read a page
+  load starts is the reading the page renders (`tests/test_web_usage.JoinedRenderTests`)
+  and no timer fires (`tests/test_web_usage.NoTimerTests`, with a planted
+  `setInterval` reddening the same scan).
 
 ### Changed
 
 - The design corpus moved with the build (`F17`, plan `W5`…`W7`, phase `dev`):
   `docs/design/as-built/launch-surface.md` is re-measured against this release —
   `render_launch_page` at `orchestration/web/server.py:744`, the picker group at
-  `:839`, the phase select at `:893` and the answer node at `:920`, where the record
+  `:854`, the phase select at `:908` and the answer node at `:935`, where the record
   carried `:670`, `:722`, `:744` and `:767`, and its served half now prints
-  `Ran 70` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
+  `Ran 74` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
+  every figure of that record is read back from the tree by
+  `tests/test_design_asbuilt.FigureClaimTests`, which reddens on a moved line or a
+  count the runner does not collect (`F22`);
   `docs/design/component-inventory.md` gains the run page's `role-pairs` table and
   the closed "Models per role" section as two component rows, 40 → **42**, with
   `COMPONENT_NAMES` (`tests/test_design_checklist.py:155`) 40 → **42**; and

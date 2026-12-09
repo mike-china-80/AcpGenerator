@@ -534,10 +534,30 @@
       .catch(function () { /* the field keeps what it had */ });
   }
 
+  /* `F21`: the Refresh of a step measures the agent that step shows, not the
+   * first agent of the form. The served markup names the step's agent, and this
+   * keeps the button in step with the picker when the agent changes, so the
+   * click's `data-name` and its route are that step's own. */
+  function retargetCatalogue(step, kind) {
+    if (!step || !kind) {
+      return;
+    }
+    var button = document.querySelector(
+      'button[data-scope="catalogue"][data-step="' + step + '"]'
+    );
+    if (!button) {
+      return;
+    }
+    button.setAttribute("data-name", kind);
+    button.setAttribute("data-route", "/api/catalogue/" + kind + "/action");
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue]"),
     function (select) {
       select.addEventListener("change", function () {
-        loadCatalogue(select.getAttribute("data-catalogue"), select.value);
+        var step = select.getAttribute("data-catalogue");
+        retargetCatalogue(step, select.value);
+        loadCatalogue(step, select.value);
       });
     });
 

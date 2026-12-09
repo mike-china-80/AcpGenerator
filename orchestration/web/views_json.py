@@ -433,6 +433,30 @@ def launch_agents():
     return rows
 
 
+def step_agent(step, chosen=None, agents=None):
+    """The agent **one step's** controls name (`R-OG-20.5`, `F21`).
+
+    A step's model list, its reading time and its Refresh are that step's agent's,
+    never the first agent's: the served body names the agent its own `<select>`
+    shows, and the script keeps them in step when the agent changes. ``chosen``
+    overrides the default for a step - the seam a caller uses when the form is
+    filled from a decided selection, and the one a test drives (the git function of
+    `create_task_branch` is the same kind of seam). Absent one, the default is the
+    first agent a person can actually pick, so a disabled first option never
+    decides which catalogue the page renders.
+    """
+
+    rows = launch_agents() if agents is None else agents
+    if chosen:
+        candidate = str(chosen)
+        if any(name == candidate for name, _available, _reason in rows):
+            return candidate
+    for name, available, _reason in rows:
+        if available:
+            return name
+    return rows[0][0] if rows else ""
+
+
 def launch_models(kind):
     """``(models, reason)`` for one agent's model picker.
 

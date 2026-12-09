@@ -56,6 +56,22 @@ V250_RELEASE = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
 FLOOR_MODULE = TESTS_DIR / "test_v250_floor.py"
 
+#: One `path:line` anchor, in the shape every carrier states it (`F22` limb (d)).
+ANCHOR_COUNT_RE = re.compile(r"[\w/]+\.py:(?:\d+)(?:-\d+)?")
+#: The register's own sentence, in the one shape it is written: the four counts,
+#: named in the order the documents are. `AnchorCountTests` regenerates them, so a
+#: carrier edit that moves one reddens a row instead of leaving a stale figure in
+#: the table that certifies the anchor work (`RS-481`, `RD-542`).
+REGISTER_ANCHOR_ROW = re.compile(
+    r"the note (\d+) `path:line` anchors, the release document (\d+), "
+    r"`CHANGELOG` (\d+), this register (\d+)"
+)
+#: The four carriers, in the order the register's sentence names them.
+ANCHOR_DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG, REGISTER)
+#: The fewest anchors a carrier may state: read against the documents themselves,
+#: so an unreadable document cannot make the equality hold vacuously.
+ANCHOR_FLOOR = 8
+
 #: One finding identifier of the review register (`RF-1` … `RF-21`).
 FINDING_RE = re.compile(r"\bRF-\d+\b")
 
@@ -690,7 +706,7 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertGreater(stated, 0)
                 self.assertEqual(
-                    collected(module), stated, f"docs/releases/v2.5.0.md states {stated}"
+                    collected(module), stated, f"{RELEASE_DOCUMENT.name} states {stated}"
                 )
 
     def test_a_changed_digit_in_the_release_document_reddens_the_row(self):
@@ -781,6 +797,132 @@ class CensusTableFigureTests(unittest.TestCase):
         self.assertEqual(census_verdicts(text)[module], "OK")
         self.assertEqual(census_figures(planted)[module], stated,
                          "the count is unchanged: only the verdict moved")
+
+
+class AnchorCountTests(unittest.TestCase):
+    """`F22` limb (d): the four anchor counts are regenerated, not restated.
+
+    The register certified the anchor work with `45` / `8` / `15` / `15` while the
+    suite's own pattern measured `29` / `8` / `17` / `13` - three of four wrong in
+    the table that certifies the others. A corrected literal would drift on the
+    next carrier edit, so the register's row is compared with the documents
+    themselves, and the plant is a register stating a count they do not carry.
+    """
+
+    def counts(self):
+        """``[note, release, changelog, register]`` as the documents measure them."""
+
+        return [len(ANCHOR_COUNT_RE.findall(read(path))) for path in ANCHOR_DOCUMENTS]
+
+    def stated(self, text=None):
+        """The four counts the register's own row states, or ``None``."""
+
+        match = REGISTER_ANCHOR_ROW.search(
+            read(REGISTER) if text is None else text
+        )
+        return [int(group) for group in match.groups()] if match else None
+
+    def test_the_register_states_the_counts_the_documents_measure(self):
+        counts = self.counts()
+        for index, count in enumerate(counts):
+            with self.subTest(document=ANCHOR_DOCUMENTS[index].name):
+                self.assertGreaterEqual(
+                    count, ANCHOR_FLOOR,
+                    f"{ANCHOR_DOCUMENTS[index].name} states too few anchors to certify",
+                )
+        self.assertEqual(self.stated(), counts,
+                         "the register's anchor row is not the documents' own count")
+
+    def test_a_planted_count_reddens_the_row(self):
+        text = read(REGISTER)
+        counts = self.counts()
+        planted = REGISTER_ANCHOR_ROW.sub(
+            "the note {0} `path:line` anchors, the release document {1}, "
+            "`CHANGELOG` {2}, this register {3}".format(
+                counts[0] - 16, counts[1], counts[2], counts[3]
+            ),
+            text,
+            count=1,
+        )
+        self.assertNotEqual(planted, text, "the plant changed the register")
+        self.assertNotEqual(self.stated(planted), counts,
+                            "a register stating another count passes")
+
+
+class AttributionTests(unittest.TestCase):
+    """`F19`: a carrier attributes a clause to the module that carries its row.
+
+    The second attempt's carriers said `test_orchestration_delivery` "passes
+    standalone" - it fails as a bare module - and attributed `R-OG-20.7` to
+    `test_web_choices`, which carries no role row. Both sentences were corrected in
+    the carriers, and no row read them back: restoring either left the suite green.
+    These rows read the attribution the way the census reads a control count.
+    """
+
+    #: The modules whose rows close `R-OG-20.7`, and the class of each.
+    ROLE_ROW_MODULES = ("test_orchestration_choices", "test_web_launch")
+    ROLE_ROW_CLASSES = ("RoleChoiceTests", "RoleSectionTests")
+
+    #: The phrase a carrier may use only of the package-name invocation.
+    STANDALONE_PHRASE = "passes standalone"
+
+    def census_row(self, module, text=None):
+        """The note's census row for ``module``, or ``\"\"``."""
+
+        pattern = re.compile(r"^\| `" + re.escape(module) + r"` \|.*$", re.MULTILINE)
+        match = pattern.search(
+            read(NOTE_DOCUMENT) if text is None else text
+        )
+        return match.group(0) if match else ""
+
+    def misleading(self, text):
+        """The lines that attribute `R-OG-20.7` to the module with no role row.
+
+        A mention of `test_web_choices` on its own is not an attribution - it is a
+        module list or a census row. What this row reads is the sentence that names
+        the clause **and** that module: it may do so only to say "never" or "rather
+        than", which is what the corrected carriers state and what the plant undoes.
+        """
+
+        return [
+            line for line in text.splitlines()
+            if "R-OG-20.7" in line
+            and "test_web_choices" in line
+            and "never" not in line
+            and "rather than" not in line
+        ]
+
+    def test_the_delivery_module_s_row_states_the_invocation_that_passes(self):
+        row = self.census_row("test_orchestration_delivery")
+        self.assertIn("python3 -m unittest tests.test_orchestration_delivery", row)
+        self.assertNotIn(self.STANDALONE_PHRASE, row,
+                         "that invocation is what does not pass")
+        planted = row.replace(
+            "python3 -m unittest tests.test_orchestration_delivery",
+            self.STANDALONE_PHRASE,
+        )
+        self.assertNotEqual(planted, self.census_row("test_orchestration_delivery"))
+        self.assertIn(self.STANDALONE_PHRASE, planted,
+                      "the plant restores the sentence no carrier may state")
+
+    def test_no_carrier_attributes_a_role_row_to_a_module_without_one(self):
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG):
+            with self.subTest(document=path.name):
+                text = read(path)
+                self.assertEqual(self.misleading(text), [],
+                                 f"{path.name} attributes a role row there")
+                for name in self.ROLE_ROW_MODULES:
+                    self.assertIn(name, text, f"{path.name} names no role-row module")
+        release = read(RELEASE_DOCUMENT)
+        for name in self.ROLE_ROW_CLASSES:
+            self.assertIn(name, release, f"the release names no {name}")
+
+    def test_a_planted_attribution_reddens_the_scan(self):
+        text = read(RELEASE_DOCUMENT)
+        planted = text.replace("never `test_web_choices`", "in `test_web_choices`", 1)
+        self.assertNotEqual(planted, text, "the plant changed the release document")
+        self.assertTrue(self.misleading(planted),
+                        "a carrier attributing a role row there passes")
 
 
 class ShippedRecordTests(unittest.TestCase):

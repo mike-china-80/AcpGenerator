@@ -28,29 +28,33 @@ and bounded by the row `tests/test_release_docs.ProfileOutOfScopeTests`.
 ## What this run delivers
 
 Thirteen increments, in the operator's priority order, the eleven findings the
-review of the first attempt returned, and the nine the review of the second
+review of the first attempt returned, the nine the review of the second
 attempt returned at `936eadc` (`F12`…`F20`, [section 4 of that
 review](../plans/run-054582fed0fe-review-2.md) and the section "This attempt:
-F12…F20" below). Each increment is one commit on the branch and states the clause
-it closes; the second attempt **fixed** what the first review measured rather than
-rewriting it, and the third **fixes** what the second measured in the same way, so
-no increment is renumbered and no behaviour already accepted moves.
+F12…F20" below), and the three the third review returned at `1bf8b33` (`F21`…`F23`,
+[that review](../plans/run-054582fed0fe-review-3.md) and the section "The third
+review: F21…F23" below). Each increment is one commit on the branch and states the
+clause it closes; the second attempt **fixed** what the first review measured and
+the third what the second measured, so no increment is renumbered and no behaviour
+already accepted moves. The fourth attempt closes the three findings of the third
+review and completes the four increments the validation left owing evidence -
+`W4`, `W5`, `W8` and `W10` - without adding one.
 
 | # | Increment | Clause | State |
 | --- | --- | --- | --- |
 | `W0` | Control census in the suite | `R-OG-22.4` | delivered, and its three plants now run the census function itself (`F9`) |
 | `W2` | The provider cards' controls act | `R-OG-22.1`, `22.2` | delivered, and every verb has an acceptance row (`test_web_provider_verbs`, `F5`) |
 | `W3` | Wrapping and reflow | `R-OG-22.3` | delivered, the planted `nowrap` now going through the scan (`F9`) |
-| `W4` | Automatic usage read | `R-OG-17.1` | delivered, and the per-provider form record is written (`F6`); every child of the read resolves through one resolver (`F16`) |
-| `W5` | Measured catalogue and combo box | `R-OG-20.5`, `R-A-62` | delivered: the posted value is refused at the launch (`F1`), the child's exit status is recorded (`F2`) and it is spawned by its absolute path (`F3`); the served Refresh reply carries the measured list (`F13`) and a failed read keeps the previous catalogue (`F14`) |
+| `W4` | Automatic usage read | `R-OG-17.1` | delivered, and the per-provider form record is written (`F6`); every child of the read resolves through one resolver (`F16`, and its own row is `test_web_usage.ShippedResolverTests`, which drives the shipped function rather than the module-wide patch); the read a load starts is the reading the page renders (`test_web_usage.JoinedRenderTests`) and no timer fires (`test_web_usage.NoTimerTests`) |
+| `W5` | Measured catalogue and combo box | `R-OG-20.5`, `R-A-62` | delivered: the posted value is refused at the launch (`F1`), the child's exit status is recorded (`F2`) and it is spawned by its absolute path (`F3`); the served Refresh reply carries the measured list (`F13`) and a failed read keeps the previous catalogue (`F14`); every step's model list, reading time and Refresh name **that step's** agent (`F21`, `test_web_launch.CatalogueTests.test_each_step_names_its_own_agent_and_no_step_the_first_one`), and each list-less outcome states its own sentence (`F23`, `test_web_launch.ListingChildTests.test_every_listing_outcome_carries_its_own_sentence`) |
 | `W6` | A role's own pair, recorded and shown | `R-OG-20.7` | delivered, the client that cannot receive a pair included (`F15`) |
 | `W7` | The closed "Models per role" section | `R-OG-20.6` | delivered, and the design corpus carries its two component rows (`F17`) |
 | `W9` | Stop never pending; every card explains itself | `R-OG-16.5`, `12.8` | delivered, and the three executable tables name one executable per client (`F18`) |
-| `W8` | A task branch per request | `R-OG-21`, `R-A-61` | delivered: `git check-ref-format --branch` runs as the clause names it (`F4`), the concurrency limb is two real creations, and the window's Branch field reaches the service (`F12`) |
+| `W8` | A task branch per request | `R-OG-21`, `R-A-61` | delivered: `git check-ref-format --branch` runs as the clause names it (`F4`), the concurrency limb is two real creations, the window's Branch field reaches the service (`F12`), and **the console's own call** is driven from `main()` against a stub repository (`test_orchestration_task_branch.ConsoleWiringTests`, `F22`'s third limb) |
 | `W1a` | The authority write | `S1-50`…`S1-56`, `R-A-61`, `R-A-62` | delivered |
 | `W1b` | Re-pin | the pin pair | delivered; `pins.verdict()` = `pinned` |
 | `W1c` | The UTF-8 questions block | `R-A-24`, `S1-54` | delivered |
-| `W10` | Carriers and the gate | this note, the release record, `CHANGELOG`, the register | delivered: the `v2.5.0` record is restored, this release's counts live in its own carriers and the floor is stated as the floor (`F7`, `F8`); both carriers now carry resolving anchors, the census prints the verdict word beside the count, and the seven-row usage table is regenerated from the tree (`F19`, `F20`) |
+| `W10` | Carriers and the gate | this note, the release record, `CHANGELOG`, the register | delivered: the `v2.5.0` record is restored, this release's counts live in its own carriers and the floor is stated as the floor (`F7`, `F8`); both carriers now carry resolving anchors, the census prints the verdict word beside the count, and the seven-row usage table is regenerated from the tree (`F19`, `F20`); the as-built record's figures are read back from the tree (`F17`, `tests/test_design_asbuilt.FigureClaimTests`), the two carrier claims `F19` corrected have a row (`tests/test_carrier_figures.AttributionTests`), the four anchor counts are **regenerated** rather than restated (`tests/test_carrier_figures.AnchorCountTests`), and this note carries "How to try them" and the operator-decision tally below |
 
 ## The findings of the first attempt, and the row that closes each
 
@@ -117,8 +121,8 @@ reddens instead of drifting.
 | --- | --- | --- | --- |
 | `test_acpgen_hub_uniqueness` | 29 OK | collects and passes | n/a |
 | `test_acpgen_snapshot` | 24 OK | collects and passes | n/a |
-| `test_carrier_figures` | 40 OK | collects and passes; `+4` for the verdict word the census row now reads, the per-document anchor row and the regenerated usage table (`F20`) | n/a |
-| `test_design_asbuilt` | 31 OK | collects and passes | n/a |
+| `test_carrier_figures` | 45 OK | `+4` for the verdict word the census row now reads, the per-document anchor row and the regenerated usage table (`F20`); `+5` in this attempt for the anchor-count row and the two `F19` attribution rows | n/a |
+| `test_design_asbuilt` | 36 OK | collects and passes; `+5` in this attempt for `FigureClaimTests`, which reads every `path:line` and every `Ran N` of the as-built record back (`F17`, `F22`) | n/a |
 | `test_design_checklist` | 52 OK | collects and passes | n/a |
 | `test_orchestration_choices` | 33 OK | `+2` for `R-OG-20.7`'s incapable client, at the predicate and at the command line (`F15`) | n/a |
 | `test_orchestration_component_version` | 20 OK | collects and passes | n/a |
@@ -138,7 +142,7 @@ reddens instead of drifting.
 | `test_orchestration_questions` | 45 OK | collects and passes | n/a |
 | `test_orchestration_redaction` | 42 OK | collects and passes | n/a |
 | `test_orchestration_state` | 17 OK | collects and passes | n/a |
-| `test_orchestration_task_branch` | 32 OK | `+10` for `R-A-61`'s child and its two-creation row (`F4`) and for the served Branch field with the `git` child's environment (`F12`, `F16`) | n/a |
+| `test_orchestration_task_branch` | 34 OK | `+10` for `R-A-61`'s child and its two-creation row (`F4`) and for the served Branch field with the `git` child's environment (`F12`, `F16`); `+2` in this attempt for `ConsoleWiringTests`, the console's own call driven from `main()` (`F22`) | n/a |
 | `test_orchestration_transcripts` | 63 OK | collects and passes | n/a |
 | `test_release_docs` | 24 OK | `+3` for the out-of-scope profile rows (`F11`) | n/a |
 | `test_spec_authority` | 6 OK | collects and passes | n/a |
@@ -148,7 +152,7 @@ reddens instead of drifting.
 | `test_web_choices` | 7 OK | collects and passes | n/a |
 | `test_web_controls` | 19 OK | `+6` for the one census function and its plants (`F9`) | n/a |
 | `test_web_hygiene` | 48 OK | collects and passes; the planted `nowrap` now runs the scan (`F9`) | n/a |
-| `test_web_launch` | 51 OK | `+17` for `R-OG-20.5`'s posted value and `R-A-62`'s child (`F1`…`F3`, `F10`), the Refresh reply (`F13`), the five listing outcomes (`F14`) and the disabled role limb (`F15`) | n/a |
+| `test_web_launch` | 55 OK | `+6` for the combo box's rows, the refusal by name and the four listing-child outcomes; `+4` in this attempt for the per-step catalogue pair and the two `F23` sentence rows | n/a |
 | `test_web_limbs` | 14 OK | collects and passes | n/a |
 | `test_web_pages` | 39 OK | collects and passes | n/a |
 | `test_web_profiles` | 24 OK | collects and passes | n/a |
@@ -159,7 +163,7 @@ reddens instead of drifting.
 | `test_web_routes` | 34 OK | collects and passes | n/a |
 | `test_web_themes` | 12 OK | collects and passes | n/a |
 | `test_web_transcript` | 32 OK | collects and passes | n/a |
-| `test_web_usage` | 55 OK | `+4` for the probe's resolved executable, its two refusal rows and the three-table row (`F16`, `F18`) | n/a |
+| `test_web_usage` | 63 OK | `+4` for the automatic read, its throttle and its two sources; `+8` in this attempt for the joined render, the no-timer scan and the shipped resolver (`F22`) | n/a |
 
 The **floor** is `Ran 1959`, `OK (skipped=6)`: the reading the `v2.5.0` gate printed
 for `-m unittest discover -s tests` **on the gate interpreter** - Windows 11 over
@@ -187,31 +191,35 @@ stated here as a release figure.
 
 The review of the second attempt returned **nine** blocking findings against
 `936eadc` ([its §4](../plans/run-054582fed0fe-review-2.md)). All nine are fixed in
-commit `c11037e`, and every row below names the test that reddens when its fix is
-removed. The clause, the defect in one sentence, the fix, and the row.
+commit `c11037e`. Six of them carried a row that reddens when its fix is removed;
+`F16`, `F17` and `F19` carried a **claim** rather than a row, which is what `F22`
+of the third review measured, so this attempt adds the row to each of those three
+and the sentence each row proves is the narrowed one it now states.
 
 | Finding | Clause, plan | The defect, in one sentence | The fix | The row that proves it |
 | --- | --- | --- | --- | --- |
-| `F12` | `R-OG-21.1`, `W8` | the launch row dropped the Branch field at the served tier, so `21.1`'s "or from a Branch field" limb acted on nothing. | `orchestration/web/server.py:1932` forwards `branch`, so the field feeds the operand `--branch` feeds. | `tests/test_orchestration_task_branch.py:550` `LaunchFieldTests.test_the_field_s_value_reaches_the_service_request` - the request the tier sends, with a no-branch control - plus `:591` `test_the_window_shows_the_sentence_the_command_line_prints` and `:613` `test_the_same_sentence_is_what_the_service_answers` |
-| `F13` | `R-OG-20.5`, `W5` | the served answer to "Refresh models" carried no `catalogue`, so the click blanked the list and its reading time instead of filling them. | the reply's fixed key list forwards `catalogue` and `kind` beside the six keys it already carried (`orchestration/web/server.py:1956`). | `tests/test_web_launch.py:404` `CatalogueTests.test_the_refresh_reply_carries_the_measured_list_and_its_time` |
-| `F14` | `R-A-62`, `F2`, `W5` | a read that failed without a status was indistinguishable from "no listing command", so it wrote an empty catalogue over a measurement and every model the field still offered was refused afterwards. | `listing_reading` answers `(models, exit_status, outcome)`, and `agent_catalogue` keeps the stored measurement through `_kept_catalogue` (`orchestration/bridge.py:1484`, `:1604`). | `tests/test_web_launch.py:776` `ListingChildTests.test_a_child_that_never_answers_keeps_the_previous_catalogue`, `:803` `test_an_absent_executable_keeps_the_previous_catalogue`, `:817` `test_an_answer_with_no_model_keeps_the_previous_catalogue`, `:830` `test_a_kind_with_no_listing_command_does_not_erase_a_measurement` |
-| `F15` | `R-OG-20.7`, `W6`, `RD-479` | the client that cannot run a role on another model had neither code nor row, so the clause's disabled limb was asserted nowhere. | `orchestration/state.py:97` carries `ROLE_PAIR_CAPABLE`, `:104` `role_pair_refusal()`, `:378` refuses such a pair in `resolve_role_choices`, and the launch form renders the incapable client's option and that role's model field disabled with **one** reason sentence. | form limb `tests/test_web_launch.py:925` `RoleSectionTests.test_a_client_that_cannot_receive_a_pair_has_the_role_disabled`; command line `tests/test_orchestration_choices.py:371` `RoleChoiceTests.test_a_client_that_cannot_receive_a_pair_is_refused_not_ignored` and `:391` `test_the_command_line_refuses_that_pair_in_one_error_line`, driven through `main()` |
-| `F16` | plan `W4`, `R-A-62` | the usage probe, "Test" and `git` still spawned bare `PATH` names, and `git` was handed the whole environment. | one resolver, `orchestration/bridge.py:1468` `spawnable_executable`, for every child of the tier - the probe at `:1139` and the provider action at `:1724` - and `git` at `orchestration/delivery.py:332` through the same resolver with the closed environment of `:66` `git_environment()`. | `tests/test_web_usage.py:229` `ProbeEnvironmentTests.test_the_argv_is_the_resolved_executable_and_the_status_command`, `:239` `test_an_unresolvable_command_spawns_nothing`, `:247` `test_a_file_named_like_the_client_beside_the_service_is_not_run`, `:448` `ProviderActionTests.test_an_unresolvable_cli_is_refused_before_any_spawn`; `tests/test_orchestration_task_branch.py` `GitChildTests` at `:455`, `:467` and `:475` |
-| `F17` | plan `W5`…`W7` | the design corpus had not moved, and its own commands refuted it. | the as-built record, the component inventory, `COMPONENT_NAMES` and two guidance sentences move in the same commit (figures below). | `tests/test_design_asbuilt.py` `DerivationTests` and the fence trace, and `tests/test_design_checklist.py:753` `test_component_names_equal_the_declared_set` |
-| `F18` | `R-OG-12.8`, `RD-517` | `PROVIDER_MODEL_COMMANDS["google"]` spawned `antigravity` while the card detected `agy`, so the card read "installed" and its "Test" spawned nothing. | one literal, `orchestration/web/views_json.py:205` `PROVIDER_EXECUTABLES`; `PROVIDER_CLI_NAMES` at `:221` and `PROVIDER_ALIASES` derive from it, and `bridge`'s two argv tables take `argv[0]` from it. | `tests/test_web_usage.py:905` `ClosedSetTests.test_the_three_tables_name_one_executable_per_client` |
-| `F19` | plan `W10`, §9 row 13 | two carriers stated what the tree denies: the census row claimed `test_orchestration_delivery` "passes standalone", and the release record attributed `R-OG-20.7` to a module with no role row. | both sentences are corrected **in the carriers, not in the code** (`RD-532`), and each carrier now states an anchor that resolves. | `tests/test_carrier_figures.py:512` `CitationAnchorTests.test_each_document_cites_at_least_one_anchor`, and this note's own census row below |
-| `F20` | plan §9 rows 3-5 | ten rows of the class `F9` was meant to close could not fail for what they claimed. | one paired control each, its plant handed to the **shipped** function, never an inline copy (`RD-531`). | `tests/test_web_controls.py:474` (the allowlist control now runs `unbound_controls(planted, allowlist=…)`), `tests/test_web_hygiene.py:134` `scroll_carriers` in one scan, `tests/test_web_launch.py:335` `test_a_picker_without_a_reason_is_not_disabled` (both halves declared, not host-dependent), `tests/test_web_provider_verbs.py:151` (the card change on the projection **and** on the rendered sentence), `tests/test_web_providers.py:60` `secret_shapes` with four plants, `tests/test_release_docs.py:325` (one path at two revisions), and `tests/test_carrier_figures.py:771` beside `:555` (the verdict word, the per-document anchor, the seven-row usage table) |
+| `F12` | `R-OG-21.1`, `W8` | the launch row dropped the Branch field at the served tier, so `21.1`'s "or from a Branch field" limb acted on nothing. | `orchestration/web/server.py:1946-1947` forwards `branch` (`request["branch"] = payload.get("branch")`), so the field feeds the operand `--branch` feeds. | `tests/test_orchestration_task_branch.py:553` `LaunchFieldTests.test_the_field_s_value_reaches_the_service_request` - the request the tier sends, with a no-branch control - plus `:594` `test_the_window_shows_the_sentence_the_command_line_prints` and `:616` `test_the_same_sentence_is_what_the_service_answers` |
+| `F13` | `R-OG-20.5`, `W5` | the served answer to "Refresh models" carried no `catalogue`, so the click blanked the list and its reading time instead of filling them. | the reply's fixed key list forwards `catalogue` and `kind` beside the six keys it already carried (`orchestration/web/server.py:1971-1972`). | `tests/test_web_launch.py:485` `CatalogueTests.test_the_refresh_reply_carries_the_measured_list_and_its_time` |
+| `F14` | `R-A-62`, `F2`, `W5` | a read that failed without a status was indistinguishable from "no listing command", so it wrote an empty catalogue over a measurement and every model the field still offered was refused afterwards. | `listing_reading` answers `(models, exit_status, outcome)`, and `agent_catalogue` keeps the stored measurement through `_kept_catalogue` (`orchestration/bridge.py:1627`, called at `:1606`). | `tests/test_web_launch.py:925` `ListingChildTests.test_a_child_that_never_answers_keeps_the_previous_catalogue`, `:955` `test_an_absent_executable_keeps_the_previous_catalogue`, `:969` `test_an_answer_with_no_model_keeps_the_previous_catalogue`, `:982` `test_a_kind_with_no_listing_command_does_not_erase_a_measurement` |
+| `F15` | `R-OG-20.7`, `W6`, `RD-479` | the client that cannot run a role on another model had neither code nor row, so the clause's disabled limb was asserted nowhere. | `orchestration/state.py:97` carries `ROLE_PAIR_CAPABLE`, `:104` `role_pair_refusal()`, `:378` refuses such a pair in `resolve_role_choices`, and the launch form renders the incapable client's option and that role's model field disabled with **one** reason sentence. | form limb `tests/test_web_launch.py:1120` `RoleSectionTests.test_a_client_that_cannot_receive_a_pair_has_the_role_disabled`; command line `tests/test_orchestration_choices.py:371` `RoleChoiceTests.test_a_client_that_cannot_receive_a_pair_is_refused_not_ignored` and `:391` `test_the_command_line_refuses_that_pair_in_one_error_line`, driven through `main()` |
+| `F16` | plan `W4`, `R-A-62` | the usage probe, "Test" and `git` still spawned bare `PATH` names, and `git` was handed the whole environment. | one resolver, `orchestration/bridge.py:1480` `spawnable_executable`, for every child of the tier - the probe at `:1139` and the provider action at `:1747` - and `git` at `orchestration/delivery.py:332` through the same resolver with the closed environment of `:66` `git_environment()`. | `tests/test_web_usage.py:232` `ProbeEnvironmentTests.test_the_argv_is_the_resolved_executable_and_the_status_command`, `:242` `test_an_unresolvable_command_spawns_nothing`, `:250` `test_a_file_named_like_the_client_beside_the_service_is_not_run`, `:451` `ProviderActionTests.test_an_unresolvable_cli_is_refused_before_any_spawn`; `tests/test_orchestration_task_branch.py` `GitChildTests`; and, added for `F22`, `tests/test_web_usage.ShippedResolverTests` - the **shipped** `spawnable_executable` read back from a stub executable, which the module-wide patch above had hidden - a bare name resolved to its absolute file, an unknown name to nothing, and a group-writable file refused |
+| `F17` | plan `W5`…`W7` | the design corpus had not moved, and its own commands refuted it. | the as-built record, the component inventory, `COMPONENT_NAMES` and two guidance sentences move in the same commit (figures below). | `tests/test_design_asbuilt.py` `DerivationTests` and the fence trace, and `tests/test_design_checklist.py:753` `test_component_names_equal_the_declared_set`; and, added for `F22`, `FigureClaimTests` - every `path:line` anchor and every `Ran N` the as-built record states, read back from the tree and from the runner, with a line moved forty on and a count cut as its plants |
+| `F18` | `R-OG-12.8`, `RD-517` | `PROVIDER_MODEL_COMMANDS["google"]` spawned `antigravity` while the card detected `agy`, so the card read "installed" and its "Test" spawned nothing. | one literal, `orchestration/web/views_json.py:205` `PROVIDER_EXECUTABLES`; `PROVIDER_CLI_NAMES` at `:221` and `PROVIDER_ALIASES` derive from it, and `bridge`'s two argv tables take `argv[0]` from it. | `tests/test_web_usage.py:1091` `ClosedSetTests.test_the_three_tables_name_one_executable_per_client` |
+| `F19` | plan `W10`, §9 row 13 | two carriers stated what the tree denies: the census row claimed `test_orchestration_delivery` "passes standalone", and the release record attributed `R-OG-20.7` to a module with no role row. | both sentences are corrected **in the carriers, not in the code** (`RD-532`), and each carrier now states an anchor that resolves. | `tests/test_carrier_figures.py:528` `CitationAnchorTests.test_each_document_cites_at_least_one_anchor`, this note's own census row below, and, added for `F22`, `AttributionTests` - the delivery module's row states the invocation that passes, and no carrier pairs `R-OG-20.7` with a module carrying no role row |
+| `F20` | plan §9 rows 3-5 | ten rows of the class `F9` was meant to close could not fail for what they claimed. | one paired control each, its plant handed to the **shipped** function, never an inline copy (`RD-531`). | `tests/test_web_controls.py:474` (the allowlist control now runs `unbound_controls(planted, allowlist=…)`), `tests/test_web_hygiene.py:134` `scroll_carriers` in one scan, `tests/test_web_launch.py:416` `test_a_picker_without_a_reason_is_not_disabled` (both halves declared, not host-dependent), `tests/test_web_provider_verbs.py:151` (the card change on the projection **and** on the rendered sentence), `tests/test_web_providers.py:60` `secret_shapes` with four plants, `tests/test_release_docs.py:325` (one path at two revisions), and `tests/test_carrier_figures.py:771` beside `:571` (the verdict word, the per-document anchor, the seven-row usage table) |
 
-**`F14`'s outcome split.** `listing_reading` names five outcomes -
-`LISTING_NO_COMMAND`, `LISTING_UNRESOLVED`, `LISTING_FAILED`, `LISTING_STATUS`
-and `LISTING_ANSWERED` - and the outcome, never the mere absence of a list,
-decides: a non-zero status, a child that never answered, an unresolvable
-executable and an answer naming no model all keep the stored measurement **with
-its reading time** and record why, writing no byte; only a listing that answered,
-or the agent's own configuration file, writes a catalogue. An agent that
-genuinely lists zero models therefore cannot erase a previous reading either:
-that is the reading of `R-A-62` this build chose, and it is the reopen condition
-of `RS-461` (`RD-526`).
+**`F14`'s outcome split, widened by `F23`.** `listing_reading` names seven
+outcomes - `LISTING_NO_COMMAND`, `LISTING_UNRESOLVED`, `LISTING_FAILED`,
+`LISTING_TIMEOUT`, `LISTING_EMPTY`, `LISTING_STATUS` and `LISTING_ANSWERED` - and
+the outcome, never the mere absence of a list, decides: a non-zero status, a child
+that could not be started, one that never answered, an unresolvable executable and
+an answer naming no model all keep the stored measurement **with its reading
+time** and record why, writing no byte; only a listing that answered, or the
+agent's own configuration file, writes a catalogue. The three list-less failures
+now say three different things, which is `F23`'s whole point: a timeout is not an
+answer. An agent that genuinely lists zero models therefore cannot erase a
+previous reading either: that is the reading of `R-A-62` this build chose, and it
+is the reopen condition of `RS-461` (`RD-526`).
 
 **`F15`'s capability, and the reservation it keeps.** The one proxy this tree
 measures is a client whose own command line selects a model
@@ -231,9 +239,9 @@ environment is not handed to it (`RS-463`).
 
 **`F17`: the corpus move, with its figures.** `docs/design/as-built/launch-surface.md`
 is re-measured against this build: `render_launch_page` at
-`orchestration/web/server.py:744`, the picker group `id="step-picker"` at `:839`,
-`id="launch-phase"` at `:893` and `id="launch-result"` at `:920`, where the record
-had `:670`, `:722`, `:744` and `:767`; its shipped half now prints `Ran 70` for
+`orchestration/web/server.py:744`, the picker group `id="step-picker"` at `:854`,
+`id="launch-phase"` at `:908` and `id="launch-result"` at `:935`, where the record
+had `:670`, `:722`, `:744` and `:767`; its shipped half now prints `Ran 74` for
 `python3 -m unittest tests.test_web_launch tests.test_web_controls`, where the row
 it replaced printed a figure for a different module pair
 (`tests.test_web_launch tests.test_web_themes`) that the increments have since
@@ -270,8 +278,92 @@ row reads the verdict word as well as the count (`census_verdicts()`), so a
 `FAILED` module cannot satisfy an `OK` row; the citation sweep is per document as
 well as aggregate, which is what the anchors above satisfy; and the seven-row
 usage table is regenerated from `bridge`'s own tables by
-`tests/test_carrier_figures.py:555` `UsageFormTableTests`, one row per card in the
+`tests/test_carrier_figures.py:571` `UsageFormTableTests`, one row per card in the
 card order (`RD-531`).
+
+## The third review: F21…F23
+
+The review of the third attempt at `1bf8b33` returned three defects
+([§4 of that review](../plans/run-054582fed0fe-review-3.md)), and the validation of
+the release confirmed them and added what they left out: two `Check` limbs proved
+by their parts only, and three of this release's own row claims that did not
+redden. All three are fixed in this attempt, each with the row that goes red when
+its fix is removed, and the four increments whose evidence the validation left
+owing (`W4`, `W5`, `W8`, `W10`) are completed rather than renumbered.
+
+| Finding | Clause, plan | The defect, in one sentence | The fix | The row that proves it |
+| --- | --- | --- | --- | --- |
+| `F21` | `R-OG-20.5`, `W5` | the five "Refresh models" buttons and the five datalists all named the form's **first** agent, so a step set to another agent showed and re-measured the wrong catalogue. | `views_json.step_agent()` resolves the agent one step shows, `render_launch_page` derives each step's catalogue, reading time, `data-agent`, `data-name` and `data-route` from it (`orchestration/web/server.py:816-848`), and `app.js`'s `retargetCatalogue()` keeps the button on the agent a person picks (`assets/app.js:541`). | `tests/test_web_launch.py` `CatalogueTests.test_each_step_names_its_own_agent_and_no_step_the_first_one` - two sidecars, the second step set to the second agent, that step's list, time and route asserted as its own, and the defect planted as a string - and `test_the_script_keeps_a_step_s_refresh_on_that_step_s_agent` |
+| `F22` | plan `W4`, `W8`, `W10`, §9 rows 1 and 3 | nine rows certified fixes none of them could redden: the shipped resolver was hidden behind a module-wide patch, the as-built record's figures were asserted twice and re-derived never, the console's own `begin_task_branch` was referenced by no test, and the register's four anchor counts were three figures the documents did not carry. | a row per claim, each driving the shipped function or the console entry point on a fixture: `ShippedResolverTests` (the resolver as it ships), `ConsoleWiringTests` (`main()` on a stub repository), `FigureClaimTests` (every `path:line` and `Ran N` of the as-built record read back from the tree), `AttributionTests`, `AnchorCountTests` (the register's four counts regenerated). | the five classes named left; each carries a plant of the shape that survived before, and the anchor row is regenerated from the four documents rather than restated |
+| `F23` | `R-A-62`, `R-OG-20.5`, `W5` | a listing child that never answered, one that could not be started, and one that answered with no model all took the "answered no model" sentence, so the field said the agent had answered when it had not. | `listing_reading` answers seven outcomes, the three list-less ones of them distinct (`bridge.py:1404-1405`, `:1414-1425`), and `agent_catalogue` maps each to its own sentence (`:1599-1606`): `REFUSAL_LISTING_NOT_STARTED`, `REFUSAL_LISTING_TIMEOUT`, `REFUSAL_LISTING_EMPTY`. | `tests/test_web_launch.py` `ListingChildTests.test_every_listing_outcome_carries_its_own_sentence` (one row per sentence, no two equal) and `test_a_child_that_cannot_be_started_is_not_an_empty_answer_either`; the timeout row asserts the timeout sentence and **not** the empty one |
+
+**`R-OG-17.1`'s two unjoined limbs.** The clause's `Check` is one sentence about
+two halves, and each half had rows while the join had none: the read answered
+windows, and the page rendered a sidecar the test had written itself. A load's own
+read is now rendered by the page (`tests/test_web_usage.JoinedRenderTests`), with
+the paired control a read that found no value; and "a page load, not a timer" is
+asserted on the script and on the served markup, with a planted `setInterval`
+inside the read's function reddening the same scan
+(`tests/test_web_usage.NoTimerTests`). No timer is added and the run list's own
+poll is untouched - it is a different surface, declared exempt in
+`tests/test_web_controls.py`.
+
+## How to try them
+
+Every command below runs from the repository root of this branch, needs no
+credential and opens no live store; the fixture root is the suite's own seeder.
+
+```bash
+# The served half, in process: nine pages, the control census, the launch form.
+python3 -m unittest tests.test_web_controls tests.test_web_launch
+
+# The automatic read: one load's read rendered by the page, and no timer.
+python3 -m unittest tests.test_web_usage.JoinedRenderTests tests.test_web_usage.NoTimerTests
+
+# The task branch of a request, through the console's own call.
+python3 -m unittest tests.test_orchestration_task_branch.ConsoleWiringTests
+
+# The carriers and the figures they state.
+python3 -m unittest tests.test_carrier_figures tests.test_design_asbuilt tests.test_release_docs
+```
+
+To look at the pages themselves, seed a fixture root and serve it on loopback:
+
+```bash
+python3 -c "import sys; sys.path.insert(0, 'tests'); import support.seed_orchestration as s; s.seed('/tmp/acp-state', runs=1, running=False, questions=False)"
+python3 -m orchestration web --root /tmp/acp-state --port 8099
+```
+
+Then open `http://127.0.0.1:8099/launch` for the five pickers (change a step's
+agent: that step's model list and reading time follow it), `/providers` for the
+seven cards, their gauges and the read a load starts, and a run's page for the
+recorded branch and the `Models per role` table. The write service is the
+console's own; the pages render read-only without it, with every mutating control
+disabled and its reason in text (`R-OG-13.5`).
+
+## The operator's decisions, tallied
+
+The operator answered eight questions for this release, in the block "Decisions of
+the operator for this release" of [`spec/orchestrator_gui.md`](../../spec/orchestrator_gui.md).
+They are **decisions, not requirements**, so the tally below states what became of
+each rather than counting them as delivered clauses: one is applied in code, three
+are carried exactly as the operator left them, three are recorded with an owner,
+and one is not applicable. The separate question - what the release's *request*
+asks for - is the thirteen increments of the table above, not these eight.
+
+| Decision | What became of it |
+| --- | --- |
+| Accents (`4bd0ee82e6c9` Q5: the questions block prints UTF-8) | **applied in code**: `W1c` implements `S1-54` - printable text in UTF-8, `C0`/`C1`/`Cf` and bidi characters still masked, 80 display columns |
+| CPython 3.14.7 (`4bd0ee82e6c9` Q2, `30ab5bcbe71e` Q2) | **carried**: the gate interpreter is 3.14.10 and carries both fixes; no change was made for it |
+| Degraded-store opt-in (`30ab5bcbe71e` Q3) | **carried**: host only, off by default, one `WARNING` line, refused off loopback - the state this release inherits |
+| Container half (`30ab5bcbe71e` Q1) | **carried, out of the cycle**: `R-OG-14.5` and `RS-01`; no container limb is delivered |
+| CISA KEV (`4bd0ee82e6c9` Q1) | **recorded with an owner**: answered in the specification instead of by a consultation; the gap stays open and reopens at the next release |
+| Run completion inferred from absent rows (`4bd0ee82e6c9` Q3) | **recorded with an owner**: left as it stands, finding kept with the developer, no guard this release |
+| SQLite 3.50.4 (`4bd0ee82e6c9` Q4) | **recorded, an operator host action**: upgrade to 3.54.0 or later and re-measure; the console is not changed, and this host reads 3.54.1 |
+| Approval of an earlier plan (`4bd0ee82e6c9`) | **not applicable**: that plan was delivered in `v2.4.0` |
+
+That is **1 applied, 3 carried, 3 recorded, 1 not applicable** - eight decisions,
+each with the place it landed.
 
 ## Known limitations
 
@@ -360,3 +452,4 @@ of this host, recorded rather than papered over, and the reopen condition of
 | `W10` | `85eed1b` | this note, the register, `docs/releases/v2.6.0.md`, `CHANGELOG` |
 | `W4`, `W5`, `W10` re-delivered (second attempt) | `936eadc` | `F1`…`F11` of the first review, each with its row; the restored `v2.5.0` record; this note's census, findings and usage tables |
 | `W4`…`W8`, `W10` re-delivered (third attempt) | `c11037e` | `F12`…`F20` of the second review, each with its row: the served Branch field, the Refresh reply, the five listing outcomes, the incapable-client limb, one resolver for every child with `git`'s closed environment, the design corpus move, the single executable literal, the two corrected carrier claims and the ten rows that now redden |
+| `W4`, `W5`, `W8`, `W10` completed (fourth attempt) | the head of `task/orchestrator-gui-v2.6.0` after this landing, one commit by design (`RD-557`) | `F21`…`F23` of the third review - the per-step catalogue Refresh and datalist, one sentence per listing outcome, and the rows that now redden for the shipped resolver, the as-built figures, the attribution and the four anchor counts - plus `R-OG-17.1`'s joined render and no-timer limbs, `R-OG-21.1`'s console wiring, "How to try them" and the operator-decision tally |
