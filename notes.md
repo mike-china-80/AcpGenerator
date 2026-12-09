@@ -110,6 +110,8 @@ Implement section 27 (R-OG-27): every time the pages show is in the viewer's sys
 formatter; stored values stay UTC.
 Implement section 28 (R-OG-28): no placeholder line in the readable transcript, one line per tool call that
 follows its status, repeated lines counted.
+Implement section 29 (R-OG-29): a "Deliver at the end" checkbox in the launch window, checked by default, that
+drops --no-deliver from the spawned argv (amends R-OG-11.3); every gate of the command line still applies.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.
@@ -168,10 +170,11 @@ Open `http://127.0.0.1:8765/`, then:
 
 Differences from the command line:
 
-- The GUI launch starts the run with `--no-deliver` (R-OG-11.3): nothing is merged or pushed at
-  the end. When the last step has passed, deliver from a terminal:
-  `python -m orchestration resume "$RUN_ID"` (or `deliver`), which merges into `main`, pushes and
-  cuts the release.
+- The window's **Deliver at the end** box is checked by default (R-OG-29, from v2.7.0): the run
+  merges into `main`, pushes and cuts the release when its last step has passed, like `start` from
+  a terminal. Uncheck it to start with `--no-deliver`, then deliver from a terminal with
+  `python -m orchestration resume "$RUN_ID"`. Before v2.7.0 is delivered the GUI launch always
+  starts with `--no-deliver` (R-OG-11.3), so the first v2.7.0 run delivers from the terminal.
 - The run id is shown in the window and written to `.acp-orchestrator/last-run-id`.
 - Stop is the **Stop** button; it closes a run no worker holds (R-OG-16.5).
 - The worker runs in the page's service: restart the service after a delivery

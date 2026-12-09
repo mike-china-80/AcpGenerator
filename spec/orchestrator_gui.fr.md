@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -1024,3 +1024,31 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   montrées une fois avec un compteur de répétitions. *Check* : cinq lignes
   identiques se rendent en une ligne avec « x5 », et deux lignes différentes
   restent deux lignes.
+
+### 29. Livraison depuis la fenêtre de lancement (R-OG-29)
+
+- R-OG-29.1 Le formulaire de lancement SHALL porter une case « Livrer à la fin »,
+  **cochée par défaut**. Cochée, le lancement démarre le run sans `--no-deliver`,
+  de sorte que le run livre à son achèvement comme le `start` en ligne de commande
+  (fusion dans la branche par défaut, push, branche et tag de version,
+  `AGENTS.md`, « Task branches and releases »). Décochée, il démarre avec
+  `--no-deliver`. Ceci amende R-OG-11.3, dont l'argv portait toujours
+  `--no-deliver`. La confirmation énonce le choix en toutes lettres (« Ce run
+  livrera dans `main` à son achèvement » ou « Ce run ne livrera pas »), et la page
+  du run l'affiche. *Check* : un interpréteur bouchon enregistre l'argv sans
+  `--no-deliver` pour le formulaire par défaut et avec lui quand la case est
+  décochée ; le texte de confirmation nomme chaque cas ; une confirmation refusée
+  n'enregistre aucun lancement.
+- R-OG-29.2 La livraison depuis la fenêtre SHALL obéir à toutes les barrières de la
+  ligne de commande : en phase `prod` elle attend les approbations et les verdicts
+  du tester et de l'ITSO, en phase `dev` elle consigne les décisions ouvertes et
+  continue, et une livraison qui ne peut pas aboutir (checkout de la branche par
+  défaut sale, push rejeté, conflit de version) s'arrête avec sa raison affichée
+  sur la page du run, sans rien de fusionné à moitié. La case n'abaisse jamais une
+  barrière. *Check* : en phase `prod` avec un verdict manquant le run bouchon ne
+  livre pas ; en phase `dev` il livre ; un push rejeté laisse la branche par défaut
+  inchangée et montre la raison.
+- R-OG-29.3 La livraison d'un run sur un projet cible (R-OG-24) va dans la branche
+  par défaut de ce projet, et la case SHALL être affichée avec le nom du projet à
+  côté, pour que l'opérateur voie quel dépôt recevra la fusion. *Check* : le
+  formulaire nomme le projet sélectionné à côté de la case.
