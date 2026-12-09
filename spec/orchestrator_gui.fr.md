@@ -1151,7 +1151,7 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   non interactive : un adaptateur ACP quand il est installé, sinon le mode de flux sans
   tête de la CLI, jamais son terminal interactif. Le constructeur SHALL vérifier sur la
   version installée laquelle des deux elle offre et comment elle liste et choisit un
-  modèle (comme R-OG-20.4 l'exige pour les autres agents), et le run enregistre
+  modèle (comme R-OG-20 l'exige pour les autres agents), et le run enregistre
   l'interface utilisée. *Check* : le bouchon couvre les deux interfaces ; l'interface
   enregistrée d'une tentative est affichée sur la page du run.
 - R-OG-32.3 Les modèles de l'agent `claude` SHALL être ceux que son propre catalogue
@@ -1159,7 +1159,7 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   `claude-sonnet-5-5`, `claude-opus-5-5` et `claude-fable-5-2` quand le compte les
   offre, de sorte qu'on peut donner à une étape ou à un rôle, par exemple, Haiku 5.5
   pour relire et un modèle plus grand pour planifier. Un modèle qui n'est plus listé
-  fait échouer l'étape en le nommant (R-OG-20.4). *Check* : un catalogue bouchon de
+  fait échouer l'étape en le nommant (R-OG-20). *Check* : un catalogue bouchon de
   trois modèles remplit la liste déroulante ; un modèle disparu fait échouer l'étape
   avec son nom.
 - R-OG-32.4 Les garde-fous des autres agents SHALL rester inchangés : aucune lecture

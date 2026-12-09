@@ -1203,7 +1203,7 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   interface: an ACP adapter when one is installed, otherwise the CLI's headless
   streaming mode, never its interactive terminal. The builder SHALL verify against the
   installed version which of the two it offers and how it lists and selects a model
-  (as R-OG-20.4 requires for the other agents), and the run records the interface
+  (as R-OG-20 requires for the other agents), and the run records the interface
   used. *Check:* the stub covers both interfaces; the recorded interface of an attempt
   is shown on the run page.
 - R-OG-32.3 The models of the `claude` agent SHALL be the ones its own catalogue
@@ -1211,7 +1211,7 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-fable-5-2` when the account
   offers them, so a step or a role can be given, for example, Haiku 5.5 to
   review and a larger model to plan. A model that is no longer listed fails the step
-  naming it (R-OG-20.4). *Check:* a stub catalogue of three models fills the combo
+  naming it (R-OG-20). *Check:* a stub catalogue of three models fills the combo
   box; a vanished model fails the step with its name.
 - R-OG-32.4 The guardrails of the other agents SHALL hold unchanged: no read of stdin
   (R-A-20), writes confined to the run's workspace or worktree (R-OG-23.3,
