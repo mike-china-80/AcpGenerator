@@ -334,7 +334,7 @@ class RoleChoiceTests(unittest.TestCase):
         self.store.close()
         self.directory.cleanup()
 
-    def create(self, role_choices=None, roles=("architect", "developer", "product_designer")):
+    def create(self, role_choices=None, roles=("architect", "developer", "ui_designer")):
         return self.store.create(
             "vibe", "release v2.6.0", STEPS, phase="dev",
             role_choices=role_choices, roles=roles,
@@ -342,13 +342,13 @@ class RoleChoiceTests(unittest.TestCase):
 
     def test_a_role_pair_is_stored_and_two_different_pairs_both_survive(self):
         run_id = self.create({
-            "product_designer": ("vibe", "glm-flash"),
+            "ui_designer": ("vibe", "glm-flash"),
             "architect": ("codex", "large-1"),
         })
         stored = self.store.run(run_id)["role_choices"]
         self.assertEqual(
             state.json.loads(stored),
-            {"architect": ["codex", "large-1"], "product_designer": ["vibe", "glm-flash"]},
+            {"architect": ["codex", "large-1"], "ui_designer": ["vibe", "glm-flash"]},
         )
 
     def test_a_launch_naming_no_role_records_null_and_not_an_empty_object(self):
@@ -448,12 +448,12 @@ class RoleChoiceTests(unittest.TestCase):
 
         run_id = self.create({
             "architect": ("codex", "large-1"),
-            "product_designer": ("vibe", "glm-flash"),
+            "ui_designer": ("vibe", "glm-flash"),
         })
         detail = views_json.run_detail(self.store, run_id)
         self.assertEqual(
             [(row["role"], row["agent"], row["model"]) for row in detail["role_pairs"]],
-            [("architect", "codex", "large-1"), ("product_designer", "vibe", "glm-flash")],
+            [("architect", "codex", "large-1"), ("ui_designer", "vibe", "glm-flash")],
         )
         block = server.role_pairs_block(detail)
         self.assertIn('<table class="role-pairs">', block)

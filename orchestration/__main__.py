@@ -293,8 +293,8 @@ def parser():
     )
     deliver_cmd.add_argument("--release", action="store_true",
                              help="Also create the release branch and annotated tag at the published "
-                                  "commit; the version is read from the release authority's Version "
-                                  "row (delivery.spec_release), never passed as an argument.")
+                                  "commit; the version is the first row of the version table of "
+                                  "spec/orchestrator_gui.md (delivery.spec_release), never passed as an argument.")
     deliver_cmd.add_argument("--no-push", action="store_true", help="Merge locally only; do not push.")
     commands.add_parser("mcp", help="Run the stdio MCP server (read-only tools; mutating tools need a token).")
     web_cmd = commands.add_parser(
@@ -838,6 +838,7 @@ def run_steps(store, workspace, args):
             if not getattr(args, "no_deliver", False):
                 if delivery_module.current_task_branch(workspace):
                     try:
+                        delivery_module.check_authority_mirror(workspace)
                         delivery_module.deliver(
                             workspace, release=delivery_module.detect_release(run["request"])
                             or delivery_module.spec_release(workspace)
@@ -907,9 +908,16 @@ def main(argv=None, workspace=None):
             if args.follow and args.external is not None:
                 cli.error("--follow requires RUN_ID STEP (run mode).")
         if args.action == "deliver":
+            if args.release:
+                try:
+                    # The mirror is checked before any merge (`R-OG-25.1`).
+                    delivery_module.check_authority_mirror(workspace)
+                except delivery_module.DeliveryError as exc:
+                    print(f"delivery: {exc}", flush=True)
+                    return 1
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
-                print("delivery: no Version found in the release authority header; skipping release", flush=True)
+                print("delivery: no vX.Y.Z first row in the version table of the release authority; skipping release", flush=True)
             delivery_module.deliver(workspace, release=release, push=not args.no_push)
             return 0
         if args.action == "mcp":

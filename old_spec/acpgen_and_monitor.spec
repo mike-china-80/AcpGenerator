@@ -2,7 +2,6 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.6.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -2424,11 +2423,11 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
 - `git` is invoked through a thin injectable seam (like the process scan), so
   tests never run real `git worktree` commands.
 
-## 20. The ACP flow, the eleven profiles and the console (v2.3.0 — normative)
+## 20. The ACP flow, the twelve profiles and the console (v2.3.0 — normative; twelve since v2.7.0)
 
 Part A describes a control plane; this section states, once, what a run of that
 plane is for and who carries it - the flow from the operator's request to a
-landed change, the eleven role profiles of `agents/` and the quality dimension
+landed change, the twelve role profiles of `agents/` and the quality dimension
 each one gates, and the console surface that shows a run's state. It restates no
 behaviour clause: where a mechanism is specified elsewhere in this part, this section names it by identifier.
 
@@ -2452,11 +2451,11 @@ implementation, verification, delivery - to appear once each and in that order,
 so a swapped or dropped stage reddens; the check names no phrase whose only
 occurrence in this file is the check line itself.
 
-**R-A-31 (eleven profiles, one dimension each).** Every file under `agents/`
+**R-A-31 (twelve profiles, one dimension each).** Every file under `agents/`
 SHALL appear exactly once in the table below, with the quality dimension its
 gatekeeping section binds, and a profile the gatekeeping table of
 `docs/team-workflow.md` does not list records that fact instead of a dimension.
-*Check:* the eleven stems of `ls agents/*.md` equal the first column's set, in
+*Check:* the twelve stems of `ls agents/*.md` equal the first column's set, in
 both directions, so a profile added to the directory and a name the table drops
 each redden.
 
@@ -2471,7 +2470,8 @@ each redden.
 | `developer` | implementation quality |
 | `tester` | verification and release readiness |
 | `documentalist` | documentation and knowledge management |
-| `product_designer` | UX and UI (product design) |
+| `ux_analyst` | UX (flows, states, wording; `R-OG-33.1`) |
+| `ui_designer` | UI (visual, interaction, accessibility; `R-OG-33.1`) |
 | `operator_delegate` | no gated dimension (not listed in the gatekeeping table) |
 
 **R-A-32 (the console is cited, never re-specified).** This section SHALL reach
@@ -4267,13 +4267,36 @@ in prose and the naive count does not reproduce.
     `R-OG-17.1`'s check is amended so "a second load repeats it once" agrees with
     the per-interval throttle `S1-50` admits, and Part D's revision moves to
     `v2.2`. No requirement id is minted beyond `R-A-61` and `R-A-62`.
+57. **S1-57 - the release version and the blob pin move to
+    `spec/orchestrator_gui.md`.** `R-OG-25` (release v2.7.0): the release version is
+    the first row of the version table of `spec/orchestrator_gui.md`, mirrored in
+    its first row by `spec/orchestrator_gui.fr.md`, and a difference stops the
+    delivery before any merge, naming both files. This file's `Version` row is
+    removed and no `Version` or release row replaces it: the component versions of
+    Parts A and B of §20 stay the only `Component version` rows of this file. The
+    blob pin binds the pair of `spec/orchestrator_gui*.md`
+    (`orchestration/pins.py`, `PINS`), and this file's blob is no longer pinned;
+    its text is still read for the masked key set of `R-A-03` and for the security
+    heading set, so the review owed at the pair's blob covers those clauses too.
+58. **S1-58 - UTF-8 is the standard, and the ASCII fold is withdrawn everywhere.**
+    `R-OG-30`: the `S1-54` fold of the questions block, the plain-ASCII bullet of
+    §2 and `R-A-32`'s sentence are withdrawn for every console output, not for one
+    block. Every text boundary carries UTF-8 with an explicit encoding (standard
+    streams, text files, child pipes, store text, HTTP `charset=utf-8`). Control
+    characters, format characters (category `Cf`) and bidirectional overrides and
+    isolates print as a visible `?`, and widths are measured in code points, with a
+    combining mark counting none. `R-A-24`'s check asserts the printed text, and no
+    function named for folding remains in `orchestration/`. The standard is written
+    once in `AGENTS.md` ("Language").
+
 
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
-  declarations with one rule between them: only the first `Version` row is the
-  release. Everything else - `acpgen --version`, the distribution version, the
-  tag - derives from that one row (§20 V1-V6).
+  declarations with one rule between them: the release version is the first row of
+  the version table of `spec/orchestrator_gui.md` (`S1-57`), and no `Version` row is
+  left in this file. Everything else - `acpgen --version`, the distribution version,
+  the tag - derives from that one row (§20 V1-V6).
 - No item above adds scope. `acpgen gui` and `/about` enter scope because OD-2 b
   says so, and the GenDatavault GUI stays out because §19 says so; S1 edits the
   specification, and the increments that implement it are L1-L7 (§16).

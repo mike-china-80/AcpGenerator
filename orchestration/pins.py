@@ -1,16 +1,25 @@
-"""The measured pins of the release authority, in one place (`Part B §20.1 V4`).
+"""The measured pins of the release authority, in one place (`R-OG-25`).
 
-The authority is named by **one** path literal in this tree, :data:`AUTHORITY_PATH`:
-:mod:`orchestration.delivery` aliases it and :mod:`orchestration.transcripts` folds
-its own copy into it, so the served tier and the writer read the same string. A
-second literal under ``orchestration/`` is what ``V4`` forbids, and
-``tests/test_spec_blob_pin.py`` reads the three pin constants from here rather
-than typing them again.
+The release authority is the working specification pair `spec/orchestrator_gui.md`
+(English) and `spec/orchestrator_gui.fr.md` (French mirror). It is named by
+:data:`AUTHORITY_PATH` and :data:`MIRROR_PATH`, and :mod:`orchestration.delivery`
+reads the release version from the first row of its version table only
+(`R-OG-25.1`). The blob pin binds the **pair**: each file has its own
+sha256 and line count, and a write to either one voids the verdict until the pair
+is re-pinned (`R-OG-25.2`, `AGENTS.md`, "Specification custodianship and the blob
+pin").
 
-A pin is a measurement, not a verdict: :func:`verdict` says only whether the file
-on disk still hashes and measures to the pinned blob. It never says the text is
-adequate - that is the specification gate's reading and, for the security clause
-set, the ITSO's, and neither carries over from a previous blob.
+The formal text of the earlier release, :data:`LEGACY_AUTHORITY_PATH`
+(`old_spec/acpgen_and_monitor.spec`), is no longer the version authority and its
+blob is no longer pinned (`S1-57`). It is still read as text: the masked key set of
+`R-A-03` is derived from it (:mod:`orchestration.transcripts`), and the security
+heading set is checked against it. Its security clause set therefore keeps the
+review owed at the pair's blob, not at its own.
+
+A pin is a measurement, not a verdict: :func:`verdict` says only whether a file on
+disk still hashes and measures to its pin. It never says the text is adequate -
+that is the specification gate's reading and, for the security clause set, the
+ITSO's, and neither carries over from a previous blob.
 
 The pin moves in its own commit, after the write it pins: a commit cannot carry
 its own digest.
@@ -19,25 +28,31 @@ its own digest.
 import hashlib
 from pathlib import Path
 
-# The one authority-path literal (`D-33`, `Part B §20.1 V4`).
-AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
+# The release authority and its mirror (`R-OG-25.1`, `R-OG-25.2`).
+AUTHORITY_PATH = Path("spec") / "orchestrator_gui.md"
+MIRROR_PATH = Path("spec") / "orchestrator_gui.fr.md"
+# The formal text the security and key-set checks still read (`S1-57`).
+LEGACY_AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
-# The blob the specification gate and the ITSO review are owed at: the write of
-# `S1-50`..`S1-56` (release v2.6.0, `W1a`), which amends `R-A-24`, `R-A-32`,
-# `R-A-58`, `R-A-59` and `R-A-60`, mints `R-A-61` and `R-A-62` in a new section
-# 11.10, and lands Part D's sections D.17 to D.23. The `S1-49` pin (4709 lines,
-# `6bb59f0a…a60bf4`) precedes it, and every pin's verdict is owed at the blob it
-# pins - no earlier verdict carries over to this one.
-PINNED_COMMIT = "2bdbf77a309b1f7ff478b944612dc1209a41e7ac"
-AUTHORITY_SHA256 = "9e9abeb0293596afdc914b4c06a7671f1161342d77f1babf4658deba33190116"
-AUTHORITY_LINE_COUNT = 4993
-
+# The commit that last wrote either file of the pair, measured at v2.7.0.
+PINNED_COMMIT = "0adced6e01a10acfe5e4fbe13629e2e13e581312"
+#: The pins of the pair, keyed by the file name: ``(sha256, line count)``.
+PINS = {
+    "orchestrator_gui.md": (
+        "deefea9e0fac16bb55733f41909f9f4727062978956258aea5863f734cf40770",
+        1283,
+    ),
+    "orchestrator_gui.fr.md": (
+        "5accb82757fc4e4ac39e9ff69c7519b13585e55f126330b9188427f3b26041bf",
+        1236,
+    ),
+}
 PINNED = "pinned"
 MOVED = "moved"
 
 
 def measure(path=None):
-    """``{"sha256", "lines"}`` for ``path``, or the same shape with ``None``s."""
+    """``{"sha256", "lines"}`` for ``path`` (default :data:`AUTHORITY_PATH`), or ``None``s."""
 
     authority = Path(path) if path is not None else Path(AUTHORITY_PATH)
     try:
@@ -48,12 +63,24 @@ def measure(path=None):
 
 
 def verdict(path=None):
-    """``PINNED`` when the file still measures to the pin, else ``MOVED``."""
+    """``PINNED`` when ``path`` still measures to its own pin, else ``MOVED``.
 
-    measured = measure(path)
-    if (
-        measured["sha256"] == AUTHORITY_SHA256
-        and measured["lines"] == AUTHORITY_LINE_COUNT
-    ):
+    A file outside :data:`PINS` has no pin and is always ``MOVED``.
+    """
+
+    target = Path(path) if path is not None else Path(AUTHORITY_PATH)
+    pin = PINS.get(target.name)
+    if pin is None:
+        return MOVED
+    measured = measure(target)
+    if measured["sha256"] == pin[0] and measured["lines"] == pin[1]:
         return PINNED
     return MOVED
+
+
+def pair_verdict(root):
+    """``PINNED`` only when both files of the pair under ``root`` measure to their pins."""
+
+    root = Path(root)
+    checks = (verdict(root / AUTHORITY_PATH), verdict(root / MIRROR_PATH))
+    return PINNED if all(state == PINNED for state in checks) else MOVED

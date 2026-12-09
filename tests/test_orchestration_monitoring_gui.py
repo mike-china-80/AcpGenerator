@@ -32,9 +32,9 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from orchestration import delivery, monitoring_gui  # noqa: E402
+from orchestration import delivery, monitoring_gui, pins  # noqa: E402
 
-AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
 
 # A backticked span that opens with the label; the label is part of the value in
 # `acpgen.gui` and part of the composition in `orchestration.monitoring_gui`.

@@ -33,7 +33,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 from orchestration import pins  # noqa: E402
 
-AUTHORITY = REPO_ROOT / pins.AUTHORITY_PATH
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
 ORCHESTRATION_ROOT = REPO_ROOT / "orchestration"
 
 # A module path on a line of its own, inside a fenced block of the authority.

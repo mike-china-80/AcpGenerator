@@ -181,7 +181,8 @@ PROFILE_DIMENSIONS = {
     "developer": "implementation",
     "tester": "verification",
     "documentalist": "documentation",
-    "product_designer": "UX",
+    "ux_analyst": "UX",
+    "ui_designer": "UI",
     "operator_delegate": "delivery",
 }
 

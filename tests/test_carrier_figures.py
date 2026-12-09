@@ -33,7 +33,10 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support.contracts as contracts  # noqa: E402
 from orchestration import bridge, delivery, pins  # noqa: E402
 
-AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+# The formal text whose S1 and requirement markers are counted (`S1-57`); the
+# release pair's blob is measured by its own pin below.
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
+RELEASE_PAIR = REPO_ROOT / pins.AUTHORITY_PATH
 WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
 MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
 
@@ -236,9 +239,10 @@ class AuthorityFigureTests(unittest.TestCase):
         self.text = AUTHORITY.read_text(encoding="utf-8")
 
     def test_the_byte_count_and_line_count_are_the_pin(self):
-        data = AUTHORITY.read_bytes()
-        self.assertEqual(hashlib.sha256(data).hexdigest(), pins.AUTHORITY_SHA256)
-        self.assertEqual(len(data.decode("utf-8").splitlines()), pins.AUTHORITY_LINE_COUNT)
+        data = RELEASE_PAIR.read_bytes()
+        sha256, lines = pins.PINS[RELEASE_PAIR.name]
+        self.assertEqual(hashlib.sha256(data).hexdigest(), sha256)
+        self.assertEqual(len(data.decode("utf-8").splitlines()), lines)
 
     def test_the_amendment_record_ends_at_the_declared_marker(self):
         markers = S1_RE.findall(self.text)
@@ -255,11 +259,10 @@ class AuthorityFigureTests(unittest.TestCase):
     def test_a_changed_digit_reddens_the_pair(self):
         # The paired control: the same comparison against a blob one byte longer
         # is a different blob, so the equality above is not a tautology.
-        data = AUTHORITY.read_bytes() + b"\n"
-        self.assertNotEqual(hashlib.sha256(data).hexdigest(), pins.AUTHORITY_SHA256)
-        self.assertNotEqual(
-            len(data.decode("utf-8").splitlines()), pins.AUTHORITY_LINE_COUNT
-        )
+        data = RELEASE_PAIR.read_bytes() + b"\n"
+        sha256, lines = pins.PINS[RELEASE_PAIR.name]
+        self.assertNotEqual(hashlib.sha256(data).hexdigest(), sha256)
+        self.assertNotEqual(len(data.decode("utf-8").splitlines()), lines)
 
 
 class UsageSurfaceFigureTests(unittest.TestCase):
@@ -721,7 +724,7 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 self.assertEqual(len(row), 1, "one version row per file")
                 self.assertIn("`S1-42`", row[0])
                 self.assertIn("`S1-48`", row[0])
-                current = [line for line in text.splitlines() if line.startswith("| `v2.6.0`")]
+                current = [line for line in text.splitlines() if line.startswith("| `v2.7.0`")]
                 self.assertEqual(len(current), 1, "one row for the current release")
                 self.assertIn(f"`{last}`", current[0])
 

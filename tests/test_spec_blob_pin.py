@@ -5,11 +5,10 @@ a commit, a branch or a worktree (`AGENTS.md`, "Specification custodianship and
 the blob pin"; plan `C12`, `C9`, `IT-10`). Three claims are asserted here, and
 each of them can redden:
 
-* **the blob** - :data:`AUTHORITY_SHA256` and :data:`AUTHORITY_LINE_COUNT` are
-  the measured constants. The on-disk authority must hash and measure to them,
-  the component spec must match its own pair, and the pinned commit must carry
-  the pinned authority blob, so a declared locator is an anchor rather than a
-  decorative string.
+* **the blob** - :data:`PAIR_PINS` holds the measured sha256 and line count of each
+  file of the release pair (`spec/orchestrator_gui.md` and its French mirror, `R-OG-25.2`).
+  Each file on disk must hash and measure to its pin, and the pinned commit must carry
+  the same bytes, so a declared locator is an anchor rather than a decorative string.
 * **the heading set** - the nine security sections are declared as
   ``(document, part, section number, stable prefix)`` locators and compared with
   what the two files actually carry by **set equality**. An absent heading
@@ -53,7 +52,9 @@ from orchestration import delivery, pins, transcripts  # noqa: E402
 
 # The two files the pin covers, derived from the single authority path constant
 # `T1a` landed: no third literal names the authority.
-AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+# The formal text the security checks read (`S1-57`): the release pair is pinned
+# by blob below, not this file.
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
 DOCUMENT_AUTHORITY = AUTHORITY.relative_to(REPO_ROOT).as_posix()
 # --- The pin -----------------------------------------------------------------
 #
@@ -195,8 +196,7 @@ DOCUMENT_AUTHORITY = AUTHORITY.relative_to(REPO_ROOT).as_posix()
 # §20.1 V4`). A value typed here would be a second declaration, and the next
 # re-pin would have to edit the test that is supposed to catch the move.
 PINNED_COMMIT = pins.PINNED_COMMIT
-AUTHORITY_SHA256 = pins.AUTHORITY_SHA256
-AUTHORITY_LINE_COUNT = pins.AUTHORITY_LINE_COUNT
+PAIR_PINS = pins.PINS
 # --- The enumerated security clause set --------------------------------------
 #
 # Each locator is `(document, part, section number, stable prefix)`: the part is
@@ -497,37 +497,40 @@ def pinned_blob(commit, path):
 
 
 class AuthorityBlobPinTests(unittest.TestCase):
-    """The security clause set is pinned to these bytes, and to no other."""
+    """The release pair (`R-OG-25.2`) is pinned to these bytes, and to no other."""
 
-    def test_the_authority_blob_is_the_pinned_blob(self):
-        data = _read(AUTHORITY)
-        self.assertEqual(
-            hashlib.sha256(data).hexdigest(),
-            AUTHORITY_SHA256,
-            "the authority's blob moved: re-pin it, or restore it. A verdict "
-            "taken at the previous blob is void for this one; see AGENTS.md, "
-            "the specification-custodianship section, and "
-            "docs/tasks/spec-blob-pin.md section 5 for the procedure",
-        )
-        self.assertEqual(
-            len(data.decode("utf-8").splitlines()),
-            AUTHORITY_LINE_COUNT,
-            "the authority's line count moved with, or instead of, its blob",
-        )
+    def test_each_file_of_the_pair_is_the_pinned_blob(self):
+        for name, (sha256, lines) in PAIR_PINS.items():
+            path = REPO_ROOT / "spec" / name
+            with self.subTest(file=name):
+                data = _read(path)
+                self.assertEqual(
+                    hashlib.sha256(data).hexdigest(), sha256,
+                    f"spec/{name} moved: re-pin the pair, or restore it. A verdict taken at "
+                    "the previous blob is void for this one; see AGENTS.md, the "
+                    "specification-custodianship section, and docs/tasks/spec-blob-pin.md",
+                )
+                self.assertEqual(
+                    len(data.decode("utf-8").splitlines()), lines,
+                    f"spec/{name} line count moved with, or instead of, its blob",
+                )
 
-    def test_the_pinned_commit_carries_the_pinned_authority_blob(self):
-        measured = pinned_blob(PINNED_COMMIT, DOCUMENT_AUTHORITY)
-        if measured is None:
-            self.skipTest(
-                f"git cannot read {PINNED_COMMIT}:{DOCUMENT_AUTHORITY} here; the "
-                "on-disk assertion above still holds"
-            )
-        self.assertEqual(
-            measured,
-            (AUTHORITY_SHA256, AUTHORITY_LINE_COUNT),
-            "the pinned commit must carry the pinned blob, or the locator names "
-            "a different text than this module asserts",
-        )
+    def test_the_pinned_commit_carries_the_pinned_pair(self):
+        for name, (sha256, lines) in PAIR_PINS.items():
+            document = (pins.AUTHORITY_PATH.parent / name).as_posix()
+            with self.subTest(file=name):
+                measured = pinned_blob(PINNED_COMMIT, document)
+                if measured is None:
+                    self.skipTest(
+                        f"git cannot read {PINNED_COMMIT}:{document} here; the on-disk "
+                        "assertion above still holds"
+                    )
+                self.assertEqual(
+                    measured, (sha256, lines),
+                    "the pinned commit must carry the pinned blob, or the pin names "
+                    "a different text than this module asserts",
+                )
+
 
 class SecurityHeadingSetTests(unittest.TestCase):
     """The security heading set is closed, and the set equality is what closes it."""

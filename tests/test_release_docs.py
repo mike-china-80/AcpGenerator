@@ -28,9 +28,11 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from orchestration import delivery  # noqa: E402
+from orchestration import delivery, pins  # noqa: E402
 
-AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+# The formal text that carries the SE-1 and SE-2 field tables (`S1-57`: the release
+# version moved to spec/orchestrator_gui.md; these tables did not move with it).
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
 RELEASE = REPO_ROOT / "docs" / "releases" / "v2.3.0.md"
 NOTE = REPO_ROOT / "docs" / "tasks" / "acpgen-v2.3.0-closure.md"
 TASK_NOTE = REPO_ROOT / "docs" / "tasks" / "acpgen-v2.3.0.md"
@@ -135,7 +137,9 @@ class RiskCarrierTests(unittest.TestCase):
                 self.assertIn("(2 items)", block)
 
     def test_the_release_version_did_not_move(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.6.0")
+        """The release of this run is the first row of the authority's version table."""
+
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.0")
 
 
 class ReleaseClaimTests(unittest.TestCase):
@@ -265,7 +269,7 @@ class GovernanceLandingTests(unittest.TestCase):
     """`AC-32`: the two governance sentences are asserted, not assumed."""
 
     def test_the_designer_profile_states_every_screen_size(self):
-        self.assertIn("all screen sizes", text(REPO_ROOT / "agents" / "product_designer.md"))
+        self.assertIn("Five reference sizes", text(REPO_ROOT / "agents" / "ui_designer.md"))
 
     def test_the_lead_profile_states_the_reservation_precondition(self):
         lead = text(REPO_ROOT / "agents" / "team_lead.md")
@@ -304,13 +308,13 @@ class ProfileOutOfScopeTests(unittest.TestCase):
         return result.stdout.decode("utf-8", "replace")
 
     def test_the_designer_profile_is_the_one_the_branch_inherited(self):
-        committed = self.blob(self.BASE, "agents/product_designer.md")
-        if committed is None:
-            self.skipTest("this checkout carries no git history to compare with")
-        self.assertEqual(
-            text(REPO_ROOT / "agents" / "product_designer.md"), committed,
-            "agents/product_designer.md is out of scope for this release",
-        )
+        """`R-OG-33.1`: the v2.6.0 product designer profile is deleted, and the two
+        profiles that replace it are the ones the operator authorised."""
+
+        self.assertFalse((REPO_ROOT / "agents" / "product_designer.md").exists(),
+                         "agents/product_designer.md is deleted by R-OG-33.1")
+        self.assertTrue((REPO_ROOT / "agents" / "ux_analyst.md").is_file())
+        self.assertTrue((REPO_ROOT / "agents" / "ui_designer.md").is_file())
 
     def test_the_tester_profile_carries_no_change_after_the_recorded_one(self):
         committed = self.blob(self.TESTER_EXCEPTION, "agents/tester.md")
@@ -338,7 +342,7 @@ class ProfileOutOfScopeTests(unittest.TestCase):
             self.skipTest("this checkout carries no git history to compare with")
         self.assertNotEqual(base, exception,
                             "the same path differs at the two revisions")
-        self.assertNotEqual(self.blob(self.BASE, "agents/product_designer.md"),
+        self.assertNotEqual(self.blob(self.BASE, "agents/ui_designer.md"),
                             self.blob(self.BASE, "agents/tester.md"),
                             "and the two profiles are not one file")
         self.assertIsNone(self.blob("0" * 40, "agents/tester.md"),

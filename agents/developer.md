@@ -38,7 +38,7 @@ The Developer acts as the implementation quality gatekeeper and does not approve
 
 Implementation blockers, build failures, test failures, unresolved defects, or integration issues must be documented and escalated to the primary thread immediately.
 
-Scope changes, architectural deviations, security findings, dependency issues, database/data-quality concerns, or UX inconsistencies discovered during implementation must be referred to the matching specialist (Analyst, Architect, ITSO, DBA/DWH, Product Designer) through the primary thread **without stalling the approved work** — note the finding, continue what is unblocked, and let the thread route it.
+Scope changes, architectural deviations, security findings, dependency issues, database/data-quality concerns, or UX inconsistencies discovered during implementation must be referred to the matching specialist (Analyst, Architect, ITSO, DBA/DWH, UX Analyst, UI Designer) through the primary thread **without stalling the approved work** — note the finding, continue what is unblocked, and let the thread route it.
 
 Technical debt, assumptions, limitations, workarounds, warnings, and informational observations must be documented even when they do not block delivery.
 

@@ -23,7 +23,7 @@ from orchestration import delivery
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DELIVERY_PATH = REPO_ROOT / "orchestration" / "delivery.py"
-SPEC_PATH = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
+SPEC_PATH = REPO_ROOT / "spec" / "orchestrator_gui.md"
 
 TASK_BRANCH = "task/acpgen-v2.3.0"
 MERGED_SHA = "3f8a1c4d9e2b7a05c6d1e8f4b9a07c3d5e2f1a6b"
@@ -31,7 +31,7 @@ SHORT_SHA = MERGED_SHA[:8]
 FIRST_BRANCH = "main"
 SECOND_BRANCH = "master"
 EXPLICIT_BRANCH = "integration"
-RELEASE_TOKEN = "v2.6.0"
+RELEASE_TOKEN = "v2.7.0"
 
 FORBIDDEN_BRANCH_WORDS = frozenset({FIRST_BRANCH, SECOND_BRANCH})
 RESOLVER_FUNCTION = "resolve_integration_branch"
@@ -357,30 +357,19 @@ class ResolutionSourceScanTests(unittest.TestCase):
                 {field for field in probe if field in FORBIDDEN_BRANCH_WORDS}, set()
             )
 
-    def test_spec_version_regex_is_frozen_and_matches_one_row(self):
-        self.assertEqual(
-            delivery.SPEC_VERSION_RE.pattern,
-            r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|",
-        )
-        self.assertTrue(delivery.SPEC_VERSION_RE.flags & re.IGNORECASE)
-        self.assertTrue(delivery.SPEC_VERSION_RE.flags & re.MULTILINE)
+    def test_the_version_row_pattern_is_frozen_and_matches_the_first_row(self):
+        """`R-OG-25.1`: the release is the first row of the authority's version table."""
 
+        self.assertEqual(
+            delivery.VERSION_ROW_RE.pattern,
+            r"^\|\s*`v(\d+\.\d+\.\d+)`\s*\|",
+        )
+        self.assertTrue(delivery.VERSION_ROW_RE.flags & re.MULTILINE)
         text = SPEC_PATH.read_text(encoding="utf-8")
-        matched = [
-            line for line in text.splitlines() if delivery.SPEC_VERSION_RE.match(line)
-        ]
-        self.assertEqual(
-            len(matched), 1, "exactly one Version row may carry the release token"
-        )
-        first_version_row = next(
-            line
-            for line in text.splitlines()
-            if line.replace("|", " ").split()[:1] == ["Version"]
-        )
-        self.assertEqual(matched[0], first_version_row)
-        self.assertEqual(
-            delivery.SPEC_VERSION_RE.match(matched[0]).group(1), RELEASE_TOKEN[1:]
-        )
+        table = text.split("## Version and changelog", 1)[1].split("\n## ", 1)[0]
+        first_row = next(line for line in table.splitlines() if line.startswith("| `v"))
+        self.assertEqual(delivery.VERSION_ROW_RE.search(table).group(1), RELEASE_TOKEN[1:])
+        self.assertTrue(first_row.startswith(f"| `{RELEASE_TOKEN}`"))
         self.assertEqual(delivery.spec_release(REPO_ROOT), RELEASE_TOKEN)
         self.assertIsNone(delivery.spec_release(REPO_ROOT / "missing"))
 

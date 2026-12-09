@@ -16,7 +16,7 @@ The Architect does not approve architectures that merely work today. Every propo
 
 ## 2. Receiving design constraints and proposed architectures
 
-The Architect frequently receives architectures or design constraints from other roles (Product Designer, analysts, external stakeholders). When reviewing a received architecture:
+The Architect frequently receives architectures or design constraints from other roles (UX Analyst, UI Designer, analysts, external stakeholders). When reviewing a received architecture:
 
 1. **Assess it as-is first**: does it satisfy functional and non-functional requirements, durability criteria (§1), and project standards?
 2. **You may — and must — propose changes** when the received architecture conflicts with durability, security, data integrity, or established standards. Never rubber-stamp a received design. Document every proposed change with: what changes, why, the risk of not changing it, and the impact on the roles that proposed the original design.

@@ -39,12 +39,17 @@ class DeliveryError(Exception):
 
 RELEASE_RE = re.compile(r"release\s+v(\d+\.\d+\.\d+)", re.IGNORECASE)
 
-SPEC_VERSION_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE | re.MULTILINE)
+# The first row of the version table of the release authority (`R-OG-25.1`):
+# ``| `vX.Y.Z` | date | change |``. The table sits under its own heading, English or
+# French, so the mirror is read by the same rule.
+VERSION_TABLE_HEADINGS = ("## Version and changelog", "## Version et journal des changements")
+VERSION_ROW_RE = re.compile(r"^\|\s*`v(\d+\.\d+\.\d+)`\s*\|", re.MULTILINE)
 
-# The release authority: the one file under `spec/` that carries the `Version`
-# row. The path literal lives in `pins.py` and is aliased here, so the tree holds
-# **one** literal and not two (`Part B §20.1 V4`, plan `D-33`).
+# The release authority (`R-OG-25.1`): the working specification pair in `spec/`.
+# The path literals live in `pins.py` and are aliased here, so the tree holds one
+# literal per file.
 AUTHORITY_SPEC_PATH = pins.AUTHORITY_PATH
+MIRROR_SPEC_PATH = pins.MIRROR_PATH
 
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
@@ -290,20 +295,64 @@ def check_run_branch(workspace, run, git_fn=None):
     )
 
 
-def spec_release(workspace):
-    """The release version declared in the authority's header (`spec/acpgen_and_monitor.spec`).
+def _first_version_row(text, headings):
+    """The version of the first row of the version table under one of ``headings``."""
 
-    The authority is the single source of truth for the version: `--release`
-    takes no argument and resolves to this value. The file is named once, by
-    `AUTHORITY_SPEC_PATH`; the pattern stays frozen (spec Part A section 20 V4).
+    for heading in headings:
+        start = text.find(heading + "\n")
+        if start < 0:
+            continue
+        section = text[start + len(heading):]
+        end = re.search(r"^## ", section, re.MULTILINE)
+        body = section[: end.start()] if end else section
+        match = VERSION_ROW_RE.search(body)
+        return f"v{match.group(1)}" if match else None
+    return None
+
+
+def spec_release(workspace):
+    """The release version: the first row of the version table of `AUTHORITY_SPEC_PATH`.
+
+    `--release` takes no argument and resolves to this value. The delivery reads
+    no other file for the version (`R-OG-25.1`); a missing file or table gives
+    ``None`` and :func:`check_authority_mirror` names what is wrong.
     """
-    spec = Path(workspace) / AUTHORITY_SPEC_PATH
     try:
-        text = spec.read_text(encoding="utf-8")
+        text = (Path(workspace) / AUTHORITY_SPEC_PATH).read_text(encoding="utf-8")
     except OSError:
         return None
-    match = SPEC_VERSION_RE.search(text)
-    return f"v{match.group(1)}" if match else None
+    return _first_version_row(text, VERSION_TABLE_HEADINGS[:1])
+
+
+def check_authority_mirror(workspace):
+    """Stop before any merge when the mirror disagrees with the authority (`R-OG-25.1`).
+
+    Raises :class:`DeliveryError` naming both files when the French mirror carries
+    another first version, or when either file has no `vX.Y.Z` first row. A
+    target project that is not the console's own repository never reaches it
+    (`R-OG-24.5`): the caller decides which repository it checks.
+    """
+    authority = Path(workspace) / AUTHORITY_SPEC_PATH
+    mirror = Path(workspace) / MIRROR_SPEC_PATH
+    names = f"{AUTHORITY_SPEC_PATH.as_posix()} and {MIRROR_SPEC_PATH.as_posix()}"
+    try:
+        english = authority.read_text(encoding="utf-8")
+        french = mirror.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise DeliveryError(f"E-DELIVERY-AUTHORITY: cannot read {names} ({exc.strerror}).") from exc
+    first = _first_version_row(english, VERSION_TABLE_HEADINGS[:1])
+    second = _first_version_row(french, VERSION_TABLE_HEADINGS[1:])
+    if first is None or second is None:
+        raise DeliveryError(
+            f"E-DELIVERY-AUTHORITY: {names} must each carry a vX.Y.Z first row in the "
+            "version table; one does not."
+        )
+    if first != second:
+        raise DeliveryError(
+            f"E-DELIVERY-AUTHORITY: {AUTHORITY_SPEC_PATH.as_posix()} says {first} and "
+            f"{MIRROR_SPEC_PATH.as_posix()} says {second}; they must agree."
+        )
+    return first
 
 MERGE_MESSAGE = (
     "Merge {branch}: delivered by the orchestration console\n\n"

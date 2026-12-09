@@ -130,5 +130,5 @@ CONTROL_DOCUMENTS = ("/launch",)
 
 # The authority's own counts at the `v2.5.0` pin (`S1-48`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 56
+LAST_S1_ITEM = 58
 LAST_REQUIREMENT = "R-A-62"
