@@ -74,7 +74,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from .backends import LAUNCH_STEPS
+from .backends import CATALOGUE_VERSION, LAUNCH_STEPS, catalogue_path, read_catalogue
 from .state import Store, WorkflowError, resolve_choices, token_prefix
 from .web import gate, views_json
 
@@ -108,7 +108,7 @@ STATE_FILE_NAME = "state.sqlite3"
 #: Every action the served tier may ask for (`R-OG-10.6`, amended by `S1-45`):
 #: the three run-control families of v2.4.0, then the usage probe, the provider
 #: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
-ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model")
+ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue")
 
 #: The three verbs run control admits (`R-OG-14.3`).
 CONTROL_VERBS = ("stop", "resume", "retry")
@@ -268,6 +268,37 @@ USAGE_INTERVAL_SECONDS = 30.0
 #: has to hold for a failing CLI too, or every load of a page whose provider is
 #: uninstalled would spawn seven children.
 USAGE_STAMP_VERSION = 1
+
+#: One agent's measured model catalogue, read back from the layout
+#: :mod:`orchestration.backends` states once (`R-OG-20.5`, `S1-53`): this module is
+#: the only writer, and the console is a reader.
+#: The two sources of a catalogue, in the clause's own order: the agent's listing
+#: command, then its configuration on this machine. `NO_CATALOGUE` means neither
+#: answered, and the field then offers that agent's default and its reason.
+CATALOGUE_SOURCE_LISTING = "listing command"
+CATALOGUE_SOURCE_CONFIG = "agent configuration"
+NO_CATALOGUE = "no catalogue read"
+REFUSAL_NO_CATALOGUE = "This agent's model catalogue could not be read on this machine."
+#: The one listing command this build has verified (`S1-53`, `RS-391`). The other
+#: agents take no `models` subcommand on this host, so spawning one would be a
+#: child that answers an error - the catalogue says so instead.
+AGENT_MODEL_COMMANDS = {
+    "opencode": ("opencode", "models"),
+}
+#: A listing child is bounded like a status command: one constant argv, no stdin,
+#: the minimal environment, and a wait that ends it.
+CATALOGUE_TIMEOUT_SECONDS = 10.0
+#: The configuration files an agent keeps its models in, by kind (`R-OG-20.5`'s
+#: "its configuration" limb). Read on load, never executed: no egress.
+AGENT_MODEL_FILES = {
+    "vibe": (".vibe", "config.json"),
+    "claude": (".claude", "settings.json"),
+    "codex": (".codex", "config.json"),
+    "qwen": (".qwen", "settings.json"),
+    "kimi": (".kimi", "config.json"),
+    "opencode": (".config", "opencode", "opencode.json"),
+    "antigravity": (".antigravity", "config.json"),
+}
 
 #: A status command is bounded: a CLI that never answers is killed and the card
 #: says so (`R-OG-17.3`), never a probe that holds the service.
@@ -588,6 +619,8 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None):
             return provider_action(root, request, spawn=spawn)
         if action == "model":
             return model_action(root, request)
+        if action == "catalogue":
+            return catalogue_action(root, request, spawn=spawn)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -1230,6 +1263,129 @@ def count_models(text):
     """The number of model names a listing report carries (`R-OG-12.6`)."""
 
     return len([line for line in str(text).splitlines() if line.strip()])
+
+
+def config_models(kind, home=None):
+    """The models an agent's own configuration names, read and never executed.
+
+    `R-OG-20.5`'s second form: the catalogue the CLI keeps on this machine. A file
+    that is absent or unparsable names nothing, which is not an error - the listing
+    command has already been tried.
+    """
+
+    relative = AGENT_MODEL_FILES.get(kind)
+    if relative is None:
+        return []
+    base = Path(home) if home else Path.home()
+    try:
+        payload = json.loads((base.joinpath(*relative)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            models = node.get("models")
+            if isinstance(models, list):
+                for entry in models:
+                    if isinstance(entry, str) and entry.strip():
+                        found.append(entry.strip())
+                    elif isinstance(entry, dict) and entry.get("id"):
+                        found.append(str(entry["id"]))
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(payload)
+    return found
+
+
+def listing_models(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS):
+    """The models the agent's own listing command reports, or ``None``.
+
+    Only a kind in :data:`AGENT_MODEL_COMMANDS` is spawned: the others take no such
+    subcommand on this host, so running one would be a child that answers an error
+    (`S1-53`).
+    """
+
+    argv = AGENT_MODEL_COMMANDS.get(kind)
+    if argv is None:
+        return None
+    spawn = subprocess.Popen if spawn is None else spawn
+    try:
+        child = spawn(
+            list(argv),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=_environment(),
+        )
+    except OSError:
+        return None
+    try:
+        output, _error = child.communicate(timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        try:
+            child.kill()
+            child.communicate(timeout=timeout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return None
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", "replace")
+    return [line.strip() for line in (output or "").splitlines() if line.strip()]
+
+
+def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None):
+    """One agent's catalogue: measured by the service, never by a render.
+
+    A load reads the stored catalogue and, absent one, measures it from the files
+    the agent keeps here - no child, no egress. An explicit Refresh runs the one
+    verified listing command and writes the result; a kind with no listing command
+    is not spawned at all and its catalogue states the reason instead.
+    """
+
+    if not refresh:
+        stored = read_catalogue(root, kind)
+        if stored is not None:
+            return stored
+    models = listing_models(kind, spawn=spawn)
+    source = CATALOGUE_SOURCE_LISTING
+    reason = ""
+    if models is None:
+        models = config_models(kind, home=home)
+        source = CATALOGUE_SOURCE_CONFIG
+        if not models:
+            source = NO_CATALOGUE
+            reason = REFUSAL_NO_CATALOGUE
+    payload = {
+        "version": CATALOGUE_VERSION,
+        "kind": kind,
+        "read_at": _utc_now() if now is None else str(now),
+        "source": source,
+        "models": models,
+        "reason": reason,
+    }
+    write_json_owner_only(catalogue_path(root, kind), payload)
+    return payload
+
+
+def catalogue_action(root, request, spawn=None):
+    """`catalogue`: measure one agent's models (`R-OG-20.5`'s Refresh).
+
+    A read of the agent's own catalogue, and the one place that may run its
+    listing command. It writes the catalogue sidecar and nothing else: no run, no
+    audit row, no provider file.
+    """
+
+    kind = request.get("kind")
+    if not isinstance(kind, str) or not kind or "/" in kind or kind.startswith("."):
+        return {"code": BAD_REQUEST, "reason": "Unknown agent."}
+    payload = agent_catalogue(root, kind, refresh=True, spawn=spawn)
+    return {"code": OK, "kind": kind, "catalogue": payload}
 
 
 def choice_path(root, slug):

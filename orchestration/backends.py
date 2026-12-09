@@ -69,6 +69,47 @@ def available_models(kind):
     return None
 
 
+#: One agent's measured catalogue under the console root (`R-OG-20.5`, `S1-53`):
+#: `{version, kind, read_at, source, models, reason}`, owner-only. The layout is
+#: stated here once because two tiers read it - the write service that measures it
+#: and the console that refuses a model against it - and only one may write it.
+CATALOGUE_DIRECTORY = "catalogue"
+CATALOGUE_VERSION = 1
+
+
+def catalogue_path(root, kind):
+    """Where one agent's measured catalogue lives (`R-OG-20.5`)."""
+
+    return Path(root) / CATALOGUE_DIRECTORY / f"{kind}.json"
+
+
+def read_catalogue(root, kind):
+    """One stored catalogue of this build, or ``None`` when there is none."""
+
+    try:
+        payload = json.loads(catalogue_path(root, kind).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != CATALOGUE_VERSION:
+        return None
+    if not isinstance(payload.get("models"), list):
+        return None
+    return payload
+
+
+def catalogue_models(root, kind):
+    """The model names one agent's catalogue carries, or ``None`` when unmeasured.
+
+    ``None`` and ``[]`` are different answers: *not measured* refuses no choice,
+    while a measured empty list is "this agent lists nothing".
+    """
+
+    payload = read_catalogue(root, kind)
+    if payload is None:
+        return None
+    return [str(model) for model in payload["models"]]
+
+
 def select_model(kind, model, available=None):
     """``(argv, refusal)`` for one step's model on one agent, exactly one non-``None``.
 

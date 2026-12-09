@@ -79,7 +79,7 @@ FIGURE_PAIR = re.compile(r"`(test_[a-z0-9_]+)` (\d+)")
 #: The note's 3.11.16 census section, and one row of its table:
 #: ``| `test_carrier_figures` | 27 OK | collects and passes | n/a |`` (`RV-5`).
 CENSUS_SECTION = re.compile(
-    r"^### The 3\.11\.16 census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
+    r"^### The [0-9.]+ census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
 )
 CENSUS_ROW = re.compile(r"^\| `(test_[a-z0-9_]+)` \| (\d+) OK \|", re.MULTILINE)
 

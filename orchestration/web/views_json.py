@@ -331,6 +331,37 @@ def launch_models(kind):
     return list(listing), ""
 
 
+def catalogue(root, kind):
+    """`GET /api/catalogue/{kind}`: one agent's measured catalogue (`R-OG-20.5`).
+
+    The combo box is filled from this projection and never from a list a builder
+    typed. ``models`` is the measured list - possibly empty - and ``measured`` is
+    false when no catalogue was read at all, in which case the field offers the
+    agent's default model and states ``reason``.
+    """
+
+    from .. import bridge
+
+    payload = bridge.read_catalogue(root, kind)
+    if payload is None:
+        return {
+            "kind": kind,
+            "measured": False,
+            "models": [],
+            "source": "",
+            "read_at": "",
+            "reason": bridge.REFUSAL_NO_CATALOGUE,
+        }
+    return {
+        "kind": kind,
+        "measured": payload.get("source") != bridge.NO_CATALOGUE,
+        "models": [mask(str(model)) for model in payload.get("models") or []],
+        "source": mask(str(payload.get("source") or "")),
+        "read_at": mask(str(payload.get("read_at") or "")),
+        "reason": mask(str(payload.get("reason") or "")),
+    }
+
+
 def step_duration(step):
     """A step's elapsed seconds, or ``None`` when it has not finished (`19.1`).
 

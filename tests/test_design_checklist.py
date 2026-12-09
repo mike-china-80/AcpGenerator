@@ -173,6 +173,7 @@ COMPONENT_NAMES = frozenset(
         "recommended-marker",
         "option-row",
         "question-block",
+        "model-combo-box",
         # The seven components of the orchestrator web console (`W7`, v2.4.0,
         # `RD-86`): the substrate is widened in the commit that creates the need,
         # so a page component that ships with no row here reddens.

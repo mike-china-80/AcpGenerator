@@ -87,7 +87,7 @@ EXPECTED = {
     "/profiles/{id}": 1,
     "/providers": 31,
     "/ollama": 4,
-    "/launch": 17,
+    "/launch": 22,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of
@@ -105,6 +105,7 @@ VERBS_BY_ROUTE = {
     "/api/providers/{id}/usage": ("usage",),
     "/api/providers/{id}/action": ("test", "use", "mode"),
     "/api/ollama/models/{name}/action": ("measure", "download", "uninstall", "stop"),
+    "/api/catalogue/{id}/action": ("refresh",),
 }
 
 #: The script's own toggle, exempt by a declared reason (`RS-401`): its effect is

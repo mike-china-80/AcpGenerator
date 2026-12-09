@@ -17,6 +17,7 @@ from .backends import (
     AGENT_KINDS, AGENT_STEPS, Codex, VibeAcp, acp_steps, agent_server_command,
     default_agent_kind, parse_outcome, run_acp, step_prompt,
 )
+
 from . import backends as backends_module
 from .mcp import serve
 from .state import PHASES, Heartbeat, Store, WorkflowError
@@ -404,7 +405,14 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         if model_choice:
-            _argv, refusal = backends_module.select_model(kind, model_choice)
+            # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
+            # model it no longer carries, by name. A catalogue this build has not
+            # measured is ``None`` and refuses nothing (`RS-265`), so an unmeasured
+            # console never blocks a choice it cannot check.
+            _argv, refusal = backends_module.select_model(
+                kind, model_choice,
+                available=backends_module.catalogue_models(store.directory, kind),
+            )
             if refusal is not None:
                 # `R-OG-20.4`: a model this agent cannot be told to use - or no
                 # longer lists - fails the step by name; falling back to the

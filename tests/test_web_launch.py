@@ -193,9 +193,16 @@ class ReflowTests(unittest.TestCase):
         block = self.stylesheet.split(".transcript,", 1)[1].split("}", 1)[0]
         self.assertIn("overflow-wrap: anywhere", block)
 
-    def test_a_wide_table_and_a_pre_scroll_inside_main(self):
+    def test_the_table_scrolls_inside_main_and_a_pre_wraps(self):
+        """`R-OG-22.3`: `main` is the one scroll container, and a `pre` wraps.
+
+        v2.5.0 made `pre` a second scroll container, so a profile's long line
+        scrolled its own block instead of wrapping; `W3` of v2.6.0 moves it.
+        """
+
         self.assertIn("main {\n  overflow-x: auto;\n}", self.stylesheet)
-        self.assertIn("pre {\n  overflow-x: auto;\n}", self.stylesheet)
+        self.assertNotIn("pre {\n  overflow-x: auto;\n}", self.stylesheet)
+        self.assertIn("white-space: pre-wrap", self.stylesheet)
 
 
 class FocusTests(unittest.TestCase):
@@ -248,6 +255,114 @@ class ApplyToAllTests(unittest.TestCase):
             measured = server.render_launch_page("127.0.0.1:1", "OK")
         self.assertIn('disabled', body, "this host cannot drive an agent")
         self.assertNotIn('data-choice="model" disabled', measured)
+
+
+class CatalogueTests(unittest.TestCase):
+    """`R-OG-20.5`: the model field is a combo box over a measured catalogue.
+
+    The list comes from the agent's own catalogue - its listing command or the
+    configuration it keeps on this machine - and never from a list a builder typed.
+    One agent with three models fills three entries, a second agent's catalogue is
+    a different list, an agent whose catalogue could not be read states the reason
+    and offers only its default, and a model outside the list is refused by name.
+    """
+
+    def setUp(self):
+        import tempfile
+
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.root.mkdir()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def write(self, kind, models, source="listing command", read_at="2026-12-09T10:00:00Z"):
+        from orchestration import backends
+
+        path = backends.catalogue_path(self.root, kind)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            bridge.json.dumps({
+                "version": backends.CATALOGUE_VERSION,
+                "kind": kind,
+                "read_at": read_at,
+                "source": source,
+                "models": models,
+                "reason": "" if models else bridge.REFUSAL_NO_CATALOGUE,
+            }),
+            encoding="utf-8",
+        )
+
+    def test_a_measured_catalogue_fills_the_combo_box_and_shows_its_time(self):
+        self.write("vibe", ["large-1", "fast-2", "flash-3"])
+        body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
+        for model in ("large-1", "fast-2", "flash-3"):
+            with self.subTest(model=model):
+                self.assertIn(f'<option value="{model}">', body)
+        self.assertIn("2026-12-09T10:00:00Z", body, "the reading states its time")
+        self.assertEqual(body.count("<datalist"), 5, "one list per step")
+
+    def test_a_second_agent_s_catalogue_is_a_different_list(self):
+        self.write("vibe", ["large-1", "fast-2", "flash-3"])
+        self.write("codex", ["gpt-5", "gpt-5-mini"])
+        first = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
+        self.assertNotIn("gpt-5", first, "the form lists the chosen agent's models")
+        from orchestration.web import views_json
+
+        swapped = views_json.catalogue(self.root, "codex")
+        self.assertEqual(swapped["models"], ["gpt-5", "gpt-5-mini"])
+        self.assertIn('data-catalogue="plan"', first, "the field reloads on change")
+
+    def test_an_unreadable_catalogue_states_its_reason(self):
+        body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
+        self.assertIn("model catalogue could not be read on this machine", body)
+        self.assertEqual(body.count("<datalist id=\"models-plan\"></datalist>"), 1,
+                         "an unreadable catalogue offers no model entry")
+
+    def test_a_model_outside_the_measured_list_is_refused_by_name(self):
+        from orchestration import backends
+
+        self.write("vibe", ["large-1"])
+        available = backends.catalogue_models(self.root, "vibe")
+        self.assertEqual(available, ["large-1"])
+        _argv, refusal = backends.select_model("vibe", "flash-9", available=available)
+        self.assertIsNotNone(refusal, "a datalist is not a constraint")
+        self.assertIn("flash-9", refusal)
+        self.assertIsNone(backends.select_model("vibe", "large-1", available=available)[1])
+
+    def test_an_unmeasured_catalogue_refuses_no_choice(self):
+        from orchestration import backends
+
+        self.assertIsNone(backends.catalogue_models(self.root, "vibe"))
+        self.assertIsNone(backends.select_model("vibe", "anything", available=None)[1])
+
+    def test_only_the_one_verified_listing_command_is_spawned(self):
+        calls = []
+
+        class Stub:
+            def __init__(self, *args, **kwargs):
+                calls.append(args[0])
+
+            def communicate(self, timeout=None):
+                return b"m1\nm2\n", b""
+
+        self.assertIsNone(bridge.listing_models("claude", spawn=Stub))
+        self.assertIsNone(bridge.listing_models("codex", spawn=Stub))
+        self.assertEqual(calls, [], "no subcommand that this host does not have")
+        self.assertEqual(bridge.listing_models("opencode", spawn=Stub), ["m1", "m2"])
+        self.assertEqual(calls, [["opencode", "models"]])
+
+    def test_the_configuration_form_reads_a_file_and_never_executes(self):
+        import json
+        import tempfile as temp
+
+        with temp.TemporaryDirectory() as home:
+            target = Path(home) / ".vibe" / "config.json"
+            target.parent.mkdir(parents=True)
+            target.write_text(json.dumps({"models": ["cfg-1", {"id": "cfg-2"}]}), encoding="utf-8")
+            self.assertEqual(bridge.config_models("vibe", home=home), ["cfg-1", "cfg-2"])
+        self.assertEqual(bridge.config_models("vibe", home="/nonexistent-home"), [])
 
 
 if __name__ == "__main__":

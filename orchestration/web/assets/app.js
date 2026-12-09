@@ -334,6 +334,26 @@
         });
       return;
     }
+    if (pending.scope === "catalogue") {
+      /* `R-OG-20.5`: one agent's catalogue, measured by the service on this
+       * explicit Refresh. The typed model is never cleared and no focus moves. */
+      window.fetch("/api/catalogue/" + encodeURIComponent(pending.name) + "/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verb: "refresh", confirm: true })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          var payload = reply.catalogue || {};
+          fillCatalogue(pending.step, payload);
+          announce([pending.name + " catalogue: " +
+            (payload.models || []).length + " models."]);
+        })
+        .catch(function () {
+          announce(["The catalogue could not be read."]);
+        });
+      return;
+    }
     if (pending.scope === "provider") {
       var suffix = pending.verb === "usage" ? "/usage" : "/action";
       var body = pending.verb === "usage"
@@ -434,6 +454,49 @@
         });
     });
   }
+
+  /* `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
+   * catalogue. Changing the agent reloads the list from that agent's sidecar, and
+   * a catalogue the service could not read leaves the field with the agent's
+   * default and the reason. Nothing here ever clears a value a person typed. */
+  function fillCatalogue(step, payload) {
+    var list = document.getElementById("models-" + step);
+    if (list) {
+      while (list.firstChild) {
+        list.removeChild(list.firstChild);
+      }
+      (payload.models || []).forEach(function (model) {
+        var option = document.createElement("option");
+        option.value = model;
+        list.appendChild(option);
+      });
+    }
+    var slot = document.querySelector('[data-catalogue-for="' + step + '"]');
+    if (slot) {
+      text(slot, payload.read_at && payload.measured
+        ? "Read from " + payload.source + " at " + payload.read_at + "."
+        : (payload.reason || ""));
+    }
+  }
+
+  function loadCatalogue(step, kind) {
+    if (!step || !kind) {
+      return;
+    }
+    window.fetch("/api/catalogue/" + encodeURIComponent(kind), {
+      headers: { Accept: "application/json" }, cache: "no-store"
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (payload) { fillCatalogue(step, payload || {}); })
+      .catch(function () { /* the field keeps what it had */ });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue]"),
+    function (select) {
+      select.addEventListener("change", function () {
+        loadCatalogue(select.getAttribute("data-catalogue"), select.value);
+      });
+    });
 
   if (document.querySelector("article[data-provider]")) {
     primeUsage();

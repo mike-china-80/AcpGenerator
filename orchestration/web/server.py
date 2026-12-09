@@ -89,6 +89,7 @@ ROUTE_TABLE = (
     ("/api/profiles/{id}", ("HEAD", "GET"), "json:profile", JSON_TYPE),
     ("/api/providers", ("HEAD", "GET"), "json:providers", JSON_TYPE),
     ("/api/ollama", ("HEAD", "GET"), "json:ollama", JSON_TYPE),
+    ("/api/catalogue/{id}", ("HEAD", "GET"), "json:catalogue", JSON_TYPE),
     ("/api/runs", ("HEAD", "GET"), "json:runs", JSON_TYPE),
     ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
     ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
@@ -105,6 +106,7 @@ ROUTE_TABLE = (
     ("/api/providers/{id}/usage", ("POST",), "mutate:usage", JSON_TYPE),
     ("/api/providers/{id}/action", ("POST",), "mutate:provider", JSON_TYPE),
     ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
+    ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -333,6 +335,8 @@ def projection(target, store, params, query, context):
         return views_json.providers(views_json.host_snapshot(context.root))
     if target == "ollama":
         return views_json.ollama(views_json.host_snapshot(context.root))
+    if target == "catalogue":
+        return views_json.catalogue(context.root, params["id"])
     if target == "hub_status":
         return views_json.hub_status(store, context.authority_file)
     if target == "hub_questions":
@@ -684,7 +688,7 @@ def render_control_block(run_id, steps):
     )
 
 
-def render_launch_page(authority, verdict, service=None):
+def render_launch_page(authority, verdict, service=None, root=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -717,21 +721,42 @@ def render_launch_page(authority, verdict, service=None):
     measured = any(available for _name, available, _reason in agents)
     rows = []
     for step in views_json.launch_steps():
-        listing, reason = views_json.launch_models(agents[0][0]) if agents else ([], "")
-        model_note = reason or ""
-        model_disabled = " disabled" if listing is None else ""
+        # `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
+        # measured catalogue, shown with the time of that reading and one Refresh.
+        # A catalogue this build could not read offers the agent's default model
+        # and says why, and the field never accepts a value outside the list.
+        kind = agents[0][0] if agents else ""
+        measured = views_json.catalogue(root, kind) if (kind and root) else None
+        models = measured["models"] if measured else []
+        model_note = (measured["reason"] if measured and not measured["measured"] else "")
+        step_rows = "".join(
+            f'<option value="{_escape(model)}"></option>'
+            for model in models
+        )
+        read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
             f'<fieldset class="one-step" id="step-{_escape(step)}">'
             f"<legend>{_escape(step)}</legend>"
             f'<p><label for="agent-{_escape(step)}">Agent</label> '
             f'<select id="agent-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-choice="agent">{agent_options}</select></p>'
+            f' data-catalogue="{_escape(step)}" data-choice="agent">{agent_options}</select></p>'
             f'<p><label for="model-{_escape(step)}">Model</label> '
             f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-choice="model"{model_disabled} value=""></p>'
+            f' data-choice="model" list="models-{_escape(step)}"'
+            f' value="{_escape(models[0]) if len(models) == 1 else ""}"></p>'
+            f'<datalist id="models-{_escape(step)}">{step_rows}</datalist>'
+            f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
-                f'<p class="reason">Disabled: {_escape(model_note)}</p>'
-                if model_note else ""
+                f"Read from {_escape(measured['source'])} at {_escape(read_at)}."
+                if read_at else _escape(model_note)
+            )
+            + "</p>"
+            + (
+                f'<p><button type="button" class="action" data-action="refresh"'
+                f' data-scope="catalogue" data-name="{_escape(kind)}"'
+                f' data-step="{_escape(step)}"'
+                f' data-route="/api/catalogue/{_escape(kind)}/action">Refresh models'
+                f"</button></p>"
             )
             + "</fieldset>"
         )
@@ -1625,6 +1650,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send(200, render_launch_page(
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
+                root=self.server.root,
             ))
             return
         if target == "providers":
@@ -1762,6 +1788,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         elif target == "model":
             request["model"] = params["name"]
             request["verb"] = payload.get("verb")
+        elif target == "catalogue":
+            # `R-OG-20.5`: one agent's catalogue, measured by the service on an
+            # explicit Refresh. The kind is the path's own segment.
+            request["kind"] = params["id"]
+            request["verb"] = payload.get("verb") or "refresh"
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")

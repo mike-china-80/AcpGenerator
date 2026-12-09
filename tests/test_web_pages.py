@@ -513,6 +513,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 "/api/providers/{id}/usage",
                 "/api/providers/{id}/action",
                 "/api/ollama/models/{name}/action",
+                "/api/catalogue/{id}/action",
             ],
         )
         for pattern in mutating:
