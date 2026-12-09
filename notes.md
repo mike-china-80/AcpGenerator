@@ -127,7 +127,7 @@ Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run
 Split into increments if useful; this run delivers every one of them.
 Work on branch task/orchestrator-gui-v2.7.0 and leave the worktree committed.'
 
-RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
+RUN_ID=$(python -m orchestration create claude "$REQUEST" --phase dev --model haiku | tail -n 1)  # the claude agent (R-OG-32); drop --model for the CLI default
 echo "$RUN_ID" > .acp-orchestrator/last-run-id
 mkdir -p build/previews
 tmux new-session -d -s acpgen270 \
