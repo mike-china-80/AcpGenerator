@@ -46,6 +46,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   when a catalogue cannot be read.
 - Specification of Claude as an agent that runs steps (v2.7.0, R-OG-32): a `claude` agent kind driven through a
   documented non-interactive interface, its models from its own catalogue, the guardrails of the other agents.
+- Two design specialists (v2.7.0, R-OG-33): the profiles `agents/ux_analyst.md` (flow analysis, counted and cited from
+  the application) and `agents/ui_designer.md` (measured mockups, specimens, tokens, states) replace the product designer;
+  the run wires them and writes the flow analyses and the launch page specimen.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

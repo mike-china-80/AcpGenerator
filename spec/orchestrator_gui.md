@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), and Claude can run steps as an agent (R-OG-32). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), Claude can run steps as an agent (R-OG-32), and two design specialists, a UX analyst and a UI designer, replace the product designer (R-OG-33). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1224,3 +1224,45 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 - R-OG-32.5 The behaviour SHALL be covered offline with stub executables and no
   network. *Check:* the suite carries the checks of R-OG-32.1 to 32.4 with no real
   `claude` and no account.
+
+### 33. Two design specialists instead of one (R-OG-33)
+
+- R-OG-33.1 The `product_designer` role SHALL be replaced by two roles with their own
+  profiles: `ux_analyst` (`agents/ux_analyst.md`, the flow dimension: tasks, flows,
+  states and wording, counted and cited from the application as it is) and
+  `ui_designer` (`agents/ui_designer.md`, the visual, interaction and accessibility
+  dimension: measured mockups, specimens, tokens and states). Both profiles are
+  written by the operator's authorisation at the start of this release and are not
+  rewritten by the run; `agents/product_designer.md` SHALL be deleted. The roles
+  become twelve everywhere the eleven were counted: the role table of `AGENTS.md`,
+  `docs/team-workflow.md`, `README.md`, the Profiles page and its gate labels
+  (`UX` and `UI`, R-OG-7), the role section of the launch window (R-OG-20.6), the
+  prompts of `orchestration/backends.py`, the rules of `agents/team_lead.md`, and
+  the count of profiles in the authority (with its re-pin and the spec gate).
+  *Check:* `agents/` carries `ux_analyst.md` and `ui_designer.md` and no
+  `product_designer.md`; a search finds no `product_designer` outside the history
+  under `docs/`; the Profiles page lists twelve roles and the launch window offers
+  each; the suite's profile count reads twelve.
+- R-OG-33.2 The planning rule SHALL consult both roles when a task affects user
+  interaction, a visual interface, terminal presentation or a visual deliverable, in
+  two waves: the `ux_analyst` first, whose flow contract the `ui_designer` then
+  consumes. Each pins its blocking findings into the requirements through the
+  `spec_specialist` like every other specialist (`AGENTS.md`, "Planning"). The
+  recommendation of either, when an operator decision with a recommended option
+  reaches the pre-check, is followed without posing it (`agents/team_lead.md`, rule
+  6). *Check:* the planning prompt names both roles and their order; a stub plan
+  with an interface change records two contributions, or two "no impact" findings.
+- R-OG-33.3 The deliverables SHALL have fixed places: the flow analysis under
+  `docs/design/flows/<task>.md`, the specimens and screenshots under
+  `build/previews/`, and the coverage table (each state of the flow's inventory
+  against the mock that shows it) in the design note. A design with an empty cell
+  in the coverage table SHALL not be approved. *Check:* a test reads the coverage
+  table of each design note and reddens on an empty cell.
+- R-OG-33.4 This run SHALL put the two roles to work on the page it builds: the
+  `ux_analyst` writes the flow analysis of the task "launch a run" and of the task
+  "follow a run and act on it" from the served pages, with the counts, the
+  state inventory and the friction log, and the `ui_designer` delivers the specimen,
+  the redline sheet and the copy deck of the launch page, which R-OG-31 and R-OG-23
+  to R-OG-29 then implement. *Check:* `docs/design/flows/` holds both analyses with
+  a current and a proposed count, and `build/previews/` holds the specimen at
+  320, 768 and 1280 px.

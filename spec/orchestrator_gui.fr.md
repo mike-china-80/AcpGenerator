@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), et Claude peut exécuter des étapes comme agent (R-OG-32). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), Claude peut exécuter des étapes comme agent (R-OG-32), et deux spécialistes du design, un analyste UX et un designer UI, remplacent le product designer (R-OG-33). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -1173,3 +1173,48 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 - R-OG-32.5 Le comportement SHALL être couvert hors ligne avec des exécutables
   bouchons et sans réseau. *Check* : la suite porte les contrôles de R-OG-32.1 à
   32.4 sans vrai `claude` ni compte.
+
+### 33. Deux spécialistes du design au lieu d'un (R-OG-33)
+
+- R-OG-33.1 Le rôle `product_designer` SHALL être remplacé par deux rôles ayant
+  chacun son profil : `ux_analyst` (`agents/ux_analyst.md`, la dimension du flux :
+  tâches, flux, états et formulations, comptés et cités depuis l'application telle
+  qu'elle est) et `ui_designer` (`agents/ui_designer.md`, la dimension visuelle,
+  d'interaction et d'accessibilité : maquettes mesurées, spécimens, jetons et
+  états). Les deux profils sont écrits sur autorisation de l'opérateur au début de
+  cette version et ne sont pas réécrits par le run ; `agents/product_designer.md`
+  SHALL être supprimé. Les rôles passent à douze partout où les onze étaient
+  comptés : le tableau des rôles d'`AGENTS.md`, `docs/team-workflow.md`,
+  `README.md`, la page Profils et ses étiquettes de barrière (`UX` et `UI`,
+  R-OG-7), la section des rôles de la fenêtre de lancement (R-OG-20.6), les prompts
+  d'`orchestration/backends.py`, les règles d'`agents/team_lead.md`, et le compte
+  des profils dans l'autorité (avec son re-pin et la barrière de spécification).
+  *Check* : `agents/` porte `ux_analyst.md` et `ui_designer.md` et aucun
+  `product_designer.md` ; une recherche ne trouve aucun `product_designer` hors de
+  l'historique sous `docs/` ; la page Profils liste douze rôles et la fenêtre de
+  lancement offre chacun ; le compte de profils de la suite se lit douze.
+- R-OG-33.2 La règle de planification SHALL consulter les deux rôles quand une
+  tâche touche l'interaction, une interface visuelle, la présentation du terminal ou
+  un livrable visuel, en deux vagues : l'`ux_analyst` d'abord, dont le contrat de
+  flux est ensuite consommé par l'`ui_designer`. Chacun fait entrer ses
+  constats bloquants dans les exigences par le `spec_specialist` comme tout autre
+  spécialiste (`AGENTS.md`, « Planning »). La recommandation de l'un ou de l'autre,
+  quand une décision d'opérateur à option recommandée atteint la pré-vérification,
+  est suivie sans être posée (`agents/team_lead.md`, règle 6). *Check* : le prompt
+  de planification nomme les deux rôles et leur ordre ; un plan bouchon avec un
+  changement d'interface consigne deux contributions, ou deux constats « no
+  impact ».
+- R-OG-33.3 Les livrables SHALL avoir des places fixes : l'analyse de flux sous
+  `docs/design/flows/<task>.md`, les spécimens et captures sous `build/previews/`, et
+  le tableau de couverture (chaque état de l'inventaire du flux face à la maquette
+  qui le montre) dans la note de design. Un design dont le tableau de couverture
+  a une case vide SHALL ne pas être approuvé. *Check* : un test lit le tableau de
+  couverture de chaque note de design et rougit sur une case vide.
+- R-OG-33.4 Ce run SHALL mettre les deux rôles au travail sur la page qu'il
+  construit : l'`ux_analyst` écrit l'analyse de flux de la tâche « lancer un run » et
+  de la tâche « suivre un run et agir dessus » depuis les pages servies, avec les
+  comptes, l'inventaire des états et le journal des frictions, et l'`ui_designer`
+  livre le spécimen, la feuille de cotes et le livret de textes de la page de
+  lancement, que R-OG-31 et R-OG-23 à R-OG-29 implémentent ensuite. *Check* :
+  `docs/design/flows/` contient les deux analyses avec un compte actuel et un
+  compte proposé, et `build/previews/` contient le spécimen à 320, 768 et 1280 px.
