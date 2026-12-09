@@ -1434,6 +1434,89 @@ row, no floor move, no blob move, no secret.
   blob moved and no verdict is owed.
 - **Console**: the merge with `--no-ff`, the push and the version branch.
 
+## 3t. Review 6's three carrier findings at `8f723d7`
+
+Read-only review 6 ([review-6](../plans/run-0f551bf6afd1-review-6.md)) re-judged
+the landing `50e7337..8f723d7` — one commit, four documents, `+102/−1`, no
+product, `spec/`, `old_spec/`, `agents/` or test byte — with the tester and the
+ITSO in independent sessions. `RV-14` **closes on its own reproduction**: the
+returned word is corrected, the three artefacts it rests on resolve, and the
+release-record row, the `CHANGELOG.md` bullet and §3s agree with the tree. Three
+carrier defects return, all **low** and counted blocking by class (`L1`, `L16`):
+`RV-15` (a citation one line low, in three documents), `RV-16` (the `I7` cell's
+`test_carrier_figures` figure), `RV-17` (five of six skips named). `I7` is
+therefore not accepted; `P0` and `I1`…`I6` keep the verdicts they hold
+(`RD-351`). Phase `dev`, gate interpreter `.venv/Scripts/python.exe` 3.14.10,
+census `/usr/bin/python3` 3.11.16; `git status --porcelain` empty at `8f723d7`
+before and after. This step writes two documents — the review note and this
+section — and no test row, no floor move, no blob move, no secret.
+
+| Reading | Command | Output |
+| --- | --- | --- |
+| the gate | `-m unittest discover -s tests`, twice: at `8f723d7` before this step's two documents, then on the final tree after them | `Ran 1959`, `OK (skipped=6)`, exit 0 in **210.248 s**, then `Ran 1959`, `OK (skipped=6)`, exit 0 in **196.620 s** — two samples, no bound (`RS-349`, `RS-362`) |
+| the three floor readings | `scan_test_methods(Path("tests"))`; `contracts.SUITE_FLOOR`; the module's literal | **1959 over 70 modules** = `1959` = `self.assertEqual(FLOOR, 1959, …)` (`:91`, beside `FLOOR = contracts.SUITE_FLOOR` at `:61`); `SUITE_HISTORY` `(1723, 1802, 1834, 1918, 1930, 1941, 1953, 1955)` unmoved |
+| the specification gate | the six modules `RD-297` names, one invocation, re-run **after** this step's two documents were written | `Ran 143`, `OK` = `44 + 23 + 6 + 33 + 16 + 21` |
+| the carrier module, both interpreters | `tests.test_carrier_figures` on 3.14.10 and 3.11.16; `tests.test_v250_floor` on 3.11.16 | `Ran 33`, `OK` · `Ran 33`, `OK` · `Ran 3`, `OK (skipped=1)` |
+| five census rows | `/usr/bin/python3 -m unittest tests.<module>`, one per process | `test_design_asbuilt` 31, `test_design_checklist` 52, `test_web_providers` 34, `test_web_usage` 45, `test_web_transcript` 32 — every one `OK` and equal to its tabled row |
+| the skip decomposition | `-m unittest tests.test_web_runtime tests.test_web_limbs tests.test_web_usage` | `Ran 82`, `OK (skipped=6)` = 4 (`BLK-AF-UNIX`) + 1 (`BLK-POSIX-MODE`, limbs) + 1 (`BLK-POSIX-MODE`, usage) |
+| the finding-id sets | `grep -o "RF-[0-9]*"` and `grep -o "RV-[0-9]*"` over the note, this file and the release record | `RF-1`…`RF-21` 21 / 21 / 21; `RV-1`…`RV-14` 14 / 14 / 14 |
+| the `RV-14` row's citation | `grep -n "opened by the close-out review" docs/tasks/orchestrator-gui-v2.5.0.md`, then `sed -n '417,419p'` | the two rows end at **`:418`** and **`:419`**; `:417` is the `RS-361` row's tail |
+| the `I7` cell's figure | `git show <rev>:tests/test_carrier_figures.py \| grep -c "    def test_"` at `9d3c7fb`, `c2c7476`, `72b1cb0`, `HEAD` | **11**, **11**, **23**, **33** — 23 is `72b1cb0`'s reading, and the cell names no commit |
+| the blob and the pin | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum`, `\| wc -l`; `pins.measure()`, `pins.verdict()` | `2d27b805…f192` / **4702**, `pinned` at `9d3c7fb` — the ITSO verdict is issued at this blob, so `RS-275` closes |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-447 | `RV-15` is **returned**, low and blocking by class: the `RV-14` row cites `:417`/`:418` for two rows that end at `:418` and `:419`, in three documents and in `RD-440`'s "still resolves" | the pointer was inherited from review 5's own reproduction but ships in the reviewed commit, and one register row asserts it resolves; `L1` counts a line its own artefact contradicts as blocking, `L16` because three edits fix it | — | — (`RS-364`, `RS-371` own the reach) |
+| RD-448 | `RV-16` is **returned**, low: the `I7` cell states `test_carrier_figures` **23** (`Ran 23`) where the module reads **11** at `9d3c7fb`/`c2c7476`, **23** at `72b1cb0` and **33** at `HEAD`, and the note's own census row and the release record state 33 | the figure was true where the row was authored and names no commit where it ships; the same document states two figures for one module, which is the `RV-7` remedy this class asks for | — | — (`RS-366` owns the reach) |
+| RD-449 | `RV-17` is **returned**, low: the release record's suite-limbs row names five of the six skips its own row above reports (`skipped=6`, measured 4 + 1 + 1) | a reader reconciles the two rows; the sixth, `test_web_usage.SidecarTests.test_the_reading_is_owner_only`, is measured skipped `BLK-POSIX-MODE` | — | — (`RS-324`'s row) |
+| RD-450 | `P0`, `I1`, `I2a`, `I2b`, `I3`, `I4a`, `I4b`, `I5` and `I6` keep the verdicts they hold; only `I7` is re-judged, and it is **not accepted** | their acceptance cells did not move, and nothing accepted earlier is re-failed (`RD-314`, `RD-327`, `RD-328`, `RD-345`, `RD-351`, `RD-352`, `RD-356`, `RD-381`…`RD-383`, `RD-390`, `RD-403`, `RD-417`, `RD-424`, `RD-436`, `RD-442`) | — | — |
+| RD-451 | `RS-275` **closes**: the ITSO issued its verdict in this step at the unchanged blob `2d27b805…f192` / 4702 | the standing blob-pin rule binds a verdict to a blob; the blob did not move, so the verdict is re-issued at it rather than owed for a new one | — | — |
+| RD-452 | the ITSO's four new observations become `RS-372` (the reading writer follows a pre-planted symlink), `RS-373` (endpoint residue and the bind-failure sentence), `RS-374` (absolute paths in rendered documents) and `RS-375` (the security suite calibrated to a host without `AF_UNIX` and modes) | each was measured at this commit and none crosses a privilege boundary; `RS-372`'s pre-condition is write access inside `<root>/usage` (0700, same uid), and `RS-375` is tester-owned evidence hygiene, not a product defect | — | `RS-372`…`RS-375` |
+| RD-453 | the ITSO's verdict stays **withheld with reservations** and the tester's `T-F1`…`T-F3` are the same three findings as `RV-15`…`RV-17`, carried once | in `dev` a withheld verdict blocks neither a step nor the delivery (`agents/team_lead.md` rule 10), and one carrier of record per finding keeps the note, the register and the release record in one set | — | `RS-372`…`RS-375` |
+| RD-454 | nothing is escalated and no question is put to the operator | the three findings are one edit each, the console owns the step transition, and `dev` decides nothing that needs the operator | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-372` | the reading writer opens its temp file without `O_NOFOLLOW`/`O_EXCL` (`orchestration/bridge.py:1078`), so a pre-planted symlink at `usage/<provider>.json.tmp` is followed, truncated and chmod'd `0600` | developer | the temp file is opened with `O_NOFOLLOW`/`O_EXCL` (or `mkstemp` in the parent) and a planted symlink leaves its target untouched |
+| `RS-373` | endpoints outlive their service (1024 stale `.sock` measured under `/run/user/1000/acpgen-orchestrator`) and every bind failure answers `REFUSAL_UNREACHABLE` where `RD-271` asks for the incumbent-held fact | developer + owner of `orchestration/bridge.py` | a bind failure on an occupied path names the incumbent **and** the stale set is bounded, measured over repeated starts |
+| `RS-374` | a rendered plan or transcript prints an absolute path verbatim (`/home/mike/.ssh/id_rsa` measured), the clauses covering secrets only | spec_specialist (+ itso) | a clause requires path redaction in a rendered document |
+| `RS-375` | `tests/test_web_security.py` is calibrated to a host without `AF_UNIX` and mode reporting: `8 failed, 50 passed` on the POSIX host, so the refused-mutation "writes no byte" property is untested there | tester | the same command passes on a host with `AF_UNIX`, a runtime root and mode reporting |
+| `RS-275` | **closed** — the ITSO verdict is issued at the unchanged blob | itso | a `spec/` or `old_spec/` write moves the blob |
+| `RS-364`, `RS-366`, `RS-370`, `RS-371`, `RS-347`, `RS-259`…`RS-268`, `RS-301`, `RS-305`, `RS-315`, `RS-357`, `RS-359`, `RS-362`, `RS-367`, `RS-368`, `RS-369` | carried unchanged: this step writes no product, `spec/`, `old_spec/`, `agents/` or test byte and moves no blob | as each names | each row's own condition |
+
+### Observations this step records rather than returns
+
+- one combined `/usr/bin/python3 -m unittest tests.test_carrier_figures
+  tests.test_v250_floor` run, taken while another suite ran in a parallel
+  process, read `Ran 36`, `FAILED (errors=1, skipped=1)`; two re-runs read
+  `Ran 36`, `OK (skipped=1)` and each module alone is green — an invocation
+  artefact at this tree, not a finding;
+- the tester briefly copied a scratch script into the worktree and deleted it in
+  the next command; `git status --porcelain` reads **0 paths** here, before and
+  after, and no tracked or ignored path holds it;
+- the ITSO measured on `/usr/bin/python3` 3.11.16 and did not drive the Windows
+  gate interpreter, so its verdict is stated at that interpreter's behaviour of
+  the same commit (`RS-315`, `RS-269`).
+
+### The handover this step leaves
+
+- **Implement** (the console's next step): the three edits of review-6 §4 —
+  `:418`, `:419` in the note, `:418-419` in the release record and here, with
+  `RD-440`'s "still resolves" withdrawn; the `I7` cell's figure at 33, or the 23
+  attributed to `72b1cb0`; and the sixth skip named in the release record's
+  suite-limbs row.
+- **Task-note owner**: the landing section `RV-14` produced, and `RD-445`'s two
+  dated sentences, which this review re-checked and leaves standing.
+- **Documentalist**: nothing beyond the `RV-17` sentence.
+- **Spec specialist**: nothing — no `spec/` or `old_spec/` byte moved, so no
+  blob moved and no verdict is owed.
+- **Console**: the merge with `--no-ff`, the push and the version branch, once
+  `I7` is accepted on the corrected landing.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
