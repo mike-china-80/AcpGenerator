@@ -363,7 +363,7 @@ measured). The four families:
 | `test_web_choices` | 7 OK | collects and passes | n/a |
 | `test_web_gate` | failures=10 | 10 failures: the mode rows plant a `0777` root and expect `DEGRADED`; this root reports `0700`, so every row reads `ENFORCED` | `RS-262`, `BLK-POSIX-MODE` |
 | `test_web_hygiene` | 48 OK | collects and passes | n/a |
-| `test_web_launch` | 24 OK | collects and passes | n/a |
+| `test_web_launch` | 30 OK | collects and passes | n/a |
 | `test_web_limbs` | 14 OK | collects and passes | n/a |
 | `test_web_pages` | 39 OK | collects and passes | n/a |
 | `test_web_profiles` | 24 OK | collects and passes | n/a |

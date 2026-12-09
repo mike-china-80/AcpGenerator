@@ -665,6 +665,19 @@ def loads(text):
     return json.loads(text)
 
 
+def role_ids(directory):
+    """The role ids one `agents/` directory carries, sorted (`R-OG-20.6`).
+
+    The served section offers exactly the profiles this worktree has, so a role the
+    console accepts and a role the page offers cannot differ.
+    """
+
+    directory = _as_path(directory)
+    if directory is None or not directory.is_dir():
+        return ()
+    return tuple(sorted(path.stem for path in directory.glob("*.md")))
+
+
 def profiles(directory):
     """`GET /api/profiles`: every `agents/*.md` profile and the dimension it gates.
 

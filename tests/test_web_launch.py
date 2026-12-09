@@ -365,5 +365,73 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(bridge.config_models("vibe", home="/nonexistent-home"), [])
 
 
+class RoleSectionTests(unittest.TestCase):
+    """`R-OG-20.6`: "Models per role" is closed, reachable, counted and optional.
+
+    A `<details>` with no `open` under the five steps, whose `<summary>` carries the
+    count of roles already set; one row per `agents/*.md` profile; and no choice
+    required, so a launch that never opens it records nothing.
+    """
+
+    PROFILES = tuple(sorted(path.stem for path in (REPO_ROOT / "agents").glob("*.md")))
+
+    def body(self, roles=None):
+        return server.render_launch_page(
+            "127.0.0.1:1", "OK", roles=self.PROFILES if roles is None else roles
+        )
+
+    def test_the_section_is_one_closed_details_under_the_five_steps(self):
+        body = self.body()
+        self.assertEqual(body.count("<details"), 1)
+        self.assertEqual(body.count("<summary>"), 1)
+        self.assertNotIn("<details open", body)
+        self.assertIn("Models per role (optional, ", body)
+        self.assertGreater(body.index("<details"), body.index("id=\"step-picker\""),
+                           "the section sits under the five steps")
+
+    def test_the_summary_carries_the_count_and_the_script_moves_it(self):
+        from orchestration.web import document  # noqa: F401  (the page's own module)
+
+        body = self.body()
+        self.assertIn('<span data-role-count="0">0</span> set)', body)
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function updateRoleCount", script)
+        self.assertIn("[data-role-count]", script)
+
+    def test_one_row_per_role_of_the_worktree(self):
+        body = self.body()
+        self.assertEqual(len(self.PROFILES), 11)
+        for role in self.PROFILES:
+            with self.subTest(role=role):
+                self.assertIn(f'data-role="{role}" data-role-part="agent"', body)
+                self.assertIn(f'data-role="{role}" data-role-part="model"', body)
+                self.assertIn(f'<label for="role-agent-{role}">', body)
+
+    def test_a_launch_that_names_no_role_sends_no_role_choice(self):
+        """The section closed and untouched is a complete launch (the clause's own limb)."""
+
+        body = self.body()
+        self.assertEqual(body.count('data-role-part="model" value=""'), len(self.PROFILES))
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertIn("roles: roleChoices()", script)
+        self.assertIn("if (!roles[role].model)", script)
+
+    def test_no_roles_on_this_machine_renders_no_section(self):
+        body = self.body(roles=())
+        self.assertEqual(body.count("<details"), 0)
+
+    def test_the_summary_is_keyboard_reachable_and_sized(self):
+        css = (ASSETS / "app.css").read_text(encoding="utf-8")
+        self.assertIn("summary:focus-visible", css)
+        block = re.search(r"nav a,\s*summary,\s*button,\s*a\s*\{(.*?)\}", css, re.DOTALL)
+        self.assertIsNotNone(block, "the 24 px target rule covers the summary")
+        self.assertIn("min-height: 24px", block.group(1))
+        planted = css.replace("summary,\nbutton,", "button,")
+        self.assertIsNone(
+            re.search(r"nav a,\s*summary,\s*button,\s*a\s*\{", planted),
+            "removing the summary from the rule reddens the same scan",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

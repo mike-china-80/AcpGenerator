@@ -75,7 +75,9 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from .backends import CATALOGUE_VERSION, LAUNCH_STEPS, catalogue_path, read_catalogue
-from .state import Store, WorkflowError, resolve_choices, token_prefix
+from .state import (
+    Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of, token_prefix,
+)
 from .web import gate, views_json
 
 #: The one endpoint literal for a host with no runtime directory (`RD-271`).
@@ -821,6 +823,10 @@ def launch(root, request, workspace, spawn=None):
         # before a spawn, by the same predicate the store applies to a stored pair
         # (`R-A-60`). A refused literal creates no child and no run.
         choices = resolve_choices(request.get("choices"), LAUNCH_STEPS)
+        # `R-OG-20.6`/`R-OG-20.7`: the same for a role's pair, validated against the
+        # profiles this workspace carries - an unknown role is refused here rather
+        # than stored and ignored.
+        role_choices = resolve_role_choices(request.get("roles"), roles_of(workspace))
     except WorkflowError as exc:
         return {"code": BAD_REQUEST, "reason": str(exc)}
     outcome = _contained_spec(workspace, request.get("spec"))

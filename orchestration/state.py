@@ -312,6 +312,20 @@ def resolve_role_choices(role_choices, roles):
     return resolved
 
 
+def roles_of(workspace):
+    """The role ids a worktree carries: one per `agents/*.md` profile (`R-OG-20.6`).
+
+    Derived from the files, never from a list typed in code, so a profile added to
+    `agents/` becomes a role the console accepts and a profile removed stops being
+    one.
+    """
+
+    directory = Path(workspace) / "agents"
+    if not directory.is_dir():
+        return ()
+    return tuple(sorted(path.stem for path in directory.glob("*.md")))
+
+
 @contextmanager
 def worker_lock(path):
     """Keep a run's worker exclusive until the process releases its handle."""

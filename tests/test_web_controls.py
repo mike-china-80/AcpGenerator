@@ -87,7 +87,7 @@ EXPECTED = {
     "/profiles/{id}": 1,
     "/providers": 31,
     "/ollama": 4,
-    "/launch": 22,
+    "/launch": 45,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

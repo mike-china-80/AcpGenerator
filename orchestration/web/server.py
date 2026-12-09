@@ -722,7 +722,7 @@ def render_control_block(run_id, steps):
     )
 
 
-def render_launch_page(authority, verdict, service=None, root=None):
+def render_launch_page(authority, verdict, service=None, root=None, roles=()):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -802,6 +802,32 @@ def render_launch_page(authority, verdict, service=None, root=None):
         + "".join(rows)
         + "</fieldset>"
     )
+    # `R-OG-20.6`: any role of `agents/` may carry its own pair, in a section that
+    # is **closed on load** and reachable from the keyboard: a `<details>` with no
+    # `open`, whose `<summary>` is the control the keyboard reaches, carrying the
+    # count of roles already set. No choice is required, so a launch that never
+    # opens it is a complete launch.
+    role_rows = "".join(
+        f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
+        f"{_escape(role)}</label> "
+        f'<select id="role-agent-{_escape(role)}" data-role="{_escape(role)}"'
+        f' data-role-part="agent">{agent_options}</select> '
+        f'<label for="role-model-{_escape(role)}">Model</label> '
+        f'<input type="text" id="role-model-{_escape(role)}"'
+        f' data-role="{_escape(role)}" data-role-part="model" value=""></p>'
+        for role in roles
+    )
+    if role_rows:
+        steps_field += (
+            '<details class="role-models" id="role-models">'
+            "<summary>Models per role (optional, "
+            '<span data-role-count="0">0</span> set)</summary>'
+            "<p>A role left blank uses the pair of the step it is consulted in. "
+            "A choice for a role applies wherever that role is consulted, in every "
+            "step.</p>"
+            + role_rows
+            + "</details>"
+        )
     service_note = ""
     if service is not None and service[0] != SERVICE_AVAILABLE:
         service_note = (
@@ -1685,6 +1711,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
                 root=self.server.root,
+                roles=views_json.role_ids(self.server.profiles_dir),
             ))
             return
         if target == "providers":
@@ -1834,6 +1861,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # and are validated by the service before any spawn.
             if payload.get("choices") is not None:
                 request["choices"] = payload.get("choices")
+            # `R-OG-20.6`/`R-OG-20.7`: the closed section's per-role pairs travel
+            # with the launch and are validated by the service before any spawn.
+            if payload.get("roles") is not None:
+                request["roles"] = payload.get("roles")
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:

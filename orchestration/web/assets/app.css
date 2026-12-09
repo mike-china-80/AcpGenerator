@@ -230,6 +230,7 @@ nav ul {
 }
 
 nav a,
+summary,
 button,
 a {
   min-height: 24px;
@@ -430,8 +431,10 @@ textarea {
 }
 
 /* Every control the launch surface adds takes the same visible focus ring, at
- * the same 3:1 accent (`R-OG-20.4`'s focus limb, WCAG 2.2 AA 2.4.11). */
+ * the same 3:1 accent (`R-OG-20.4`'s focus limb, WCAG 2.2 AA 2.4.11), the
+ * `summary` of the closed "Models per role" section included (`R-OG-20.6`). */
 input:focus-visible,
+summary:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 a:focus-visible,

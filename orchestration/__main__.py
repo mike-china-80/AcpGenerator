@@ -20,7 +20,7 @@ from .backends import (
 
 from . import backends as backends_module
 from .mcp import serve
-from .state import PHASES, Heartbeat, Store, WorkflowError
+from .state import PHASES, Heartbeat, Store, WorkflowError, resolve_role_choices, roles_of
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
 
@@ -361,19 +361,9 @@ def run_role_choices(args, workspace):
         role, agent, model = parts
         chosen[role] = (agent or None, model or None)
     # Resolving here refuses an unknown role before any row is written.
-    from .state import resolve_role_choices
 
     resolve_role_choices(chosen, roles)
     return chosen, roles
-
-
-def roles_of(workspace):
-    """The role ids this worktree carries: one per `agents/*.md` profile."""
-
-    directory = Path(workspace) / "agents"
-    if not directory.is_dir():
-        return ()
-    return tuple(sorted(path.stem for path in directory.glob("*.md")))
 
 
 def run_choices(args, steps):

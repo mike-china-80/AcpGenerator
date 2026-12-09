@@ -250,7 +250,7 @@ class MotionAndTextTests(unittest.TestCase):
         self.assertNotIn("overflow-x: hidden", CSS)
 
     def test_every_interactive_target_declares_the_minimum_size(self):
-        block = re.search(r"nav a,\s*button,\s*a\s*\{(.*?)\}", CSS, re.DOTALL)
+        block = re.search(r"nav a,\s*summary,\s*button,\s*a\s*\{(.*?)\}", CSS, re.DOTALL)
         self.assertIsNotNone(block)
         body = block.group(1)
         height = re.search(r"min-height:\s*(\d+)px", body)

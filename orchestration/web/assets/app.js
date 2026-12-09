@@ -253,6 +253,45 @@
     return choices;
   }
 
+  /* `R-OG-20.6`: the closed section posts nothing unless a person filled a role
+   * in. A role counts as set when its model field carries a value; a row whose
+   * agent moved but whose model is empty still posts its agent, so a choice of
+   * agent alone is never dropped. */
+  function roleChoices() {
+    var controls = document.querySelectorAll("[data-role][data-role-part]");
+    var roles = {};
+    Array.prototype.forEach.call(controls, function (control) {
+      var role = control.getAttribute("data-role");
+      var part = control.getAttribute("data-role-part");
+      if (!roles[role]) {
+        roles[role] = {};
+      }
+      roles[role][part] = control.value;
+    });
+    Array.prototype.forEach.call(Object.keys(roles), function (role) {
+      if (!roles[role].model) {
+        delete roles[role];
+      }
+    });
+    return roles;
+  }
+
+  function updateRoleCount() {
+    var slot = document.querySelector("[data-role-count]");
+    if (!slot) {
+      return;
+    }
+    text(slot, String(Object.keys(roleChoices()).length));
+  }
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-role][data-role-part]"),
+    function (control) {
+      control.addEventListener("input", updateRoleCount);
+      control.addEventListener("change", updateRoleCount);
+    }
+  );
+
   function applyToAll() {
     var box = document.getElementById("apply-to-all");
     if (!box || !box.checked) {
@@ -303,6 +342,7 @@
         spec: spec ? spec.value : "",
         phase: phase ? phase.value : "dev",
         choices: stepChoices(),
+        roles: roleChoices(),
         confirm: true
       })
     })
