@@ -19,6 +19,7 @@ literals in `tests/support/contracts.py` (`RD-279`).
 import hashlib
 import ast
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -30,16 +31,82 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.contracts as contracts  # noqa: E402
-from orchestration import delivery, pins  # noqa: E402
+from orchestration import bridge, delivery, pins  # noqa: E402
 
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
 WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
 MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
-RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
-NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
-REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+
+#: **This release's** carriers (`F7`, `RD-505`): the three documents whose figures
+#: regenerate here. The v2.5.0 note and release record keep their own figures -
+#: restored to the ones they were published with - and their own review's finding
+#: rows; a figure this branch changed belongs in a v2.6.0 carrier, not in the
+#: record of a shipped release.
+RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.6.0.md"
+NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.6.0.md"
+REGISTER = REPO_ROOT / "docs" / "tasks" / "run-054582fed0fe-decisions.md"
+
+#: The v2.5.0 carriers: the review register that carries `RF-1`…`RF-21`, and the
+#: two documents that must state every one of them. That review's findings are its
+#: own record, so the id-set rows read these and never this release's documents.
+V250_REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+V250_NOTE = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
+V250_RELEASE = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
+
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
 FLOOR_MODULE = TESTS_DIR / "test_v250_floor.py"
+
+#: One `path:line` anchor, in the shape every carrier states it (`F22` limb (d)).
+ANCHOR_COUNT_RE = re.compile(r"[\w/]+\.py:(?:\d+)(?:-\d+)?")
+#: The register's own sentence, in the one shape it is written: the four counts,
+#: named in the order the documents are. `AnchorCountTests` regenerates them, so a
+#: carrier edit that moves one reddens a row instead of leaving a stale figure in
+#: the table that certifies the anchor work (`RS-481`, `RD-542`).
+REGISTER_ANCHOR_ROW = re.compile(
+    r"the note (\d+) `path:line` anchors, the release document (\d+), "
+    r"`CHANGELOG` (\d+), this register (\d+)"
+)
+#: The four carriers, in the order the register's sentence names them.
+ANCHOR_DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG, REGISTER)
+#: The fewest anchors a carrier may state: read against the documents themselves,
+#: so an unreadable document cannot make the equality hold vacuously.
+ANCHOR_FLOOR = 8
+
+#: The separators an attribution is judged across: a table cell, a clause, a
+#: sentence. A **line** is not one of them, and that is `F26`: the corrected
+#: sentence and the second attempt's defect share one (`RS-493`).
+CLAUSE_SPLIT = re.compile(r"[;|\n]|\.\s")
+#: A module a carrier names: `test_web_choices`, `tests/test_web_launch.py:1120`.
+MODULE_MENTION = re.compile(r"`(?:[\w/]*/)?(test_[a-z0-9_]+)(?:\.py)?(?::[\d-]+)?`")
+#: The markdown emphasis around the word that governs a mention.
+EMPHASIS = re.compile(r"[*`_]+")
+#: A negation at the end of the text before a module mention: `never`, `never to`,
+#: `rather than`, `not`. A mention after one of these is denied, not attributed.
+NEGATION = re.compile(r"(?:never(?:\s+(?:to|in|on))?|rather than(?:\s+to)?|not)$")
+#: A parenthesised clause list right after a module mention - the release
+#: document's table shape, where the module attributes exactly those clauses.
+CLAUSE_LIST = re.compile(r"^\s*\(([^)]*)\)")
+
+#: The note's total line of the operator-decision tally (`F25`): one shape, the
+#: four outcomes named in the order the note states them.
+NOTE_TALLY = re.compile(
+    r"That is \*\*(\d+) applied, (\d+) carried, (\d+) recorded, (\d+) not applicable\*\*"
+)
+#: The release document's sentence of the same tally, in words.
+RELEASE_TALLY = re.compile(
+    r"tallied (\w+) applied in code, (\w+) carried, (\w+) recorded with an owner "
+    r"and (\w+) not applicable"
+)
+#: The register's `RD-552` cell, which restated the plan's figure instead (`F25`).
+REGISTER_TALLY = re.compile(
+    r"the note tallies the operator's eight decisions \*\*(\d+) applied, (\d+) carried, "
+    r"(\d+) recorded, (\d+) not applicable\*\*"
+)
+#: The words a tally may be written in, so one figure can be read from both forms.
+NUMBER_WORDS = {
+    "no": 0, "one": 1, "two": 2, "three": 3, "four": 4,
+    "five": 5, "six": 6, "seven": 7, "eight": 8,
+}
 
 #: One finding identifier of the review register (`RF-1` … `RF-21`).
 FINDING_RE = re.compile(r"\bRF-\d+\b")
@@ -81,7 +148,22 @@ FIGURE_PAIR = re.compile(r"`(test_[a-z0-9_]+)` (\d+)")
 CENSUS_SECTION = re.compile(
     r"^### The [0-9.]+ census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
 )
-CENSUS_ROW = re.compile(r"^\| `(test_[a-z0-9_]+)` \| (\d+) OK \|", re.MULTILINE)
+#: `F20`: a row's count **and** the verdict word it prints. The row used to read the
+#: count alone, so a record that said `FAILED` satisfied it.
+CENSUS_ROW = re.compile(
+    r"^\| `(test_[a-z0-9_]+)` \| (\d+) (OK|FAILED)[^|]*\|", re.MULTILINE
+)
+
+# v2.7.0 deleted the Oracle generator and its tests on purpose. The shipped v2.5.0 records keep
+# what they published (`ShippedRecordTests` holds them byte for byte), so the readings below
+# skip the modules that were removed and compare the two modules whose count changed with the
+# figure the record published.
+REMOVED_BY_V270_PREFIX = "test_acpgen_"
+PUBLISHED_BEFORE_V270 = {"test_design_checklist": 52, "test_static_scans": 16}
+
+
+def removed_on_purpose(module):
+    return module.startswith(REMOVED_BY_V270_PREFIX)
 
 
 def release_figures(text=None):
@@ -107,7 +189,27 @@ def census_figures(text=None):
     section = CENSUS_SECTION.search(text)
     if section is None:
         return {}
-    return {name: int(count) for name, count in CENSUS_ROW.findall(section.group(1))}
+    return {
+        name: int(count)
+        for name, count, _status in CENSUS_ROW.findall(section.group(1))
+    }
+
+
+def census_verdicts(text=None):
+    """The verdict word each row of the census table prints, as `{module: word}`.
+
+    `F20`: the count alone is not the claim - the column beside it says the module
+    **passed**, and a red module used to satisfy its row.
+    """
+
+    text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+    section = CENSUS_SECTION.search(text)
+    if section is None:
+        return {}
+    return {
+        name: status
+        for name, _count, status in CENSUS_ROW.findall(section.group(1))
+    }
 
 
 def census_of(module):
@@ -259,17 +361,22 @@ class FindingIdSetTests(unittest.TestCase):
     `RF-1`…`RF-19` and the release six of them, so the two findings that decided
     `I2a`'s and `I7`'s own status had no row in the documents they block. One
     command now reads all three.
+
+    `F7` (`RD-505`): the three documents are the **v2.5.0** carriers of that review.
+    This release's finding ids are `F1`…`F11` of its own review, and they are read
+    by `tests/test_release_docs.py` and the register; a v2.6.0 note that had to
+    restate `RF-1`…`RF-21` would be publishing another release's review.
     """
 
     def readings(self):
         """``document -> {RF-n}``, the register first."""
         return {
             path.name: set(FINDING_RE.findall(path.read_text(encoding="utf-8")))
-            for path in (REGISTER, NOTE_DOCUMENT, RELEASE_DOCUMENT)
+            for path in (V250_REGISTER, V250_NOTE, V250_RELEASE)
         }
 
     def test_the_register_carries_every_finding_of_the_review(self):
-        register = self.readings()[REGISTER.name]
+        register = self.readings()[V250_REGISTER.name]
         self.assertEqual(
             sorted(register, key=finding_number),
             [f"RF-{number}" for number in range(1, contracts.REVIEW_FINDINGS + 1)],
@@ -277,7 +384,7 @@ class FindingIdSetTests(unittest.TestCase):
         )
 
     def test_every_document_states_the_register_s_id_set(self):
-        register = self.readings()[REGISTER.name]
+        register = self.readings()[V250_REGISTER.name]
         for name, found in self.readings().items():
             with self.subTest(document=name):
                 self.assertEqual(
@@ -289,8 +396,8 @@ class FindingIdSetTests(unittest.TestCase):
     def test_a_dropped_row_reddens_the_equality(self):
         # The paired control: the note without its `RF-20` row is one id short,
         # which is exactly the state this class was written for.
-        register = self.readings()[REGISTER.name]
-        planted = set(FINDING_RE.findall(NOTE_DOCUMENT.read_text(encoding="utf-8")))
+        register = self.readings()[V250_REGISTER.name]
+        planted = set(FINDING_RE.findall(V250_NOTE.read_text(encoding="utf-8")))
         planted.discard("RF-20")
         self.assertNotEqual(
             sorted(planted, key=finding_number), sorted(register, key=finding_number)
@@ -425,7 +532,8 @@ class CitationAnchorTests(unittest.TestCase):
     ANCHOR = re.compile(r"\b([\w/]+\.py):(\d+)(?:-(\d+))?")
 
     #: The documents whose anchors this row resolves.
-    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, CHANGELOG)
+    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, V250_NOTE,
+                 V250_RELEASE, V250_REGISTER, CHANGELOG)
 
     #: Where a bare module name is looked up, in this order, so a name carried by
     #: two directories resolves the same way on every run.
@@ -464,11 +572,33 @@ class CitationAnchorTests(unittest.TestCase):
                 self.assertLessEqual(last, lines, f"{document} cites {name}:{last}, past its end")
                 self.assertLessEqual(first, last, f"{document} cites {name}:{first}-{last} backwards")
 
+    def test_each_document_cites_at_least_one_anchor(self):
+        """`F20`: the sweep is per document, so a carrier with no anchor reddens.
+
+        The aggregate row only counted anchors over seven documents together, and
+        the two `v2.6.0` carriers carried none at all: a stale anchor there could
+        not exist because no anchor there existed. Each document now states at
+        least one, and the plant strips the note's anchors to redden exactly that.
+        """
+
+        by_document = {}
+        for document, name, first, _last in self.anchors():
+            by_document.setdefault(document, set()).add(f"{name}:{first}")
+        for path in self.DOCUMENTS:
+            with self.subTest(document=path.name):
+                self.assertIn(path.name, by_document,
+                              f"{path.name} cites no path:line anchor")
+        text = read(NOTE_DOCUMENT)
+        stripped = self.ANCHOR.sub("a module", text)
+        self.assertNotEqual(stripped, text, "the plant must change the document")
+        self.assertEqual(self.ANCHOR.findall(stripped), [],
+                         "with no anchor left, the note's own row reddens")
+
     def test_a_stale_anchor_reddens_the_row(self):
         # The paired control: the note's live anchor in `tests/test_web_service.py`
         # moved past the end of that module reddens this row, and so does a module
         # name the tree does not carry.
-        text = read(NOTE_DOCUMENT)
+        text = read(V250_NOTE)
         self.assertIn("tests/test_web_service.py:1108-1111", text)
         planted = text.replace(
             "tests/test_web_service.py:1108-1111", "tests/test_web_service.py:11088", 1
@@ -483,6 +613,66 @@ class CitationAnchorTests(unittest.TestCase):
         self.assertIn(11088, moved)
         self.assertEqual([anchor for anchor in moved if anchor > lines], [11088])
         self.assertIsNone(self.resolve("test_web_service_gone.py"))
+
+
+class UsageFormTableTests(unittest.TestCase):
+    """`F20`: the note's seven-row usage table is regenerated from the tables.
+
+    The note and the release publish "the form that worked" per provider - a figure
+    no row reproduced, so a provider added, renamed or re-pointed left it standing.
+    One row per card, in the card order, and each row's own cells are compared with
+    the command, the data file and the load-time admission this tree declares.
+    """
+
+    HEADING = "## The three usage forms, measured per provider"
+    ROW = re.compile(r"^\| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$",
+                     re.MULTILINE)
+
+    def rows(self, text=None):
+        """``[[six cells]]`` for the seven data rows of the table, in the card order."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+        start = text.find(self.HEADING)
+        self.assertNotEqual(start, -1, "the note must carry the table's own section")
+        body = text[start:].split("\n## ", 1)[0]
+        found = [cell for cell in self.ROW.findall(body)]
+        return [
+            list(cells) for cells in found
+            if cells[0].strip().lower() != "provider"
+            and not all(set(cell.strip()) <= {"-", ":"} for cell in cells)
+        ]
+
+    def test_the_table_carries_one_row_per_card_in_the_card_order(self):
+        rows = self.rows()
+        self.assertEqual(len(rows), len(bridge.PROVIDERS), "one row per card")
+        for row, slug in zip(rows, bridge.PROVIDERS):
+            with self.subTest(provider=slug):
+                command = bridge.PROVIDER_STATUS_COMMANDS[slug]
+                data = bridge.PROVIDER_DATA_FILES[slug]
+                self.assertIn(command[0], row[2], "the executable the row names")
+                self.assertIn(command[-1], row[2], "the operand the row names")
+                self.assertIn(data, row[3], "the data file the row names")
+                self.assertIn("declined at load", row[4],
+                              "`S1-50`: source 3 is declined on a page load")
+
+    def test_a_reordered_row_reddens_the_table(self):
+        """The paired control: the order is the card order, not any order."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        rows = self.rows(text)
+        first = "| " + " | ".join(rows[0]) + " |"
+        second = "| " + " | ".join(rows[1]) + " |"
+        planted = text.replace(first, "\u0000", 1).replace(second, first, 1).replace(
+            "\u0000", second, 1
+        )
+        self.assertNotEqual(planted, text)
+        swapped = self.rows(planted)
+        self.assertEqual(swapped[0], rows[1], "the plant moved the first two rows")
+        self.assertNotEqual(swapped[0][2], rows[0][2])
+        self.assertNotEqual(
+            bridge.PROVIDER_STATUS_COMMANDS[bridge.PROVIDERS[0]][0],
+            rows[1][2].split("`")[1] if "`" in rows[1][2] else rows[1][2],
+        )
 
 
 class WorkingSpecFigureTests(unittest.TestCase):
@@ -562,8 +752,11 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
         for module, stated in sorted(figures.items()):
             with self.subTest(module=module):
                 self.assertGreater(stated, 0)
+                if module in PUBLISHED_BEFORE_V270:
+                    self.assertEqual(stated, PUBLISHED_BEFORE_V270[module])
+                    continue
                 self.assertEqual(
-                    collected(module), stated, f"docs/releases/v2.5.0.md states {stated}"
+                    collected(module), stated, f"{RELEASE_DOCUMENT.name} states {stated}"
                 )
 
     def test_a_changed_digit_in_the_release_document_reddens_the_row(self):
@@ -579,6 +772,8 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
 
     def test_the_document_states_no_module_this_tree_does_not_collect(self):
         for module in sorted(release_figures()):
+            if removed_on_purpose(module):
+                continue
             with self.subTest(module=module):
                 self.assertTrue(
                     (TESTS_DIR / f"{module}.py").is_file(), "a figure for a module that is gone"
@@ -603,15 +798,32 @@ class CensusTableFigureTests(unittest.TestCase):
         self.assertGreaterEqual(
             len(figures), 40, "the table must be read before its counts are compared"
         )
+        verdicts = census_verdicts()
+        self.assertEqual(sorted(verdicts), sorted(figures), "one verdict per row")
         for module, stated in sorted(figures.items()):
+            if removed_on_purpose(module):
+                continue
             with self.subTest(module=module):
                 self.assertTrue(
                     (TESTS_DIR / f"{module}.py").is_file(),
                     "a count for a module this tree does not carry",
                 )
                 self.assertGreater(stated, 0)
+                if module in PUBLISHED_BEFORE_V270:
+                    self.assertEqual(stated, PUBLISHED_BEFORE_V270[module])
+                    self.assertNotEqual(census_of(module), stated, "the module changed on purpose")
+                    self.assertEqual(verdicts[module], "OK")
+                    continue
                 self.assertEqual(
                     census_of(module), stated, f"the census table states {stated}"
+                )
+                self.assertEqual(
+                    collected(module), stated,
+                    "the runner collects the number the row states",
+                )
+                self.assertEqual(
+                    verdicts[module], "OK",
+                    "`F20`: the row prints the verdict, and a red module cannot",
                 )
 
     def test_a_changed_census_digit_reddens_the_row(self):
@@ -630,3 +842,387 @@ class CensusTableFigureTests(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertEqual(figures[module], 999)
                 self.assertNotEqual(census_of(module), figures[module])
+
+    def test_a_changed_verdict_word_reddens_the_row(self):
+        """`F20`: the verdict column is read too, so `FAILED` cannot pass as `OK`."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        module = "test_web_providers"
+        stated = census_figures(text)[module]
+        old = f"| `{module}` | {stated} OK |"
+        self.assertIn(old, text)
+        planted = text.replace(old, f"| `{module}` | {stated} FAILED |", 1)
+        self.assertEqual(census_verdicts(planted)[module], "FAILED")
+        self.assertEqual(census_verdicts(text)[module], "OK")
+        self.assertEqual(census_figures(planted)[module], stated,
+                         "the count is unchanged: only the verdict moved")
+
+
+class AnchorCountTests(unittest.TestCase):
+    """`F22` limb (d): the four anchor counts are regenerated, not restated.
+
+    The register certified the anchor work with `45` / `8` / `15` / `15` while the
+    suite's own pattern measured `29` / `8` / `17` / `13` - three of four wrong in
+    the table that certifies the others. A corrected literal would drift on the
+    next carrier edit, so the register's row is compared with the documents
+    themselves, and the plant is a register stating a count they do not carry.
+    """
+
+    def counts(self):
+        """``[note, release, changelog, register]`` as the documents measure them."""
+
+        return [len(ANCHOR_COUNT_RE.findall(read(path))) for path in ANCHOR_DOCUMENTS]
+
+    def stated(self, text=None):
+        """The four counts the register's own row states, or ``None``."""
+
+        match = REGISTER_ANCHOR_ROW.search(
+            read(REGISTER) if text is None else text
+        )
+        return [int(group) for group in match.groups()] if match else None
+
+    def test_the_register_states_the_counts_the_documents_measure(self):
+        counts = self.counts()
+        for index, count in enumerate(counts):
+            with self.subTest(document=ANCHOR_DOCUMENTS[index].name):
+                self.assertGreaterEqual(
+                    count, ANCHOR_FLOOR,
+                    f"{ANCHOR_DOCUMENTS[index].name} states too few anchors to certify",
+                )
+        self.assertEqual(self.stated(), counts,
+                         "the register's anchor row is not the documents' own count")
+
+    def test_a_planted_count_reddens_the_row(self):
+        text = read(REGISTER)
+        counts = self.counts()
+        planted = REGISTER_ANCHOR_ROW.sub(
+            "the note {0} `path:line` anchors, the release document {1}, "
+            "`CHANGELOG` {2}, this register {3}".format(
+                counts[0] - 16, counts[1], counts[2], counts[3]
+            ),
+            text,
+            count=1,
+        )
+        self.assertNotEqual(planted, text, "the plant changed the register")
+        self.assertNotEqual(self.stated(planted), counts,
+                            "a register stating another count passes")
+
+
+class AttributionTests(unittest.TestCase):
+    """`F19`: a carrier attributes a clause to the module that carries its row.
+
+    The second attempt's carriers said `test_orchestration_delivery` "passes
+    standalone" - it fails as a bare module - and attributed `R-OG-20.7` to
+    `test_web_choices`, which carries no role row. Both sentences were corrected in
+    the carriers, and no row read them back: restoring either left the suite green.
+    These rows read the attribution the way the census reads a control count.
+    """
+
+    #: The modules whose rows close `R-OG-20.7`, and the class of each.
+    ROLE_ROW_MODULES = ("test_orchestration_choices", "test_web_launch")
+    ROLE_ROW_CLASSES = ("RoleChoiceTests", "RoleSectionTests")
+
+    #: The phrase a carrier may use only of the package-name invocation.
+    STANDALONE_PHRASE = "passes standalone"
+
+    def census_row(self, module, text=None):
+        """The note's census row for ``module``, or ``\"\"``."""
+
+        pattern = re.compile(r"^\| `" + re.escape(module) + r"` \|.*$", re.MULTILINE)
+        match = pattern.search(
+            read(NOTE_DOCUMENT) if text is None else text
+        )
+        return match.group(0) if match else ""
+
+    def attributed_modules(self, clause):
+        """The modules a clause **attributes** `R-OG-20.7` to, one per mention.
+
+        Two shapes state an attribution, and only these two are read (`F26`):
+
+        * a module followed by a parenthesised clause list that holds the id - the
+          release document's "`test_web_launch` (`R-OG-20.5`, `R-OG-20.7`, …)";
+          a list without the id attributes other clauses, as
+          "`test_web_controls` (`R-OG-22.1`, `22.4`)" does;
+        * a module named **after** the id - "attributes `R-OG-20.7` to
+          `tests/test_orchestration_choices.py`", or the corrected "… are the
+          `RoleChoiceTests` of `test_orchestration_choices` … never
+          `test_web_choices`". A module the clause names before the id is another
+          subject, which is the row that describes this very defect.
+
+        A mention a negation governs - "never `test_web_choices`", "rather than to
+        it" - is not an attribution, and the entries are per occurrence, so a
+        sentence that denies one mention and makes another cannot hide the second.
+        """
+
+        found = []
+        first_id = clause.find("R-OG-20.7")
+        for match in MODULE_MENTION.finditer(clause):
+            listed = CLAUSE_LIST.match(clause[match.end():])
+            if listed is not None:
+                if "R-OG-20.7" in listed.group(1):
+                    found.append(match.group(1))
+                continue
+            if match.start() < first_id:
+                continue
+            head = " ".join(EMPHASIS.sub(" ", clause[:match.start()]).split())
+            if NEGATION.search(head.rstrip(",;: ")):
+                continue
+            found.append(match.group(1))
+        return found
+
+    def misleading(self, text):
+        """The clauses that attribute `R-OG-20.7` to a module with no role row.
+
+        Judged per clause, not per line (`F26`): the corrected sentence and the
+        second attempt's defect share one line, so a scan for the word "never"
+        anywhere on that line passed under the defect it certifies. Inside a clause
+        the clause id and each module it names are read together, and only a module
+        the clause itself denies is exempt. Line breaks are joined first, so a
+        wrapped sentence is judged whole (`RS-493`).
+        """
+
+        found = []
+        for clause in CLAUSE_SPLIT.split(" ".join(text.split())):
+            if "R-OG-20.7" not in clause:
+                continue
+            if any(
+                module not in self.ROLE_ROW_MODULES
+                for module in self.attributed_modules(clause)
+            ):
+                found.append(clause.strip())
+        return found
+
+    def test_the_delivery_module_s_row_states_the_invocation_that_passes(self):
+        row = self.census_row("test_orchestration_delivery")
+        self.assertIn("python3 -m unittest tests.test_orchestration_delivery", row)
+        self.assertNotIn(self.STANDALONE_PHRASE, row,
+                         "that invocation is what does not pass")
+        planted = row.replace(
+            "python3 -m unittest tests.test_orchestration_delivery",
+            self.STANDALONE_PHRASE,
+        )
+        self.assertNotEqual(planted, self.census_row("test_orchestration_delivery"))
+        self.assertIn(self.STANDALONE_PHRASE, planted,
+                      "the plant restores the sentence no carrier may state")
+
+    def test_no_carrier_attributes_a_role_row_to_a_module_without_one(self):
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG):
+            with self.subTest(document=path.name):
+                text = read(path)
+                self.assertEqual(self.misleading(text), [],
+                                 f"{path.name} attributes a role row there")
+                for name in self.ROLE_ROW_MODULES:
+                    self.assertIn(name, text, f"{path.name} names no role-row module")
+        release = read(RELEASE_DOCUMENT)
+        for name in self.ROLE_ROW_CLASSES:
+            self.assertIn(name, release, f"the release names no {name}")
+
+    def test_a_planted_attribution_reddens_the_scan(self):
+        """`F26`: the historical defect, planted **with** its denial intact.
+
+        The second attempt attributed `R-OG-20.7` to `test_web_choices`. The first
+        row built for it planted that attribution by *breaking* the sentence's
+        trailing "never" clause, which was the one shape a line scan could catch;
+        the shape the defect actually took kept the clause. This row plants it
+        that way, on both documents that state the correction.
+        """
+
+        plants = {
+            RELEASE_DOCUMENT: (
+                "the `RoleChoiceTests` of `test_orchestration_choices`",
+                "the `RoleChoiceTests` of `test_web_choices`",
+            ),
+            NOTE_DOCUMENT: (
+                "`tests/test_orchestration_choices.py` and",
+                "`tests/test_web_choices.py` and",
+            ),
+        }
+        for path, (correct, defect) in plants.items():
+            with self.subTest(document=path.name):
+                text = read(path)
+                planted = text.replace(correct, defect, 1)
+                self.assertNotEqual(planted, text, "the plant must change the document")
+                self.assertEqual(self.misleading(text), [],
+                                 "the shipped document must be the one that passes")
+                self.assertTrue(
+                    self.misleading(planted),
+                    f"{path.name}: an attribution beside a denial passes",
+                )
+
+
+def tally_of(pattern, text, words=False):
+    """The four outcomes ``pattern`` states in ``text``, or ``None``.
+
+    The text is joined first: the release document wraps its sentence across three
+    lines, and a figure a row cannot read is a figure no row regenerates. The
+    predicate takes text rather than a path, so a plant hands it planted text and
+    the row that certifies the figure is the row the plant drives (`F25`).
+    """
+
+    match = pattern.search(" ".join(text.split()))
+    if match is None:
+        return None
+    values = []
+    for group in match.groups():
+        if words:
+            if group not in NUMBER_WORDS:
+                return None
+            values.append(NUMBER_WORDS[group])
+        else:
+            values.append(int(group))
+    return tuple(values)
+
+
+class DecisionTallyTests(unittest.TestCase):
+    """`F25`: one tally of the operator's decisions, in the three carriers stating it.
+
+    The register's `RD-552` restated the approved plan's `W10` figure - "5 applied
+    / 3 recorded" - as though it described the delivered note, while the note and
+    the release document both classify the operator's eight decisions as one
+    applied, three carried, three recorded with an owner and one not applicable.
+    Three carriers, two figures, and no row read them: this row does, per outcome
+    and in the order the note states them, so a cell restating another document's
+    promise reddens instead of standing beside it.
+    """
+
+    def test_the_three_carriers_state_one_tally(self):
+        note = tally_of(NOTE_TALLY, read(NOTE_DOCUMENT))
+        release = tally_of(RELEASE_TALLY, read(RELEASE_DOCUMENT), words=True)
+        register = tally_of(REGISTER_TALLY, read(REGISTER))
+        self.assertIsNotNone(note, "the note states its tally in the one shape")
+        self.assertIsNotNone(release, "the release document states the same tally")
+        self.assertIsNotNone(register, "the register restates that tally")
+        self.assertEqual(note, release, "the note and the release document disagree")
+        self.assertEqual(note, register, "the register contradicts both carriers")
+        self.assertEqual(sum(note), 8, "all eight decisions carry one outcome")
+
+    def test_a_register_restating_another_figure_reddens_the_row(self):
+        note = tally_of(NOTE_TALLY, read(NOTE_DOCUMENT))
+        text = read(REGISTER)
+        planted = REGISTER_TALLY.sub(
+            "the note tallies the operator's eight decisions "
+            "**5 applied, 3 carried, 0 recorded, 0 not applicable**",
+            text,
+            count=1,
+        )
+        self.assertNotEqual(planted, text, "the plant must change the register")
+        self.assertNotEqual(
+            tally_of(REGISTER_TALLY, planted), note,
+            "the plan's figure passes as the note's own",
+        )
+        # And the note's own figure moved: the comparison is read, not restated.
+        moved = read(NOTE_DOCUMENT).replace("That is **1 applied", "That is **2 applied", 1)
+        self.assertNotEqual(tally_of(NOTE_TALLY, moved), note,
+                            "a note stating another tally passes")
+
+
+#: A carrier's sentence stating what one runner command collects (`F27`): the
+#: `Ran N` a live carrier prints for a named module list, which the as-built record
+#: regenerates and no carrier was read against.
+RUNNER_FIGURE = re.compile(
+    r"`Ran (\d+)`\s+for\s+`?python3 -m unittest "
+    r"((?:tests\.[a-z0-9_]+)(?:\s+tests\.[a-z0-9_]+)*)"
+)
+
+
+class RecordedRunnerFigureTests(unittest.TestCase):
+    """`F27`: a carrier printing the record's runner count prints the record's own.
+
+    The note and `CHANGELOG` printed `Ran 74` for
+    `python3 -m unittest tests.test_web_launch tests.test_web_controls` while the
+    runner collected 75: the as-built record had been regenerated by
+    :class:`tests.test_design_asbuilt.FigureClaimTests` and the carriers quoting it
+    were read by no row - `F19`'s class again, in the attempt that closed it. This
+    row reads every `Ran N` a live carrier prints for a named module list and
+    compares it with what the runner collects, so the figure cannot drift from its
+    artefact. The register is not one of the documents read: it states each
+    attempt's own reading, scoped to the revision it was taken at.
+    """
+
+    def stated(self, text):
+        """``[(count, modules)]`` for every runner figure ``text`` prints."""
+
+        return [
+            (int(count), tuple(name.split(".")[-1] for name in modules.split()))
+            for count, modules in RUNNER_FIGURE.findall(" ".join(text.split()))
+        ]
+
+    def test_every_runner_figure_a_carrier_prints_is_what_the_runner_collects(self):
+        found = 0
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG):
+            for count, modules in self.stated(read(path)):
+                found += 1
+                with self.subTest(document=path.name, modules=modules):
+                    self.assertEqual(count, sum(collected(name) for name in modules),
+                                     f"{path.name} states {count} for {modules}")
+        self.assertGreaterEqual(found, 2, "the carriers must state a figure first")
+
+    def test_a_carrier_stating_the_old_count_reddens_the_row(self):
+        text = read(NOTE_DOCUMENT)
+        planted = text.replace("`Ran 75`", "`Ran 74`", 1)
+        self.assertNotEqual(planted, text, "the plant must change the note")
+        shipped = self.stated(text)
+        old = self.stated(planted)
+        self.assertEqual(len(old), len(shipped), "the plant moved no other figure")
+        self.assertNotEqual(old, shipped, "the old figure passes as the record's own")
+        self.assertNotEqual(
+            old[0][0], sum(collected(name) for name in old[0][1]),
+            "the row compares the planted count with the runner too",
+        )
+
+
+class ShippedRecordTests(unittest.TestCase):
+    """`F7`: a shipped release record keeps the figures it was published with.
+
+    `W10` of the first attempt rewrote the `v2.5.0` task note and release record
+    with this run's counts - `test_web_launch` 30, `test_orchestration_questions`
+    45, `test_web_hygiene` 48, `test_web_routes` 34, `test_web_usage` 51,
+    `test_orchestration_choices` 31 - figures never true of `v2.5.0`. The two files
+    are restored and read back from the commit this branch forked from, so a later
+    landing cannot restate them again (`RD-505`).
+    """
+
+    #: The implementation base of v2.6.0: the state both documents were published in.
+    BASE = "c9d96be"
+
+    def blob(self, path):
+        """The committed text of ``path`` at :data:`BASE`, or ``None``."""
+
+        try:
+            result = subprocess.run(
+                ["git", "show", f"{self.BASE}:{path}"],
+                cwd=str(REPO_ROOT), capture_output=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        return result.stdout.decode("utf-8", "replace")
+
+    def test_both_v2_5_0_documents_are_the_ones_that_were_published(self):
+        for path in ("docs/tasks/orchestrator-gui-v2.5.0.md", "docs/releases/v2.5.0.md"):
+            committed = self.blob(path)
+            if committed is None:
+                self.skipTest("this checkout carries no git history to compare with")
+            with self.subTest(path=path):
+                self.assertEqual(read(REPO_ROOT / path), committed,
+                                 f"{path} is a shipped record and does not move")
+
+    def test_this_release_s_counts_are_not_in_the_shipped_record(self):
+        shipped = read(V250_NOTE) + read(V250_RELEASE)
+        for figure in ("`test_web_launch` 30", "`test_web_launch` 41",
+                       "`test_web_controls` 19", "`test_web_provider_verbs` 18"):
+            with self.subTest(figure=figure):
+                self.assertNotIn(figure, shipped,
+                                 "this release's counts belong in its own carriers")
+
+    def test_a_planted_count_reddens_the_restoration(self):
+        # The paired control: the shipped row with this run's number in it is
+        # exactly what `W10` wrote, and it fails the equality above.
+        committed = self.blob("docs/tasks/orchestrator-gui-v2.5.0.md")
+        if committed is None:
+            self.skipTest("this checkout carries no git history to compare with")
+        planted = committed.replace("| `test_web_launch` | 17 OK |",
+                                    "| `test_web_launch` | 30 OK |", 1)
+        self.assertNotEqual(planted, committed, "the plant must change the text")
+        self.assertNotEqual(read(V250_NOTE), planted)

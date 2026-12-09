@@ -273,6 +273,78 @@ class GovernanceLandingTests(unittest.TestCase):
         self.assertIn("SE-2", lead)
 
 
+class ProfileOutOfScopeTests(unittest.TestCase):
+    """`F11`: the two profiles the request places out of scope stay out of scope.
+
+    The v2.6.0 request says `agents/product_designer.md` and `agents/tester.md` are
+    already rewritten on this branch and are not to be touched, and the plan claims
+    a check asserts it - no check existed. One row now reads the committed text of
+    both files at `git`, not the working copy, and names the one exception the
+    review recorded: `eafc0f4`, another client's commit inside the range, which
+    rewrote `agents/tester.md`'s Oracle sentence (`RD-498`, `RS-433`).
+    """
+
+    #: The implementation base of v2.6.0: `product_designer.md` is unchanged since.
+    BASE = "c9d96be"
+    #: The commit that last wrote `agents/tester.md`: the recorded exception.
+    TESTER_EXCEPTION = "eafc0f4"
+
+    def blob(self, revision, path):
+        """The committed text of ``path`` at ``revision``, or ``None``."""
+
+        try:
+            result = subprocess.run(
+                ["git", "show", f"{revision}:{path}"],
+                cwd=str(REPO_ROOT), capture_output=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        return result.stdout.decode("utf-8", "replace")
+
+    def test_the_designer_profile_is_the_one_the_branch_inherited(self):
+        committed = self.blob(self.BASE, "agents/product_designer.md")
+        if committed is None:
+            self.skipTest("this checkout carries no git history to compare with")
+        self.assertEqual(
+            text(REPO_ROOT / "agents" / "product_designer.md"), committed,
+            "agents/product_designer.md is out of scope for this release",
+        )
+
+    def test_the_tester_profile_carries_no_change_after_the_recorded_one(self):
+        committed = self.blob(self.TESTER_EXCEPTION, "agents/tester.md")
+        if committed is None:
+            self.skipTest("this checkout carries no git history to compare with")
+        self.assertIn("no dead control", committed, "the recorded exception is the row's")
+        self.assertEqual(
+            text(REPO_ROOT / "agents/tester.md"), committed,
+            "no commit after eafc0f4 may write agents/tester.md (RD-498, RS-433)",
+        )
+
+    def test_the_exception_is_not_the_base_and_names_its_scope(self):
+        """`F20`: the paired control compares **one path at two revisions**.
+
+        Comparing two different files could not redden: the two rows above compare
+        a file with itself, so the control has to prove that the *revisions* differ
+        for the path it pins - `agents/tester.md` at the base against the same file
+        at the recorded exception - and that a revision this checkout does not carry
+        answers nothing, which is what makes both rows skip rather than pass.
+        """
+
+        base = self.blob(self.BASE, "agents/tester.md")
+        exception = self.blob(self.TESTER_EXCEPTION, "agents/tester.md")
+        if base is None or exception is None:
+            self.skipTest("this checkout carries no git history to compare with")
+        self.assertNotEqual(base, exception,
+                            "the same path differs at the two revisions")
+        self.assertNotEqual(self.blob(self.BASE, "agents/product_designer.md"),
+                            self.blob(self.BASE, "agents/tester.md"),
+                            "and the two profiles are not one file")
+        self.assertIsNone(self.blob("0" * 40, "agents/tester.md"),
+                          "an unknown revision answers nothing, and the rows skip on it")
+
+
 class ChangelogTests(unittest.TestCase):
     """One line per category, each citing the authority (the plan's three lines)."""
 

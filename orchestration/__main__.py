@@ -20,6 +20,7 @@ from .backends import (
 
 from . import backends as backends_module
 from .mcp import serve
+from . import state
 from .state import PHASES, Heartbeat, Store, WorkflowError, resolve_role_choices, roles_of
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
@@ -133,6 +134,13 @@ def parser():
             help="One role's own agent and model; repeatable. The role must be a "
                  "profile in agents/.",
         )
+        # `R-OG-21.1`: the name the request's task branch takes, replacing the one
+        # derived from the request. Same operand the window's Branch field sends.
+        kind_parser.add_argument(
+            "--branch", default=None, metavar="NAME",
+            help="Name of the task branch this request begins on; the console "
+                 "derives one from the request when it is absent.",
+        )
     commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -164,6 +172,8 @@ def parser():
             command.add_argument("--role", action="append", default=[],
                                  metavar="ROLE:AGENT:MODEL",
                                  help="One role's own agent and model; repeatable.")
+            command.add_argument("--branch", default=None, metavar="NAME",
+                                 help="Name of the task branch the request begins on.")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -580,10 +590,53 @@ def print_questions(store, run_id, attempt_id, questions):
     write_block(views.questions_text(store, run_id))
 
 
+def another_run_in_progress(store, run_id=None):
+    """Whether a run other than `run_id` holds this checkout (`R-OG-21.2`).
+
+    One sentence per refusal needs one predicate: a run is in progress when one of
+    its attempts is `running`. The run about to be created has no row yet, so it
+    cannot count itself.
+    """
+
+    for run in store.list_runs():
+        if run["id"] == run_id:
+            continue
+        current = store.current(run["id"])
+        if current is not None and current["status"] == "running":
+            return True
+    return False
+
+
+def begin_task_branch(store, workspace, request, name=None, run_id=None):
+    """Create the request's own `task/<id>` before its first step (`R-OG-21.1`).
+
+    Returns the record to store with the run, or ``None`` when the checkout is not
+    a git repository: a workspace with no repository has no branch to create, and
+    every fixture workspace is in that state (`RD-491`). A repository is asked for
+    the branch, and the three refusals of `R-OG-21.2` reach the operator as one
+    `Error: ` line before any run row exists.
+    """
+
+    if not delivery_module.is_git_repository(workspace):
+        return None
+    return delivery_module.create_task_branch(
+        workspace, request, run_id=run_id, name=name,
+        running_fn=lambda: another_run_in_progress(store, run_id),
+    )
+
+
 def run_steps(store, workspace, args):
     run_id = args.run
     with store.lock(run_id):
         store.recover(run_id)
+        # `R-OG-21.3`: a resume continues the run's own work, which is the tree of
+        # the branch it began on; a checkout on another branch is refused before the
+        # first claim, naming both.
+        if args.action in ("resume", "retry"):
+            try:
+                delivery_module.check_run_branch(workspace, store.run(run_id))
+            except delivery_module.DeliveryError as exc:
+                raise WorkflowError(str(exc)) from exc
         if args.action == "resume":
             store.resume(run_id)
         elif args.action == "retry":
@@ -840,10 +893,20 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
+                # `R-OG-21.1`: the branch exists before the first step, and its id
+                # is minted first so a taken name can be suffixed with it.
+                run_id = state.mint_run_id()
+                branch = begin_task_branch(
+                    store, workspace, request,
+                    name=getattr(args, "branch", None), run_id=run_id,
+                )
                 args.run = store.create(
                     "vibe", request, [(name, []) for name in AGENT_STEPS],
                     phase=args.phase, choices=choices,
-                    role_choices=role_choices, roles=roles,
+                    role_choices=role_choices, roles=roles, run_id=run_id,
+                    branch=branch["branch"] if branch else None,
+                    branch_source=branch["branch_source"] if branch else None,
+                    checkout=str(workspace) if branch else None,
                 )
                 print(args.run)
             if args.action == "create":
@@ -859,10 +922,18 @@ def main(argv=None, workspace=None):
                         print(f"Existing run(s) for this request: {ids}")
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
+                    new_id = state.mint_run_id()
+                    branch = begin_task_branch(
+                        store, workspace, args.request,
+                        name=getattr(args, "branch", None), run_id=new_id,
+                    )
                     run_id = store.create(
                         args.kind, args.request, [(name, []) for name in AGENT_STEPS],
                         phase=args.phase, choices=choices,
-                        role_choices=role_choices, roles=roles,
+                        role_choices=role_choices, roles=roles, run_id=new_id,
+                        branch=branch["branch"] if branch else None,
+                        branch_source=branch["branch_source"] if branch else None,
+                        checkout=str(workspace) if branch else None,
                     )
                 else:
                     run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)

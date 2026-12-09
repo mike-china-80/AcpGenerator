@@ -19,6 +19,7 @@ Six subjects, each with the control that makes it fail-able:
 """
 
 import hashlib
+import io
 import sqlite3
 import sys
 import tempfile
@@ -366,6 +367,66 @@ class RoleChoiceTests(unittest.TestCase):
             with self.subTest(pair=bad):
                 with self.assertRaises(state.WorkflowError):
                     self.create({"developer": bad})
+
+    def test_a_client_that_cannot_receive_a_pair_is_refused_not_ignored(self):
+        """`R-OG-20.7`'s command-line limb, on its own (`F15`, `RD-479`).
+
+        A client outside `ROLE_PAIR_CAPABLE` cannot run a role on a model other than
+        its session's, so the console refuses the choice with one sentence, creates
+        no run, and never stores it as if it had been applied. The paired control is
+        the same shape on a capable client, which is admitted.
+        """
+
+        before = len(self.store.list_runs())
+        with self.assertRaises(state.WorkflowError) as caught:
+            self.create({"developer": ("claude", "sonnet")})
+        self.assertEqual(str(caught.exception), state.ROLE_PAIR_REFUSAL.format(kind="claude"))
+        self.assertEqual(len(self.store.list_runs()), before, "no run was created")
+        run_id = self.create({"developer": ("vibe", "large-1")})
+        self.assertEqual(
+            state.json.loads(self.store.run(run_id)["role_choices"]),
+            {"developer": ["vibe", "large-1"]},
+        )
+
+    def test_the_command_line_refuses_that_pair_in_one_error_line(self):
+        """The CLI limb: `--role role:claude:sonnet` prints one `Error: ` line.
+
+        Driven through `main`, not through the resolver, because the clause asks for
+        the console's own line: one line, the same sentence the form renders, and no
+        run created beside it.
+        """
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            (workspace / "AGENTS.md").write_text("# agents\n", encoding="utf-8")
+            (workspace / "spec").mkdir()
+            (workspace / "spec" / "orchestrator_gui.md").write_text(
+                "# flow\n", encoding="utf-8"
+            )
+            (workspace / "agents").mkdir()
+            for role in ("developer", "analyst"):
+                (workspace / "agents" / f"{role}.md").write_text(
+                    f"# {role}\n", encoding="utf-8"
+                )
+            stderr = io.StringIO()
+            with mock.patch.object(sys, "stderr", stderr):
+                code = main_module.main(
+                    ["start", "spec/orchestrator_gui.md",
+                     "--role", "developer:claude:sonnet"],
+                    workspace=workspace,
+                )
+            self.assertEqual(code, 1)
+            lines = [line for line in stderr.getvalue().splitlines() if line.strip()]
+            self.assertEqual(len(lines), 1, lines)
+            self.assertEqual(
+                lines[0], f"Error: {state.ROLE_PAIR_REFUSAL.format(kind='claude')}"
+            )
+            self.assertEqual(
+                sqlite3.connect(workspace / ".acp-orchestrator" / "state.sqlite3")
+                .execute("select count(*) from runs").fetchone()[0],
+                0,
+                "no run row exists beside the refusal",
+            )
 
     def test_the_delegated_prompt_carries_the_role_block(self):
         run_id = self.create({"architect": ("codex", "large-1")})

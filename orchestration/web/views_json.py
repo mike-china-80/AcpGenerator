@@ -56,7 +56,9 @@ MIRROR_TOOL_NAMES = {
 }
 
 #: The field names of one `runs` row, in print order (`R-OG-5.1`).
-RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused")
+RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused",
+              # `R-OG-21.3`: the branch the run began on, and how it was named.
+              "branch", "branch_source", "checkout")
 
 #: The field names of one step in a run's status (`R-OG-5.2`).
 STEP_FIELDS = (
@@ -196,14 +198,29 @@ PROVIDER_LOOKED = (
     "(~/.local/bin, /usr/local/bin)"
 )
 #: The executable the detection looks for, one per card (`R-OG-12.1`, `R-OG-12.8`).
-PROVIDER_CLI_NAMES = {
+#: **One literal for the three tables** that name a client's executable - detection
+#: here, the usage probe and "Test" in `orchestration/bridge` - so a rename lands in
+#: one place (`F18`: `google`'s model command still named `antigravity`, which no
+#: vendor ships, while its card read "installed" through `agy`).
+PROVIDER_EXECUTABLES = {
     "anthropic": "claude",
-    "google": "antigravity",
+    "google": "agy",
     "openai": "codex",
     "mistral": "vibe",
     "openrouter": "opencode",
     "qwen": "qwen",
     "kimi": "kimi",
+}
+#: The other names a client ships under, searched after the one above. `google`'s
+#: client ships as `agy` on this host (a single ELF binary whose own strings name
+#: Antigravity), and the older `antigravity` name is still searched so a machine
+#: that has that one installed reads "installed" (`RS-445`).
+PROVIDER_ALIASES = {"google": ("antigravity",)}
+#: The executable name(s) of each provider's CLI, in the order detection tries
+#: them: the provider's own executable first, then its aliases.
+PROVIDER_CLI_NAMES = {
+    slug: (name,) + PROVIDER_ALIASES.get(slug, ())
+    for slug, name in PROVIDER_EXECUTABLES.items()
 }
 #: How to install each CLI, in one sentence the card prints when it is absent
 #: (`R-OG-12.8`'s "how to install it"). A card with no entry says where to read the
@@ -229,22 +246,23 @@ def detect_cli(slug, environ=None, home=None):
     candidate directory: nothing is executed and nothing leaves the machine.
     """
 
-    name = PROVIDER_CLI_NAMES.get(slug)
-    if not name:
+    names = PROVIDER_CLI_NAMES.get(slug) or ()
+    if not names:
         return ""
     environ = os.environ if environ is None else environ
     base = Path(home) if home else Path.home()
     directories = [str(entry) for entry in environ.get("PATH", "").split(os.pathsep) if entry]
     directories += [str(base / ".local" / "bin"), "/usr/local/bin", "/opt/homebrew/bin"]
     suffixes = ("", ".exe") if os.name == "nt" else ("",)
-    for directory in directories:
-        for suffix in suffixes:
-            candidate = Path(directory) / f"{name}{suffix}"
-            try:
-                if candidate.is_file():
-                    return str(candidate)
-            except OSError:
-                continue
+    for name in names:
+        for directory in directories:
+            for suffix in suffixes:
+                candidate = Path(directory) / f"{name}{suffix}"
+                try:
+                    if candidate.is_file():
+                        return str(candidate)
+                except OSError:
+                    continue
     return ""
 
 
@@ -257,9 +275,16 @@ def mask(value):
 
 
 def _row(row, fields):
-    """The named fields of one SQLite row, masked where they are free text."""
+    """The named fields of one SQLite row, masked where they are free text.
 
-    return {name: mask(row[name]) if name in FREE_TEXT else row[name] for name in fields}
+    A field the row does not carry is omitted rather than invented: the read tier
+    opens a store without migrating it (`R-OG-5.10`), so a row written by an
+    earlier release has no branch column and the page says `not recorded` instead
+    of this projection claiming a value nobody wrote.
+    """
+
+    return {name: mask(row[name]) if name in FREE_TEXT else row[name]
+            for name in fields if name in row.keys()}
 
 
 #: The fields whose value is operator or agent text, so redaction applies.
@@ -408,6 +433,30 @@ def launch_agents():
     return rows
 
 
+def step_agent(step, chosen=None, agents=None):
+    """The agent **one step's** controls name (`R-OG-20.5`, `F21`).
+
+    A step's model list, its reading time and its Refresh are that step's agent's,
+    never the first agent's: the served body names the agent its own `<select>`
+    shows, and the script keeps them in step when the agent changes. ``chosen``
+    overrides the default for a step - the seam a caller uses when the form is
+    filled from a decided selection, and the one a test drives (the git function of
+    `create_task_branch` is the same kind of seam). Absent one, the default is the
+    first agent a person can actually pick, so a disabled first option never
+    decides which catalogue the page renders.
+    """
+
+    rows = launch_agents() if agents is None else agents
+    if chosen:
+        candidate = str(chosen)
+        if any(name == candidate for name, _available, _reason in rows):
+            return candidate
+    for name, available, _reason in rows:
+        if available:
+            return name
+    return rows[0][0] if rows else ""
+
+
 def launch_models(kind):
     """``(models, reason)`` for one agent's model picker.
 
@@ -434,10 +483,16 @@ def catalogue(root, kind):
     typed. ``models`` is the measured list - possibly empty - and ``measured`` is
     false when no catalogue was read at all, in which case the field offers the
     agent's default model and states ``reason``.
+
+    `R-A-62`: the kind is one of the closed set of agents this console drives,
+    checked here **and** at the store's own path constructor, so a `..\\..\\` kind
+    answers `400` instead of reading JSON outside `<root>/catalogue/` (`F10`).
     """
 
-    from .. import bridge
+    from .. import backends, bridge
 
+    if kind not in backends.CATALOGUE_KINDS:
+        raise ValueError("Unknown agent.")
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {

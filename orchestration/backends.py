@@ -75,10 +75,25 @@ def available_models(kind):
 CATALOGUE_DIRECTORY = "catalogue"
 CATALOGUE_VERSION = 1
 
+#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): the
+#: two the console drives itself plus `opencode`, the one agent whose listing
+#: command is verified here (`RS-391`). A **closed set** either way: the kind
+#: arrives as a URL segment, so it is matched against this tuple and never
+#: interpolated into a file name (`R-A-62`, `F10`).
+CATALOGUE_KINDS = AGENT_KINDS + ("opencode",)
+
 
 def catalogue_path(root, kind):
-    """Where one agent's measured catalogue lives (`R-OG-20.5`)."""
+    """Where one agent's measured catalogue lives (`R-OG-20.5`).
 
+    `R-A-62`: the kind is one of :data:`CATALOGUE_KINDS`, checked **before** it
+    becomes a file name. The kind arrives as a URL segment, so it is a caller's
+    operand and not a literal of this build: a `..\\..\\x` kind names nothing
+    rather than reading and parsing JSON outside `<root>/catalogue/` (`F10`).
+    """
+
+    if kind not in CATALOGUE_KINDS:
+        raise ValueError(f"Unknown agent {kind!r}.")
     return Path(root) / CATALOGUE_DIRECTORY / f"{kind}.json"
 
 

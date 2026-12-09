@@ -292,6 +292,19 @@
     }
   );
 
+  /* `F24`: a value written by a script fires no `change`, so the step's list, its
+   * reading time and its Refresh are kept here, on the agent just written - a
+   * model chosen afterwards would otherwise come from the previous agent's
+   * catalogue, and the launch would refuse it by name (`R-OG-20.5`). */
+  function reloadCatalogue(control) {
+    var step = control.getAttribute("data-catalogue");
+    if (!step) {
+      return;
+    }
+    retargetCatalogue(step, control.value);
+    loadCatalogue(step, control.value);
+  }
+
   function applyToAll() {
     var box = document.getElementById("apply-to-all");
     if (!box || !box.checked) {
@@ -300,8 +313,8 @@
     var agent = document.getElementById("agent-plan");
     var model = document.getElementById("model-plan");
     var pairs = [
-      [agent, document.querySelectorAll('[data-choice="agent"]')],
-      [model, document.querySelectorAll('[data-choice="model"]')]
+      [agent, document.querySelectorAll('[data-choice="agent"]'), true],
+      [model, document.querySelectorAll('[data-choice="model"]'), false]
     ];
     pairs.forEach(function (pair) {
       if (!pair[0]) {
@@ -310,6 +323,9 @@
       Array.prototype.forEach.call(pair[1], function (control) {
         if (!control.disabled) {
           control.value = pair[0].value;
+          if (pair[2]) {
+            reloadCatalogue(control);
+          }
         }
       });
     });
@@ -334,6 +350,7 @@
   function launchFlow() {
     var spec = document.getElementById("launch-spec");
     var phase = document.getElementById("launch-phase");
+    var branch = document.getElementById("launch-branch");
     applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
@@ -341,6 +358,8 @@
       body: JSON.stringify({
         spec: spec ? spec.value : "",
         phase: phase ? phase.value : "dev",
+        /* `R-OG-21.1`: the Branch field and `--branch` are one path. */
+        branch: branch ? branch.value : "",
         choices: stepChoices(),
         roles: roleChoices(),
         confirm: true
@@ -531,10 +550,30 @@
       .catch(function () { /* the field keeps what it had */ });
   }
 
+  /* `F21`: the Refresh of a step measures the agent that step shows, not the
+   * first agent of the form. The served markup names the step's agent, and this
+   * keeps the button in step with the picker when the agent changes, so the
+   * click's `data-name` and its route are that step's own. */
+  function retargetCatalogue(step, kind) {
+    if (!step || !kind) {
+      return;
+    }
+    var button = document.querySelector(
+      'button[data-scope="catalogue"][data-step="' + step + '"]'
+    );
+    if (!button) {
+      return;
+    }
+    button.setAttribute("data-name", kind);
+    button.setAttribute("data-route", "/api/catalogue/" + kind + "/action");
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue]"),
     function (select) {
       select.addEventListener("change", function () {
-        loadCatalogue(select.getAttribute("data-catalogue"), select.value);
+        var step = select.getAttribute("data-catalogue");
+        retargetCatalogue(step, select.value);
+        loadCatalogue(step, select.value);
       });
     });
 

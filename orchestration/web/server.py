@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, pins, transcripts, views
-from ..state import WorkflowError
+from ..state import WorkflowError, role_pair_refusal
 from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
 
@@ -549,7 +549,8 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         f"<h2>Run {_escape(run['id'])}</h2>"
         f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
         f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
-        "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        + branch_line(run)
+        + "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
         '<th scope="col">Started</th><th scope="col">Agent and model</th>'
@@ -562,6 +563,24 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def branch_line(run):
+    """The branch the run began on, in one sentence (`R-OG-21.3`).
+
+    A run written before a request began on a branch reads `not recorded`, which is
+    the honest answer: the column is absent from its row, and a page that invented
+    one would claim a checkout nobody checked.
+    """
+
+    recorded = run["branch"] if "branch" in run.keys() else None
+    if not recorded:
+        return ('<p class="branch">Branch: <span data-branch-for="'
+                f'{_escape(run["id"])}">not recorded</span>.</p>')
+    source = run["branch_source"] if "branch_source" in run.keys() else None
+    detail = f" ({_escape(source)})" if source else ""
+    return ('<p class="branch">Branch: <span data-branch-for="'
+            f'{_escape(run["id"])}">{_escape(recorded)}</span>{detail}.</p>')
 
 
 def role_pairs_block(detail):
@@ -722,7 +741,8 @@ def render_control_block(run_id, steps):
     )
 
 
-def render_launch_page(authority, verdict, service=None, root=None, roles=()):
+def render_launch_page(authority, verdict, service=None, root=None, roles=(),
+                       step_agents=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -741,25 +761,59 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
     No `<form>`: the CSP pins `form-action 'none'`, so a form would fail at its
     own submission. The gesture is the run page's confirmation dialog, reused
     rather than re-invented, and the POST is the script's (`RD-276`).
+
+    `F21`: every step names **its own** agent. The catalogue behind a step's model
+    list, the reading time beside it and the Refresh that re-measures it all come
+    from :func:`orchestration.web.views_json.step_agent` - the first agent a person
+    can pick, unless ``step_agents`` records a decided one for that step - so a
+    step whose picker shows `codex` never offers `vibe`'s models.
     """
 
     agents = views_json.launch_agents()
-    agent_options = "".join(
-        f'<option value="{_escape(name)}"'
-        + ("" if available else " disabled")
-        + f'>{_escape(name)}'
-        + ("" if available else f" - disabled: {_escape(reason)}")
-        + "</option>"
+
+    def agent_options(selected):
+        return "".join(
+            f'<option value="{_escape(name)}"'
+            + ("" if available else " disabled")
+            + (" selected" if name == selected and available else "")
+            + ">" + _escape(name)
+            + ("" if available else f" - disabled: {_escape(reason)}")
+            + "</option>"
+            for name, available, reason in agents
+        )
+
+    # `R-OG-20.7`: a role's pair reaches only a client that can run a role on a
+    # model other than its session's. An incapable client keeps its option, disabled
+    # with the one reason sentence, and a role whose offered clients are all
+    # incapable renders **its controls** disabled with that sentence - never a field
+    # that accepts a value the console refuses at the next tier.
+    role_agents = [
+        (name, "" if available and not role_pair_refusal(name)
+         else (role_pair_refusal(name) or reason))
         for name, available, reason in agents
+    ]
+    role_agent_options = "".join(
+        f'<option value="{_escape(name)}"'
+        + ("" if not refusal else " disabled")
+        + f'>{_escape(name)}'
+        + ("" if not refusal else f" - disabled: {_escape(refusal)}")
+        + "</option>"
+        for name, refusal in role_agents
+    )
+    role_blocked = "" if any(not refusal for _name, refusal in role_agents) else (
+        role_agents[0][1] if role_agents
+        else "No agent client is available, so no role can be given its own pair."
     )
     measured = any(available for _name, available, _reason in agents)
+    chosen = dict(step_agents or {})
     rows = []
     for step in views_json.launch_steps():
-        # `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
-        # measured catalogue, shown with the time of that reading and one Refresh.
-        # A catalogue this build could not read offers the agent's default model
-        # and says why, and the field never accepts a value outside the list.
-        kind = agents[0][0] if agents else ""
+        # `R-OG-20.5`: the model field is a combo box fed by the step's own agent's
+        # measured catalogue, shown with the time of that reading and one Refresh
+        # of that same agent (`F21`). A catalogue this build could not read offers
+        # the agent's default model and says why, and the field never accepts a
+        # value outside the list.
+        kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
         models = measured["models"] if measured else []
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
@@ -769,11 +823,13 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         )
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
-            f'<fieldset class="one-step" id="step-{_escape(step)}">'
+            f'<fieldset class="one-step" id="step-{_escape(step)}"'
+            f' data-agent="{_escape(kind)}">'
             f"<legend>{_escape(step)}</legend>"
             f'<p><label for="agent-{_escape(step)}">Agent</label> '
             f'<select id="agent-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-catalogue="{_escape(step)}" data-choice="agent">{agent_options}</select></p>'
+            f' data-catalogue="{_escape(step)}" data-choice="agent">'
+            f"{agent_options(kind)}</select></p>"
             f'<p><label for="model-{_escape(step)}">Model</label> '
             f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
             f' data-choice="model" list="models-{_escape(step)}"'
@@ -811,10 +867,16 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
         f"{_escape(role)}</label> "
         f'<select id="role-agent-{_escape(role)}" data-role="{_escape(role)}"'
-        f' data-role-part="agent">{agent_options}</select> '
+        f' data-role-part="agent">{role_agent_options}</select> '
         f'<label for="role-model-{_escape(role)}">Model</label> '
         f'<input type="text" id="role-model-{_escape(role)}"'
-        f' data-role="{_escape(role)}" data-role-part="model" value=""></p>'
+        f' data-role="{_escape(role)}" data-role-part="model" value=""'
+        + (" disabled>" if role_blocked else ">")
+        + (
+            f'<span class="reason">Disabled: {_escape(role_blocked)}</span>'
+            if role_blocked else ""
+        )
+        + "</p>"
         for role in roles
     )
     if role_rows:
@@ -845,6 +907,14 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        # `R-OG-21.1`: the Branch field, fed by the same path as `--branch`. The
+        # placeholder shows the shape the console derives, so leaving the field
+        # empty asks for its own name rather than a promise this page invented.
+        '<p><label for="launch-branch">Branch</label> '
+        '<input type="text" id="launch-branch" placeholder="task/&lt;id&gt;"></p>'
+        '<p class="reason">A request begins on its own task branch, created before '
+        "its first step; leave this empty to let the console derive the name from "
+        "the request.</p>"
         '<p><label for="launch-request">Typed request</label> '
         '<textarea id="launch-request" disabled></textarea></p>'
         '<p class="reason">Disabled: a typed request is not proven off-line through '
@@ -1870,6 +1940,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # with the launch and are validated by the service before any spawn.
             if payload.get("roles") is not None:
                 request["roles"] = payload.get("roles")
+            # `R-OG-21.1`: the window's Branch field is the same operand as
+            # `--branch`, so the value travels here or it is dropped at the tier
+            # boundary and the field acts on nothing (`F12`).
+            if payload.get("branch") is not None:
+                request["branch"] = payload.get("branch")
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:
@@ -1887,10 +1962,14 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         else:
             # The service's own operand for the outcome, forwarded whole for the
             # keys the page reads: the count "Test" found (`R-OG-12.6`), the
-            # reading a load-time read answered with (`S1-50`), and the two
-            # provider choices (`R-OG-22.1`). A key the service did not answer is
-            # absent, so a page never reads a guessed value.
-            for key in ("count", "reading", "spawned", "provider", "selected", "mode"):
+            # reading a load-time read answered with (`S1-50`), the two provider
+            # choices (`R-OG-22.1`), and one agent's measured catalogue with the
+            # kind it belongs to (`R-OG-20.5`, `F13`: without `catalogue` the
+            # Refresh click blanked the list it was meant to fill). A key the
+            # service did not answer is absent, so a page never reads a guessed
+            # value.
+            for key in ("count", "reading", "spawned", "provider", "selected", "mode",
+                        "catalogue", "kind"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

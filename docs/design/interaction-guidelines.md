@@ -299,9 +299,18 @@ UTC` timestamp sits outside it, so the clock is not announced.
 none` and `animation: none` for every element; the console declares no other
 motion.
 
-**Focus.** `a:focus-visible` and `button:focus-visible` carry a 3 px outline at a
-2 px offset and no rule resets it. The confirmation dialog opens on **Cancel** and
+**Focus.** Every control the console serves takes the one ring: `input`,
+`summary`, `textarea`, `select`, `a` and `button` at `:focus-visible` carry a 3 px
+outline at a 2 px offset (`app.css` lines 436 to 443) and no rule resets it - the
+`<summary>` of the launch page's closed "Models per role" section included
+(`R-OG-20.6`). The confirmation dialog opens on **Cancel** and
 closing it returns focus to the button that opened it; a refresh moves no focus.
+
+**Targets.** `nav a`, `summary`, `button` and `a` carry `min-height: 24px` and
+`min-width: 24px` with a `0.25rem 0.5rem` padding (`app.css` lines 232 to 240), so
+the `<summary>` that opens the closed section is a 24x24 target rather than a bare
+line of text (SC 2.5.8, `R-OG-20.6`); whether the browser paints it at that size
+is `blocked (BLK-WEB-RENDER)`.
 
 **Keys.** The console binds no shortcut of its own: a browser tab order over the
 skip link, the navigation, the toggle and the page's own controls is the whole

@@ -183,6 +183,21 @@ class ParityTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 self.assertIn(name, tools)
 
+    def test_a_catalogue_kind_outside_the_closed_set_answers_400(self):
+        """`R-A-62`, `F10`: the kind is a URL segment and never a file name.
+
+        The read path answers `400` for a planted traversal, and the measured
+        agent's own route still answers `200` - a refusal that refuses everything
+        would pass the first half and fail this one.
+        """
+
+        for kind in ("oracle", "..%5C..%5Cx", "..%2F..%2Fx", "%2E%2E%2F%2E%2E%2Fx"):
+            with self.subTest(kind=kind):
+                status, _headers, body = self.running.get(f"/api/catalogue/{kind}")
+                self.assertEqual(status, 400, body)
+        status, _headers, _body = self.running.get("/api/catalogue/vibe")
+        self.assertEqual(status, 200)
+
 
 class RedactionTests(unittest.TestCase):
     """A planted secret is masked on both transcript limbs, with a marker beside it."""
