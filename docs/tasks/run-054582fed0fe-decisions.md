@@ -544,3 +544,8 @@ recorded and no ITSO verdict is re-issued by this step.
 No plant is committed; each was applied to a `git archive HEAD` copy outside the
 repository, and this worktree's `git status --porcelain` was empty before and
 after (`F20`'s class, `RD-531`).
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+F12..F20 closed as defects (verified by re-reading the rows and by reverting each fix in a copy; census at 2115 with the base's 58F/1E/4S, no regression, pin re-measured at 2bdbf77). Three findings block, all fixable inside the plan: F21 the catalogue Refresh measures the first agent instead of the step's chosen one; F22 three of the attempt's own row claims do not redden when their fix is removed and the register's anchor counts 45/8/15/15 measure 29/8/17/13; F23 a child that never answered is reported with the empty-answer sentence. Tester and ITSO contributions recorded in docs/plans/run-054582fed0fe-contributions-3.md; ITSO verdict withheld with seven reservations. Committed c5d623f.
