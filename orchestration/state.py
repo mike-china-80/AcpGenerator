@@ -13,6 +13,7 @@ import threading
 from uuid import uuid4
 
 
+
 class WorkflowError(Exception):
     """A workflow operation could not be completed."""
 
@@ -148,9 +149,9 @@ BRANCH_SOURCE_REFUSAL = (
 #: the file name of a transcript directory (`SAFE_COMPONENT`'s shape, narrower).
 RUN_ID_PATTERN = re.compile(r"^[0-9a-f]{12}$")
 RUN_ID_REFUSAL = "A run id is twelve hexadecimal characters."
-# The seven tables the base schema owns, plus the register's three.
+# The eight tables the base schema owns (`tasks` since v2.7.0), plus the register's three.
 STORE_TABLES = frozenset(
-    {"runs", "steps", "attempts", "agents", "tokens", "sandboxes", "run_env"}
+    {"runs", "steps", "attempts", "agents", "tokens", "sandboxes", "run_env", "tasks"}
 ) | frozenset(REGISTER_TABLES)
 
 REGISTER_DDL = (
@@ -526,6 +527,13 @@ class Store:
                 name TEXT PRIMARY KEY, path TEXT NOT NULL, base TEXT,
                 created TEXT NOT NULL, agent_id TEXT, run_id TEXT
             );
+            -- R-OG-23.6: one row per declared implementation task of a run. Created
+            -- with IF NOT EXISTS, so an existing store gains it without a migration.
+            CREATE TABLE IF NOT EXISTS tasks (
+                run_id TEXT NOT NULL REFERENCES runs(id), task TEXT NOT NULL,
+                status TEXT NOT NULL, worktree TEXT, branch TEXT, agent TEXT,
+                message TEXT, PRIMARY KEY (run_id, task)
+            );
             -- OD-17 (spec section 19.1): the run-scoped environment grant. One
             -- row per granted variable, deleted when the run ends, so the grant
             -- cannot outlive the process it was given to.
@@ -544,6 +552,10 @@ class Store:
         # that opens this Store takes no write lock.
         if not {"phase", "phase_source"} <= columns:
             self._migrate_phase()
+        # v2.7.0 (`R-OG-23.2`): the number of developers the run works with at once.
+        # Added after the phase refusal, so a half-migrated file gets no second ALTER.
+        if "max_parallel" not in {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}:
+            self.db.execute("ALTER TABLE runs ADD COLUMN max_parallel INTEGER")
         # v2.3.0 (§11.5, `R-A-27`): the questions register, added statement by
         # statement in one write transaction, and only when it is absent.
         if not set(REGISTER_TABLES) <= self._tables():
@@ -854,7 +866,7 @@ class Store:
 
     def create(self, kind, request, steps, phase=None, choices=None,
                role_choices=None, roles=(), run_id=None, branch=None,
-               branch_source=None, checkout=None):
+               branch_source=None, checkout=None, max_parallel=None):
         """Create a run, resolving its phase and recording why it holds it.
 
         `phase=None` means the operator named no phase: the declared default
@@ -886,6 +898,14 @@ class Store:
             raise WorkflowError("phase must be dev or prod.")
         resolved = resolve_choices(choices, [name for name, _args in steps])
         role_pairs = resolve_role_choices(role_choices, roles)
+        # `R-OG-23.2`: refused before any row is written; recorded with the run.
+        # Imported here: the module stays standard-library-only at import time, so a
+        # planted copy of it (tests) loads on its own.
+        from . import parallel
+        try:
+            limit = parallel.parse_max_parallel(max_parallel)
+        except parallel.PlanError as exc:
+            raise WorkflowError(str(exc)) from exc
         run_id = _validated_run_id(run_id)
         branch, branch_source = _validated_branch(branch, branch_source)
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
@@ -893,12 +913,12 @@ class Store:
             with self.write():
                 self.db.execute(
                     "INSERT INTO runs (id, kind, request, created, request_hash, phase,"
-                    " phase_source, role_choices, branch, branch_source, checkout)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " phase_source, role_choices, branch, branch_source, checkout, max_parallel)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (run_id, kind, request, now(), request_hash, phase, phase_source,
                      json.dumps({role: list(pair) for role, pair in role_pairs.items()},
                                 sort_keys=True) if role_pairs else None,
-                     branch, branch_source, checkout if branch else None),
+                     branch, branch_source, checkout if branch else None, limit),
                 )
                 self.db.executemany(
                     "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"
@@ -957,6 +977,28 @@ class Store:
             self.db.execute("DELETE FROM steps WHERE run_id = ?", (run_id,))
             self.db.execute("DELETE FROM runs WHERE id = ?", (run_id,))
         return True
+
+    def task_put(self, run_id, task, **fields):
+        """Record one task's state, creating its row on first sight (`R-OG-23.6`)."""
+
+        allowed = {"status", "worktree", "branch", "agent", "message"}
+        unknown = set(fields) - allowed
+        if unknown:
+            raise WorkflowError(f"Unknown task field: {sorted(unknown)[0]}.")
+        with self.write():
+            self.db.execute(
+                "INSERT OR IGNORE INTO tasks (run_id, task, status) VALUES (?, ?, 'queued')",
+                (run_id, task),
+            )
+            for name, value in fields.items():
+                self.db.execute(f"UPDATE tasks SET {name} = ? WHERE run_id = ? AND task = ?",
+                                (value, run_id, task))
+
+    def tasks(self, run_id):
+        """The run's task rows in the order they were first recorded."""
+
+        self.run(run_id)
+        return self.db.execute("SELECT * FROM tasks WHERE run_id = ? ORDER BY rowid", (run_id,)).fetchall()
 
     def steps(self, run_id):
         self.run(run_id)

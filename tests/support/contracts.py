@@ -55,9 +55,9 @@ LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 # lines in the list of Part A section 4, seven of them under `orchestration/web/`,
 # seventeen outside it. Written independently of the text they count, so the
 # sentence that promises this regeneration has a row that can redden.
-AUTHORITY_MODULE_COUNT = 24
+AUTHORITY_MODULE_COUNT = 27
 AUTHORITY_WEB_MODULE_COUNT = 7
-AUTHORITY_OUTSIDE_MODULE_COUNT = 17
+AUTHORITY_OUTSIDE_MODULE_COUNT = 20
 
 # The findings this run's review register carries - `RF-1` to `RF-21` - and the
 # documents that must state every one of them (`VF-3`, `RS-332`): the register,

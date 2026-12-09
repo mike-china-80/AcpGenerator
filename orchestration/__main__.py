@@ -12,6 +12,8 @@ from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
 from . import sandbox as sandbox_module
+from . import implementation
+from . import parallel
 from . import textsafe
 from . import views
 from .backends import (
@@ -117,6 +119,9 @@ def parser():
         "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
     ).add_argument("request")
     for kind_parser in kinds.choices.values():
+        kind_parser.add_argument("--max-parallel", default=None, metavar="N",
+                                 help="Developers working at once on the declared tasks (default 20).")
+    for kind_parser in kinds.choices.values():
         kind_parser.add_argument(
             "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
         )
@@ -181,6 +186,9 @@ def parser():
                                  help="One role's own agent and model; repeatable.")
             command.add_argument("--branch", default=None, metavar="NAME",
                                  help="Name of the task branch the request begins on.")
+            command.add_argument("--max-parallel", default=None, metavar="N",
+                                 help="Developers working at once on the declared tasks (default 20; "
+                                      "1 runs them one at a time).")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -436,6 +444,61 @@ def _record_interface(store, attempt_id, agent):
             pass
 
 
+def declared_tasks(workspace, run):
+    """The run's declared implementation tasks, or ``[]`` when its plan declares none (`R-OG-23.1`).
+
+    A malformed or cyclic declaration raises :class:`parallel.PlanError`, which the
+    step reports as failed, naming the task.
+    """
+
+    path = Path(workspace) / "docs" / "plans" / f"run-{run['id']}-plan.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return parallel.parse_tasks(text)
+
+
+def _task_turn(store, run, attempt_id, kind, path, prompt, label):
+    """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it."""
+
+    backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
+    transcript = None
+    try:
+        transcript = TranscriptWriter(transcript_path(store.directory, run["id"], label, attempt_id))
+    except WorkflowError:
+        transcript = None
+    arguments = {"transcript": transcript, "env": None}
+    if kind == "claude":
+        arguments["write"] = True
+    with backend(path, **arguments) as agent:
+        session_id = agent.start_or_resume(None, write=True)
+        status, result = agent.run(
+            session_id, prompt, stopped=lambda: store.run(run["id"])["paused"],
+            record_turn=lambda turn_id: None,
+        )
+    return status == "passed", result
+
+
+def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks):
+    """The implement step of a plan that declares tasks: parallel, merged, recorded (`R-OG-23`)."""
+
+    limit = parallel.parse_max_parallel(run["max_parallel"] if "max_parallel" in run.keys() else None)
+    print(f"implement: {len(tasks)} declared tasks, at most {limit} at once", flush=True)
+
+    def turn(path, task, prompt):
+        return _task_turn(store, run, attempt_id, kind, path, prompt, f"implement-{task.id}")
+
+    def conflict_turn(prompt):
+        return _task_turn(store, run, attempt_id, kind, Path(workspace), prompt, "implement-merge")
+
+    status, result = implementation.run_implementation(
+        store, workspace, run, tasks, limit, turn, conflict_turn,
+        log=lambda text: print(f"implement: {text}", flush=True),
+    )
+    return status, result, []
+
+
 def execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
     """Run one step attempt; returns (status, result, questions) where questions
     are the operator decisions the agent asked for in its OUTCOME (if any)."""
@@ -474,6 +537,12 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 "The step's agent claude is not installed on this machine. "
                 "No other agent was used."
             ), []
+        if step["name"] == "implement":
+            # `R-OG-23.1`: a plan that declares tasks runs them in parallel (one developer
+            # per task, its own worktree); a plan that declares none runs as before.
+            tasks = declared_tasks(workspace, run)
+            if tasks:
+                return run_declared_tasks(store, workspace, run, attempt_id, kind, tasks)
         if model_choice:
             # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
             # model it no longer carries, by name. A catalogue this build has not
@@ -934,6 +1003,12 @@ def main(argv=None, workspace=None):
             except ImportError as exc:
                 raise WorkflowError(f"tkinter is not available in this Python build: {exc}")
             return gui_module.run(workspace, interval=args.interval)
+        if args.action in ("start", "create"):
+            # `R-OG-23.2`: refused before a store, a branch or a run exists.
+            try:
+                parallel.parse_max_parallel(getattr(args, "max_parallel", None))
+            except parallel.PlanError as exc:
+                raise WorkflowError(str(exc)) from exc
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])
@@ -959,6 +1034,7 @@ def main(argv=None, workspace=None):
                     branch=branch["branch"] if branch else None,
                     branch_source=branch["branch_source"] if branch else None,
                     checkout=str(workspace) if branch else None,
+                    max_parallel=getattr(args, "max_parallel", None),
                 )
                 print(args.run)
             if args.action == "create":
@@ -986,6 +1062,7 @@ def main(argv=None, workspace=None):
                         branch=branch["branch"] if branch else None,
                         branch_source=branch["branch_source"] if branch else None,
                         checkout=str(workspace) if branch else None,
+                        max_parallel=getattr(args, "max_parallel", None),
                     )
                 print(run_id)
             elif args.action == "drop":

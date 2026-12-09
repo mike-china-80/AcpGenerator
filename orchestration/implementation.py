@@ -1,0 +1,201 @@
+"""The git side of parallel implementation (`R-OG-23.3`, `R-OG-23.4`, `R-OG-24.8`).
+
+:mod:`orchestration.parallel` decides what runs when; this module does the work of
+one run of the schedule in the repository:
+
+* each task works in its own worktree ``.acp-orchestrator/worktrees/<run>/<task>``
+  on its own sub-branch ``task/<id>/<task>``, created from the tip of the run's
+  task branch (`R-OG-23.3`);
+* the developer's work is committed on the sub-branch, and a commit whose diff
+  names a console path (`R-OG-24.8`, :func:`parallel.denied_paths`) is refused
+  before it can be merged;
+* a finished task is merged into the task branch with ``--no-ff``, one merge at a
+  time (`R-OG-23.4`); a conflict goes to the Project Lead through ``conflict_turn``,
+  and its resolution is committed and recorded; a refused resolution aborts the
+  merge and leaves the task branch clean;
+* a merged task's worktree is removed; a failed one is kept for inspection
+  (`R-OG-23.6`).
+
+The agent turns are supplied by the caller (``turn`` for a developer in a worktree,
+``conflict_turn`` for the Project Lead in the task branch checkout), so the module
+runs offline with stub turns and real scratch repositories.
+"""
+
+from pathlib import Path
+
+from . import parallel
+
+#: The directory under the console's store that holds the task worktrees.
+WORKTREE_DIRECTORY = Path(".acp-orchestrator") / "worktrees"
+
+
+def worktree_path(workspace, run_id, task_id):
+    """``<workspace>/.acp-orchestrator/worktrees/<run>/<task>`` (`R-OG-23.3`)."""
+
+    return Path(workspace) / WORKTREE_DIRECTORY / run_id / task_id
+
+
+def sub_branch(run_id, task_id):
+    """The sub-branch of a task: ``task/<run>/<task>`` (`R-OG-23.3`).
+
+    The namespace is the run's id rather than its task branch: a git ref cannot be
+    both ``task/v2.7.0`` and a directory ``task/v2.7.0/``, so a sub-branch nested
+    under the task branch could never be created.
+    """
+
+    return f"task/{run_id}/{task_id}"
+
+
+def _git(cwd, *args):
+    from .delivery import default_git
+
+    return default_git(cwd, *args, check=False)
+
+
+def _ok(completed):
+    return completed.returncode == 0
+
+
+def _commit_developer_work(path, task_id, base_branch):
+    """Commit what the developer left in the worktree; refuse a console path.
+
+    Returns ``(ok, message)``. Nothing is committed when a console path is changed,
+    and the task then fails naming the path (`R-OG-24.8`).
+    """
+
+    _git(path, "add", "-A")
+    staged = _git(path, "diff", "--cached", "--name-only")
+    names = [line for line in staged.stdout.splitlines() if line.strip()]
+    denied = parallel.denied_paths(names)
+    if denied:
+        _git(path, "reset", "-q")
+        return False, f"the task changed {denied[0]}, which the console never merges"
+    if not names:
+        return True, "no change"
+    committed = _git(path, "commit", "-q", "-m", f"Task {task_id}: implementation (orchestration console)")
+    if not _ok(committed):
+        return False, "the task's commit failed"
+    return True, "committed"
+
+
+def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn, log=print):
+    """Run the declared tasks of ``run`` and merge them; return ``(status, result)``.
+
+    ``tasks`` is :func:`parallel.parse_tasks`'s list. ``turn(path, task, prompt)``
+    runs the developer agent in ``path`` and returns ``(ok, text)``.
+    ``conflict_turn(prompt)`` runs the Project Lead in the task branch checkout and
+    returns ``(ok, text)``. The step passes when every task is merged; otherwise it
+    fails and names every failed and blocked task (`R-OG-23.5`).
+    """
+
+    run_id = run["id"]
+    workspace = Path(workspace)
+    base = run["branch"] or ""
+    if not base.startswith("task/"):
+        return "failed", "The run has no task branch to implement on; no task was started."
+    schedule = parallel.schedule(tasks)
+    merged_before = {row["task"] for row in store.tasks(run_id) if row["status"] == "merged"}
+    for task in tasks:
+        store.task_put(run_id, task.id, worktree=worktree_path(workspace, run_id, task.id).relative_to(workspace).as_posix(),
+                       branch=sub_branch(run_id, task.id), agent=kind_of(run))
+
+    def run_task(task):
+        path = worktree_path(workspace, run_id, task.id)
+        branch = sub_branch(run_id, task.id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            _git(workspace, "worktree", "remove", "--force", str(path))
+        added = _git(workspace, "worktree", "add", "-B", branch, str(path), base)
+        if not _ok(added):
+            return False, "the task worktree could not be created"
+        ok, text = turn(path, task, _developer_prompt(task, base))
+        if not ok:
+            return False, text or "the developer did not finish the task"
+        committed, message = _commit_developer_work(path, task.id, base)
+        if not committed:
+            return False, message
+        return True, ""
+
+    def merge(task):
+        branch = sub_branch(run_id, task.id)
+        merged = _git(workspace, "merge", "--no-ff", "-m",
+                      f"Merge {branch}: task {task.id} (orchestration console)", branch)
+        if _ok(merged):
+            return _finish_merge(workspace, run_id, task)
+        conflicted = _git(workspace, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        ok, text = conflict_turn(_conflict_prompt(task, branch, conflicted))
+        unresolved = _git(workspace, "diff", "--name-only", "--diff-filter=U").stdout.strip()
+        if ok and not unresolved:
+            _git(workspace, "add", "-A")
+            if _ok(_git(workspace, "commit", "-q", "--no-edit")):
+                _record_resolution(workspace, run_id, task, conflicted, text)
+                return _finish_merge(workspace, run_id, task)
+        _git(workspace, "merge", "--abort")
+        return False, "a conflict the Project Lead could not resolve; the merge was aborted"
+
+    def observe(task_id, state, text):
+        store.task_put(run_id, task_id, status=state, message=text or "")
+
+    outcome = parallel.run_waves(
+        schedule, limit, run_task, merge, done=merged_before, log=log, observe=observe,
+    )
+    if outcome.ok:
+        return "passed", f"{len(schedule.tasks)} tasks merged into {base} (peak {outcome.peak} at once)."
+    failed = outcome.names(parallel.FAILED)
+    blocked = outcome.names(parallel.BLOCKED)
+    parts = []
+    if failed:
+        parts.append("failed: " + "; ".join(
+            f"{task_id} ({outcome.message[task_id] or 'no reason given'})" for task_id in failed))
+    if blocked:
+        parts.append("blocked: " + ", ".join(blocked))
+    return "failed", "; ".join(parts) + "."
+
+
+def kind_of(run):
+    """The agent the run's tasks are recorded with."""
+
+    return run["kind"] if "kind" in run.keys() else None
+
+
+def _finish_merge(workspace, run_id, task):
+    """A merged task's worktree is removed; a failed one is kept (`R-OG-23.6`)."""
+
+    worktree = worktree_path(workspace, run_id, task.id)
+    if worktree.exists():
+        _git(workspace, "worktree", "remove", "--force", str(worktree))
+    return True, ""
+
+
+def _record_resolution(workspace, run_id, task, files, text):
+    """Record the Project Lead's resolution in the run's decisions file (`R-OG-23.4`)."""
+
+    decisions = workspace / "docs" / "tasks" / f"run-{run_id}-decisions.md"
+    try:
+        decisions.parent.mkdir(parents=True, exist_ok=True)
+        with decisions.open("a", encoding="utf-8") as handle:
+            handle.write(
+                f"\n- **Merge conflict resolved, task {task.id}.** Files: "
+                f"{', '.join(files) or 'none listed'}. Resolution: {text or 'committed by the Project Lead'}.\n"
+            )
+    except OSError:
+        pass
+
+
+def _developer_prompt(task, base):
+    return (
+        f"Implement task {task.id} only, in this worktree. Follow AGENTS.md and agents/developer.md "
+        f"from this worktree. Own exactly these files: {', '.join(task.files)}. Do not change any other "
+        "file, and do not delegate further. Run the acceptance checks of this task in this worktree "
+        f"before you report done. Your work is merged into {base} by the console; leave it uncommitted "
+        "or committed on this branch, whichever is simpler. End with the OUTCOME line."
+    )
+
+
+def _conflict_prompt(task, branch, files):
+    return (
+        f"A merge of {branch} (task {task.id}) into the task branch conflicts in: "
+        f"{', '.join(files) or 'files not listed'}. As Project Lead, resolve the conflict in this checkout "
+        "keeping both tasks' intent, stage the resolved files and say what you decided in one line, then "
+        "end with the OUTCOME line. Do not commit; the console commits the resolution."
+    )

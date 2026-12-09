@@ -378,6 +378,9 @@ orchestration/sandbox.py
 orchestration/state.py
 orchestration/transcripts.py
 orchestration/views.py
+orchestration/textsafe.py
+orchestration/parallel.py
+orchestration/implementation.py
 ```
 
 Any deviation between a generated file and this list is a defect: the run must
@@ -4288,6 +4291,13 @@ in prose and the naive count does not reproduce.
     combining mark counting none. `R-A-24`'s check asserts the printed text, and no
     function named for folding remains in `orchestration/`. The standard is written
     once in `AGENTS.md` ("Language").
+
+The closed module list of §4 gains `orchestration/textsafe.py` (the one
+    printable-text and column-width rule of `R-OG-30`), `orchestration/parallel.py`
+    (the pure engine of `R-OG-23`) and `orchestration/implementation.py` (the per-task
+    worktrees, sub-branches, `--no-ff` merges and the Project Lead's conflict turn), so
+    the list carries **twenty-seven** files; no requirement id is minted and the `S1`
+    markers stop at 58.
 
 
 Two consequences worth stating once, because they are easy to lose:
