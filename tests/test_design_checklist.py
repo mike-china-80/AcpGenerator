@@ -96,6 +96,26 @@ COMPONENT_PAGE = "component-inventory.md"
 GUIDELINE_PAGE = "interaction-guidelines.md"
 CHECKLIST_PAGE = "wcag-2-2-aa-checklist.md"
 
+# The record that draws the console, and the eight documents it draws - one box
+# per served page route (`R-OG-20.1`, `RV-2`). Written here independently of the
+# page, so a figure that is deleted, or that renames a document, reddens the set.
+CONSOLE_PAGE = "orchestrator-console.md"
+WIREFRAME_DOCUMENTS = (
+    "/",
+    "/runs/{id}",
+    "/questions",
+    "/profiles",
+    "/launch",
+    "/profiles/{id}",
+    "/ollama",
+    "/providers",
+)
+
+# The first fence of the record, and a document label inside it: a route at the
+# start of a line or after the drawing's two-column gap, never an `href=` value.
+FENCE_RE = re.compile(r"^```[a-z]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+WIREFRAME_LABEL_RE = re.compile(r"(?:^|\s)(/[\w/{}]*)(?=\s{2,}|\s*$)")
+
 SURFACE_MARKER_RE = re.compile(r"^surface:\s*(\S+)\s*$", re.MULTILINE)
 DERIVED_RE = re.compile(r"^Derived from:\s*(.+?)\s*$", re.MULTILINE)
 HEADING_RE = re.compile(r"^#{1,6} ")
@@ -498,6 +518,41 @@ def rewrite(path, old, new):
         raise AssertionError(f"{path} carries {text.count(old)} occurrences of {old!r}")
     Path(path).write_text(text.replace(old, new), encoding="utf-8")
     return Path(path)
+
+
+def wireframe_documents(root=DESIGN_ROOT):
+    """The document labels the console record draws, read from its first fence.
+
+    A drawing is the record's only statement of which documents the console
+    serves, so it is read rather than trusted: a box deleted from the fence takes
+    its document out of the set (`RV-2`).
+    """
+
+    text = read_text(Path(root) / CONSOLE_PAGE)
+    fences = FENCE_RE.findall(text)
+    if not fences:
+        raise AssertionError(f"{CONSOLE_PAGE} must draw its wireframes in a fence")
+    labels = set()
+    for line in fences[0].splitlines():
+        labels.update(match.group(1) for match in WIREFRAME_LABEL_RE.finditer(line))
+    return labels
+
+
+def served_page_routes():
+    """The page routes the console serves, from its own route table.
+
+    Resolved against `orchestration.web.server.ROUTE_TABLE` rather than against a
+    second prose list, so a wireframe naming a document the build does not serve
+    reddens here instead of shipping as a drawing of nothing.
+    """
+
+    from orchestration.web import server
+
+    return {
+        path
+        for path, methods, kind, _content_type in server.ROUTE_TABLE
+        if "GET" in methods and kind.startswith("page")
+    }
 
 
 class SurfaceMarkerTests(unittest.TestCase):
@@ -1314,6 +1369,53 @@ class KeyMapEqualityTests(unittest.TestCase):
         planted = self.authority.replace(SECTION_7_HEADING, "## 7. Renamed section", 1)
         with self.assertRaises(AssertionError):
             key_map_keys(planted)
+
+
+class WireframeTests(unittest.TestCase):
+    """`RV-2`, `TN-2`: the eight drawings are declared, resolved and regenerated.
+
+    The plan's `I5` cell names the `/launch` wireframe as a deliverable. It
+    shipped, and nothing regenerated it: cutting twenty lines out of
+    `orchestrator-console.md` left the corpus green, the same "declared, not
+    guarded" class as `VF-5`/`VF-6`. The set is read from the fence, compared with
+    this module's own tuple, and resolved against the route table the console
+    serves.
+    """
+
+    def setUp(self):
+        self.drawn = wireframe_documents()
+        self.served = served_page_routes()
+
+    def test_the_eight_documents_of_the_record_are_drawn(self):
+        self.assertEqual(
+            sorted(self.drawn),
+            sorted(WIREFRAME_DOCUMENTS),
+            "one drawing per served document, and no drawing for a document nobody serves",
+        )
+
+    def test_every_drawn_document_is_a_route_the_console_serves(self):
+        self.assertTrue(self.served, "the route table must be read before it is compared")
+        self.assertEqual(
+            sorted(self.drawn - self.served),
+            [],
+            "a wireframe naming a route the build does not serve draws nothing",
+        )
+
+    def test_a_deleted_wireframe_reddens_the_set(self):
+        # The paired control, the review's own plant: the `/launch` figure is cut
+        # out of a copy of the record and the set loses that document alone.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / CONSOLE_PAGE
+            text = read_text(page)
+            start = text.index("\n/launch ")
+            end = text.index("\n/profiles/{id}")
+            self.assertLess(start, end, "the cut must stay inside the fence")
+            Path(page).write_text(text[:start] + text[end:], encoding="utf-8")
+            planted = wireframe_documents(root)
+        self.assertNotIn("/launch", planted)
+        self.assertEqual(set(WIREFRAME_DOCUMENTS) - planted, {"/launch"})
+        self.assertNotEqual(sorted(planted), sorted(WIREFRAME_DOCUMENTS))
 
 
 if __name__ == "__main__":

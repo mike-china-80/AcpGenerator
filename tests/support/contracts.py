@@ -37,6 +37,16 @@ USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
 OLLAMA_MODEL_VERBS = ("measure", "download", "uninstall")
 OLLAMA_ADDRESS = ("127.0.0.1", 11434)
 
+# The two seeded local models as `(name, size, quantization)` (`RV-1`, `TN-1`):
+# the pair the model list must state, written here rather than read back out of
+# `orchestration.web.views_json.ollama` or out of the fixture, so a card that
+# renders the quantization where the size belongs reddens instead of agreeing
+# with itself.
+OLLAMA_MODEL_CELLS = (
+    ("llama3:8b-instruct", "4.7 GB", "Q4_K_M"),
+    ("mistral:7b-text", "4.1 GB", "Q4_0"),
+)
+
 # The minimal environment a launched child receives (`R-OG-11.3`, `L13`): no key,
 # no console variable, nothing the process did not name.
 LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
@@ -59,11 +69,26 @@ REVIEW_FINDINGS = 21
 # the `I2a`/`I2b` landing, 1834 at `I3`, 1918 at the landing that closes `I1`,
 # `I4a`, `I4b`, `I5` and `I6`, 1930 at the landing that closes the second
 # review's five blocking findings (`RF-12`…`RF-16`, plus `RF-18` and `RF-19`),
-# and **1941** at the landing that closes four increments' own finding rows
-# (`VF-1`…`VF-6`) - the AST census of `def test_` on disk, which equals the
-# runner's `Ran` at that commit (`RF-8`: the two readings do not differ, and the
-# earlier note that claimed they did is corrected).
-SUITE_FLOOR = 1941
+# 1941 at the landing that closes four increments' own finding rows
+# (`VF-1`…`VF-6`), and **1953** at the landing that closes the review's four
+# returned defects (`RV-1`…`RV-4`, twelve rows) - the AST census of `def test_`
+# on disk, which equals the runner's `Ran` at that commit (`RF-8`: the two
+# readings do not differ, and the earlier note that claimed they did is
+# corrected). The earlier figures stay in `SUITE_HISTORY` below, so the two
+# documents may state them and no document may state another one.
+SUITE_FLOOR = 1953
+
+# The gate's own discover figures, one per landing of this release, in the order
+# they were measured on 3.14.10 (`RV-3`, `TN-3`). `docs/tasks/orchestrator-gui-v2.5.0.md`
+# and `docs/releases/v2.5.0.md` state each of them as a `Ran N` row; a document
+# may state these, the floor itself and the census, and no other reading.
+# Written independently of the two documents (`RD-279`).
+SUITE_HISTORY = (1723, 1802, 1834, 1918, 1930, 1941)
+
+# The census interpreter's collection (`RD-293`): a reading, never a verdict, so
+# a document may state it and no document may state another one as the suite's
+# size (`RS-271`).
+SUITE_CENSUS = 1083
 
 # The ten themes of `R-OG-18.1`, in the order the picker offers them, and the
 # eleven selectable options of `R-OG-18.2` - the ten plus the system's own

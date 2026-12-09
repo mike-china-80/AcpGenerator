@@ -706,6 +706,68 @@ No secret is recorded here, and none is committed.
 
 ---
 
+## 3j. The review's four returned defects closed: `RV-1`…`RV-4`
+
+Implemented on this branch from the review's return at `72b1cb0` (`RD-374`), phase
+`dev`. Nothing the validation or the review accepted is re-failed (`RD-351`,
+`RD-373`). Each of the four is re-run **here** rather than taken on report (`L17`),
+and each fix reddens the shipped row, not only a copy of it. Twelve `def test_`
+rows were added; no `orchestration/`, `spec/`, `old_spec/` or `agents/` byte
+changed, and no secret is recorded or committed.
+
+| Finding | Reproduction re-run here | Reading at this tree | Reservation it closes |
+| --- | --- | --- | --- |
+| `RV-1` (`I2b`) | `tests.test_web_providers`, then the same module with `views_json.ollama`'s `size` and `quantization` read from each other's field, written in place and restored from bytes | `Ran 34`, `OK`; with the plant `Ran 34`, `FAILED (failures=3)` — `llama3:8b-instruct: the size column states 'Q4_K_M', not '4.7 GB'` | `RS-340` |
+| `RV-2` (`I5`) | `tests.test_design_checklist tests.test_design_asbuilt`, then the `/launch` box of `docs/design/orchestrator-console.md` deleted (`:56-75`), then the `launch-surface.md` row deleted from `docs/design/as-built/index.md`, each restored from bytes | `Ran 83`, `OK` (52 + 31); the deleted box `Ran 52`, `FAILED (failures=1, errors=1)` on `test_the_eight_documents_of_the_record_are_drawn`; the deleted row `Ran 31`, `FAILED (failures=2)` on `test_the_index_introduces_exactly_the_nine_pages` | `RS-341` |
+| `RV-3` (`I7`) | `tests.test_carrier_figures`, then the review's own plant: the discover figure lowered in the note **and** the release record, restored | `Ran 27`, `OK`; with the plant `Ran 27`, `FAILED (failures=4)` — the current-figure row and the plant row, each for each document | `RS-342` |
+| `RV-4` (`I7` carrier) | `grep -n "the ten tests" tests/test_v250_floor.py` beside `RD-348` and the AST census `1930 − 1918 = 12` | the sentence reads "the twelve tests those closures add", and `tests.test_v250_floor` `Ran 3`, `OK` | `RS-343` |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-376 | `RV-1` is closed by a contract tuple, `OLLAMA_MODEL_CELLS`, and one comparison function, `model_cell_problems()`, that both the shipped row and its plant drive | `RD-279`'s rule: an expectation read out of the module under test cannot fail. One value now stands against the seeded fixture and against the served table, so the parity the review found broken has one home instead of two | — | — (closes `RS-340`) |
+| RD-377 | `RV-2` is closed by reading the record's own first fence, resolving each document label against the page rows of `server.ROUTE_TABLE`, and holding the index's nine rows and their markers to `AS_BUILT_PAGES` | a wireframe naming a route nobody serves is a drawing of nothing, and resolving against the route table keeps the guard from becoming a second prose list (`RD-279`). The review's two plants now redden shipped rows | — | — (closes `RS-341`) |
+| RD-378 | `RV-3` is closed with a ladder (`SUITE_HISTORY`) beside the floor and the census in `contracts.py`, and with "each document's highest reading is the floor" rather than "every reading is the floor" | the note legitimately states earlier landings' figures; a rule that forbade them would force history to be rewritten. A figure the release never recorded still reddens, and the current one must equal the floor | — | — (closes `RS-342`) |
+| RD-379 | `RV-4` is one word, and the floor rises 1941 → 1953 in `contracts.SUITE_FLOOR` and in `test_v250_floor.FLOOR` in the same commit | twelve rows are added, and `RD-291` asserts the floor on the gate interpreter only; the census reads the same 1953 over the same 70 modules | — | — (closes `RS-343`) |
+| RD-380 | `TN-4`, `TN-6` and the `/launch` key-map observation stay recorded, not raised: the three `..._reddens_...` rows remain parser controls, the gate timing stays a sample, and `interaction-guidelines.md`'s paragraph is unchanged | the review classified all three as observations, no clause is contradicted, and `RV-1`'s plant now drives the shipped comparison, which is `TN-4`'s substance. Rewriting the key map for a surface whose tab order a renderer would have to confirm is not a `dev` trade | Should the next run record `/launch`'s own tab order in `docs/design/interaction-guidelines.md`, or wait for a manual pass over a preview? Recommended: wait for the pass, with `RS-348` open | `RS-347`, `RS-348` |
+
+### Reservations opened by this attempt
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-347 | three rows named `..._reddens_...` are self-plants inside the module that owns the control (`TN-4`): they prove the parser, and the shell plants recorded in §3j are the evidence that the shipped rows redden | tester | a plant is claimed as a plant of the shipped row without reverting the shipped line at a reviewed SHA |
+| RS-348 | the console's key map says nothing about `/launch`'s own tab order through the five pickers, and the plan's `I5` cell names a key map (`TN-4`'s neighbour, `RD-380`) | product_designer | a manual pass over a preview, or a keyboard row for `/launch` |
+| RS-349 | the gate timing is a sample, not a bound: the review read 210.220 s and the tester 212.459 s, against a `193.3–197.3 s` band (`TN-6`, `RS-325`) | tester | a bound stated with its samples and measured range |
+| RS-350 | `IS-25-01`…`IS-25-09` and `RS-336`, `RS-337`, `RS-338`, `RS-301` are carried unchanged: this landing writes no `orchestration/` byte and moves no authority blob | the owners `RS-344`, `RS-345`, `RS-346`, `RS-336`, `RS-337` name | each reservation's own reopen condition, unchanged |
+
+### The two document contributions this step hands over
+
+- **Task-note owner** (`docs/tasks/orchestrator-gui-v2.5.0.md`): the subsection
+  "The review at `72b1cb0`: four returned defects, closed here", its per-file
+  `def test_` table, the four-finding table with each reproduction and its
+  reading, this landing's figures table, one landing row in the verification
+  table, the corrected gate and per-module figure rows, and three reservation
+  rows (`RS-347`, `RS-348`, `RS-349`).
+- **Documentalist** (`docs/releases/v2.5.0.md`): the discover row's figure and
+  the control that regenerates it, the specification-gate row's
+  `test_carrier_figures` count, the increment-suite row's four counts, one row
+  naming the four defects and their plants, and the paragraph that states the
+  twelve rows and the raised floor. `CHANGELOG.md` carries the same facts as one
+  bullet under `Fixed`, and the two design pages name the controls that now guard
+  the drawing and the index (`RV-2`).
+
+### What this attempt closes and what it leaves
+
+Closed by a control that exists and a plant that reddens, re-run at this tree:
+`RS-340`, `RS-341`, `RS-342`, `RS-343`. Left open with their owners: `RS-344`,
+`RS-345`, `RS-346` (the ITSO's `IS-25-*` carried through three reviews), `RS-301`,
+`RS-325`, `RS-336`, `RS-337`, `RS-338`, and this attempt's `RS-347`…`RS-350`. The
+ITSO verdict issued at the unchanged blob (`2d27b805…f192` / 4702, pin `9d3c7fb`)
+stays **issued and withheld** and blocks nothing in `dev` (`RD-375`).
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,

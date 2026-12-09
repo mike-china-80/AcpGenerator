@@ -45,7 +45,10 @@ counts exactly six of those markers, so a seventh would redden it. A page that
 records as-built state therefore carries `as-built: <name>` instead, alone on
 its line, one per page. `tests/test_design_asbuilt.py` asserts the nine markers,
 the nine page names, and the absence of a `surface:` marker anywhere under
-`docs/design/as-built/`.
+`docs/design/as-built/`. The table in §1 is read the same way (`RV-2`):
+`IndexRowTests` compares its nine rows and the marker each row states with
+`AS_BUILT_PAGES`, both directions, so deleting a row stops introducing a page in
+silence.
 
 ## 3. Why a fence line is not designed here
 

@@ -156,5 +156,13 @@ pin banner), `tests/test_web_providers.py` (the cards and the selection rule),
 the focus rule) and `tests/test_web_themes.py` (the eleven options, the ten
 palette blocks and the `dataset`-only write). The last two together print
 `Ran 29 tests` and `OK` on the acceptance host.
+
+The eight drawings of §2 are evidence in their own right, so they are guarded
+rather than trusted (`RV-2`): `tests/test_design_checklist.WireframeTests` reads
+the document labels out of this page's first fence, compares them with its own
+tuple of the eight served documents, and resolves every one of them against the
+page rows of `orchestration.web.server.ROUTE_TABLE`. Cutting the `/launch` figure
+out of this page reddens it, which is the control the figure did not have when it
+landed.
 Rendered pixels, contrast measurement and assistive-technology traversal are
 `blocked (BLK-WEB-RENDER)` and are not claimed.

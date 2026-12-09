@@ -29,6 +29,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.contracts as contracts  # noqa: E402
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
@@ -60,6 +61,35 @@ def model_rows(body):
             continue
         cells[found[0]] = found
     return cells
+
+
+def model_cell_problems(rows, expected):
+    """Why the served model list is not ``expected``; empty when it is.
+
+    ``expected`` is a sequence of ``(name, size, quantization)`` triples, and the
+    shipped row hands it ``contracts.OLLAMA_MODEL_CELLS``. The answer therefore
+    never comes from the module the card is rendered by (`RV-1`, `TN-1`): a card
+    that states the quantization where the size belongs is compared with the
+    contract and reddens, where comparing it with `views_json.ollama`'s own
+    output agreed with whatever that module said.
+    """
+
+    problems = []
+    for name, size, quantization in expected:
+        cells = rows.get(name)
+        if cells is None:
+            problems.append(f"{name} is not served")
+            continue
+        if cells[1] != size:
+            problems.append(f"{name}: the size column states {cells[1]!r}, not {size!r}")
+        if cells[2] != quantization:
+            problems.append(
+                f"{name}: the quantization column states {cells[2]!r}, not {quantization!r}"
+            )
+    undeclared = sorted(set(rows) - {name for name, _size, _quantization in expected})
+    if undeclared:
+        problems.append(f"served and not declared: {undeclared}")
+    return problems
 
 
 def refusal_problems(body, expected):
@@ -266,12 +296,16 @@ class SelectionRuleTests(unittest.TestCase):
 
 
 class ModelListValueTests(unittest.TestCase):
-    """`R-OG-13.3`, `VF-4`: the size and the quantization of every model.
+    """`R-OG-13.3`, `VF-4`, `RV-1`: the size and the quantization of every model.
 
     The card reads both out of the seeded host state and renders them in the
     model list's own two columns; no row asserted either, so a wrong size stayed
-    green (`VF-4`, `RS-333`). The expectation below is the seeded host state, not
-    the module's output, and the plant changes one served cell.
+    green (`VF-4`, `RS-333`). The first row of this class then compared the cells
+    with `views_json.ollama(...)`'s own output - the module under test - so a card
+    stating the quantization in the size column stayed green one layer up
+    (`RV-1`, `TN-1`). The expectation now lives in `tests/support/contracts.py`,
+    compared with the seeded fixture and with the served body, and neither
+    comparison reads its answer out of the renderer.
     """
 
     @classmethod
@@ -282,29 +316,46 @@ class ModelListValueTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
+    def test_the_seeded_machine_state_is_the_contract_pair(self):
+        seeded = tuple(
+            (model["name"], model["size"], model["quantization"])
+            for model in fixtures.HOST_OLLAMA["models"]
+        )
+        self.assertEqual(seeded, contracts.OLLAMA_MODEL_CELLS)
+
     def test_each_model_renders_its_size_and_its_quantization(self):
-        card = views_json.ollama(fixtures.host_state())
+        _status, _headers, body = self.running.get("/ollama")
         self.assertEqual(
-            [model["name"] for model in card["models"]],
-            ["llama3:8b-instruct", "mistral:7b-text"],
+            sorted(model_rows(body)),
+            sorted(name for name, _size, _quantization in contracts.OLLAMA_MODEL_CELLS),
             "the seeded machine state names two models",
         )
+        self.assertEqual(
+            model_cell_problems(model_rows(body), contracts.OLLAMA_MODEL_CELLS),
+            [],
+            "the card states the seeded size and quantization of every model",
+        )
+
+    def test_a_swapped_size_and_quantization_reddens_the_shipped_row(self):
+        # The paired control, aimed at the shipped comparison rather than at the
+        # parser (`TN-4`): the served card states the quantization where the size
+        # belongs - `RV-1`'s own reproduction - and the comparison above fails on
+        # that model alone.
         _status, _headers, body = self.running.get("/ollama")
-        rows = model_rows(body)
-        self.assertEqual(sorted(rows), ["llama3:8b-instruct", "mistral:7b-text"])
-        for model in card["models"]:
-            with self.subTest(model=model["name"]):
-                cells = rows[model["name"]]
-                self.assertEqual(cells[1], model["size"])
-                self.assertEqual(cells[2], model["quantization"])
-                self.assertNotEqual(cells[1], views_json.PROVIDER_NO_VERSION)
-                self.assertNotEqual(cells[2], views_json.PROVIDER_NO_VERSION)
+        self.assertEqual(model_cell_problems(model_rows(body), contracts.OLLAMA_MODEL_CELLS), [])
+        swapped = body.replace(
+            "<td>4.7 GB</td><td>Q4_K_M</td>", "<td>Q4_K_M</td><td>4.7 GB</td>", 1
+        )
+        self.assertNotEqual(swapped, body, "the plant must change the served body")
+        problems = model_cell_problems(model_rows(swapped), contracts.OLLAMA_MODEL_CELLS)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("llama3:8b-instruct", " ".join(problems))
 
     def test_a_changed_size_cell_reddens_the_row(self):
-        # The paired control: the served size of the first model becomes another
-        # one, and the comparison above fails on that model alone.
+        # The parser's own control: the served size of the first model becomes
+        # another one, and the parsed cell reads that value.
         _status, _headers, body = self.running.get("/ollama")
-        size = views_json.ollama(fixtures.host_state())["models"][0]["size"]
+        size = contracts.OLLAMA_MODEL_CELLS[0][1]
         planted = body.replace(f"<td>{size}</td>", "<td>9.9 GB</td>", 1)
         self.assertNotEqual(planted, body, "the plant must change the served body")
         planted_rows = model_rows(planted)

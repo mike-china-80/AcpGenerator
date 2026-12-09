@@ -343,6 +343,33 @@ def copy_tree(source, workspace, name):
     return target
 
 
+def index_rows(text):
+    """``page name -> marker`` for every row of the index's own page table.
+
+    The table is the one whose first header cell reads ``As-built page``, so the
+    index may grow other tables around it without shifting this read. An absent
+    table returns an empty mapping, which the caller asserts against first: a
+    check that finds no table must redden rather than pass over nothing.
+    """
+
+    lines = text.splitlines()
+    for position, line in enumerate(lines):
+        if not line.strip().startswith("|"):
+            continue
+        if split_row(line)[:1] != ["As-built page"]:
+            continue
+        rows = {}
+        for follow in lines[position + 1:]:
+            if not follow.strip().startswith("|"):
+                break
+            cells = split_row(follow)
+            if cells and set("".join(cells)) <= set("-: "):
+                continue
+            rows[cells[0].strip("`")] = cells[1].strip("`")
+        return rows
+    return {}
+
+
 class MarkerTests(unittest.TestCase):
     def test_the_nine_pages_carry_one_marker_each_naming_itself(self):
         markers = markers_of()
@@ -389,6 +416,53 @@ class MarkerTests(unittest.TestCase):
             (root / "gui-about.md").unlink()
             pages = {page for page, _marker in markers_of(root)}
             self.assertNotIn("gui-about.md", pages)
+
+
+class IndexRowTests(unittest.TestCase):
+    """`RV-2`, `TN-2`: the index's own table lists the nine pages it introduces.
+
+    The ninth page shipped with a row in `as-built/index.md` and nothing read it:
+    deleting the `launch-surface.md` row left this module green, so the index
+    could stop introducing a page without a red. The table is now read and compared
+    with :data:`AS_BUILT_PAGES`, both directions, marker column included.
+    """
+
+    def setUp(self):
+        self.rows = index_rows(read_text(AS_BUILT_ROOT / "index.md"))
+
+    def test_the_index_introduces_exactly_the_nine_pages(self):
+        self.assertTrue(self.rows, "the index's page table must be found")
+        self.assertEqual(sorted(self.rows), sorted(AS_BUILT_PAGES))
+
+    def test_every_row_states_the_marker_its_page_carries(self):
+        self.assertTrue(self.rows, "the index's page table must be found")
+        for page, marker in sorted(self.rows.items()):
+            with self.subTest(page=page):
+                self.assertEqual(
+                    marker,
+                    AS_BUILT_PAGES.get(page),
+                    "the index states the marker the page carries, not another one",
+                )
+
+    def test_a_deleted_index_row_reddens_the_set(self):
+        # The paired control, the review's own plant: the `launch-surface.md` row
+        # is deleted from a copy of the index and that page leaves the set.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_tree(AS_BUILT_ROOT, temporary, "as-built")
+            page = root / "index.md"
+            text = read_text(page)
+            kept = [
+                line
+                for line in text.splitlines(keepends=True)
+                if not line.startswith("| `launch-surface.md` |")
+            ]
+            self.assertEqual(
+                len(kept), len(text.splitlines()) - 1, "exactly one row goes"
+            )
+            write_text(page, "".join(kept))
+            planted = index_rows(read_text(page))
+        self.assertNotIn("launch-surface.md", planted)
+        self.assertEqual(set(AS_BUILT_PAGES) - set(planted), {"launch-surface.md"})
 
 
 class DerivationTests(unittest.TestCase):
