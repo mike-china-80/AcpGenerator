@@ -2,7 +2,7 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.5.0            |
+| Version     | v2.6.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -25,7 +25,7 @@ functionalities stay separated: each part keeps its own section numbering
 (Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
 it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
 
-The release version is `v2.5.0`; each part declares its own **component**
+The release version is `v2.6.0`; each part declares its own **component**
 version, which is not the release version (§20 V1-V6).
 
 ---
@@ -2755,7 +2755,7 @@ shaped root after a full read walk.
 
 | Key               | Value                                    |
 |-------------------|------------------------------------------|
-| Component version | 2.5.0 (Part B; derived from the release version, §20 V1) |
+| Component version | 2.6.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
 | Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
@@ -4129,6 +4129,13 @@ in prose and the naive count does not reproduce.
       run against the committed list, and `tests/test_carrier_figures.py` re-reads
       the pair. No requirement id is minted; the `S1` markers run to 48 and the
       requirement ids to `R-A-60`.
+
+49. **S1-49 - release `v2.6.0`.** The release version moves to `v2.6.0`; the web
+    component's working text asks for a combo box fed by each agent's own model
+    catalogue, an optional model per role, and a task branch created before the
+    first step of every new request. No requirement id is minted here; the
+    amendments the run makes to this file are recorded by the run itself, and the
+    `S1` markers run to 49 until it does.
 
 Two consequences worth stating once, because they are easy to lose:
 

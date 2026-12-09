@@ -1,22 +1,30 @@
 # Notes: orchestration runs
 
-Run in WSL, where `vibe-acp` is installed. Goal: deliver as fast as possible, in
+Run in WSL, where `vibe-acp` is installed, with the project interpreter (CPython 3.14.10,
+sqlite 3.54.1, built by `uv`): `source ~/.venvs/acpgen/bin/activate` in every new terminal. Goal: deliver as fast as possible, in
 phase `dev`.
 
 ## Launch
 
 ```bash
 cd /mnt/c/DEV/AcpGenerator
-git switch task/orchestrator-gui-v2.5.0
+source ~/.venvs/acpgen/bin/activate
+git switch task/orchestrator-gui-v2.6.0
 
-REQUEST='release v2.5.0
-Implement spec/orchestrator_gui.md. That file is the request and defines the scope.
-Build on the code already delivered in v2.4.0: fix and extend it, do not rewrite it.
-Priority: R-OG-16, then R-OG-17 with R-OG-12 and R-OG-13, then R-OG-19, R-OG-20 and R-OG-18.
-Where a clause of old_spec/acpgen_and_monitor.spec forbids what these ask (module
-list, network family, mutating routes), amend it with an S1 item and re-pin.
+REQUEST='release v2.6.0
+Implement spec/orchestrator_gui.md: R-OG-20.5 to R-OG-20.7 and R-OG-21 are new.
+Build on the code delivered in v2.5.0: fix and extend it, do not rewrite it.
+agents/product_designer.md and agents/tester.md are already rewritten on this branch: do not touch them.
+Priority: R-OG-22.1 (the Providers buttons do nothing) and R-OG-22.3, then R-OG-17.1
+(automatic reading), then R-OG-20.5 (measure each agent catalogue), R-OG-20.6 and R-OG-20.7,
+then R-OG-21.
+The operator's answers to the open questions of runs 4bd0ee82e6c9 and 30ab5bcbe71e are in
+spec/orchestrator_gui.md (Decisions of the operator for this release) and in
+docs/tasks/orchestrator-gui-decisions.md: apply them, including the UTF-8 questions block.
+Where a clause of old_spec/acpgen_and_monitor.spec forbids what these ask,
+amend it with an S1 item and re-pin.
 Split into increments if useful; this run delivers every one of them.
-Work on branch task/orchestrator-gui-v2.5.0 and leave the worktree committed.'
+Work on branch task/orchestrator-gui-v2.6.0 and leave the worktree committed.'
 
 RUN_ID=$(python -m orchestration create vibe "$REQUEST" --phase dev | tail -n 1)
 echo "$RUN_ID" > .acp-orchestrator/last-run-id

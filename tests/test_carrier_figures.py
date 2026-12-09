@@ -59,8 +59,8 @@ def read(path):
 
 #: The clauses the v2.5.0 request adds, and how many of each the two files carry:
 #: 16 has four, 17 has three, 18 has three, 19 has four and 20 has four.
-REQUEST_CLAUSES = 18
-CLAUSE_RE = re.compile(r"^- R-OG-(1[6-9]|20)\.\d+ ", re.MULTILINE)
+REQUEST_CLAUSES = 29
+CLAUSE_RE = re.compile(r"^- R-OG-(1[6-9]|2[0-2])\.\d+ ", re.MULTILINE)
 S1_RE = re.compile(r"^\d+\. \*\*(S1-\d\d) ", re.MULTILINE)
 REQUIREMENT_RE = re.compile(r"^\*\*(R-A-\d\d) \(", re.MULTILINE)
 
@@ -530,7 +530,10 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 row = [line for line in text.splitlines() if line.startswith("| `v2.5.0`")]
                 self.assertEqual(len(row), 1, "one version row per file")
                 self.assertIn("`S1-42`", row[0])
-                self.assertIn(f"`{last}`", row[0])
+                self.assertIn("`S1-48`", row[0])
+                current = [line for line in text.splitlines() if line.startswith("| `v2.6.0`")]
+                self.assertEqual(len(current), 1, "one row for the current release")
+                self.assertIn(f"`{last}`", current[0])
 
     def test_a_row_naming_a_superseded_set_reddens_the_same_check(self):
         # The paired control: the pre-`RF-16` sentence is the red row, rebuilt by

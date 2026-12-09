@@ -502,7 +502,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 49)]
+        expected = [f"S1-{number:02d}" for number in range(1, 50)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -933,7 +933,7 @@ class ReleaseRowTests(unittest.TestCase):
                 continue
             for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
                 matches.append((path.name, found.group(1)))
-        self.assertEqual(matches, [(AUTHORITY.name, "2.5.0")])
+        self.assertEqual(matches, [(AUTHORITY.name, "2.6.0")])
 
 
 if __name__ == "__main__":

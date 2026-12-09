@@ -192,6 +192,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Release version `v2.6.0` (`S1-49`); the web component's working specification asks for
+  a model combo box fed by each agent's catalogue, an optional model per role, and
+  a task branch created before the first step of every new request.
+- The product designer profile asks for runnable, measured results, starts from the
+  existing design baseline, sizes the deliverables to the change, and rejects
+  generic-looking interfaces.
+- The tester profile requires a census of every interface control, a paired plant, and no
+  dead control before an interface is approved.
+- The team lead resolves by itself every operator decision that carries a recommended option
+  from the architect, the ITSO, the product designer or the spec_specialist, and records a
+  defect when one reaches the operator anyway.
 - Release version `v2.5.0`; the working specification of the web interface asks
   for working actions, usage readings and ten themes (`S1-40`), then run phases,
   readable transcripts, the run plan and a launch window with a model per phase.

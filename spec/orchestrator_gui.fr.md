@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
 
@@ -148,6 +149,38 @@ La moitié conteneur — `docker build` depuis le Dockerfile à côté de la spe
 sur la boucle locale uniquement, et l'arrêt propre sur SIGTERM — a été reportée
 au cycle suivant, qui la rouvre avec une image figée par condensat et son
 relevé de vulnérabilités (R-OG-14.5).
+
+## Décisions de l'opérateur pour cette version
+
+Prises le 2026-12-09 pour les questions ouvertes des runs `4bd0ee82e6c9` et
+`30ab5bcbe71e`. Ce sont des décisions, pas des exigences : le run les applique et
+note chaque amendement qu'il fait.
+
+- **CISA KEV** (`4bd0ee82e6c9`, Q1) : répondu dans cette spécification plutôt que
+  par une consultation manuelle. Le trou reste noté ; il se rouvre à la prochaine
+  version ou dès qu'un des identifiants y figure. Aucun comportement d'ACP ne
+  change.
+- **CPython 3.14.7** (`4bd0ee82e6c9` Q2, `30ab5bcbe71e` Q2) : reporté.
+  L'interpréteur Windows est en 3.14.10, qui porte les deux correctifs. WSL garde
+  `python` 3.11.16 et `python3.14` 3.14.4, inchangés.
+- **Fin de run déduite de lignes absentes** (`4bd0ee82e6c9` Q3) : laissé tel quel.
+  Le constat reste noté, le développeur en est le responsable ; pas de garde dans
+  cette version.
+- **SQLite 3.50.4** (`4bd0ee82e6c9` Q4) : passer à la 3.54.0 ou plus, puis
+  re-mesurer. C'est une action de l'opérateur sur l'hôte : installer un
+  interpréteur qui l'embarque ; `python -c "import sqlite3;
+  print(sqlite3.sqlite_version)"` donne la version. La console ne change pas pour
+  cela.
+- **Accents** (`4bd0ee82e6c9` Q5) : le bloc de questions affiche l'UTF-8, donc les
+  accents français. Le run amende la section 5.2 point 8 et `R-A-24` de l'autorité
+  par un item `S1`.
+- **Approbation d'un plan antérieur** (`4bd0ee82e6c9`) : sans objet, ce plan a été
+  livré en `v2.4.0`.
+- **Moitié conteneur** (`30ab5bcbe71e` Q1) : reporté. Hors cycle : UI et service sur
+  l'hôte, boucle locale seulement (`RS-01`).
+- **Opt-in du store dégradé** (`30ab5bcbe71e` Q3) : reporté. Maintenu comme l'ITSO
+  l'admet : hôte seulement, éteint par défaut, une ligne WARNING, refusé hors
+  boucle locale.
 
 ## Exigences
 
@@ -542,11 +575,15 @@ un projet commun.
   elle qui donne les limites), obtenu sans terminal interactif ; ensuite les
   données locales de la CLI ; enfin l'interface documentée du fournisseur. Le
   développeur SHALL vérifier chaque forme avec la version installée et noter, par
-  fournisseur, laquelle fonctionne. Tout ce qui peut sortir de la machine, commande
-  d'état comprise, SHALL attendre un clic confirmé, jamais au chargement ni par
-  minuterie ; une page affiche le dernier relevé et son heure. *Check* : un rapport
-  d'état bouchon affiche pourcentages et dates ; un parcours des pages ne lance
-  aucune CLI et ne fait aucune requête sortante.
+  fournisseur, laquelle fonctionne. Les deux premières sources SHALL s'exécuter
+  automatiquement à chaque chargement ou actualisation de la page Fournisseurs,
+  une fois par fournisseur, en parallèle, avec une durée limite, en montrant le
+  dernier relevé et son heure pendant ce temps ; aucune minuterie. La troisième
+  source, qui appelle directement le fournisseur avec un identifiant, SHALL
+  attendre un clic confirmé. *Check* : un rapport d'état bouchon affiche ses
+  pourcentages et dates après un chargement sans clic ; un second chargement le
+  refait une fois ; aucune minuterie ; la troisième source n'appelle rien sans
+  clic.
 - R-OG-17.2 L'identifiant utilisé SHALL être celui déjà configuré sur la machine,
   employé par le seul service d'écriture, et SHALL NOT apparaître dans une page,
   réponse, journal, ligne d'audit ou fichier suivi ; les tests en utilisent de
@@ -606,8 +643,9 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 - R-OG-20.2 Le formulaire SHALL permettre de choisir, pour plan, plan-review,
   implement, review et validate, un agent et un modèle, par exemple un grand
   modèle pour planifier et un modèle rapide (comme un GLM « flash ») pour
-  construire, avec un « appliquer à toutes ». *Check* : deux choix différents sont
-  tous deux enregistrés.
+  construire, avec un « appliquer à toutes ». Les contrôles d'agent et de modèle
+  sont ceux de R-OG-20.5. *Check* : deux choix différents sont tous deux
+  enregistrés.
 - R-OG-20.3 La console SHALL accepter le même choix en ligne de commande, le garder
   avec le run, l'utiliser à chaque tentative de l'étape, y compris après resume
   ou retry, et montrer sur la page quel agent et quel modèle ont produit chaque
@@ -622,3 +660,102 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   choix devenu indisponible SHALL faire échouer l'étape en le nommant, sans
   bascule silencieuse. *Check* : un modèle indisponible n'est pas sélectionnable,
   un modèle disparu échoue avec son nom.
+- R-OG-20.5 Chaque champ de modèle SHALL être une liste déroulante avec filtre à
+  la frappe, dont les entrées sont les modèles que l'agent choisi offre sur cette
+  machine, lus par le service côté hôte dans le catalogue de cet agent (sa
+  configuration ou sa commande de liste), avec l'heure du relevé et un contrôle
+  « Actualiser ». Changer d'agent SHALL recharger la liste. Le champ SHALL refuser
+  toute valeur hors liste. Quand le catalogue d'un agent est illisible, le champ
+  SHALL en dire la raison et ne proposer que le modèle par défaut de l'agent. Le
+  catalogue mesuré remplace la raison « catalogue non mesuré » de la version
+  précédente. *Check* : un agent bouchon à trois modèles remplit la liste de
+  trois entrées, la frappe les filtre, une valeur hors liste est refusée, et un
+  agent au catalogue illisible montre sa raison et son modèle par défaut seul.
+- R-OG-20.6 Sous les cinq étapes, une section « Modèles par rôle », **fermée par
+  défaut** et accessible au clavier, SHALL permettre de donner à chaque rôle de
+  `agents/` son agent et son modèle, par exemple un GLM pour le product designer
+  et un grand modèle pour l'architecte. Un rôle laissé vide prend le choix de
+  l'étape, qui retombe sur « appliquer à toutes ». Le choix d'un rôle vaut partout
+  où ce rôle est consulté dans le run, à chaque étape. Aucun choix n'est
+  obligatoire : lancer sans ouvrir la section est un lancement complet. *Check* :
+  section fermée au chargement, un lancement sans l'ouvrir n'enregistre aucun
+  choix de rôle, deux rôles de paires différentes sont enregistrés, un rôle vide
+  prend la paire de l'étape.
+- R-OG-20.7 La console SHALL accepter le choix par rôle en ligne de commande, le
+  garder avec le run, exécuter chaque rôle délégué avec sa paire, et montrer sur
+  la page la paire utilisée par chaque rôle. Quand un client d'agent ne sait pas
+  exécuter un rôle sur un autre modèle que celui de sa session (le développeur le
+  vérifie pour chaque client installé), les contrôles de ce rôle SHALL être
+  désactivés avec la raison, et la console SHALL refuser un choix en ligne de
+  commande pour lui par une ligne `Error: `, sans jamais l'ignorer. *Check* : avec
+  des clients bouchons, le choix atteint le rôle délégué ; pour un client qui ne
+  sait pas, le formulaire est désactivé et la ligne de commande refuse.
+
+### 21. Une branche de tâche pour chaque nouvelle demande (R-OG-21)
+
+- R-OG-21.1 Toute nouvelle demande, lancée depuis la fenêtre ou en ligne de
+  commande, SHALL commencer par créer sa branche de tâche, avant la première
+  étape : la console fait un fetch d'`origin`, crée `task/<id>` depuis le dernier
+  `origin/<défaut>` (branche par défaut résolue comme dans `AGENTS.md`,
+  « Integration branch »), l'extrait dans son dossier et l'enregistre avec le run.
+  `<id>` vient de la demande (son jeton de release, sinon un court identifiant) ;
+  un nom déjà pris, en local ou sur `origin`, reçoit l'id du run en suffixe, et
+  aucune branche existante n'est réutilisée ni déplacée. Un nom explicite
+  (`--branch` ou un champ « Branche ») remplace le nom dérivé. *Check* : un
+  lancement sur un dépôt bouchon crée la branche depuis la pointe de la branche
+  par défaut avant `plan`, l'enregistre, suffixe un nom pris et laisse toutes les
+  branches existantes en place.
+- R-OG-21.2 La création SHALL refuser, par une ligne `Error: `, sans run ni
+  branche créés, quand l'arbre de travail a des modifications non validées, quand
+  un autre run est `running` sur le même dossier, ou quand `origin` est
+  injoignable ; la fenêtre SHALL montrer le refus. *Check* : chacune des trois
+  conditions ne laisse ni run ni branche et imprime une ligne.
+- R-OG-21.3 Un resume ou un retry reste sur la branche du run ; si le dossier est
+  sur une autre branche, la console SHALL refuser en nommant les deux. La page
+  montre la branche. *Check* : un resume depuis une autre branche est refusé avec
+  les deux noms, et la page montre la branche enregistrée.
+
+### 22. Des contrôles qui marchent, et des pages qui tiennent (R-OG-22)
+
+- R-OG-22.1 Tout contrôle de toute page (bouton, lien qui agit, sélecteur, champ
+  qui envoie) SHALL avoir un effet : il agit avec un résultat visible (changement
+  d'état, message, navigation) ou il est désactivé avec sa raison en texte
+  (R-OG-13.5). Les boutons de la page Fournisseurs (« Utiliser ce fournisseur », le
+  choix du mode, « Tester », « Actualiser », les actions de modèle) ne font rien
+  aujourd'hui et sont corrigés en premier. *Check* : les contrôles sont listés
+  depuis le HTML servi de chaque page, et chacun est relié à un gestionnaire et une
+  route déclarés ou désactivé avec une raison ; un contrôle inerte planté fait
+  échouer la liste ; chaque bouton de carte, cliqué contre un service bouchon,
+  envoie la requête attendue et change la page comme prévu.
+- R-OG-22.2 Une action qui échoue SHALL montrer son résultat sur la page (la ligne
+  `Error: ` nettoyée, ou la raison de l'indisponibilité du service d'écriture) et
+  ne jamais échouer en silence. *Check* : service injoignable, chaque clic montre
+  un message visible, aucun n'est silencieux.
+- R-OG-22.3 Toute page SHALL être sans ascenseur horizontal dès 320 px CSS, profils
+  d'agents affichés compris : lignes longues, blocs de code et tableaux d'un
+  profil passent à la ligne ou se réorganisent dans la fenêtre sans être coupés.
+  *Check* : les styles portent les règles de retour à la ligne pour le texte, les
+  blocs préformatés et les tableaux, aucune règle ne fixe une largeur supérieure à
+  la fenêtre ni n'interdit le retour à la ligne, et un `white-space: nowrap` planté
+  sur le texte d'un profil fait échouer la vérification. Le rendu est vérifié par
+  l'aperçu manuel de l'opérateur à 320, 768 et 1280 px.
+- R-OG-22.4 Le recensement du testeur de R-OG-22.1 SHALL faire partie de la suite :
+  il tourne avec le reste et échoue quand un contrôle est ajouté sans gestionnaire,
+  sans route ni raison. *Check* : ajouter un bouton sans les trois fait échouer la
+  suite.
+- R-OG-16.5 Une demande d'arrêt SHALL ne jamais rester en attente. Arrêter un run
+  qu'aucun processus ne porte SHALL le clore en `stopped` dans la même requête, et
+  un run trouvé en « stop requested » dont le processus a disparu SHALL être clos
+  en `stopped` à la lecture suivante : la page ne montre jamais « stop requested »
+  pour un run que rien n'arrêtera. *Check* : un run `running` sans processus est
+  `stopped` après un Stop ; un run « stop requested » au processus mort se lit
+  `stopped` ; un run au processus vivant reste « stop requested » jusqu'à son arrêt.
+- R-OG-12.8 Les sept cartes de R-OG-12.1 SHALL toujours être listées, Claude Code
+  compris, que la CLI du fournisseur soit trouvée ou non ; une carte non trouvée
+  indique « Non installé », où la CLI a été cherchée et comment l'installer, et
+  garde sa zone d'utilisation honnête (R-OG-17.3). La détection SHALL chercher dans
+  le PATH de l'environnement du service et dans les dossiers d'installation
+  habituels de l'utilisateur (comme `~/.local/bin`), car le service ne tourne pas
+  dans un shell interactif. *Check* : sans aucune CLI, sept cartes s'affichent ; une
+  CLI bouchon placée seulement sous `~/.local/bin` est détectée ; une carte ne
+  disparaît jamais faute de CLI.
