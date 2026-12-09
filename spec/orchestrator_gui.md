@@ -829,7 +829,7 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   styles carry the wrapping rules for text, preformatted blocks and tables, no
   content rule fixes a width wider than the viewport or forbids wrapping, and a
   planted `white-space: nowrap` on profile text reddens the check. The rendering
-  itself is verified by the operator's hands-on preview at 320, 768 and 1280 px.
+  itself is verified by the operator's hands-on preview at the five sizes 320, 768, 1024, 1440 and 2560 px.
 - R-OG-22.4 The tester's census of R-OG-22.1 SHALL be part of the suite: it runs
   with the rest and fails when a control is added without a handler, a route or a
   reason. *Check:* adding a button without any of the three reddens the suite.
@@ -1265,4 +1265,4 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   the redline sheet and the copy deck of the launch page, which R-OG-31 and R-OG-23
   to R-OG-29 then implement. *Check:* `docs/design/flows/` holds both analyses with
   a current and a proposed count, and `build/previews/` holds the specimen at
-  320, 768 and 1280 px.
+  the five sizes 320, 768, 1024, 1440 and 2560 px.

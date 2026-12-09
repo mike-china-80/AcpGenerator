@@ -740,7 +740,7 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   blocs préformatés et les tableaux, aucune règle ne fixe une largeur supérieure à
   la fenêtre ni n'interdit le retour à la ligne, et un `white-space: nowrap` planté
   sur le texte d'un profil fait échouer la vérification. Le rendu est vérifié par
-  l'aperçu manuel de l'opérateur à 320, 768 et 1280 px.
+  l'aperçu manuel de l'opérateur aux cinq tailles 320, 768, 1024, 1440 et 2560 px.
 - R-OG-22.4 Le recensement du testeur de R-OG-22.1 SHALL faire partie de la suite :
   il tourne avec le reste et échoue quand un contrôle est ajouté sans gestionnaire,
   sans route ni raison. *Check* : ajouter un bouton sans les trois fait échouer la
@@ -1217,4 +1217,4 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   livre le spécimen, la feuille de cotes et le livret de textes de la page de
   lancement, que R-OG-31 et R-OG-23 à R-OG-29 implémentent ensuite. *Check* :
   `docs/design/flows/` contient les deux analyses avec un compte actuel et un
-  compte proposé, et `build/previews/` contient le spécimen à 320, 768 et 1280 px.
+  compte proposé, et `build/previews/` contient le spécimen aux cinq tailles 320, 768, 1024, 1440 et 2560 px.
