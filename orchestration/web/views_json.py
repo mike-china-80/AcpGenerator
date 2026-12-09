@@ -90,6 +90,14 @@ AUTH_KEY = "api_key"
 AUTH_MODES = (AUTH_SUBSCRIPTION, AUTH_KEY)
 SUBSCRIPTION_ONLY = ("openai",)
 
+#: The operator's two provider choices (`R-OG-22.1`), one owner-only sidecar per
+#: card plus the selection, under the console root and never in a provider CLI's
+#: own configuration file. The layout is stated once, here; the write service
+#: writes through `choice_path`/`selection_path` so reader and writer agree.
+PROVIDER_CHOICE_DIRECTORY = "providers"
+PROVIDER_SELECTION_FILE = "selected.json"
+PROVIDER_CHOICE_VERSION = 1
+
 #: The two state words of `R-OG-12.1`.
 PROVIDER_CONNECTED = "Connected"
 PROVIDER_READY = "Ready for agents"
@@ -789,7 +797,55 @@ def estimate(snapshot, slug):
     return fields | {"label": ESTIMATE_LABEL, "source": ESTIMATE_SOURCE}
 
 
-def providers(snapshot, readings=None):
+def choice_path(root, slug):
+    """One card's authentication mode under ``root`` (`R-OG-22.1`)."""
+
+    return _as_path(root) / PROVIDER_CHOICE_DIRECTORY / f"{slug}.json"
+
+
+def selection_path(root):
+    """The console's selected provider under ``root`` (`R-OG-22.1`)."""
+
+    return _as_path(root) / PROVIDER_CHOICE_DIRECTORY / PROVIDER_SELECTION_FILE
+
+
+def provider_choices(root):
+    """``{"provider": slug, "modes": {slug: mode}}``, read from the sidecars.
+
+    The two choices `R-OG-22.1` gives the provider cards: which provider this
+    console uses, and each card's authentication mode. They are the console's own
+    files - never a provider CLI's configuration - so a choice recorded here is a
+    choice no other program made. A file that is absent, unparsable or carries
+    another version states nothing, and the card renders the seeded state.
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return {"provider": "", "modes": {}}
+    modes = {}
+    for slug in PROVIDER_SLUGS:
+        try:
+            payload = json.loads(choice_path(root, slug).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("version") != PROVIDER_CHOICE_VERSION:
+            continue
+        mode = payload.get("mode")
+        if mode in AUTH_MODES:
+            modes[slug] = mode
+    try:
+        payload = json.loads(selection_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        payload = None
+    selection = ""
+    if isinstance(payload, dict) and payload.get("provider") in PROVIDER_SLUGS:
+        selection = payload["provider"]
+    return {"provider": selection, "modes": modes}
+
+
+def providers(snapshot, readings=None, choices=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
@@ -803,11 +859,20 @@ def providers(snapshot, readings=None):
     """
 
     readings = readings or {}
+    choices = choices or {"provider": "", "modes": {}}
+    modes = choices.get("modes") or {}
+    selected = choices.get("provider") or ""
     cards = []
     for slug in PROVIDER_SLUGS:
         entry = _provider_entry(snapshot, slug)
         label = PROVIDER_LABELS[slug]
         mode = entry.get("auth") if entry.get("auth") in AUTH_MODES else AUTH_KEY
+        if slug in SUBSCRIPTION_ONLY:
+            # `R-OG-12.2`: the Codex CLI is subscription only, so its card carries
+            # no key area whatever a snapshot or a stale sidecar says.
+            mode = AUTH_SUBSCRIPTION
+        elif modes.get(slug) in AUTH_MODES:
+            mode = modes[slug]
         connected = bool(entry.get("connected"))
         card = {
             "id": slug,
@@ -816,6 +881,9 @@ def providers(snapshot, readings=None):
             "connected": connected,
             "state": PROVIDER_CONNECTED if connected else PROVIDER_READY,
             "auth": mode,
+            "chosen": bool(modes) and slug in modes,
+            "selected": slug == selected,
+            "subscription_only": slug in SUBSCRIPTION_ONLY,
             "key_field": mode == AUTH_KEY,
             "key_present": bool(entry.get("key_present")),
             "key_mask": KEY_MASK if mode == AUTH_KEY else "",
@@ -827,7 +895,7 @@ def providers(snapshot, readings=None):
             "estimate": estimate(snapshot, slug),
         }
         cards.append(card)
-    return {"count": len(cards), "providers": cards}
+    return {"count": len(cards), "providers": cards, "selected": selected}
 
 
 def measurements(root):

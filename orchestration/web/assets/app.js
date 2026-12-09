@@ -140,6 +140,10 @@
 
   function openConfirm(button) {
     if (!dialog) {
+      /* `R-OG-22.2`: a control whose dialog is missing says so on the page and
+       * never fails silently. The page carries the dialog (`dialog_block`), so
+       * this is the sentence a broken page owes the person who clicked. */
+      announce(["This page cannot act: its confirmation dialog is missing."]);
       return;
     }
     trigger = button;
@@ -149,11 +153,15 @@
       step: button.getAttribute("data-step"),
       scope: button.getAttribute("data-scope"),
       name: button.getAttribute("data-name"),
-      size: button.getAttribute("data-size")
+      size: button.getAttribute("data-size"),
+      mode: button.value
     };
     var copy = document.getElementById("confirm-copy");
     if (pending.scope === "launch") {
       text(copy, "Confirm the launch of one run?");
+    } else if (pending.verb === "mode") {
+      text(copy, "Confirm the authentication mode " + pending.mode +
+        " for provider " + pending.name + "?");
     } else if (pending.scope && pending.name) {
       /* The confirmation names the model and, for a download, its gigabytes
        * (`R-OG-13.3`). Nothing acts without it. */
@@ -186,6 +194,27 @@
         text(slot, String(reply.count));
       }
       announce(["Test found " + reply.count + " models."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.mode) {
+      var modeSlot = document.querySelector('[data-mode-for="' + pending.name + '"]');
+      if (modeSlot) {
+        text(modeSlot, " Authentication set to " + reply.mode + ".");
+      }
+      announce(["Provider " + pending.name + " now uses " + reply.mode + "."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.selected) {
+      var chosen = document.querySelector('[data-selected-for="' + reply.selected + '"]');
+      if (chosen) {
+        text(chosen, " Selected for this console.");
+      }
+      announce(["Provider " + reply.selected + " is selected for this console."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.reading) {
+      announce([pending.name + " usage read: " +
+        (reply.reading.windows || []).length + " windows."]);
       return;
     }
     announce(["The provider action answered " + reply.code + "."]);
@@ -310,6 +339,9 @@
       var body = pending.verb === "usage"
         ? { confirm: true }
         : { verb: pending.verb, confirm: true };
+      if (pending.verb === "mode") {
+        body.mode = pending.mode;
+      }
       window.fetch("/api/providers/" + encodeURIComponent(pending.name) + suffix, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -347,8 +379,19 @@
       }
     });
   }
-  Array.prototype.forEach.call(document.querySelectorAll(".action"), function (button) {
+  Array.prototype.forEach.call(document.querySelectorAll("button.action"), function (button) {
     button.addEventListener("click", function () { openConfirm(button); });
+  });
+  /* `R-OG-12.2`/`22.1`: the authentication mode is a `<select>` that acts, so it
+   * asks for the same one confirmation on change and never on click - opening the
+   * list moves no dialog, and a choice a person did not make sends nothing. */
+  Array.prototype.forEach.call(document.querySelectorAll("select.action"), function (select) {
+    select.addEventListener("change", function () {
+      if (select.value === select.getAttribute("data-mode")) {
+        return;
+      }
+      openConfirm(select);
+    });
   });
   var accept = document.getElementById("confirm-accept");
   if (accept) {

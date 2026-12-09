@@ -76,7 +76,7 @@ from pathlib import Path
 
 from .backends import LAUNCH_STEPS
 from .state import Store, WorkflowError, resolve_choices, token_prefix
-from .web import gate
+from .web import gate, views_json
 
 #: The one endpoint literal for a host with no runtime directory (`RD-271`).
 ENDPOINT_NAME = "service.sock"
@@ -230,6 +230,21 @@ SOURCE_CLI = "cli status"
 SOURCE_DISK = "cli data on this machine"
 SOURCE_INTERFACE = "documented interface"
 NO_SOURCE = "no source gave a value"
+
+#: The operator's two provider choices under the console root, owner-only and
+#: console-owned (`R-OG-22.1`): the provider this console uses, and the
+#: authentication mode of each card. They are written here and never into a
+#: provider CLI's own configuration file, so choosing a provider changes no
+#: program outside this console. The sidecar layout lives in
+#: `views_json`, which reads it; this module writes it.
+PROVIDER_CHOICE_VERBS = ("use", "mode")
+#: The two authentication modes of `R-OG-12.2`, in the card's own order.
+PROVIDER_MODES = views_json.AUTH_MODES
+#: The providers whose CLI takes no API key (`R-OG-12.2`): a mode choice that
+#: asks for one is refused with its reason rather than stored and ignored.
+SUBSCRIPTION_ONLY = views_json.SUBSCRIPTION_ONLY
+REFUSAL_SUBSCRIPTION_ONLY = "The Codex CLI is subscription only: it takes no API key."
+REFUSAL_NO_MODE = "Unknown authentication mode."
 
 #: One reading under the console root, owner-only, written atomically (`RD-273`).
 USAGE_DIRECTORY = "usage"
@@ -1125,6 +1140,66 @@ def count_models(text):
     return len([line for line in str(text).splitlines() if line.strip()])
 
 
+def choice_path(root, slug):
+    """One provider card's mode sidecar (`R-OG-22.1`, `views_json`'s layout)."""
+
+    return views_json.choice_path(root, slug)
+
+
+def selection_path(root):
+    """The console's selected provider (`R-OG-22.1`, `views_json`'s layout)."""
+
+    return views_json.selection_path(root)
+
+
+def _audit_choice(root, action):
+    """One `audit` row for one operator choice, in its own transaction."""
+
+    store = Store(Path(root))
+    try:
+        with store.write():
+            store.audit(action=action, outcome=OK, actor="web")
+    finally:
+        store.close()
+
+
+def provider_choice(root, request):
+    """`use` and `mode`: the two card choices of `R-OG-22.1`, stored here only.
+
+    The selection and a card's authentication mode change nothing outside this
+    console: they are console-owned sidecars under the state root, written
+    owner-only (`R-OG-12.3`), each with exactly one `audit` row. A mode a card
+    cannot have - an API key for a subscription-only CLI - is refused with its
+    sentence instead of stored and ignored (`R-OG-12.2`).
+    """
+
+    slug = request.get("provider")
+    if slug not in PROVIDERS:
+        return {"code": BAD_REQUEST, "reason": "Unknown provider."}
+    verb = request.get("verb")
+    if verb == "use":
+        write_json_owner_only(selection_path(root), {
+            "version": views_json.PROVIDER_CHOICE_VERSION,
+            "provider": slug,
+            "selected_at": _utc_now(),
+        })
+        _audit_choice(root, "provider:use")
+        return {"code": OK, "provider": slug, "selected": slug}
+    mode = request.get("mode")
+    if mode not in PROVIDER_MODES:
+        return {"code": BAD_REQUEST, "reason": REFUSAL_NO_MODE}
+    if mode == "api_key" and slug in SUBSCRIPTION_ONLY:
+        return {"code": DECLINED, "reason": REFUSAL_SUBSCRIPTION_ONLY}
+    write_json_owner_only(choice_path(root, slug), {
+        "version": views_json.PROVIDER_CHOICE_VERSION,
+        "provider": slug,
+        "mode": mode,
+        "set_at": _utc_now(),
+    })
+    _audit_choice(root, "provider:mode")
+    return {"code": OK, "provider": slug, "mode": mode}
+
+
 def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
     """"Test": the number of models the provider's CLI detects (`R-OG-12.6`).
 
@@ -1136,7 +1211,10 @@ def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
     slug = request.get("provider")
     if slug not in PROVIDERS:
         return {"code": BAD_REQUEST, "reason": "Unknown provider."}
-    if request.get("verb") != "test":
+    verb = request.get("verb")
+    if verb in PROVIDER_CHOICE_VERBS:
+        return provider_choice(root, request)
+    if verb != "test":
         return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
     spawn = subprocess.Popen if spawn is None else spawn
     try:

@@ -224,9 +224,27 @@ class KeyAreaTests(unittest.TestCase):
                 self.assertIn(views_json.KEY_MASK, command)
                 self.assertNotIn("<form", body)
 
-    def test_use_this_provider_renders_inert_and_joins_no_refusal_row(self):
+    def test_use_this_provider_acts_and_joins_no_refusal_row(self):
+        """`R-OG-22.1`: the button that did nothing is a button that acts.
+
+        v2.5.0 rendered it as a bare `<span class="inert-control">` with no
+        handler, no route and no dialog - the release's own headline defect. It is
+        now one `<button class="action">` per card carrying its verb, its provider
+        and the route that serves it, and the page carries the dialog it opens.
+        The paired control below is the span it replaced: the same scan finds it.
+        """
+
         _status, _headers, body = self.running.get("/providers")
-        self.assertEqual(body.count(">Use this provider</span>"), 7)
+        self.assertEqual(body.count(">Use this provider</button>"), 7)
+        self.assertEqual(body.count('data-action="use"'), 7)
+        self.assertEqual(body.count('data-action="mode"'), 7)
+        self.assertEqual(body.count('id="confirm"'), 1)
+        self.assertNotIn("inert-control", body)
+        planted = body.replace(
+            '<button type="button" class="action" data-action="use"',
+            '<span class="inert-control" data-action="use"',
+        )
+        self.assertIn("inert-control", planted)
         for _clause, inner in refusal_rows(body):
             self.assertNotIn("Use this provider", inner)
 

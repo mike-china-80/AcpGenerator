@@ -630,6 +630,26 @@ def render_transcript_page(store, run_id, step, authority, verdict):
     )
 
 
+def dialog_block():
+    """The one confirmation dialog every acting page binds to (`R-OG-8.1`).
+
+    One factory, one literal: a page that emits a control emits the dialog that
+    control opens, and `app.js` names `#confirm` once for every page. `Cancel` is
+    first so the safe choice is the one the dialog focuses, and closing returns
+    focus to the trigger the script remembered. No `<form>`: the CSP pins
+    `form-action 'none'`, so the POST is the script's.
+    """
+
+    return (
+        '<dialog id="confirm" aria-labelledby="confirm-title">'
+        '<h2 id="confirm-title">Confirm this action</h2>'
+        '<p id="confirm-copy">Confirm this action?</p>'
+        '<button type="button" id="confirm-cancel">Cancel</button>'
+        '<button type="button" id="confirm-accept">Confirm</button>'
+        "</dialog>"
+    )
+
+
 def render_control_block(run_id, steps):
     """The three run-control actions, each behind one confirmation (`R-OG-8.1`).
 
@@ -642,28 +662,25 @@ def render_control_block(run_id, steps):
     retryable = next(
         (step["name"] for step in steps if step["status"] in ("failed", "uncertain")), ""
     )
+    route = f"/api/runs/{run_id}/control"
     buttons = []
     for verb, label in (("stop", "Stop"), ("resume", "Resume")):
         buttons.append(
             f'<button type="button" class="action" data-action="{verb}"'
-            f' data-run="{_escape(run_id)}">{label}</button>'
+            f' data-run="{_escape(run_id)}" data-route="{_escape(route)}">{label}</button>'
         )
     if retryable:
         buttons.append(
             '<button type="button" class="action" data-action="retry"'
-            f' data-run="{_escape(run_id)}" data-step="{_escape(retryable)}">Retry</button>'
+            f' data-run="{_escape(run_id)}" data-step="{_escape(retryable)}"'
+            f' data-route="{_escape(route)}">Retry</button>'
         )
     return (
         "<h2>Run control</h2>"
         "<p>Nothing changes until you confirm. Every action goes through the host-side "
         "write service.</p>"
         + "\n".join(buttons)
-        + '<dialog id="confirm" aria-labelledby="confirm-title">'
-        '<h2 id="confirm-title">Confirm this action</h2>'
-        '<p id="confirm-copy">Confirm this action?</p>'
-        '<button type="button" id="confirm-cancel">Cancel</button>'
-        '<button type="button" id="confirm-accept">Confirm</button>'
-        "</dialog>"
+        + dialog_block()
     )
 
 
@@ -751,20 +768,16 @@ def render_launch_page(authority, verdict, service=None):
         + steps_field
         + service_note
         + f'<p><button type="button" class="action" data-action="launch" '
-        'data-scope="launch">Launch</button></p>'
+        f'data-scope="launch" data-route="{_escape(action_route("launch", "launch", "launch"))}">'
+        "Launch</button></p>"
         + (
             ""
             if measured else
             '<p class="reason">Disabled: no agent executable was found on this '
             "machine, so no agent can be chosen.</p>"
         )
-        + '<dialog id="confirm" aria-labelledby="confirm-title">'
-        '<h2 id="confirm-title">Confirm this action</h2>'
-        '<p id="confirm-copy">Confirm this action?</p>'
-        '<button type="button" id="confirm-cancel">Cancel</button>'
-        '<button type="button" id="confirm-accept">Confirm</button>'
-        "</dialog>"
-        '<p id="launch-result"></p>'
+        + dialog_block()
+        + '<p id="launch-result"></p>'
     )
     return render_document(
         _template(), "/launch", body, footer(aside_verdict(authority, verdict))
@@ -878,13 +891,35 @@ def service_state(service):
     return SERVICE_UNAVAILABLE, REFUSAL_SERVICE_STOPPED
 
 
+def action_route(kind, name, scope="provider"):
+    """The route one control's own action resolves to (`R-OG-22.1`).
+
+    A control carries the route its verb is served on, so a click never guesses:
+    a card's verbs answer on the provider's own action row, its usage read on the
+    usage row, and a model's verbs on the model row. Every value here is a row of
+    :data:`ROUTE_TABLE`, which `tests/test_web_controls.py` compares both ways.
+    """
+
+    if scope == "model":
+        return f"/api/ollama/models/{name}/action"
+    if scope == "launch":
+        return "/api/flows"
+    if kind == "usage":
+        return f"/api/providers/{name}/usage"
+    if scope == "provider":
+        return f"/api/providers/{name}/action"
+    return ""
+
+
 def action_control(kind, name, label, service, size="", scope="provider"):
     """One provider or model control: a button that acts, or a disabled one.
 
     A control that cannot act is a disabled `<button>` followed by its reason in
     text (`R-OG-13.5`): not an inert span that still looks pressable, and never a
     `not in this build` row. The confirmation is the script's, and it names the
-    model and, for a download, its size in gigabytes (`R-OG-13.3`).
+    model and, for a download, its size in gigabytes (`R-OG-13.3`). The control
+    carries `data-route`, so `R-OG-22.1`'s census can resolve every verb to the
+    row that serves it.
     """
 
     state, reason = service
@@ -892,6 +927,7 @@ def action_control(kind, name, label, service, size="", scope="provider"):
     attributes = (
         f' class="action" data-action="{_escape(kind)}"'
         f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
+        f' data-route="{_escape(action_route(kind, name, scope))}"'
     )
     if state == SERVICE_AVAILABLE:
         return f'<button type="button"{attributes}>{_escape(label)}</button>'
@@ -955,17 +991,67 @@ def usage_block(card, service):
     return "\n".join(lines)
 
 
-def render_providers_page(snapshot, readings, authority, verdict, service=None):
+def mode_control(card, service):
+    """One card's authentication mode: a `<select>` that acts, or a disabled one.
+
+    `R-OG-12.2` makes the mode a choice of the operator, so it is a control with
+    an effect (`R-OG-22.1`) rather than a sentence: the choice travels to the
+    write service, which records it in the console's own sidecar. A card whose CLI
+    takes no key - the Codex CLI - renders its one mode and the reason the choice
+    is closed, so the same surface never offers a mode the provider cannot have.
+    """
+
+    state, reason = service
+    slug = card["id"]
+    label = f'mode-{slug}'
+    options = []
+    for value, text in (("subscription", "Subscription"), ("api_key", "API key")):
+        selected = " selected" if card["auth"] == value else ""
+        options.append(f'<option value="{value}"{selected}>{text}</option>')
+    closed = card["subscription_only"]
+    if closed:
+        options = ['<option value="subscription" selected>Subscription</option>']
+    disabled = " disabled" if closed or state != SERVICE_AVAILABLE else ""
+    note = ""
+    if closed:
+        note = (
+            f'<span class="reason">Disabled: {_escape(bridge.REFUSAL_SUBSCRIPTION_ONLY)}'
+            "</span>"
+        )
+    elif state != SERVICE_AVAILABLE:
+        note = f'<span class="reason">Disabled: {_escape(reason)}</span>'
+    return (
+        f'<p class="mode-choice"><label for="{_escape(label)}">Authentication mode</label> '
+        f'<select id="{_escape(label)}" class="action" data-action="mode"'
+        f' data-scope="provider" data-name="{_escape(slug)}"'
+        f' data-mode="{_escape(card["auth"])}"'
+        f' data-route="{_escape(action_route("mode", slug))}"{disabled}>'
+        + "".join(options)
+        + "</select>"
+        + note
+        + f'<span class="mode-result" data-mode-for="{_escape(slug)}"></span></p>'
+    )
+
+
+def render_providers_page(snapshot, readings, authority, verdict, service=None,
+                          choices=None):
     """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
 
     The five `not in this build` rows v2.4.0 carried are retired (`S1-46`): each of
     those clauses now renders a value it measured or a control disabled with its
     reason. The service state is measured once, so every control on the page
     agrees with every other.
+
+    Every control on a card acts (`R-OG-22.1`): "Use this provider" selects it for
+    this console, the mode choice records the card's authentication mode, "Test"
+    counts the models and "Read usage" reads one provider's limits - each through
+    the write service, each behind one confirmation, each with its outcome on the
+    page. A control that cannot act is disabled with its reason in text, and the
+    page carries the one dialog those actions open (`R-OG-22.2`).
     """
 
     service = SERVICE_DISABLED if service is None else service
-    report = views_json.providers(snapshot, readings)
+    report = views_json.providers(snapshot, readings, choices)
     cards = []
     for card in report["providers"]:
         key_area = ""
@@ -980,20 +1066,25 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None):
             f'<p class="sign-in">{_escape(card["sign_in"])}</p>'
             if card["sign_in"] and not card["connected"] else ""
         )
+        chosen = " (selected for this console)" if card["selected"] else ""
         cards.append(
             f'<article class="card" data-provider="{_escape(card["id"])}">'
-            f'<h2>{_escape(card["label"])}</h2>'
-            f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}.</p>'
+            f'<h3>{_escape(card["label"])}</h3>'
+            f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}{chosen}.</p>'
             f'<p>Authentication {_escape(card["auth"])}.</p>'
-            f'<span class="inert-control">Use this provider</span>'
-            f"{key_area}{sign_in}"
+            + action_control("use", card["id"], "Use this provider", service)
+            + mode_control(card, service)
+            + f"{key_area}{sign_in}"
             f"{usage_block(card, service)}"
+            '<p class="selected-provider" data-selected-for="'
+            f'{_escape(card["id"])}"></p>'
             "</article>"
         )
     body = (
         f"<h2>Providers ({report['count']})</h2>"
         "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
         + "\n".join(cards)
+        + dialog_block()
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
 
@@ -1036,8 +1127,11 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None):
         f"GPU {_escape(card['gpu'])}.</p>"
         f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
         "on loopback only: Ollama has no authentication.</p>"
-        '<p><span class="inert-control">Stop</span> keeps the models; stopping needs a '
-        "live container and is deferred with R-OG-14.5.</p>"
+        '<p><button type="button" data-action="stop" data-scope="model" '
+        f'data-name="ollama" data-route="{_escape(action_route("stop", "ollama", "model"))}"'
+        ' disabled>Stop</button>'
+        '<span class="reason">Disabled: stopping the local model needs a live '
+        "container, deferred with R-OG-14.5 (RS-01); the models are kept.</span></p>"
         "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Model</th><th scope="col">Size</th>'
         '<th scope="col">Quantization</th><th scope="col">Scope</th>'
@@ -1045,12 +1139,13 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None):
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No model measured.</td></tr>')
         + "\n</tbody>\n</table>"
-        '<p class="model-result" id="model-result" aria-live="polite"></p>'
+        '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
         "<p>A model that answers with a native tool call can serve agent runs through "
         "OpenCode. A model that answers in text is limited to Discussions and cannot be "
         "selected for a run.</p>"
         f"<p>Selectable for a run: {_escape(', '.join(card['selectable']) or 'none')}.</p>"
+        + dialog_block()
     )
     return render_document(_template(), "/ollama", body, footer(aside_verdict(authority, verdict)))
 
@@ -1532,6 +1627,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 snapshot, views_json.usage_readings(self.server.root),
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
+                choices=views_json.provider_choices(self.server.root),
             ))
             return
         if target == "ollama":
@@ -1652,6 +1748,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         elif target in ("usage", "provider"):
             request["provider"] = params["id"]
             request["verb"] = payload.get("verb")
+            # `R-OG-12.2`/`22.1`: the mode choice travels as its own operand, so
+            # the service records the mode the operator picked and never a value
+            # this tier guessed.
+            if target == "provider" and payload.get("mode") is not None:
+                request["mode"] = payload.get("mode")
         elif target == "model":
             request["model"] = params["name"]
             request["verb"] = payload.get("verb")

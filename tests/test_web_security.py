@@ -113,7 +113,9 @@ class NoWritableOpenerTests(unittest.TestCase):
 
     def test_the_host_side_service_is_the_only_writable_opener(self):
         service = (REPO_ROOT / "orchestration" / "bridge.py").read_text(encoding="utf-8")
-        self.assertEqual(len(calls_in(service, "Store")), 2, "one open per mutation path")
+        # Three mutation paths from v2.6.0: run control, transcript rotation, and
+        # the provider choice that writes its one `audit` row (`R-OG-22.1`).
+        self.assertEqual(len(calls_in(service, "Store")), 3, "one open per mutation path")
         self.assertEqual(len(calls_in(service, "lock")), 2, "one run lock per mutation path")
         # The lock is the store's own, so the tier never names `worker_lock` and
         # the seam the check looks for stays where `state.py` declares it.

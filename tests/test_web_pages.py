@@ -295,12 +295,19 @@ class RefreshToggleTests(unittest.TestCase):
                 _status, _headers, body = self.running.get(pattern)
                 self.assertNotIn('id="auto-refresh"', body)
                 if "No model measured." in body:
-                    self.assertEqual(re.findall(r'data-action="([a-z]+)"', body), [])
+                    # The card still carries its own "Stop", disabled with its
+                    # reason (`R-OG-22.1`); no model action is offered.
+                    self.assertEqual(re.findall(r'data-action="([a-z]+)"', body),
+                                     ["stop"])
                     continue
                 self.assertIn("<button", body)
                 for action in re.findall(r'data-action="([a-z]+)"', body):
+                    # v2.6.0 adds the two card choices (`R-OG-22.1`: "use" and
+                    # "mode") and the card's own "stop", each of which renders
+                    # disabled with its reason.
                     self.assertTrue(
-                        action in ("usage", "test", "measure", "download", "uninstall"),
+                        action in ("usage", "test", "measure", "download", "uninstall",
+                                   "use", "mode", "stop"),
                         action,
                     )
 
@@ -450,7 +457,11 @@ class NoAnswerPathTests(unittest.TestCase):
                     continue
                 self.assertNotIn("<textarea", body)
                 self.assertNotIn("<input", body)
-                self.assertEqual(body.count("<select"), 1, "one theme picker, no answer")
+                # One theme picker, plus the seven mode choices of `R-OG-22.1` on
+                # `/providers` - a mode is a provider choice, never an answer.
+                expected = 8 if pattern == "/providers" else 1
+                self.assertEqual(body.count("<select"), expected,
+                                 "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")
 
     def test_the_launch_page_carries_labelled_pickers_and_no_form(self):

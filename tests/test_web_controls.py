@@ -64,20 +64,16 @@ INERT = re.compile(r"<[a-z]+\b[^>]*\bclass=\"[^\"]*\binert-control\b", re.IGNORE
 #: A control with no handler is allowed only where this table names it and says
 #: why. It is **empty** from `W2`, the increment that turns both inert spans into
 #: controls: the census never grows an exemption to stay green (`RS-401`).
-CONTROL_ALLOWLIST = {
-    "inert:Use this provider": "the release headline defect (`server.py:988`), closed by `W2` of v2.6.0",
-    "inert:Stop": "the second inert span (`server.py:1039`), closed by `W2` of v2.6.0",
-    "route:action_control": "no `data-route` on a card action before `W2` writes the one emitter",
-}
+CONTROL_ALLOWLIST = {}
 
 #: Whether the allowlist may still hold an entry. `W0` opens it with its three
 #: declared exemptions so the first commit lands green; `W2` closes it and empties
 #: the table, and this row is what reddens if a later increment reinstates one.
-CONTROL_ALLOWLIST_OPEN = True
+CONTROL_ALLOWLIST_OPEN = False
 
 #: How many exemptions the open allowlist carries: asserted, so the table cannot
 #: grow quietly while it is open.
-ALLOWLIST_SIZE = 3
+ALLOWLIST_SIZE = 0
 
 #: The declared control count per page, measured on the served body and written
 #: here independently of the page builders (`RD-482`). A page whose markup gains
@@ -89,8 +85,8 @@ EXPECTED = {
     "/questions": 2,
     "/profiles": 1,
     "/profiles/{id}": 1,
-    "/providers": 22,
-    "/ollama": 2,
+    "/providers": 31,
+    "/ollama": 4,
     "/launch": 17,
 }
 
@@ -157,6 +153,24 @@ def attributes(markup):
     ):
         found[match.group(1).lower()] = match.group(2)
     return found
+
+
+def matching_route(route):
+    """The declared route pattern a served ``data-route`` resolves to, or ``None``.
+
+    A served route names a concrete run or provider; the declared set names one
+    slot per segment, so the comparison replaces each slot with one segment class
+    and anchors both ends. A route the table does not carry resolves to nothing.
+    """
+
+    for pattern in VERBS_BY_ROUTE:
+        parts = re.split(r"(\{[a-z_]+\})", pattern)
+        slots = "".join(
+            "[^/]+" if part.startswith("{") else re.escape(part) for part in parts
+        )
+        if re.fullmatch(slots, route):
+            return pattern
+    return None
 
 
 def disabled_with_reason(body, markup):
@@ -245,16 +259,14 @@ class CensusTests(CensusFixture):
                             f"{pattern}: {markup} names no route",
                         )
                         continue
-                    self.assertIn(
-                        found["data-route"],
-                        VERBS_BY_ROUTE,
-                        f"{pattern}: {found['data-route']} is no mutating row",
+                    declared = matching_route(found["data-route"])
+                    self.assertIsNotNone(
+                        declared, f"{pattern}: {found['data-route']} is no mutating row"
                     )
                     self.assertIn(
                         found["data-action"],
-                        VERBS_BY_ROUTE[found["data-route"]],
-                        f"{pattern}: {found['data-route']} serves no "
-                        f"{found['data-action']} verb",
+                        VERBS_BY_ROUTE[declared],
+                        f"{pattern}: {declared} serves no {found['data-action']} verb",
                     )
 
     def test_every_selector_and_field_is_labelled_or_disabled_with_its_reason(self):

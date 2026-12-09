@@ -603,8 +603,10 @@ class DisabledControlTests(unittest.TestCase):
         body = server.render_providers_page(
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 14)  # two per card, seven cards
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        # Three per card from v2.6.0: "Use this provider" (`R-OG-22.1`), "Read
+        # usage" (`R-OG-17.1`) and "Test" (`R-OG-12.6`), seven cards.
+        self.assertEqual(len(buttons), 21)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
@@ -616,23 +618,31 @@ class DisabledControlTests(unittest.TestCase):
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED",
             service=(server.SERVICE_AVAILABLE, ""),
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 14)
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        self.assertEqual(len(buttons), 21)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertNotIn("disabled", button)
                 self.assertIn('data-scope="provider"', button)
+                self.assertIn('data-route="/api/providers/', button)
 
     def test_the_model_controls_are_disabled_with_the_reason_too(self):
         body = server.render_ollama_page(
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 6)  # three per seeded model, two models
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        # Three per seeded model, two models; the card's own "Stop" is a fourth
+        # control, asserted just below.
+        self.assertEqual(len(buttons), 6)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
                 self.assertIn('data-scope="model"', button)
+        # `R-OG-22.1`: the "Stop" that was inert text is a disabled control with
+        # its reason, and the card no longer carries an `inert-control` span.
+        self.assertEqual(body.count('<button type="button" data-action="stop"'), 1)
+        self.assertIn("Disabled: stopping the local model needs a live container", body)
+        self.assertNotIn("inert-control", body)
 
     def test_a_measured_verdict_replaces_the_seeded_one(self):
         from orchestration import bridge as writer
