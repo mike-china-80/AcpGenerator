@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Specification of parallel implementation (v2.7.0, `spec/orchestrator_gui.md`, `.fr.md`, R-OG-23):
+  independent tasks run concurrently in their own worktrees, up to `--max-parallel` (default 20),
+  merged one at a time with the Project Lead resolving conflicts.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

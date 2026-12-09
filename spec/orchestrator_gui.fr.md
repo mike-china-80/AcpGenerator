@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -759,3 +760,73 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   dans un shell interactif. *Check* : sans aucune CLI, sept cartes s'affichent ; une
   CLI bouchon placée seulement sous `~/.local/bin` est détectée ; une carte ne
   disparaît jamais faute de CLI.
+
+### 23. Implémentation en parallèle (R-OG-23)
+
+- R-OG-23.1 Le plan SHALL déclarer, pour chaque tâche d'implémentation, son
+  identifiant, les tâches dont elle dépend et les fichiers dont elle est
+  propriétaire. La console SHALL en déduire les vagues de tâches sans dépendance
+  non satisfaite et SHALL exécuter les tâches d'une vague en même temps, un agent
+  développeur par tâche, dans la limite de R-OG-23.2. Deux tâches dont les fichiers
+  possédés se recouvrent ne SHALL jamais tourner ensemble (elles sont sérialisées
+  dans l'ordre du plan) ; un plan à cycle de dépendances ou une tâche sans fichier
+  possédé SHALL être refusé par une ligne `Error: ` qui nomme la tâche. *Check* :
+  sur un backend bouchon, un plan de trois tâches indépendantes les démarre toutes
+  ensemble, une tâche chaînée ne démarre qu'après la fusion de sa dépendance, deux
+  tâches possédant le même fichier tournent l'une après l'autre, et un cycle est
+  refusé.
+- R-OG-23.2 Le nombre de développeurs au travail en même temps SHALL être un
+  paramètre par run, `--max-parallel N` en ligne de commande et un champ
+  « Développeurs en parallèle » dans la fenêtre de lancement (dans la section
+  repliée de R-OG-20.6), **20** par défaut. `N` est un entier d'au moins 1 ; `1`
+  donne le comportement séquentiel de la v2.6.0. Une valeur qui n'est pas un tel
+  entier SHALL être refusée par une ligne `Error: `, sans run créé. La valeur est
+  enregistrée avec le run et affichée sur sa page. *Check* : le défaut est 20 ; le
+  nombre de tâches simultanées ne dépasse jamais `N` sur un plan de 30 tâches
+  indépendantes ; `0`, `-3` et `abc` sont refusés ; `1` exécute les tâches une à
+  une.
+- R-OG-23.3 Chaque tâche SHALL tourner dans son propre worktree git, sous
+  `.acp-orchestrator/worktrees/<run>/<task>`, sur sa propre sous-branche
+  `task/<id>/<task>` créée depuis la pointe de la branche de tâche du run
+  (R-OG-21). Aucun agent n'écrit dans le checkout principal, la délégation ne
+  descend que d'un niveau (un agent de tâche ne délègue pas) et chaque agent lit
+  `AGENTS.md` et son profil de rôle depuis son worktree. *Check* : le worktree et
+  la sous-branche d'une tâche existent pendant son exécution, l'arbre de travail du
+  checkout principal n'est pas modifié par une tâche, et un agent bouchon qui
+  demande à déléguer est refusé.
+- R-OG-23.4 Quand une tâche se termine avec succès, la console SHALL fusionner sa
+  sous-branche dans la branche de tâche, une fusion à la fois, avec `--no-ff`.
+  Quand une fusion est en conflit, la console SHALL confier le conflit à l'agent
+  Project Lead, qui le résout dans la branche de tâche ; la résolution et les
+  fichiers concernés sont consignés dans le fichier de décisions du run. Quand le
+  Project Lead ne peut pas le résoudre, la tâche est marquée `failed` et la fusion
+  est abandonnée, laissant la branche de tâche propre. *Check* : deux tâches
+  bouchons qui modifient la même ligne produisent un conflit qui atteint le Project
+  Lead bouchon ; une résolution est commitée et consignée ; un refus marque la
+  tâche `failed` et ne laisse aucun marqueur de conflit dans la branche de tâche.
+- R-OG-23.5 Une tâche en échec SHALL n'arrêter que les tâches qui en dépendent
+  (marquées `blocked`) ; les tâches indépendantes continuent et se terminent.
+  L'étape se termine en échec et son message liste chaque tâche `failed` et
+  `blocked`. *Check* : dans un plan où une des trois tâches indépendantes échoue,
+  les deux autres sont fusionnées, un dépendant de la tâche en échec est `blocked`,
+  et l'étape se lit en échec avec les trois nommées.
+- R-OG-23.6 L'état du run SHALL enregistrer, par tâche, son statut (`queued`,
+  `running`, `done`, `merged`, `failed`, `blocked`), son worktree, sa sous-branche
+  et son agent. Une reprise, ou `start` avec `--acknowledge-uncertain`, SHALL
+  n'exécuter que les tâches non `merged` ; une tâche fusionnée n'est jamais
+  rejouée. Le worktree d'une tâche fusionnée est supprimé, celui d'une tâche en
+  échec est conservé pour inspection. *Check* : un run interrompu avec deux tâches
+  fusionnées et deux en cours reprend en n'exécutant que les deux inachevées ; les
+  worktrees fusionnés ont disparu, ceux en échec restent.
+- R-OG-23.7 La page du run SHALL lister les tâches avec leur statut, leur agent et
+  leur worktree et afficher la limite de R-OG-23.2 ; la liste est en lecture seule
+  et obéit à R-OG-22.1 et R-OG-22.3 (aucun contrôle inerte, aucune barre de
+  défilement horizontale dès 320 px CSS). Un tour de n'importe quelle tâche
+  imprime la ligne de battement de `AGENTS.md`, préfixée de l'identifiant de la
+  tâche. *Check* : la page servie liste les tâches du plan bouchon avec leurs
+  états et la limite, et le recensement de R-OG-22.4 reste vert.
+- R-OG-23.8 Le comportement SHALL être couvert hors ligne, avec des backends
+  bouchons et un dépôt jetable, sans aucun fournisseur. La suite SHALL contenir une
+  plante qui fait dépasser `N` à la concurrence et une qui fusionne deux tâches
+  ensemble, chacune faisant rougir un contrôle. *Check* : les deux plantes
+  échouent la suite.

@@ -2,7 +2,7 @@
 
 > This file is the working specification of the web interface: a run launched on
 > it implements what it says, summary and requirements. It carries the `R-OG-*`
-> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.6.0. The
+> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.7.0. The
 > console's own rules (Part A) still apply.
 
 ## What this is
@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -847,3 +848,65 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   interactive shell. *Check:* with no CLI present seven cards render; a stub CLI
   found only under `~/.local/bin` is detected as installed; a card never
   disappears for lack of a CLI.
+
+### 23. Parallel implementation (R-OG-23)
+
+- R-OG-23.1 The plan SHALL declare, for every implementation task, its identifier,
+  the tasks it depends on and the files it owns. The console SHALL compute from it
+  the waves of tasks with no unmet dependency and SHALL run the tasks of a wave
+  concurrently, one developer agent per task, up to the limit of R-OG-23.2. Two
+  tasks whose owned files overlap SHALL never run at the same time (they are
+  serialized in plan order); a plan with a dependency cycle or a task without owned
+  files SHALL be refused with one `Error: ` line naming the task. *Check:* on a
+  stub backend a plan of three independent tasks starts all three together, a
+  chained task starts only after its dependency is merged, two tasks owning the same
+  file run one after the other, and a cycle is refused.
+- R-OG-23.2 The number of developers working at once SHALL be a per-run parameter,
+  `--max-parallel N` on the command line and a "Parallel developers" field in the
+  launch window (inside the collapsed section of R-OG-20.6), default **20**. `N` is
+  an integer of at least 1; `1` gives the sequential behaviour of v2.6.0. A value
+  that is not such an integer SHALL be refused with one `Error: ` line, no run
+  created. The value is recorded with the run and shown on its page. *Check:* the
+  default is 20; the number of simultaneously running tasks never exceeds `N` on a
+  plan of 30 independent tasks; `0`, `-3` and `abc` are refused; `1` runs the tasks
+  one at a time.
+- R-OG-23.3 Every task SHALL run in its own git worktree, under
+  `.acp-orchestrator/worktrees/<run>/<task>`, on its own sub-branch
+  `task/<id>/<task>` created from the tip of the run's task branch (R-OG-21). No
+  agent writes to the main checkout, fan-out is one level deep (a task agent does
+  not delegate further) and each agent reads `AGENTS.md` and its role profile from
+  its worktree. *Check:* each task's worktree and sub-branch exist while it runs,
+  the main checkout's working tree is unchanged by a task, and a stub agent that
+  asks to delegate is refused.
+- R-OG-23.4 When a task ends successfully the console SHALL merge its sub-branch
+  into the task branch, one merge at a time, with `--no-ff`. When a merge
+  conflicts, the console SHALL hand the conflict to the Project Lead agent, which
+  resolves it in the task branch; the resolution and the files concerned are
+  recorded in the run's decisions file. When the Project Lead cannot resolve it,
+  the task is marked `failed` and the merge is aborted, leaving the task branch
+  clean. *Check:* two stub tasks that edit the same line produce a conflict that
+  reaches the Project Lead stub; a resolution is committed and recorded; a refusal
+  marks the task `failed` and leaves no conflict marker in the task branch.
+- R-OG-23.5 A failed task SHALL stop only the tasks that depend on it (marked
+  `blocked`); independent tasks continue and finish. The step ends as failed, and
+  its message lists every `failed` and `blocked` task. *Check:* in a plan where one
+  of three independent tasks fails, the other two are merged, a dependent of the
+  failed one is `blocked`, and the step reads failed with the three named.
+- R-OG-23.6 The run's state SHALL record, per task, its status (`queued`,
+  `running`, `done`, `merged`, `failed`, `blocked`), its worktree, its sub-branch
+  and its agent. A resume, or `start` with `--acknowledge-uncertain`, SHALL run
+  only the tasks that are not `merged`; a merged task is never run again. The
+  worktree of a merged task is removed, that of a failed task is kept for
+  inspection. *Check:* a run interrupted with two merged and two running tasks
+  resumes by running the two unfinished ones only; merged worktrees are gone,
+  failed ones remain.
+- R-OG-23.7 The run page SHALL list the tasks with their status, agent and
+  worktree and show the limit of R-OG-23.2; the list is read-only and obeys
+  R-OG-22.1 and R-OG-22.3 (no inert control, no horizontal scrollbar from 320 CSS
+  px). A turn of any task prints the heartbeat line of `AGENTS.md`, prefixed with
+  its task identifier. *Check:* the served page lists the stub plan's tasks with
+  their states and the limit, and the census of R-OG-22.4 stays green.
+- R-OG-23.8 The behaviour SHALL be covered offline, with stub backends and a
+  scratch repository, and SHALL not require any provider. The suite SHALL include a
+  plant that raises the concurrency above `N` and one that merges two tasks
+  together, each reddening a check. *Check:* both plants fail the suite.
