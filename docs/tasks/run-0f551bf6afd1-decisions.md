@@ -1295,6 +1295,88 @@ unchanged at `2d27b805…f192` / 4702 with `pins.verdict()` = `pinned` at pin
   `RS-364`'s per-site limb.
 - **Console**: the merge with `--no-ff`, the push and the version branch.
 
+## 3r. Review 5 of `3771385`: the four closures stand, one fresh attribution returned
+
+Read-only at `3771385b4ce69972019202e61d947ad5266a7295`, phase `dev`, gate
+interpreter 3.14.10, census `/usr/bin/python3` 3.11.16; `git status --porcelain`
+empty before the step. The landing under judgement is `dbe9226..3771385` — the
+fourth review's note (`185aaec`) and its four document corrections
+(`3771385`). Nine increments keep their verdicts and are **not** re-failed;
+`I7` is re-judged on `RV-10`…`RV-13` and on what the correction itself ships.
+This step writes this section and
+[the review note](../plans/run-0f551bf6afd1-review-5.md) — no `spec/`,
+`old_spec/`, `agents/`, `orchestration/` or test byte, no test row, no floor
+move, no authority blob move, no secret.
+
+| Reading | Command | Output |
+| --- | --- | --- |
+| the gate | `-m unittest discover -s tests` | `Ran 1959`, `OK (skipped=6)`, exit 0 in 201.233 s — one sample, no bound (`RS-362`) |
+| the three floor readings | `scan_test_methods(tests/)`; `contracts.SUITE_FLOOR`; `test_v250_floor`'s literal | **1959 over 70 modules** = `1959` = `self.assertEqual(FLOOR, 1959, …)` (`:91`, beside `FLOOR = contracts.SUITE_FLOOR` at `:61`) |
+| `SUITE_HISTORY` | `contracts.SUITE_HISTORY` | `(1723, 1802, 1834, 1918, 1930, 1941, 1953, 1955)` — unchanged, as the landing states |
+| the specification gate | the six modules, together and one by one | `Ran 143`, `OK` = `44 + 23 + 6 + 33 + 16 + 21` |
+| the carrier module | `tests.test_carrier_figures` on 3.14.10 and 3.11.16 | `Ran 33`, `OK` on both |
+| the four `RV-10` figures | `ast` census of the four modules at `72b1cb0`, `a0b55f8`, `3e0beb8`, `dbe9226`, `HEAD`; `grep -c 'def test_'` at the last three | `23 / 28 / 49 / 32` · `27 / 31 / 52 / 34` · **29** / 31 / 52 / 34 · **33** / 31 / 52 / 34 · `33` / 31 / 52 / 34; grep `31` · `35` · `35` |
+| the worktree the paragraph names | `git rev-parse --short 3e0beb8^` | `e6658f8` |
+| the `RV-13` grep | `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/`, here and at `dbe9226` | **3 lines**, all in `tests/test_carrier_figures.py` (`:378`, `:380`, `:418`), none inside a row; nothing at `8577345` |
+| the finding-id sets | `grep -o "RF-[0-9]*"` over the note, this file and the release record | `RF-1`…`RF-21` in each — 21 / 21 / 21 |
+| the anchors | the resolver's own collection | **68** (9 / 1 / 56 / 2) |
+| the twelve increment suites | one module per process | `17 / 12 / 7 / 39 / 21 / 5 / 14 / 23 / 34 / 74 / 52 / 31`; `test_web_server` 46, `test_web_hygiene` 42, `test_web_transcript` 32, `test_web_usage` 45 |
+| the six failure rows | `grep -n "BLK-POSIX-MODE"` beside them | three carry `RS-262` **and** `BLK-POSIX-MODE`, three carry `RS-` ids alone — the sentence `RV-11` corrected is right |
+| the blob and the pin | `git show HEAD:old_spec/…spec \| sha256sum`, `\| wc -l`; `pins.verdict()` | `2d27b805…f192` / **4702**, `pinned` at `9d3c7fb` — no verdict is owed at a new blob |
+| what the landing writes | `git diff --stat dbe9226 3771385` | five files, documents only; no test, product, `spec/` or `old_spec/` byte |
+| the census row `test_v250_floor` | `/usr/bin/python3 -m unittest tests.test_v250_floor` | `Ran 3`, **`OK (skipped=1)`** — the table states `3 OK` (`RS-370`) |
+
+`RV-10`, `RV-11`, `RV-12` and `RV-13` **close** on their own reproductions: the
+paragraph states 29 for `3e0beb8` and 33 for the landing; the six-row sentence
+now describes what three of the six rows carry; the `ast` census is named at the
+three sites with the `grep -c` over-count recorded beside it; and the grep
+statement is dated with the three lines this tree answers and `RS-361` closed.
+
+### The finding this review returns
+
+| Id | Statement | Class |
+| --- | --- | --- |
+| `RV-14` | `docs/tasks/orchestrator-gui-v2.5.0.md:537-538` says "The two reservation rows it **opens**, `RS-364` and `RS-366`", where the note's own table (`:417-418`) ends both rows "opened by the close-out review", §3p opens them (`RD-422`, `RD-423`) and `RD-427` says they are "carried from this step" | returned, **low**, blocking by class (`L1`, `L16`) |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-430 | `RV-10`…`RV-13` close, each judged on its own reproduction at this tree | the four are re-run above; every figure, instrument, date and set the corrections state reproduces, and no closure is taken on report (`L17`) | — | — |
+| RD-431 | `I7` is **not accepted** at `3771385`; `P0`, `I1`, `I2a`, `I2b`, `I3`, `I4a`, `I4b`, `I5` and `I6` keep their verdicts | every figure the release states is true; what fails is one sentence the correction itself introduced, in the file the implement step already writes (`L16`) | — | — |
+| RD-432 | `RV-14` is counted **blocking** although it is one word | it is a carrier statement its own artefacts contradict, introduced by the commit that closes that class, and it mis-attributes two live reservations in the note's send-off paragraph — the shape `RV-8`(b) was returned for, and `RD-418`'s rule for a one-digit defect | — | — |
+| RD-433 | the tester's `TST-2` (the census row's omitted skip) is **carried**, not returned | the fourth review's tester measured `Ran 3`, `OK (skipped=1)` and the review accepted the census table's figures at `dbe9226` (`RD-407`); re-failing accepted evidence would be the opposite error to `RD-351` | — | `RS-370` |
+| RD-434 | the tester's `TST-3` (two memberships under "the twelve increment suites") is **carried**, not returned | this file's list reproduces the fourth review's own twelve, which its note declares and annotates; every value is true of the module it belongs to, so the defect is a missing declared membership rather than a false figure | — | `RS-369` |
+| RD-435 | the tester's `TST-4` (a document's pointer at its own line) is **carried**, not returned | the pointer was correct at its date and lives in a dated record; the drift is the class `RS-363`/`RS-364` already own, and it is now measured rather than predicted | — | `RS-371` |
+| RD-436 | the ITSO verdict is **re-issued at the unchanged blob and withheld**: `IS-25-01` Critical, `IS-25-03` High, `IS-25-02`/`IS-25-04` Medium, `IS-25-09` narrowed, eight Low carried | no product byte moved, so the verdict describes this tree; `agents/team_lead.md` rule 10 and `agents/itso.md` §3 make it block nothing in `dev` | — | `RS-296`, `RS-297`, `RS-359` |
+| RD-437 | `RS-307` and `RS-353` **close**: the GitHub advisory API answered for all three CVEs this round, so the GHSA limb is no longer an unconsulted source; `RS-367` (PSF bulletin) and `RS-368` (mode readings on `nt`) **open** | an unconsulted source is not a clean source, and a measured source is evidence; the two new rows name the limbs that could not be measured on the verdict interpreter | — | `RS-367`, `RS-368` |
+| RD-438 | nothing is escalated and no question is put to the operator | `RV-14` is one word in a file the implement step already writes, every other finding sits with an owner and a reopen condition, and `dev` blocks on neither a withheld verdict nor an advisory (`agents/team_lead.md` rule 10) | — | `RS-369`, `RS-370`, `RS-371` |
+| RD-439 | the handover to implement names one edit and forbids a sweep: "opens" → "carries" at `note:537-538`, with the full gate, the specification gate and `test_carrier_figures` re-run, and the floor raised only if a row is added | a blanket edit of attributions would re-break the historical "opened by the close-out review" lines that are correct; the class has been swept before and returned for it | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-369` | "the twelve increment suites" has no declared membership: this file's `:1190` list and the note's `:442` list name two different sets under one name, each value true of its own module (the tester's `RS-T1`) | note owner + register owner | one constant lists the twelve and all three documents read it, **or** each document names its twelve modules |
+| `RS-370` | no row reads a census row's `skipped=` limb: `test_v250_floor` is tabled `3 OK` where the 3.11.16 reading is `OK (skipped=1)`, and the row matches `N OK` only (the tester's `RS-T5`) | tester | the row parses a `skipped=N` limb, **or** the table states a reading only in the form its own convention records |
+| `RS-371` | a document's pointer at its own line is read by no row and one has drifted: `:1181` and `:1223` cite `note:411`, which the landing moved to `:417`; the resolver reads `module.py:NN` only (`RS-363`) | note owner + register owner | a row resolves a document's own `note:NN` pointer, **or** such pointers are replaced by the row's heading |
+| `RS-367` | the PSF vendor bulletin refused the tool at `04:36:44Z`; the vendor limb is met only through PSF's CNA records | itso (feeds) | the PSF advisory page or its feed answers at a reviewed commit, with URL and timestamp |
+| `RS-368` | `RD-273`'s mode claims are measured on the census interpreter only: the verdict interpreter writes `0o666` and `nt` reports no POSIX bits | developer + tester | a mode reading exists on the verdict interpreter's file system |
+| `RS-307`, `RS-353` | **close**: the GitHub advisory API answered for the three CVEs at `04:36:56Z` and `04:37:37Z` | itso | — |
+| `RS-364`, `RS-347`, `RS-366` | extended or carried as the tester and this step measured them: the citation rows read the document and not the site (one stale site stays green), the `…_reddens_…` rows are self-plants, and no row reads a prose figure — which is how `RV-14` reached a review through a reader | tester + note owner | each row's own condition |
+| `RS-362`, `RS-363`, `RS-349`, `RS-301`, `RS-365`, `RS-141`, `RS-305`, `RS-285`, `RS-345`, `RS-299`, `RS-296`, `RS-297`, `RS-328`, `RS-359`, `RS-315`, `RS-357`, `RS-360`, `RS-259`…`RS-267`, `RS-276`, `RS-277`, `RS-281`, `RS-295`, `RS-303`, `RS-313`, `RS-319`, `RS-330`, `RS-333`, `RS-336`, `RS-337`, `RS-338`, `RS-348` | carried unchanged: this step writes no product, `spec/`, `old_spec/`, `agents/` or test byte and moves no blob | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Implement** (`I7` only): `note:537-538`, "opens" → "carries"; then the full
+  gate, the specification gate and `test_carrier_figures`, with the floor raised
+  only if a row is added (`RD-394`).
+- **Task-note owner**: that edit, and the rows `RS-369`, `RS-370`, `RS-371`,
+  `RS-367`, `RS-368` beside the closed `RS-307`/`RS-353`.
+- **Spec specialist**: `RS-365`, `RS-141`, `RS-301` and the ITSO's three pinned
+  wordings at the next authority write, the verdict re-issued at that blob.
+- **Console**: the merge with `--no-ff`, the push and the version branch.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
