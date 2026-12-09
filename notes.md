@@ -123,3 +123,56 @@ tmux new-session -d -s acpgen270 \
 ```
 
 This checkout is separate from the v2.6.0 one, so both runs can exist; deliver v2.6.0 first.
+
+## Launch v2.7.0 from the orchestrator GUI
+
+Same request as the command-line block above, started from the "New run" window instead.
+
+Before you start:
+
+1. v2.6.0 is delivered (merged into `main`, tagged). The GUI features below (R-OG-20, R-OG-21)
+   come from it.
+2. The v2.7.0 specification is on `main`. A new request creates its task branch from the latest
+   `origin/main` (R-OG-21.1) and never reuses an existing branch, so the spec commits of
+   `task/orchestrator-gui-v2.7.0` must be merged there first:
+
+   ```bash
+   cd /mnt/c/DEV/AcpGenerator
+   git switch main && git pull
+   git merge --no-ff task/orchestrator-gui-v2.7.0   # only the spec, notes and changelog commits
+   git push origin main
+   ```
+
+   Asking the operator before the push is the rule of `AGENTS.md`.
+3. The working tree of the checkout is clean (R-OG-21.2) and no other run is `running` on it.
+
+Start the page, from that checkout:
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+source ~/.venvs/acpgen/bin/activate
+tmux new-session -d -s acpweb "python -m orchestration web --port 8765"
+```
+
+Open `http://127.0.0.1:8765/`, then:
+
+1. Click **New run**; the launch form opens in its own window.
+2. Choose **Typed request** and paste the `REQUEST` text of the "Launch v2.7.0" block above (the
+   lines between the quotes), with the sections 23 to 28 lines.
+3. Set the phase to **dev**.
+4. Optional: open the collapsed section to give a role its own agent and model, for example a
+   larger model for the architect and a fast one for the developer.
+5. Leave the branch field empty: the branch is derived from the request (`task/v2.7.0`). Type
+   `task/orchestrator-gui-v2.7.1` or another free name to choose one.
+6. Confirm. The window follows the run: steps, transcripts, plan.
+
+Differences from the command line:
+
+- The GUI launch starts the run with `--no-deliver` (R-OG-11.3): nothing is merged or pushed at
+  the end. When the last step has passed, deliver from a terminal:
+  `python -m orchestration resume "$RUN_ID"` (or `deliver`), which merges into `main`, pushes and
+  cuts the release.
+- The run id is shown in the window and written to `.acp-orchestrator/last-run-id`.
+- Stop is the **Stop** button; it closes a run no worker holds (R-OG-16.5).
+- The worker runs in the page's service: restart the service after a delivery
+  (`tmux kill-session -t acpweb`, then the command above), because it reads the checkout as it is.
