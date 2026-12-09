@@ -93,7 +93,7 @@ census, so a changed digit reddens instead of drifting.
 | `test_orchestration_phase` | 32 OK | collects and passes | n/a |
 | `test_orchestration_phase_migration` | 20 OK | collects and passes | n/a |
 | `test_orchestration_plan_file` | 4 OK | collects and passes | n/a |
-| `test_orchestration_questions` | 39 OK | collects and passes | n/a |
+| `test_orchestration_questions` | 45 OK | collects and passes | n/a |
 | `test_orchestration_redaction` | 42 OK | collects and passes | n/a |
 | `test_orchestration_state` | 17 OK | collects and passes | n/a |
 | `test_orchestration_transcripts` | 63 OK | collects and passes | n/a |

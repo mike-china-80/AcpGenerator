@@ -1,7 +1,10 @@
 """Text renderers shared by the CLI and the MCP server (spec sections 5-8).
 
-Every function returns a plain-ASCII string; the CLI prints it and MCP tools
-wrap the same text into content blocks, so both surfaces render identically.
+Every function returns a printable string; the CLI prints it and MCP tools wrap
+the same text into content blocks, so both surfaces render identically. One
+surface is UTF-8 and says so: the questions block of `R-A-24`, which prints a
+French question with its accents (`S1-54`). Its width is measured in display
+columns, not in code points (`RD-473`).
 
 The transcript producers call the shared renderer of `transcripts` (`R-A-01`,
 `R-A-02`, `R-A-03` in Part A section 5.2 and 16.8): they redact what they read
@@ -11,6 +14,7 @@ and the GUI live tail print the same bytes for the same record.
 
 import json
 import sys
+import unicodedata
 
 from . import agents as agents_module
 from .state import PHASES, WorkflowError, heartbeat_is_fresh
@@ -30,16 +34,26 @@ MARKED_SOURCES = ("default", "unrecorded")
 
 # v2.3.0 (§11.5 `R-A-24`, `PD-R-15`/`PD-R-40`): the questions block. One width
 # for every line the console prints in that block, one header that fills it
-# exactly, one literal marker, and one closing line that says where an answer is
-# given - the operator delegate in the primary thread, never this command.
-QUESTIONS_WIDTH = TRANSCRIPT_WIDTH
+# exactly, one literal marker, and a closing pair of two lines that says where an
+# answer is given - the operator delegate in the primary thread, never this
+# command. The width is the block's own constant, not the transcript's
+# (`S1-54`): the two are different surfaces and nothing binds them together.
+QUESTIONS_WIDTH = 80
 QUESTIONS_HEADER = "Open operator questions".ljust(QUESTIONS_WIDTH, "-")
 RECOMMENDED_MARKER = " (recommended)"
-QUESTIONS_CLOSING = (
-    "Answer through the operator_delegate in the primary thread; nothing is "
-    "answered from this command."
-)
+# `R-A-24`'s closing pair, printed at column 0 as two lines of 59 and 38 columns
+# (`RD-474`): the sentence is 98 code points and the two halves recover it by
+# joining this clause's own line break with one space, so a transcription that
+# reads that break as a newline is a defect in the transcription.
+QUESTIONS_CLOSING_FIRST = "Answer through the operator_delegate in the primary thread;"
+QUESTIONS_CLOSING_SECOND = "nothing is answered from this command."
+QUESTIONS_CLOSING = f"{QUESTIONS_CLOSING_FIRST} {QUESTIONS_CLOSING_SECOND}"
 QUESTIONS_EMPTY = "No open questions for {}."
+# `R-A-24`'s ordinal rule: an integer inside this range prints itself, and any
+# other stored value prints the dash rather than being echoed.
+ORDINAL_FIRST = 1
+ORDINAL_LAST = 999
+ORDINAL_ABSOLUTE = "-"
 
 
 def phase_label(value) -> str:
@@ -85,55 +99,92 @@ def _redacted(entry) -> dict:
     return entry
 
 
-def _ascii_only(text) -> str:
-    """Printable ASCII only: a non-ASCII character renders `?` (§11.5 `R-A-24`).
+def _printable(text) -> str:
+    """Printable UTF-8, with the characters that can reorder a row rendered `?`.
 
-    The authority binds plain ASCII with no ANSI escapes for every console line,
-    so a French question prints its accents as `?` - measured and accepted as a
-    cost of that rule, never silently transliterated.
+    `R-A-24` as amended by `S1-54`: the block prints printable text in UTF-8
+    whatever the locale, so a French question keeps its accents; every
+    non-printable code point of Unicode's `Other` and `Separator` categories -
+    the C0 and C1 controls, the `Cf` format characters and therefore every bidi
+    override (`U+202E`, `U+2066`) and the C1 control `U+009B` - still renders
+    `?`, because an operator question may not be able to reorder its own row
+    (`RD-472`). The ASCII fold of the clause is withdrawn for this block alone
+    and for no other surface (`RS-399`).
     """
     return "".join(
-        character if 32 <= ord(character) <= 126 else "?" for character in text
+        character if character.isprintable() else "?" for character in str(text)
     )
 
 
-def _fit(text, budget) -> str:
-    """Mask, then clip, then truncate to `budget`; then ASCII (§11.5 `R-A-24`).
+def display_columns(text) -> int:
+    """The width of `text` in display columns: one per code point, a mark zero.
+
+    `R-A-24`'s "80 columns" is a count of terminal columns, and a combining mark
+    occupies none of its own (`RD-473`): `display_columns("e\\u0301")` is `1`,
+    not `2`. A wide (CJK) or emoji code point counts one as well, so a line this
+    helper accepts can still paint two terminal columns (`RS-397`) - the block
+    states the unit it enforces rather than claiming a terminal's own width.
+    """
+    return sum(0 if unicodedata.combining(character) else 1 for character in str(text))
+
+
+def _ordinal(value) -> str:
+    """One option's ordinal, printed `-` outside `1..999` (`R-A-24`).
+
+    A stored ordinal is never echoed unvalidated: a forged or `TEXT` value prints
+    the dash, so no row can widen itself with an operand the clause never
+    allowed.
+    """
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return ORDINAL_ABSOLUTE
+    return str(number) if ORDINAL_FIRST <= number <= ORDINAL_LAST else ORDINAL_ABSOLUTE
+
+
+def _without_marker(text) -> str:
+    """`text` with every literal ` (recommended)` removed (`R-A-24`).
+
+    The removal is a print-time rule, so a label that carries the marker's own
+    text - with or without its leading space, at any position or at its opening
+    - cannot print a second occurrence and make one question look endorsed
+    twice. It runs after masking and before the budget, so the removal is never
+    what truncation did.
+    """
+    cleaned = str(text).replace(RECOMMENDED_MARKER, "")
+    bare = RECOMMENDED_MARKER.strip()
+    while bare and cleaned.startswith(bare):
+        cleaned = cleaned[len(bare):]
+    return cleaned
+
+
+def _fit(text, budget, strip_marker=False) -> str:
+    """Mask, strip a marker, clip, truncate to `budget` columns; then drop `?`.
 
     The order is the clause's: the mask runs first so a shaped secret is masked
-    before any cut can split it, `clip()` collapses whitespace and drops control
-    bytes so one field stays one line, and only then is the field truncated - so
-    the marker a caller appends afterwards is never the part that gets cut. The
-    cut goes through `transcripts.truncate`, which is the tree's one truncation
-    rule: a cut landing inside `***REDACTED***` keeps the masked value whole, so
-    no line this block prints shows a fragment of a masked value.
+    before any cut can split it, the label's own marker text is removed next
+    (`R-A-24`), `clip()` collapses whitespace and drops control bytes so one
+    field stays one line, and only then is the field truncated - so the marker a
+    caller appends afterwards is never the part that gets cut. The cut goes
+    through `transcripts.truncate` measured in display columns, which is the
+    tree's one truncation rule: a cut landing inside `***REDACTED***` keeps the
+    masked value whole, so no line this block prints shows a fragment of a
+    masked value.
     """
-    return _ascii_only(truncate(clip(redact_text(text)), budget))
-
-
-def _wrap(text, width) -> list:
-    """Wrap `text` on spaces so no returned line exceeds `width`."""
-    lines, current = [], ""
-    for word in str(text).split():
-        candidate = f"{current} {word}".strip()
-        if len(candidate) <= width:
-            current = candidate
-        else:
-            if current:
-                lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    return lines
+    masked = redact_text(text)
+    if strip_marker:
+        masked = _without_marker(masked)
+    return _printable(truncate(clip(masked), budget, measure=display_columns))
 
 
 def questions_text(store, run_id) -> str:
     """The open questions of one run, in the block of §11.5 `R-A-24`.
 
     One question line prefixed `Q{j}/{n} `, one option row per option shaped
-    `  {j}) {label}`, the endorsed row (and only it) appending the literal ASCII
-    marker, and the closing line naming the operator delegate. A register with
-    nothing open prints the empty-state sentence and no header.
+    `  {j}) {label}`, the endorsed row (and only it) appending the literal marker,
+    and the closing pair naming the operator delegate. A register with nothing
+    open prints the empty-state sentence and no header. The width of every line
+    is measured in display columns, and the text is printable UTF-8 (`S1-54`).
     """
     questions = store.questions(run_id)
     if not questions:
@@ -142,13 +193,17 @@ def questions_text(store, run_id) -> str:
     total = len(questions)
     for index, item in enumerate(questions, 1):
         prefix = f"Q{index}/{total} "
-        lines.append(prefix + _fit(item["question"]["text"], QUESTIONS_WIDTH - len(prefix)))
+        lines.append(prefix + _fit(item["question"]["text"],
+                                   QUESTIONS_WIDTH - display_columns(prefix)))
         for option in item["options"]:
-            option_prefix = f"  {option['option_ordinal']}) "
+            option_prefix = f"  {_ordinal(option['option_ordinal'])}) "
             marker = RECOMMENDED_MARKER if option["recommended"] else ""
-            budget = QUESTIONS_WIDTH - len(option_prefix) - len(marker)
-            lines.append(option_prefix + _fit(option["label"], budget) + marker)
-    lines.extend(_wrap(QUESTIONS_CLOSING, QUESTIONS_WIDTH))
+            budget = (QUESTIONS_WIDTH - display_columns(option_prefix)
+                      - display_columns(marker))
+            lines.append(option_prefix
+                         + _fit(option["label"], budget, strip_marker=True)
+                         + marker)
+    lines.extend((QUESTIONS_CLOSING_FIRST, QUESTIONS_CLOSING_SECOND))
     return "\n".join(lines)
 
 

@@ -8,9 +8,11 @@ Five claims are asserted here, and each can redden:
   set is **equal** to the module's own declaration - never a count.
 * **the block** (`R-A-24`, `R-A-25`): a header line that fills exactly 80
   columns, one `Q{j}/{n} ` question line, one `  {j}) {label}` option row, the
-  endorsed row alone carrying the literal ASCII marker, the marker reserved
-  before truncation, plain ASCII with a non-ASCII character rendered `?`, no
-  line above the width, and one closing line naming the operator delegate.
+  endorsed row alone carrying the literal marker, the marker reserved before
+  truncation, printable UTF-8 with a control or bidi character rendered `?`,
+  a width measured in display columns (`S1-54`, `RD-473`), no line above it,
+  an ordinal outside `1..999` printed `-`, and the closing pair of 59 and 38
+  columns naming the operator delegate.
 * **deletion** (`R-A-21`): `drop run` takes the register with it, statement by
   statement, with `PRAGMA foreign_keys` **on and off**, and leaves the audit row
   that outlives the run.
@@ -198,24 +200,108 @@ class BlockTests(Fixture):
         self.assertLessEqual(len(line), 80)
         self.assertTrue(line.endswith(transcripts.ELLIPSIS))
 
-    def test_a_french_fixture_renders_ascii_and_keeps_its_marker(self):
+    def test_a_french_fixture_renders_utf8_and_keeps_its_marker(self):
         self.record([
             {"question": FRENCH_QUESTION,
              "choices": [FRENCH_LABEL, "Non"], "recommended": 1},
         ])
         block = self.block()
-        self.assertEqual([character for character in block if ord(character) > 126], [],
-                         "plain ASCII only, with `?` for a non-ASCII character")
-        self.assertIn("?", block, "the accents are substituted, never dropped silently")
+        self.assertIn(views._printable(FRENCH_QUESTION), block,
+                      "the accents and the guillemets survive the block whole")
+        self.assertNotIn("?", block, "no printable character is substituted")
+        self.assertNotEqual(views._printable(FRENCH_LABEL), "?".join(FRENCH_LABEL),
+                            "the assertion cannot pass on a fold that renders `?`")
         rows = [line for line in block.splitlines() if line.startswith("  ")]
         marked = [row for row in rows if views.RECOMMENDED_MARKER in row]
         self.assertEqual(len(marked), 1)
-        self.assertLessEqual(len(marked[0]), views.QUESTIONS_WIDTH)
+        self.assertLessEqual(views.display_columns(marked[0]), views.QUESTIONS_WIDTH)
         label = marked[0][len("  1) "):-len(views.RECOMMENDED_MARKER)]
         self.assertLessEqual(
-            len(label), views.QUESTIONS_WIDTH - len("  1) ") - len(views.RECOMMENDED_MARKER),
+            views.display_columns(label),
+            views.QUESTIONS_WIDTH - len("  1) ") - len(views.RECOMMENDED_MARKER),
             "an endorsed label's budget is the width minus its prefix and its marker",
         )
+
+    def test_a_decomposed_label_fills_its_budget_in_display_columns(self):
+        # 200 code points of decomposed French: each pair is one display column, so
+        # the row fills its 61-column budget by equality while it is 141 characters
+        # long - the two measures disagree, which is what makes the row falsifiable.
+        decomposed = "e\u0301" * 100
+        self.record([{"question": "Choisir", "choices": [decomposed, "b"], "recommended": 1}])
+        row = next(line for line in self.lines() if line.startswith("  1) "))
+        self.assertLessEqual(views.display_columns(row), views.QUESTIONS_WIDTH)
+        self.assertGreater(len(row), views.QUESTIONS_WIDTH,
+                           "a line can be longer than 80 code points and still fit")
+        head = row[len("  1) "):-len(views.RECOMMENDED_MARKER)]
+        self.assertEqual(views.display_columns(head), 61, "the label fills its budget")
+        self.assertEqual(head.count("\u0301"), head.count("e"),
+                         "no cut orphans a combining mark from its base")
+
+    def test_display_columns_counts_one_per_code_point_and_none_per_mark(self):
+        self.assertEqual(views.display_columns("e\u0301" * 2), 2)
+        self.assertEqual(views.display_columns("é" * 3), 3)
+        self.assertEqual(views.display_columns("abc"), 3)
+        self.assertEqual(views.display_columns(""), 0)
+        self.assertEqual(views.display_columns("e\u0301" * 2), len("e\u0301e\u0301") // 2,
+                         "the helper is not `len`")
+
+    def test_a_control_or_bidi_character_still_renders_a_question_mark(self):
+        for character in ("\u009b", "\u202e", "\x07", "\u2066"):
+            with self.subTest(character=repr(character)):
+                run_id = self.store.create("vibe", "a planted request", STEPS)
+                self.store.record_questions(run_id, 1, [
+                    {"question": f"Which{character} one?", "choices": [f"a{character}", "b"]},
+                ])
+                block = views.questions_text(self.store, run_id)
+                self.assertIn("?", block, "a non-printable character is masked, not dropped")
+                self.assertNotIn(character, block, "the character itself never reaches the row")
+                for line in block.splitlines():
+                    self.assertLessEqual(views.display_columns(line), views.QUESTIONS_WIDTH)
+
+    def test_the_closing_pair_is_two_lines_of_fifty_nine_and_thirty_eight(self):
+        self.record([{"question": "Choose", "choices": ["a"]}])
+        lines = self.lines()
+        self.assertEqual(lines[-2], views.QUESTIONS_CLOSING_FIRST)
+        self.assertEqual(lines[-1], views.QUESTIONS_CLOSING_SECOND)
+        self.assertEqual(len(lines[-2]), 59)
+        self.assertEqual(len(lines[-1]), 38)
+        self.assertEqual(len(views.QUESTIONS_CLOSING), 98,
+                         "59 + 1 + 38 is the sentence's own width")
+        self.assertEqual(f"{lines[-2]} {lines[-1]}", views.QUESTIONS_CLOSING,
+                         "the two lines recover the sentence by one space")
+        self.assertEqual(lines[-2][0], "A", "both lines sit at column 0")
+
+    def test_an_ordinal_outside_the_range_prints_a_dash(self):
+        self.record([{"question": "Choose", "choices": ["a", "b"]}])
+        with self.store.write():
+            self.store.db.execute(
+                "UPDATE question_options SET option_ordinal = ? WHERE option_ordinal = 2",
+                ("TEXT",),
+            )
+        rows = [line for line in self.lines() if line.startswith("  ")]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[1].startswith("  -) "), rows)
+        self.assertNotIn("TEXT", self.block(), "a stored ordinal is never echoed unvalidated")
+        self.assertEqual(views._ordinal("1000"), "-")
+        self.assertEqual(views._ordinal("0"), "-")
+        self.assertEqual(views._ordinal("7"), "7")
+
+    def test_a_label_that_opens_with_the_marker_text_is_stripped(self):
+        marker = views.RECOMMENDED_MARKER
+        self.record([{
+            "question": "Choose",
+            "choices": [f"{marker}first{marker} and again", f"{marker.strip()} second"],
+            "recommended": 1,
+        }])
+        block = self.block()
+        self.assertEqual(block.count(marker), 1,
+                         "the block carries the marker once, on the endorsed row")
+        row = next(line for line in block.splitlines() if line.startswith("  1) "))
+        self.assertEqual(row, f"  1) first and again{marker}",
+                         "the label's own marker text is removed, never the words after it")
+        second = next(line for line in block.splitlines() if line.startswith("  2) "))
+        self.assertEqual(second, "  2) second",
+                         "a label opening with the bare marker text is stripped as well")
 
     def test_the_closing_line_names_the_delegate_once(self):
         self.record([{"question": "Choose", "choices": ["a"]}])

@@ -519,16 +519,18 @@ def ask_operator(questions):
     """Prompt the operator for each open question; returns [(question, answer), ...].
 
     answer is None when the operator skipped the question (Enter). Choices are
-    selected by number; free text otherwise.
+    selected by number; free text otherwise. The prompt echoes the question's own
+    text, so it goes through `write_block` for the same reason the block does: a
+    French question keeps its accents on a console whose stdout is `cp1252`.
     """
     answers = []
     for index, question in enumerate(questions, 1):
         text = question["question"]
         choices = question["choices"]
-        print(f"\nOperator decision {index}/{len(questions)}: {text}", flush=True)
+        write_block(f"\nOperator decision {index}/{len(questions)}: {text}")
         if choices:
             for choice_index, choice in enumerate(choices, 1):
-                print(f"  {choice_index}) {choice}", flush=True)
+                write_block(f"  {choice_index}) {choice}")
             while True:
                 raw = input(f"Choose 1-{len(choices)} (Enter to skip): ").strip()
                 if not raw:
@@ -544,20 +546,45 @@ def ask_operator(questions):
     return answers
 
 
+def write_block(text, stream=None):
+    """Write one console block as UTF-8, whatever the console's locale is.
+
+    `R-A-24` as amended by `S1-54` binds the questions block to printable UTF-8,
+    and a Windows console whose stdout carries `cp1252` raises
+    `UnicodeEncodeError` on the first accented character. One helper, two
+    branches: a stream with a `buffer` gets the encoded bytes after its own text
+    is flushed, and a stream without one - `io.StringIO` under a test's
+    `redirect_stdout`, or a caller that supplied its own writer - gets the
+    decoded text, so the block prints the same characters on both. The stream is
+    resolved at call time, never at import, so a redirect is honoured.
+    """
+    target = stream if stream is not None else sys.stdout
+    data = text + "\n"
+    buffer = getattr(target, "buffer", None)
+    if buffer is None:
+        target.write(data)
+        target.flush()
+        return
+    target.flush()
+    buffer.write(data.encode("utf-8"))
+    buffer.flush()
+
+
 def print_questions(store, run_id, attempt_id, questions):
     """Persist a step's open questions, then print the block of §11.5.
 
     The write comes first, so the case that prints them is the case that records
     them: a run that blocks leaves a register a later `questions RUN_ID` reads,
     and `R-A-20`'s printed sentence stays the one a person sees. `R-A-24`'s form
-    is `views.questions_text`, so the console and the verb print the same bytes.
+    is `views.questions_text`, so the console and the verb print the same bytes,
+    and both go through `write_block` so a French question keeps its accents.
     """
     try:
         store.record_questions(run_id, attempt_id, questions)
     except (WorkflowError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
     print("The agent needs operator decisions (rerun start with --stdin to answer):", flush=True)
-    print(views.questions_text(store, run_id), flush=True)
+    write_block(views.questions_text(store, run_id))
 
 
 def run_steps(store, workspace, args):
@@ -866,7 +893,7 @@ def main(argv=None, workspace=None):
             elif args.action == "show":
                 show_history(store, args.run, args.step)
             elif args.action == "questions":
-                print(views.questions_text(store, args.run))
+                write_block(views.questions_text(store, args.run))
             elif args.action == "transcript":
                 if args.external is not None:
                     print(views.external_text(args.external, args.thread, args.raw, args.last,
