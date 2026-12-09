@@ -785,7 +785,7 @@ step, so the pin is the one `W1b` recorded and no re-pin is triggered.
 | The modules this attempt moves | `test_web_launch` **56**, `test_carrier_figures` **49**, `test_design_asbuilt` **36**, each `OK`; the first two rise by the five rows this attempt adds - the default's reload, the two of the operator-decision tally, and the two that compare a carrier's `Ran N` with the runner - and the third by none | the same runs |
 | The whole discovery | `Ran 2144`, `FAILED (failures=58, errors=1, skipped=4)`, 254.534 s - the fourth attempt's `Ran 2139` and its 58/1/4 profile plus this attempt's five rows, with no new red. An earlier run of this step, taken before the four anchor counts moved, read `failures=59` on this step's own `AnchorCountTests` row; the count stated above closes that row | `python3 -m unittest discover -s tests < /dev/null` on this host - a **census**, never the release's verdict; the duration is one sample, never a bound |
 | The authority's pin | `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned`; nothing written under `spec/` or `old_spec/` after it | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec | sha256sum`, `| wc -l`, `git diff --name-only 2bdbf77..HEAD -- spec/ old_spec/` (empty) |
-| The carriers' anchors | the note 32 `path:line` anchors, the release document 11, `CHANGELOG` 19, this register 23 (the six this review row adds included) | `tests/test_carrier_figures.AnchorCountTests`, regenerated from the four documents |
+| The carriers' anchors | the note 32 `path:line` anchors, the release document 11, `CHANGELOG` 19, this register 25 (the six that review row added and the two the second validation's `D4` row adds) | `tests/test_carrier_figures.AnchorCountTests`, regenerated from the four documents |
 | The served `/launch` | 5 datalists, 5 `>Refresh models`, `unbound_controls` `[]` on the rendered body | the shipped census function on a seeded root |
 | The floor | `Ran 1959`, `SUITE_FLOOR` 1959, verdict **owed** at the gate interpreter | `tests/support/contracts.py`, `tests.test_v250_floor` |
 
@@ -848,7 +848,81 @@ never the release's verdict (`RD-481`).
 | The modules this attempt moves | `test_web_launch` **56**, `test_carrier_figures` **49**, `test_design_asbuilt` **36**, each `OK`; at `38d058f` the same three carry 55 / 45 / 36 | `python3 -m unittest tests.<module>` |
 | The operator's priorities | `test_web_controls` 19, `test_web_hygiene` 48, `test_web_provider_verbs` 18, `test_web_usage` 63, `test_web_launch` 56, `test_web_read_api` 45, `test_orchestration_task_branch` 34, `test_orchestration_questions` 45, `test_orchestration_choices` 33, `test_web_providers` 34 — every one `OK` | the same |
 | The census table | 45 rows, summing **1128**, each equal to its module's census and runner count and printing `OK` | `tests/test_carrier_figures.CensusTableFigureTests` and the table read mechanically |
-| The carriers' anchors | the note **32**, the release document **11**, `CHANGELOG` **19**, this register **23**, regenerated, not restated, six of them this step's own rows | `tests/test_carrier_figures.AnchorCountTests` |
+| The carriers' anchors | the note **32**, the release document **11**, `CHANGELOG` **19**, this register **25**, regenerated, not restated, six of them that step's own rows and two the second validation's | `tests/test_carrier_figures.AnchorCountTests` |
 | The as-built record | `Ran 75 tests` (56 + 19) and every `path:line` read back from the tree | `tests/test_design_asbuilt` `Ran 36`, `OK` |
 | The authority's pin | `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned`, no spec byte in this attempt's diff | `tests.test_spec_blob_pin` `Ran 23`, `OK` |
 | The floor | `SUITE_FLOOR` 1959, untouched; verdict **owed** at the gate interpreter | `tests/support/contracts.py`, `tests.test_v250_floor` |
+
+## 41. Validate-step decisions of the second validation (`RD-587`…`RD-593`)
+
+This step validated every approved acceptance criterion against evidence it
+measured itself (`docs/plans/run-054582fed0fe-validate-2.md`), with the `tester`
+and `documentalist` profiles consulted read-only. Phase `dev`,
+`agents/team_lead.md` rule 10: nothing below is a question for the operator.
+
+| ID | Decision | Reason | The question `prod` would have asked | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-587 | The release **fails validation** on four defects — `D1` (`W7`), `D2`, `D3`, `D4` (`W10`) — and does **not** fail for the owed gate-interpreter verdict, the withheld ITSO verdict, the floor at `Ran 1959`, or any reservation accepted in `dev` | each of the four is a defect the `implement` step can fix inside the approved plan, and each is an instance of a class the plan's own §9 names: a row that cannot redden, a carrier stating a provenance it does not have, a figure with no regenerating row, a citation that does not resolve. None is a closed decision, an advisory or a withheld verdict. A result accepted in `dev` with reservations is closed, so `RS-522`…`RS-532` are not reopened | — | `RS-409`, `RS-530` |
+| RD-588 | Every figure this step states names its host, interpreter and command, and the discover-level figure is labelled a census | the class the last four runs' unverifiable counts came from; this host is Linux over 9p with no `pytest` and no Oracle driver | — | `RS-400`, `RS-527` |
+| RD-589 | `D1` is returned as a **defect of `W7`'s own row**, not as a reservation | the row is the only evidence that `R-OG-20.6`'s section is closed on load, and it passes the natural spelling of the defect: 75 rows `OK` with the section planted `open`. The clause's own `*Check:*` names the property, so no scope is added by fixing the row | none | `RS-533` |
+| RD-590 | `D2` is fixed the prudent way round: `UsageFormTableTests` reads **both** documents through one parameter, rather than the release's sentence being narrowed | the two tables state the same figure, the note's is already guarded, and narrowing a carrier to what a row happens to read is how the class recurs; one parameter is smaller than a claim withdrawn | Shall the release repeat the seven-row table at all, instead of pointing at the note's? | `RS-534` |
+| RD-591 | `D3`'s `42 in all` gains a row over the declared component set, or leaves the prose | a component count in a shipped release is a figure; `test_design_checklist` already holds the operand, so the row is one assertion | none | `RS-535` |
+| RD-592 | `D4` is fixed by writing the full path (`orchestration/web/assets/app.js`), and the `.js` class stays outside the sweep this cycle | the four citations are the only `.js` anchors in the two carriers, `CHANGELOG` already writes the full path, and widening the sweep to a second extension is a row design this cycle does not need | Should a `.js` or `.css` citation be resolved by the anchor sweep? | `RS-536` |
+| RD-593 | `R-OG-20.5`'s unreadable-catalogue limb is recorded as a **gap**, not a defect: the field states the reason and offers no entry, so the agent's own default stays in force (`backends.select_model` refuses nothing when nothing is named), and the amended `D.19` requires the reason alone | the working text's "offer only that agent's default model" is realised as "no entry, the agent's default applies"; no carrier claims more, and a clause-text divergence is the `spec_specialist`'s at the next authority write, not a defect this step returns | Should the field name the agent's default model in its reason line? | `RS-537` |
+
+## 42. Reservations opened by this step (`RS-533`…`RS-540`)
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-533 | `tests/test_web_launch.py:1173` certifies `R-OG-20.6`'s "closed by default" with the literal `assertNotIn("<details open", body)`, so a section rendered `… id="role-models" open>` passes 75 rows; the shipped tag carries its attributes in another order (`D1`, `RD-589`) | developer | the row re-reads the matched `<details …>` tag and reddens when `open` is planted on it |
+| RS-534 | The release document's seven-row usage table is read by no row, while its own sentence says `UsageFormTableTests` reads it back (`docs/releases/v2.6.0.md:198-202`, `tests/test_carrier_figures.py:626-643` reads `NOTE_DOCUMENT` only); a falsified cell there leaves 49 rows `OK` (`D2`, `RD-590`) | documentalist and developer | `UsageFormTableTests` reads both carriers through one parameter, and the release's table reddens under the note's plant |
+| RS-535 | `docs/releases/v2.6.0.md:207` states "42 in all, named in `COMPONENT_NAMES`" with no row over the number; `(42 in all` → `(43 in all` leaves `test_carrier_figures` 49 `OK` and `test_design_checklist` 52 `OK` (`D3`, `RD-591`) | documentalist | the count has a regenerating row, or the prose stops stating it |
+| RS-536 | Four citations name a path that does not exist at this head — `assets/app.js:299`, `:308` in the note (`:299`, `:326`) and in the release (`:253`, `:277`) — while the file is `orchestration/web/assets/app.js`; no row sees it, because `ANCHOR_COUNT_RE` and `CitationAnchorTests.ANCHOR` are `.py`-only (`D4`, `RD-592`) | documentalist | the four are written as the full path, and a `.js` citation class joins the sweep or is declared out of it |
+| RS-537 | `R-OG-20.5`'s "when an agent's catalogue cannot be read, the field SHALL say why and offer only that agent's default model" is delivered as the reason with no entry: the agent's own default stays in force because nothing is named (`backends.select_model`), and the amended `D.19` requires the reason alone; no carrier claims the default (`RD-593`) | spec_specialist and developer | the next authority write states which reading binds, or the field names the default |
+| RS-538 | `R-OG-20.5`'s `Check` limb "typing filters them" is the `<datalist>`'s native filtering and is asserted by no row and claimed by no carrier | tester | a script-capable harness, or the Check narrowed to the served pair `<input list>` + `<datalist>` |
+| RS-539 | Figures restated in prose have no row: the note's `:331-332` and the release's `:285` repeat `test_web_launch` 56 / `test_carrier_figures` 49 and the as-built record's `Ran 75`; the canonical cells are guarded, the restatements are not | documentalist | a row reads the restatements, or they are dropped |
+| RS-540 | The note's coverage sentence (`docs/tasks/orchestrator-gui-v2.6.0.md:108`) calls the 28 unnamed modules "the acpgen and host families"; three of them (`test_static_scans`, `test_runner_parity`, `test_suite_size`) are neither, and its 73/45/28 counts are right | documentalist | the sentence names what the 28 are |
+
+## 43. The readings of this step
+
+Every figure states its host, interpreter and filesystem (`RD-481`, `RD-588`):
+Linux over 9p (`6.18.33.2-microsoft-standard-WSL2`), CPython `3.14.10` from
+`~/.venvs/acpgen/bin/python3`, `sqlite3` 3.54.1, no `pytest`, no Oracle driver.
+No byte under `spec/` or `old_spec/` moved in this step, so the pin is the one
+`W1b` recorded.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The whole discovery at this head `6bc9f7f` | `Ran 2144`, `FAILED (failures=58, errors=1, skipped=4)`, 254.8 s — the same `Ran` and the same profile as the fifth review at `05d4156`, whose code this is | `python3 -m unittest discover -s tests < /dev/null`; a **census**, never the release's verdict (`RS-400`) |
+| The gate modules | 23 + 44 + 49 + 3 + 24 + 7 + 6 = **156** `OK`, and `test_static_scans` **16** `OK` under the invocation the release states (`cd tests && python3 -m unittest test_static_scans`) | run by name at this head; from the root without the `tests.` prefix the module raises `ModuleNotFoundError: support` (`RS-395`'s class) |
+| The operator's priority modules | `test_web_controls` 19, `test_web_hygiene` 48, `test_web_provider_verbs` 18, `test_web_usage` 63, `test_web_launch` 56, `test_web_read_api` 45, `test_orchestration_task_branch` 34, `test_orchestration_questions` 45, `test_orchestration_choices` 33, `test_web_providers` 34, `test_design_asbuilt` 36, `test_orchestration_delivery` 11 — every one `OK` | one process per module |
+| The served nine pages | every control count equal to the census's literal; **0** inert control; **1** dialog on `/providers`, `/ollama`, `/runs/{id}` and `/launch`; **0** password field | `support.web_fixtures.RunningServer`, in process |
+| The stylesheet | 0 `nowrap`, 0 `ellipsis`, 1 `overflow-x` carrier, 4 `overflow-wrap: anywhere`, no width above 320 px | `orchestration/web/assets/app.css` |
+| The authority's pin | `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned`; `git diff --name-only 05d4156..HEAD -- spec/ old_spec/` names none | `git show 2bdbf77:… \| sha256sum`, `\| wc -l` |
+| The carriers' anchors | the note **32**, the release **11**, `CHANGELOG` **19**, this register **25** `.py` anchors, all resolving; **four** `.js` citations do not resolve as written (`D4`) | the suite's own pattern per document, plus a `.js`/`.css` census |
+| The census table | 45 rows, 45 equal to the runner in count and verdict word | `tests.test_carrier_figures.CensusTableFigureTests`, and the table read mechanically by the `documentalist` |
+| The floor | `SUITE_FLOOR` 1959, untouched; verdict **owed** at the gate interpreter | `tests/support/contracts.py`, `tests.test_v250_floor` |
+
+### The five plants this step ran, in copies outside the worktree
+
+| Plant | Reverts | Result |
+| --- | --- | --- |
+| "Use this provider" back to `<span class="inert-control">` | `R-OG-22.1`/`22.4` | `test_web_controls` `FAILED (failures=12)` |
+| `views.display_columns` → `len(str(text))` | `R-A-24`/`S1-54` | `test_orchestration_questions` `FAILED (failures=2)` |
+| `.profile-text { white-space: nowrap; }` | `R-OG-22.3` | `test_web_hygiene` `FAILED (failures=2)` |
+| the release's usage-table cell and `(42 in all` → `(43 in all` | `W10`'s two figures | 49 and 52 rows `OK` — unguarded (`D2`, `D3`) |
+| the role section rendered `… id="role-models" open>` | `R-OG-20.6` | 75 rows `OK` — unguarded (`D1`) |
+
+No plant is committed; each ran on a `git archive HEAD` copy under `/var/tmp`,
+and this worktree's `git status --porcelain` was empty before and after.
+
+## Reservation accepted by the console: the second validation
+
+The validation returned `ok = false` with two increments owing evidence and four
+defects, each fixable inside the approved plan: `D1` the `R-OG-20.6` row that
+cannot redden (`W7`), `D2` the release's usage-table provenance, `D3` its `42 in
+all` count with no row, `D4` four citations naming `assets/app.js` where the file
+is `orchestration/web/assets/app.js` (`W10`). The gate-interpreter verdict and the
+ITSO verdict remain owed and withheld, recorded with owners; the thirteen
+increments stay as delivered and no scope is added. Committed with this step's
+carriers.
