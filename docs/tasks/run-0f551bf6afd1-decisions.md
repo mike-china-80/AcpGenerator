@@ -1151,6 +1151,88 @@ specification gate `Ran 143`, `OK` (`44 + 23 + 6 + 33 + 16 + 21`).
   33, one landing row, and the section "The three carrier defects of the second
   validation, closed at this landing".
 
+## 3p. Review of `dbe9226`: two closures stand, two carrier defects returned
+
+Reviewed read-only at `dbe922633f6cf2d9ed7cfb7b6380cbc4957aa631`, phase `dev`, on
+the landing `3e0beb8..dbe9226` (four commits, only `dbe9226` writing anything but
+records). The full note is
+[`docs/plans/run-0f551bf6afd1-review-4.md`](../plans/run-0f551bf6afd1-review-4.md),
+with both independent contributions reproduced in it. **Nine increments keep
+their verdicts and are not re-failed here** (`RD-314`, `RD-327`, `RD-328`,
+`RD-345`, `RD-351`, `RD-369`, `RD-373`, `RD-381`…`RD-383`, `RD-390`, `RD-403`).
+This step writes two files (the review note and this section); no `spec/`,
+`old_spec/`, `agents/`, `orchestration/` or test byte is written, the authority
+blob did not move (`2d27b805…f192` / 4702, pin `9d3c7fb`, `pins.verdict()` =
+`pinned`), and no secret is recorded or committed.
+
+| Returned defect | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-7` — the pre-correction census readings, ten sites | `git show <rev>:tests/<module>.py` parsed by `ast` for the four modules; then every `a0b55f8` site of the note, the release record, `CHANGELOG.md` and this file | **closes**: `23 / 28 / 49 / 32` at `72b1cb0`, `27 / 31 / 52 / 34` at `a0b55f8`, `29 / 31 / 52 / 34` at `3e0beb8`, `33 / 31 / 52 / 34` here — every site names the commit its value belongs to |
+| `RV-9` — the floor cited at `:54`/`:84`, six sites | `grep -n "FLOOR = \|self.assertEqual(FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:… \| sed -n '54p'`; `git show 3e0beb8:… \| sed -n '54p'` | **closes**: `:61`/`:91` here, `:57`/`:87` at `3e0beb8`, `:54`/`:84` at `a0b55f8` where `:54` was `FLOOR = contracts.SUITE_FLOOR` and `3e0beb8:54` was `GATE_INTERPRETER = "3.14"`; the six current-tense sites name the declarations and no line |
+| `RV-8` — three contradicted sentences | `sed -n '245p'`; `sed -n '288,290p'`; the six `failures=` rows of the census table | (a) **closes** — "two samples"; (b) **closes** — the note's `RV-4` row at `:196` and its `FLOOR = 1953` quote; (c) **does not** — `RV-11` |
+
+The two fresh carrier defects, and the two low returns beside them:
+
+| Id | Finding | Severity |
+| --- | --- | --- |
+| `RV-10` | `docs/tasks/orchestrator-gui-v2.5.0.md:282` states `test_carrier_figures` **31** for `3e0beb8` where the module carried **29** (AST, loader and `Ran`, and the same sentence's own parenthetical) and the page's own census row states **33**; the landing's diff changes a correct `29` into `31`, the number `grep -c 'def test_'` prints because two lines mention `def test_` in prose | **blocking** |
+| `RV-11` | `note:288-290` and `docs/releases/v2.5.0.md:96` state the six failure rows carry "a `RS-` id, **not a `BLK-` id**"; three of the six (`:358`, `:368`, `:370`) carry `RS-262`, `BLK-POSIX-MODE` | **blocking** |
+| `RV-12` | `note:468`, this file `:1042` and `:1097` name `git show <rev>:tests/<module>.py \| grep -c 'def test_'` as the command behind `29 / 33`; it prints `31 / 35` for that module. The root cause of `RV-10` | returned, low |
+| `RV-13` | `note:411` and this file `:1062` say `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` "answers nothing" — it answers 3 lines in this landing's own rows; and `:1044` says the `RV-9` fix "drops the transcript", which the shipped `note:223` keeps and verifies | returned, low |
+
+Readings this step took itself (`L17`): the full gate `Ran 1959`, `OK
+(skipped=6)`, exit 0 in **204.102 s** (one sample; `RS-349`/`RS-362` own the
+bound); the AST census **1959 over 70 modules**, equal to `FLOOR` and to
+`contracts.SUITE_FLOOR`; the specification gate `Ran 143`, `OK`
+(`44 + 23 + 6 + 33 + 16 + 21`); `test_carrier_figures` `Ran 33`, `OK` on both
+interpreters; `FloorCitationTests` and `CitationAnchorTests` `Ran 4`, `OK`, with
+**68** anchors collected (9 / 1 / 56 / 2 over the note, the release record, this
+file and `CHANGELOG.md`); the twelve increment suites at `23 / 5 / 45 / 34 / 63 /
+32 / 17 / 7 / 12 / 14 / 39 / 21`; and a scan of the run's added lines for key,
+token, private-key and host-path shapes, which finds no secret.
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-417 | `I7` is **not accepted** at `dbe9226`; `P0`…`I6` keep their verdicts | `RV-10` and `RV-11` are defects the implement step can fix in files it is already writing, and `L16` makes that a review failure; re-failing anything already accepted would be the opposite error (`RD-351`) | — | — |
+| RD-418 | `RV-10` is counted **blocking** although it is one digit | it is the class this release has returned in four consecutive rounds (`L1`, `L17`), it is a figure the same page contradicts twice, and the landing introduced it while fixing the site | — | — |
+| RD-419 | `RV-11` is returned together with `RV-10` rather than carried | `RV-8`(c) was returned for exactly this shape and its replacement asserts the false half; the correction is one sentence in two files | — | — |
+| RD-420 | `RV-12` and `RV-13` are returned as low in the same return, not deferred | they are one command name and two dates in files the same commit reopens; deferring a known carrier defect is `L16` | — | — |
+| RD-421 | nothing is escalated and no question is put: no finding needs a decision that is not the implement step's, and `dev` blocks on neither a withheld verdict nor an advisory (`agents/team_lead.md` rule 10) | the ITSO verdict stays issued **and withheld** at the unchanged blob, so nothing is owed at a new blob and nothing here waits on it (`RD-347`, `RD-402`, `RD-416`) | — | — |
+| RD-422 | the tester's `RS-T4` becomes `RS-364` and the ITSO's `IS-25-11` becomes `RS-365` | both ids were proposed as `RS-364` in the same step; one row per id keeps every citation resolvable (`L10`) | — | `RS-364`, `RS-365` |
+| RD-423 | a new reservation records the deeper gap: **no row reads a prose figure** | the rows read table rows, `Ran` rows, declarations and anchors; every figure returned in four rounds lived in prose, so a repeat is likely without a row that reads one | — | `RS-366` |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-364` | `FloorCitationTests` is a whole-document containment check, not a site check: the tester's plant C restores the `RV-9` form at the note's `:247` and the release's `:87`, and both rows stay `OK`; `CitationAnchorTests` reads an anchor's existence, never its content | tester + note owner | a row asserts the declaration quote **per site**, or no document carries a line citation for `test_v250_floor.py` in a current-tense sentence, and one anchor is resolved to the content it must name |
+| `RS-365` | a choice value carrying a path separator is accepted — `state.validate_choice("a/b") → 'a/b'` — against `R-A-60`'s body, while the clause's Check enumerates five other values and all five are refused | developer | `a/b` and `a:b` are refused by a red-capable row, **or** the clause body is amended at the next write to name the accepted set |
+| `RS-366` | **no row reads a prose figure**: `CensusTableFigureTests` reads table rows, `GateFigureTests` the `Ran` rows, the two new rows declarations and anchors, and every figure returned in this run lived in a paragraph | tester + note owner | one row reads each prose figure a landing states, or the documents stop stating a figure outside a table a row parses |
+| `RS-347` | **extends**: the two new `..._reddens_...` rows plant the document they read; the evidence that the *shipped* rows redden is the review's external plants | tester | a plant is claimed as a plant of the shipped row without reverting the shipped line |
+| `RS-305` | **evidence limb changes**: the symlink read of `views_json.plan_text()` reproduces at `dbe9226` on POSIX, where the row recorded it as unreproducible; the defect and its fix pattern are unchanged | developer | `views_json.plan_text` contains the resolved path as `transcripts.transcript_path` does, with a plant |
+| `RS-358`, `RS-361` | **stay closed**: the six floor sites name the declarations, and 68 anchors resolve; `RS-364` and `RS-366` carry what the rows still cannot see | note owner + tester | — |
+| `RS-362`, `RS-363`, `RS-357`, `RS-360`, `RS-301`, `RS-296`, `RS-297`, `RS-328`, `RS-285`, `RS-345`, `RS-141`, `RS-299`, `RS-359`, `RS-307`, `RS-315`, `RS-259`, `RS-262`…`RS-267`, `RS-276`, `RS-277`, `RS-281`, `RS-295`, `RS-303`, `RS-313`, `RS-319`, `RS-330`, `RS-333`, `RS-336`, `RS-338`, `RS-306`, `RS-321` | carried unchanged: this landing writes no product, `spec/`, `old_spec/`, `agents/` or dependency byte and moves no authority blob, so no limb of theirs was re-measured. `RS-315` is firmer: 3.14.11 was released 2026-12-08 and the gate interpreter is 3.14.10 | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Implement** (`I7` only): `RV-10` (`note:282`, `31` → `29` or the reading of
+  this landing with its commit), `RV-11` (`note:288-290` and
+  `docs/releases/v2.5.0.md:96`), `RV-12` (`note:468`, this file `:1042`, `:1097`),
+  `RV-13` (`note:411`, this file `:1044`, `:1062`). Then the full gate, the
+  specification gate and `test_carrier_figures` again, and the floor only if a
+  row is added (`RD-394`).
+- **Task-note owner**: the four edits above, one landing row for `dbe9226`, and
+  the reservation rows `RS-364`, `RS-366`.
+- **Documentalist** (`docs/releases/v2.5.0.md`): the `RV-11` sentence and this
+  step's review row.
+- **Spec specialist**: `RS-365`, `RS-141` and `RS-301` at the next authority
+  write, with the ITSO verdict re-issued at the new blob.
+- **Tester and ITSO**: re-review the corrected commit at the unchanged blob
+  `2d27b805…f192` / 4702; the verdict is issued and withheld there, so nothing
+  re-issues unless the correction writes `spec/` or `old_spec/`.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
