@@ -142,7 +142,7 @@ def merge(reports, expected):
     }
 
 
-def run_shard(shard, timeout=1800, tests=TESTS):
+def run_shard(shard, timeout=1800, tests=TESTS, root=REPOSITORY):
     """Run one shard's modules in a child process with its own environment (`R-OG-26.2`)."""
 
     environment = dict(os.environ)
@@ -150,13 +150,13 @@ def run_shard(shard, timeout=1800, tests=TESTS):
         "TMPDIR": shard.temporary, "TEMP": shard.temporary, "TMP": shard.temporary,
         "ACP_TEST_STORE": shard.store, "ACP_TEST_PORT": str(shard.port),
         "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
-        "PYTHONPATH": os.pathsep.join([str(REPOSITORY), str(tests)]),
+        "PYTHONPATH": os.pathsep.join([str(root), str(tests)]),
     })
     started = time.monotonic()
     try:
         completed = subprocess.run(
             [sys.executable, "-X", "utf8", "-m", "unittest", *shard.modules],
-            cwd=str(REPOSITORY), capture_output=True, text=True, encoding="utf-8",
+            cwd=str(root), capture_output=True, text=True, encoding="utf-8",
             errors="replace", env=environment, timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
@@ -180,7 +180,7 @@ def run_shard(shard, timeout=1800, tests=TESTS):
     return report
 
 
-def run(jobs, tests=TESTS, log=print):
+def run(jobs, tests=TESTS, log=print, root=REPOSITORY):
     """Run the suite over ``jobs`` shards and return ``(status, merged)``; status is 0 or 1."""
 
     modules = discover_modules(tests)
@@ -192,7 +192,7 @@ def run(jobs, tests=TESTS, log=print):
         prepare(shards, root)
         started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(shards)) as pool:
-            reports = list(pool.map(lambda shard: run_shard(shard, tests=Path(tests)), shards))
+            reports = list(pool.map(lambda shard: run_shard(shard, tests=Path(tests), root=Path(root)), shards))
         for report in sorted(reports, key=lambda item: item.shard):
             state = report.result or "NO REPORT"
             log(f"shard {report.shard + 1}/{len(shards)}: {len(report.modules)} modules, "

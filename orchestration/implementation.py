@@ -171,6 +171,49 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
     return "failed", "; ".join(parts) + "."
 
 
+def full_suite_gate(store, workspace, run, jobs, log=print):
+    """Run the full suite once on the integrated branch; return ``(status, text)`` (`R-OG-26.3`).
+
+    The project's own ``tests/`` is run from its own checkout, sharded over ``jobs``
+    (`R-OG-26.2`). A project without a ``tests/`` directory has nothing to gate. A red
+    gate is recorded in the run's decisions file and fails the step only in ``prod``;
+    in ``dev`` nothing blocks, so the failure is a recorded reservation
+    (`agents/team_lead.md` rule 10).
+    """
+
+    from . import testrun
+
+    tests = Path(workspace) / "tests"
+    if not tests.is_dir():
+        return "passed", "no tests directory in the project; the full-suite gate has nothing to run."
+    phase = run["phase"] if "phase" in run.keys() and run["phase"] else "dev"
+    try:
+        status, merged = testrun.run(jobs, tests=tests, log=log, root=Path(workspace))
+    except testrun.TestPlanError as exc:
+        return "failed", f"the full-suite gate could not be planned: {exc}"
+    if status == 0:
+        return "passed", (f"the full suite ran once on the integrated branch: {merged['tests']} tests "
+                          f"in {merged['shards']} shard(s).")
+    failed = ", ".join(f"shard {index + 1}" for index in merged["failed"]) or "no shard report"
+    text = f"the full suite is red on the integrated branch ({failed})"
+    _record_gate(workspace, run["id"], f"{text}. Phase {phase}.")
+    if phase == "prod":
+        return "failed", text
+    return "passed", f"{text}. Recorded as a reservation: nothing blocks in dev."
+
+
+def _record_gate(workspace, run_id, text):
+    """Append a gate result to the run's decisions file in the project (`R-OG-24.6`)."""
+
+    decisions = Path(workspace) / "docs" / "tasks" / f"run-{run_id}-decisions.md"
+    try:
+        decisions.parent.mkdir(parents=True, exist_ok=True)
+        with decisions.open("a", encoding="utf-8") as handle:
+            handle.write(f"\n- **Full-suite gate.** {text}\n")
+    except OSError:
+        pass
+
+
 def kind_of(run):
     """The agent the run's tasks are recorded with."""
 

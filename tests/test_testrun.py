@@ -115,5 +115,56 @@ class EndToEndTests(Synthetic):
         self.assertTrue(merged["failed"])
 
 
+
+class FullSuiteGateTests(Synthetic):
+    """`R-OG-26.3`: one gate after the last merge; red blocks in prod and is recorded in dev."""
+
+    def workspace(self, passing):
+        from orchestration import implementation
+        root = self.directory / "project"
+        (root / "tests").mkdir(parents=True)
+        (root / "tests" / "test_ok.py").write_text(PASSING, encoding="utf-8")
+        if not passing:
+            (root / "tests" / "test_red.py").write_text(
+                "import unittest\n\nclass R(unittest.TestCase):\n"
+                "    def test_red(self):\n        self.fail('integrated branch is red')\n",
+                encoding="utf-8")
+        (root / "docs" / "tasks").mkdir(parents=True)
+        return root, implementation
+
+    def run_record(self, phase):
+        return {"id": "run-gate", "phase": phase}
+
+    def test_a_green_integrated_branch_passes_the_gate(self):
+        root, implementation = self.workspace(passing=True)
+        status, text = implementation.full_suite_gate(None, root, self.run_record("dev"), 2, log=self.quiet)
+        self.assertEqual(status, "passed")
+        self.assertIn("ran once", text)
+
+    def test_a_red_integrated_branch_is_recorded_and_does_not_block_in_dev(self):
+        root, implementation = self.workspace(passing=False)
+        status, text = implementation.full_suite_gate(None, root, self.run_record("dev"), 2, log=self.quiet)
+        self.assertEqual(status, "passed")
+        self.assertIn("Recorded as a reservation", text)
+        decisions = (root / "docs" / "tasks" / "run-run-gate-decisions.md").read_text(encoding="utf-8")
+        self.assertIn("Full-suite gate", decisions)
+
+    def test_plant_a_red_integrated_branch_fails_the_step_in_prod(self):
+        """Plant (`R-OG-26.3`): the same red suite reddens the step when the phase is prod."""
+
+        root, implementation = self.workspace(passing=False)
+        status, text = implementation.full_suite_gate(None, root, self.run_record("prod"), 2, log=self.quiet)
+        self.assertEqual(status, "failed")
+        self.assertIn("red on the integrated branch", text)
+
+    def test_a_project_without_tests_has_nothing_to_gate(self):
+        from orchestration import implementation
+        root = self.directory / "bare"
+        root.mkdir()
+        status, text = implementation.full_suite_gate(None, root, self.run_record("prod"), 2, log=self.quiet)
+        self.assertEqual(status, "passed")
+        self.assertIn("nothing to run", text)
+
+
 if __name__ == "__main__":
     unittest.main()

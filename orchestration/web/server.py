@@ -37,7 +37,7 @@ from pathlib import Path
 
 from .. import bridge, pins, projects, textsafe, transcripts, views
 from ..state import WorkflowError, role_pair_refusal
-from . import client, document, gate, views_json
+from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -553,6 +553,39 @@ def plan_block(workspace, run_id):
     return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
 
 
+def tasks_block(store, run_id):
+    """The run's declared tasks, read-only (`R-OG-23.7`): state, agent, worktree and the limit.
+
+    A run whose plan declares no tasks shows no section. The worktree is shown
+    relative to the console store, so no absolute path reaches the page.
+    """
+
+    rows = reader.declared_tasks(store, run_id)
+    if not rows:
+        return ""
+    run = store.run(run_id)
+    limit = run["max_parallel"] if "max_parallel" in run.keys() and run["max_parallel"] else 20
+    cells = []
+    for row in rows:
+        cells.append(
+            "<tr>"
+            f"<td>{_escape(row['task'])}</td>"
+            f"<td>{_escape(row['status'])}</td>"
+            f"<td>{_escape(row['agent'] or '')}</td>"
+            f"<td>{_escape(row['worktree'] or '')}</td>"
+            f"<td>{_escape(row['message'] or '')}</td>"
+            "</tr>"
+        )
+    return (
+        "<h2>Tasks</h2>\n"
+        f"<p>At most {int(limit)} developers at once. The list is read-only.</p>\n"
+        "<table>\n<thead>\n<tr>"
+        '<th scope="col">Task</th><th scope="col">Status</th><th scope="col">Agent</th>'
+        '<th scope="col">Worktree</th><th scope="col">Message</th>'
+        "</tr>\n</thead>\n<tbody>\n" + "\n".join(cells) + "\n</tbody>\n</table>"
+    )
+
+
 def render_run_page(store, run_id, authority, verdict, workspace=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
@@ -571,6 +604,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        + tasks_block(store, run_id)
         + role_pairs_block(detail)
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)
