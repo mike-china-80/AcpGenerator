@@ -244,7 +244,8 @@ Full suite after each landing, on the gate interpreter
 | This landing: the validation's four returned increments and their six findings (`VF-1`…`VF-6`) — `tests/test_carrier_figures.py`, `tests/test_design_checklist.py`, `tests/test_web_providers.py`, `tests/test_web_service.py`, `tests/test_design_asbuilt.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, `docs/design/**` (five pages and one new page), this note, the release record, `docs/README.md`, `CHANGELOG.md` | `Ran 1941 … OK (skipped=6)`, exit 0, four samples of the same command on the Windows interpreter — **193.3 s**, **195.5 s**, **196.9 s** and **197.3 s**, a range of 193.3–197.3 s with no bound claimed (`L6`). The floor rose from 1930 to 1941 in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s own literal (`FLOOR = 1941`), which equals the AST census of `def test_` on disk — 1941 over 70 modules by `scan_test_methods(Path("tests"))` — so the eleven rows this landing adds cannot be deleted silently. **No product code changed** |
 | This landing: the review's four returned defects (`RV-1`…`RV-4`) — the six test files of the table above, `tests/support/contracts.py`, `docs/design/orchestrator-console.md` §5, `docs/design/as-built/index.md` §2, this note, the release record, `CHANGELOG.md`, the register | `Ran 1953 … OK (skipped=6)`, exit 0, two samples of the same command on the Windows interpreter, both taken before this sentence was written — **221.6 s** and **202.9 s**, a spread of 18.7 s with no bound claimed (`L6`). The floor rose from 1941 to 1953 in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal (`self.assertEqual(FLOOR, 1953, …)` at `:84`, beside `FLOOR = contracts.SUITE_FLOOR` at `:54`), which equals the AST census of `def test_` on disk — 1953 over 70 modules by `scan_test_methods(Path("tests"))` — so the twelve rows this landing adds cannot be deleted silently. **No product code changed** |
 | This landing: the second review's two carrier defects (`RV-5`, `RV-6`) — `tests/test_carrier_figures.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, this note, the release record, `CHANGELOG.md`, the register | `Ran 1955 … OK (skipped=6)`, exit 0, two samples of the same command on the Windows interpreter, **202.5 s** and **197.6 s**, a spread of 4.9 s with no bound claimed (`L6`), both taken before this sentence was written. The floor rose from 1953 to 1955 in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal (`self.assertEqual(FLOOR, 1955, …)`, named by declaration beside `FLOOR = contracts.SUITE_FLOOR` so that a paragraph inserted above them cannot stale the citation, `RV-9`), which equals the AST census of `def test_` on disk — 1955 over 70 modules by `scan_test_methods(Path("tests"))` — so the two rows this landing adds cannot be deleted silently, and both documents' highest `Ran` reading is that floor. **No product code changed** |
-| This landing: the second validation's three carrier defects (`RV-7`, `RV-8`, `RV-9`) — `tests/test_carrier_figures.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, this note, the release record, `CHANGELOG.md`, the register | `Ran 1959 … OK (skipped=6)`, exit 0, three samples of the same command on the Windows interpreter, **228.742 s**, **200.420 s** and **202.667 s**, a range of 200.420–228.742 s with no bound claimed (`L6`), all taken before this sentence was written. The floor rose from 1955 to **1959** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal (`self.assertEqual(FLOOR, 1959, …)` beside `FLOOR = contracts.SUITE_FLOOR`, both named by declaration, `RV-9`), which equals the AST census of `def test_` on disk — 1959 over 70 modules by `scan_test_methods(Path("tests"))` — so the four rows this landing adds cannot be deleted silently. **No product code changed** |
+| This landing, `dbe9226`: the second validation's three carrier defects (`RV-7`, `RV-8`, `RV-9`) — `tests/test_carrier_figures.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, this note, the release record, `CHANGELOG.md`, the register | `Ran 1959 … OK (skipped=6)`, exit 0, three samples of the same command on the Windows interpreter, **228.742 s**, **200.420 s** and **202.667 s**, a range of 200.420–228.742 s with no bound claimed (`L6`), all taken before this sentence was written. The floor rose from 1955 to **1959** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal (`self.assertEqual(FLOOR, 1959, …)` beside `FLOOR = contracts.SUITE_FLOOR`, both named by declaration, `RV-9`), which equals the AST census of `def test_` on disk — 1959 over 70 modules by `scan_test_methods(Path("tests"))` — so the four rows this landing adds cannot be deleted silently. **No product code changed** |
+| This landing: the close-out review four returned defects (`RV-10` to `RV-13`) — this note, `docs/releases/v2.5.0.md`, `CHANGELOG.md`, the register | `Ran 1959 … OK (skipped=6)`, exit 0, **two** samples of the same command, both taken before this sentence was written and recorded with their durations in §3q of the register rather than restated here (`L6`, `RS-362`). The floor stays at **1959**, unchanged, because this landing adds no test row (`RD-394`): the AST census of `def test_` on disk still reads 1959 over 70 modules by `scan_test_methods(Path("tests"))` and equals `contracts.SUITE_FLOOR`. **No product code changed** |
 
 Two consecutive full runs of the `db8d04b` tree, both green:
 `Ran 1918 … OK (skipped=6)`, exit 0, **183.5 s** and **191.8 s**. That is the
@@ -278,17 +279,22 @@ counted row of the table below is regenerated by a row of its own**
 (`tests/test_carrier_figures.CensusTableFigureTests`, `RV-5`): it parses each
 ``| `test_x` | N OK |`` row and compares `N` with the module's own `def test_`
 census, so a changed digit reddens instead of drifting. The four rows the second
-review returned stale were re-read in this worktree, whose parent is `e6658f8`,
-and now read `test_carrier_figures` **31** (23 at `72b1cb0`, 27 at `a0b55f8`,
-29 at `3e0beb8`), `test_design_asbuilt` **31** (28 at `72b1cb0`),
+review returned stale were re-read in the worktree whose parent is `e6658f8`,
+at `3e0beb8`, and read `test_carrier_figures` **29** (23 at `72b1cb0`, 27 at
+`a0b55f8`), `test_design_asbuilt` **31** (28 at `72b1cb0`),
 `test_design_checklist` **52** (49 at `72b1cb0`) and `test_web_providers` **34**
-(32 at `72b1cb0`);
+(32 at `72b1cb0`); this landing reads `test_carrier_figures` **33**, the four
+rows of `RV-7` to `RV-9` added to that 29, which is the figure its own census
+row below states;
 `test_web_service` reads `Ran 74`, `FAILED (failures=1)`, the same endpoint row
 (`RS-267`). A row whose figure this note does not measure carries its `BLK-`
 identifier instead of a number, and a row it does measure states its reading
-with the reservation that owns the cause (`RV-8`(c): the six failure rows state
-`failures=N` and a `RS-` id, not a `BLK-` id; `L8`: an evidence row enumerates
-exactly what it measured). The four families:
+with the reservation that owns the cause (`RV-8`(c): the six failure rows each
+state their own reading, `failures=N`, beside the `RS-` id that owns the cause,
+and beside a `BLK-` id too where the cause is a limb this host cannot measure —
+which is what `test_web_gate`, `test_web_runtime` and `test_web_server` carry,
+the three POSIX mode rows; `L8`: an evidence row enumerates exactly what it
+measured). The four families:
 
 - 42 modules collect and pass on this interpreter too;
 - 17 fail to import for one reason, `ModuleNotFoundError: No module named
@@ -408,7 +414,9 @@ exactly what it measured). The four families:
 | three `..._reddens_...` rows are self-plants | `test_a_changed_size_cell_reddens_the_row`, `test_a_changed_figure_reddens_the_pair` and `test_a_dropped_row_reddens_the_equality` prove the parser and the comparison inside the module that owns them; the evidence that the shipped rows redden is the shell plants of §"The review at `72b1cb0`" (`TN-4`) | tester | a plant is claimed as a plant of the shipped row without reverting the shipped line at a reviewed SHA | `RS-347`, opened by this landing with `RD-380` |
 | the console's key map says nothing about `/launch` | `docs/design/interaction-guidelines.md:300` describes the browser's tab order over the skip link, the navigation, the toggle and the page's own controls; the five pickers of `/launch` and their own order are not described, and the plan's `I5` cell names a key map (`RD-380`) | product_designer | a manual pass over a preview, or a keyboard row for `/launch`, recorded in the same guide | `RS-348`, opened by this landing |
 | the gate timing is a sample | the review read 210.220 s and the tester 212.459 s, against the `193.3–197.3 s` band this note records; no bound exists, and this landing's two samples are recorded beside them (`L6`) | tester | a bound stated with its samples and measured range | `RS-349`, carried from `RS-325` |
-| no row reads a document's citation | the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answers nothing, and no row reads a duration either; four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it | `RS-361`, opened by the second validation (§"The second validation of `v2.5.0` at `8577345`") |
+| no row reads a document's citation | the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, and `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answered nothing at `8577345`, where this statement was written, while at this landing it answers **three lines** — `:378`, `:380` and `:418` of `tests/test_carrier_figures.py`, all three inside that module's own docstrings, `FloorCitationTests`' and `CitationAnchorTests`', and none inside a row; no row reads a duration either, and four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it | `RS-361`, opened by the second validation (§"The second validation of `v2.5.0` at `8577345`") — **closed at this landing**: the claim is dated to `8577345` and the three lines this tree answers are stated. What still carries the gap is `RS-364` (the citation rows read the document, not the site) and `RS-366` (no row reads a prose figure) |
+| the citation rows read the document, not the site | `FloorCitationTests` is a whole-document containment check, so a stale form restored at one site keeps the row green while any second occurrence of it survives in the same document, and `CitationAnchorTests` reads an anchor's **existence** and never its content, so `tests/test_v250_floor.py:NN` passes whether or not it holds the declaration it is cited for (the tester's plants C and F both stay green) | tester + note owner | a row asserts the declaration quote **per site**, **or** no document carries a line citation for `tests/test_v250_floor.py` in a current-tense sentence, **and** one anchor is resolved to the content it must name | `RS-364`, opened by the close-out review (§"The close-out review four returned defects, closed at this landing") |
+| no row reads a prose figure | the census rows, the `Ran` rows, the declarations and the anchors are read by a row, and a figure stated in a sentence is read by none — every figure returned in four rounds lived in a paragraph, which is why `RV-10` reached four green suites before a reviewer re-derived it | tester + note owner | one row reads each prose figure a landing states, **or** the documents stop stating a figure outside a table a row parses | `RS-366`, opened by the close-out review (§"The close-out review four returned defects, closed at this landing") |
 
 ## The second validation of `v2.5.0` at `8577345`: nine increments stand, `I7` returned
 
@@ -465,7 +473,7 @@ the two that a reader could not have checked by hand are now read by a row.
 
 | Finding | Command re-run in this worktree | Reading |
 | --- | --- | --- |
-| `RV-7`, the pre-correction census readings | `git show <rev>:tests/<module>.py \| grep -c 'def test_'` for the four modules | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` → **29 / 31 / 52 / 34**; this landing → **33 / 31 / 52 / 34**. The ten sites now name the commit each value belongs to, and `27` is stated as the `a0b55f8` figure, which is the reading `test_carrier_figures` carried there |
+| `RV-7`, the pre-correction census readings | the `ast` census of `git show <rev>:tests/<module>.py` — class-level `def test_`, the count `unittest` collects and `census_of` reads on disk — for the four modules | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` → **29 / 31 / 52 / 34**; this landing → **33 / 31 / 52 / 34**. The ten sites now name the commit each value belongs to, and `27` is stated as the `a0b55f8` figure, which is the reading `test_carrier_figures` carried there — `grep -c 'def test_'` over the same text reads **31** at `3e0beb8` and **35** here, because two lines of `tests/test_carrier_figures.py` mention `def test_` inside prose, so it counts two lines that define nothing |
 | `RV-8`, three contradicted sentences | `sed -n '246p'` of this note; `git show a0b55f8:docs/tasks/orchestrator-gui-v2.5.0.md \| grep -n "no other word"`; the census table's own six failure rows | (a) the two timings are called **two samples**; (b) the corrected sentences are attributed to this note's `RV-4` row and its `FLOOR = 1953` quote, where they lived, not to a register row that never carried them; (c) the paragraph now states what the table does — a row the note does not measure carries its `BLK-` id, and a row it measures states its reading with the reservation that owns the cause, which is what `test_orchestration_sandbox` (`failures=3`, `RS-271`) is |
 | `RV-9`, the floor cited at `:54`/`:84` | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show 3e0beb8:tests/test_v250_floor.py \| grep -n "FLOOR = \|self.assertEqual(FLOOR,"` | at this landing the declarations read `:61` and `:91`; they read `:57`/`:87` at `3e0beb8` and `:54`/`:84` at `a0b55f8`, and every move was a paragraph above them. The six current-tense sites now name `FLOOR = contracts.SUITE_FLOOR` and `self.assertEqual(FLOOR, 1959, …)` and no line, so the next paragraph cannot stale them |
 
@@ -494,8 +502,37 @@ outside the row's scope by construction (`RS-363`).
 Readings taken here rather than taken on report (`L17`): the full gate `Ran
 1959`, `OK (skipped=6)`, exit 0; the AST census **1959 over 70 modules**; the
 specification gate `Ran 143`, `OK` (`44 + 23 + 6 + 33 + 16 + 21`); the twelve
-increment suites unchanged except `test_carrier_figures` at 33; the blob
+increment suites at the counts recorded above, and the one module this landing
+changes, `test_carrier_figures`, at 33; the blob
 unchanged at `2d27b805…f192` / 4702 with `pins.verdict()` = `pinned`, so no
 specification moved and no verdict is re-issued. The decisions and reservations
 of this landing are `RD-410`…`RD-416`, `RS-362` and `RS-363`, with `RS-358` and
 `RS-361` closed, in [the register](run-0f551bf6afd1-decisions.md).
+
+## The close-out review four returned defects, closed at this landing
+
+Review 4 ([`docs/plans/run-0f551bf6afd1-review-4.md`](../plans/run-0f551bf6afd1-review-4.md))
+re-ran this landing's three closures at `dbe9226` and returned two blocking
+findings (`RV-10`, `RV-11`) and two low ones (`RV-12`, `RV-13`) against this
+note and the register. Only `I7` is re-opened: `P0`, `I1`, `I2a`, `I2b`, `I3`,
+`I4a`, `I4b`, `I5` and `I6` keep the verdicts they hold, and nothing they were
+accepted on moved.
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-10`, the census paragraph stated `test_carrier_figures` **31** for `3e0beb8` | `grep -n "review returned stale" docs/tasks/orchestrator-gui-v2.5.0.md`, then the `ast` census of `git show 3e0beb8:tests/test_carrier_figures.py` | **29** class-level `def test_` methods at `3e0beb8` — the count `unittest` collects and the count the same paragraph's parenthetical states — and **33** at this tree, which is the figure the module's own census row states. `31` was `grep -c`'s reading of the same text; the paragraph now states 29 at `3e0beb8` with that commit named, and 33 for this landing because the four rows of `RV-7` to `RV-9` add to it |
+| `RV-11`, the sentence said the six failure rows carry "not a `BLK-` id" | `grep -n "BLK-POSIX-MODE" docs/tasks/orchestrator-gui-v2.5.0.md` beside the six `failures=` rows of the census table | three of the six carry `RS-262` **and** `BLK-POSIX-MODE` — `test_web_gate`, `test_web_runtime` and `test_web_server`, the POSIX mode rows — and the other three carry only `RS-` ids (`test_orchestration_sandbox` `RS-271`, `test_web_security` `RS-262`/`RS-276`/`RS-313`, `test_web_service` `RS-267`). The sentence now states a reading, the `RS-` id that owns the cause, and a `BLK-` id where the cause is a limb this host cannot measure |
+| `RV-12`, the `RV-7` row named a collecting command that does not print its own figures | the `ast` census of `git show <rev>:tests/<module>.py` for the four modules, beside `git show <rev>:tests/test_carrier_figures.py \| grep -c 'def test_'` over the same text | census `23 / 28 / 49 / 32` at `72b1cb0`, `27 / 31 / 52 / 34` at `a0b55f8`, `29 / 31 / 52 / 34` at `3e0beb8`, `33 / 31 / 52 / 34` at `dbe9226` and here; the grep answers **31** at `3e0beb8` and **35** here, two lines that mention `def test_` in prose being counted as definitions. The row now names the `ast` census and says why the grep over-counts |
+| `RV-13`, the reservation row said a `grep` over `tests/` "answers nothing" | `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` | it answered nothing at `8577345`, where the statement was written, and answers **three lines** here — `:378`, `:380` and `:418` of `tests/test_carrier_figures.py`, all inside that module's docstrings and none inside a row. The row now dates the claim, states the three lines, marks `RS-361` closed and carries the gap as `RS-364` and `RS-366` |
+
+Readings taken here rather than taken on report (`L17`): the full gate `Ran 1959`,
+`OK (skipped=6)`, exit 0 — two samples of the same command, recorded with their durations in §3q of
+[the register](run-0f551bf6afd1-decisions.md) and not restated here (`L6`,
+`RS-362`); the AST census **1959 over 70 modules**, which equals `FLOOR` and
+`contracts.SUITE_FLOOR`; the specification gate `Ran 143`, `OK` (`44 + 23 + 6 +
+33 + 16 + 21`); `test_carrier_figures` `Ran 33`, `OK` on both interpreters; and
+the authority blob unchanged at `2d27b805…f192` / 4702 with `pins.verdict()` =
+`pinned` at pin `9d3c7fb`, so no specification moved and no verdict is
+re-issued. This landing adds no test row, so the floor stays at **1959**
+(`RD-394`), and no product code changed. The two reservation rows it opens,
+`RS-364` and `RS-366`, are carried in the same register.

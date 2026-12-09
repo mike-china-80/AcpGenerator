@@ -137,6 +137,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   what the census table does. Four test rows were added —
   `tests/test_carrier_figures.py` 29 → 33 — and the floor rose from 1955 to
   **1959** in the same commit.
+- The close-out review's four returned defects are closed in the documents, with
+  no product-code change and no test row added (`RV-10`…`RV-13`, phase `dev`):
+  the census paragraph states `test_carrier_figures` 29 at `3e0beb8` — the `ast`
+  census the runner collects, not the 31 `grep -c` prints over two lines that
+  mention `def test_` in prose — and this landing's 33 beside it; the sentence
+  that said the six failure rows carry no `BLK-` id now states what they carry,
+  a reading beside the `RS-` id that owns the cause and a `BLK-` id too where
+  the cause is a limb this host cannot measure, which three POSIX mode rows are;
+  the collecting command named in the task note and the run register is that
+  `ast` census (`RV-12`); and the two statements the landing itself falsified are
+  dated and corrected — the `grep` that "answers nothing" answers three lines
+  inside `tests/test_carrier_figures.py`'s own docstrings from `dbe9226` on, and
+  the register no longer describes a transcript as dropped that the note keeps
+  and verifies (`RV-13`). The floor stays **1959**, and the class's two remaining
+  limits are carried as `RS-364` and `RS-366`.
 - The run page's step table declares one header per cell (`I4b`, `RF-14`): the
   `data-choice-for` column that names each attempt's pair now sits under
   `Agent and model`, so six cells stand under six `<th scope="col">` headers

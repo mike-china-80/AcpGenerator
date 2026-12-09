@@ -1039,9 +1039,9 @@ defect the implement step can fix keeps its increment open (`L16`).
 
 | Finding | This step's command | Reading at this tree | Independent check |
 | --- | --- | --- | --- |
-| `RV-7` — the pre-correction census readings are attributed to the wrong commit | `git show <rev>:tests/<module>.py \| grep -c 'def test_'` for the four modules at `72b1cb0`, `a0b55f8`, `3e0beb8`; `grep -n "at \`a0b55f8\`"` over the note, `CHANGELOG.md` and this register | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` → 29 / 31 / 52 / 34. **Ten sites** quote the first set as the state at `a0b55f8`: note `:222`, `:281-282`, `:322`, `:323`, `:324`, `:360`; `CHANGELOG.md:116`; this register `:857`, `:865`, `:885` | the `tester` reaches the same four censuses with `ast` and lists the same ten sites (eleven lines); the release record `:95` and `CHANGELOG.md:111-112` are the accurate halves |
+| `RV-7` — the pre-correction census readings are attributed to the wrong commit | the `ast` census of `git show <rev>:tests/<module>.py` for the four modules at `72b1cb0`, `a0b55f8`, `3e0beb8` — the count `unittest` collects and `census_of` reads on disk; this row first named `grep -c 'def test_'`, which prints 31 at `3e0beb8` and 35 here for `test_carrier_figures` because two lines of that module mention `def test_` in prose (`RV-12`); `grep -n "at \`a0b55f8\`"` over the note, `CHANGELOG.md` and this register | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` → 29 / 31 / 52 / 34. **Ten sites** quote the first set as the state at `a0b55f8`: note `:222`, `:281-282`, `:322`, `:323`, `:324`, `:360`; `CHANGELOG.md:116`; this register `:857`, `:865`, `:885` | the `tester` reaches the same four censuses with `ast` and lists the same ten sites (eleven lines); the release record `:95` and `CHANGELOG.md:111-112` are the accurate halves |
 | `RV-8` — three sentences the tree contradicts | `sed -n '246p'` of the note; `git grep -n "no other word" a0b55f8 -- docs/ CHANGELOG.md`; the census table's own rows | (a) `note:246`: "**one sample** … **202.5 s** and **197.6 s**, a spread of 4.9 s" — two timings and a spread are two samples, and `:245` says "two samples" for the same command; (b) `docs/releases/v2.5.0.md:124-125` names "the register's `RV-4` row", but the sentence lived at `note:194` and `git log -S` finds it in the register only from `e6658f8`, the review that quotes it; (c) `note:285-286`: "a row whose figure no command … regenerates carries its `BLK-` identifier instead of a number", against three of its own six failure rows that state a number with no `BLK-` id (`:342`, `:365`, `:367`) | the tester adds the second carrier of (b): this register contradicts itself at `:799` ("this file's `RV-4` row") and `RD-392` (`:934`, the note at `:194`), and the release record follows the wrong half |
-| `RV-9` — the floor cited at `:54`/`:84` | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n FLOOR` | HEAD reads **`57:FLOOR = contracts.SUITE_FLOOR`** and **`87: self.assertEqual(FLOOR, 1955, …)`**; `a0b55f8` read `54`/`84` with the `1953` literal. **Six sites**: note `:223`, `:246`; `docs/releases/v2.5.0.md:95`; `CHANGELOG.md:119-120`; this register `:858`, `:867` | the tester measures the same six, and finds that `note:223`'s quoted `grep` transcript (`54:`/`84:` beside the `1955` literal) **reproduces at no commit** — `a0b55f8`'s line numbers with HEAD's value — so the fix drops the transcript rather than renumbering it |
+| `RV-9` — the floor cited at `:54`/`:84` | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n FLOOR` | HEAD reads **`57:FLOOR = contracts.SUITE_FLOOR`** and **`87: self.assertEqual(FLOOR, 1955, …)`**; `a0b55f8` read `54`/`84` with the `1953` literal. **Six sites**: note `:223`, `:246`; `docs/releases/v2.5.0.md:95`; `CHANGELOG.md:119-120`; this register `:858`, `:867` | the tester measures the same six, and finds that `note:223`'s quoted `grep` transcript (`54:`/`84:` beside the `1955` literal) **reproduces at no commit** — `a0b55f8`'s line numbers with HEAD's value — so the fix keeps the transcript and verifies it at `a0b55f8` — `git show a0b55f8:tests/test_v250_floor.py \| grep -n "FLOOR"` prints `54:FLOOR = contracts.SUITE_FLOOR` beside `84: self.assertEqual(FLOOR, 1953, …)` — renumbering nothing (`RV-13`) |
 
 ### Decisions of this attempt
 
@@ -1059,7 +1059,7 @@ defect the implement step can fix keeps its increment open (`L16`).
 
 | ID | Finding | Owner | Reopen condition |
 | --- | --- | --- | --- |
-| `RS-361` | no row reads a document's **citation**: the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answers nothing, and the same gap covers durations (`202.5 s`, `197.6 s`, no row reads a timing) — four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it |
+| `RS-361` | no row reads a document's **citation**: the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answered nothing at `8577345`, where this statement was written, and answers **three** lines at this landing — all inside `tests/test_carrier_figures.py`'s own docstrings and none inside a row (`RV-13`); the same gap covers durations (`202.5 s`, `197.6 s`, no row reads a timing) — four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it — **met, closes at this landing** (`RD-427`): `CitationAnchorTests` resolves 68 anchors, the claim is dated, and §3q carries the three lines the grep answers |
 | `RS-358` | carried unchanged: the six current-tense floor citations are two digits stale until implement lands `RV-9` | note owner + documentalist + register owner | the six sites name the declaration or the corrected lines, and a row reads them |
 | `RS-357`, `RS-360` | carried unchanged: the census table's 28 non-pass rows are read by nothing, and its row set is not pinned | tester + note owner | each row's own condition |
 | `RS-324` | **closes** (see `RD-406`) | documentalist | — |
@@ -1094,7 +1094,7 @@ written, the authority blob did not move (`2d27b805…f192` / 4702, pin `9d3c7fb
 
 | Finding | Reproduction re-run here | Reading at this tree |
 | --- | --- | --- |
-| `RV-7` — the pre-correction census readings, ten sites | `git show <rev>:tests/<module>.py \| grep -c 'def test_'` for `test_carrier_figures`, `test_design_asbuilt`, `test_design_checklist`, `test_web_providers`; then `grep -n "a0b55f8"` over the note, `CHANGELOG.md` and this file | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` and this tree → **29 / 31 / 52 / 34** before this landing's four rows, **33 / 31 / 52 / 34** after. Every one of the ten sites now names the commit its value belongs to; no sentence says a `72b1cb0` reading held at `a0b55f8` |
+| `RV-7` — the pre-correction census readings, ten sites | the `ast` census of `git show <rev>:tests/<module>.py` for `test_carrier_figures`, `test_design_asbuilt`, `test_design_checklist`, `test_web_providers` — the count `unittest` collects (`RV-12`: this row first named `grep -c 'def test_'`, which prints 31 and 35 for the first module from `3e0beb8` on because two of its lines mention `def test_` in prose); then `grep -n "a0b55f8"` over the note, `CHANGELOG.md` and this file | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` and this tree → **29 / 31 / 52 / 34** before this landing's four rows, **33 / 31 / 52 / 34** after. Every one of the ten sites now names the commit its value belongs to; no sentence says a `72b1cb0` reading held at `a0b55f8` |
 | `RV-8` — three sentences the tree contradicts | `sed -n '246p'` of the note; `git show a0b55f8:docs/tasks/orchestrator-gui-v2.5.0.md \| grep -n "no other word"`; the census table's six failure rows | (a) two timings are now **two samples**; (b) the sentence lived in the note at `:194` at `a0b55f8`, not in this register at `:745`, and the release record now says so; (c) the paragraph states what the table does, and `test_orchestration_sandbox` (`failures=3`, `RS-271`) is a row it measures |
 | `RV-9` — the floor cited at `:54`/`:84`, six sites | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n "FLOOR"`; `git show 3e0beb8:tests/test_v250_floor.py \| grep -n "FLOOR = \|self.assertEqual(FLOOR,"` | this tree reads `:61` and `:91`, `3e0beb8` reads `:57`/`:87`, `a0b55f8` reads `:54`/`:84` — every move a paragraph above the declarations. The six current-tense sites now name `FLOOR = contracts.SUITE_FLOOR` and `self.assertEqual(FLOOR, 1959, …)` and cite no line |
 
@@ -1232,6 +1232,68 @@ token, private-key and host-path shapes, which finds no secret.
 - **Tester and ITSO**: re-review the corrected commit at the unchanged blob
   `2d27b805…f192` / 4702; the verdict is issued and withheld there, so nothing
   re-issues unless the correction writes `spec/` or `old_spec/`.
+
+## 3q. The close-out review's four returned defects, closed at this landing
+
+Implemented in phase `dev` on `task/orchestrator-gui-v2.5.0`; the finding this
+step received is review 4's return of `I7` (`RV-10` and `RV-11` blocking,
+`RV-12` and `RV-13` low). **Nine increments keep their verdicts and are not
+re-failed.** This landing writes four documents — the task note,
+`docs/releases/v2.5.0.md`, `CHANGELOG.md` and this register. **No
+`orchestration/`, `spec/`, `old_spec/`, `agents/` or test byte is written, no
+test row is added (the floor stays 1959), the authority blob is unchanged
+(`2d27b805…f192` / 4702, pin `9d3c7fb`, `pins.verdict()` = `pinned`) so no ITSO
+verdict is re-issued, and no secret is recorded or committed.**
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-10` — the census paragraph states `test_carrier_figures` **31** for `3e0beb8` | the `ast` census of `git show <rev>:tests/<module>.py` at `72b1cb0`, `a0b55f8`, `3e0beb8` and `dbe9226`, beside `git show 3e0beb8:tests/test_carrier_figures.py \| grep -c 'def test_'` | **29** class-level `def test_` methods at `3e0beb8` — the count `unittest` collects and the count the paragraph's own parenthetical states — **31** by `grep -c`, and **33** at `dbe9226` and here. The paragraph now reads 29 for `3e0beb8` with that commit named, and 33 for this landing because the four rows of `RV-7`…`RV-9` add to it |
+| `RV-11` — "not a `BLK-` id" contradicted by three of the six rows it describes | `grep -n "BLK-POSIX-MODE" docs/tasks/orchestrator-gui-v2.5.0.md` beside the six `failures=` rows | three of the six — `test_web_gate`, `test_web_runtime`, `test_web_server` — carry `RS-262` **and** `BLK-POSIX-MODE`; the note and the release record now state a reading, the `RS-` id that owns the cause, and a `BLK-` id where the cause is a limb this host cannot measure |
+| `RV-12` — the collecting command named prints 31 and 35, not 29 and 33 | `git show <rev>:tests/test_carrier_figures.py \| grep -c 'def test_'` beside the `ast` census of the same text | `31` at `3e0beb8` and `35` here against the census's `29` and `33`: two lines of that module mention `def test_` in prose. Note `:476`, this file `:1042` and `:1097` now name the `ast` census, the count the runner collects, and record the over-count instead of deleting it |
+| `RV-13` — two statements the landing itself falsified | `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n "FLOOR"` | the grep answers **three** lines, all inside `tests/test_carrier_figures.py`'s own docstrings and none inside a row, against an "answers nothing" claim; and the transcript the `RV-9` fix was said to drop is kept and reproduces at `a0b55f8` (`54:FLOOR = contracts.SUITE_FLOOR`, `84: self.assertEqual(FLOOR, 1953, …)`). Both statements are dated and corrected |
+
+Readings taken here rather than taken on report (`L17`): the full gate
+`.venv/Scripts/python.exe -m unittest discover -s tests` read **`Ran 1959 tests`**,
+`OK (skipped=6)`, exit 0 in **209.827 s** and again in **200.484 s** — two
+samples of the same command on this tree, no bound claimed (`L6`, `RS-362`); the `ast` census of `def test_` reads **1959 over 70 modules**, equal
+to `FLOOR` and to `contracts.SUITE_FLOOR`, with `SUITE_HISTORY` unchanged at
+`(1723, 1802, 1834, 1918, 1930, 1941, 1953, 1955)`; the specification gate read
+**`Ran 143`**, `OK` (`44 + 23 + 6 + 33 + 16 + 21`); `test_carrier_figures` read
+**`Ran 33`**, `OK` on 3.14.10 **and** on 3.11.16; and the authority blob is
+unchanged at `2d27b805…f192` / 4702 with `pins.verdict()` = `pinned` at pin
+`9d3c7fb`. `git status --porcelain` lists these four documents and nothing else.
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-424 | `I7`'s four returns are closed as document corrections, and the other nine increments keep the verdicts they hold | each is one sentence or one command name in a file this step already owns; `L16` makes a fixable defect a failure, and re-failing an accepted increment would be the opposite error (`RD-351`) | — | — |
+| RD-425 | the `ast` census is named as the collecting instrument in all three documents, and `grep -c 'def test_'` is recorded beside it as an over-count rather than deleted | the figures were right and the named instrument was wrong; deleting the mention would lose the evidence of why `31` and `35` appeared, which is what `L17` asks a closing row to carry | — | `RS-366`, `RS-364` |
+| RD-426 | no test row is added, so the floor stays `1959` and `SUITE_HISTORY` does not move | no reviewed finding requires a row; a prose-figure row would move the floor, the census row and the history across four documents in the same commit that fixes prose, and the class already has an owner and a reopen condition (`RS-366`) | should the next run arm the prose-figure row before any further carrier claim? | `RS-366` |
+| RD-427 | `RS-361` **closes** and `RS-358` **closes**; `RS-364` and `RS-366` are carried from this step | `RS-361`'s reopen condition names a row that resolves each `module.py:NN` anchor a document states — `CitationAnchorTests` does, over 68 anchors — and its own statement is now dated; `RS-358`'s condition is met by the six sites naming the declarations | — | `RS-364`, `RS-366` |
+| RD-428 | review 4 §5's observation on the "twelve increment suites unchanged except `test_carrier_figures` at 33" sentence is corrected here | the reading was right and the sentence mislabelled a module that is not one of the twelve; it lives in a file this step already rewrites (`L16`) | — | — |
+| RD-429 | nothing is escalated and no question is put: phase `dev` blocks on neither a withheld verdict nor an advisory (`agents/team_lead.md` rule 10), and no `spec/`, `old_spec/`, `agents/` or product byte is written | `RS-365`, `RS-141` and `RS-301` need the next authority write, which this landing is not authorised to make; the ITSO verdict stays issued and withheld at the unchanged blob, so nothing is owed at a new one | — | `RS-365`, `RS-141`, `RS-301` |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-361` | **closes**: the "answers nothing" claim is dated to `8577345`, the three lines this tree answers are stated, and `CitationAnchorTests` resolves every `module.py:NN` anchor the four documents state | tester + note owner + register owner | — |
+| `RS-358` | **closes**: the six current-tense floor sites name `FLOOR = contracts.SUITE_FLOOR` and `self.assertEqual(FLOOR, 1959, …)` and cite no line | note owner + documentalist + register owner | — |
+| `RS-364` | the citation rows read the document, not the site: `FloorCitationTests` is a whole-document containment check, so a stale form restored at one site keeps the row green, and `CitationAnchorTests` reads an anchor's existence and never its content | tester + note owner | a row asserts the declaration quote **per site**, or no document carries a line citation for `tests/test_v250_floor.py` in a current-tense sentence, **and** one anchor is resolved to the content it must name |
+| `RS-366` | no row reads a prose figure: the census rows, the `Ran` rows, the declarations and the anchors are read, and every figure returned in four rounds lived in a paragraph | tester + note owner | one row reads each prose figure a landing states, **or** the documents stop stating a figure outside a table a row parses |
+| `RS-362`, `RS-363`, `RS-349`, `RS-301`, `RS-365`, `RS-141`, `RS-296`, `RS-297`, `RS-357`, `RS-360`, `RS-271`, `RS-262`…`RS-267`, `RS-276`, `RS-277`, `RS-281`, `RS-295`, `RS-303`, `RS-305`, `RS-313`, `RS-319`, `RS-330`, `RS-333`, `RS-336`, `RS-338`, `RS-347`, `RS-348` | carried unchanged: this landing writes no product, `spec/`, `old_spec/`, `agents/` or test byte and moves no authority blob, so no condition it could meet has moved | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Tester and ITSO**: re-review the corrected commit at the unchanged blob
+  `2d27b805…f192` / 4702; the verdict is issued and withheld there, so nothing
+  re-issues unless a correction writes `spec/` or `old_spec/`.
+- **Spec specialist**: `RS-365`, `RS-141` and `RS-301` at the next authority
+  write, with the ITSO verdict re-issued at the new blob.
+- **Tester and note owner**: `RS-366` before the next carrier claim, and
+  `RS-364`'s per-site limb.
+- **Console**: the merge with `--no-ff`, the push and the version branch.
 
 ## 4. What this file does not decide
 
