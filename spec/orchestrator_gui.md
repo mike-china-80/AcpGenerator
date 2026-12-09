@@ -848,3 +848,40 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   interactive shell. *Check:* with no CLI present seven cards render; a stub CLI
   found only under `~/.local/bin` is detected as installed; a card never
   disappears for lack of a CLI.
+
+<!-- R-OG-23 to R-OG-31 are reserved for the next release; this section is delivered ahead of them. -->
+
+### 32. Claude as an agent that runs steps (R-OG-32)
+
+- R-OG-32.1 `claude` SHALL be an agent kind beside `vibe` and `codex`: a run, a step
+  or a role (R-OG-20) can name it, `create` and the launch window accept it, and it is
+  offered only when the Claude Code CLI is found (R-OG-12.8, including
+  `~/.local/bin`). A step that names it runs it; none falls back silently to another
+  agent. *Check:* with a stub `claude` executable on the path the kind is offered and a
+  stub run executes its step with it; without one it is listed "Not installed" with its
+  reason (R-OG-13.5) and a run that names it is refused with one `Error: ` line.
+- R-OG-32.2 The console SHALL drive Claude only through a documented non-interactive
+  interface: an ACP adapter when one is installed, otherwise the CLI's headless
+  streaming mode, never its interactive terminal. The builder SHALL verify against the
+  installed version which of the two it offers and how it lists and selects a model
+  (as R-OG-20 requires for the other agents), and the run records the interface
+  used. *Check:* the stub covers both interfaces; the recorded interface of an attempt
+  is shown on the run page.
+- R-OG-32.3 The models of the `claude` agent SHALL be the ones its own catalogue
+  lists on this machine (R-OG-20.5), among them `claude-haiku-5-5`,
+  `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-fable-5-2` when the account
+  offers them, so a step or a role can be given, for example, Haiku 5.5 to
+  review and a larger model to plan. A model that is no longer listed fails the step
+  naming it (R-OG-20). *Check:* a stub catalogue of three models fills the combo
+  box; a vanished model fails the step with its name.
+- R-OG-32.4 The guardrails of the other agents SHALL hold unchanged: no read of stdin
+  (R-A-20), writes confined to the run's workspace or worktree (R-OG-23.3,
+  R-OG-24.2), the transcript captured and masked (R-A-03), the heartbeat line
+  (`AGENTS.md`, "Git hygiene"), an interrupt that stops the turn (R-OG-16.5), and no
+  credential read, stored or forwarded by the console: the CLI uses the operator's
+  own sign-in. *Check:* the stub child is started with stdin closed and a minimal
+  environment carrying no token; a stop request interrupts it; its transcript is
+  masked.
+- R-OG-32.5 The behaviour SHALL be covered offline with stub executables and no
+  network. *Check:* the suite carries the checks of R-OG-32.1 to 32.4 with no real
+  `claude` and no account.

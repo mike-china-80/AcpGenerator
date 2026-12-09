@@ -760,3 +760,42 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   dans un shell interactif. *Check* : sans aucune CLI, sept cartes s'affichent ; une
   CLI bouchon placée seulement sous `~/.local/bin` est détectée ; une carte ne
   disparaît jamais faute de CLI.
+
+<!-- R-OG-23 to R-OG-31 are reserved for the next release; this section is delivered ahead of them. -->
+
+### 32. Claude comme agent qui exécute des étapes (R-OG-32)
+
+- R-OG-32.1 `claude` SHALL être un type d'agent à côté de `vibe` et `codex` : un run,
+  une étape ou un rôle (R-OG-20) peut le nommer, `create` et la fenêtre de lancement
+  l'acceptent, et il n'est proposé que si la CLI Claude Code est trouvée (R-OG-12.8,
+  `~/.local/bin` compris). Une étape qui le nomme l'exécute ; aucune ne retombe en
+  silence sur un autre agent. *Check* : avec un exécutable `claude` bouchon dans le
+  chemin le type est proposé et un run bouchon exécute son étape avec lui ; sans lui il
+  est listé « Not installed » avec sa raison (R-OG-13.5) et un run qui le nomme est
+  refusé par une ligne `Error: `.
+- R-OG-32.2 La console SHALL piloter Claude uniquement par une interface documentée
+  non interactive : un adaptateur ACP quand il est installé, sinon le mode de flux sans
+  tête de la CLI, jamais son terminal interactif. Le constructeur SHALL vérifier sur la
+  version installée laquelle des deux elle offre et comment elle liste et choisit un
+  modèle (comme R-OG-20 l'exige pour les autres agents), et le run enregistre
+  l'interface utilisée. *Check* : le bouchon couvre les deux interfaces ; l'interface
+  enregistrée d'une tentative est affichée sur la page du run.
+- R-OG-32.3 Les modèles de l'agent `claude` SHALL être ceux que son propre catalogue
+  liste sur cette machine (R-OG-20.5), parmi lesquels `claude-haiku-5-5`,
+  `claude-sonnet-5-5`, `claude-opus-5-5` et `claude-fable-5-2` quand le compte les
+  offre, de sorte qu'on peut donner à une étape ou à un rôle, par exemple, Haiku 5.5
+  pour relire et un modèle plus grand pour planifier. Un modèle qui n'est plus listé
+  fait échouer l'étape en le nommant (R-OG-20). *Check* : un catalogue bouchon de
+  trois modèles remplit la liste déroulante ; un modèle disparu fait échouer l'étape
+  avec son nom.
+- R-OG-32.4 Les garde-fous des autres agents SHALL rester inchangés : aucune lecture
+  de stdin (R-A-20), écritures confinées à l'espace de travail ou au worktree du run
+  (R-OG-23.3, R-OG-24.2), transcription capturée et masquée (R-A-03), ligne de
+  battement (`AGENTS.md`, « Git hygiene »), une interruption qui arrête le tour
+  (R-OG-16.5), et aucun identifiant lu, stocké ou transmis par la console : la CLI
+  utilise la connexion de l'opérateur. *Check* : le processus bouchon est lancé avec
+  stdin fermé et un environnement minimal sans jeton ; une demande d'arrêt
+  l'interrompt ; sa transcription est masquée.
+- R-OG-32.5 Le comportement SHALL être couvert hors ligne avec des exécutables
+  bouchons et sans réseau. *Check* : la suite porte les contrôles de R-OG-32.1 à
+  32.4 sans vrai `claude` ni compte.
