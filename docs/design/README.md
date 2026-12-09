@@ -39,9 +39,10 @@ and its own `review.md`, and it never rewrites the pages below.
 | `agent-monitoring.md` | wireframe / intent page | `agent-monitoring` | ships before its record; registered by `T1c` |
 | `questions-block.md` | design record of one console block | none | registered by `T3a`: the block of section 11.5 `R-A-24` |
 | `component-inventory.md` | component inventory, seven states per row | none | mixed: console components ship, page states stay browser-rendered |
-| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings, the questions block's templates, the web console's refresh and focus rules (v2.4.0) | none | live: the key map is frozen by Part B section 7 |
+| `interaction-guidelines.md` | keyboard map, error-message tone guide, timings, the questions block's templates, the web console's refresh and focus rules (v2.4.0) and the five sentences of a web action's error tone (v2.5.0) | none | live: the key map is frozen by Part B section 7 |
 | `wcag-2-2-aa-checklist.md` | WCAG 2.2 AA checklist, evidence classes | none | evidence classes only; six rows surface-scoped for the web console (v2.4.0) |
-| `orchestrator-console.md` | design record of the web console: seven wireframes, two ADRs, the evidence ceiling | none | ships: `W7`, v2.4.0 |
+| `orchestrator-console.md` | design record of the web console: eight wireframes, two ADRs, the evidence ceiling | none | ships: `W7`, v2.4.0; `/launch` and the theme picker in v2.5.0 |
+| `as-built/launch-surface.md` | as-built record of one document and one picker, with no fence and a measurement table | none | ships: `I5` and `I6`, v2.5.0 |
 | `README.md` | this index; states no design claim | none | this file |
 
 ## Conventions the checks rely on
@@ -87,7 +88,7 @@ word on any line that carries a blocked token; and, on `agent-monitoring.md`,
 the surface's own verdict table - one token per row, every rendered subject
 reading exactly `blocked (BLK-WEB-RENDER)`, and every `measured` row naming a
 measurement id that the page declares; the three questions-block components in
-the inventory's declared set of nineteen; and, on `questions-block.md`, its
+the inventory's declared set of thirty-nine; and, on `questions-block.md`, its
 single locator with no `surface:` marker of its own. Each has a
 planted-violation control that must redden it.
 

@@ -1,10 +1,12 @@
 # The orchestrator console — design record
 
-**Design intent, and the record of what the eight increments of `W0`–`W7` landed.**
+**Design intent, and the record of what the eight increments of `W0`–`W7` landed,
+with the launch surface of `I5` and the theme picker of `I6` (v2.5.0).**
 This page is the record of the orchestrator console of
-`spec/orchestrator_gui.md`: seven documents, one template, one refresh control,
-one live region, one confirmation. It states no key binding and no state string
-the authority does not state, and it carries no rendered-pixel claim.
+`spec/orchestrator_gui.md`: eight documents, one template, one refresh control,
+one live region, one confirmation, one theme picker. It states no key binding and
+no state string the authority does not state, and it carries no rendered-pixel
+claim.
 
 Derived from: ### 20.3 What stays unproven
 
@@ -17,6 +19,7 @@ Derived from: ### 20.3 What stays unproven
 | `/questions` | every open question across runs, its numbered options and the endorsed one | nothing: answers go through the `operator_delegate` |
 | `/profiles` | the eleven role profiles and the dimension each gates | open one |
 | `/profiles/{id}` | one profile's full text, and the pin banner when the authority moved | nothing: the surface is read-only |
+| `/launch` | one flow form — a spec file, a phase, and the typed request with the reason it is disabled — then the five step pickers with their agent and model, and the launch answer | pick an agent and a model for each of the five steps, tick `Apply to all five steps`, and launch one run behind one confirmation (`R-OG-20.1`, `R-OG-20.2`); a picker this machine cannot drive renders disabled with its reason (`R-OG-20.4`), and the page opens from the one `New run` link the run list carries |
 | `/providers` | seven cards with version and state, a constant `********` key area and the host command as inert text, and since `I2b` of v2.5.0 each card's recorded usage windows with their source and time, or the reason there is none | Read usage and Test, each behind one confirmation (`R-OG-17.1`, `R-OG-12.6`); a control the write service cannot reach renders disabled with its reason (`R-OG-13.5`) |
 | `/ollama` | the local model's state, its address, its models with size, quantization, measured scope and state | Measure, Download and Uninstall, each behind one confirmation naming the model and, for a download, its gigabytes (`R-OG-13.3`, `R-OG-13.4`); Stop still needs a live container (`R-OG-14.5`) |
 
@@ -50,6 +53,28 @@ Derived from: ### 20.3 What stays unproven
 |  h4 Q1 <text>  ol  li ...    |   | footer verdict + pin banner  |
 +------------------------------+   +------------------------------+
 
+/launch                            One <a target="_blank"
++------------------------------+   rel="noopener" href="/launch">
+| h1 Launch a run              |   on the run list, and there
+| nav Launch is current        |   alone: the browser decides
+| select#theme (11 options)    |   window or tab, and the page
+| h2 Launch a run              |   opens no window itself.
+| fieldset#launch-form         |
+|  legend Flow                 |   +------------------------------+
+|  label Spec file under spec/ |   | fieldset#step-picker         |
+|   input#launch-spec          |   |  legend Agent and model ...  |
+|  label Phase  select         |   |  label Apply to all five ... |
+|    dev / prod                |   |  input[type=checkbox]        |
+|  label Typed request         |   |   #apply-to-all  [ ]         |
+|   textarea disabled          |   |  fieldset.one-step x5        |
+| p.reason  Disabled: <why>    |   |   legend plan, plan-review,  |
+| p.reason (service, when off) |   |    implement, review,        |
+|  fieldset#step-picker x5     |   |    validate                  |
+| [Launch]  dialog#confirm     |   |   Agent select, Model input  |
+| p#launch-result (no live)    |   |   option disabled = reason   |
++------------------------------+   |   p.reason  Disabled: <why>  |
+                                   +------------------------------+
+
 /profiles/{id}                     /providers
 +------------------------------+   +------------------------------+
 | h1 Role profile              |   | h1 AI providers              |
@@ -75,6 +100,23 @@ The walkthrough is the `W2` and `W6` previews exercised at 320, 768 and 1440 px
 **at source level**: the stylesheet declares no `min-width` above 320 px, the
 tables scroll inside `main`, and no text is given a fixed height. A rendered
 pass needs a browser and is not claimed (`RS-04`).
+
+Two notes on the eighth figure, both read from the shipped markup:
+
+- **`/launch` is one document, one gesture.** Its page function is
+  `render_launch_page`; the link that opens it is the single `<a id="new-run"
+  target="_blank" rel="noopener" href="/launch">` of `new_run_link()`, so the
+  page opens from the run list and never from `window.open(` - and whether the
+  browser gives it a window or a tab is the browser's decision (`RD-282`,
+  `RS-272`), which is why the drawing puts that sentence beside the box instead
+  of inside it. The gesture is the run page's one `dialog#confirm`, reused.
+- **`p#launch-result` carries no live region.** `#live` exists on the three
+  polling routes alone (`REFRESH_ROUTES`), so the sentence a refused launch
+  writes is visible text and no more. The eighth figure draws it as
+  `p#launch-result (no live)` rather than claiming an `aria-live` the served
+  markup does not carry, and the observation is recorded with its evidence in
+  [`as-built/launch-surface.md`](as-built/launch-surface.md) §5 for the owner of
+  `orchestration/web/` to decide.
 
 ## 3. Two decisions worth an ADR
 
@@ -109,6 +151,10 @@ constant masked form and the host command as inert text (`R-OG-12.3`).
 Source level, in process: `tests/test_web_pages.py` (the per-document matrix and
 the toggle), `tests/test_web_hygiene.py` (the stylesheet, the script, the
 reference scan, the refusal-literal predicate), `tests/test_web_profiles.py` (the
-pin banner) and `tests/test_web_providers.py` (the cards and the selection rule).
+pin banner), `tests/test_web_providers.py` (the cards and the selection rule),
+`tests/test_web_launch.py` (the one link, the five pickers, the reflow scan and
+the focus rule) and `tests/test_web_themes.py` (the eleven options, the ten
+palette blocks and the `dataset`-only write). The last two together print
+`Ran 29 tests` and `OK` on the acceptance host.
 Rendered pixels, contrast measurement and assistive-technology traversal are
 `blocked (BLK-WEB-RENDER)` and are not claimed.

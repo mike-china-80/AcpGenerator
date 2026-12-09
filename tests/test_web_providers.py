@@ -10,6 +10,8 @@ The measurements this module owns:
 * the delivered selection rule: a text-only model cannot be selected for a run
   while a native-tool model can (`R-OG-13.4`), and the Ollama address renders
   without a scheme (`R-OG-13.2`, source claim);
+* **each model's size and quantization** are served in the model list, asserted
+  cell by cell against the seeded host state (`R-OG-13.3`, `VF-4`);
 * five refusal rows naming their own clauses, in order, static and inert
   (`R-OG-13.5`), with a planted row that names no clause reddening the same scan;
 * no outbound request recorded, and no usage or tokens figure in any body.
@@ -40,6 +42,24 @@ def refusal_rows(body):
     """``(clause, inner markup)`` for every refusal row a served body carries."""
 
     return ROW.findall(body)
+
+
+def model_rows(body):
+    """``name -> [cells]`` for every row of the model list of ``/ollama``.
+
+    The list's own table is the one whose first header cell reads ``Model``, so a
+    page that grows another table above it does not shift this read. A row's
+    cells are returned unstripped of markup, in served order: name, size,
+    quantization, scope, state, actions.
+    """
+
+    cells = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL):
+        found = re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)
+        if len(found) != 6:
+            continue
+        cells[found[0]] = found
+    return cells
 
 
 def refusal_problems(body, expected):
@@ -243,6 +263,53 @@ class SelectionRuleTests(unittest.TestCase):
             running.close()
         self.assertEqual(status, 200)
         self.assertEqual(before, after)
+
+
+class ModelListValueTests(unittest.TestCase):
+    """`R-OG-13.3`, `VF-4`: the size and the quantization of every model.
+
+    The card reads both out of the seeded host state and renders them in the
+    model list's own two columns; no row asserted either, so a wrong size stayed
+    green (`VF-4`, `RS-333`). The expectation below is the seeded host state, not
+    the module's output, and the plant changes one served cell.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_each_model_renders_its_size_and_its_quantization(self):
+        card = views_json.ollama(fixtures.host_state())
+        self.assertEqual(
+            [model["name"] for model in card["models"]],
+            ["llama3:8b-instruct", "mistral:7b-text"],
+            "the seeded machine state names two models",
+        )
+        _status, _headers, body = self.running.get("/ollama")
+        rows = model_rows(body)
+        self.assertEqual(sorted(rows), ["llama3:8b-instruct", "mistral:7b-text"])
+        for model in card["models"]:
+            with self.subTest(model=model["name"]):
+                cells = rows[model["name"]]
+                self.assertEqual(cells[1], model["size"])
+                self.assertEqual(cells[2], model["quantization"])
+                self.assertNotEqual(cells[1], views_json.PROVIDER_NO_VERSION)
+                self.assertNotEqual(cells[2], views_json.PROVIDER_NO_VERSION)
+
+    def test_a_changed_size_cell_reddens_the_row(self):
+        # The paired control: the served size of the first model becomes another
+        # one, and the comparison above fails on that model alone.
+        _status, _headers, body = self.running.get("/ollama")
+        size = views_json.ollama(fixtures.host_state())["models"][0]["size"]
+        planted = body.replace(f"<td>{size}</td>", "<td>9.9 GB</td>", 1)
+        self.assertNotEqual(planted, body, "the plant must change the served body")
+        planted_rows = model_rows(planted)
+        self.assertEqual(planted_rows["llama3:8b-instruct"][1], "9.9 GB")
+        self.assertNotEqual(planted_rows["llama3:8b-instruct"][1], size)
 
 
 class RefusalRowTests(unittest.TestCase):

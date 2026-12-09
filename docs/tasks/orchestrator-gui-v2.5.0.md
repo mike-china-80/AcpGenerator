@@ -63,7 +63,7 @@ citation in flight was re-anchored by heading rather than by line.
 | `I4b` page fields and per-attempt display | `orchestration/web/views_json.py` (`choice_text`, `NOT_RECORDED`, the fields), `server.py` (the run page's `data-choice-for` cell, its `Agent and model` header and the transcript page's `Produced by:` line), `docs/design/component-inventory.md`, `tests/test_web_choices.py`, `tests/test_web_pages.py` (`TableParityTests`, `LabelBindingTests`) | `test_web_choices` 7: the stored pair renders, a v2.4.0-shaped root says `not recorded` and still answers `200`, the API carries both; `test_web_pages` 39: six headers over six cells on every step row and over the empty state, a struck header and a short `colspan` each redden the parity rows, and every `<label for>` resolves to a control `id` (`RF-14`, `RF-19`) |
 | `I5` launch surface | `server.py` (`/launch`, `render_launch_page`, `new_run_link`, `THEME`/`NAV` rows), `app.js` (`stepChoices`, `applyToAll`, `launchFlow`, `location.assign`), `app.css` (fieldset, focus ring, wrap), `bridge.py` (`launch` carries `--choice`), `__main__.py` (`start`'s three options), `views_json.py` (`launch_steps/agents/models`), `tests/test_web_launch.py`, `tests/test_web_pages.py` (the matrix and the control row) | `test_web_launch` 17: one link with `target`/`rel`, no `<form>`, no `window.open(`, five labelled pickers, apply-to-all, one child per confirmed launch, none unconfirmed, a refused literal spawns nothing, reflow and focus at source |
 | `I6` ten themes | `orchestration/web/assets/app.css` (ten `[data-theme]` blocks + the system block), `server.py` (`THEME_OPTIONS`, `theme_block`), `app.js` (the picker, `dataset` only), `tests/test_web_themes.py`, `tests/test_web_hygiene.py` (per-block parser), `tests/support/contracts.py` | `test_web_themes` 12: eleven options, ten blocks each redefining all four tokens and its scheme, every pair in its own block, a planted `#cccccc` in Sand reddens Sand only, one planted pair per theme reddens it |
-| `I7` release record and the third write | `old_spec/…spec` (`S1-48`), `orchestration/pins.py` (re-pin), `docker`-free figures: `docs/releases/v2.5.0.md`, `spec/orchestrator_gui.md` and its mirror (the amendment set), `CHANGELOG.md`, this note, `docs/design/component-inventory.md`, `tests/support/contracts.py`, `tests/test_carrier_figures.py` | spec gate green at `2d27b805…f192`/4702; `pins.verdict()` = `pinned`; `test_carrier_figures` 16 regenerates every module count the release document states and holds the two version rows to `contracts.LAST_S1_ITEM`; the foot of this note carries the figures and the 3.11.16 per-module census |
+| `I7` release record and the third write | `old_spec/…spec` (`S1-48`), `orchestration/pins.py` (re-pin), `docker`-free figures: `docs/releases/v2.5.0.md`, `spec/orchestrator_gui.md` and its mirror (the amendment set), `CHANGELOG.md`, this note, `docs/design/component-inventory.md`, `tests/support/contracts.py`, `tests/test_carrier_figures.py` | spec gate green at `2d27b805…f192`/4702; `pins.verdict()` = `pinned`; `test_carrier_figures` **23** (`Ran 23`, `OK`) regenerates every module count the release document states, holds the two version rows to `contracts.LAST_S1_ITEM`, and — since the validation of this release — re-reads the authority's own module-list pair, 24 beside 7 (`RF-20`, `contracts.AUTHORITY_MODULE_COUNT` / `AUTHORITY_WEB_MODULE_COUNT` / `AUTHORITY_OUTSIDE_MODULE_COUNT`), and holds the register's twenty-one finding ids to this note's and the release record's (`VF-3`, `contracts.REVIEW_FINDINGS = 21`); the design corpus closes at `COMPONENT_NAMES` **thirty-nine** and `AS_BUILT_PAGES` **nine** (`VF-5`, `VF-6`); the foot of this note carries the figures and the 3.11.16 per-module census |
 
 ### The four `I1` defects, closed by re-running their reproductions (`L17`)
 
@@ -110,6 +110,63 @@ The figure it guards is right (7 web modules, 24 under `orchestration/`), the
 command is not, and correcting it needs the authority to move — which voids the
 verdict at the current blob. It stays `RS-301` with its reopen condition.
 
+### The validation of `v2.5.0`: four increments returned, six findings closed here (`L17`)
+
+The validate step ran read-only at `e88590f` and returned four of the ten
+increments. Nothing it accepted is re-failed here (`RD-351`), and the six
+blocking findings it returned (`VF-1`…`VF-6`) are re-run at this tree rather than
+taken on report (`L17`).
+
+**Eleven test rows were added and no product code changed.** Per file, the row
+count before this landing is the `def test_` count of `git show HEAD:<file>`
+parsed by `ast`, and the count after is the number `-m unittest` collects:
+
+| File | What this landing does to it | `def test_` rows (before → after) |
+| --- | --- | --- |
+| `tests/test_carrier_figures.py` | `ModuleListFigureTests` (4 rows) for `RF-20`, `FindingIdSetTests` (3 rows) for `VF-3` | 16 → 23 (**+7**) |
+| `tests/test_web_providers.py` | `ModelListValueTests` (2 rows): every model's size and quantization cell (`VF-4`) | 30 → 32 (**+2**) |
+| `tests/test_design_checklist.py` | `ToneGuideTests` (2 rows): the five web-action sentences, both directions (`VF-5`) | 47 → 49 (**+2**) |
+| `tests/test_web_service.py` | the launch row's subset assertion becomes set equality (`RF-21`, `VF-1`) | 74 → 74 (re-aimed, not added) |
+| `tests/test_design_asbuilt.py` | the marker row is renamed and `AS_BUILT_PAGES` widened to nine (`VF-6`) | 28 → 28 (renamed, not added) |
+| `tests/support/contracts.py` | `AUTHORITY_MODULE_COUNT` 24, `AUTHORITY_WEB_MODULE_COUNT` 7, `AUTHORITY_OUTSIDE_MODULE_COUNT` 17, `REVIEW_FINDINGS` 21, `SUITE_FLOOR` 1930 → 1941 | none (constants) |
+| `tests/test_v250_floor.py` | `FLOOR = 1941`, the release figure restated beside it | 3 → 3 |
+
+| Increment | Verdict of the validate step | The finding it returned | Carried as |
+| --- | --- | --- | --- |
+| `P0` | accepted (`RD-314`), **unchanged** | — | — |
+| `I1` | accepted with reservations (`RD-327`), **unchanged** | — | `RS-276`, `RS-277`, `RS-313` |
+| `I2a` | **not met** (`RD-352`) | the launched child's environment was guarded by a subset assertion, so `_environment()` could drop an allowlisted name in silence | `VF-1` = `RF-21`, `RS-330` |
+| `I2b` | **not met** (`RD-354`) | the model list's size and quantization were served and unasserted; the corpus carried three `I2b` components where the plan names five | `VF-4` = `RS-333`, `VF-5` = `RS-334` |
+| `I3` | accepted with reservations (`RD-328`), **unchanged** | — | `RS-281` |
+| `I4a` | accepted with reservations (`RD-345`), **unchanged** | — | `RS-295`, `RS-303`, `RS-319` |
+| `I4b` | accepted (`RD-345`), **unchanged** | — | — |
+| `I5` | **not met** (`RD-355`) | no `/launch` wireframe and no as-built page for the launch surface or the themes | `VF-6` = `RS-335` |
+| `I6` | accepted with reservations (`RD-356`), **unchanged** | the contrast expectation is parsed out of the served stylesheet; the pair count is a `>= 3` floor | `RS-336`, `RS-337` |
+| `I7` | **not met** (`RD-353`) | `S1-48` promised a module-list re-read that no row performed, and the register, this note and the release record did not carry the same finding ids | `VF-2` = `RF-20`, `VF-3` = `RS-332` |
+
+Each row below states the finding, the reproduction re-run here with the command
+that collected it, and the reading at this commit.
+
+| Id | Increment | Finding | Reproduction re-run here | Reading at this commit |
+| --- | --- | --- | --- | --- |
+| `RF-21` (= `VF-1`) | `I2a` | the launched child's environment was compared with `⊆`, so a name `_environment()` stopped copying stayed green | `./.venv/Scripts/python.exe -m unittest tests.test_web_service`, then the same command with the plant applied from a wrapper script | `Ran 74`, `OK`. The row now asserts **set equality** — `set(bridge.LAUNCH_ENV_KEYS) == set(contracts.LAUNCH_ENV_KEYS)` and `set(stub.kwargs["env"]) == set(contracts.LAUNCH_ENV_KEYS) & set(os.environ)` (`tests/test_web_service.py:1108-1111`). **The plant reddens it**: `bridge._environment` replaced by `lambda: {k: v for k, v in original().items() if k != "PATH"}` gives `Ran 74`, `FAILED (failures=1)`, one row — `LaunchTests.test_the_recorded_argv_cwd_stdin_and_environment` — with `AssertionError: Items in the second set but not the first: 'PATH'` |
+| `RF-20` (= `VF-2`) | `I7` authority text | `S1-48` states that `tests/test_carrier_figures.py` "re-reads the pair" of figures, and no row of that file read either | `grep -n "orchestration/web" tests/test_carrier_figures.py`, then `./.venv/Scripts/python.exe -m unittest tests.test_carrier_figures` | the grep answered no match at `e88590f` and answers four lines here — the new row's comment (`:60`), its pattern `WEB_MODULE_LINE_RE` (`:62`), its docstring (`:172`) and its plant (`:206`). `Ran 23`, `OK`: `ModuleListFigureTests` (4 rows) re-reads the committed list — 24 module lines, of which 7 are under `orchestration/web/` and 17 outside — compares them with `contracts.AUTHORITY_MODULE_COUNT` / `AUTHORITY_WEB_MODULE_COUNT` / `AUTHORITY_OUTSIDE_MODULE_COUNT`, compares the seven with the files on disk, and lowers both figures by one when its plant removes `orchestration/web/document.py` from a copy of the text. The two counts re-derived here are `grep -c '^orchestration/' old_spec/acpgen_and_monitor.spec` = **24** and `grep -c '^orchestration/web/.*\.py'` = **7** |
+| `VF-3` (= `RS-332`) | `I7` this note and the release record | `grep -o "RF-[0-9]*"` read 21 / 19 / 6 ids over the register, this note and the release record, so `RF-20` and `RF-21` had no row in the two documents they block | the same three greps, before and after this landing, then `./.venv/Scripts/python.exe -m unittest tests.test_carrier_figures` | 21 / 19 / 6 before, **21 / 21 / 21** after: `RF-1`…`RF-21` in each document, once each. `FindingIdSetTests` (3 rows) compares each document's set with the register's in both directions against `contracts.REVIEW_FINDINGS = 21`, and its plant drops this note's `RF-20` row and reddens the same equality without touching the shipped text |
+| `VF-4` (= `RS-333`) | `I2b` | the model list renders each model's size and quantization and no row read either, so a wrong size stayed green | `./.venv/Scripts/python.exe -m unittest tests.test_web_providers`, then the altered-card plant on the first row alone | `Ran 32`, `OK`. `ModelListValueTests` (2 rows) asserts each seeded model's size and quantization cell by cell against `views_json.ollama(fixtures.host_state())`; its second row substitutes the served size for `9.9 GB`. **The external plant reddens the first row**: the second render's card altered to `9.9 GB` gives `Ran 1`, `FAILED (failures=1)`, `AssertionError: '9.9 GB' != '4.7 GB'` on the subtest `model='llama3:8b-instruct'` |
+| `VF-5` (= `RS-334`) | `I2b` design corpus | the corpus recorded three `I2b` components where the plan names five, and carried no `Error: ` tone row for a web action | `./.venv/Scripts/python.exe -m unittest tests.test_design_checklist tests.test_design_asbuilt`, then `len(tests.test_design_checklist.COMPONENT_NAMES)` | `Ran 77`, `OK` (49 + 28); `COMPONENT_NAMES` counts **thirty-nine** names. `usage-estimate` and `disabled-control` are in `docs/design/component-inventory.md` (its §2 reads "The thirty-nine components"), `docs/design/README.md` states "the inventory's declared set of thirty-nine", the test module's `COMPONENT_NAMES` holds 39 and the machine check compares the two, `docs/design/interaction-guidelines.md` §6.1 ("The error tone of a web action") quotes the five web-action sentences, and `ToneGuideTests` asserts them in both directions with a dropped-row plant |
+| `VF-6` (= `RS-335`) | `I5` design corpus | the plan names a `/launch` wireframe and an as-built page for the launch surface and the themes; the corpus held neither | the same module pair as `VF-5`, then `git status --porcelain docs/design/` and `len(tests.test_design_asbuilt.AS_BUILT_PAGES)` | `Ran 77`, `OK`; the five modified pages are `README.md`, `as-built/index.md`, `component-inventory.md`, `interaction-guidelines.md` and `orchestrator-console.md` (its **eighth** wireframe, `/launch`, with its `launch` row), and the one new page is `as-built/launch-surface.md` (the launch surface and the theme picker, no fence, a measurement table). `AS_BUILT_PAGES` counts **nine** pages |
+
+The figures this landing moves, each beside the command that collected it:
+
+| Figure | Command that collected it | Reading at this commit |
+| --- | --- | --- |
+| The gate, with its floor | `./.venv/Scripts/python.exe -m unittest discover -s tests`; `scan_test_methods(Path("tests"))`; `contracts.SUITE_FLOOR`; `tests/test_v250_floor.FLOOR` | `Ran 1941`, `OK (skipped=6)`, exit 0 (row below); the census reads **1941 over 70 modules**, and the three floor readings agree — 1941 = 1941 = the runner's `Ran` |
+| The eleven added rows | the `def test_` count of `git show HEAD:<file>` parsed by `ast`, beside `-m unittest tests.<module>` | `test_carrier_figures` 16 → 23, `test_design_checklist` 47 → 49, `test_web_providers` 30 → 32 (table above) |
+| The changed per-module counts | `./.venv/Scripts/python.exe -m unittest tests.<module>`, one module per invocation | `test_carrier_figures` **23**, `test_web_providers` **32**, `test_web_service` **74**, `test_design_checklist` **49**, `test_design_asbuilt` **28** |
+| The specification gate | `./.venv/Scripts/python.exe -m unittest tests.test_release_docs tests.test_spec_truthup tests.test_spec_blob_pin`, then `tests.test_spec_authority` | 21 + 44 + 23 and 6, all `OK`; unchanged by this landing |
+| The two closed-set literals of this landing | `len(tests.test_design_checklist.COMPONENT_NAMES)`, `tests.support.contracts.REVIEW_FINDINGS` | **39** component names, **21** review findings |
+| The authority blob | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`; `pins.verdict()` | `2d27b805…f192` / **4702** lines, `pinned`, pin at `9d3c7fb` — **the blob did not move this landing**, so the ITSO verdict at it stays issued and withheld (`RD-347`) and blocks nothing in `dev` |
+
 ## Verification
 
 Full suite after each landing, on the gate interpreter
@@ -123,6 +180,7 @@ Full suite after each landing, on the gate interpreter
 | `I1` repair + `I4a` + `I4b` + `I5` + `I6` (`db8d04b`, with the two test re-aims of the closing commit) | `Ran 1918 … OK (skipped=6)`, exit 0, **183.5 s** — the floor asserted by `tests/test_v250_floor.py` (`FLOOR = SUITE_FLOOR = 1918`), with a deleted test reddening it. A second full run of the same tree is recorded below: the `RF-1` red the review reproduced does not return |
 | `I7` (`9d3c7fb` write, `c2c7476` re-pin) | spec gate green at the new blob; `pins.verdict()` = `pinned` |
 | This attempt: the second review's five blocking findings (`RF-12`…`RF-16`) with `RF-18` and `RF-19` — `server.py`'s header, `tests/test_web_pages.py`, `tests/test_carrier_figures.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, this note, the release record, the request document | `Ran 1930 … OK (skipped=6)`, exit 0, **183.1 s** — the floor raised from 1918 to 1930 in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s own literal, so the twelve tests this attempt adds cannot be deleted silently; `RF-12`…`RF-16` re-run in the table above |
+| This landing: the validation's four returned increments and their six findings (`VF-1`…`VF-6`) — `tests/test_carrier_figures.py`, `tests/test_design_checklist.py`, `tests/test_web_providers.py`, `tests/test_web_service.py`, `tests/test_design_asbuilt.py`, `tests/support/contracts.py`, `tests/test_v250_floor.py`, `docs/design/**` (five pages and one new page), this note, the release record, `docs/README.md`, `CHANGELOG.md` | `Ran 1941 … OK (skipped=6)`, exit 0, four samples of the same command on the Windows interpreter — **193.3 s**, **195.5 s**, **196.9 s** and **197.3 s**, a range of 193.3–197.3 s with no bound claimed (`L6`). The floor rose from 1930 to 1941 in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s own literal (`FLOOR = 1941`), which equals the AST census of `def test_` on disk — 1941 over 70 modules by `scan_test_methods(Path("tests"))` — so the eleven rows this landing adds cannot be deleted silently. **No product code changed** |
 
 Two consecutive full runs of the `db8d04b` tree, both green:
 `Ran 1918 … OK (skipped=6)`, exit 0, **183.5 s** and **191.8 s**. That is the
@@ -130,8 +188,10 @@ Two consecutive full runs of the `db8d04b` tree, both green:
 two red at `c41d77c`, and that tree answered two of two green with the same
 command, because no exit from `main()` leaves the service thread running
 (`RS-290`'s reopen condition is three consecutive clean runs at one reviewed SHA;
-two are recorded for `db8d04b` and the third belongs to the review). This
-attempt's tree answers one full run: `Ran 1930 … OK (skipped=6)`, exit 0, 183.1 s.
+two are recorded for `db8d04b` and the third belongs to the review). The second
+review's landing answers one full run (`Ran 1930 … OK (skipped=6)`, exit 0,
+183.1 s) and this landing four (`Ran 1941 … OK (skipped=6)`, exit 0, 193.3 s,
+195.5 s, 196.9 s and 197.3 s).
 
 Three gate rows, and only one of them is a verdict: 3.14.10 full discover (the
 green), the 3.11.16 census with its per-module table (below), and the targeted
@@ -149,7 +209,14 @@ run read `Ran 1083`, `FAILED (failures=21, errors=34)` in 163.0 s, and the words
 
 At this commit the census is measured **one module per process**
 (`/usr/bin/python3 -m unittest tests.<module>`, 70 modules, one row each), because
-a discover-level number answers one figure for two different causes:
+a discover-level number answers one figure for two different causes. **Five rows
+were re-read at this landing** — the modules whose rows this landing adds,
+renames or re-aims: `test_carrier_figures` (`Ran 23`), `test_design_checklist`
+(`Ran 49`), `test_design_asbuilt` (`Ran 28`), `test_web_providers` (`Ran 32`) and
+`test_web_service` (`Ran 74`, `FAILED (failures=1)`, the same endpoint row).
+Every other row carries the reading it was taken at, and no test of its module
+was added, removed or renamed by this landing (`L8`: an evidence row enumerates
+exactly what it measured). The four families:
 
 - 42 modules collect and pass on this interpreter too;
 - 17 fail to import for one reason, `ModuleNotFoundError: No module named
@@ -184,9 +251,9 @@ a discover-level number answers one figure for two different causes:
 | `test_acpgen_suggest_pit` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_validate` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_yaml_io` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
-| `test_carrier_figures` | 16 OK | collects and passes | n/a |
+| `test_carrier_figures` | 23 OK | collects and passes (re-read at this landing: 16 → 23) | n/a |
 | `test_design_asbuilt` | 28 OK | collects and passes | n/a |
-| `test_design_checklist` | 47 OK | collects and passes | n/a |
+| `test_design_checklist` | 49 OK | collects and passes (re-read at this landing: 47 → 49) | n/a |
 | `test_orchestration_choices` | 21 OK | collects and passes | n/a |
 | `test_orchestration_component_version` | 20 OK | collects and passes | n/a |
 | `test_orchestration_delivery` | 11 OK | collects and passes | n/a |
@@ -222,7 +289,7 @@ a discover-level number answers one figure for two different causes:
 | `test_web_limbs` | 14 OK | collects and passes | n/a |
 | `test_web_pages` | 39 OK | collects and passes | n/a |
 | `test_web_profiles` | 24 OK | collects and passes | n/a |
-| `test_web_providers` | 30 OK | collects and passes | n/a |
+| `test_web_providers` | 32 OK | collects and passes (re-read at this landing: 30 → 32) | n/a |
 | `test_web_read_api` | 44 OK | collects and passes | n/a |
 | `test_web_reader` | 26 OK | collects and passes | n/a |
 | `test_web_routes` | 24 OK | collects and passes | n/a |
@@ -254,3 +321,16 @@ a discover-level number answers one figure for two different causes:
   advisory) and one **High** (`RS-297`, the `nt` endpoint) are unmeasured on this
   host. In `dev` a withheld verdict blocks nothing (`agents/team_lead.md` rule 10)
   and no earlier verdict carries over to a later blob.
+- The launch answer has no live region: `p#launch-result` is a plain paragraph
+  (`orchestration/web/server.py:767`), so a refused launch writes its one
+  sentence into a node no screen reader announces. `#live` exists on the three
+  polling routes alone (`REFRESH_ROUTES`), and no test asserts the announcement
+  (`RS-338`).
+
+### Reservations this landing opens or leaves open
+
+| Reservation | Statement | Owner | Reopen condition | Run-state row |
+| --- | --- | --- | --- | --- |
+| the launch answer is announced to nobody | `#launch-result` on `/launch` carries no `aria-live`, so a refused launch writes its sentence into a node no screen reader announces (`orchestration/web/server.py:767`); the design corpus draws the node as `p#launch-result (no live)` rather than claiming a region the markup does not carry | the owner of `orchestration/web/` | the node gains `aria-live="polite"`, **or** the page gains a live region that holds it, **and** a test asserts that (none does today) | `RS-338`, opened by this landing and carried in the run-state register at `docs/tasks/run-0f551bf6afd1-decisions.md` §3h (`RD-365`, which also asks whether the paragraph gains the attribute or the page gains a region — recommended: the attribute, one line, one test) |
+| the theme contrast pair set | unchanged by this landing: the pairs a theme is judged on are parsed out of the served stylesheet, and the pair count is a `>= 3` floor where `R-OG-18.3` names four subjects | developer + tester (`RD-356`) | the pair set has an independent literal in `tests/support/contracts.py`, **and** the count is derived per theme from the clause's own subjects, so a removed pair reddens that theme alone | `RS-336`, `RS-337`, exactly as the validation recorded them |
+

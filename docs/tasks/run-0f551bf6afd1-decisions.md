@@ -574,6 +574,70 @@ No secret is recorded here, and none is committed.
 
 ---
 
+## 3h. The four returned increments implemented: `I2a`, `I2b`, `I5`, `I7`
+
+Second attempt at the four increments the validation returned (`RD-358`), same
+branch, same order. **No product code changed**: eleven test rows, one new design
+page, five corpus pages, the task note and this release record. A defect fixed in
+a test or a document is still a defect fixed by the implement step (`L16`), and no
+clause's behaviour moved, so no preview needs re-taking.
+
+Every reading below was taken in this worktree with the gate interpreter
+`.venv/Scripts/python.exe` (3.14.10). The authority blob did **not** move:
+`2d27b805…f192` / 4702 lines, pin commit `9d3c7fb`, `pins.verdict()` = `pinned` —
+`I7`'s third write landed at the previous attempt (`RD-357`), and this one adds
+none, so the ITSO verdict issued and withheld at that blob stands (`RD-347`).
+
+| Finding | Increment | Closed by | Reproduction re-run here |
+| --- | --- | --- | --- |
+| `VF-1` (= `RF-21`) | `I2a` | `tests/test_web_service.py` `LaunchTests.test_the_recorded_argv_cwd_stdin_and_environment` asserts **set equality** in both directions, against `contracts.LAUNCH_ENV_KEYS` for the allowlist and against `contracts.LAUNCH_ENV_KEYS & os.environ` for the child's own environment | `tests.test_web_service` → `Ran 74`, `OK`; the plant (`bridge._environment` filtering `PATH`) reddens that row alone: `Items in the second set but not the first: 'PATH'` |
+| `VF-4` (= `RS-333`) | `I2b` | `tests/test_web_providers.py` `ModelListValueTests` (2 rows and the `model_rows()` parser) asserts each seeded model's size and quantization cell by cell | `tests.test_web_providers` → `Ran 32`, `OK`; the plant (one served size cell replaced) reddens the row: `'4.1 GB' != '4.7 GB'` |
+| `VF-5` (= `RS-334`) | `I2b` | `docs/design/component-inventory.md` gains `usage-estimate` and `disabled-control` with all seven state cells; `docs/design/interaction-guidelines.md` gains §6.1 quoting the five web-action sentences; `COMPONENT_NAMES` is widened to 39 in the same commit and a `ToneGuideTests` row holds the sentences in both directions | `tests.test_design_checklist tests.test_design_asbuilt` → `Ran 77`, `OK` |
+| `VF-6` (= `RS-335`) | `I5` | `docs/design/orchestrator-console.md` gains the `/launch` row and the eighth wireframe; `docs/design/as-built/launch-surface.md` records the launch surface and the theme picker in a no-fence measurement table; the two indexes name it; `AS_BUILT_PAGES` is nine | same command → `Ran 77`, `OK`; `fences()` over the new page is `[]` and `untraced_fences()` is `[]` |
+| `VF-2` (= `RF-20`) | `I7` | `tests/test_carrier_figures.py` `ModuleListFigureTests` re-reads the pair `S1-48` promises — the 24 module lines and the 7 under `orchestration/web/` — from the committed text, compares them with three literals in `tests/support/contracts.py`, and holds the seven against the files on disk | `tests.test_carrier_figures` → `Ran 23`, `OK`; removing one module line from a copy lowers both figures |
+| `VF-3` (= `RS-332`) | `I7` | `tests/test_carrier_figures.py` `FindingIdSetTests` reads the register, the note and this release record with one command and requires the register's `RF-1`…`RF-21` in each; the note gained the `RF-20`/`RF-21` rows and the release its findings table | same command → `Ran 23`, `OK` |
+| `VF-7` | `I5`, not blocking | kept as the validation recorded it (`RD-355` did not raise it); the disabled-model branch still has one positive control to gain | — |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-360 | `VF-1` closes with a set equality whose expected value is the contract's literal, compared with `bridge.LAUNCH_ENV_KEYS` first | `RD-279`: an expectation read out of the module under test cannot fail, and the two declarations are what makes a drifted allowlist visible | — | — |
+| RD-361 | `S1-48`'s pair is one class of four rows in `test_carrier_figures.py`, with `AUTHORITY_MODULE_COUNT`, `AUTHORITY_WEB_MODULE_COUNT` and `AUTHORITY_OUTSIDE_MODULE_COUNT` in `tests/support/contracts.py` | the amendment names that module, so the row lives where the sentence points; the three literals are the tester's, so widening the list is a visible diff | — | — |
+| RD-362 | The id-set equality is a row, not a review habit: `contracts.REVIEW_FINDINGS = 21` and one command over the three documents | `VF-3` was a criterion no step could check; a count and an equality over three files can redden | — | — |
+| RD-363 | The two missing design rows are named `usage-estimate` and `disabled-control`, and the corpus's own figure is corrected from "thirty-one" to 39 rows | the prose said thirty-one while `COMPONENT_NAMES` and the table both held **thirty-seven** at `792f1e1`, so this is `L11`'s class (a closed-set pin drifted) and not only the two rows `VF-5` named | — | — |
+| RD-364 | The launch surface is recorded as an as-built page **and** the eighth wireframe, and its as-built exclusion is recorded by name in `test_design_checklist.py` beside `index.md` and `transcript-renderer.md` | `R-OG-20.1` is declared by the request document and not by one of the authority's six surfaces, so it answers for a declared clause without inventing a seventh `surface:` marker | Should the launch surface gain an intent page of its own at the next wave, or stay a section of the console record? | — |
+| RD-365 | `#launch-result` keeps its shipped shape: this step records the missing `aria-live` as `RS-338` instead of changing `orchestration/web/server.py` | the finding arrived from the design review, not from the increment's own acceptance cell; a markup change touches the live-region contract (`RD-88`) and the CSP assertions for a clause this run already accepted, so the prudent reversible option is a reservation with a named owner | Should `/launch` gain `aria-live="polite"` on its result paragraph, or a live region like `/` and `/runs/{id}` carry? Recommended: the attribute on the paragraph, one line, one test | `RS-338` |
+| RD-366 | The floor rises to **1941** in `contracts.SUITE_FLOOR`, in `test_v250_floor.FLOOR` and in that module's own prose, in the same commit as the eleven tests | `RD-291`: a floor that a later commit can lower is not a floor; the census and the runner agree at 1941 (`RF-8`) | — | — |
+| RD-367 | No `spec/`, `old_spec/` or `agents/` byte is written; `RS-324`'s `BLK-POSIX-MODE` skip leaves the verified row of the release table and gains its own row | a write under `spec/` moves the blob and voids the verdict at it, and `RS-324`'s reopen condition is a document split, not an amendment | — | — |
+| RD-368 | `RS-336` and `RS-337` stay open exactly as the validation recorded them; this attempt changes neither the theme stylesheet nor the pair count | they are `I6`'s, `I6` is accepted with reservations, and neither is a defect the four returned increments own | Should the theme pair set move into `contracts.py` and a comment block, and the count become a derivation from `18.3`'s four subjects? Recommended: yes, next wave | `RS-336`, `RS-337` |
+
+### Reservations opened or closed by this step
+
+Closed, each by the reproduction above: `RS-330` (`VF-1`), `RS-331` (`VF-2`),
+`RS-332` (`VF-3`), `RS-333` (`VF-4`), `RS-334` (`VF-5`), `RS-335` (`VF-6`),
+`RS-324` (the skip is its own row of the release table).
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-338 | `/launch`'s result paragraph carries no `aria-live`, so a refused launch writes one sentence into a node no assistive technology announces (`orchestration/web/server.py:767`; `R-OG-8.1`'s dialog copy is announced, its outcome is not) | the owner of `orchestration/web/` (developer) | the paragraph gains `aria-live="polite"`, or the page gains a live region, and a served-markup test asserts it |
+| RS-339 | The release record now names twenty-one findings and their dispositions, and the two documents that decide the increments were the last to carry them: the discipline is a test row, not a habit, and a future run's register can still be written after its note | note owner + documentalist | the note and the release are written in the same commit as the register that lists their findings, and `FindingIdSetTests` compares them |
+
+Two readings this step took itself rather than took on report (`L17`): the gate
+figure below is the runner's, not a census, and the plant of `VF-1` was executed
+in this worktree rather than quoted from the validation.
+
+| Reading | Command | Result |
+| --- | --- | --- |
+| Full gate, gate interpreter 3.14.10 | `.venv/Scripts/python.exe -m unittest discover -s tests` | `Ran 1941`, `OK (skipped=6)`, exit 0 in 200.3 s — a sample, not a bound (`L6`); the note carries four more at this tree |
+| Census, same tree | `scan_test_methods(Path("tests"))` | 1941 test methods over 70 modules, equal to `Ran` |
+| Specification gate | `test_spec_truthup test_spec_blob_pin test_spec_authority test_static_scans test_carrier_figures test_release_docs test_v250_floor test_orchestration_module_manifest` | `OK`; `pins.verdict()` = `pinned` at `2d27b805…f192` / 4702 |
+| The four modules the findings own | `test_web_service`, `test_web_providers`, `test_design_checklist` + `test_design_asbuilt`, `test_carrier_figures` | `Ran 74`, `Ran 32`, `Ran 77`, `Ran 23` — all `OK`, each with its plant reddening |
+
+No secret is recorded here, and none is committed.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,

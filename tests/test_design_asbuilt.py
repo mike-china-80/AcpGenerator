@@ -1,10 +1,10 @@
-"""The as-built record: eight pages, traced fences, and a review with its fields.
+"""The as-built record: nine pages, traced fences, and a review with its fields.
 
 Plan task ``T10b``, acceptance check section 4.12 and condition ``C13``. This
 module asserts the properties **this task's own record** claims, so that a
 record cannot drift into prose nobody can fail:
 
-* **markers** - exactly eight ``as-built:`` markers, one per page, each naming
+* **markers** - exactly nine ``as-built:`` markers, one per page, each naming
   its own page. ``surface:`` is reserved for the six intent pages of ``T10a`` and
   ``T1c`` and is counted by ``tests/test_design_checklist.py``, so a marker of
   that shape under ``docs/design/as-built/`` reddens here as well.
@@ -45,7 +45,7 @@ EXPECTED_ROOT = DEMO_ROOT / "expected"
 REVIEW_PAGE = DESIGN_ROOT / "review.md"
 AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
-# The eight pages, and the ``as-built:`` marker each one carries. A ninth page
+# The nine pages, and the ``as-built:`` marker each one carries. A tenth page
 # without a marker, or a marker naming another page, reddens.
 AS_BUILT_PAGES = {
     "index.md": "index",
@@ -56,6 +56,10 @@ AS_BUILT_PAGES = {
     "gui-root.md": "gui-root",
     "gui-about.md": "gui-about",
     "transcript-renderer.md": "transcript-renderer",
+    # The launch surface and the theme picker, recorded after they landed
+    # (`VF-6`, `RS-335`): the surface `R-OG-20.1` opens and the eleven-option
+    # picker `R-OG-18.1` adds.
+    "launch-surface.md": "launch-surface",
 }
 
 # The five task notes that own the surfaces, plus the renderer note. A fence may
@@ -340,7 +344,7 @@ def copy_tree(source, workspace, name):
 
 
 class MarkerTests(unittest.TestCase):
-    def test_the_eight_pages_carry_one_marker_each_naming_itself(self):
+    def test_the_nine_pages_carry_one_marker_each_naming_itself(self):
         markers = markers_of()
         self.assertEqual(len(markers), len(AS_BUILT_PAGES), f"one per page: {markers}")
         self.assertEqual(

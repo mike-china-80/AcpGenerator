@@ -41,14 +41,29 @@ OLLAMA_ADDRESS = ("127.0.0.1", 11434)
 # no console variable, nothing the process did not name.
 LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 
+# The authority's module-list pair (`S1-48`, `VF-2`, `RS-331`): twenty-four module
+# lines in the list of Part A section 4, seven of them under `orchestration/web/`,
+# seventeen outside it. Written independently of the text they count, so the
+# sentence that promises this regeneration has a row that can redden.
+AUTHORITY_MODULE_COUNT = 24
+AUTHORITY_WEB_MODULE_COUNT = 7
+AUTHORITY_OUTSIDE_MODULE_COUNT = 17
+
+# The findings this run's review register carries - `RF-1` to `RF-21` - and the
+# documents that must state every one of them (`VF-3`, `RS-332`): the register,
+# the task note and the release record are compared with this count, so a
+# document that stops naming one reddens instead of drifting.
+REVIEW_FINDINGS = 21
+
 # The suite's floor on the gate interpreter: 1723 at `762b96e` (`RD-291`), 1802 at
 # the `I2a`/`I2b` landing, 1834 at `I3`, 1918 at the landing that closes `I1`,
-# `I4a`, `I4b`, `I5` and `I6`, and **1930** at the landing that closes the second
-# review's five blocking findings (`RF-12`…`RF-16`, plus `RF-18` and `RF-19`) -
-# the AST census of `def test_` on disk, which equals the runner's `Ran` at that
-# commit (`RF-8`: the two readings do not differ, and the earlier note that
-# claimed they did is corrected).
-SUITE_FLOOR = 1930
+# `I4a`, `I4b`, `I5` and `I6`, 1930 at the landing that closes the second
+# review's five blocking findings (`RF-12`…`RF-16`, plus `RF-18` and `RF-19`),
+# and **1941** at the landing that closes four increments' own finding rows
+# (`VF-1`…`VF-6`) - the AST census of `def test_` on disk, which equals the
+# runner's `Ran` at that commit (`RF-8`: the two readings do not differ, and the
+# earlier note that claimed they did is corrected).
+SUITE_FLOOR = 1941
 
 # The ten themes of `R-OG-18.1`, in the order the picker offers them, and the
 # eleven selectable options of `R-OG-18.2` - the ten plus the system's own

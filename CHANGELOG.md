@@ -66,6 +66,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The four increments the validation of `v2.5.0` returned are closed **without a
+  product-code change**: its six blocking findings, `VF-1`…`VF-6`, are closed in
+  eleven test rows, in the task note and in the release record — the two documents
+  the findings block. The launched child's environment is compared
+  with **set equality** instead of `⊆`, so an allowlisted name `_environment()`
+  stops copying reddens that row instead of passing in silence (`VF-1`); the
+  authority's own module-list pair is re-read from the committed text — 24 module
+  lines, 7 of them under `orchestration/web/` and 17 outside — and the register's
+  twenty-one finding ids are held equal in the register, the task note and the
+  release record (`VF-2`, `VF-3`); every model's size and quantization cell is
+  asserted against the seeded host state (`VF-4`); and the component inventory
+  records the two missing `I2b` components, `usage-estimate` and
+  `disabled-control`, with `COMPONENT_NAMES` at thirty-nine (`VF-5`). Eleven test
+  rows were added — `tests/test_carrier_figures.py` 16 → 23,
+  `tests/test_design_checklist.py` 47 → 49, `tests/test_web_providers.py` 30 → 32
+  — and the floor `tests/test_v250_floor.py` asserts rose from 1930 to 1941 in
+  the same commit. Source: `spec/orchestrator_gui.md`, the working specification
+  of the orchestrator web interface whose `R-OG-*` clauses land in this release.
+- The launch surface has its design record (`VF-6`):
+  `docs/design/as-built/launch-surface.md` states what `GET /launch` and the
+  eleven-option theme picker do, from a measurement table of commands run in this
+  worktree and with no fence;
+  `docs/design/orchestrator-console.md` gains the eighth wireframe, `/launch`,
+  with its own page row; `docs/design/interaction-guidelines.md` §6.1 quotes the
+  five sentences of a web action's error tone in both directions; and the two
+  indexes name the new page, so `AS_BUILT_PAGES` is nine.
 - The run page's step table declares one header per cell (`I4b`, `RF-14`): the
   `data-choice-for` column that names each attempt's pair now sits under
   `Agent and model`, so six cells stand under six `<th scope="col">` headers

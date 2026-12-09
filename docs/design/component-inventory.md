@@ -38,7 +38,7 @@ and active come from the browser, and this inventory refuses to describe them as
 if we owned them. Contrast and focus-ring visibility of those states are
 `blocked (BLK-WEB-RENDER)` in the checklist.
 
-## 2. The thirty-one components
+## 2. The thirty-nine components
 
 | Component | Shipped | Default | Hover | Focus | Active | Disabled | Error | Loading |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -71,6 +71,8 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | usage-gauge | yes (`I2b`, `v2.5.0`) | one `<meter min="0" max="100">` per recorded window with its text value, its reset date, the source the reading came from and the time it was read (`R-OG-12.4`); an exhausted window renders `exhausted, refused <date>` and no meter, and a provider with no reading renders its reason and no gauge (`R-OG-17.3`) | browser-rendered, unobservable in-process (the meter's own track) | not applicable (a meter is not focusable) | not applicable (no press state) | not applicable (a recorded value is never dimmed) | not applicable (an unreadable sidecar is no reading, and the reason says so) | not applicable (the reading is in the document before it is served) |
 | provider-action | yes (`I2b`, `v2.5.0`) | `button.action` with `data-scope="provider"`, `data-action="usage"` or `"test"` and `data-name`, labelled `Read usage` or `Test` (`R-OG-17.1`, `R-OG-12.6`); the confirmed click is the dialog's, and the Test answer is written into the card's own count slot | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | `disabled` with the reason in text when the write service cannot act (`R-OG-13.5`); a disabled control is never replaced by a refusal row | the reply's code is announced in one sentence and the count slot is left as it was when the answer carries none | not applicable (the answer arrives as one JSON reply; no progress state is drawn) |
 | model-action | yes (`I2b`, `v2.5.0`) | `button.action` with `data-scope="model"`, `data-action="measure"`, `"download"` or `"uninstall"`, `data-name` and, for a download, `data-size` in gigabytes; the confirmation names the model and its size (`R-OG-13.3`) | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process (ring visibility is `blocked (BLK-WEB-RENDER)`) | browser-rendered, unobservable in-process | `disabled` with the reason in text when the write service cannot act (`R-OG-13.5`) | the reply's code is announced and the result paragraph says the action could not act; the answer's record is never invented | a download's progress limb is deferred (`RS-266`) and no percentage is drawn: the state word says `downloaded` when the pull answered |
+| usage-estimate | yes (`I2b`, `v2.5.0`) | `p.estimate`, one sentence: `{tokens} tokens used in the current window, estimate {value} drawn from exhausted windows, {runs} runs behind it ({label}; {source}).` - the tokens used, the word `estimate`, the runs behind it, its label and its source, rendered **instead of** a gauge when the provider publishes no percentage (`R-OG-12.5`) | browser-rendered, unobservable in-process (a paragraph has no pointer state of ours) | not applicable (a paragraph is not focusable) | not applicable (a paragraph has no press state) | not applicable (a paragraph is never dimmed) | the word `estimate` is what marks a derived value as derived: a provider with no reading renders its reason and no estimate, so a guessed percentage is never dressed as a measured one (`R-OG-12.5`, `R-OG-17.3`) | not applicable (the sentence is in the document before it is served) |
+| disabled-control | yes (`I2b`, `v2.5.0`) | `<button type="button" ... disabled>` followed by `Disabled: <reason>` in text (`<span class="reason">`), never an inert span that still looks pressable and never a `not in this build` row (`R-OG-13.5`); the same action on a reachable service renders as the plain button, so the two states never look alike | browser-rendered, unobservable in-process (a disabled control takes no pointer state of ours) | not applicable (a disabled button is outside the focus order) | not applicable (a disabled control has no press state) | this component **is** the disabled state: the button carries `disabled` and its reason stands beside it in text rather than in a colour (`R-OG-13.5`) | the reason sentence is the service's own wording, and the control is not replaced by a refusal row - `S1-46` retired those five rows and the check now proves their absence | not applicable (the control does not become enabled by waiting; a served page states the reason once) |
 | transcript-block | yes (`I3`, `v2.5.0`) | one step's records as readable markup (`R-OG-19.2`): a speech paragraph naming the speaker, the agent's chunks joined, a tool call on one line with its outcome and an expandable detail, a thought collapsed, an error highlighted, a stored non-JSON line labelled `RAW`, and never a JSON dump | browser-rendered, unobservable in-process | not applicable (a paragraph is not focusable) | the two `<summary>` elements are the only focusable parts, and opening one changes no state outside the block | not applicable (a transcript is never dimmed) | an error record renders in `p.rt-error` and the mask of `R-OG-5.4` replaces a secret in both views | the block grows by one appended record from the script's poll (`R-OG-19.3`); a rotated or truncated transcript is re-read rather than duplicated |
 | plan-document | yes (`I3`, `v2.5.0`) | a run's plan rendered from `docs/plans/run-<RUN_ID>-plan.md` (`R-OG-19.4`, `R-A-54`): headings from `<h3>`, lists, tables with `<th scope="col">`, prose paragraphs and fenced blocks; no link, no inline style, no executed tag, and a planted `<script>` arrives as text | browser-rendered, unobservable in-process | not applicable (a document is not focusable) | not applicable (no press state) | not applicable (a plan is never disabled) | a run without a plan states `No plan recorded for this run yet.` rather than rendering an empty block | not applicable (the file is read before the page is served; no plan is streamed) |
 | choice-column | yes (`I4b`, `v2.5.0`) | one `td` per step row carrying `data-choice-for="<run>/<step>"` and the phrase of `views_json.choice_text` - `agent <name>, model <name>` - or the constant `not recorded` for a run written before the pair existed (`R-OG-20.3`); the cell sits under its own header, `Agent and model`, so the run page's step table has six headers for six cells (`RF-14`) | not applicable (static text) | not applicable (a cell is not focusable) | not applicable (no press state) | not applicable (a recorded pair is never dimmed) | `not recorded` is the error state: an absent pair is named, never blank | not applicable (the pair is in the document before it is served) |
@@ -105,14 +107,16 @@ page, not invented here):
 shipped as the table describes them, except the marker cell, which the norm
 refused. `T3a` is the one landing that grew the set, by the three components of
 the console's questions block, and `W7` of v2.4.0 grew it by the seven components
-of the orchestrator web console and `I2b` of v2.5.0 by the three usage and action
-components, so the set is thirty-one and the `T10b` as-built
-pages describe the states of the components that ship.
+of the orchestrator web console. The v2.5.0 increments added the last thirteen:
+`I2b` the five usage and action components, `I3` the two of the readable
+transcript and the plan document, `I4b` the one pair column, `I5` the four of the
+launch surface and `I6` the one theme picker - so the set is thirty-nine and the
+`T10b` as-built pages describe the states of the components that ship.
 
 ## 4. Fail-able check and honest limits
 
 - Checked by machine: the component names of this table equal the declared set
-  of thirty-one, and none of the seven state cells is empty. Deleting a
+  of thirty-nine, and none of the seven state cells is empty. Deleting a
   component, adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
 - Not checked by machine: the `Shipped` column. It is a statement of state, not
@@ -122,10 +126,11 @@ pages describe the states of the components that ship.
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
 - Not claimed: that every state here was observed on a running surface.
-  Eighteen of the thirty-one components ship, and twelve more ship with the web
-  console of v2.4.0; the console states are quoted from
-  the code, the page states stay `browser-rendered, unobservable in-process`, and
-  the refused component is recorded as refused rather than shipped.
+  Eighteen of the thirty-nine components shipped with the two console surfaces,
+  seven with the web console of v2.4.0 and thirteen with v2.5.0, and the one the
+  norm refused never shipped at all; the console states are quoted from the code,
+  the page states stay `browser-rendered, unobservable in-process`, and the
+  refused component is recorded as refused rather than shipped.
   The three questions-block rows are quoted from section 11.5 and from the block
   the `questions` verb prints; the rendered terminal is not claimed.
 

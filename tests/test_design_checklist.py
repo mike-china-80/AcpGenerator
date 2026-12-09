@@ -170,6 +170,12 @@ COMPONENT_NAMES = frozenset(
         "usage-gauge",
         "provider-action",
         "model-action",
+        # The two components `I2b` ships that the corpus recorded nowhere
+        # (`VF-5`, `RS-334`): the estimate paragraph `R-OG-12.5` renders in place
+        # of a gauge, and the `Disabled: <reason>` sentence `R-OG-13.5` puts
+        # beside a control that cannot act.
+        "usage-estimate",
+        "disabled-control",
         # The two components `I3` of v2.5.0 ships (`RD-290`): the readable
         # transcript of `R-OG-19.2`/`19.3` and the plan document of `R-OG-19.4`.
         "transcript-block",
@@ -254,6 +260,20 @@ ERROR_CALL_RE = re.compile(
 )
 SURFACE_ERROR_CODE_RE = re.compile(r"^(?:SELECTION_|INTERACTIVE_|GENERATE_)")
 TEMPLATE_QUOTE_FLOOR = 10
+
+# The five sentences the console's only script writes when a provider, model or
+# launch action answers, quoted with the trailing space each carries in
+# `app.js`: the error tone of a web action (`VF-5`, `RS-334`). The guide must
+# quote every one of them, so an action answer that changes its wording reddens
+# here and a guide that drops a row reddens too.
+SCRIPT_PATH = REPO_ROOT / "orchestration" / "web" / "assets" / "app.js"
+WEB_ACTION_SENTENCES = (
+    "The provider action answered ",
+    "The model action answered ",
+    "The launch answered ",
+    "The action could not act: ",
+    "The launch could not act: ",
+)
 
 # The key map of Part B section 7, as the checklist reads it: the heading that
 # opens the block, the header of its key table, and the backticked key tokens.
@@ -755,6 +775,35 @@ class ToneGuideTests(unittest.TestCase):
                 "a template the guide no longer quotes must redden the check",
             )
 
+    def test_every_web_action_sentence_is_quoted_verbatim(self):
+        """`VF-5`, `RS-334`: the error tone of a web action, in both directions.
+
+        The five sentences are the script's own, so this row reads them back out
+        of `app.js` before it reads the guide: a wording that drifts in the
+        script reddens, and a guide that stops quoting one reddens as well.
+        """
+
+        script = read_text(SCRIPT_PATH)
+        self.assertTrue(script, "the script must be readable before this compares")
+        for sentence in WEB_ACTION_SENTENCES:
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, script, "the script still writes this sentence")
+        guide = read_text(DESIGN_ROOT / GUIDELINE_PAGE)
+        missing = [sentence for sentence in WEB_ACTION_SENTENCES if sentence not in guide]
+        self.assertEqual(
+            missing, [], "every web action sentence is quoted verbatim in the guide"
+        )
+
+    def test_a_dropped_web_action_row_reddens_the_same_check(self):
+        # The paired control: the guide with the launch refusal's row removed.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / GUIDELINE_PAGE
+            rewrite(page, "The launch could not act: ", "<redacted for the control>")
+            guide = read_text(page)
+            missing = [s for s in WEB_ACTION_SENTENCES if s not in guide]
+            self.assertEqual(missing, ["The launch could not act: "])
+
 
 class ChecklistTests(unittest.TestCase):
     def _rows(self, root=DESIGN_ROOT):
@@ -1167,7 +1216,7 @@ class RegistryTests(unittest.TestCase):
             len(SURFACE_PAGES), 6, "six intent pages, one per operator-facing surface"
         )
         self.assertEqual(
-            len(as_built_pages()), 8, "eight as-built pages, one marker each"
+            len(as_built_pages()), 9, "nine as-built pages, one marker each"
         )
         self.assertEqual(
             len(SHIPPED_SURFACES), 4, "four of the six surfaces ship today"
@@ -1192,14 +1241,17 @@ class RegistryTests(unittest.TestCase):
             [],
             "a pin on a page no registry declares is a dead claim",
         )
-        # The index and the renderer record are as-built pages without an intent
-        # page of their own, and they are excluded by name rather than by
-        # pattern, so a new page cannot dodge the check by looking like one.
+        # The index, the renderer record and the launch surface are as-built pages
+        # without an intent page of their own, and they are excluded by name
+        # rather than by pattern, so a new page cannot dodge the check by looking
+        # like one. The launch surface answers for `R-OG-20.1` of
+        # `spec/orchestrator_gui.md`, which is the request document and not one of
+        # the authority's six operator-facing surfaces (`VF-6`, `RS-335`).
         self.assertEqual(
             sorted(
                 set(as_built_pages())
                 - set(SURFACE_PAGES)
-                - {"index.md", "transcript-renderer.md"}
+                - {"index.md", "transcript-renderer.md", "launch-surface.md"}
             ),
             [],
             "every other as-built page answers for a declared surface",

@@ -44,6 +44,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.contracts as contracts  # noqa: E402
 import support.renderer_fixtures as renderer_fixtures  # noqa: E402
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
@@ -1100,7 +1101,14 @@ class LaunchTests(unittest.TestCase):
         )
         self.assertEqual(stub.kwargs["cwd"], str(self.workspace))
         self.assertEqual(stub.kwargs["stdin"], subprocess.DEVNULL)
-        self.assertTrue(set(stub.kwargs["env"]) <= set(bridge.LAUNCH_ENV_KEYS))
+        # `RD-295`, `VF-1`: set **equality**, never a subset. A subset accepts
+        # both directions of drift - a name `_environment()` stops copying and
+        # a name it starts adding - and the expected set is the contract's own
+        # literal (`RD-279`), compared first with the module's tuple (`L13`).
+        self.assertEqual(set(bridge.LAUNCH_ENV_KEYS), set(contracts.LAUNCH_ENV_KEYS))
+        self.assertEqual(
+            set(stub.kwargs["env"]), set(contracts.LAUNCH_ENV_KEYS) & set(os.environ)
+        )
 
     def test_the_run_id_is_the_first_stdout_line(self):
         reply = bridge.handle(self.root, self.request(), workspace=self.workspace, spawn=self.Stub())

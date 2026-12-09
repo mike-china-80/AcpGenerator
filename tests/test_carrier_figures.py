@@ -9,6 +9,11 @@ regenerates it, and a changed digit reddens this module.
 The rows this landing can already regenerate are written at `P0`; one row per
 increment joins as that increment lands (`RD-287`). A row that cannot regenerate
 its figure is not written as a figure: it carries its `BLK-` identifier instead.
+
+`S1-48`'s own paragraph promises that this module re-reads the authority's
+module-list pair, the twenty-four beside the seven (`VF-2`): :class:`ModuleListFigureTests`
+is that row, and it compares the committed list with an independent pair of
+literals in `tests/support/contracts.py` (`RD-279`).
 """
 
 import hashlib
@@ -30,6 +35,18 @@ AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
 WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
 MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
 RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
+NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
+REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+
+#: One finding identifier of the review register (`RF-1` … `RF-21`).
+FINDING_RE = re.compile(r"\bRF-\d+\b")
+
+
+def finding_number(identifier):
+    """The ordinal of a finding id, so ``RF-2`` sorts before ``RF-10``."""
+
+    return int(identifier.split("-")[1])
+
 
 #: The clauses the v2.5.0 request adds, and how many of each the two files carry:
 #: 16 has four, 17 has three, 18 has three, 19 has four and 20 has four.
@@ -37,6 +54,12 @@ REQUEST_CLAUSES = 18
 CLAUSE_RE = re.compile(r"^- R-OG-(1[6-9]|20)\.\d+ ", re.MULTILINE)
 S1_RE = re.compile(r"^\d+\. \*\*(S1-\d\d) ", re.MULTILINE)
 REQUIREMENT_RE = re.compile(r"^\*\*(R-A-\d\d) \(", re.MULTILINE)
+
+#: One module path per line, and the web surface's subset of them: the pair
+#: `S1-48` regenerates with `grep -c '^orchestration/'` beside
+#: `grep -c '^orchestration/web/*.py'` (`VF-2`).
+MODULE_LINE_RE = re.compile(r"^orchestration/[\w/]+\.py$", re.MULTILINE)
+WEB_MODULE_LINE_RE = re.compile(r"^orchestration/web/[\w/]+\.py$", re.MULTILINE)
 
 #: The release document's own verification table, and the figure pairs in it:
 #: `` `test_spec_truthup` 44 `` is one row of it, and `RF-12` is what a table
@@ -139,6 +162,103 @@ class UsageSurfaceFigureTests(unittest.TestCase):
         self.assertNotEqual(
             tuple(contracts.PROVIDERS) + ("oracle",), tuple(contracts.PROVIDERS)
         )
+
+
+class ModuleListFigureTests(unittest.TestCase):
+    """`S1-48`, `VF-2`, `RS-331`: the authority's own module-list pair, 24 beside 7.
+
+    The amendment states that this module "re-reads the pair" - the twenty-four
+    module lines of the list in Part A section 4 and the seven of them that live
+    under `orchestration/web/` - and no row of it read either figure, so the
+    sentence promised a control that did not exist. Both are re-derived here from
+    the committed list, compared with the contract's own literals, and proved
+    fail-able against a copy of the text.
+    """
+
+    def setUp(self):
+        self.text = AUTHORITY.read_text(encoding="utf-8")
+        self.lines = MODULE_LINE_RE.findall(self.text)
+        self.web = WEB_MODULE_LINE_RE.findall(self.text)
+
+    def test_the_list_carries_the_declared_number_of_modules(self):
+        self.assertEqual(len(self.lines), contracts.AUTHORITY_MODULE_COUNT, self.lines)
+        self.assertEqual(len(set(self.lines)), len(self.lines), "a module is listed once")
+
+    def test_seven_of_them_are_the_web_surface(self):
+        self.assertEqual(len(self.web), contracts.AUTHORITY_WEB_MODULE_COUNT, self.web)
+        self.assertEqual(
+            len(self.lines) - len(self.web),
+            contracts.AUTHORITY_OUTSIDE_MODULE_COUNT,
+            "seventeen outside the web surface plus those seven make the twenty-four",
+        )
+
+    def test_the_web_seven_are_the_modules_the_surface_carries(self):
+        on_disk = sorted(
+            path.relative_to(REPO_ROOT).as_posix()
+            for path in (REPO_ROOT / "orchestration" / "web").glob("*.py")
+        )
+        self.assertTrue(on_disk, "the web surface must carry files before this compares")
+        self.assertEqual(sorted(self.web), on_disk)
+
+    def test_a_changed_figure_reddens_the_pair(self):
+        # The paired control: one module line removed from a copy of the text
+        # lowers both figures, so neither equality is a tautology.
+        planted = self.text.replace("orchestration/web/document.py\n", "", 1)
+        self.assertNotEqual(planted, self.text, "the plant must change the text")
+        self.assertEqual(
+            len(MODULE_LINE_RE.findall(planted)), contracts.AUTHORITY_MODULE_COUNT - 1
+        )
+        self.assertEqual(
+            len(WEB_MODULE_LINE_RE.findall(planted)),
+            contracts.AUTHORITY_WEB_MODULE_COUNT - 1,
+        )
+
+
+class FindingIdSetTests(unittest.TestCase):
+    """`VF-3`, `RS-332`: the register, the note and the release hold one id set.
+
+    `I7`'s own criterion asks the three documents to carry the register's finding
+    ids in each direction. The register held `RF-1`…`RF-21`, the note
+    `RF-1`…`RF-19` and the release six of them, so the two findings that decided
+    `I2a`'s and `I7`'s own status had no row in the documents they block. One
+    command now reads all three.
+    """
+
+    def readings(self):
+        """``document -> {RF-n}``, the register first."""
+        return {
+            path.name: set(FINDING_RE.findall(path.read_text(encoding="utf-8")))
+            for path in (REGISTER, NOTE_DOCUMENT, RELEASE_DOCUMENT)
+        }
+
+    def test_the_register_carries_every_finding_of_the_review(self):
+        register = self.readings()[REGISTER.name]
+        self.assertEqual(
+            sorted(register, key=finding_number),
+            [f"RF-{number}" for number in range(1, contracts.REVIEW_FINDINGS + 1)],
+            "the register carries RF-1 to RF-21, once each",
+        )
+
+    def test_every_document_states_the_register_s_id_set(self):
+        register = self.readings()[REGISTER.name]
+        for name, found in self.readings().items():
+            with self.subTest(document=name):
+                self.assertEqual(
+                    sorted(found, key=finding_number),
+                    sorted(register, key=finding_number),
+                    f"{name} states the register's finding ids, both ways",
+                )
+
+    def test_a_dropped_row_reddens_the_equality(self):
+        # The paired control: the note without its `RF-20` row is one id short,
+        # which is exactly the state this class was written for.
+        register = self.readings()[REGISTER.name]
+        planted = set(FINDING_RE.findall(NOTE_DOCUMENT.read_text(encoding="utf-8")))
+        planted.discard("RF-20")
+        self.assertNotEqual(
+            sorted(planted, key=finding_number), sorted(register, key=finding_number)
+        )
+        self.assertNotIn("RF-20", planted)
 
 
 class WorkingSpecFigureTests(unittest.TestCase):
