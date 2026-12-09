@@ -1220,12 +1220,14 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   compte proposé, et `build/previews/` contient le spécimen aux cinq tailles 320, 768, 1024, 1440 et 2560 px.
 - R-OG-33.5 Pour démarrer le design d'une application, l'`ui_designer` SHALL
   toujours créer des thèmes CSS candidats : **3 dans un run `dev` et 6 dans un run
-  `prod`**. Un tiers d'entre eux (1 sur 3, 2 sur 6) SHALL être des thèmes de projet,
+  `prod`**. Ces valeurs par défaut SHALL ne pas être diminuées par le rôle, et un
+  nombre de thèmes indiqué dans la demande SHALL primer sur elles. Un tiers des
+  thèmes (1 sur 3, 2 sur 6, arrondi au supérieur, au moins 1) SHALL être des thèmes de projet,
   tirés du contexte du projet (README, nom et domaine du produit, palette existante,
   logo, terminologie, public) avec une courte justification nommant les éléments de
   contexte utilisés ; les autres sont des thèmes neutres nettement différents les uns
   des autres. Chaque thème SHALL respecter les règles de contraste du profil en clair
   et en sombre et venir avec un spécimen aux cinq tailles. *Check* :
   `build/previews/themes/` contient 3 fichiers de thème dans un run `dev` et 6 dans
-  un run `prod`, et la note de design liste lesquels sont des thèmes de projet avec
+  un run `prod` (ou le nombre indiqué par la demande), et la note de design liste lesquels sont des thèmes de projet avec
   leur justification.
