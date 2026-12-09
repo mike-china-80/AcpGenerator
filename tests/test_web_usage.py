@@ -66,6 +66,37 @@ STATUS_REPORT = "\n".join([
 ])
 
 
+def resolved(name="", **_kwargs):
+    """The absolute executable a stub child stands behind (`R-A-62`, `F16`).
+
+    `sys.executable` is the one absolute regular file every host of this suite has,
+    so a row that drives a stub child never depends on which provider CLI this
+    machine happens to carry - the `F16` rows that prove the resolution itself
+    inject their own resolver instead.
+    """
+
+    return sys.executable
+
+
+_RESOLVER = None
+#: The resolver as the module shipped it, for the row that proves the resolution
+#: itself - `setUpModule` replaces the module attribute so every other row is
+#: host-independent.
+_REAL_RESOLVER = bridge.spawnable_executable
+
+
+def setUpModule():
+    """Every child driven here is resolved, as production resolves it."""
+
+    global _RESOLVER
+    _RESOLVER = mock.patch.object(bridge, "spawnable_executable", resolved)
+    _RESOLVER.start()
+
+
+def tearDownModule():
+    _RESOLVER.stop()
+
+
 class StubChild:
     """One stub child: a fixed output, or a sleep that outlives its timeout."""
 
@@ -195,12 +226,43 @@ class ProbeEnvironmentTests(unittest.TestCase):
         planted = dict(bridge._environment(), ANTHROPIC_API_KEY="sk-ant-planted")
         self.assertNotEqual(set(planted), set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
 
-    def test_the_argv_is_the_provider_status_command_itself(self):
+    def test_the_argv_is_the_resolved_executable_and_the_status_command(self):
+        """`R-A-62`/`F16`: the child is an absolute executable, not a bare name."""
+
         spawn = StubSpawn(STATUS_REPORT.encode())
         bridge.cli_reading("anthropic", spawn=spawn)
-        self.assertEqual(
-            spawn.calls[0][0], list(bridge.PROVIDER_STATUS_COMMANDS["anthropic"])
-        )
+        command = list(bridge.PROVIDER_STATUS_COMMANDS["anthropic"])
+        self.assertEqual(spawn.calls[0][0], [sys.executable] + command[1:])
+        self.assertNotEqual(spawn.calls[0][0][0], command[0],
+                            "the bare name is never what reaches a spawn")
+
+    def test_an_unresolvable_command_spawns_nothing(self):
+        """`F16`: an executable this machine does not carry runs no child."""
+
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        windows = bridge.cli_reading("anthropic", spawn=spawn, resolve=lambda name: "")
+        self.assertEqual(windows, [])
+        self.assertEqual(spawn.calls, [], "no child, so source 2 answers instead")
+
+    def test_a_file_named_like_the_client_beside_the_service_is_not_run(self):
+        """`F16`: a `claude` in the working directory is not the operator's CLI."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            planted = Path(directory) / "claude"
+            planted.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            planted.chmod(0o755)
+            self.assertEqual(
+                _REAL_RESOLVER("claude", environ={"PATH": "."}, home=directory),
+                "",
+                "a relative PATH entry resolves against the service's own directory",
+            )
+            self.assertEqual(
+                _REAL_RESOLVER(
+                    "claude", environ={"PATH": str(planted.parent)}, home=directory
+                ),
+                str(planted),
+                "the paired control: an absolute entry does find it",
+            )
 
 
 class DeadlineBandTests(unittest.TestCase):
@@ -377,9 +439,23 @@ class ProviderActionTests(unittest.TestCase):
         )
         self.assertEqual(reply["code"], bridge.OK)
         self.assertEqual(reply["count"], 3)
+        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
         self.assertEqual(
-            spawn.calls[0][0], list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
+            spawn.calls[0][0], [sys.executable] + command[1:],
+            "`F16`: the resolved executable, then the command's own operands",
         )
+
+    def test_an_unresolvable_cli_is_refused_before_any_spawn(self):
+        """`F16`: "cannot be run" covers "not on this machine", with one sentence."""
+
+        spawn = StubSpawn(b"opus\n")
+        reply = bridge.provider_action(
+            self.root, {"provider": "anthropic", "verb": "test"}, spawn=spawn,
+            resolve=lambda name: "",
+        )
+        self.assertEqual(reply["code"], bridge.NO_VALUE)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NO_PROVIDER_CLI)
+        self.assertEqual(spawn.calls, [])
 
     def test_an_unreachable_cli_states_one_sentence(self):
         reply = bridge.provider_action(
@@ -825,6 +901,25 @@ class ClosedSetTests(unittest.TestCase):
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
                 self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
                 self.assertIn(bridge.PROVIDER_STATUS_FORMS[slug], ("status", "unverified"))
+
+    def test_the_three_tables_name_one_executable_per_client(self):
+        """`F18`: the client a card detects is the one the probe and "Test" run.
+
+        The Google card read "installed" through `agy` while its "Test" spawned
+        `antigravity`, an executable no vendor ships. The three tables now carry one
+        literal's names, and this row compares them in both directions - a rename in
+        one table alone reddens here.
+        """
+
+        self.assertEqual(set(views_json.PROVIDER_EXECUTABLES), set(bridge.PROVIDERS))
+        for slug in bridge.PROVIDERS:
+            with self.subTest(slug=slug):
+                shared = views_json.PROVIDER_EXECUTABLES[slug]
+                self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], shared)
+                self.assertEqual(bridge.PROVIDER_MODEL_COMMANDS[slug][0], shared)
+                self.assertIn(shared, views_json.PROVIDER_CLI_NAMES[slug],
+                              "detection searches the name the probe spawns")
+                self.assertEqual(views_json.PROVIDER_CLI_NAMES[slug][0], shared)
 
     def test_the_four_windows_are_the_clause_s_own(self):
         self.assertEqual(

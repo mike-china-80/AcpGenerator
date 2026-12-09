@@ -34,8 +34,9 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import bridge  # noqa: E402
-from orchestration.web import server  # noqa: E402
+from orchestration.web import server, views_json  # noqa: E402
 
 ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 
@@ -332,8 +333,24 @@ class ApplyToAllTests(unittest.TestCase):
         self.assertEqual(body.count('data-choice="model"'), 5)
 
     def test_a_picker_without_a_reason_is_not_disabled(self):
-        # The paired control: the surface disables a picker only when it says why.
-        body = server.render_launch_page("127.0.0.1:1", "OK")
+        """`F20`: both halves are declared, so this row cannot depend on the host.
+
+        The paired control is the surface's own rule: a picker is disabled only when
+        it says why. Both bodies are rendered from a declared agent list - one
+        unable to act with its reason, one able - so a machine that happens to carry
+        an agent installs nothing into the result.
+        """
+
+        with mock.patch(
+            "orchestration.web.views_json.launch_agents",
+            return_value=[("vibe", False, "the vibe executable is not on PATH")],
+        ), mock.patch(
+            "orchestration.web.views_json.launch_models",
+            return_value=([], "this agent's catalogue could not be read"),
+        ):
+            blocked = server.render_launch_page("127.0.0.1:1", "OK")
+        self.assertIn("disabled", blocked, "an agent that cannot act says so")
+        self.assertIn("the vibe executable is not on PATH", blocked)
         with mock.patch(
             "orchestration.web.views_json.launch_agents",
             return_value=[("vibe", True, "")],
@@ -342,8 +359,9 @@ class ApplyToAllTests(unittest.TestCase):
             return_value=(["measured-model"], ""),
         ):
             measured = server.render_launch_page("127.0.0.1:1", "OK")
-        self.assertIn('disabled', body, "this host cannot drive an agent")
         self.assertNotIn('data-choice="model" disabled', measured)
+        self.assertEqual(measured.count("data-choice=\"agent\""), 5)
+        self.assertNotIn("data-choice=\"agent\" disabled", measured)
 
 
 class CatalogueTests(unittest.TestCase):
@@ -382,6 +400,49 @@ class CatalogueTests(unittest.TestCase):
             }),
             encoding="utf-8",
         )
+
+    def test_the_refresh_reply_carries_the_measured_list_and_its_time(self):
+        """`F13`: the served answer to "Refresh models" is what the page renders.
+
+        The click's reply must carry `catalogue`, and `kind` with it, because the
+        page fills the step's list from `reply.catalogue` - a tier that forwards the
+        status and drops the list leaves the click blanking the very list it was
+        meant to fill. The paired control is a service reply with no `catalogue`:
+        then no such key travels at all, so a page never reads a guessed value.
+        """
+
+        running = fixtures.RunningServer(runs=1, running=False, questions=False)
+        measured = {
+            "version": 1, "kind": "vibe", "read_at": "2026-12-09T10:00:00Z",
+            "source": "listing command", "models": ["large-1", "fast-2"],
+            "exit_status": 0, "reason": "",
+        }
+        headers = {"Origin": running.origin, "Content-Type": "application/json"}
+        body = bridge.json.dumps({"verb": "refresh", "confirm": True})
+        try:
+            with mock.patch(
+                "orchestration.web.client.request",
+                return_value={"code": bridge.OK, "kind": "vibe", "catalogue": measured},
+            ):
+                status, _headers, answer = running.request(
+                    "POST", "/api/catalogue/vibe/action", headers=headers, body=body
+                )
+            self.assertEqual(status, 200, answer)
+            payload = bridge.json.loads(answer)
+            self.assertEqual(payload["catalogue"]["models"], ["large-1", "fast-2"])
+            self.assertEqual(payload["catalogue"]["read_at"], "2026-12-09T10:00:00Z")
+            self.assertEqual(payload["kind"], "vibe", "the page knows which list it got")
+            with mock.patch(
+                "orchestration.web.client.request",
+                return_value={"code": bridge.OK},
+            ):
+                status, _headers, answer = running.request(
+                    "POST", "/api/catalogue/vibe/action", headers=headers, body=body
+                )
+        finally:
+            running.close()
+        self.assertEqual(status, 200, answer)
+        self.assertNotIn("catalogue", bridge.json.loads(answer))
 
     def test_a_measured_catalogue_fills_the_combo_box_and_shows_its_time(self):
         self.write("vibe", ["large-1", "fast-2", "flash-3"])
@@ -484,15 +545,23 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(calls, [], "an unresolved name never reaches a spawn")
 
     def test_a_group_or_other_writable_executable_is_refused(self):
+        """`F20`: the behaviour is asserted first, so a broken helper cannot mask it.
+
+        The row used to assert the private helper before the behaviour, so a
+        regression in `_spawnable` reddened here as an `AttributeError` about a
+        helper and never as "the listing child ran an executable this user's group
+        can rewrite".
+        """
+
         import os
 
         if os.name == "nt":
             self.skipTest("nt reports one mode for every file (BLK-POSIX-MODE)")
         writable = self.stub_executable(mode=0o775)
-        self.assertFalse(bridge._spawnable(writable))
         self.assertIsNone(
             bridge.listing_models("opencode", spawn=lambda *a, **k: None,
-                                  resolve=lambda name: writable)
+                                  resolve=lambda name: writable),
+            "a group-writable executable is not spawnable",
         )
         self.assertTrue(bridge._spawnable(self.stub_executable()))
 
@@ -696,6 +765,88 @@ class ListingChildTests(unittest.TestCase):
         self.assertEqual(payload["source"], bridge.NO_CATALOGUE)
         self.assertIsNone(self.stored(), "nothing was written")
 
+    def measured(self):
+        """One measured catalogue to stand on, with its reading time."""
+
+        spawn, _calls = self.spawn(b"m1\nm2\n", 0)
+        bridge.agent_catalogue(self.root, "opencode", refresh=True, spawn=spawn,
+                               resolve=self.resolve, now="2026-12-09T10:00:00Z")
+        return self.stored()
+
+    def test_a_child_that_never_answers_keeps_the_previous_catalogue(self):
+        """`F14`: a timeout is a failed read, not "this agent lists nothing"."""
+
+        before = self.measured()
+
+        class Hanging:
+            returncode = None
+
+            def __init__(self, argv, **kwargs):
+                pass
+
+            def communicate(self, timeout=None):
+                raise bridge.subprocess.TimeoutExpired("opencode", timeout)
+
+            def kill(self):
+                self.returncode = -9
+
+        payload = bridge.agent_catalogue(
+            self.root, "opencode", refresh=True, spawn=Hanging, resolve=self.resolve,
+            now="2026-12-09T11:00:00Z",
+        )
+        self.assertEqual(payload["models"], ["m1", "m2"], "the last reading stands")
+        self.assertEqual(payload["read_at"], "2026-12-09T10:00:00Z",
+                         "a failed read moves no reading time")
+        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_EMPTY)
+        self.assertEqual(self.stored(), before, "no byte of the sidecar moved")
+
+    def test_an_absent_executable_keeps_the_previous_catalogue(self):
+        """`F14`: an unresolvable command is a failed read, not an empty catalogue."""
+
+        before = self.measured()
+        spawn, calls = self.spawn(b"m1\nm2\n", 0)
+        payload = bridge.agent_catalogue(
+            self.root, "opencode", refresh=True, spawn=spawn,
+            resolve=lambda name: "", now="2026-12-09T11:00:00Z",
+        )
+        self.assertEqual(calls, [], "no executable, so no child")
+        self.assertEqual(payload["models"], ["m1", "m2"])
+        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_UNRESOLVED)
+        self.assertEqual(self.stored(), before)
+
+    def test_an_answer_with_no_model_keeps_the_previous_catalogue(self):
+        """`F14`: an empty answer is not a measurement of zero models."""
+
+        before = self.measured()
+        empty, _calls = self.spawn(b"", 0)
+        payload = bridge.agent_catalogue(
+            self.root, "opencode", refresh=True, spawn=empty, resolve=self.resolve,
+            now="2026-12-09T11:00:00Z",
+        )
+        self.assertEqual(payload["models"], ["m1", "m2"])
+        self.assertEqual(payload["reason"], bridge.REFUSAL_LISTING_EMPTY)
+        self.assertEqual(self.stored(), before, "the measurement is not replaced")
+
+    def test_a_kind_with_no_listing_command_does_not_erase_a_measurement(self):
+        """`F14`: the three outcomes are told apart - this one is "no command"."""
+
+        self.assertEqual(bridge.listing_reading("claude")[2], bridge.LISTING_NO_COMMAND)
+        self.assertEqual(
+            bridge.listing_reading("opencode", spawn=lambda *a, **k: None,
+                                   resolve=lambda name: "")[2],
+            bridge.LISTING_UNRESOLVED,
+        )
+        self.assertEqual(
+            bridge.listing_reading("opencode", spawn=lambda *a, **k: None,
+                                   resolve=lambda name: "/nonexistent/x")[2],
+            bridge.LISTING_UNRESOLVED,
+        )
+        empty, _calls = self.spawn(b"", 0)
+        self.assertEqual(
+            bridge.listing_reading("opencode", spawn=empty, resolve=self.resolve)[2],
+            bridge.LISTING_FAILED,
+        )
+
     def test_the_kind_is_a_closed_set_on_the_read_and_the_write_path(self):
         """`F10`: a URL segment is not a file name, on either tier."""
 
@@ -770,6 +921,38 @@ class RoleSectionTests(unittest.TestCase):
     def test_no_roles_on_this_machine_renders_no_section(self):
         body = self.body(roles=())
         self.assertEqual(body.count("<details"), 0)
+
+    def test_a_client_that_cannot_receive_a_pair_has_the_role_disabled(self):
+        """`R-OG-20.7`'s disabled limb, asserted on the form alone (`F15`).
+
+        A client marked incapable - one whose own command line selects no model -
+        keeps its option, disabled, carrying the one reason sentence, and the role's
+        model field renders disabled with that same sentence. The paired control is
+        the shipped form: with both offered clients capable, no role field is
+        disabled, so this row cannot pass on a renderer that disables nothing.
+        """
+
+        from orchestration import state
+
+        shipped = self.body()
+        self.assertNotIn('data-role-part="model" value="" disabled', shipped)
+        self.assertNotIn("cannot run a role on a model", shipped)
+        incapable = [("claude", True, "")]
+        with mock.patch.object(views_json, "launch_agents", return_value=incapable):
+            body = server.render_launch_page(
+                "127.0.0.1:1", "OK", roles=("analyst",)
+            )
+        self.assertIn('<option value="claude" disabled>', body)
+        self.assertIn(
+            "cannot run a role on a model other than its session", body
+        )
+        self.assertIn(
+            'data-role="analyst" data-role-part="model" value="" disabled', body
+        )
+        self.assertEqual(body.count("<span class=\"reason\">Disabled: The claude client"),
+                         1, "one sentence, on the role's own controls")
+        self.assertTrue(state.role_pair_refusal("claude"))
+        self.assertEqual(state.role_pair_refusal("vibe"), "")
 
     def test_the_summary_is_keyboard_reachable_and_sized(self):
         css = (ASSETS / "app.css").read_text(encoding="utf-8")

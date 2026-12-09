@@ -31,7 +31,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.contracts as contracts  # noqa: E402
-from orchestration import delivery, pins  # noqa: E402
+from orchestration import bridge, delivery, pins  # noqa: E402
 
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
 WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
@@ -96,7 +96,11 @@ FIGURE_PAIR = re.compile(r"`(test_[a-z0-9_]+)` (\d+)")
 CENSUS_SECTION = re.compile(
     r"^### The [0-9.]+ census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
 )
-CENSUS_ROW = re.compile(r"^\| `(test_[a-z0-9_]+)` \| (\d+) OK \|", re.MULTILINE)
+#: `F20`: a row's count **and** the verdict word it prints. The row used to read the
+#: count alone, so a record that said `FAILED` satisfied it.
+CENSUS_ROW = re.compile(
+    r"^\| `(test_[a-z0-9_]+)` \| (\d+) (OK|FAILED)[^|]*\|", re.MULTILINE
+)
 
 
 def release_figures(text=None):
@@ -122,7 +126,27 @@ def census_figures(text=None):
     section = CENSUS_SECTION.search(text)
     if section is None:
         return {}
-    return {name: int(count) for name, count in CENSUS_ROW.findall(section.group(1))}
+    return {
+        name: int(count)
+        for name, count, _status in CENSUS_ROW.findall(section.group(1))
+    }
+
+
+def census_verdicts(text=None):
+    """The verdict word each row of the census table prints, as `{module: word}`.
+
+    `F20`: the count alone is not the claim - the column beside it says the module
+    **passed**, and a red module used to satisfy its row.
+    """
+
+    text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+    section = CENSUS_SECTION.search(text)
+    if section is None:
+        return {}
+    return {
+        name: status
+        for name, _count, status in CENSUS_ROW.findall(section.group(1))
+    }
 
 
 def census_of(module):
@@ -485,6 +509,28 @@ class CitationAnchorTests(unittest.TestCase):
                 self.assertLessEqual(last, lines, f"{document} cites {name}:{last}, past its end")
                 self.assertLessEqual(first, last, f"{document} cites {name}:{first}-{last} backwards")
 
+    def test_each_document_cites_at_least_one_anchor(self):
+        """`F20`: the sweep is per document, so a carrier with no anchor reddens.
+
+        The aggregate row only counted anchors over seven documents together, and
+        the two `v2.6.0` carriers carried none at all: a stale anchor there could
+        not exist because no anchor there existed. Each document now states at
+        least one, and the plant strips the note's anchors to redden exactly that.
+        """
+
+        by_document = {}
+        for document, name, first, _last in self.anchors():
+            by_document.setdefault(document, set()).add(f"{name}:{first}")
+        for path in self.DOCUMENTS:
+            with self.subTest(document=path.name):
+                self.assertIn(path.name, by_document,
+                              f"{path.name} cites no path:line anchor")
+        text = read(NOTE_DOCUMENT)
+        stripped = self.ANCHOR.sub("a module", text)
+        self.assertNotEqual(stripped, text, "the plant must change the document")
+        self.assertEqual(self.ANCHOR.findall(stripped), [],
+                         "with no anchor left, the note's own row reddens")
+
     def test_a_stale_anchor_reddens_the_row(self):
         # The paired control: the note's live anchor in `tests/test_web_service.py`
         # moved past the end of that module reddens this row, and so does a module
@@ -504,6 +550,66 @@ class CitationAnchorTests(unittest.TestCase):
         self.assertIn(11088, moved)
         self.assertEqual([anchor for anchor in moved if anchor > lines], [11088])
         self.assertIsNone(self.resolve("test_web_service_gone.py"))
+
+
+class UsageFormTableTests(unittest.TestCase):
+    """`F20`: the note's seven-row usage table is regenerated from the tables.
+
+    The note and the release publish "the form that worked" per provider - a figure
+    no row reproduced, so a provider added, renamed or re-pointed left it standing.
+    One row per card, in the card order, and each row's own cells are compared with
+    the command, the data file and the load-time admission this tree declares.
+    """
+
+    HEADING = "## The three usage forms, measured per provider"
+    ROW = re.compile(r"^\| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$",
+                     re.MULTILINE)
+
+    def rows(self, text=None):
+        """``[[six cells]]`` for the seven data rows of the table, in the card order."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+        start = text.find(self.HEADING)
+        self.assertNotEqual(start, -1, "the note must carry the table's own section")
+        body = text[start:].split("\n## ", 1)[0]
+        found = [cell for cell in self.ROW.findall(body)]
+        return [
+            list(cells) for cells in found
+            if cells[0].strip().lower() != "provider"
+            and not all(set(cell.strip()) <= {"-", ":"} for cell in cells)
+        ]
+
+    def test_the_table_carries_one_row_per_card_in_the_card_order(self):
+        rows = self.rows()
+        self.assertEqual(len(rows), len(bridge.PROVIDERS), "one row per card")
+        for row, slug in zip(rows, bridge.PROVIDERS):
+            with self.subTest(provider=slug):
+                command = bridge.PROVIDER_STATUS_COMMANDS[slug]
+                data = bridge.PROVIDER_DATA_FILES[slug]
+                self.assertIn(command[0], row[2], "the executable the row names")
+                self.assertIn(command[-1], row[2], "the operand the row names")
+                self.assertIn(data, row[3], "the data file the row names")
+                self.assertIn("declined at load", row[4],
+                              "`S1-50`: source 3 is declined on a page load")
+
+    def test_a_reordered_row_reddens_the_table(self):
+        """The paired control: the order is the card order, not any order."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        rows = self.rows(text)
+        first = "| " + " | ".join(rows[0]) + " |"
+        second = "| " + " | ".join(rows[1]) + " |"
+        planted = text.replace(first, "\u0000", 1).replace(second, first, 1).replace(
+            "\u0000", second, 1
+        )
+        self.assertNotEqual(planted, text)
+        swapped = self.rows(planted)
+        self.assertEqual(swapped[0], rows[1], "the plant moved the first two rows")
+        self.assertNotEqual(swapped[0][2], rows[0][2])
+        self.assertNotEqual(
+            bridge.PROVIDER_STATUS_COMMANDS[bridge.PROVIDERS[0]][0],
+            rows[1][2].split("`")[1] if "`" in rows[1][2] else rows[1][2],
+        )
 
 
 class WorkingSpecFigureTests(unittest.TestCase):
@@ -624,6 +730,8 @@ class CensusTableFigureTests(unittest.TestCase):
         self.assertGreaterEqual(
             len(figures), 40, "the table must be read before its counts are compared"
         )
+        verdicts = census_verdicts()
+        self.assertEqual(sorted(verdicts), sorted(figures), "one verdict per row")
         for module, stated in sorted(figures.items()):
             with self.subTest(module=module):
                 self.assertTrue(
@@ -633,6 +741,14 @@ class CensusTableFigureTests(unittest.TestCase):
                 self.assertGreater(stated, 0)
                 self.assertEqual(
                     census_of(module), stated, f"the census table states {stated}"
+                )
+                self.assertEqual(
+                    collected(module), stated,
+                    "the runner collects the number the row states",
+                )
+                self.assertEqual(
+                    verdicts[module], "OK",
+                    "`F20`: the row prints the verdict, and a red module cannot",
                 )
 
     def test_a_changed_census_digit_reddens_the_row(self):
@@ -651,6 +767,20 @@ class CensusTableFigureTests(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertEqual(figures[module], 999)
                 self.assertNotEqual(census_of(module), figures[module])
+
+    def test_a_changed_verdict_word_reddens_the_row(self):
+        """`F20`: the verdict column is read too, so `FAILED` cannot pass as `OK`."""
+
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        module = "test_web_providers"
+        stated = census_figures(text)[module]
+        old = f"| `{module}` | {stated} OK |"
+        self.assertIn(old, text)
+        planted = text.replace(old, f"| `{module}` | {stated} FAILED |", 1)
+        self.assertEqual(census_verdicts(planted)[module], "FAILED")
+        self.assertEqual(census_verdicts(text)[module], "OK")
+        self.assertEqual(census_figures(planted)[module], stated,
+                         "the count is unchanged: only the verdict moved")
 
 
 class ShippedRecordTests(unittest.TestCase):

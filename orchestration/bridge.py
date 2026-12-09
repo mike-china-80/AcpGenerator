@@ -201,17 +201,20 @@ LAUNCH_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "HOME", "LANG")
 PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi")
 
 #: The status command of each provider's own CLI (`R-OG-17.1`): the argv that
-#: reports the limits without an interactive terminal. `unverified` is the form's
-#: measured state today - no installed CLI was run against it (`RS-265`), and the
-#: reading records which source answered, never a form that was not tried.
+#: reports the limits without an interactive terminal. The **executable** of every
+#: row comes from `views_json.PROVIDER_EXECUTABLES`, the one literal detection, the
+#: probe and "Test" share, so a renamed client cannot be searched under one name and
+#: spawned under another (`F18`). `unverified` is the form's measured state today -
+#: no installed CLI was run against it (`RS-265`), and the reading records which
+#: source answered, never a form that was not tried.
 PROVIDER_STATUS_COMMANDS = {
-    "anthropic": ("claude", "-p", "/usage"),
-    "google": ("agy", "--usage"),
-    "openai": ("codex", "usage"),
-    "mistral": ("vibe", "usage"),
-    "openrouter": ("opencode", "usage"),
-    "qwen": ("qwen", "usage"),
-    "kimi": ("kimi", "usage"),
+    "anthropic": (views_json.PROVIDER_EXECUTABLES["anthropic"], "-p", "/usage"),
+    "google": (views_json.PROVIDER_EXECUTABLES["google"], "--usage"),
+    "openai": (views_json.PROVIDER_EXECUTABLES["openai"], "usage"),
+    "mistral": (views_json.PROVIDER_EXECUTABLES["mistral"], "usage"),
+    "openrouter": (views_json.PROVIDER_EXECUTABLES["openrouter"], "usage"),
+    "qwen": (views_json.PROVIDER_EXECUTABLES["qwen"], "usage"),
+    "kimi": (views_json.PROVIDER_EXECUTABLES["kimi"], "usage"),
 }
 PROVIDER_STATUS_FORMS = {slug: "unverified" for slug in PROVIDERS}
 
@@ -227,15 +230,11 @@ PROVIDER_DATA_FILES = {
     "kimi": ".kimi/usage.json",
 }
 
-#: The model-listing argv of each CLI, for `R-OG-12.6`'s "Test".
+#: The model-listing argv of each CLI, for `R-OG-12.6`'s "Test". The executable is
+#: the shared literal, so the card that reads "installed" and the child that counts
+#: the models name the same client (`F18`).
 PROVIDER_MODEL_COMMANDS = {
-    "anthropic": ("claude", "models"),
-    "google": ("antigravity", "models"),
-    "openai": ("codex", "models"),
-    "mistral": ("vibe", "models"),
-    "openrouter": ("opencode", "models"),
-    "qwen": ("qwen", "models"),
-    "kimi": ("kimi", "models"),
+    slug: (views_json.PROVIDER_EXECUTABLES[slug], "models") for slug in PROVIDERS
 }
 
 #: The four usage windows of `R-OG-12.4`, in the order a card renders them.
@@ -608,7 +607,8 @@ def _workspace(workspace, root):
     return Path(workspace) if workspace is not None else Path(root).parent
 
 
-def handle(root, request, workspace=None, spawn=None, now=None, interface=None):
+def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
+           resolve=None):
     """One request, one response: the protocol's whole dispatch, socket-free.
 
     Every mutating action needs an explicit `confirm: true` (`R-OG-8.1`) - except
@@ -635,13 +635,14 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None):
         if action == "rotate":
             return rotate(root, request)
         if action == "usage":
-            return probe_usage(root, request, spawn=spawn, now=now, interface=interface)
+            return probe_usage(root, request, spawn=spawn, now=now, interface=interface,
+                               resolve=resolve)
         if action == "provider":
-            return provider_action(root, request, spawn=spawn)
+            return provider_action(root, request, spawn=spawn, resolve=resolve)
         if action == "model":
             return model_action(root, request)
         if action == "catalogue":
-            return catalogue_action(root, request, spawn=spawn)
+            return catalogue_action(root, request, spawn=spawn, resolve=resolve)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -1123,19 +1124,26 @@ def interface_reading(slug, port, path="/usage", host=OLLAMA_HOST,
     return _windows_from_disk(payload)
 
 
-def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
+def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
     """Source 1: what the provider's own CLI reports (`R-OG-17.1`).
 
     The child receives the minimal environment, no stdin and a bounded wait: a CLI
     that never answers is killed and the source states no window, so a probe never
-    holds the service (`R-OG-17.3`).
+    holds the service (`R-OG-17.3`). `R-A-62`/`F16`: the command is resolved to an
+    absolute executable before the spawn - this runs on every `/providers` load, so
+    a bare name would execute whatever `PATH` or the working directory happens to
+    hold - and an unresolvable command spawns nothing.
     """
 
-    spawn = subprocess.Popen if spawn is None else spawn
     argv = list(PROVIDER_STATUS_COMMANDS[slug])
+    resolver = resolve or spawnable_executable
+    executable = resolver(argv[0])
+    if not executable:
+        return []
+    spawn = subprocess.Popen if spawn is None else spawn
     try:
         child = spawn(
-            argv,
+            [executable] + argv[1:],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -1158,7 +1166,7 @@ def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
 
 
 def usage_reading(slug, spawn=None, home=None, interface=None,
-                  timeout=STATUS_TIMEOUT_SECONDS):
+                  timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
     """One reading for one provider, sources in the clause's own order (`R-OG-17.1`).
 
     The status command first, the data the CLI keeps here next, the documented
@@ -1170,7 +1178,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
     """
 
     sources = (
-        (SOURCE_CLI, cli_reading(slug, spawn=spawn, timeout=timeout)),
+        (SOURCE_CLI, cli_reading(slug, spawn=spawn, timeout=timeout, resolve=resolve)),
         (SOURCE_DISK, disk_reading(slug, home=home)),
         (
             SOURCE_INTERFACE,
@@ -1263,7 +1271,7 @@ def _last_read(root, slug):
 
 
 def probe_usage(root, request, spawn=None, home=None, interface=None,
-                timeout=STATUS_TIMEOUT_SECONDS, now=None):
+                timeout=STATUS_TIMEOUT_SECONDS, now=None, resolve=None):
     """`usage`: read one provider's usage and persist it (`R-OG-17.1`, `S1-50`).
 
     Two admissions, one route. A **page load** reaches this without a
@@ -1302,7 +1310,8 @@ def probe_usage(root, request, spawn=None, home=None, interface=None,
             }
         interface = None
     reading = usage_reading(
-        slug, spawn=spawn, home=home, interface=interface, timeout=timeout
+        slug, spawn=spawn, home=home, interface=interface, timeout=timeout,
+        resolve=resolve,
     )
     _stamp(root, slug, clock)
     if reading["windows"]:
@@ -1384,6 +1393,24 @@ REFUSAL_LISTING_FAILED = (
     "The agent's listing command exited with status {status}; its output is not a "
     "catalogue, so the last reading stands."
 )
+#: `F14`: the five readings of one listing attempt, so a read that failed is never
+#: mistaken for "this agent has no listing command" - the confusion that let a
+#: failed read overwrite a measured catalogue.
+LISTING_NO_COMMAND = "no listing command"
+LISTING_UNRESOLVED = "no executable"
+LISTING_FAILED = "read failed"
+LISTING_STATUS = "exited with a status"
+LISTING_ANSWERED = "answered"
+#: `R-A-62`: a read that answered no list names why, in the last catalog's own
+#: `reason`, and the measurement it did not replace keeps its reading time.
+REFUSAL_LISTING_UNRESOLVED = (
+    "The agent's listing command is not a spawnable executable on this machine, so "
+    "no catalogue was read and the last reading stands."
+)
+REFUSAL_LISTING_EMPTY = (
+    "The agent's listing command answered no model, so no catalogue was written and "
+    "the last reading stands."
+)
 
 
 def executable_path(name, environ=None, home=None):
@@ -1438,25 +1465,49 @@ def _spawnable(path):
     return not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
 
 
+def spawnable_executable(name, environ=None, home=None):
+    """The absolute executable of ``name`` on this machine, or ``""`` (`R-A-62`).
+
+    The one resolver every child of this tier goes through: the listing child
+    (`R-A-62`), the usage probe (`R-OG-17.1`) and a provider's "Test"
+    (`R-OG-12.6`). A bare name is whatever `PATH` says *when the service runs*, and
+    the service is not the operator's shell: a `claude` sitting in the working
+    directory - the operator's checkout - would be executed on every `/providers`
+    load (`F16`). So the name is resolved to an absolute regular file no group or
+    other user may write, and an unresolvable name is refused before any child.
+    """
+
+    path = executable_path(name, environ=environ, home=home)
+    return path if path and _spawnable(path) else ""
+
+
 def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,
                     environ=None, home=None):
-    """``(models, exit_status)`` of one agent's own listing command (`R-A-62`).
+    """``(models, exit_status, outcome)`` of one agent's listing command (`R-A-62`).
 
     Only a kind in :data:`AGENT_MODEL_COMMANDS` is spawned: the others take no such
     subcommand on this host, so running one would be a child that answers an error
-    (`S1-53`). ``models`` is ``None`` when no child answered with a list, and
-    ``exit_status`` is that child's own status - ``None`` when no child ran. A
-    non-zero exit answers no list whatever it printed, so a failing child cannot
-    overwrite a catalogue that was measured (`RD-506`).
+    (`S1-53`). ``models`` is ``None`` unless a child answered with a list, and
+    ``exit_status`` is that child's own status - ``None`` when no child ran.
+
+    The **outcome** is what tells the three readings apart, because "no listing
+    command" and "a read that failed" both answer no list and only one of them may
+    replace a measurement (`F14`): :data:`LISTING_NO_COMMAND` when the kind has no
+    command at all, :data:`LISTING_UNRESOLVED` when its executable is not on this
+    machine, :data:`LISTING_FAILED` when the child could not be spawned or never
+    answered, :data:`LISTING_STATUS` when it exited non-zero, and
+    :data:`LISTING_ANSWERED` when it printed a report this build may read.
     """
 
     argv = AGENT_MODEL_COMMANDS.get(kind)
     if argv is None:
-        return None, None
+        return None, None, LISTING_NO_COMMAND
     resolver = resolve or (lambda name: executable_path(name, environ=environ, home=home))
     executable = resolver(argv[0])
-    if not executable or not _spawnable(executable):
-        return None, None
+    if not executable:
+        return None, None, LISTING_UNRESOLVED
+    if not _spawnable(executable):
+        return None, None, LISTING_UNRESOLVED
     spawn = subprocess.Popen if spawn is None else spawn
     try:
         child = spawn(
@@ -1467,7 +1518,7 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
             env=_environment(),
         )
     except OSError:
-        return None, None
+        return None, None, LISTING_FAILED
     try:
         output, _error = child.communicate(timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
@@ -1476,19 +1527,22 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
             child.communicate(timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             pass
-        return None, None
+        return None, None, LISTING_FAILED
     status = getattr(child, "returncode", None)
     if isinstance(output, bytes):
         output = output.decode("utf-8", "replace")
     if status is not None and status != 0:
-        return None, status
-    return [line.strip() for line in (output or "").splitlines() if line.strip()], status
+        return None, status, LISTING_STATUS
+    models = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    if not models:
+        return None, status, LISTING_FAILED
+    return models, status, LISTING_ANSWERED
 
 
 def listing_models(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None):
     """The models one agent's listing command reports, or ``None`` (`S1-53`)."""
 
-    models, _status = listing_reading(
+    models, _status, _outcome = listing_reading(
         kind, spawn=spawn, timeout=timeout, resolve=resolve
     )
     return models
@@ -1506,35 +1560,34 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
     `R-A-62`: the child's exit status is recorded beside the reading time, and a
     child that failed writes no model list - the previous catalogue stands and the
     reason names the status, so a probe that errored cannot erase a measurement.
+
+    `F14`: "a read that failed writes no partial catalogue" holds for the **whole**
+    class, so the outcome of the attempt decides, not the mere absence of a list. A
+    non-zero status, a child that never answered, an unresolvable executable and an
+    answer with no model in it all keep the stored measurement (with its reading
+    time) and record why; only a listing that answered, or the agent's own config
+    file as the clause's second form, writes a catalogue.
     """
 
-    if not refresh:
-        stored = read_catalogue(root, kind)
-        if stored is not None:
-            return stored
-    models, status = listing_reading(kind, spawn=spawn, resolve=resolve)
-    if status is not None and status != 0:
-        previous = read_catalogue(root, kind)
-        reason = REFUSAL_LISTING_FAILED.format(status=status)
-        if previous is not None:
-            return dict(previous, exit_status=status, reason=reason)
-        return {
-            "version": CATALOGUE_VERSION,
-            "kind": kind,
-            "read_at": "",
-            "source": NO_CATALOGUE,
-            "models": [],
-            "exit_status": status,
-            "reason": reason,
-        }
+    previous = read_catalogue(root, kind)
+    if not refresh and previous is not None:
+        return previous
+    models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
+    if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_UNRESOLVED):
+        if outcome == LISTING_STATUS:
+            reason = REFUSAL_LISTING_FAILED.format(status=status)
+        elif outcome == LISTING_UNRESOLVED:
+            reason = REFUSAL_LISTING_UNRESOLVED
+        else:
+            reason = REFUSAL_LISTING_EMPTY
+        return _kept_catalogue(root, kind, previous, status, reason)
     source = CATALOGUE_SOURCE_LISTING
     reason = ""
     if models is None:
         models = config_models(kind, home=home)
         source = CATALOGUE_SOURCE_CONFIG
         if not models:
-            source = NO_CATALOGUE
-            reason = REFUSAL_NO_CATALOGUE
+            return _kept_catalogue(root, kind, previous, status, REFUSAL_NO_CATALOGUE)
     payload = {
         "version": CATALOGUE_VERSION,
         "kind": kind,
@@ -1546,6 +1599,29 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
     }
     write_json_owner_only(catalogue_path(root, kind), payload)
     return payload
+
+
+def _kept_catalogue(root, kind, previous, status, reason):
+    """The catalogue a failed read leaves behind, with the reason it names.
+
+    A measured catalogue is **returned unchanged but for the reason and the exit
+    status**: its models stay, its reading time stays, and no byte is written, so a
+    failed read cannot move a figure a card renders (`F14`). With nothing stored,
+    the answer is this build's own empty shape - never a written sidecar - so the
+    next load measures again instead of reading a failure as a measurement.
+    """
+
+    if previous is not None:
+        return dict(previous, exit_status=status, reason=reason)
+    return {
+        "version": CATALOGUE_VERSION,
+        "kind": kind,
+        "read_at": "",
+        "source": NO_CATALOGUE,
+        "models": [],
+        "exit_status": status,
+        "reason": reason,
+    }
 
 
 def catalogue_action(root, request, spawn=None, resolve=None):
@@ -1625,12 +1701,15 @@ def provider_choice(root, request):
     return {"code": OK, "provider": slug, "mode": mode}
 
 
-def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
+def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS,
+                    resolve=None):
     """"Test": the number of models the provider's CLI detects (`R-OG-12.6`).
 
     A CLI that cannot be run answers :data:`NO_VALUE` with one sentence; the card
     renders its state and one sanitized `Error: ` line rather than a count it did
-    not measure.
+    not measure. `R-A-62`/`F16`: the command is resolved to an absolute executable
+    first, so "cannot be run" covers "the name is not on this machine" as well as
+    "the child refused", and no bare name reaches a spawn.
     """
 
     slug = request.get("provider")
@@ -1641,10 +1720,15 @@ def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
         return provider_choice(root, request)
     if verb != "test":
         return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
+    argv = list(PROVIDER_MODEL_COMMANDS[slug])
+    resolver = resolve or spawnable_executable
+    executable = resolver(argv[0])
+    if not executable:
+        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
     spawn = subprocess.Popen if spawn is None else spawn
     try:
         child = spawn(
-            list(PROVIDER_MODEL_COMMANDS[slug]),
+            [executable] + argv[1:],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

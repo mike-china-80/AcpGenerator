@@ -2,12 +2,16 @@
 
 as-built: launch-surface
 
-**As-built record, not design intent.** This page records two subjects that
-shipped in v2.5.0 and were designed nowhere: `GET /launch` of the orchestrator
-console (`R-OG-20.1`, `R-OG-20.2`, `R-OG-20.4`) and the eleven-option theme
-picker every page carries (`R-OG-18.1`, `R-OG-18.2`). The design intent is
+**As-built record, not design intent.** This page records two subjects of the
+orchestrator console that were designed nowhere: `GET /launch` (`R-OG-20.1`,
+`R-OG-20.2`, `R-OG-20.4`, and - since v2.6.0 - `R-OG-20.5`, `R-OG-20.6`,
+`R-OG-20.7` and `R-OG-21.1`) and the eleven-option theme picker every page
+carries (`R-OG-18.1`, `R-OG-18.2`). The launch half shipped in v2.5.0; the
+increments of v2.6.0 moved it, so every anchor below was measured again on this
+build rather than carried over. The design intent is
 [`../orchestrator-console.md`](../orchestrator-console.md)'s eighth wireframe and
-the two component rows `launch-form` and `theme-picker` of
+the component rows `launch-form`, `step-picker`, `apply-to-all`,
+`availability-list`, `role-model-section`, `role-pairs` and `theme-picker` of
 [`../component-inventory.md`](../component-inventory.md); this page catches the
 record up with the build and repairs no code.
 
@@ -27,29 +31,35 @@ printed in this worktree.
 
 | Subject | Command run in this worktree | Observed |
 | --- | --- | --- |
-| the route | `grep -n '"/launch"' orchestration/web/server.py` | four lines: `83:    ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),`; `355:    ("/launch", "Launch"),` in the navigation; `373:    "/launch": "Launch a run",` in the page titles; `770:        _template(), "/launch", body, footer(aside_verdict(authority, verdict))` |
-| the page function | `grep -n "def render_launch_page" orchestration/web/server.py` | `670:def render_launch_page(authority, verdict, service=None):` - one function, five pickers, no `<form>` |
-| the entry point | `grep -n 'new-run' orchestration/web/server.py` | `783:        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'` - one `<a>`, emitted by `new_run_link()` at line 774 and called once, at line 1127 |
+| the route | `grep -n '"/launch"' orchestration/web/server.py` | four lines: `83:    ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),`; `359:    ("/launch", "Launch"),` in the navigation; `377:    "/launch": "Launch a run",` in the page titles; `923:        _template(), "/launch", body, footer(aside_verdict(authority, verdict))` |
+| the page function | `grep -n "def render_launch_page" orchestration/web/server.py` | `744:def render_launch_page(authority, verdict, service=None, root=None, roles=()):` - one function, five pickers, one role section, no `<form>`; the route hands it the service state, the state root and the role ids of `agents/` at lines 1770 to 1775 |
+| the entry point | `grep -n 'new-run' orchestration/web/server.py` | `936:        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'` - one `<a>`, emitted by `new_run_link()` at line 927 and called once, at line 1373 |
 | the five steps | `grep -n '^LAUNCH_STEPS' orchestration/backends.py` | `26:LAUNCH_STEPS = tuple(step for step in AGENT_STEPS if step != "approval")`, and `15:AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")` - five pickers, not six |
-| the five picker fieldsets | `grep -c 'fieldset class="one-step"' orchestration/web/server.py` | `1` - one template, emitted once per step by the loop at lines 702-720, each with `<legend>` naming its step and a labelled `select` for the agent and a labelled `input` for the model, both carrying `data-step` and `data-choice` |
-| the picker group | `grep -n 'id="step-picker"' orchestration/web/server.py` | `722:        '<fieldset class="step-picker" id="step-picker">'`, whose legend reads `Agent and model per step` |
-| the flow fieldset | `grep -n 'legend>Flow' orchestration/web/server.py` | `740:        "<legend>Flow</legend>"`, inside `fieldset#launch-form` |
-| the spec-file input | `grep -n 'id="launch-spec"' orchestration/web/server.py` | `742:        '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'`, labelled `Spec file under spec/` |
-| the phase select | `grep -n 'id="launch-phase"' orchestration/web/server.py` | `744:        '<select id="launch-phase"><option value="dev">dev</option>'` - the two options are `dev` and `prod` |
-| the typed request | `grep -n 'textarea id="launch-request" disabled' orchestration/web/server.py` | `747:        '<textarea id="launch-request" disabled></textarea></p>'` - disabled in the served markup, with `p.reason` beneath it carrying `Disabled: a typed request is not proven off-line through the service yet; launch a spec file (RS-268).` |
-| the default control | `grep -n 'id="apply-to-all"' orchestration/web/server.py` | `725:        '<input type="checkbox" id="apply-to-all"></p>'`, labelled `Apply to all five steps`, inside `fieldset#step-picker` |
-| the answer node | `grep -n 'id="launch-result"' orchestration/web/server.py` | `767:        '<p id="launch-result"></p>'` - an empty paragraph, and no `aria-live` attribute on it in the served markup |
-| the shipped half costs one command | `./.venv/Scripts/python.exe -m unittest tests.test_web_launch tests.test_web_themes` | `Ran 29 tests in 0.127s` then `OK` - the served half is measured in process; the spawn half needs `AF_UNIX`, which this host does not carry (`BLK-AF-UNIX`, `RS-276`) |
+| the five picker fieldsets | `grep -c 'fieldset class="one-step"' orchestration/web/server.py` | `1` - one template, emitted once per step by the loop at lines 798 to 837: the `<legend>` of line 814 names the step, a labelled agent `select` and a labelled model `input` carry `data-step` and `data-choice` (lines 815 to 821), the offered list is `datalist#models-<step>` (line 822) and the catalogue note is `p.catalogue[data-catalogue-for]` (lines 823 to 828) |
+| the picker group | `grep -n 'id="step-picker"' orchestration/web/server.py` | `839:        '<fieldset class="step-picker" id="step-picker">'`, whose legend reads `Agent and model per step` (line 840) |
+| the flow fieldset | `grep -n 'legend>Flow' orchestration/web/server.py` | `889:        "<legend>Flow</legend>"`, inside `fieldset#launch-form`, opened at line 888 |
+| the spec-file input | `grep -n 'id="launch-spec"' orchestration/web/server.py` | `891:        '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'`, labelled `Spec file under spec/` (line 890) |
+| the phase select | `grep -n 'id="launch-phase"' orchestration/web/server.py` | `893:        '<select id="launch-phase"><option value="dev">dev</option>'` - the two options are `dev` and `prod` (line 894) |
+| the Branch field (`R-OG-21.1`) | `grep -n 'id="launch-branch"' orchestration/web/server.py` | `899:        '<input type="text" id="launch-branch" placeholder="task/&lt;id&gt;"></p>'`, labelled `Branch` (line 898); the sentence beneath it (lines 900 to 902) says a request begins on its own task branch and that an empty field lets the console derive the name |
+| the typed request | `grep -n 'textarea id="launch-request" disabled' orchestration/web/server.py` | `904:        '<textarea id="launch-request" disabled></textarea></p>'` - disabled in the served markup, with `p.reason` beneath it (lines 905 to 906) carrying `Disabled: a typed request is not proven off-line through the service yet; launch a spec file (RS-268).` |
+| the default control | `grep -n 'id="apply-to-all"' orchestration/web/server.py` | `842:        '<input type="checkbox" id="apply-to-all"></p>'`, labelled `Apply to all five steps` (line 841), inside `fieldset#step-picker` |
+| the catalogue and its Refresh (`R-OG-20.5`) | `grep -n 'Refresh models' orchestration/web/server.py` | `833:                f' data-route="/api/catalogue/{_escape(kind)}/action">Refresh models'` - one button per step, inside that step's `fieldset.one-step` (lines 830 to 834), carrying `data-action="refresh"`, `data-scope="catalogue"`, `data-name="<kind>"`, `data-step="<step>"` and the route `data-route="/api/catalogue/{kind}/action"`; the note it refreshes states the reading time as `Read from <source> at <time>.` (line 825), and an unreadable catalogue states its reason in the same note (line 826) |
+| the role section (`R-OG-20.6`) | `grep -n 'id="role-models"' orchestration/web/server.py` | `869:            '<details class="role-models" id="role-models">'` - one `<details>` with no `open`, appended under `fieldset#step-picker` (line 843, built at lines 867 to 877) when `agents/` carries profiles; its `<summary>` (lines 870 and 871) reads `Models per role (optional, <span data-role-count="0">0</span> set)`, and the script moves that count (`app.js` line 280, `function updateRoleCount`); one `p.one-role` per profile (lines 852 to 865) carries a labelled agent `select` and a labelled model `input`, both with `data-role` and `data-role-part` |
+| the disabled role controls (`R-OG-20.7`) | `grep -n 'role_blocked' orchestration/web/server.py` | `792:    role_blocked = "" if any(not refusal for _name, refusal in role_agents) else (` - where no offered client can receive a role's pair, that role's model `input` renders ` disabled` (line 859) and `<span class="reason">Disabled: <reason></span>` follows it (line 861); with no profile at all the reason reads `No agent client is available, so no role can be given its own pair.` (line 794) |
+| the answer node | `grep -n 'id="launch-result"' orchestration/web/server.py` | `920:        + '<p id="launch-result"></p>'` - an empty paragraph, and no `aria-live` attribute on it in the served markup |
+| the run page's role table (`R-OG-20.7`) | `grep -n 'role-pairs' orchestration/web/server.py` | `610:        "\n<table class=\"role-pairs\">\n<thead>\n<tr>"` - built by `role_pairs_block` (line 586) and called from the run page at line 560, directly under the step table; three `th` cells reading `Role`, `Agent` and `Model`, and one `<tr data-role="<role>">` per recorded pair (lines 601 to 605), a role with no pair reading `the step's agent` and `the step's model`; a run that names no role appends no table (lines 595 to 597) |
+| the shipped half costs one command | `python3 -m unittest tests.test_web_launch tests.test_web_controls` | `Ran 70 tests in 3.241s`, then `OK` - the served half is measured in process; the spawn half needs `AF_UNIX`, which this host does not carry (`BLK-AF-UNIX`, `RS-276`) |
 
 ## 2. The theme picker, measured
 
 | Subject | Command run in this worktree | Observed |
 | --- | --- | --- |
-| the option set | `./.venv/Scripts/python.exe -c "from orchestration.web import server; print(len(server.THEME_OPTIONS)); print(server.THEME_OPTIONS[0])"` | `11` then `('system', 'Follow the system')` - the system row plus the ten themes of `R-OG-18.1` |
+| the option set | `python3 -c "from orchestration.web import server; print(len(server.THEME_OPTIONS)); print(server.THEME_OPTIONS[0])"` | `11` then `('system', 'Follow the system')` - the system row plus the ten themes of `R-OG-18.1` |
 | the palette blocks | `grep -c 'data-theme="' orchestration/web/assets/app.css` | `10` - one `[data-theme="..."]` rule per theme |
 | where the picker sits | `grep -n '{{THEME}}' orchestration/web/assets/index.html` | `16:{{THEME}}`, inside `<header>`, so every document that goes through the template carries the one picker |
-| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `443:      delete document.documentElement.dataset.theme;` and `445:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
-| the offered labels | `grep -n "THEME_OPTIONS" orchestration/web/server.py` | `387:THEME_OPTIONS = (` with its eleven rows at 388 to 398, running from `388:    ("system", "Follow the system"),` to `398:    ("ember", "Ember"),` |
+| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `638:      delete document.documentElement.dataset.theme;` and `640:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
+| the offered labels | `grep -n "THEME_OPTIONS" orchestration/web/server.py` | `391:THEME_OPTIONS = (` with its eleven rows at 392 to 402, running from `392:    ("system", "Follow the system"),` to `402:    ("ember", "Ember"),`; line 411 is the comprehension that renders them |
+| the theme half costs one command | `python3 -m unittest tests.test_web_themes` | `Ran 12 tests in 0.003s`, then `OK` - the option set, the ten palette blocks and the attribute-only write are measured in process |
 
 The picker's storage and its fallback are the script's, and this page records
 them as the script states them: a stored value is applied on the first frame, and
@@ -69,7 +79,7 @@ reopen condition. What a paint looks like is not claimed here.
 | contrast (1.4.3) | the ratios are computed over declared token literals, and the pixels the browser paints from them are not observable in process | blocked (BLK-WEB-RENDER) |
 | non-text contrast (1.4.11) | the border and control edges are painted from the palette | blocked (BLK-WEB-RENDER) |
 | focus visibility (2.4.7) | the ring's painted form belongs to the browser | blocked (BLK-WEB-RENDER) |
-| hover and press rendering | pointer states of the launch button, the picker and the theme select are painted by the browser | blocked (BLK-WEB-RENDER) |
+| hover and press rendering | pointer states of the launch button, the picker, the role summary and the theme select are painted by the browser | blocked (BLK-WEB-RENDER) |
 | the opened window | `target="_blank"` leaves the choice of a window or a tab to the browser (`RD-282`, `RS-272`), so which context opens is not observable in process | blocked (BLK-WEB-RENDER) |
 | the painted pixels of the ten themes | one palette per theme is declared, and what each paints on a real display is a rendered result | blocked (BLK-WEB-RENDER) |
 | target size (2.5.8) | a rendered control size rather than a declared one | blocked (BLK-WEB-RENDER) |
@@ -82,10 +92,13 @@ reopen condition. What a paint looks like is not claimed here.
   of a fence on this page; and every verdict cell of section 3 reading exactly
   `blocked (BLK-WEB-RENDER)`, with no conformance word on a line that carries it.
 - Checked by machine, in the surface's own suite: the one link, the five pickers,
-  the reflow scan at a 320 px viewport, the focus rule and the two assets are
-  asserted by `tests/test_web_launch.py`, and the option set, the ten blocks, the
-  declared pairs of each block and the `dataset`-only write by
-  `tests/test_web_themes.py`. The command and its `OK` are section 1's last row.
+  the Branch field, the role section and its count, the disabled role control and
+  its reason, the reflow scan at a 320 px viewport, the focus rule and the two
+  assets are asserted by `tests/test_web_launch.py`; the run page's role table by
+  `tests/test_orchestration_choices.py` (line 458); and the option set, the ten
+  blocks, the declared pairs of each block and the `dataset`-only write by
+  `tests/test_web_themes.py`. The two commands and their tallies are section 1's
+  and section 2's last rows.
 - A judgement, not a check: whether the form reads well, whether five pickers in
   one view is the right density, and whether the reasons are placed where an
   operator meets them. No test asserts taste, and this page states none.
@@ -96,12 +109,13 @@ reopen condition. What a paint looks like is not claimed here.
 ## 5. One finding, stated once and not repaired here
 
 **The launch answer has no live region.** `p#launch-result` is a plain paragraph
-that the script writes on a failed launch (`app.js` line 251 reads the node,
-line 261 writes `The launch could not act: ` into it), and the console's one live
-region is `#live`, which the script
+that the script writes on a failed launch (`app.js` line 319 reads the node,
+line 329 writes `The launch could not act: ` into it, and line 331 asks
+`announce()` to say the same reply), and the console's one live region is
+`#live`, which the script
 resolves at `22:  var live = document.getElementById("live");` and which the
 served markup carries on the three polling routes alone -
-`363:REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")` omits `/launch`. So the
+`367:REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")` omits `/launch`. So the
 sentence a failed launch writes is visible text that no assistive technology is
 asked to announce, while the same script announces model and provider answers
 through `announce()`.

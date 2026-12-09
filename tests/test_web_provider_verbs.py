@@ -30,6 +30,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
@@ -44,6 +45,32 @@ from orchestration.web import server, views_json  # noqa: E402
 ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 #: A refusal that names a path is a refusal an operator cannot act on.
 PATH_SHAPED = re.compile(r"/mnt/|/home/|[A-Za-z]:\\\\|/tmp/")
+
+
+def resolved(name="", **_kwargs):
+    """The absolute executable a stub child stands behind (`R-A-62`, `F16`).
+
+    `sys.executable` is the one absolute regular file every host of this suite has,
+    so a row that drives a stub child never depends on which provider CLI this
+    machine happens to carry.
+    """
+
+    return sys.executable
+
+
+_RESOLVER = None
+
+
+def setUpModule():
+    """`F16`: every child this module drives goes through the resolved path."""
+
+    global _RESOLVER
+    _RESOLVER = mock.patch.object(bridge, "spawnable_executable", resolved)
+    _RESOLVER.start()
+
+
+def tearDownModule():
+    _RESOLVER.stop()
 
 
 class StubSpawn:
@@ -100,7 +127,11 @@ class ProviderVerbFixture(unittest.TestCase):
         return [card for card in projection["providers"] if card["id"] == slug][0]
 
     def body(self):
-        return server.render_providers_page({"providers": {}}, {}, "127.0.0.1:1", "ENFORCED")
+        """The served page as this root's own choices render it, not a default."""
+
+        return server.render_providers_page(
+            {"providers": {}}, {}, "127.0.0.1:1", "ENFORCED", choices=self.choices()
+        )
 
 
 class UseVerbTests(ProviderVerbFixture):
@@ -117,24 +148,30 @@ class UseVerbTests(ProviderVerbFixture):
         self.assertEqual(stored["version"], views_json.PROVIDER_CHOICE_VERSION)
         self.assertEqual(self.audit_actions(), ["provider:use"], "one row, one choice")
 
-    def test_the_card_changes_and_the_page_carries_its_slot(self):
+    def test_the_card_changes_and_the_page_carries_one_slot_per_card(self):
+        """`F20`: the change is asserted on the projection, the slot on the page.
+
+        The slot is where the script writes an answer, so a row claiming the slot
+        carries the value could not fail. What this row proves is the projection's
+        own change - the state the served page renders - and the declared number of
+        slots: one per card, seven, no more and no fewer.
+        """
+
         self.assertEqual(self.card("anthropic")["selected"], False)
         self.assertEqual(self.ask(provider="anthropic", verb="use")["code"], bridge.OK)
         self.assertEqual(self.card("anthropic")["selected"], True)
         self.assertEqual(self.card("openai")["selected"], False)
-        page = self.running_body()
-        self.assertIn('data-selected-for="anthropic"', page,
-                      "the script fills the slot the reply names")
+        page = self.body()
+        self.assertEqual(page.count("data-selected-for="), 7, "one slot per card")
+        self.assertEqual(page.count("data-mode-for="), 7,
+                         "the mode slot is the script's own datum")
 
-    def running_body(self):
-        running = self.body()
-        return running
-
-    def test_a_second_choice_replaces_the_first_and_adds_no_row(self):
+    def test_a_second_choice_replaces_the_first_and_adds_one_row_per_choice(self):
         self.ask(provider="anthropic", verb="use")
         self.ask(provider="openai", verb="use")
         self.assertEqual(self.choices()["provider"], "openai")
-        self.assertEqual(self.audit_actions(), ["provider:use", "provider:use"])
+        self.assertEqual(self.audit_actions(), ["provider:use", "provider:use"],
+                         "one row per applied choice, and the earlier card unsets")
         self.assertEqual(self.card("anthropic")["selected"], False)
 
     def test_use_without_a_confirmation_writes_nothing(self):
@@ -157,15 +194,22 @@ class ModeVerbTests(ProviderVerbFixture):
         self.assertEqual(stored["mode"], "api_key")
         self.assertEqual(self.audit_actions(), ["provider:mode"])
         self.assertEqual(self.card("anthropic")["auth"], "api_key")
+        self.assertIn("Authentication api_key.", self.body())
 
     def test_the_subscription_mode_is_stored_too(self):
-        self.ask(provider="anthropic", verb="mode", mode="api_key")
+        """`F20`: the served page renders the change, not only the projection."""
+
+        before = self.body()
         self.assertEqual(
             self.ask(provider="anthropic", verb="mode", mode="subscription")["code"],
             bridge.OK,
         )
         self.assertEqual(self.card("anthropic")["auth"], "subscription")
-        self.assertEqual(len(self.audit_actions()), 2)
+        self.assertEqual(len(self.audit_actions()), 1)
+        after = self.body()
+        self.assertNotEqual(before, after, "the served card renders the stored mode")
+        self.assertIn("Authentication subscription.", after)
+        self.assertIn("Authentication api_key.", before)
 
     def test_a_subscription_only_cli_refuses_the_key_mode(self):
         reply = self.ask(provider="openai", verb="mode", mode="api_key")
@@ -205,7 +249,11 @@ class TestVerbTests(ProviderVerbFixture):
         )
         self.assertEqual(reply["code"], bridge.OK, reply)
         self.assertEqual(reply["count"], 3)
-        self.assertEqual(spawn.calls[0][0], list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"]))
+        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
+        self.assertEqual(
+            spawn.calls[0][0], [sys.executable] + command[1:],
+            "`F16`: the resolved executable, then the command's own operands",
+        )
         self.assertEqual(self.audit_actions(), [], "a read writes no row")
         self.assertFalse(views_json.selection_path(self.root).exists())
 

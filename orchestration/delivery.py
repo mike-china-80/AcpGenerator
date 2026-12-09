@@ -30,6 +30,7 @@ import tempfile
 from pathlib import Path
 
 from . import pins, transcripts
+from .bridge import LAUNCH_ENV_KEYS, spawnable_executable
 
 
 class DeliveryError(Exception):
@@ -48,6 +49,27 @@ AUTHORITY_SPEC_PATH = pins.AUTHORITY_PATH
 # Stable codes carried by DeliveryError messages, one per refusal.
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
 BRANCH_UNRESOLVED = "E-DELIVERY-BRANCH-UNRESOLVED"
+
+#: `R-A-62`/`F16`: the two sentences the delivery's `git` child can be refused
+#: with. Neither names a path, an operand or an environment variable's value: a
+#: refusal is one line a window can show.
+NO_GIT = "E-DELIVERY-NO-GIT"
+GIT_TIMEOUT = "E-DELIVERY-GIT-TIMEOUT"
+REFUSAL_NO_GIT = "git is not an absolute executable on this machine, so no delivery step could run."
+REFUSAL_GIT_TIMEOUT = "git did not answer inside the delivery's time limit; nothing was merged or pushed."
+#: A credential prompt must fail the delivery, never wait for a person, and the
+#: child gets the console's own allowlist (`R-OG-11.3`, `L13`) plus this marker -
+#: never the process environment, which carries the operator's tokens.
+GIT_TERMINAL_PROMPT = "0"
+
+
+def git_environment(environ=None):
+    """The environment one `git` child receives: the allowlist plus its marker."""
+
+    source = os.environ if environ is None else environ
+    environment = {name: source[name] for name in LAUNCH_ENV_KEYS if name in source}
+    environment["GIT_TERMINAL_PROMPT"] = GIT_TERMINAL_PROMPT
+    return environment
 
 # The two branch probes of spec Part A section 11.1, in resolution order.
 LS_REMOTE_SYMREF = ("ls-remote", "--symref", "origin", "HEAD")
@@ -296,15 +318,31 @@ def detect_release(request):
     return f"v{match.group(1)}" if match else None
 
 def default_git(workspace, *args, check=True):
-    result = subprocess.run(
-        ["git", "-C", str(workspace), *args], capture_output=True, text=True,
-        # A credential prompt must fail the delivery, never wait for a person.
-        stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        # `R-OG-21.1` bounds the fetch a launch runs: one child, one ceiling, so a
-        # remote that never answers cannot hold a launch open. The client's own
-        # timeout sits above this one.
-        timeout=GIT_TIMEOUT_SECONDS,
-    )
+    """One `git` child: absolute, bounded, and handed the minimal environment.
+
+    `R-A-62`/`F16`: the resolver this tier shares with every other child
+    (`orchestration.bridge.spawnable_executable`) names the executable, so a `git`
+    dropped into the operator's checkout is never the one that runs, and a machine
+    with no `git` is refused in one sentence instead of failing as an `OSError`.
+    The environment is the console's allowlist plus `GIT_TERMINAL_PROMPT`, so a
+    credential in this process is not handed to the child and a prompt fails the
+    delivery instead of waiting for a person.
+    """
+
+    executable = spawnable_executable("git")
+    if not executable:
+        raise DeliveryError(REFUSAL_NO_GIT)
+    try:
+        result = subprocess.run(
+            [executable, "-C", str(workspace), *args], capture_output=True, text=True,
+            stdin=subprocess.DEVNULL, env=git_environment(),
+            # `R-OG-21.1` bounds the fetch a launch runs: one child, one ceiling, so a
+            # remote that never answers cannot hold a launch open. The client's own
+            # timeout sits above this one.
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise DeliveryError(REFUSAL_GIT_TIMEOUT)
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
         raise DeliveryError(f"git {' '.join(args)} failed: {detail}")

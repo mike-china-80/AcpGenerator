@@ -45,6 +45,24 @@ def refusal_rows(body):
     return ROW.findall(body)
 
 
+#: `R-OG-12.3`: the four shapes a key area may never carry. One function, so the
+#: served row and every plant are judged by the same scan (`F20`: the row asserted
+#: the absence on the served body only, and no string could make it fail).
+SECRET_SHAPES = (
+    (re.compile(r"<(?:button|a|input)[^>]*>(?:(?!</).)*?(?:replace|save|remove)",
+                re.IGNORECASE), "a replace, save or remove control"),
+    (re.compile(r'type="password"'), "a password field"),
+    (re.compile(r"<form\b", re.IGNORECASE), "a form"),
+    (re.compile(r"<input\b", re.IGNORECASE), "a key input"),
+)
+
+
+def secret_shapes(text):
+    """The declarations of ``SECRET_SHAPES`` that ``text`` carries, in order."""
+
+    return [name for pattern, name in SECRET_SHAPES if pattern.search(text)]
+
+
 def model_rows(body):
     """``name -> [cells]`` for every row of the model list of ``/ollama``.
 
@@ -219,12 +237,24 @@ class KeyAreaTests(unittest.TestCase):
         self.assertEqual(views_json.KEY_MASK, "********")
 
     def test_no_replace_save_or_remove_control_and_no_password_field(self):
+        """`F20`: the scan is a function, and each plant reddens it on its own."""
+
         _status, _headers, body = self.running.get("/providers")
-        self.assertIsNone(re.search(r"<(?:button|a|input)[^>]*>(?:(?!</).)*?(?:replace|save|remove)",
-                                    body, re.IGNORECASE))
-        self.assertNotIn('type="password"', body)
-        self.assertNotIn("<form", body)
-        self.assertNotIn("<input", body)
+        self.assertEqual(secret_shapes(body), [])
+        plants = (
+            ('<button data-action="save">Save</button>', "a replace, save or remove control"),
+            ('<input type="password" name="key">', "a password field"),
+            ('<form action="/x">', "a form"),
+            ('<input type="text" name="key">', "a key input"),
+        )
+        for plant, name in plants:
+            with self.subTest(plant=name):
+                self.assertIn(name, secret_shapes(body.replace("</main>", plant + "</main>", 1)))
+        self.assertEqual(
+            [name for _pattern, name in SECRET_SHAPES],
+            ["a replace, save or remove control", "a password field", "a form",
+             "a key input"],
+        )
 
     def test_the_host_command_is_inert_text_inside_no_form(self):
         _status, _headers, body = self.running.get("/providers")

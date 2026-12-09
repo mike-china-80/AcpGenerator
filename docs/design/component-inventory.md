@@ -38,7 +38,7 @@ and active come from the browser, and this inventory refuses to describe them as
 if we owned them. Contrast and focus-ring visibility of those states are
 `blocked (BLK-WEB-RENDER)` in the checklist.
 
-## 2. The thirty-nine components
+## 2. The forty-two components
 
 | Component | Shipped | Default | Hover | Focus | Active | Disabled | Error | Loading |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -81,6 +81,8 @@ if we owned them. Contrast and focus-ring visibility of those states are
 | apply-to-all | yes (`I5`, `v2.5.0`) | one `input[type=checkbox]#apply-to-all` labelled `Apply to all five steps`; the script copies the plan step's agent and model into every other enabled picker before the launch is confirmed (`R-OG-20.2`) | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | not applicable (the default is never disabled: an unchecked box is the resting state) | not applicable (there is nothing to fail: a disabled picker is skipped) | not applicable (one gesture, no progress state) |
 | availability-list | yes (`I5`, `v2.5.0`) | the options of one agent picker plus the sentence beneath it: an available agent is a plain `<option>`, an unavailable one is `disabled` and names its reason in its own text, and a model catalogue this build cannot ask for renders `Disabled: <reason>` (`R-OG-20.4`, `RS-265`) | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | the reason sentence is the disabled state, written in text rather than in a colour | not applicable (an unmeasured catalogue is not an error, and the sentence says which it is) | not applicable (the list is measured before the page is served) |
 | model-combo-box | yes (`W5`, `v2.6.0`) | one labelled `input[type="text"][list]` per step with its own `<datalist>` beside it, filled from the chosen agent's measured catalogue (`R-OG-20.5`): the entries are the models the service read, the reading's source and time render under the field, and one `button.action` (verb `refresh`, route `/api/catalogue/{kind}/action`) re-measures it. Changing the agent reloads that step's list and never clears a typed value | browser-rendered, unobservable in-process (a datalist popup is the browser's) | the field takes the page's one focus ring, at the accent's 3:1 | not applicable (typing is the browser's own) | a catalogue that could not be read states its reason under the field and offers no entry, so the field is never disabled for it - the clause asks for the reason, not a dead field | a value outside the measured list is refused by the launch, by name (`R-OG-20.4`) | the reading's time is the loading state: it is written when the catalogue is read, and a re-read moves it |
+| role-pairs | yes (`W6`, `v2.6.0`) | the run page's `<table class="role-pairs">`, rendered by `role_pairs_block` directly under the six-column step table (`R-OG-20.7`): three `<th scope="col">` cells reading `Role`, `Agent` and `Model`, and one `<tr data-role="<role>">` per pair the run recorded, in role order; a role whose pair the run does not name reads `the step's agent` and `the step's model`, which is the clause's own fallback, and a run that named no role carries no table at all rather than an empty one | not applicable (static text) | not applicable (a cell is not focusable) | not applicable (no press state) | not applicable (a recorded pair is never dimmed) | the fallback is the error state: an absent pair is named as the step's, never left blank | not applicable (the pairs are in the document before it is served) |
+| role-model-section | yes (`W7`, `v2.6.0`) | one `<details class="role-models" id="role-models">` with **no** `open`, appended under `fieldset#step-picker` (`R-OG-20.6`): its `<summary>` reads `Models per role (optional, <count> set)` with the `data-role-count` slot the script moves, and its body carries the sentence that a role left blank uses its step's pair plus one `p.one-role` per `agents/*.md` profile, each a labelled agent `select` and a labelled model `input` with `data-role` and `data-role-part` | browser-rendered, unobservable in-process | the closed `summary` takes the page's one focus ring, at the accent's 3:1 (`app.css` line 437) | browser-rendered, unobservable in-process | where no offered client can receive a role's pair, that role's model `input` renders `disabled` and `Disabled: <reason>` sits beside it in text (`R-OG-20.7`) | not applicable (a role left blank is a valid launch: it uses its step's pair, and nothing is refused at the section) | not applicable (the section is in the document before it is served) |
 | theme-picker | yes (`I6`, `v2.5.0`) | one `select#theme` in the header of every page, labelled `Theme`, with eleven options - `Follow the system` and the ten themes - and the choice written to `document.documentElement.dataset.theme` and to `localStorage` (`R-OG-18.1`, `R-OG-18.2`) | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | browser-rendered, unobservable in-process | not applicable (the picker is never disabled: the system option is the resting state) | not applicable (a cleared storage falls back to the system rather than to an error) | not applicable (the theme applies on the first frame the script runs) |
 
 ## 3. Deliberate omissions
@@ -111,13 +113,15 @@ the console's questions block, and `W7` of v2.4.0 grew it by the seven component
 of the orchestrator web console. The v2.5.0 increments added the last thirteen:
 `I2b` the five usage and action components, `I3` the two of the readable
 transcript and the plan document, `I4b` the one pair column, `I5` the four of the
-launch surface and `I6` the one theme picker - so the set is thirty-nine and the
+launch surface and `I6` the one theme picker. The v2.6.0 increments added the last
+three: `W5` the model combo box fed by the measured catalogue, `W6` the run page's
+pair table and `W7` the closed role section - so the set is forty-two and the
 `T10b` as-built pages describe the states of the components that ship.
 
 ## 4. Fail-able check and honest limits
 
 - Checked by machine: the component names of this table equal the declared set
-  of thirty-nine, and none of the seven state cells is empty. Deleting a
+  of forty-two, and none of the seven state cells is empty. Deleting a
   component, adding one, or blanking a state cell reddens
   `tests/test_design_checklist.py`.
 - Not checked by machine: the `Shipped` column. It is a statement of state, not
@@ -127,9 +131,10 @@ launch surface and `I6` the one theme picker - so the set is thirty-nine and the
   given state. That is a design judgement, reviewed by the `analyst` and the
   `team_lead`.
 - Not claimed: that every state here was observed on a running surface.
-  Eighteen of the thirty-nine components shipped with the two console surfaces,
-  seven with the web console of v2.4.0 and thirteen with v2.5.0, and the one the
-  norm refused never shipped at all; the console states are quoted from the code,
+  Eighteen of the forty-two components shipped with the two console surfaces,
+  seven with the web console of v2.4.0, thirteen with v2.5.0 and three with
+  v2.6.0, and the one the norm refused never shipped at all; the console states
+  are quoted from the code,
   the page states stay `browser-rendered, unobservable in-process`, and the
   refused component is recorded as refused rather than shipped.
   The three questions-block rows are quoted from section 11.5 and from the block

@@ -127,6 +127,20 @@ def forbidden_wrapping(text):
     return [rule for rule in FORBIDDEN_WRAPPING if rule in text]
 
 
+#: One `overflow-x` carrier: the selector, and the value it declares.
+SCROLL_CARRIER = re.compile(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)")
+
+
+def scroll_carriers(text):
+    """The selectors of ``text`` that declare `overflow-x`, in the sheet's order.
+
+    One function, so the shipped row and the planted row judge with the same scan
+    (`F20`: the plant used to re-run an inline copy of the pattern).
+    """
+
+    return [selector.strip() for selector, _body, _value in SCROLL_CARRIER.findall(text)]
+
+
 class ContrastTests(unittest.TestCase):
     """`1.4.3` and `1.4.11`: every declared pair reaches its ratio."""
 
@@ -577,8 +591,7 @@ class WrapAndReflowTests(unittest.TestCase):
         self.assertEqual(forbidden_wrapping(CSS), [])
 
     def test_main_is_the_one_scroll_container(self):
-        carriers = re.findall(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)", WITHOUT_COMMENTS)
-        self.assertEqual([selector.strip() for selector, _b, _v in carriers], ["main"])
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
         self.assertNotIn("overflow-x: hidden", CSS)
 
     def test_a_planted_nowrap_on_profile_text_reddens_the_scan(self):
@@ -590,11 +603,14 @@ class WrapAndReflowTests(unittest.TestCase):
         self.assertEqual(forbidden_wrapping(CSS), [], "the shipped sheet is clean")
 
     def test_a_planted_second_scroll_container_reddens_the_scan(self):
+        """`F20`: the plant runs the same function the shipped row runs."""
+
         planted = WITHOUT_COMMENTS + "\npre { overflow-x: auto; }\n"
-        carriers = re.findall(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)", planted)
-        self.assertGreater(len(carriers), len(
-            re.findall(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)", WITHOUT_COMMENTS)
-        ))
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
+        self.assertEqual(
+            scroll_carriers(planted), ["main", "pre"],
+            "a second carrier is named by the shipped scan itself",
+        )
 
 
 if __name__ == "__main__":

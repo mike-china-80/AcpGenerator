@@ -86,6 +86,27 @@ ROLE_CHOICE_REFUSAL = (
     "A role choice names one role of agents/ and its agent and model, as "
     "ROLE:AGENT:MODEL; the role must be a profile this worktree carries."
 )
+#: `R-OG-20.7`'s third limb: a client that can run a delegated role on a **model
+#: other than its session's** receives that role's pair; one that cannot has the
+#: role's controls disabled with the reason and its command-line choice refused in
+#: one `Error: ` line, never ignored. The capability is the one this tree can
+#: measure - a client whose own command line selects a model
+#: (`backends.MODEL_ARGUMENT`) - and one row asserts the two sets are equal in both
+#: directions, so a client added to one table cannot be missing from the other
+#: (`F15`).
+ROLE_PAIR_CAPABLE = ("vibe", "codex")
+ROLE_PAIR_REFUSAL = (
+    "The {kind} client cannot run a role on a model other than its session's, so "
+    "this role's agent and model cannot be chosen for it."
+)
+
+
+def role_pair_refusal(kind):
+    """One sentence when ``kind`` cannot receive a role's pair, else ``""``."""
+
+    if not kind or kind in ROLE_PAIR_CAPABLE:
+        return ""
+    return ROLE_PAIR_REFUSAL.format(kind=kind)
 
 #: `R-OG-21.1`: one branch carries one run. The index is created with the table on
 #: a fresh store and by `_migrate_branch` on an existing one, so the uniqueness is
@@ -351,6 +372,12 @@ def resolve_role_choices(role_choices, roles):
         agent, model = validate_choice(pair[0]), validate_choice(pair[1])
         if not agent and not model:
             continue
+        # `R-OG-20.7`: a client that cannot run a role on another model is refused
+        # here - before a run exists, and in the same sentence the form renders -
+        # rather than stored and ignored.
+        refusal = role_pair_refusal(agent)
+        if refusal:
+            raise WorkflowError(refusal)
         resolved[role] = (agent, model)
     return resolved
 

@@ -198,19 +198,29 @@ PROVIDER_LOOKED = (
     "(~/.local/bin, /usr/local/bin)"
 )
 #: The executable the detection looks for, one per card (`R-OG-12.1`, `R-OG-12.8`).
+#: **One literal for the three tables** that name a client's executable - detection
+#: here, the usage probe and "Test" in `orchestration/bridge` - so a rename lands in
+#: one place (`F18`: `google`'s model command still named `antigravity`, which no
+#: vendor ships, while its card read "installed" through `agy`).
+PROVIDER_EXECUTABLES = {
+    "anthropic": "claude",
+    "google": "agy",
+    "openai": "codex",
+    "mistral": "vibe",
+    "openrouter": "opencode",
+    "qwen": "qwen",
+    "kimi": "kimi",
+}
+#: The other names a client ships under, searched after the one above. `google`'s
+#: client ships as `agy` on this host (a single ELF binary whose own strings name
+#: Antigravity), and the older `antigravity` name is still searched so a machine
+#: that has that one installed reads "installed" (`RS-445`).
+PROVIDER_ALIASES = {"google": ("antigravity",)}
 #: The executable name(s) of each provider's CLI, in the order detection tries
-#: them. `google`'s client ships as `agy` on this host (a single ELF binary whose
-#: own strings name Antigravity), so both names are searched: a card that reads
-#: "Not installed" for an installed client is exactly the defect `R-OG-12.8`
-#: exists to prevent (`F6`, `RS-445`).
+#: them: the provider's own executable first, then its aliases.
 PROVIDER_CLI_NAMES = {
-    "anthropic": ("claude",),
-    "google": ("agy", "antigravity"),
-    "openai": ("codex",),
-    "mistral": ("vibe",),
-    "openrouter": ("opencode",),
-    "qwen": ("qwen",),
-    "kimi": ("kimi",),
+    slug: (name,) + PROVIDER_ALIASES.get(slug, ())
+    for slug, name in PROVIDER_EXECUTABLES.items()
 }
 #: How to install each CLI, in one sentence the card prints when it is absent
 #: (`R-OG-12.8`'s "how to install it"). A card with no entry says where to read the

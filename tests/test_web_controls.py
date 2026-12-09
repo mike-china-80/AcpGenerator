@@ -207,7 +207,7 @@ def _label(body, start):
     return body[start:following if following != -1 else len(body)]
 
 
-def unbound_controls(body):
+def unbound_controls(body, allowlist=None):
     """Every control of one body that neither acts nor says why it cannot (`R-OG-22.1`).
 
     This is the census **itself**, as one function: the served rows and the planted
@@ -216,13 +216,22 @@ def unbound_controls(body):
     that serves that verb, when it is the script's own toggle or one of the dialog's
     two buttons, when it is a labelled field of a form, or when it is `disabled`
     with `Disabled: ` in text beside it.
+
+    ``allowlist`` is the exemption set this call consults - the declared one by
+    default. It only ever silences the sentence an inert control earns; the count
+    is the caller's, so no exemption can hide a control from
+    :func:`controls` (`F20`).
     """
 
+    exempt = CONTROL_ALLOWLIST if allowlist is None else allowlist
     found = []
     labelled = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', body))
     for start, tag, markup in _candidates(body):
         found_attributes = attributes(markup)
         if "inert-control" in found_attributes.get("class", ""):
+            label = re.sub(r"<[^>]*>", "", _label(body, start)).strip()
+            if f"inert:{label}" in exempt:
+                continue
             found.append(_label(body, start))
             continue
         if found_attributes.get("type") == "hidden":
@@ -449,18 +458,27 @@ class CensusTests(CensusFixture):
     def test_reinstating_one_allowlist_entry_reddens_without_touching_the_census(self):
         """The paired control for the exemption set: it cannot hide a dead control.
 
-        An entry only ever names one declared shape; the census counts every
-        control on the page whatever the table says, so an exemption can silence a
-        binding sentence but never the count.
+        An entry only ever names one declared shape. Handed to the census itself, it
+        silences the sentence that shape earns - and the count still exceeds the
+        declared figure, because the count is read by a caller the table cannot
+        reach. Before `F20` this row asserted its own literal and could not fail.
         """
 
         body = self.body("/providers")
         dead = '<span class="inert-control">Ghost</span>'
         planted = body.replace("</main>", dead + "</main>", 1)
+        self.assertEqual(len(unbound_controls(planted)), 1, "unexempted, it is named")
+        self.assertIn("Ghost", unbound_controls(planted)[0])
         reinstated = dict(CONTROL_ALLOWLIST, **{"inert:Ghost": "not a reason"})
-        self.assertGreater(len(controls(planted)), EXPECTED["/providers"])
+        self.assertEqual(
+            unbound_controls(planted, allowlist=reinstated), [],
+            "the exemption silences the sentence",
+        )
         self.assertEqual(inert_controls(planted), inert_controls(body) + [INERT.findall(dead)[0]])
-        self.assertIn("inert:Ghost", reinstated)
+        self.assertGreater(
+            len(controls(planted)), EXPECTED["/providers"],
+            "and the count still reddens: an exemption hides no control",
+        )
 
 
 class RouteSetTests(unittest.TestCase):

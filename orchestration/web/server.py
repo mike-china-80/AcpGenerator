@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, pins, transcripts, views
-from ..state import WorkflowError
+from ..state import WorkflowError, role_pair_refusal
 from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
 
@@ -771,6 +771,28 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         + "</option>"
         for name, available, reason in agents
     )
+    # `R-OG-20.7`: a role's pair reaches only a client that can run a role on a
+    # model other than its session's. An incapable client keeps its option, disabled
+    # with the one reason sentence, and a role whose offered clients are all
+    # incapable renders **its controls** disabled with that sentence - never a field
+    # that accepts a value the console refuses at the next tier.
+    role_agents = [
+        (name, "" if available and not role_pair_refusal(name)
+         else (role_pair_refusal(name) or reason))
+        for name, available, reason in agents
+    ]
+    role_agent_options = "".join(
+        f'<option value="{_escape(name)}"'
+        + ("" if not refusal else " disabled")
+        + f'>{_escape(name)}'
+        + ("" if not refusal else f" - disabled: {_escape(refusal)}")
+        + "</option>"
+        for name, refusal in role_agents
+    )
+    role_blocked = "" if any(not refusal for _name, refusal in role_agents) else (
+        role_agents[0][1] if role_agents
+        else "No agent client is available, so no role can be given its own pair."
+    )
     measured = any(available for _name, available, _reason in agents)
     rows = []
     for step in views_json.launch_steps():
@@ -830,10 +852,16 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
         f"{_escape(role)}</label> "
         f'<select id="role-agent-{_escape(role)}" data-role="{_escape(role)}"'
-        f' data-role-part="agent">{agent_options}</select> '
+        f' data-role-part="agent">{role_agent_options}</select> '
         f'<label for="role-model-{_escape(role)}">Model</label> '
         f'<input type="text" id="role-model-{_escape(role)}"'
-        f' data-role="{_escape(role)}" data-role-part="model" value=""></p>'
+        f' data-role="{_escape(role)}" data-role-part="model" value=""'
+        + (" disabled>" if role_blocked else ">")
+        + (
+            f'<span class="reason">Disabled: {_escape(role_blocked)}</span>'
+            if role_blocked else ""
+        )
+        + "</p>"
         for role in roles
     )
     if role_rows:
@@ -1897,6 +1925,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # with the launch and are validated by the service before any spawn.
             if payload.get("roles") is not None:
                 request["roles"] = payload.get("roles")
+            # `R-OG-21.1`: the window's Branch field is the same operand as
+            # `--branch`, so the value travels here or it is dropped at the tier
+            # boundary and the field acts on nothing (`F12`).
+            if payload.get("branch") is not None:
+                request["branch"] = payload.get("branch")
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:
@@ -1914,10 +1947,14 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         else:
             # The service's own operand for the outcome, forwarded whole for the
             # keys the page reads: the count "Test" found (`R-OG-12.6`), the
-            # reading a load-time read answered with (`S1-50`), and the two
-            # provider choices (`R-OG-22.1`). A key the service did not answer is
-            # absent, so a page never reads a guessed value.
-            for key in ("count", "reading", "spawned", "provider", "selected", "mode"):
+            # reading a load-time read answered with (`S1-50`), the two provider
+            # choices (`R-OG-22.1`), and one agent's measured catalogue with the
+            # kind it belongs to (`R-OG-20.5`, `F13`: without `catalogue` the
+            # Refresh click blanked the list it was meant to fill). A key the
+            # service did not answer is absent, so a page never reads a guessed
+            # value.
+            for key in ("count", "reading", "spawned", "provider", "selected", "mode",
+                        "catalogue", "kind"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

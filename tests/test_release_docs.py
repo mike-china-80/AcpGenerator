@@ -323,13 +323,24 @@ class ProfileOutOfScopeTests(unittest.TestCase):
         )
 
     def test_the_exception_is_not_the_base_and_names_its_scope(self):
-        # The paired control for both rows: the two revisions differ, so an
-        # equality against the wrong one reddens.
-        designer = self.blob(self.BASE, "agents/product_designer.md")
-        tester = self.blob(self.TESTER_EXCEPTION, "agents/tester.md")
-        if designer is None or tester is None:
+        """`F20`: the paired control compares **one path at two revisions**.
+
+        Comparing two different files could not redden: the two rows above compare
+        a file with itself, so the control has to prove that the *revisions* differ
+        for the path it pins - `agents/tester.md` at the base against the same file
+        at the recorded exception - and that a revision this checkout does not carry
+        answers nothing, which is what makes both rows skip rather than pass.
+        """
+
+        base = self.blob(self.BASE, "agents/tester.md")
+        exception = self.blob(self.TESTER_EXCEPTION, "agents/tester.md")
+        if base is None or exception is None:
             self.skipTest("this checkout carries no git history to compare with")
-        self.assertNotEqual(designer, tester, "the two files are not the same file")
+        self.assertNotEqual(base, exception,
+                            "the same path differs at the two revisions")
+        self.assertNotEqual(self.blob(self.BASE, "agents/product_designer.md"),
+                            self.blob(self.BASE, "agents/tester.md"),
+                            "and the two profiles are not one file")
         self.assertIsNone(self.blob("0" * 40, "agents/tester.md"),
                           "an unknown revision answers nothing, and the rows skip on it")
 

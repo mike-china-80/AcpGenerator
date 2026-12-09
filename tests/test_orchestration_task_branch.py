@@ -20,11 +20,14 @@ repository and no test asserts a live branch.
 """
 
 import gc
+import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
@@ -32,8 +35,9 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
-from orchestration import delivery, state  # noqa: E402
+from orchestration import bridge, delivery, state  # noqa: E402
 from orchestration.state import Store, WorkflowError  # noqa: E402
 
 STEPS = [("plan", []), ("implement", [])]
@@ -439,6 +443,61 @@ class RunBranchTests(unittest.TestCase):
         self.assertIsNone(PATH_SHAPED.search(str(caught.exception)))
 
 
+class GitChildTests(unittest.TestCase):
+    """`R-A-62`/`F16`: the delivery's `git` child is absolute and closes its env.
+
+    The one spawn `delivery` runs on every launch fetched from the operator's
+    checkout with the whole process environment. It now goes through the resolver
+    every other child goes through, and receives the console's allowlist plus
+    `GIT_TERMINAL_PROMPT` - so a token in this process is never handed to it.
+    """
+
+    def test_the_child_environment_is_the_allowlist_plus_the_prompt_marker(self):
+        planted = {"PATH": "/bin", "HOME": "/home/x", "ANTHROPIC_API_KEY": "sk-planted"}
+        environment = delivery.git_environment(planted)
+        self.assertEqual(
+            environment, {"PATH": "/bin", "HOME": "/home/x", "GIT_TERMINAL_PROMPT": "0"}
+        )
+        self.assertNotIn("ANTHROPIC_API_KEY", environment)
+        self.assertEqual(
+            set(environment) - {"GIT_TERMINAL_PROMPT"},
+            set(planted) & set(delivery.LAUNCH_ENV_KEYS),
+        )
+
+    def test_a_machine_with_no_git_is_refused_in_one_sentence(self):
+        with mock.patch.object(delivery, "spawnable_executable", lambda name, **kwargs: ""):
+            with self.assertRaises(delivery.DeliveryError) as caught:
+                delivery.default_git(REPO_ROOT, "status", "--porcelain")
+        self.assertEqual(str(caught.exception), delivery.REFUSAL_NO_GIT)
+        self.assertIsNone(PATH_SHAPED.search(str(caught.exception)),
+                          "a refusal names no path")
+
+    def test_the_executable_that_runs_is_the_resolved_one(self):
+        seen = {}
+
+        def fake_run(argv, **kwargs):
+            seen["argv"] = argv
+            seen.update(kwargs)
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-planted"}), \
+                mock.patch.object(
+                    delivery, "spawnable_executable", lambda name, **kwargs: "/opt/bin/git"
+                ), \
+                mock.patch.object(delivery.subprocess, "run", fake_run):
+            delivery.default_git(REPO_ROOT, "rev-parse", "--abbrev-ref", "HEAD")
+        self.assertEqual(seen["argv"][0], "/opt/bin/git", "the bare name never reaches it")
+        self.assertNotIn("ANTHROPIC_API_KEY", seen["env"])
+        self.assertEqual(seen["env"]["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(seen["stdin"], delivery.subprocess.DEVNULL)
+
+
 class RunPageTests(unittest.TestCase):
     """`R-OG-21.3`: the run page shows the recorded branch, and says so honestly."""
 
@@ -487,6 +546,84 @@ class LaunchFieldTests(unittest.TestCase):
         self.assertIn('<label for="launch-branch">Branch</label>', body)
         self.assertIn('id="launch-branch"', body)
         self.assertIn("task/&lt;id&gt;", body)
+
+    def test_the_field_s_value_reaches_the_service_request(self):
+        """`F12`: the launch row forwards `branch`, or the field acts on nothing.
+
+        The value is asserted on the request the tier **sends** - the boundary the
+        defect was at, where `spec`, `phase`, `choices` and `roles` travelled and
+        `branch` did not - and the paired control is the same POST without the
+        field, which sends no `branch` key at all so the service's derived name
+        stays in force.
+        """
+
+        server = fixtures.RunningServer(runs=1, running=False, questions=False)
+        sent = []
+
+        def answer(root, request):
+            sent.append(request)
+            return {"code": bridge.OK, "run": "0123456789ab", "phase": "dev"}
+
+        try:
+            with mock.patch("orchestration.web.client.request", side_effect=answer):
+                status, _headers, _body = server.request(
+                    "POST", "/api/flows",
+                    headers={"Origin": server.origin, "Content-Type": "application/json"},
+                    body=json.dumps({
+                        "spec": "spec/flow.md", "phase": "dev", "confirm": True,
+                        "branch": "task/release-v2.6.0-models",
+                    }),
+                )
+                self.assertEqual(status, 200)
+                status, _headers, _body = server.request(
+                    "POST", "/api/flows",
+                    headers={"Origin": server.origin, "Content-Type": "application/json"},
+                    body=json.dumps({
+                        "spec": "spec/flow.md", "phase": "dev", "confirm": True,
+                    }),
+                )
+                self.assertEqual(status, 200)
+        finally:
+            server.close()
+        self.assertEqual(sent[0]["branch"], "task/release-v2.6.0-models")
+        self.assertNotIn("branch", sent[1], "an empty field sends no operand")
+
+    def test_the_window_shows_the_sentence_the_command_line_prints(self):
+        """`R-OG-21.2`: one refusal, the same words on both tiers."""
+
+        server = fixtures.RunningServer(runs=1, running=False, questions=False)
+        try:
+            with mock.patch(
+                "orchestration.web.client.request",
+                return_value={"code": bridge.BAD_REQUEST, "reason": bridge.REFUSAL_BRANCH},
+            ):
+                status, _headers, body = server.request(
+                    "POST", "/api/flows",
+                    headers={"Origin": server.origin, "Content-Type": "application/json"},
+                    body=json.dumps({
+                        "spec": "spec/flow.md", "phase": "dev", "confirm": True,
+                        "branch": "task/a..b",
+                    }),
+                )
+        finally:
+            server.close()
+        self.assertEqual(status, 400, body)
+        self.assertEqual(json.loads(body)["error"], bridge.REFUSAL_BRANCH)
+
+    def test_the_same_sentence_is_what_the_service_answers(self):
+        """The paired control: the service's own refusal is that literal."""
+
+        workspace = Path(tempfile.mkdtemp())
+        (workspace / "spec").mkdir()
+        (workspace / "spec" / "flow.md").write_text("# flow\n", encoding="utf-8")
+        root = workspace / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        reply = bridge.handle(root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "phase": "dev", "branch": "task/a..b",
+        }, workspace=workspace, spawn=lambda argv, **kwargs: None)
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_BRANCH)
 
 
 if __name__ == "__main__":
