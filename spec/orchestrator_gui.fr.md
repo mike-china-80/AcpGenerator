@@ -1227,7 +1227,10 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   logo, terminologie, public) avec une courte justification nommant les éléments de
   contexte utilisés ; les autres sont des thèmes neutres nettement différents les uns
   des autres. Chaque thème SHALL respecter les règles de contraste du profil en clair
-  et en sombre et venir avec un spécimen aux cinq tailles. *Check* :
+  et en sombre et venir avec un spécimen aux cinq tailles et un favicon dans la
+  palette du thème (source SVG avec variante pour le thème sombre, `favicon.ico` en
+  16 et 32 px, icône tactile de 180 px) ; le favicon du thème choisi SHALL être celui
+  que les pages référencent. *Check* :
   `build/previews/themes/` contient 3 fichiers de thème dans un run `dev` et 6 dans
   un run `prod` (ou le nombre indiqué par la demande), et la note de design liste lesquels sont des thèmes de projet avec
   leur justification.

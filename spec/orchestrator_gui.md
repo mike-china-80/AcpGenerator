@@ -1274,7 +1274,10 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   (README, product name and domain, existing palette, logo, terminology, audience)
   with a short rationale naming the context items used; the others are neutral
   themes that differ clearly from each other. Each theme SHALL meet the contrast
-  rules of the profile in light and dark and come with a specimen at the five sizes.
+  rules of the profile in light and dark and come with a specimen at the five sizes
+  and a favicon in the theme's palette (an SVG source with a dark-scheme variant,
+  `favicon.ico` at 16 and 32 px, and a 180 px touch icon); the chosen theme's
+  favicon SHALL be the one the pages link.
   *Check:* `build/previews/themes/` holds 3 theme files in a `dev` run and 6 in a
   `prod` run (or the number the request states), and the design note lists which ones are project themes with their
   rationale.

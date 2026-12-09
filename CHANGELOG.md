@@ -50,7 +50,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the application) and `agents/ui_designer.md` (measured mockups, specimens, tokens, states) replace the product designer;
   the run wires them and writes the flow analyses and the launch page specimen.
 - Candidate themes (v2.7.0, R-OG-33.5): the UI designer always starts an app design with CSS themes, 3 in `dev` and 6
-  in `prod`, one third of them project themes drawn from the project's context.
+  in `prod`, one third of them project themes drawn from the project's context; the request's number prevails, and each
+  theme comes with a favicon (SVG with a dark variant, ICO, touch icon).
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that
