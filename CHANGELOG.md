@@ -29,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   view only" line, one line per tool call that follows its status, repeats counted.
 - Specification of delivery from the launch window (v2.7.0, R-OG-29): a "Deliver at the end" box, checked by
   default, amends R-OG-11.3; no gate is lowered.
+- Specification of UTF-8 as the standard (v2.7.0, R-OG-30): explicit UTF-8 at every boundary, the ASCII fold
+  withdrawn everywhere, control and bidi characters shown as `?`, widths measured per code point.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

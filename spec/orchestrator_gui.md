@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), and UTF-8 is the standard everywhere (R-OG-30). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1113,3 +1113,41 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   default branch, and the box SHALL be shown with the project's name beside it, so
   the operator sees which repository will receive the merge. *Check:* the form
   names the selected project next to the box.
+
+### 30. UTF-8 is the standard (R-OG-30)
+
+- R-OG-30.1 Every text the console, the pages, the transcripts, the logs, the store
+  and the files it writes produce or read SHALL be UTF-8, declared at every
+  boundary and never left to the host's locale: the standard streams, every file
+  opened for text (with an explicit `encoding`), the child processes' pipes, the
+  text columns of the store and every HTTP response (`Content-Type` with
+  `charset=utf-8`). A console whose locale says `cp1252`, `latin-1` or `C` SHALL
+  print the same bytes as one whose locale says UTF-8. *Check:* under a `cp1252`
+  stream and a `C` locale a French line with accents, a ligature, a non-Latin word
+  and an emoji prints as the same UTF-8 bytes; a static scan of `orchestration/`
+  finds no text-mode `open()` without `encoding` and no response without the
+  charset; a planted one reddens the scan.
+- R-OG-30.2 No output SHALL fold text to ASCII. The fold that `R-A-24` applied to
+  the questions block is withdrawn everywhere, not for that block only: accents,
+  ligatures, non-Latin scripts and emoji are printed as they are, in the console,
+  in the pages and in the logs. The authority SHALL record the withdrawal as an
+  `S1-` item and R-A-24's in-module check SHALL assert the printed text, not its
+  folded form. *Check:* the questions block, a step message and a transcript line
+  printed with accents are byte-identical to their source; no function named for
+  folding remains in `orchestration/`.
+- R-OG-30.3 Printable text only SHALL reach a terminal or a page as itself.
+  Control characters (C0 and C1, except the line feed and the tab), format
+  characters (category `Cf`) and bidirectional overrides and isolates SHALL render
+  as a visible `?` and never as the character, so a stored line cannot move the
+  cursor, hide text or reorder it. *Check:* a line holding an escape sequence, a
+  right-to-left override and a zero-width joiner prints each as `?`, and the
+  neighbouring printable text is unchanged.
+- R-OG-30.4 Where the console wraps text to 80 display columns, the width SHALL be
+  measured one column per code point, with a combining mark counting zero, so an
+  accented word, in precomposed or decomposed form, occupies the same width.
+  *Check:* `é` as one code point and as `e` followed by a combining acute both
+  measure one column, and a line of 80 such characters is not wrapped.
+- R-OG-30.5 The standard SHALL be written once, in `AGENTS.md` ("Language") and in
+  the authority, and a clause of the specifications that limits output to ASCII
+  SHALL be amended with an `S1-` item. *Check:* a search of `AGENTS.md` and of the
+  authority finds the standard and no clause that prescribes an ASCII fold.

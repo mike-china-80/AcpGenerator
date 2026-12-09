@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), et l'UTF-8 est la norme partout (R-OG-30). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -1052,3 +1052,45 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   par défaut de ce projet, et la case SHALL être affichée avec le nom du projet à
   côté, pour que l'opérateur voie quel dépôt recevra la fusion. *Check* : le
   formulaire nomme le projet sélectionné à côté de la case.
+
+### 30. L'UTF-8 est la norme (R-OG-30)
+
+- R-OG-30.1 Tout texte que la console, les pages, les transcriptions, les
+  journaux, le stockage et les fichiers qu'elle écrit produisent ou lisent SHALL
+  être en UTF-8, déclaré à chaque frontière et jamais laissé à la locale de
+  l'hôte : les flux standard, chaque fichier ouvert en texte (avec un `encoding`
+  explicite), les tubes des processus enfants, les colonnes texte du stockage et
+  chaque réponse HTTP (`Content-Type` avec `charset=utf-8`). Une console dont la
+  locale dit `cp1252`, `latin-1` ou `C` SHALL imprimer les mêmes octets qu'une
+  console dont la locale dit UTF-8. *Check* : sous un flux `cp1252` et une locale
+  `C`, une ligne française avec accents, une ligature, un mot non latin et un
+  émoji s'imprime en mêmes octets UTF-8 ; une analyse statique d'`orchestration/`
+  ne trouve aucun `open()` en mode texte sans `encoding` ni réponse sans le jeu de
+  caractères ; une occurrence plantée fait rougir l'analyse.
+- R-OG-30.2 Aucune sortie SHALL replier le texte en ASCII. Le repli que `R-A-24`
+  appliquait au bloc de questions est retiré partout, pas seulement pour ce bloc :
+  accents, ligatures, écritures non latines et émojis sont imprimés tels quels,
+  dans la console, dans les pages et dans les journaux. L'autorité SHALL consigner
+  ce retrait dans un item `S1-` et le contrôle interne au module de R-A-24 SHALL
+  vérifier le texte imprimé, non sa forme repliée. *Check* : le bloc de questions,
+  un message d'étape et une ligne de transcription imprimés avec accents sont
+  identiques à l'octet à leur source ; aucune fonction nommée pour replier ne reste
+  dans `orchestration/`.
+- R-OG-30.3 Seul un texte imprimable SHALL atteindre un terminal ou une page tel
+  quel. Les caractères de contrôle (C0 et C1, sauf le saut de ligne et la
+  tabulation), les caractères de format (catégorie `Cf`) et les surcharges et
+  isolats bidirectionnels SHALL s'afficher en un `?` visible et jamais en tant que
+  le caractère, de sorte qu'une ligne stockée ne puisse ni déplacer le curseur, ni
+  masquer du texte, ni le réordonner. *Check* : une ligne contenant une séquence
+  d'échappement, une surcharge droite-à-gauche et un joint de largeur nulle
+  imprime chacun en `?`, et le texte imprimable voisin est inchangé.
+- R-OG-30.4 Là où la console coupe le texte à 80 colonnes d'affichage, la largeur
+  SHALL se mesurer à une colonne par point de code, une marque combinante comptant
+  zéro, de sorte qu'un mot accentué, en forme précomposée ou décomposée, occupe la
+  même largeur. *Check* : `é` en un point de code et `e` suivi d'un accent aigu
+  combinant mesurent chacun une colonne, et une ligne de 80 tels caractères n'est
+  pas coupée.
+- R-OG-30.5 La norme SHALL être écrite une fois, dans `AGENTS.md` (« Language ») et
+  dans l'autorité, et une clause des spécifications qui limite la sortie à l'ASCII
+  SHALL être amendée par un item `S1-`. *Check* : une recherche dans `AGENTS.md` et
+  dans l'autorité trouve la norme et aucune clause qui prescrit un repli en ASCII.
