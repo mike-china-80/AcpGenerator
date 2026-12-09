@@ -1266,3 +1266,13 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   to R-OG-29 then implement. *Check:* `docs/design/flows/` holds both analyses with
   a current and a proposed count, and `build/previews/` holds the specimen at
   the five sizes 320, 768, 1024, 1440 and 2560 px.
+- R-OG-33.5 To start the design of an application, the `ui_designer` SHALL always
+  create candidate CSS themes: **3 in a `dev` run and 6 in a `prod` run**. One third
+  of them (1 of 3, 2 of 6) SHALL be project themes, drawn from the project's context
+  (README, product name and domain, existing palette, logo, terminology, audience)
+  with a short rationale naming the context items used; the others are neutral
+  themes that differ clearly from each other. Each theme SHALL meet the contrast
+  rules of the profile in light and dark and come with a specimen at the five sizes.
+  *Check:* `build/previews/themes/` holds 3 theme files in a `dev` run and 6 in a
+  `prod` run, and the design note lists which ones are project themes with their
+  rationale.
