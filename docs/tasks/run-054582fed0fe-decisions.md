@@ -664,3 +664,73 @@ step, so the pin is the one `W1b` recorded.
 | `retargetCatalogue(step, select.value);` removed | `F21`'s script limb | the token scan reddens |
 | a `setInterval` planted inside `primeUsage`'s function | `R-OG-17.1`'s no-timer limb | `NoTimerTests` reddens on the same scan |
 | `begin_task_branch` neutered to `return None` | `R-OG-21.1`'s wiring | `ConsoleWiringTests`' control row reddens, and the console's own row asserts the branch it records |
+
+## 32. Review-step decisions of the fourth attempt (`RD-558`…`RD-566`)
+
+The console returned this run to `review` with the fix commit `09037c0`. Phase
+`dev`, `agents/team_lead.md` rule 10: an open decision, a withheld verdict, a
+security advisory and an advisory block nothing, are recorded here with an owner
+and a reopen condition, and are **not** returned. A defect the `implement` step
+can fix inside the approved plan is returned. The record is
+[`docs/plans/run-054582fed0fe-review-4.md`](../plans/run-054582fed0fe-review-4.md).
+
+| ID | Decision | Reason | The question `prod` would have asked | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-558 | `F21`, `F22`'s limbs (a), (b) and (d) and `F23` are **closed as defects**, and each was decided by removing the fix in a copy and watching its row go red | the tests are the tree's, not the finding's own words: nine of the ten plants this step ran redden the row the note names, and the tenth is `F26` itself | none | — |
+| RD-559 | `F24` — the "Apply to all five steps" control changes four steps' agent without reloading their lists or retargeting their Refresh — is returned as a **blocking** finding | `R-OG-20.5` says "Changing the agent SHALL reload the list", and this is the one control that changes an agent without the picker's listener; after a refused launch the page keeps four datalists belonging to the previous agent, which is `F21`'s class on another control | none | RS-498 |
+| RD-560 | `F25` — `RD-552` states the operator's eight decisions as "5 applied / 3 recorded" while the note and the release document state "1 applied, 3 carried, 3 recorded, 1 not applicable" — is returned as a **blocking** finding, fixed in one cell | two carriers agree and one does not, which is the class `F19` and `F22` were returned for; the approved plan's own `W10` carries the "5 applied / 3 recorded" figure, so the register must either state the delivered tally or name the plan's figure as the one the note departs from, with the reason | none | — |
+| RD-561 | `F26` — `AttributionTests`' `F19` limb cannot redden for the attribution it certifies, because the exemption word `never` sits on the same line as the attribution row — is returned as a **blocking** finding | measured: restoring the historical defect (`R-OG-20.7` attributed to `test_web_choices`) on that line leaves the class `Ran 3`, `OK`, so the note's sentence "no carrier pairs `R-OG-20.7` with a module carrying no role row" is not what the row proves; this is `F22`'s class reproduced in the row that closed it | none | RS-499 |
+| RD-562 | The four increments the validation returned are judged `W4` **met in part**, `W5` **not met in full** (`F24`), `W8` **met**, `W10` **not met** (`F25`, `F26`) | `W4`'s two limbs now have rows that redden, but the join is asserted at the service tier and the no-timer limb is a source scan; `W8`'s console call reddens under its plant; `W10`'s carriers still assert what another carrier denies | none | RS-500, RS-503 |
+| RD-563 | The ITSO's withheld verdict, its new `IT-08` (Critical: a vendored `certifi` inside the locked `pip`, inside a published advisory's range, absent from the tree's consultation record) and its eleven other reservations are **recorded**, not returned | phase `dev` and rule 10, and the operator's instruction for this release; `IT-08` is fixed by a lock move outside this cycle's code and reopens when the lock moves | In `prod`: withhold the verdict and move the lock before the next landing? | RS-506, RS-507, RS-508 |
+| RD-564 | The commit message's figure "822 rows OK over 27 modules" is recorded as a **reservation**, not returned as a finding | the note's census table covers 45 modules and sums to 1123 rows at this head, so the figure states a scope no carrier defines; a commit message is immutable history and no code change corrects it, which is not a defect the `implement` step can fix | none | RS-505 |
+| RD-565 | This step wrote its own record, the two roles' contributions carrier and this register, and **nothing else**: no code, no test, no carrier figure and no byte under `spec/` or `old_spec/` | the review step is read-only against the tree, as every earlier review of this run was; a figure a carrier must change belongs to the `implement` step, not to the step that measured it | none | — |
+| RD-566 | **No question is returned to the operator** | phase `dev`, rule 10, and no decision in this step belongs to the operator: each finding names its fix, each reservation names its owner | none | — |
+
+## 33. Reservations opened or re-affirmed by the review step (`RS-498`…`RS-510`)
+
+| ID | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-498 | `applyToAll` copies the first step's agent into all five pickers and fires no change event, so four steps' datalists, reading times and Refresh targets keep the previous agent (`F24`) | developer | the control reloads and retargets each step, with a row that reddens when that call is removed |
+| RS-499 | `AttributionTests`' `misleading()` skips any line carrying `never`, and the release document's attribution row and its exemption clause share one line (`F26`); this is `RS-493`'s hazard in the form the carriers actually take | tester | the scan judges the clause beside the module rather than a forbidden pair on a line |
+| RS-500 | `F21`'s script limb is asserted by a token scan over `app.js`, not by execution; a `retargetCatalogue` writing the right attributes and computing the wrong kind stays green (`RS-484`'s class) | tester | a JS runner or a browser in the gate |
+| RS-501 | The `R-OG-22.1` census binds a control by attributes the script never reads: `data-route` is written by `app.js` and read by no fetch, and `class="action"` — the real click binding — is compared by no census row | tester | a census row compares the bound attribute with the handler the script binds |
+| RS-502 | A control that loses its `class="action"` is invisible on `/ollama`: 106 rows of six modules stay green under the plant, where `/providers` catches the same shape in one row | tester | an `/ollama` row of the `KeyAreaTests` shape |
+| RS-503 | `W10`'s two set-equality checks are not implemented for this release's carriers (the finding-id sets diverge, 23 / 23 / 19 / 7) and no row regenerates the increment tally against the branch's 26 commits | documentalist + developer | the id-set and tally rows are extended to this release's carriers |
+| RS-504 | The census's control-shape set omits `textarea`; the one the launch page serves is disabled with its reason, so `R-OG-22.1` holds on the live page, and a new textarea would be invisible | tester | a textarea is added to the census's shapes |
+| RS-505 | The commit message of `09037c0` states "822 rows OK over 27 modules"; the note's census table covers 45 modules and 1123 rows, and no 27-module subset this step could construct equals 822 (`RD-564`) | developer | a later landing states its own scope beside its figure |
+| RS-506 | `IT-08` re-affirmed as the review's reading: `pip` 26.2.1 vendors `certifi` 2026.6.17, inside `GHSA-6q48-6c7w-9gw2`'s range and `pip < 26.2.2`, mitigated only on the hash-gated install path | developer (lock) + itso (verdict) | the lock moves to `pip >= 26.2.2` and is re-hashed |
+| RS-507 | `IT-09`, `IT-10`, `IT-11`, `IT-12` and `IT-13` re-affirmed: the setuptools Medium with no published fix, the CISA KEV gap at both official endpoints, the usage read's fan-out and post-read stamp, the unencoded `data-route`, and the unpinned build tool | developer + itso | each names its own condition in the contributions carrier |
+| RS-508 | The tree's consultation record states "one advisory in scope" and "KEV 0 entries" for a catalog it could not reach, and names neither of the two identifiers published before its passes — the carrier claim `R-A-63` and `R-A-64` exist to forbid | documentalist + itso | the record is regenerated with the vendored closure and the gap stated |
+| RS-509 | `render_launch_page` computes `measured` from the available agents and then reuses the name for each step's catalogue, so the "Disabled: no agent executable was found" note is decided by the last step's reading; pre-existing, and reachable only where the function is called without a root, since the served route always passes one | developer | the route ever renders the page without a store root |
+| RS-510 | `IT-01`…`IT-07`, `RS-469`…`RS-475`, `RS-482`…`RS-484` and `RS-489`…`RS-497` are re-affirmed unchanged at `09037c0`; `RS-477`, `RS-478`, `RS-479`, `RS-481`, `RS-485`, `RS-486` and `RS-487` stay closed, each naming the row that reddens | developer | a later landing removes one of those rows |
+
+## 34. The readings of this step
+
+Every figure states its host, interpreter and filesystem (`RD-481`): Linux over 9p
+(`6.18.33.2-microsoft-standard-WSL2`), CPython `3.14.10`, `sqlite3` 3.54.1, no
+`pytest`, no Oracle driver. No byte under `spec/` or `old_spec/` moved in this
+step, so the pin is the one `W1b` recorded.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The note's census table | 45 of 45 rows match, number and verdict word; the 45 total **1123** rows | `python3 -m unittest tests.<module> < /dev/null`, one process per module, compared mechanically with the table |
+| The modules this attempt moves | `test_web_launch` **55**, `test_web_usage` **63**, `test_orchestration_task_branch` **34**, `test_design_asbuilt` **36**, `test_carrier_figures` **45**, each `OK` | the same runs |
+| The whole discovery | `Ran 2139`, `FAILED (failures=58, errors=1, skipped=4)`, 233.475 s - the same red profile as the validation's 2115 and no new red | `python3 -m unittest discover -s tests < /dev/null` on this host - a **census**, never the release's verdict |
+| The authority's pin | `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned`; nothing written under `spec/` or `old_spec/` after it | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec \| sha256sum`, `\| wc -l`, `git diff --name-only 2bdbf77..HEAD -- spec/ old_spec/` (empty) |
+| The carriers' anchors | the note 31 `path:line` anchors, the release document 10, `CHANGELOG` 18, this register 17 - unchanged by this step, which adds no anchor to these four documents | `tests/test_carrier_figures.AnchorCountTests`, regenerated |
+| The served `/launch` | 5 datalists, 5 `>Refresh models`, `unbound_controls` `[]` on the rendered body | the shipped census function on a seeded root |
+| The floor | `Ran 1959`, `SUITE_FLOOR` 1959, verdict **owed** at the gate interpreter | `tests/support/contracts.py`, `tests.test_v250_floor` |
+
+### The plants this step ran, on a clone outside the worktree, restored after each
+
+| Plant | Reverts | Result |
+| --- | --- | --- |
+| the per-step kind back to the form's first agent | `F21` | `test_web_launch.CatalogueTests` `Ran 17`, `FAILED (failures=1)`, `'vibe' != 'codex'` |
+| the timeout mapped back to the empty answer, then the not-started one | `F23` | `ListingChildTests` `Ran 10`, `FAILED (failures=1)` twice, a different sentence each time |
+| the shipped resolver made to return the bare name | `F16`, `F22` (a) | `test_web_usage.ShippedResolverTests` `Ran 3`, `FAILED (failures=3)` |
+| `begin_task_branch` neutered | `R-OG-21.1`, `F22` | `ConsoleWiringTests` `Ran 2`, `FAILED (failures=1)`, `0 != 1` |
+| an as-built anchor moved forty on | `F17`, `F22` (b) | `test_design_asbuilt` `Ran 36`, `FAILED (failures=1)` |
+| the register's fourth anchor count cut | `F22` (d) | `test_carrier_figures.AnchorCountTests` `Ran 2`, `FAILED (failures=1)` |
+| the reading sidecar's `windows` key renamed | `R-OG-17.1`'s join | `test_web_usage.JoinedRenderTests` `Ran 2`, `FAILED (failures=1)` |
+| `R-OG-20.7` attributed to `test_web_choices`, the exemption clause intact | `F19`, `F22` (c) | `test_carrier_figures.AttributionTests` `Ran 3`, **`OK`** - the finding `F26` |
+| the same, with the exemption clause broken too | the row's own plant | `Ran 3`, `FAILED (failures=2)` |
