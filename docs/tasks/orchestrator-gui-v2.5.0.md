@@ -570,3 +570,105 @@ rounds in a row" — are left exactly as they stand and flagged to this note's
 owner, because they are records of the rounds they were written in. The
 decisions and reservations of this step are `RD-440`…`RD-446` in
 [the register](run-0f551bf6afd1-decisions.md).
+
+## The third validation of `v2.5.0` at `f25d33f`: ten increments carry evidence, `I7` carries three reservations
+
+Validated read-only at `f25d33f368c4fad991bcdb38cd7caae0d311ceb7`, phase `dev`,
+gate interpreter `.venv/Scripts/python.exe` 3.14.10 and census
+`/usr/bin/python3` 3.11.16; `git status --porcelain` empty before and after, and
+this step writes no product, `spec/`, `old_spec/`, `agents/` or test byte.
+
+**The specification gate of this phase (`agents/team_lead.md` rule 11).** Nothing
+under `spec/` or `old_spec/` moved since review 6 — `git diff --name-only
+8f723d7 HEAD -- spec/ old_spec/` answers nothing — so this phase ran on the blob
+review 6 read: `2d27b805…f192` / **4702**, `pins.verdict()` = `pinned` at
+`9d3c7fb`. It began with a `spec_specialist` pass in its own session anyway: the
+specialist re-read `spec/orchestrator_gui.md` (81 declared ids), its mirror (the
+same 81 ids; the `diff` of the two sets empty), the authority's `S1-42`…`S1-48`
+and the pin procedure, and confirmed that each of the twenty-four asked-for
+clauses is in force in exactly one file, that none is stated nowhere, and that
+none is still refused by Part D. Its two findings are the new reservations
+`RS-376` and `RS-377`; the gate suites below are green at that blob.
+
+| Reading taken at this step | Command | Value |
+| --- | --- | --- |
+| the gate | `-m unittest discover -s tests` | `Ran 1959`, `OK (skipped=6)`, exit 0 — two samples of the same command, **202.867 s** before this step's two documents were written and **201.380 s** after them, no bound claimed (`L6`, `RS-362`) |
+| the three floor readings | `scan_test_methods(Path("tests"))` by `ast`; `contracts.SUITE_FLOOR`; the floor module's two declarations | **1959 over 70 modules** = `SUITE_FLOOR = 1959` = `FLOOR = contracts.SUITE_FLOOR` beside `self.assertEqual(FLOOR, 1959, …)` |
+| the twelve increment suites, one invocation | `-m unittest` over `test_web_launch`, `test_web_themes`, `test_web_choices`, `test_web_pages`, `test_orchestration_choices`, `test_orchestration_heartbeat`, `test_web_limbs`, `test_web_runtime`, `test_web_providers`, `test_web_service`, `test_design_checklist`, `test_design_asbuilt` | `Ran 329`, `OK (skipped=5)` = 17 + 12 + 7 + 39 + 21 + 5 + 14 + 23 + 34 + 74 + 52 + 31, the twelve figures the release record states, each also read by the `ast` census |
+| the specification gate | the six modules `RD-297` names, one invocation | `Ran 143`, `OK` = 44 + 23 + 6 + 33 + 16 + 21 |
+| the carrier module, both interpreters | `tests.test_carrier_figures` on 3.14.10 and on 3.11.16; `tests.test_v250_floor` on 3.11.16 | `Ran 33`, `OK` · `Ran 33`, `OK` · `Ran 3`, `OK (skipped=1)` |
+| the two runtime modules beside them | `tests.test_web_server` and `tests.test_web_hygiene` | `Ran 88`, `OK` = 46 + 42 |
+| five census rows, one module per process on 3.11.16 | `/usr/bin/python3 -m unittest tests.<module>` | `test_design_asbuilt` 31, `test_design_checklist` 52, `test_web_providers` 34, `test_web_transcript` 32, `test_web_usage` 45 — each equal to its tabled row |
+| the six skipped limbs, enumerated | `-m unittest -v` over the three modules that skip | **4** `test_web_runtime` + **1** `test_web_limbs` + **1** `test_web_usage` = the gate's `skipped=6` |
+| the authority blob and the pin | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`; `pins.measure()`, `pins.verdict()` | `2d27b805…f192` / **4702**, `pinned` at `9d3c7fb`; the four rows of the pin table above reproduce commit by commit, and each pin commit touches `orchestration/pins.py` alone |
+| the finding-id sets | `grep -oE "\bRF-[0-9]+\b"` and `\bRV-[0-9]+\b` over this note, the register and the release record | `RF-1`…`RF-21` in each, 21 / 21 / 21; `RV-1`…`RV-14` in the note and in the release record, `RV-1`…`RV-17` in the register |
+| the closed sets the increments are judged on | `tests/support/contracts.py` | `MUTATING_ACTIONS` six rows, `THEME_OPTIONS` eleven, `OLLAMA_MODEL_CELLS` two seeded pairs, `AUTHORITY_MODULE_COUNT` 24 |
+| the design corpus | `len(test_design_checklist.COMPONENT_NAMES)`, `len(test_design_asbuilt.AS_BUILT_PAGES)`, `grep -c '\[data-theme="' orchestration/web/assets/app.css` | **39** component names, **9** as-built pages, **10** theme blocks |
+
+### The ten increments, one row each
+
+Each row is this step's own reading at `f25d33f`; the evidence names the row that
+would redden if the increment were removed, and the gap names the reservation
+that owns what cannot be measured here.
+
+| Increment | Status | Evidence at this commit | Gap |
+| --- | --- | --- | --- |
+| `P0` | **met** | `S1-42`…`S1-48` present once each in the authority (the amendment record's own dense sequence, `S1-48` last, held to `contracts.LAST_S1_ITEM`); `test_spec_truthup` 44, `test_spec_blob_pin` 23, `test_spec_authority` 6, all green; every pin commit touches `orchestration/pins.py` alone | — |
+| `I1` | **met with reservations** | `test_web_runtime` 23 (`4` skips) and `test_web_server` 46 inside the readings above; `server.py:1831` is `service.start()`, `service.stop()` and its `join` sit in `main()`'s `finally`, and `with Heartbeat(store.directory, attempt_id)` is `orchestration/__main__.py:562` — the one production caller of `state.Heartbeat` | `RS-276`, `RS-277`, `RS-313`, `BLK-AF-UNIX`: `R-OG-16.1`'s end-to-end limb, `16.2`'s mount limb and `16.3`'s five actions are owed, not claimed, on a host without `AF_UNIX` |
+| `I2a` | **met** | `test_web_service` 74 and `test_web_usage` 45 (`1` skip) green; `tests/test_web_service.py:1108-1111` compares the launched child's environment with **set equality** in both directions against `contracts.LAUNCH_ENV_KEYS`, so the `⊆` that `RF-21` returned is gone at source | `RS-330`; no provider CLI was run here (`RS-265`, `RS-278`), so the probe rows are stub readings |
+| `I2b` | **met with reservations** | `test_web_providers` 34 and `test_design_checklist` 52 green; the size and quantization expectation is `contracts.OLLAMA_MODEL_CELLS`'s own two pairs, never the card that renders them | `RS-336`, `RS-337` (the pair set is a floor), `RS-264`, `RS-266`, `BLK-WEB-RENDER` |
+| `I3` | **met with reservations** | `test_web_transcript` 32 green; `orchestration/web/document.py` exists, imports `html` alone, and §4 of the authority lists twenty-four modules of which seven are the web surface | `RS-281`: the live tail is asserted in process, never in a browser |
+| `I4a` | **met with reservations** | `test_orchestration_choices` 21 green: two pairs stored, the pair kept across a retry, the five refused literals, the vanished model failing by name, the half-migration refused | `RS-295`, `RS-303`, `RS-319` |
+| `I4b` | **met** | `test_web_choices` 7 and `test_web_pages` 39 green: six headers over six cells on every step row and over the empty state, every `<label for>` resolved, a v2.4.0-shaped root rendering `not recorded` and still answering | — |
+| `I5` | **met with reservations** | `test_web_launch` 17 green; the corpus closes at **39** component names and **9** as-built pages, the eighth wireframe being `/launch`, and `docs/design/as-built/launch-surface.md` exists | `RS-338` (`#launch-result` carries no live region), `RS-348` (the key map says nothing about `/launch`), `RS-272`, `RS-264` |
+| `I6` | **met with reservations** | `test_web_themes` 12 and `test_web_hygiene` 42 green; `THEME_OPTIONS` is eleven in both the contract and `server.py:387`, and the stylesheet carries ten `[data-theme="` blocks beside the system block | `RS-336`, `RS-337` |
+| `I7` | **met with reservations** | the figures regenerate — `Ran 143` at the specification gate, the twelve increment counts, the pin table against `pins.py`, `RF-1`…`RF-21` equal in three documents — and the release record carries every clause group the plan delivers | `RV-15`, `RV-16`, `RV-17` stand at this commit (below). The console accepted review 6 in `dev` with reservations at `5e260e8`, so this step does not re-fail them (`agents/team_lead.md` rule 10, `RD-456`); each is one edit for the next implement pass |
+
+### What the version document and this note carry
+
+`docs/releases/v2.5.0.md` states every clause group the request names —
+`R-OG-16`, `R-OG-17` with `R-OG-12.4`–`12.6` and `R-OG-13.3`–`13.5`, `R-OG-19`,
+`R-OG-20` and `R-OG-18` — and its verification table's figures are the ones this
+step collected: the four-figure gate reading, the specification gate's six
+counts, the twelve increment counts, the pin at `9d3c7fb` and the blob at
+`2d27b805…f192` / 4702. Its closed-set literals are those of the tree: 24 / 7 /
+17 modules, 11 themes, six mutating rows, 39 component names, 9 as-built pages,
+21 review findings.
+
+| Evidence the approved scope asks for | Where it is | Reading at this commit |
+| --- | --- | --- |
+| a row per increment | this note's "Delivered in this run" table | nine rows for ten increments — `I2a` and `I2b` share one because they landed in one commit (`RD-305`) |
+| the per-increment figures | the release record's "Increment suites" row | the twelve readings reproduce exactly, and their sum is the `Ran 329` of the one invocation above |
+| the skipped limbs, named apart from the rows that pass | the release record's "Suite limbs" row | five of the six are named there, and all six are enumerated in this note's reading table; `RS-381` and `RV-17` own the gap |
+| the blob's move, stated with its two figures | this note's "Authority blob pin" table | four rows, four reproductions; the owed sentence sits at `:45` of this note and nowhere else (`RS-380`) |
+| the increments the release record does not name | `grep -c "I4a\|I6" docs/releases/v2.5.0.md` | **0**: the record carries both increments' outcomes and names neither increment (`RS-379`) |
+
+### The three carrier defects of `I7`, re-derived here rather than taken on report (`L17`)
+
+| Finding | Reproduction re-run here | Reading at `f25d33f` | What reads it |
+| --- | --- | --- | --- |
+| `RV-15` | `grep -n "opened by the close-out review" docs/tasks/orchestrator-gui-v2.5.0.md` | the two rows end at **`:418`** and **`:419`**, while the `RV-14` row cites `:417`/`:418`, the release record cites `:417-418` and the register carries both forms — three documents, still standing | no row: `CitationAnchorTests` resolves anchors a `.py` module carries, never a document's own line pointer (`RS-363`, `RS-364`) |
+| `RV-16` | `sed -n '66p'` of this note beside `-m unittest tests.test_carrier_figures` | the `I7` cell states `test_carrier_figures` **23** (`Ran 23`), the module reads **33** and this note's census row states **33**; `ast` reads 23 at `72b1cb0` only, so the cell names no commit | no row: `GateFigureTests` reads `Ran NNNN` four-figure readings, and a three-figure cell is outside `ReleaseDocumentFigureTests`'s `## Verification results` table (`RS-366`) |
+| `RV-17` | `-m unittest -v` over the three skipping modules | the release record's suite-limbs row names five of the six; the sixth is `test_web_usage.SidecarTests.test_the_reading_is_owner_only` (`BLK-POSIX-MODE`). Measured extension: three of the four `test_web_runtime` skips are the absent runtime root (`RS-267`) and the mode limb (`RS-262`), not `AF_UNIX` | no row: `CENSUS_ROW` matches passing census rows only, so no `skipped=` limb is read (`RS-370`) |
+
+The six skipped limbs, each with its own cause, as the gate reports them:
+
+| Module | Limb | Reason as printed | In the release record's row? |
+| --- | --- | --- | --- |
+| `test_web_runtime` | `EndpointSchemeTests.test_a_host_with_a_runtime_root_puts_the_endpoint_outside_the_workspace` | no runtime root on this host (`nt`) — `RS-267` | counted in "four", cause not stated |
+| `test_web_runtime` | `EndpointSchemeTests.test_a_runtime_directory_open_to_others_is_refused` | no runtime root on this host — `RS-262` | counted in "four", cause not stated |
+| `test_web_runtime` | `EndpointSchemeTests.test_the_endpoint_name_is_the_resolved_root_digest` | no runtime root on this host (`nt`) — `RS-267` | counted in "four", cause not stated |
+| `test_web_runtime` | `ServiceThreadTests.test_a_refused_console_leaves_the_incumbent_listening` | no `AF_UNIX` on this interpreter — `BLK-AF-UNIX` | yes |
+| `test_web_limbs` | `SidecarKeyTests.test_a_planted_key_reaches_neither_sidecar` | no POSIX mode on this root — `RS-262` | yes |
+| `test_web_usage` | `SidecarTests.test_the_reading_is_owner_only` | no POSIX mode on this host — `BLK-POSIX-MODE` | no (`RV-17`) |
+
+### What this validation does not do
+
+It fixes nothing: a validation is read-only toward the product, the tests, the
+specification and the documents it judges, so the three edits `RD-447`…`RD-449`
+hand to implement stay with implement. It adds no test row, so the floor stays
+**1959**; it moves no blob, so the ITSO verdict at `2d27b805…f192` / 4702 stands
+as issued and withheld (`RD-331`); it records no secret. Its decisions are
+`RD-455`…`RD-460` and the reservations it opens are `RS-376`…`RS-381`, in
+[the register](run-0f551bf6afd1-decisions.md) §3u. Every increment the plan
+scoped has landed, so the run's remaining list is empty (`RD-457`).

@@ -1517,6 +1517,77 @@ section — and no test row, no floor move, no blob move, no secret.
 - **Console**: the merge with `--no-ff`, the push and the version branch, once
   `I7` is accepted on the corrected landing.
 
+## 3u. The third validation at `f25d33f`: ten increments carry evidence, `I7` carries three reservations
+
+The validate step ran read-only at `f25d33f368c4fad991bcdb38cd7caae0d311ceb7`,
+phase `dev`, gate interpreter `.venv/Scripts/python.exe` 3.14.10 and census
+`/usr/bin/python3` 3.11.16, with the `tester` and the `spec_specialist` in
+independent sessions of their own and `git status --porcelain` empty before and
+after. The per-increment findings are stated once, in
+[the task note](../tasks/orchestrator-gui-v2.5.0.md) §"The third validation of
+`v2.5.0` at `f25d33f`"; this section carries the readings, the decisions and the
+reservations.
+
+The specification gate of the phase (`agents/team_lead.md` rule 11) found that
+nothing under `spec/` or `old_spec/` moved since review 6 — `git diff
+--name-only 8f723d7 HEAD -- spec/ old_spec/` answers nothing — and the phase
+still began with its `spec_specialist` pass, which read the working spec, its
+mirror, the seven amendment items and the pin procedure and recorded its verdict:
+every asked-for clause is in force in exactly one file, none is stated nowhere,
+none is still refused, and the mirror's id set equals the English one.
+
+| Reading taken at this step | Command | Value |
+| --- | --- | --- |
+| the gate | `-m unittest discover -s tests` | `Ran 1959`, `OK (skipped=6)`, exit 0 — two samples, **202.867 s** before this step's two documents and **201.380 s** after them, no bound claimed (`L6`, `RS-362`) |
+| the floor, three ways | `scan_test_methods(Path("tests"))`; `contracts.SUITE_FLOOR`; the floor module's two declarations | **1959 over 70 modules** = `1959` = the assignment beside `self.assertEqual(FLOOR, 1959, …)` |
+| the twelve increment suites | one `-m unittest` invocation over the twelve modules | `Ran 329`, `OK (skipped=5)` = 17 + 12 + 7 + 39 + 21 + 5 + 14 + 23 + 34 + 74 + 52 + 31 |
+| the specification gate and the carrier module | the six modules `RD-297` names; then `tests.test_carrier_figures` on both interpreters and `tests.test_v250_floor` on 3.11.16 | `Ran 143`, `OK` = 44 + 23 + 6 + 33 + 16 + 21; `Ran 33`, `OK` · `Ran 33`, `OK` · `Ran 3`, `OK (skipped=1)` |
+| five census rows, one module per process on 3.11.16 | `/usr/bin/python3 -m unittest tests.<module>` | `test_design_asbuilt` 31, `test_design_checklist` 52, `test_web_providers` 34, `test_web_transcript` 32, `test_web_usage` 45 — each equal to its tabled row |
+| the six skipped limbs | `-m unittest -v` over the three modules that skip | 4 `test_web_runtime` + 1 `test_web_limbs` + 1 `test_web_usage`; three of the four runtime skips are the absent runtime root (`RS-267`) and the mode limb (`RS-262`), not `AF_UNIX` |
+| the blob and the pin | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`; `pins.measure()`, `pins.verdict()`; `git show --name-only` on the four pin rows | `2d27b805…f192` / **4702**, `pinned` at `9d3c7fb`; every pin commit touches `orchestration/pins.py` alone and every row of the pin table reproduces |
+| the finding-id sets | `grep -oE "\bRF-[0-9]+\b"` and `\bRV-[0-9]+\b` over the three documents | 21 / 21 / 21 review ids; `RV-1`…`RV-14` in the note and the release record, `RV-1`…`RV-17` here |
+| the three carrier defects | the three reproductions of review-6 §4, re-run here | all three **stand** at this commit, unchanged: the two rows end at `:418`/`:419`, the `I7` cell states 23 where the module reads 33, and the release record names five of six skips |
+| what this step writes | `git status --short` before the commit | this file and the task note — documents only |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-455 | the phase ran its own `spec_specialist` pass and the specification gate stands at the unchanged blob `2d27b805…f192` / 4702 | `agents/team_lead.md` rule 11 asks the pass of every phase boundary; the blob did not move, so no verdict is re-issued and the withheld ITSO verdict stays at the blob it binds (`RD-331`) | — | `RS-296`, `RS-297` |
+| RD-456 | the ten increments are recorded as `P0` met; `I1`, `I2b`, `I3`, `I4a`, `I5`, `I6` and `I7` met with reservations; `I2a` and `I4b` met | each acceptance cell has its evidence at this commit, and review 6's acceptance of the run in `dev` with reservations at `5e260e8` closes the three carrier defects for this step (`agents/team_lead.md` rule 10); re-failing them would be the error `RD-351` names | — | `RV-15`, `RV-16`, `RV-17` carried, `RS-376`…`RS-381` opened |
+| RD-457 | the run's remaining list is **empty**: all ten planned increments of the plan's §4 have landed | the plan scopes ten increments and delivers every one (`R-A-55`); nothing is deferred beyond reservations that carry an owner and a reopen condition | — | — |
+| RD-458 | the `spec_specialist`'s and the `tester`'s observations that no reservation owned become `RS-376` (the retired `Refused in this build` status, four sites), `RS-377` (the stale "three executable actions" scope sentence), `RS-378` (`orchestration/pins.py:27`'s numeral), `RS-379` (the release record names neither `I4a` nor `I6`), `RS-380` (the plan's verbatim blob sentence is owed in three documents and sits in one) and `RS-381` (the release record's skip causes) | each was measured at this commit, each is one edit, and none crosses a privilege boundary or blocks a delivery in `dev`; `RS-381` is the measured cause of the row `RV-17` owns | — | `RS-376`…`RS-381` |
+| RD-459 | this step fixes nothing: the three `RV-15`…`RV-17` edits stay with implement (`RD-447`…`RD-449`), no test row is added so the floor stays **1959** (`RD-394`'s rule), no blob moves, and no secret is recorded | a validation is read-only toward what it judges; a fix inside it would be the boundary `RD-374` drew, and a row added here would move a floor the release record states | — | — |
+| RD-460 | nothing is escalated and no question is put to the operator | the findings are one edit each, `dev` blocks on nothing (`agents/team_lead.md` rule 10), and the console owns the step transition | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-376` | the status `Refused in this build` is retired by `S1-46` and still defined at `spec/orchestrator_gui.md:211-212`, mirrored at `spec/orchestrator_gui.fr.md:202-203` and `old_spec/acpgen_and_monitor.spec:4275-4276`, while `old_spec/acpgen_and_monitor.spec:4251` still describes `R-OG-13.5` as rendering "one `not in this build` row naming its clause" — four sites the repeal did not reach | spec_specialist | each site is marked superseded in place, and one row reads the retired status's own sites |
+| `RS-377` | the scope sentence "the served store access and the host-side write service that carry every read and the three executable actions (R-OG-14)" stands at `spec/orchestrator_gui.md:159-160` and `old_spec/acpgen_and_monitor.spec:4198-4199` while `R-OG-16.3` asks five actions and the route table declares six mutating rows | spec_specialist | the sentence names the route table's mutating set, **or** cites `R-OG-16.3` beside `R-OG-14` |
+| `RS-378` | `orchestration/pins.py:27` reads "The six-item write of `S1-42`..`S1-46`": that range holds five items and this run's amendment set holds seven, so one of the two numerals is wrong either way | developer | the comment states a numeral its own range supports, and `git log -S` shows no other numeral moved with it |
+| `RS-379` | the release record carries no per-increment section: `grep -c "I4a\|I6" docs/releases/v2.5.0.md` answers **0**, so two of the plan's ten increments are named by no row of the version document, though both outcomes are carried | documentalist | the record carries a row per increment, **or** names the ten it delivers |
+| `RS-380` | the plan's §5 owes one sentence *verbatim* "in the note, the register and the release document"; only the task note carries it (its blob paragraph), the register paraphrases it and the release record carries neither its figures nor its re-issue clause | documentalist | all three carriers state the sentence with its two pairs of figures and the commit it moved at |
+| `RS-381` | the release record's suite-limbs row attributes all four `test_web_runtime` skips to the absent `AF_UNIX`; three are the absent runtime root (`RS-267`) and the POSIX mode limb (`RS-262`), and the row names five of the six skips (`RV-17`) | note owner + documentalist | each skipped limb states its own cause in the row, and all six are enumerated there |
+| `RS-296`, `RS-297`, `RS-315`, `RS-330`, `RS-336`…`RS-338`, `RS-348`, `RS-349`, `RS-362`, `RS-364`, `RS-366`, `RS-370`, `RS-371`, `RS-372`…`RS-375`, `RS-301`, `RS-259`…`RS-268` | carried unchanged: this step writes no product, `spec/`, `old_spec/`, `agents/` or test byte and moves no blob | as each names | each row's own condition |
+| `RV-15`, `RV-16`, `RV-17` | carried, not reopened: the three carrier defects of review 6 stand at this commit and were closed for this step by the console's `dev` acceptance | implement (the three edits of `RD-447`…`RD-449`) | an edit lands on any of the six sites, or a row reads the claim |
+| `RS-275` | stays **closed**: the ITSO verdict is issued at the unchanged blob and no `spec/` or `old_spec/` byte moved at this phase | itso | a `spec/` or `old_spec/` write moves the blob |
+
+### The handover this step leaves
+
+- **Implement**, when the console next runs it: the three edits of `RD-447`…`RD-449`
+  (the note's `:418`/`:419` and the two documents that cite them, the `I7` cell's
+  33 or its attribution to `72b1cb0`, and the sixth skip in the release record's
+  limb row), then `RS-376`…`RS-381` as each owner is available.
+- **Spec specialist**: `RS-376` and `RS-377`, both inside the authority or the
+  working spec, so both are authority writes with their own pin when taken.
+- **Documentalist**: `RS-379`, `RS-380` and the `RV-17` sentence, which `RS-381`
+  extends.
+- **Console**: the merge with `--no-ff`, the push and the `vX.Y.Z` branch at the
+  verified published commit; every increment the plan scoped has landed, so the
+  remaining list is empty.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
