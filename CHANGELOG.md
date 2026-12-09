@@ -13,6 +13,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.6.0`, from [the working specification](spec/orchestrator_gui.md):
+  - A task branch per request (`R-OG-21`, `R-A-61`): `delivery.create_task_branch`
+    creates `task/<id>` from the fetched `origin/<default>` before the run exists,
+    suffixes a taken name with the run id, refuses a dirty tree, another running
+    run and an unreachable `origin` with one line each and no partial effect,
+    validates the name before any child runs, and the run records `branch`,
+    `branch_source` and `checkout`. `--branch` and the launch page's Branch field
+    feed the same path, a resume from another branch is refused naming both, and
+    the run page shows the branch.
+  - One short-lived listing child per agent and per load (`R-A-62`).
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that
@@ -72,6 +82,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The questions block prints printable UTF-8 instead of `?` on every accent, and
+  still masks the characters that can reorder a row (`R-A-24`, `S1-54`); its width
+  is measured in display columns, its closing pair is the clause's two lines of 59
+  and 38, an ordinal outside `1..999` prints `-`, and a label carrying the marker's
+  own text prints it once. `python -m orchestration questions` and the interactive
+  prompt write the block as UTF-8 themselves, so a `cp1252` console no longer
+  raises on the first accent.
+- The Providers page's controls act (`R-OG-22.1`, `R-OG-22.2`) and the pages fit
+  (`R-OG-22.3`); the usage read runs on every load (`R-OG-17.1`, `S1-50`); a stop
+  never stays pending (`R-OG-16.5`, `S1-55`); the seven provider cards are always
+  listed (`R-OG-12.8`); each model field is a combo box over a measured catalogue
+  (`R-OG-20.5`); any role carries its own pair (`R-OG-20.6`, `R-OG-20.7`).
 - The four increments the validation of `v2.5.0` returned are closed **without a
   product-code change**: its six blocking findings, `VF-1`…`VF-6`, are closed in
   eleven test rows, in the task note and in the release record — the two documents

@@ -24,9 +24,10 @@ from the architect, the ITSO, the product designer or the spec_specialist is aut
 
 ## What this run delivers
 
-Eight increments, in the operator's priority order. Each is one commit on the
-branch and states the clause it closes. Five are **not** delivered and are named
-with the reservation that keeps them open (`RD-488`).
+Thirteen increments, in the operator's priority order. Each is one commit on the
+branch and states the clause it closes. The five the first attempt left open are
+delivered by this attempt (`RD-489`…`RD-496`), and nothing of the plan is left for a
+later run.
 
 | # | Increment | Clause | State |
 | --- | --- | --- | --- |
@@ -38,11 +39,11 @@ with the reservation that keeps them open (`RD-488`).
 | `W6` | A role's own pair, recorded and shown | `R-OG-20.7` | delivered — `feat(console): a role's own agent and model` |
 | `W7` | The closed "Models per role" section | `R-OG-20.6` | delivered — `feat(web): a closed section gives any role its own pair` |
 | `W9` | Stop never pending; every card explains itself | `R-OG-16.5`, `12.8` | delivered — `fix(console): a stop always closes, and every card says why it cannot act` |
-| `W8` | A task branch per request | `R-OG-21` | **not delivered** (`RS-407`) |
-| `W1a` | The authority write | `S1-50`…`S1-56`, `R-A-61`, `R-A-62` | **not delivered** (`RS-408`) |
-| `W1b` | Re-pin | the pin pair | **not delivered** (`RS-408`) |
-| `W1c` | The UTF-8 questions block | `R-A-24` | **not delivered** (`RS-406`) |
-| `W10` | Carriers and the gate | this note, the release record | partly: this note and the design corpus only (`RS-402`) |
+| `W8` | A task branch per request | `R-OG-21`, `R-A-61` | delivered — `feat(console): a request begins on its own task branch` |
+| `W1a` | The authority write | `S1-50`…`S1-56`, `R-A-61`, `R-A-62` | delivered — `spec(authority): the v2.6.0 amendment set lands` |
+| `W1b` | Re-pin | the pin pair | delivered — `spec: pin the authority at the v2.6.0 amendment blob`; `pins.verdict()` = `pinned` |
+| `W1c` | The UTF-8 questions block | `R-A-24`, `S1-54` | delivered — `fix(console): a French question prints its accents` |
+| `W10` | Carriers and the gate | this note, the release record, `CHANGELOG`, the register | delivered — the version document, this note and the register; the floor and the carrier literals stay at `1959` and the `v2.5.0` paths (`RD-495`, `RS-409`) |
 
 ## Authority blob pin
 
@@ -101,6 +102,7 @@ census, so a changed digit reddens instead of drifting.
 | `test_orchestration_questions` | 45 OK | collects and passes | n/a |
 | `test_orchestration_redaction` | 42 OK | collects and passes | n/a |
 | `test_orchestration_state` | 17 OK | collects and passes | n/a |
+| `test_orchestration_task_branch` | 22 OK | the stubs of `R-OG-21`, added by this run | n/a |
 | `test_orchestration_transcripts` | 63 OK | collects and passes | n/a |
 | `test_release_docs` | 21 OK | collects and passes | n/a |
 | `test_spec_authority` | 6 OK | collects and passes | n/a |
@@ -147,3 +149,31 @@ stated here as a release figure.
   (`RS-382`).
 - The usage read writes one sidecar on a page load: a read with one declared
   cache (`RS-383`), owned by the ITSO.
+- The release's own verdict has **no row yet**: `contracts.SUITE_FLOOR` stays
+  `1959` and `tests/test_carrier_figures.py`'s three document literals still name
+  the `v2.5.0` note and release record, because this host's reading is a census
+  and a floor raised to it would publish a count the gate never printed
+  (`RD-495`, `RS-409`).
+- The checkout-scoped lock the plan of `R-OG-21` named is the console's own
+  "another run is running" refusal, not a file held for the run's life
+  (`RD-492`, `RS-410`), and a launch outside a git repository records no branch
+  (`RD-491`, `RS-411`).
+- Part D's `D.22`/`D.23` state the boundary of `R-OG-18`/`R-OG-19` instead of
+  transcribing them, so those sections still live in the working text only
+  (`RD-496`, `RS-413`).
+- The ITSO verdict is **owed** at the `S1-50`…`S1-56` blob (`2bdbf77`,
+  `9e9abeb0…190116`, 4993 lines): the `S1-48` verdict does not carry over
+  (`RS-414`).
+- The provider verbs are asserted against the stub service and the rendered card,
+  never against a browser (`RS-412`).
+
+## The commits of this release
+
+| Increment | Commit | What it closes |
+| --- | --- | --- |
+| `W0`…`W9` (first attempt) | `8c7d2d0`…`6fdb8a1` | the census, the controls, the wrapping, the usage read, the catalogue, the role pair, the closed section, the stop and the cards |
+| `W1c` | `4300a75` | `R-A-24`'s four UTF-8 and display-column limbs |
+| `W8` | `e0f4ba9` | `R-OG-21.1`…`21.3`, `R-A-61`, the `runs` branch group |
+| `W1a` | `2bdbf77` | `S1-50`…`S1-56`, `R-A-61`, `R-A-62`, Part D's `D.17`…`D.23` |
+| `W1b` | `fcd8cc5` | the pin at the new blob |
+| `W10` | this commit | this note, the register, `docs/releases/v2.6.0.md`, `CHANGELOG` |
