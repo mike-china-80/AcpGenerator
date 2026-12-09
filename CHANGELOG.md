@@ -64,6 +64,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `views.run_state()`: the state word and the current step decided once, so the
   page and the console verb cannot disagree.
 
+### Removed
+
+- The rule that forbade agents to connect to Oracle, run live queries or handle
+  database credentials (`AGENTS.md`, `README.md`, the tester and DBA profiles):
+  the Oracle generator is out of scope.
+
 ### Fixed
 
 - The four increments the validation of `v2.5.0` returned are closed **without a

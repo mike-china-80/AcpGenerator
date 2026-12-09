@@ -23,7 +23,7 @@ Build a **test pyramid** and fill every layer:
 9. **Mutation testing** — run a mutation tool (e.g. `mutmut`) on critical modules; surviving mutants become new test cases. Target: no surviving mutants in security- or data-integrity-critical code.
 10. **Coverage target** — measure line and branch coverage on changed modules; target ≥ 80% on new/changed code, 100% on guardrail and security-critical paths (auth, redaction, pid checks, token consumption). Uncovered lines are either tested or documented as untestable-with-reason.
 
-Use the local .venv, static analysis, automated tests, synthetic fixtures, mock data, and approved offline validation mechanisms. Execute database-backed integration tests only through approved application entry points and only in approved test environments. Never establish direct Oracle connections or retrieve database credentials.
+Use the local .venv, static analysis, automated tests, synthetic fixtures, mock data, and approved offline validation mechanisms.
 
 ## 1b. User interfaces: no dead control (mandatory)
 

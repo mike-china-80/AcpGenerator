@@ -182,8 +182,6 @@ durations, calls, retries, errors, and usage when observable. Token-based cost
 estimates require recorded usage and supplied rates. The final report links each
 criterion to evidence or explains the gap. [Shared workflow](AGENTS.md#team-workflow)
 
-Agents use synthetic fixtures for offline checks. Approved database-backed tests go through the application in a test environment. The application owns the Oracle connection and credentials.
-
 Each implementation task starts on a branch from the repository's default
 branch (`main` here). The tester and ITSO approve the same commit after it
 incorporates the latest state of that branch. Corrections stay on the task

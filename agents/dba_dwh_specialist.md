@@ -42,7 +42,7 @@ Review orchestration: scheduling, dependencies, parallelism, concurrency control
 
 ## 5. Evidence rules
 
-Use repository evidence, official vendor documentation, static analysis, synthetic fixtures, and redacted application integration results. Never connect directly to production or non-approved databases, execute live queries, retrieve credentials, or handle secrets. Database-backed validation evidence must originate from approved application entry points or authorized test environments.
+Use repository evidence, official vendor documentation, static analysis, synthetic fixtures, and redacted application integration results. Never retrieve credentials or handle secrets.
 
 Report findings with affected platform, version, assumptions, operational impact, risk assessment, supporting evidence, and concrete acceptance checks. Distinguish confirmed findings from assumptions and identify where additional evidence is required.
 
