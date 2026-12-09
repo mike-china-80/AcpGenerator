@@ -95,7 +95,7 @@ Full suite after each landing, on the gate interpreter
 | `P0` + `I1` (`4d1a297`) | `Ran 1723 … OK`, exit 0 — **the pre-landing baseline**, corrected per `RF-6`; the post-landing tree carried 1752 test methods by the same AST scan |
 | `I2a`/`I2b` (`2093c85`) | `Ran 1802 … OK`, exit 0 |
 | `I3` (`e01112d` + re-pin `6541d59`) | `Ran 1834 … OK`, exit 0, 180.5 s measured once (196.0 s at the review's rerun — the band is 180–196 s and it is a band, not a bound) |
-| `I1` repair + `I4a` + `I4b` + `I5` + `I6` (`ae528fa`, with the two test re-aims of the closing commit) | `Ran 1918 … OK (skipped=6)`, exit 0, **183.5 s** — the floor asserted by `tests/test_v250_floor.py` (`FLOOR = SUITE_FLOOR = 1918`), with a deleted test reddening it. A second full run of the same tree is recorded below: the `RF-1` red the review reproduced does not return |
+| `I1` repair + `I4a` + `I4b` + `I5` + `I6` (`db8d04b`, with the two test re-aims of the closing commit) | `Ran 1918 … OK (skipped=6)`, exit 0, **183.5 s** — the floor asserted by `tests/test_v250_floor.py` (`FLOOR = SUITE_FLOOR = 1918`), with a deleted test reddening it. A second full run of the same tree is recorded below: the `RF-1` red the review reproduced does not return |
 | `I7` (`9d3c7fb` write, `c2c7476` re-pin) | spec gate green at the new blob; `pins.verdict()` = `pinned` |
 
 Two consecutive full runs of this tree, both green:
