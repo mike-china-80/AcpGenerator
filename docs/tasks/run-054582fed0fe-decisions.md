@@ -344,3 +344,70 @@ the confirm rule, or `R-A-58`…`R-A-62`.
 reopens a closed decision, an advisory or a withheld verdict (`RD-504`). The
 withheld ITSO verdict is recorded as `RS-448`, not as a blocker: phase `dev`,
 `agents/team_lead.md` rule 10.
+
+## 16. Review-step decisions of the second attempt (`RD-518`…`RD-524`)
+
+The `review` step reviewed head `936eadc` read-only against the approved plan,
+with the `tester` and the `itso` verifying independently. Each row is the most
+prudent reversible option of phase `dev`, with the question `prod` would have
+asked; no question is returned (rule 10).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-518 | The review returns `ok=false` on nine findings, `F12`…`F20` of [`run-054582fed0fe-review-2.md`](../plans/run-054582fed0fe-review-2.md) §4 | each is a defect the `implement` step can fix inside the approved plan, and each is an instance of a class the plan's §9 names: a served control with no effect or a wrong one, a pinned `*Check:*` limb the tree fails, a deliverable the plan names under an increment, a carrier that states something the tree denies, a row that cannot redden. A finding that is a closed decision, an advisory or a withheld verdict still blocks nothing (rule 10) and none of the nine is one | — | — |
+| RD-519 | Five reservations already accepted in `dev` are **re-affirmed, not reopened**: `RS-424` (the sidecar hardening), `RS-441` (seven model-command rows), `RS-382` (conveyance, not enforcement), `RS-390` (the rendering) and `RS-409` (the gate verdict) | the standing rule: a result marked accepted in `dev` with reservations is closed, and a later step does not fail for it. The tester reports `RS-424` and `RS-441` as unmet plan checks; both are recorded, neither is raised. `F18` is a different defect in the same table - the *name*, not the number of rows | — | `RS-452`, `RS-453` re-affirmed |
+| RD-520 | The ITSO's withheld verdict is recorded as `RS-449`, not as a blocker, and its two Medium code findings are carried as `F16` and `F14` because the `implement` step can fix them | rule 10: a withheld verdict is the security gate's own state and reopens at the next named commit; the findings themselves are defects and are treated as such. The gate is not borrowed to block a step it no longer blocks in `dev` | — | `RS-449` |
+| RD-521 | The suite is read as `python3 -m unittest discover -s tests < /dev/null`, and four readings at this head are recorded with their provenance | `tests/` carries no `__init__.py`, so the plan's `-t .` form refuses its start directory (`RS-443`), and without the redirect the run blocks in `test_acpgen_selection.InteractiveTests`. Four readings agree on `Ran 2093` and drift by one row between `58/1/4`, `58/2/4` and `59/1/4`; the row that drifts is host- and order-dependent and green when its module runs alone | — | `RS-457` |
+| RD-522 | `F12` and `F13` are blocking **on their class**, not on a missing status word: a served control whose effect never happens, and one whose effect destroys what it was meant to fill | the operator's first priority is "the Providers buttons do nothing"; shipping two more controls that do nothing or the wrong thing, through rows that assert a projection, is the class this release exists to close | — | — |
+| RD-523 | `F20`'s ten unfalsifiable rows are **one** finding with one table, each row named with its fix | the class is the plan's §9 rows 3–5, and ten separate findings would read as ten independent mistakes rather than one pattern the first attempt's `F9` did not finish closing | — | — |
+| RD-524 | This step writes the register, the review record and the contributions file, and no code and no spec byte; the task note is left to the documentalist | the note is the task-note owner's artifact, and its `§15` already carries the implement step's contributions; the two new records are the material it needs, and writing over its sections in a review step would put two writers on one document | — | — |
+
+## 17. Reservations opened or re-affirmed by this step (`RS-449`…`RS-460`)
+
+Owner and reopen condition on each; none blocks a step or the integration in
+`dev`.
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-449 | The ITSO verdict at `2bdbf77` is **withheld** at this build's commit: CISA KEV and the GitHub Advisory Database refused this sandbox at 15:07:25Z, NVD stopped answering after six queries, and NVD, OSV and EPSS **were** reached (scores and stamps in the contribution). One new dependency finding, `CVE-2026-145817` on the admitted `setuptools>=84.1.0` build range, is recorded Low-with-evidence: build-time only, no exclusion configuration in this tree, no fixed release to move to | ITSO and operator | a KEV and GHSA reading at `936eadc`, or a time-bound acceptance through the primary thread; a setuptools release naming the fix |
+| RS-450 | `R-A-59` and §2 call the load-time CLI source "uncredentialed" while `claude -p /usage` is a billable, authenticated turn (`bridge.py:207-215`, `:1265-1303`); `bridge.py:617`'s "bounded to the two sources that spend nothing" is false as written (`RS-420`, `IT-05`) | spec_specialist | the source moves behind the click, or `R-A-63` lands, or the spend is decided |
+| RS-451 | §2 (`spec:298-300`) and `views.py:102-116`'s docstring still claim the questions block masks "only the characters that can reorder a row"; printable RTL letters and combining marks print as themselves (`RS-422`, `IT-21`) | spec_specialist | `R-A-64` lands and §2 is corrected, or those code points are masked |
+| RS-452 | The plan's `W4` sidecar hardening is undelivered: `O_CREAT\|O_TRUNC` on a predictable `.tmp`, `communicate()` unbounded, the read inline with no cap, and the sidecar inside the state root (`RS-424`, `IT-07`…`IT-09`) - re-affirmed, not raised (`RD-519`) | developer | the limbs land or the plan is amended |
+| RS-453 | `PROVIDER_MODEL_COMMANDS` still carries seven rows and "Test" spawns six subcommands no installed client documents (`RD-513`, `RS-441`) - re-affirmed, not raised | developer | a measured listing command per provider, or the clause amended |
+| RS-454 | A console-side choice's `audit` row records `provider:use` / `provider:mode` with no target and no value, and the schema offers no column to carry them (`IT-24`) | architect and developer | a `target` column enters `audit`, or `R-A-67` lands |
+| RS-455 | The launch tier's branch predicate is weaker than `delivery.py`'s (`-x` reaches the child's `argparse` and the caller gets `500`), and `git check-ref-format --branch` runs for explicit names only and fails open on `OSError` (`IT-22`, `IT-23`) | developer | the next `R-A-61` pass |
+| RS-456 | The note's census table names 45 of 73 modules, omits every module red on this host, and its `OK` token is compared with a `def test_` count rather than a result (`RS-436`, `F20`) | documentalist and tester | the table names its coverage and its `OK` is measured, or it stops calling itself a census |
+| RS-457 | The host's whole-discovery profile drifts by one row between runs (`58/1/4`, `58/2/4`, `59/1/4` at `Ran 2093`); the row that drifts lands in a different module each time and that module is green alone, on a runtime directory that accumulates `AF_UNIX` endpoints | tester | a reading on the gate interpreter, or a portable-environment row |
+| RS-458 | One operator-absolute worktree path enters the range: `docs/plans/run-054582fed0fe-plan.md:36` states `/mnt/c/DEV/AcpGenerator` in a measured row (`ITSO`, Low) | documentalist | the next carrier that needs a worktree row states a relative path |
+| RS-459 | `sqlite3` on this host is **3.54.1**, which meets `RS-386`'s reopen condition (`≥ 3.54.0`); no code change is needed and none was made | operator | the operand re-measured on the gate host; the reservation closes there |
+| RS-460 | Plan `W2`'s three limbs have no row and no code naming them: the card's six zones in their designed order, each confirm sentence asserted verbatim, and focus returning to the trigger (`app.js` returns focus but nothing drives it) | tester | a script-capable harness, or the operator's hands-on preview |
+
+## 18. The readings of this step
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| Head `936eadc`, the tester's two whole-discovery runs | `Ran 2093`, `FAILED (failures=58, errors=1, skipped=4)`, 242.8 s and 239.3 s | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p, CPython 3.14.10 |
+| Head `936eadc`, this step's two runs | `Ran 2093`, `FAILED (failures=58, errors=2, skipped=4)` 237.3 s; `FAILED (failures=59, errors=1, skipped=4)` 235.8 s | same command, overlapping the tester's; the extra row is host- and order-dependent (`RS-457`) |
+| Base `c9d96be` | `Ran 1957`, `FAILED (failures=58, errors=1, skipped=4)` | the register's §14, module-level re-measured from `git archive c9d96be` by the tester |
+| The modules the diff moves, together | 153 `OK` (`test_web_launch` 45, `test_web_controls` 19, `test_web_provider_verbs` 18, `test_web_read_api` 45, `test_orchestration_task_branch` 26) and 209 `OK` (`test_web_usage` 51, `test_web_hygiene` 48, `test_web_providers` 34, `test_orchestration_choices` 31, `test_orchestration_questions` 45) | run at this head, this step and the tester |
+| The gate modules | 23 + 44 + 36 + 3 + 24 + 7 = 137 `OK` | `test_spec_blob_pin`, `test_spec_truthup`, `test_carrier_figures`, `test_v250_floor`, `test_release_docs`, `test_orchestration_module_manifest` |
+| The authority's pin | unchanged: `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned`; the fix commit writes no byte under `spec/` or `old_spec/` | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`, on the committed text, by both roles |
+| The working texts | `spec/orchestrator_gui.md` 850 lines, `spec/orchestrator_gui.fr.md` 762 lines | `wc -l`; the register's §9 figures reproduce and the first review's `RS-437` reading closes |
+| The carriers' anchors | the note and the release document carry **0** `path:line` anchors; the register 10, `CHANGELOG` 3 | `grep -oE '[A-Za-z0-9_./-]+\.(py\|md\|spec\|json\|css\|js):[0-9]+'`; `CitationAnchorTests` aggregates over seven documents, so the §9 citation sweep covers neither new carrier (`F20`) |
+
+## 19. The independent contributions to this step
+
+Two generic subagents were dispatched, each given its role id, its scope and its
+exact profile path in this worktree, and each instructed to read `AGENTS.md` and
+that profile before acting. Both were read-only: neither wrote a file in the
+repository, neither changed git state, and both kept their scratch outside the
+tree.
+
+| Role | Contribution |
+| --- | --- |
+| `tester` | The eleven findings re-run against mutants applied independently in a copy of the tree - each reddens; `Ran 2093` twice with the module-level base comparison showing no attributable regression; a hand probe of every plan §5 acceptance check; six new defects (`D-A`…`D-F`, carried as `F12`…`F16`); ten unfalsifiable rows; seven missing-evidence rows; and an explicit Not Tested list (the rendering, the browser behaviours, the gate interpreter, the vendor CLIs) |
+| `itso` | The blob re-pin record; the clause set judged item by item against the `S1-49` blob; six code findings (`IT-19`…`IT-24`, three Medium); eight residual risks re-measured; the privacy record (`P-1` closed, no secret in the diff, one worktree path); six things verified sound with their evidence; a consultation record with stamps and one new dependency finding; the **withheld** verdict with four reasons; and five pieces of normative wording (`R-A-63`…`R-A-67`) for the `spec_specialist` |
+
+Both contributions are recorded as delivered in
+[`run-054582fed0fe-contributions-2.md`](../plans/run-054582fed0fe-contributions-2.md)
+for the task-note owner.
