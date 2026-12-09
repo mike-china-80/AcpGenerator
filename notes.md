@@ -88,7 +88,8 @@ cd /mnt/c/DEV/AcpGenerator-v2.7.0
 source ~/.venvs/acpgen/bin/activate
 git switch task/orchestrator-gui-v2.7.0
 
-REQUEST='release v2.7.0
+REQUEST=$(cat <<'REQ'
+release v2.7.0
 Implement spec/orchestrator_gui.md section 23 (R-OG-23.1 to R-OG-23.8): the implement step
 runs independent tasks in parallel.
 Build on the delivered code: fix and extend it, do not rewrite it.
@@ -125,7 +126,9 @@ delivers the launch page specimen, redline sheet and copy deck before the page i
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.
-Work on branch task/orchestrator-gui-v2.7.0 and leave the worktree committed.'
+Work on branch task/orchestrator-gui-v2.7.0 and leave the worktree committed.
+REQ
+)
 
 RUN_ID=$(python -m orchestration create claude "$REQUEST" --phase dev --model haiku | tail -n 1)  # the claude agent (R-OG-32); drop --model for the CLI default
 echo "$RUN_ID" > .acp-orchestrator/last-run-id
