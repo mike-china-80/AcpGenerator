@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -997,3 +997,30 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   fuseau ou d'heure d'été n'altère jamais une durée. *Check* : la même paire
   stockée donne la même durée sous deux fuseaux, à travers un changement d'heure
   d'été.
+
+### 28. Une transcription lisible sans phrase d'attente (R-OG-28)
+
+- R-OG-28.1 La vue lisible d'une transcription (R-OG-19) SHALL ne jamais montrer la
+  ligne « an update this page renders in the raw view only » à la place d'un
+  contenu. Chaque enregistrement que le rendu ne transforme pas en texte SHALL être
+  traité de l'une de deux façons : un enregistrement qui porte une information pour
+  le lecteur (un plan, un statut, un mode ou une valeur d'utilisation) est rendu
+  en une courte ligne lisible, et un enregistrement purement technique (commandes
+  annoncées, échos de configuration, fragments vides) est écarté de la vue lisible
+  et compté dans une ligne de fin, « N technical records are in the raw view ».
+  *Check* : une transcription contenant chaque type de mise à jour présent dans les
+  runs stockés se rend sans la phrase d'attente ; une mise à jour de plan montre ses
+  éléments ; la ligne de fin donne le compte exact des enregistrements écartés ; la
+  vue brute les liste toujours tous.
+- R-OG-28.2 Un appel d'outil SHALL apparaître en une seule ligne dont le statut suit
+  l'appel (`pending`, `in_progress`, `completed`, `failed`) : les mises à jour
+  suivantes du même identifiant d'appel remplacent le statut de cette ligne et
+  n'ajoutent jamais de ligne, de sorte que « Waiting for background work -
+  in_progress » est remplacé par son issue quand il se termine. Un appel encore
+  `in_progress` à la fin de la tentative se lit « not finished ». *Check* : un
+  appel à trois mises à jour donne une ligne portant le dernier statut ; un appel
+  jamais terminé se lit « not finished » une fois la tentative finie.
+- R-OG-28.3 Des lignes consécutives de même texte et de même locuteur SHALL être
+  montrées une fois avec un compteur de répétitions. *Check* : cinq lignes
+  identiques se rendent en une ligne avec « x5 », et deux lignes différentes
+  restent deux lignes.

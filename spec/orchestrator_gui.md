@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1063,3 +1063,27 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   SHALL be computed from the stored UTC values, so a change of zone or of daylight
   saving time never alters a duration. *Check:* the same stored pair gives the same
   duration under two zones, across a daylight-saving change.
+
+### 28. A readable transcript without placeholders (R-OG-28)
+
+- R-OG-28.1 The readable view of a transcript (R-OG-19) SHALL never show the
+  line "an update this page renders in the raw view only" in place of content.
+  Each record the renderer does not turn into text SHALL be handled in one of two
+  ways: a record that carries information for the reader (a plan, a status, a mode
+  or a usage figure) is rendered as a short readable line, and a purely technical
+  record (advertised commands, configuration echoes, empty chunks) is left out of
+  the readable view and counted in one closing line, "N technical records are in
+  the raw view". *Check:* a transcript holding every update kind the stored runs
+  contain renders without the placeholder sentence; a plan update shows its items;
+  the closing line gives the exact count of omitted records; the raw view still
+  lists them all.
+- R-OG-28.2 A tool call SHALL appear as one line whose status follows the call
+  (`pending`, `in_progress`, `completed`, `failed`): the later updates of the same
+  call identifier replace the status of that line and never add a line, so
+  "Waiting for background work - in_progress" is replaced by its outcome when it
+  ends. A call still `in_progress` when the attempt ended reads "not finished".
+  *Check:* a call with three updates gives one line carrying the last status; a
+  call never completed reads "not finished" once the attempt has ended.
+- R-OG-28.3 Consecutive lines of identical text and speaker SHALL be shown once
+  with a repeat count. *Check:* five identical lines render as one line with
+  "x5", and two lines that differ stay two lines.

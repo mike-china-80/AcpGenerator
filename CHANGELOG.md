@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `--jobs N`, parallel tester and ITSO reviews, and one full-suite gate on the integrated branch.
 - Specification of times in the system's time zone (v2.7.0, R-OG-27): the pages show every time in the
   viewer's zone through one formatter, while stored values stay UTC.
+- Specification of a readable transcript without placeholders (v2.7.0, R-OG-28): no "renders in the raw
+  view only" line, one line per tool call that follows its status, repeats counted.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that
