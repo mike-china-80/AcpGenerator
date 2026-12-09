@@ -115,6 +115,10 @@ AMENDED_BLOCKS = (
     ("### 11.8 Forced continuation in dev (normative)", 1),
     # `S1-39`: earlier findings at planning, one id.
     ("### 11.9 Earlier findings at planning (normative)", 1),
+    # `S1-51` and `S1-53` (`v2.6.0`): the task branch every request begins on and
+    # the catalogue's one short-lived listing child, `R-A-61` and `R-A-62` in the
+    # new section 11.10.
+    ("### 11.10 The task branch of a request, and the catalogue's listing child", 2),
     # `S1-43` (`v2.5.0`): section 22 gains three ids - the confirmed gesture and
     # the peer's user id, the one egress and its custody, and the agent and model
     # a step runs with - so a mint without its keyword or its check reddens here.
@@ -479,7 +483,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         # The v2.5.0 request's amendment set (`S1-43`): three mints in section 22
         # - one confirmed gesture and the peer's own user id, the one egress and
         # its custody, and one agent and one model per step.
-        declared += [f"R-A-{number:02d}" for number in range(58, 61)]
+        declared += [f"R-A-{number:02d}" for number in range(58, 63)]
         self.assertEqual(ids, declared)
         for held in ("R-A-22", "R-A-28", "R-A-29"):
             self.assertNotIn(held, ids, "a held id is not a landed id")
@@ -502,7 +506,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 50)]
+        expected = [f"S1-{number:02d}" for number in range(1, 57)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -700,8 +704,8 @@ class PostImplementationRegisterTests(unittest.TestCase):
         self.assertEqual(self.text.count(self.REGION_START), 1)
         self.assertEqual(
             len([line for line in rows if re.match(r"^### 11\.", line)]),
-            8,
-            "eight numbered headings under section 11",
+            9,
+            "nine numbered headings under section 11",
         )
         repeated = self.text.replace(
             self.SECTION_NEXT, f"{self.HEADING}\n\n{self.SECTION_NEXT}", 1
