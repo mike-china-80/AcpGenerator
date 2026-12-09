@@ -181,16 +181,22 @@ The rules the templates cannot draw, all quoted from the clause:
 - **The marker is reserved before truncation.** An endorsed label's budget is
   `80 - len(prefix) - 14`, so the fourteen-character marker is never the part
   that is cut, and the row still ends on its full stop.
-- **Plain ASCII, and no line above 80 columns.** A non-ASCII character - a French
-  accent, a typographic dash, a guillemet - renders `?`, so a label typed in any
-  language prints in one code page and one width.
+- **Printable UTF-8, and no line above 80 display columns.** A printable
+  character - a French accent, a typographic dash, a guillemet - prints as
+  itself, so a label typed in French keeps its accents; a control, format or
+  bidi character renders `?`, because a question may not reorder its own row
+  (`S1-54`). A display column is one per code point with a combining mark
+  counting none (`RD-473`).
 - **At most one marker per question.** `R-A-24` allows one ` (recommended)`, and
   `R-A-25` says what the unmarked case is: no marker and no substitute for one,
   because a colour, a weight, a glyph or a singled-out ordinal would each be a
   claim the data does not carry.
-- **The closing line names the reader's next step**, and it is one line of the
-  block: `Answer through the operator_delegate in the primary thread; nothing is
-  answered from this command.`
+- **The closing pair names the reader's next step**, and it is the last two lines
+  of the block at column 0, of widths 59 and 38: `Answer through the
+  operator_delegate in the primary thread;` then `nothing is answered from this
+  command.` The sentence is one of 98 columns and the pair recovers it, so the
+  block reads `Answer through the operator_delegate in the primary thread;
+  nothing is answered from this command.` across those two lines.
 - **An empty register is its own sentence**, `No open questions for RUN.`, and
   the verb exits 0 - there is no block, no header and no closing line to print.
 
@@ -201,7 +207,7 @@ text and a 300-column endorsed label; an empty register) rendered through
 
 | Id | Command | Observed |
 | --- | --- | --- |
-| MQ1 | the four-fixture probe over `views.questions_text(store, "RUN-1")` | header line 80 columns; longest line 80 and no line above it; exactly one ` (recommended)` in each endorsed fixture and 0 in the unmarked one; 0 bytes outside printable ASCII in all four, the French fixture rendering every accent and guillemet as `?`; the endorsed label given `80 - 5 - 14 = 61` columns plus the 14-character marker; the closing line wrapped at 80 and carrying `operator_delegate` exactly once; the empty register printing `No open questions for RUN.` |
+| MQ1 | the four-fixture probe over `views.questions_text(store, "RUN-1")` | header line 80 columns; longest line 80 display columns and no line above it; exactly one ` (recommended)` in each endorsed fixture and 0 in the unmarked one; printable UTF-8 in all four, so the French fixture keeps every accent and guillemet while a control or bidi character renders `?`; the endorsed label given `80 - 5 - 14 = 61` columns plus the 14-character marker; the closing pair of 59 and 38 columns carrying `operator_delegate` exactly once; the empty register printing `No open questions for RUN.` |
 
 What this section does not claim: that a particular terminal paints those 80
 columns the same way, or that a font renders the ASCII marker as anything but the
@@ -293,9 +299,18 @@ UTC` timestamp sits outside it, so the clock is not announced.
 none` and `animation: none` for every element; the console declares no other
 motion.
 
-**Focus.** `a:focus-visible` and `button:focus-visible` carry a 3 px outline at a
-2 px offset and no rule resets it. The confirmation dialog opens on **Cancel** and
+**Focus.** Every control the console serves takes the one ring: `input`,
+`summary`, `textarea`, `select`, `a` and `button` at `:focus-visible` carry a 3 px
+outline at a 2 px offset (`app.css` lines 436 to 443) and no rule resets it - the
+`<summary>` of the launch page's closed "Models per role" section included
+(`R-OG-20.6`). The confirmation dialog opens on **Cancel** and
 closing it returns focus to the button that opened it; a refresh moves no focus.
+
+**Targets.** `nav a`, `summary`, `button` and `a` carry `min-height: 24px` and
+`min-width: 24px` with a `0.25rem 0.5rem` padding (`app.css` lines 232 to 240), so
+the `<summary>` that opens the closed section is a 24x24 target rather than a bare
+line of text (SC 2.5.8, `R-OG-20.6`); whether the browser paints it at that size
+is `blocked (BLK-WEB-RENDER)`.
 
 **Keys.** The console binds no shortcut of its own: a browser tab order over the
 skip link, the navigation, the toggle and the page's own controls is the whole

@@ -748,5 +748,157 @@ class ReviewRecordTests(unittest.TestCase):
                 self.assertNotIn(forbidden, lowered)
 
 
+#: One figure an as-built row states about the tree: `` `744:def render_launch_page(…` ``
+#: is a line anchor, and `` `Ran 70 tests` `` is a runner's own count (`F17`, `F22`).
+LINE_ANCHOR = re.compile(r"`(\d+):([^`]+)`")
+RAN_FIGURE = re.compile(r"`Ran (\d+) tests")
+#: The file a row measures: the first path its command names, whatever its extension
+#: - a page quotes `server.py` and `app.js` the same way, and a stale anchor in the
+#: script is as unreadable as one in the module (`F17`).
+COMMAND_MODULE = re.compile(r"([\w./-]+\.(?:py|js|css|html))`")
+
+
+def line_claims(text):
+    """``[(module, line, literal)]`` for every line anchor an as-built page states."""
+
+    found = []
+    for row in rows_of(text):
+        module = COMMAND_MODULE.search(row[1])
+        if module is None:
+            continue
+        for line, literal in LINE_ANCHOR.findall(row[2]):
+            found.append((module.group(1), int(line), literal.strip()))
+    return found
+
+
+def ran_claims(text):
+    """``[(modules, figure)]`` for every runner count an as-built page states."""
+
+    found = []
+    for row in rows_of(text):
+        match = RAN_FIGURE.search(row[2])
+        if match is None or "unittest" not in row[1]:
+            continue
+        modules = [name for name in re.findall(r"(test_[a-z0-9_]+)", row[1])]
+        found.append((modules, int(match.group(1))))
+    return found
+
+
+def rows_of(text):
+    """The ``(subject, command, observed)`` rows of every as-built table."""
+
+    found = []
+    for line in text.splitlines():
+        if not line.startswith("| ") or line.count("|") < 4:
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 3 or cells[0] in ("Subject", "id") or set(cells[0]) == {"-"}:
+            continue
+        found.append((cells[0], cells[1], " | ".join(cells[2:])))
+    return found
+
+
+def stale_line_claims(text, root=REPO_ROOT):
+    """The line claims whose cited line does not carry the cited text."""
+
+    stale = []
+    for module, line, literal in line_claims(text):
+        path = root / module
+        if not path.is_file():
+            stale.append((module, line, literal))
+            continue
+        lines = read_text(path).splitlines()
+        if line < 1 or line > len(lines):
+            stale.append((module, line, literal))
+            continue
+        if " ".join(lines[line - 1].split()) != " ".join(literal.split()):
+            stale.append((module, line, literal))
+    return stale
+
+
+def wrong_ran_claims(text):
+    """The runner counts a page states that the runner does not collect."""
+
+    wrong = []
+    for modules, figure in ran_claims(text):
+        collected = sum(
+            unittest.TestLoader().loadTestsFromNames([f"tests.{module}"]).countTestCases()
+            for module in modules
+        )
+        if collected != figure:
+            wrong.append((modules, figure, collected))
+    return wrong
+
+
+class FigureClaimTests(unittest.TestCase):
+    """`F17`: an as-built page's own figures are re-derived, not asserted twice.
+
+    The record's "Repairs no code" is only honest while its figures are readable,
+    and the third attempt falsified three of them (`744:` naming another line, and
+    a `Ran 29` for a runner that collects 70) with every design module green. These
+    rows read each page's anchors **back** from the tree and each runner count back
+    from the runner, and each carries a plant of the shape that survived before.
+    """
+
+    #: The two lists this class compares are long; print them whole when one fails.
+    maxDiff = None
+
+    def test_every_line_an_as_built_page_cites_carries_what_it_quotes(self):
+        stale = []
+        for page in sorted(AS_BUILT_ROOT.glob("*.md")):
+            for module, line, literal in stale_line_claims(read_text(page)):
+                stale.append((page.name, module, line, literal))
+        self.assertEqual(stale, [], "an as-built page quotes a line that is not there")
+
+    def test_the_pages_cite_their_figures_at_all(self):
+        """The paired control against a vacuous pass: the reading is not empty.
+
+        Only the launch record quotes line anchors and runner counts, so this row
+        asserts **what it read** rather than that every page carries a figure: the
+        page it guards must be among the pages read, and the reading must be large
+        enough that an empty document could not satisfy the rows above.
+        """
+
+        claims = {
+            page.name: (line_claims(read_text(page)), ran_claims(read_text(page)))
+            for page in sorted(AS_BUILT_ROOT.glob("*.md"))
+        }
+        measured = sum(len(lines) for lines, _ran in claims.values())
+        self.assertGreaterEqual(measured, 20, "the as-built record cites too few lines")
+        self.assertTrue(claims["launch-surface.md"][0],
+                        "the launch record states no line anchor this row re-derives")
+        self.assertTrue(claims["launch-surface.md"][1],
+                        "the launch record states no runner count this row re-derives")
+
+    def test_every_runner_count_is_what_the_runner_collects(self):
+        wrong = []
+        for page in sorted(AS_BUILT_ROOT.glob("*.md")):
+            for modules, figure, collected in wrong_ran_claims(read_text(page)):
+                wrong.append((page.name, modules, figure, collected))
+        self.assertEqual(wrong, [], "an as-built page states a count nothing collects")
+
+    def test_a_moved_line_reddens_the_claim(self):
+        text = read_text(AS_BUILT_ROOT / "launch-surface.md")
+        page_function = [row for row in line_claims(text) if "def render_launch_page" in row[2]]
+        self.assertTrue(page_function, "the page states the page function's own line")
+        module, line, literal = page_function[0]
+        planted = text.replace(f"`{line}:{literal}`", f"`{line + 40}:{literal}`", 1)
+        self.assertNotEqual(planted, text, "the plant moved the anchor")
+        self.assertTrue(stale_line_claims(planted),
+                        "a line anchor off by forty reddens the row")
+
+    def test_a_wrong_runner_count_reddens_the_claim(self):
+        text = read_text(AS_BUILT_ROOT / "launch-surface.md")
+        claims = ran_claims(text)
+        self.assertTrue(claims, "the page states a runner count")
+        modules, figure = claims[0]
+        # A figure no runner can collect, and one this plant cannot collide with
+        # when the document itself states a small count (`RS-492`'s class).
+        planted = text.replace(f"`Ran {figure} tests", f"`Ran {figure + 1000} tests", 1)
+        self.assertNotEqual(planted, text, "the plant moved the count")
+        self.assertTrue(wrong_ran_claims(planted),
+                        "a count the runner does not collect reddens the row")
+
+
 if __name__ == "__main__":
     unittest.main()

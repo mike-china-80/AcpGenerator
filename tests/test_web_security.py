@@ -113,7 +113,9 @@ class NoWritableOpenerTests(unittest.TestCase):
 
     def test_the_host_side_service_is_the_only_writable_opener(self):
         service = (REPO_ROOT / "orchestration" / "bridge.py").read_text(encoding="utf-8")
-        self.assertEqual(len(calls_in(service, "Store")), 2, "one open per mutation path")
+        # Three mutation paths from v2.6.0: run control, transcript rotation, and
+        # the provider choice that writes its one `audit` row (`R-OG-22.1`).
+        self.assertEqual(len(calls_in(service, "Store")), 3, "one open per mutation path")
         self.assertEqual(len(calls_in(service, "lock")), 2, "one run lock per mutation path")
         # The lock is the store's own, so the tier never names `worker_lock` and
         # the seam the check looks for stays where `state.py` declares it.
@@ -139,6 +141,7 @@ class RouteShapeTests(unittest.TestCase):
         self.assertEqual(
             mutating,
             [
+                "/api/catalogue/{id}/action",
                 "/api/flows",
                 "/api/ollama/models/{name}/action",
                 "/api/providers/{id}/action",
@@ -147,7 +150,7 @@ class RouteShapeTests(unittest.TestCase):
                 "/api/transcripts/rotate",
             ],
         )
-        self.assertEqual(len(mutating), 6)
+        self.assertEqual(len(mutating), 7)
 
     def test_every_hub_row_is_a_read(self):
         for row in server.ROUTE_TABLE:
@@ -177,7 +180,7 @@ class RouteShapeTests(unittest.TestCase):
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_STATE], 503)
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_VALUE], 502)
 
-    def test_the_route_table_is_a_closed_set_of_twenty_five_reads_and_six_writes(self):
+    def test_the_route_table_is_a_closed_set_of_twenty_six_reads_and_seven_writes(self):
         """`R-OG-10.6` as amended (`S1-45`): the count is an identity, not a floor.
 
         The reads grew by one at `I5` - the launch page of `R-OG-20.1` - and the
@@ -187,9 +190,9 @@ class RouteShapeTests(unittest.TestCase):
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(len(writes), 6)
-        self.assertEqual(len(reads), 25)
-        self.assertEqual(len(server.ROUTE_TABLE), 31)
+        self.assertEqual(len(writes), 7)
+        self.assertEqual(len(reads), 26)
+        self.assertEqual(len(server.ROUTE_TABLE), 33)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

@@ -173,6 +173,7 @@ COMPONENT_NAMES = frozenset(
         "recommended-marker",
         "option-row",
         "question-block",
+        "model-combo-box",
         # The seven components of the orchestrator web console (`W7`, v2.4.0,
         # `RD-86`): the substrate is widened in the commit that creates the need,
         # so a page component that ships with no row here reddens.
@@ -212,6 +213,12 @@ COMPONENT_NAMES = frozenset(
         # The one component `I6` of v2.5.0 ships: the eleven-option theme picker
         # of `R-OG-18.1` and `18.2`.
         "theme-picker",
+        # The two components the v2.6.0 increments ship (`W6`, `W7`): the run
+        # page's own pair table of `R-OG-20.7` and the closed "Models per role"
+        # section of `R-OG-20.6`. The set is widened in the commit that creates
+        # the need, so a page component that ships with no row here reddens.
+        "role-pairs",
+        "role-model-section",
     }
 )
 

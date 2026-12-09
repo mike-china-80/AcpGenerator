@@ -140,6 +140,10 @@
 
   function openConfirm(button) {
     if (!dialog) {
+      /* `R-OG-22.2`: a control whose dialog is missing says so on the page and
+       * never fails silently. The page carries the dialog (`dialog_block`), so
+       * this is the sentence a broken page owes the person who clicked. */
+      announce(["This page cannot act: its confirmation dialog is missing."]);
       return;
     }
     trigger = button;
@@ -149,11 +153,15 @@
       step: button.getAttribute("data-step"),
       scope: button.getAttribute("data-scope"),
       name: button.getAttribute("data-name"),
-      size: button.getAttribute("data-size")
+      size: button.getAttribute("data-size"),
+      mode: button.value
     };
     var copy = document.getElementById("confirm-copy");
     if (pending.scope === "launch") {
       text(copy, "Confirm the launch of one run?");
+    } else if (pending.verb === "mode") {
+      text(copy, "Confirm the authentication mode " + pending.mode +
+        " for provider " + pending.name + "?");
     } else if (pending.scope && pending.name) {
       /* The confirmation names the model and, for a download, its gigabytes
        * (`R-OG-13.3`). Nothing acts without it. */
@@ -186,6 +194,27 @@
         text(slot, String(reply.count));
       }
       announce(["Test found " + reply.count + " models."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.mode) {
+      var modeSlot = document.querySelector('[data-mode-for="' + pending.name + '"]');
+      if (modeSlot) {
+        text(modeSlot, " Authentication set to " + reply.mode + ".");
+      }
+      announce(["Provider " + pending.name + " now uses " + reply.mode + "."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.selected) {
+      var chosen = document.querySelector('[data-selected-for="' + reply.selected + '"]');
+      if (chosen) {
+        text(chosen, " Selected for this console.");
+      }
+      announce(["Provider " + reply.selected + " is selected for this console."]);
+      return;
+    }
+    if (reply.code === "ok" && reply.reading) {
+      announce([pending.name + " usage read: " +
+        (reply.reading.windows || []).length + " windows."]);
       return;
     }
     announce(["The provider action answered " + reply.code + "."]);
@@ -224,6 +253,58 @@
     return choices;
   }
 
+  /* `R-OG-20.6`: the closed section posts nothing unless a person filled a role
+   * in. A role counts as set when its model field carries a value; a row whose
+   * agent moved but whose model is empty still posts its agent, so a choice of
+   * agent alone is never dropped. */
+  function roleChoices() {
+    var controls = document.querySelectorAll("[data-role][data-role-part]");
+    var roles = {};
+    Array.prototype.forEach.call(controls, function (control) {
+      var role = control.getAttribute("data-role");
+      var part = control.getAttribute("data-role-part");
+      if (!roles[role]) {
+        roles[role] = {};
+      }
+      roles[role][part] = control.value;
+    });
+    Array.prototype.forEach.call(Object.keys(roles), function (role) {
+      if (!roles[role].model) {
+        delete roles[role];
+      }
+    });
+    return roles;
+  }
+
+  function updateRoleCount() {
+    var slot = document.querySelector("[data-role-count]");
+    if (!slot) {
+      return;
+    }
+    text(slot, String(Object.keys(roleChoices()).length));
+  }
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-role][data-role-part]"),
+    function (control) {
+      control.addEventListener("input", updateRoleCount);
+      control.addEventListener("change", updateRoleCount);
+    }
+  );
+
+  /* `F24`: a value written by a script fires no `change`, so the step's list, its
+   * reading time and its Refresh are kept here, on the agent just written - a
+   * model chosen afterwards would otherwise come from the previous agent's
+   * catalogue, and the launch would refuse it by name (`R-OG-20.5`). */
+  function reloadCatalogue(control) {
+    var step = control.getAttribute("data-catalogue");
+    if (!step) {
+      return;
+    }
+    retargetCatalogue(step, control.value);
+    loadCatalogue(step, control.value);
+  }
+
   function applyToAll() {
     var box = document.getElementById("apply-to-all");
     if (!box || !box.checked) {
@@ -232,8 +313,8 @@
     var agent = document.getElementById("agent-plan");
     var model = document.getElementById("model-plan");
     var pairs = [
-      [agent, document.querySelectorAll('[data-choice="agent"]')],
-      [model, document.querySelectorAll('[data-choice="model"]')]
+      [agent, document.querySelectorAll('[data-choice="agent"]'), true],
+      [model, document.querySelectorAll('[data-choice="model"]'), false]
     ];
     pairs.forEach(function (pair) {
       if (!pair[0]) {
@@ -242,6 +323,9 @@
       Array.prototype.forEach.call(pair[1], function (control) {
         if (!control.disabled) {
           control.value = pair[0].value;
+          if (pair[2]) {
+            reloadCatalogue(control);
+          }
         }
       });
     });
@@ -266,6 +350,7 @@
   function launchFlow() {
     var spec = document.getElementById("launch-spec");
     var phase = document.getElementById("launch-phase");
+    var branch = document.getElementById("launch-branch");
     applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
@@ -273,7 +358,10 @@
       body: JSON.stringify({
         spec: spec ? spec.value : "",
         phase: phase ? phase.value : "dev",
+        /* `R-OG-21.1`: the Branch field and `--branch` are one path. */
+        branch: branch ? branch.value : "",
         choices: stepChoices(),
+        roles: roleChoices(),
         confirm: true
       })
     })
@@ -305,11 +393,34 @@
         });
       return;
     }
+    if (pending.scope === "catalogue") {
+      /* `R-OG-20.5`: one agent's catalogue, measured by the service on this
+       * explicit Refresh. The typed model is never cleared and no focus moves. */
+      window.fetch("/api/catalogue/" + encodeURIComponent(pending.name) + "/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verb: "refresh", confirm: true })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          var payload = reply.catalogue || {};
+          fillCatalogue(pending.step, payload);
+          announce([pending.name + " catalogue: " +
+            (payload.models || []).length + " models."]);
+        })
+        .catch(function () {
+          announce(["The catalogue could not be read."]);
+        });
+      return;
+    }
     if (pending.scope === "provider") {
       var suffix = pending.verb === "usage" ? "/usage" : "/action";
       var body = pending.verb === "usage"
         ? { confirm: true }
         : { verb: pending.verb, confirm: true };
+      if (pending.verb === "mode") {
+        body.mode = pending.mode;
+      }
       window.fetch("/api/providers/" + encodeURIComponent(pending.name) + suffix, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -347,9 +458,129 @@
       }
     });
   }
-  Array.prototype.forEach.call(document.querySelectorAll(".action"), function (button) {
+  Array.prototype.forEach.call(document.querySelectorAll("button.action"), function (button) {
     button.addEventListener("click", function () { openConfirm(button); });
   });
+  /* `R-OG-12.2`/`22.1`: the authentication mode is a `<select>` that acts, so it
+   * asks for the same one confirmation on change and never on click - opening the
+   * list moves no dialog, and a choice a person did not make sends nothing. */
+  Array.prototype.forEach.call(document.querySelectorAll("select.action"), function (select) {
+    select.addEventListener("change", function () {
+      if (select.value === select.getAttribute("data-mode")) {
+        return;
+      }
+      openConfirm(select);
+    });
+  });
+  /* `R-OG-17.1`, `S1-50`: the first two sources of a gauge run on **each load of
+   * this page**, once per provider, with no click and no timer. The request is the
+   * same-origin POST the read is served on, admitted without a confirmation
+   * because a load spends nothing: the service limits it to the CLI's status
+   * command and the data the CLI keeps here, and the credentialed source still
+   * waits for the one confirmed "Read usage". The page renders the reading it
+   * already stored; this fills the slot with what the read answered. */
+  function primeUsage() {
+    var cards = document.querySelectorAll("article[data-provider]");
+    Array.prototype.forEach.call(cards, function (card) {
+      var slug = card.getAttribute("data-provider");
+      var slot = document.querySelector('[data-usage-for="' + slug + '"]');
+      window.fetch("/api/providers/" + encodeURIComponent(slug) + "/usage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sources: "auto" })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          if (!slot) {
+            return;
+          }
+          if (reply.code === "ok" && reply.reading && reply.reading.windows.length) {
+            text(slot, "Read at " + reply.reading.read_at + " from " +
+              reply.reading.source + (reply.spawned === false ? " (stored reading)." : "."));
+            return;
+          }
+          if (reply.code === "ok" && reply.spawned === false) {
+            text(slot, "Read at this load's interval: the stored reading stands.");
+            return;
+          }
+          text(slot, reply.error ? String(reply.error)
+            : "No percentage was read: the CLI gave none and no file held one.");
+        })
+        .catch(function () {
+          if (slot) {
+            text(slot, "The host-side write service is unavailable: nothing was read.");
+          }
+        });
+    });
+  }
+
+  /* `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
+   * catalogue. Changing the agent reloads the list from that agent's sidecar, and
+   * a catalogue the service could not read leaves the field with the agent's
+   * default and the reason. Nothing here ever clears a value a person typed. */
+  function fillCatalogue(step, payload) {
+    var list = document.getElementById("models-" + step);
+    if (list) {
+      while (list.firstChild) {
+        list.removeChild(list.firstChild);
+      }
+      (payload.models || []).forEach(function (model) {
+        var option = document.createElement("option");
+        option.value = model;
+        list.appendChild(option);
+      });
+    }
+    var slot = document.querySelector('[data-catalogue-for="' + step + '"]');
+    if (slot) {
+      text(slot, payload.read_at && payload.measured
+        ? "Read from " + payload.source + " at " + payload.read_at + "."
+        : (payload.reason || ""));
+    }
+  }
+
+  function loadCatalogue(step, kind) {
+    if (!step || !kind) {
+      return;
+    }
+    window.fetch("/api/catalogue/" + encodeURIComponent(kind), {
+      headers: { Accept: "application/json" }, cache: "no-store"
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (payload) { fillCatalogue(step, payload || {}); })
+      .catch(function () { /* the field keeps what it had */ });
+  }
+
+  /* `F21`: the Refresh of a step measures the agent that step shows, not the
+   * first agent of the form. The served markup names the step's agent, and this
+   * keeps the button in step with the picker when the agent changes, so the
+   * click's `data-name` and its route are that step's own. */
+  function retargetCatalogue(step, kind) {
+    if (!step || !kind) {
+      return;
+    }
+    var button = document.querySelector(
+      'button[data-scope="catalogue"][data-step="' + step + '"]'
+    );
+    if (!button) {
+      return;
+    }
+    button.setAttribute("data-name", kind);
+    button.setAttribute("data-route", "/api/catalogue/" + kind + "/action");
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue]"),
+    function (select) {
+      select.addEventListener("change", function () {
+        var step = select.getAttribute("data-catalogue");
+        retargetCatalogue(step, select.value);
+        loadCatalogue(step, select.value);
+      });
+    });
+
+  if (document.querySelector("article[data-provider]")) {
+    primeUsage();
+  }
+
   var accept = document.getElementById("confirm-accept");
   if (accept) {
     accept.addEventListener("click", function () {

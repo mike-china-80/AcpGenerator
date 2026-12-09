@@ -109,9 +109,12 @@ is given in the primary thread. An empty register prints
   masked through the one mask of the tree (§16.8, `R-A-03`), so a shaped secret in
   a question never reaches the stored row in the clear, and every printed line
   passes the same form again.
-- **Plain ASCII.** A non-ASCII character renders `?`, because the console's
-  language rule binds plain ASCII with no ANSI escapes; a French question prints
-  without its accents by design, never silently transliterated.
+- **Printable UTF-8.** A printable character prints as itself, so a French question
+  keeps its accents (`S1-54`, the operator's decision of 2026-12-09); a control,
+  format or bidi character still renders `?`, because a question may not be able
+  to reorder the row it is printed in. The width is measured in display columns,
+  one per code point with a combining mark counting none, and the block fills the
+  same 80 columns as before.
 - **Deleted with the run.** `orchestration drop RUN_ID` empties the register in the
   same transaction, before the run row. The `audit` table is the one exception:
   it carries no foreign key and outlives the run, because the record that a

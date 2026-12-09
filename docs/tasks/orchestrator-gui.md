@@ -55,9 +55,10 @@ listener.
 - **A run's open operator decisions are printed by one verb.** The questions
   register stores a question with its numbered options, its endorsed option and
   its lifecycle, and `python -m orchestration questions RUN_ID` prints them. The
-  block is the form `R-A-24` fixes: it stays inside 80 columns, it is plain ASCII
-  with `?` in place of a non-ASCII character, and the endorsed option carries the
-  literal ASCII ` (recommended)`. When the producer set no endorsement, `R-A-25`
+  block is the form `R-A-24` fixes: it stays inside 80 display columns, it prints
+  printable text as UTF-8 so a French question keeps its accents while a control
+  or bidi character renders `?` (`S1-54`), and the endorsed option carries the
+  literal ` (recommended)`. When the producer set no endorsement, `R-A-25`
   prints no marker and no substitute for one. A run with nothing open prints
   `No open questions for RUN.` and exits `0`.
 - A second open moves neither the file's mtime nor its sha256.

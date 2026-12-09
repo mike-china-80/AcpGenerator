@@ -2,7 +2,7 @@
 
 > This file is the working specification of the web interface: a run launched on
 > it implements what it says, summary and requirements. It carries the `R-OG-*`
-> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.5.0. The
+> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.6.0. The
 > console's own rules (Part A) still apply.
 
 ## What this is
@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
 
@@ -136,6 +137,36 @@ The container limb — `docker build` from the Dockerfile next to the spec,
 loopback only, and the clean shutdown on SIGTERM — was deferred to the next
 cycle, which reopens with a digest-pinned image and its vulnerability-scan
 record (R-OG-14.5).
+
+## Decisions of the operator for this release
+
+Answered on 2026-12-09 for the open questions of runs `4bd0ee82e6c9` and
+`30ab5bcbe71e`. These are decisions, not requirements: the run applies them and
+records every amendment it makes.
+
+- **CISA KEV** (`4bd0ee82e6c9`, Q1): answered in this specification instead of by
+  a manual consultation. The gap stays recorded, and it reopens at the next
+  release or as soon as one of the identifiers is listed. No ACP behaviour
+  changes.
+- **CPython 3.14.7** (`4bd0ee82e6c9` Q2, `30ab5bcbe71e` Q2): carried. The Windows
+  interpreter is 3.14.10, which carries both fixes. WSL still runs `python`
+  3.11.16 and `python3.14` 3.14.4, unchanged.
+- **Run completion inferred from absent rows** (`4bd0ee82e6c9` Q3): left as is.
+  The finding stays recorded with the developer as its owner; no guard this
+  release.
+- **SQLite 3.50.4** (`4bd0ee82e6c9` Q4): upgrade to 3.54.0 or later, then
+  re-measure. This is a host action of the operator: install an interpreter that
+  bundles it, and `python -c "import sqlite3; print(sqlite3.sqlite_version)"`
+  states the version. The console is not changed for it.
+- **Accents** (`4bd0ee82e6c9` Q5): the questions block prints UTF-8, so French
+  accents show. The run amends section 5.2 item 8 and `R-A-24` of the authority
+  with an `S1` item.
+- **Approval of an earlier plan** (`4bd0ee82e6c9`): not applicable, that plan was
+  delivered in `v2.4.0`.
+- **Container half** (`30ab5bcbe71e` Q1): carried. Out of the cycle: UI and service
+  on the host, loopback only (`RS-01`).
+- **Degraded-store opt-in** (`30ab5bcbe71e` Q3): carried. Kept as the ITSO admits
+  it: host only, off by default, one WARNING line, refused off loopback.
 
 ## Requirements
 
@@ -638,11 +669,15 @@ R-OG-14.5 the limb this cycle does not carry.
   gives the limits), obtained without an interactive terminal; next the data the
   CLI keeps on this machine; last the provider's documented interface. The builder
   SHALL verify each form against the installed CLI version and record, per
-  provider, which one works. Anything that may leave the machine, the status
-  command included, SHALL run only on an explicit confirmed click, never on a page
-  load or a timer; a page load shows the last reading and its time. *Check:* a
-  stub CLI status report renders its percentages and reset dates; a page crawl
-  runs no CLI and makes no outbound request.
+  provider, which one works. The first two sources SHALL run automatically each
+  time the Providers page is loaded or refreshed, once per provider, in parallel,
+  with a time limit, showing the last reading and its time while they run; there
+  is no timer. The third source, which uses a credential to call the provider
+  directly, SHALL run only on an explicit confirmed click. *Check:* a stub CLI
+  status report renders its percentages and reset dates after a page load with no
+  click; two loads inside the declared interval spawn once per provider and render
+  the stored reading with its time, while two loads apart spawn twice; no timer
+  fires; the third source makes no call without a click.
 - R-OG-17.2 A credential used for that call SHALL be the one already configured on
   this machine, used by the write service only, and SHALL NOT appear in a page,
   response, log, audit row or tracked file; tests use synthetic credentials.
@@ -702,7 +737,8 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 - R-OG-20.2 The form SHALL let the operator choose, for each of plan, plan-review,
   implement, review and validate, an agent and a model, for example a large model
   to plan and a fast one (such as a GLM "flash" model) to implement, with one
-  "apply to all" default. *Check:* two different choices are both recorded.
+  "apply to all" default. The agent and model controls are the ones of
+  R-OG-20.5. *Check:* two different choices are both recorded.
 - R-OG-20.3 The console SHALL accept the same choice from the command line, store
   it with the run, use it for every attempt of that step, including after a
   resume or retry, and show on the run page which agent and model produced each
@@ -717,3 +753,98 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   fail the step with a message naming it, never fall back silently to another
   model. *Check:* an unavailable model cannot be selected, and a vanished one
   fails with its name.
+- R-OG-20.5 Each model field SHALL be a combo box: a list with type-ahead
+  filtering whose entries are the models the chosen agent offers on this machine,
+  read by the host-side service from that agent's own catalogue (its
+  configuration or its listing command), shown with the time of the reading and a
+  "Refresh" control. Changing the agent SHALL reload the list. The field SHALL
+  accept no value outside the list. When an agent's catalogue cannot be read, the
+  field SHALL say why and offer only that agent's default model. The measured
+  catalogue replaces the "catalogue is not measured" reason of the previous
+  release. *Check:* a stub agent with three models fills the combo box with three
+  entries, typing filters them, a value outside the list is refused, and an agent
+  with an unreadable catalogue shows its reason and its default only.
+- R-OG-20.6 Under the five steps, a section "Models per role", **closed by
+  default** and reachable from the keyboard, SHALL let the operator give any of
+  the roles of `agents/` its own agent and model, for example a GLM model for the
+  product designer and a large one for the architect. A role left blank uses the
+  choice of the step, which falls back to the "apply to all" default. The choice
+  for a role applies wherever that role is consulted in the run, in every step.
+  No choice is required: a launch with the section closed and untouched is a
+  complete launch. *Check:* the section is closed on load, a launch without
+  opening it records no role choice, two roles with different pairs are both
+  recorded, and a blank role takes the step's pair.
+- R-OG-20.7 The console SHALL accept the choice per role on the command line,
+  store it with the run, run each delegated role with its own pair, and show on
+  the run page the pair each role used. Where an agent client cannot run a role on
+  a model other than its session's (the builder verifies this for each client
+  installed), the controls of that role SHALL render disabled with the reason, and
+  the console SHALL refuse a command-line choice for it with one `Error: ` line
+  and never ignore it. *Check:* with stub clients a role choice reaches the
+  delegated role, and for a client that cannot, the form is disabled and the
+  command line refuses.
+
+### 21. A task branch for every new request (R-OG-21)
+
+- R-OG-21.1 Every new request, launched from the window or from the command line,
+  SHALL begin by creating its task branch, before the first step: the console
+  fetches `origin`, creates `task/<id>` from the latest `origin/<default>` (the
+  default branch resolved as in `AGENTS.md`, "Integration branch"), checks it out
+  in its checkout and records the branch with the run. `<id>` is derived from the
+  request (its release token, else a short slug); a name that already exists
+  locally or on `origin` gets the run id as a suffix, and no existing branch is
+  reused or moved. An explicit name, from `--branch` or from a "Branch" field,
+  replaces the derived one. *Check:* a launch on a stub repository creates the
+  branch from the default branch's tip before `plan` starts, records it, suffixes
+  a taken name and leaves every existing branch where it was.
+- R-OG-21.2 The creation SHALL refuse, with one `Error: ` line, no run and no
+  branch created, when the working tree has uncommitted changes, when another run
+  is `running` on the same checkout, or when `origin` cannot be reached; the
+  window SHALL show the refusal. *Check:* each of the three conditions leaves no
+  run and no branch and prints one line.
+- R-OG-21.3 A resume or a retry stays on the run's own branch; when the checkout
+  is on another branch the console SHALL refuse and name both. The run page shows
+  the branch. *Check:* a resume from another branch is refused naming both, and
+  the page shows the recorded branch.
+
+### 22. Controls that work, and pages that fit (R-OG-22)
+
+- R-OG-22.1 Every control of every page (button, acting link, selector, submitting
+  field) SHALL have an effect: it acts with a visible outcome (a state change, a
+  message, a navigation) or it is disabled with its reason in text (R-OG-13.5). The
+  buttons of the Providers page ("Use this provider", the mode choice, "Test",
+  "Refresh", the model actions) do nothing today and are fixed first. *Check:* the
+  controls are listed from the served HTML of every page, and each is bound to a
+  declared handler and route or is disabled with a reason; a planted inert control
+  reddens the list; each provider-card button, clicked against a stub service,
+  sends the expected request and changes the page as expected.
+- R-OG-22.2 An action that fails SHALL show its outcome on the page (the sanitized
+  `Error: ` line, or the reason the write service is unavailable) and SHALL never
+  fail silently. *Check:* with the service unreachable every click shows a visible
+  message and none is silent.
+- R-OG-22.3 Every page SHALL be free of a horizontal scrollbar from 320 CSS px up,
+  the rendered agent profiles included: long lines, code blocks and tables of a
+  profile wrap or reflow inside the viewport and are never cut. *Check:* the page
+  styles carry the wrapping rules for text, preformatted blocks and tables, no
+  content rule fixes a width wider than the viewport or forbids wrapping, and a
+  planted `white-space: nowrap` on profile text reddens the check. The rendering
+  itself is verified by the operator's hands-on preview at 320, 768 and 1280 px.
+- R-OG-22.4 The tester's census of R-OG-22.1 SHALL be part of the suite: it runs
+  with the rest and fails when a control is added without a handler, a route or a
+  reason. *Check:* adding a button without any of the three reddens the suite.
+- R-OG-16.5 A stop request SHALL never stay pending. Stopping a run that no worker
+  holds SHALL close it as `stopped` in the same request, and a run found in "stop
+  requested" whose worker is gone SHALL be closed as `stopped` on the next read,
+  so the page never shows "stop requested" for a run that nothing will stop.
+  *Check:* a seeded `running` run with no worker is `stopped` after one Stop; a
+  seeded "stop requested" run with a dead worker reads `stopped`; a run with a live
+  worker still shows "stop requested" until that worker stops.
+- R-OG-12.8 The seven cards of R-OG-12.1 SHALL always be listed, Claude Code
+  included, whether or not the provider's CLI is found; one that is not found
+  reads "Not installed", says where it was looked for and how to install it, and
+  keeps its usage area honest (R-OG-17.3). The detection SHALL look in the PATH of
+  the service's own environment and in the standard install directories of the
+  user (such as `~/.local/bin`), because the service does not run in an
+  interactive shell. *Check:* with no CLI present seven cards render; a stub CLI
+  found only under `~/.local/bin` is detected as installed; a card never
+  disappears for lack of a CLI.

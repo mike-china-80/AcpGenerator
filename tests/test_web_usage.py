@@ -57,6 +57,9 @@ import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
+#: The served assets, read by the rows that prove a page load schedules nothing.
+ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
+
 STATUS_REPORT = "\n".join([
     "session: 42% used; resets 2026-12-08T10:00:00Z",
     "weekly_all: 88% used; resets 2026-12-12T00:00:00Z",
@@ -64,6 +67,37 @@ STATUS_REPORT = "\n".join([
     "monthly: exhausted; refused 2026-12-01T00:00:00Z",
     "",
 ])
+
+
+def resolved(name="", **_kwargs):
+    """The absolute executable a stub child stands behind (`R-A-62`, `F16`).
+
+    `sys.executable` is the one absolute regular file every host of this suite has,
+    so a row that drives a stub child never depends on which provider CLI this
+    machine happens to carry - the `F16` rows that prove the resolution itself
+    inject their own resolver instead.
+    """
+
+    return sys.executable
+
+
+_RESOLVER = None
+#: The resolver as the module shipped it, for the row that proves the resolution
+#: itself - `setUpModule` replaces the module attribute so every other row is
+#: host-independent.
+_REAL_RESOLVER = bridge.spawnable_executable
+
+
+def setUpModule():
+    """Every child driven here is resolved, as production resolves it."""
+
+    global _RESOLVER
+    _RESOLVER = mock.patch.object(bridge, "spawnable_executable", resolved)
+    _RESOLVER.start()
+
+
+def tearDownModule():
+    _RESOLVER.stop()
 
 
 class StubChild:
@@ -195,12 +229,43 @@ class ProbeEnvironmentTests(unittest.TestCase):
         planted = dict(bridge._environment(), ANTHROPIC_API_KEY="sk-ant-planted")
         self.assertNotEqual(set(planted), set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
 
-    def test_the_argv_is_the_provider_status_command_itself(self):
+    def test_the_argv_is_the_resolved_executable_and_the_status_command(self):
+        """`R-A-62`/`F16`: the child is an absolute executable, not a bare name."""
+
         spawn = StubSpawn(STATUS_REPORT.encode())
         bridge.cli_reading("anthropic", spawn=spawn)
-        self.assertEqual(
-            spawn.calls[0][0], list(bridge.PROVIDER_STATUS_COMMANDS["anthropic"])
-        )
+        command = list(bridge.PROVIDER_STATUS_COMMANDS["anthropic"])
+        self.assertEqual(spawn.calls[0][0], [sys.executable] + command[1:])
+        self.assertNotEqual(spawn.calls[0][0][0], command[0],
+                            "the bare name is never what reaches a spawn")
+
+    def test_an_unresolvable_command_spawns_nothing(self):
+        """`F16`: an executable this machine does not carry runs no child."""
+
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        windows = bridge.cli_reading("anthropic", spawn=spawn, resolve=lambda name: "")
+        self.assertEqual(windows, [])
+        self.assertEqual(spawn.calls, [], "no child, so source 2 answers instead")
+
+    def test_a_file_named_like_the_client_beside_the_service_is_not_run(self):
+        """`F16`: a `claude` in the working directory is not the operator's CLI."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            planted = Path(directory) / "claude"
+            planted.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            planted.chmod(0o755)
+            self.assertEqual(
+                _REAL_RESOLVER("claude", environ={"PATH": "."}, home=directory),
+                "",
+                "a relative PATH entry resolves against the service's own directory",
+            )
+            self.assertEqual(
+                _REAL_RESOLVER(
+                    "claude", environ={"PATH": str(planted.parent)}, home=directory
+                ),
+                str(planted),
+                "the paired control: an absolute entry does find it",
+            )
 
 
 class DeadlineBandTests(unittest.TestCase):
@@ -256,13 +321,24 @@ class SidecarTests(unittest.TestCase):
             stat.S_IMODE(path.parent.stat().st_mode), bridge.USAGE_DIRECTORY_MODE
         )
 
-    def test_a_reading_with_no_value_writes_no_byte(self):
+    def test_a_reading_with_no_value_writes_no_reading_and_stamps_the_read(self):
+        """`S1-50`: the reading stays absent, its stamp is written.
+
+        The stamp is what keeps a failing CLI throttled; it carries no window, no
+        source and no percentage, so nothing a later reader could mistake for a
+        measurement exists.
+        """
+
         reply = bridge.probe_usage(
             self.root, {"provider": "anthropic"},
-            spawn=StubSpawn(error=OSError("no cli")), home="",
+            spawn=StubSpawn(error=OSError("no cli")), home="", now=0.0,
         )
         self.assertEqual(reply["code"], bridge.NO_VALUE)
-        self.assertFalse((self.root / bridge.USAGE_DIRECTORY).exists())
+        self.assertFalse((self.root / bridge.USAGE_DIRECTORY / "anthropic.json").exists())
+        stamp = self.root / bridge.USAGE_DIRECTORY / "anthropic.read.json"
+        self.assertTrue(stamp.is_file())
+        self.assertEqual(sorted(bridge.json.loads(stamp.read_text(encoding="utf-8"))),
+                         ["read_epoch", "version"])
 
     def test_an_unknown_provider_is_refused_before_any_spawn(self):
         spawn = StubSpawn(STATUS_REPORT.encode())
@@ -366,9 +442,23 @@ class ProviderActionTests(unittest.TestCase):
         )
         self.assertEqual(reply["code"], bridge.OK)
         self.assertEqual(reply["count"], 3)
+        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
         self.assertEqual(
-            spawn.calls[0][0], list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
+            spawn.calls[0][0], [sys.executable] + command[1:],
+            "`F16`: the resolved executable, then the command's own operands",
         )
+
+    def test_an_unresolvable_cli_is_refused_before_any_spawn(self):
+        """`F16`: "cannot be run" covers "not on this machine", with one sentence."""
+
+        spawn = StubSpawn(b"opus\n")
+        reply = bridge.provider_action(
+            self.root, {"provider": "anthropic", "verb": "test"}, spawn=spawn,
+            resolve=lambda name: "",
+        )
+        self.assertEqual(reply["code"], bridge.NO_VALUE)
+        self.assertEqual(reply["reason"], bridge.REFUSAL_NO_PROVIDER_CLI)
+        self.assertEqual(spawn.calls, [])
 
     def test_an_unreachable_cli_states_one_sentence(self):
         reply = bridge.provider_action(
@@ -464,7 +554,7 @@ class LocalModelActionTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.TestCase):
-    """`handle`: an unconfirmed request acts not at all, and spawns nothing."""
+    """`handle`: the load-time read is admitted, every other action is not."""
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -474,14 +564,27 @@ class ProtocolTests(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def test_an_unconfirmed_usage_probe_is_declined_and_spawns_nothing(self):
+    def test_an_unconfirmed_usage_read_is_admitted_and_spawns_once(self):
+        """`S1-50` reverses v2.5.0 here: the page load reads, the click confirms.
+
+        The same three assertions, in the direction the clause now gives them: the
+        request is admitted (`ok`), exactly one child runs, and only the reading
+        sidecar is written - no run row, no audit row, nothing a mutation records.
+        """
+
         spawn = StubSpawn(STATUS_REPORT.encode())
         reply = bridge.handle(
             self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn
         )
-        self.assertEqual(reply["code"], bridge.DECLINED)
-        self.assertEqual(spawn.calls, [])
-        self.assertFalse((self.root / bridge.USAGE_DIRECTORY).exists())
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(len(spawn.calls), 1)
+        self.assertTrue(reply["spawned"])
+        self.assertTrue((self.root / bridge.USAGE_DIRECTORY / "anthropic.json").is_file())
+        stamp = self.root / bridge.USAGE_DIRECTORY / "anthropic.read.json"
+        self.assertTrue(stamp.is_file(), "the throttle has a stamp to read")
+        self.assertEqual(
+            stamp.stat().st_mode & 0o600, 0o600, "the stamp is owner-only"
+        )
 
     def test_a_confirmed_usage_probe_answers_and_persists(self):
         reply = bridge.handle(
@@ -497,6 +600,278 @@ class ProtocolTests(unittest.TestCase):
             self.root, {"action": "delete", "confirm": True}, spawn=StubSpawn(b"")
         )
         self.assertEqual(reply["code"], bridge.BAD_REQUEST)
+
+
+class AutomaticReadTests(unittest.TestCase):
+    """`R-OG-17.1` as `S1-50` admits it: on each load, once per interval, two sources."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.directory.name) / "state"
+        seeder.seed(cls.root, runs=1, running=False, questions=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.directory.cleanup()
+
+    def test_two_loads_inside_the_interval_spawn_once_per_provider(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        first = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn,
+            now=1000.0,
+        )
+        second = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn,
+            now=1000.0 + bridge.USAGE_INTERVAL_SECONDS / 2,
+        )
+        self.assertEqual(first["code"], bridge.OK)
+        self.assertEqual(len(spawn.calls), 1, "the second load re-read inside the window")
+        self.assertEqual(second["code"], bridge.OK)
+        self.assertFalse(second["spawned"], "the second load reports the stored read")
+        self.assertEqual(second["reading"]["source"], first["reading"]["source"])
+        self.assertEqual(second["reading"]["read_at"], first["reading"]["read_at"])
+
+    def test_two_loads_apart_spawn_twice(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        bridge.handle(self.root, {"action": "usage", "provider": "kimi"},
+                      spawn=spawn, now=2000.0)
+        bridge.handle(self.root, {"action": "usage", "provider": "kimi"},
+                      spawn=spawn, now=2000.0 + bridge.USAGE_INTERVAL_SECONDS + 1)
+        self.assertEqual(len(spawn.calls), 2)
+
+    def test_a_failing_cli_is_throttled_too(self):
+        """A provider with no CLI must not spawn a child on every single load."""
+
+        spawn = StubSpawn(error=OSError("no cli"))
+        first = bridge.handle(self.root, {"action": "usage", "provider": "qwen"},
+                              spawn=spawn, now=3000.0)
+        second = bridge.handle(self.root, {"action": "usage", "provider": "qwen"},
+                               spawn=spawn, now=3000.0 + 1.0)
+        self.assertEqual(first["code"], bridge.NO_VALUE)
+        self.assertEqual(second["code"], bridge.NO_VALUE)
+        self.assertEqual(len(spawn.calls), 1)
+        self.assertFalse(
+            (self.root / bridge.USAGE_DIRECTORY / "qwen.json").is_file(),
+            "a reading with no value is never persisted",
+        )
+
+    def test_the_credentialed_source_makes_no_call_without_a_click(self):
+        """`R-OG-17.1`'s third form is the operator's, and a load never reaches it."""
+
+        spawn = StubSpawn(error=OSError("no cli"))
+        with mock.patch.object(
+            bridge.http.client, "HTTPConnection",
+            side_effect=AssertionError("a load connected to a provider"),
+        ):
+            reply = bridge.handle(
+                self.root, {"action": "usage", "provider": "google"},
+                spawn=spawn, interface=("127.0.0.1", 1), now=4000.0,
+            )
+        self.assertIn(reply["code"], (bridge.NO_VALUE, bridge.OK))
+        self.assertNotEqual(reply.get("reading", {}).get("source"),
+                            bridge.SOURCE_INTERFACE)
+
+    def test_a_confirmed_click_is_not_throttled(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        bridge.handle(self.root, {"action": "usage", "provider": "openrouter"},
+                      spawn=spawn, now=5000.0)
+        reply = bridge.handle(
+            self.root,
+            {"action": "usage", "provider": "openrouter", "confirm": True},
+            spawn=spawn, now=5000.0 + 1.0,
+        )
+        self.assertEqual(reply["code"], bridge.OK)
+        self.assertEqual(len(spawn.calls), 2, "a click reads what it asked for")
+
+    def test_the_two_automatic_sources_are_the_two_the_clause_names(self):
+        self.assertEqual(bridge.AUTO_SOURCES, (bridge.SOURCE_CLI, bridge.SOURCE_DISK))
+        self.assertNotIn(bridge.SOURCE_INTERFACE, bridge.AUTO_SOURCES)
+        self.assertGreater(bridge.USAGE_INTERVAL_SECONDS, 0)
+
+
+class ShippedResolverTests(unittest.TestCase):
+    """`F16`: the resolver that ships answers an absolute path, or nothing.
+
+    Every other row of this module replaces `bridge.spawnable_executable` in
+    `setUpModule`, so the one function that decides what a child executes was the
+    one thing no row read: a build whose resolver returned the bare name it was
+    given stayed green, and `R-A-62`'s absolute-executable rule rested on a patch.
+    This class drives the shipped function itself (`_REAL_RESOLVER`, taken before
+    that patch) against a stub executable it writes.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.bin = Path(self.directory.name) / "bin"
+        self.bin.mkdir()
+        self.tool = self.bin / "acp-stub-tool"
+        self.tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.tool.chmod(0o755)
+
+    def test_a_bare_name_becomes_the_absolute_file_on_the_service_path(self):
+        environ = {"PATH": str(self.bin)}
+        self.assertEqual(_REAL_RESOLVER("acp-stub-tool", environ=environ),
+                         str(self.tool))
+        self.assertNotEqual(_REAL_RESOLVER("acp-stub-tool", environ=environ),
+                            "acp-stub-tool",
+                            "the bare name is what F16 shipped, not what it may return")
+
+    def test_a_name_this_machine_does_not_carry_resolves_to_nothing(self):
+        self.assertEqual(
+            _REAL_RESOLVER("acp-no-such-tool-anywhere", environ={"PATH": str(self.bin)}),
+            "",
+        )
+
+    def test_a_group_writable_file_is_not_an_executable(self):
+        self.tool.chmod(0o775)
+        if os.name == "nt":
+            self.skipTest("mode bits are one value per file on this platform")
+        self.assertEqual(_REAL_RESOLVER("acp-stub-tool", environ={"PATH": str(self.bin)}),
+                         "")
+
+
+class JoinedRenderTests(unittest.TestCase):
+    """`R-OG-17.1`: the read a page load starts is the one the page renders.
+
+    The clause's Check is one sentence about two halves: a load reads the CLI's own
+    report, and the page renders its percentages and reset dates with no click.
+    Until this class, every row proved one half - the read answered windows, the
+    page rendered a sidecar this module had written itself - so a tier that read
+    into a shape the renderer could not project stayed green. This row runs the
+    service's own read from a stub CLI's report and renders the page from what the
+    read left behind, with no seed and no click.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.root.mkdir()
+        # The read is the service's (`bridge.handle`), so the root carries console
+        # state as well as the machine state the page renders (`R-OG-17.1`).
+        seeder.seed(self.root, runs=1, running=False, questions=False)
+        fixtures.write_host_state(self.root)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def page(self):
+        return server.render_providers_page(
+            views_json.host_snapshot(self.root), views_json.usage_readings(self.root),
+            "127.0.0.1:1", "ENFORCED",
+        )
+
+    def test_a_load_s_own_read_is_what_the_page_renders(self):
+        spawn = StubSpawn(STATUS_REPORT.encode())
+        reply = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"},
+            spawn=spawn, now=6000.0,
+        )
+        self.assertEqual(reply["code"], bridge.OK)
+        self.assertTrue(reply["spawned"], "the load itself started the read")
+        self.assertEqual(len(spawn.calls), 1)
+        body = self.page()
+        for window in ("session", "weekly_all", "seven_day"):
+            with self.subTest(window=window):
+                self.assertIn(f'data-window="{window}"', body)
+        for percent in (42, 88, 7):
+            with self.subTest(percent=percent):
+                self.assertIn(f"{percent}% used", body)
+        self.assertIn("resets 2026-12-08T10:00:00Z", body)
+        self.assertIn("resets 2026-12-12T00:00:00Z", body)
+        self.assertIn("Read from", body)
+        self.assertIn(reply["reading"]["read_at"], body,
+                      "the page states the time of the read this load made")
+
+    def test_the_seeded_page_carries_no_gauge_where_the_load_read_nothing(self):
+        """The paired control: without the read, the same page draws no percentage."""
+
+        spawn = StubSpawn(error=OSError("no cli"))
+        reply = bridge.handle(
+            self.root, {"action": "usage", "provider": "anthropic"},
+            spawn=spawn, now=6100.0,
+        )
+        self.assertEqual(reply["code"], bridge.NO_VALUE)
+        body = self.page()
+        self.assertNotIn("% used", body)
+        self.assertNotIn("<meter", body)
+
+
+#: A scheduled repeat, in any of the shapes this script could carry one. The run
+#: list's own poll is a different surface (`RS-401`), so the scan is scoped to the
+#: load-time read's function rather than to the file.
+TIMER = re.compile(r"setInterval|setTimeout|requestAnimationFrame")
+#: The read's declaration, and the one place the page calls it.
+READ_DECLARED = "function primeUsage() {"
+READ_CALLED = "    primeUsage();"
+
+
+def usage_source():
+    return (ASSETS / "app.js").read_text(encoding="utf-8")
+
+
+def read_body(source):
+    """The text of the load-time read's own function (`R-OG-17.1`)."""
+
+    start = source.index(READ_DECLARED)
+    end = source.index("\n  }\n", start) + len("\n  }\n")
+    return source[start:end]
+
+
+def usage_timers(source):
+    """Every timer the load-time read carries. None is allowed."""
+
+    return TIMER.findall(read_body(source))
+
+
+def calls_of_the_read(source):
+    """How many times the page invokes the load-time read."""
+
+    return len(re.findall(r"^\s*primeUsage\(\);$", source, re.M))
+
+
+class NoTimerTests(unittest.TestCase):
+    """`R-OG-17.1`: "a page load, not a timer" - the limb no row asserted.
+
+    A timer would spend the operator's quota while the page sat open, and the
+    clause forbids exactly that. The paired control is the same source with one
+    `setInterval` inside the read's function: a plant built from a string, so the
+    scan cannot pass on a script that never schedules anything either.
+    """
+
+    def test_the_read_runs_once_per_load_and_no_timer(self):
+        source = usage_source()
+        self.assertEqual(usage_timers(source), [], "the read carries no timer")
+        self.assertEqual(calls_of_the_read(source), 1, "one call, at load")
+        self.assertIn('if (document.querySelector("article[data-provider]")) {',
+                      source, "the call belongs to a page that carries cards")
+        start = source.index('if (document.querySelector("article[data-provider]")) {')
+        self.assertIn(READ_CALLED, source[start:start + 200],
+                      "the call sits inside that guard, not in a scheduler")
+
+    def test_the_served_page_asks_no_meta_refresh(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name) / "state"
+        root.mkdir()
+        fixtures.write_host_state(root)
+        seeded_reading(root)
+        body = server.render_providers_page(
+            views_json.host_snapshot(root), views_json.usage_readings(root),
+            "127.0.0.1:1", "ENFORCED",
+        )
+        self.assertNotIn("http-equiv", body, "a meta refresh is a timer by another name")
+
+    def test_a_planted_timer_reddens_the_same_scan(self):
+        source = usage_source()
+        planted = source.replace(
+            READ_DECLARED,
+            READ_DECLARED + "\n    window.setInterval(primeUsage, 60000);",
+        )
+        self.assertNotEqual(planted, source, "the plant changed the script")
+        self.assertEqual(usage_timers(planted), ["setInterval"])
+
 
 
 def seeded_reading(root, slug="anthropic", payload=None):
@@ -603,8 +978,10 @@ class DisabledControlTests(unittest.TestCase):
         body = server.render_providers_page(
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 14)  # two per card, seven cards
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        # Three per card from v2.6.0: "Use this provider" (`R-OG-22.1`), "Read
+        # usage" (`R-OG-17.1`) and "Test" (`R-OG-12.6`), seven cards.
+        self.assertEqual(len(buttons), 21)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
@@ -616,23 +993,31 @@ class DisabledControlTests(unittest.TestCase):
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED",
             service=(server.SERVICE_AVAILABLE, ""),
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 14)
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        self.assertEqual(len(buttons), 21)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertNotIn("disabled", button)
                 self.assertIn('data-scope="provider"', button)
+                self.assertIn('data-route="/api/providers/', button)
 
     def test_the_model_controls_are_disabled_with_the_reason_too(self):
         body = server.render_ollama_page(
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
         )
-        buttons = re.findall(r'<button type="button"[^>]*>', body)
-        self.assertEqual(len(buttons), 6)  # three per seeded model, two models
+        buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
+        # Three per seeded model, two models; the card's own "Stop" is a fourth
+        # control, asserted just below.
+        self.assertEqual(len(buttons), 6)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
                 self.assertIn('data-scope="model"', button)
+        # `R-OG-22.1`: the "Stop" that was inert text is a disabled control with
+        # its reason, and the card no longer carries an `inert-control` span.
+        self.assertEqual(body.count('<button type="button" data-action="stop"'), 1)
+        self.assertIn("Disabled: stopping the local model needs a live container", body)
+        self.assertNotIn("inert-control", body)
 
     def test_a_measured_verdict_replaces_the_seeded_one(self):
         from orchestration import bridge as writer
@@ -702,6 +1087,25 @@ class ClosedSetTests(unittest.TestCase):
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
                 self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
                 self.assertIn(bridge.PROVIDER_STATUS_FORMS[slug], ("status", "unverified"))
+
+    def test_the_three_tables_name_one_executable_per_client(self):
+        """`F18`: the client a card detects is the one the probe and "Test" run.
+
+        The Google card read "installed" through `agy` while its "Test" spawned
+        `antigravity`, an executable no vendor ships. The three tables now carry one
+        literal's names, and this row compares them in both directions - a rename in
+        one table alone reddens here.
+        """
+
+        self.assertEqual(set(views_json.PROVIDER_EXECUTABLES), set(bridge.PROVIDERS))
+        for slug in bridge.PROVIDERS:
+            with self.subTest(slug=slug):
+                shared = views_json.PROVIDER_EXECUTABLES[slug]
+                self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], shared)
+                self.assertEqual(bridge.PROVIDER_MODEL_COMMANDS[slug][0], shared)
+                self.assertIn(shared, views_json.PROVIDER_CLI_NAMES[slug],
+                              "detection searches the name the probe spawns")
+                self.assertEqual(views_json.PROVIDER_CLI_NAMES[slug][0], shared)
 
     def test_the_four_windows_are_the_clause_s_own(self):
         self.assertEqual(

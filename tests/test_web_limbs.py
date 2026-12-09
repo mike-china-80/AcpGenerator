@@ -178,7 +178,12 @@ class ServiceStateControlTests(unittest.TestCase):
             {}, {}, "127.0.0.1:1", "OK", service=(server.SERVICE_AVAILABLE, "")
         )
         self.assertIn('data-action="usage"', body)
-        self.assertNotIn("Disabled:", body)
+        # The service's own two sentences are what a page that can act must not
+        # say; the one remaining disable is the mode choice of a CLI that takes no
+        # API key, which is the provider's limit and not the service's (`R-OG-12.2`).
+        self.assertNotIn(server.REFUSAL_NO_SERVICE, body)
+        self.assertNotIn(server.REFUSAL_SERVICE_STOPPED, body)
+        self.assertIn(bridge.REFUSAL_SUBSCRIPTION_ONLY, body)
 
     def test_a_service_that_cannot_act_renders_the_same_controls_disabled(self):
         body = server.render_providers_page(

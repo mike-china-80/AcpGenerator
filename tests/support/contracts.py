@@ -24,7 +24,7 @@ RUN_PHASES = ("dev", "prod")
 # the route table's mutating rows. `S1-45` replaces the closed three by this
 # enumerated set: the v2.4.0 three, then the usage probe, the provider action and
 # the local model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`).
-MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model")
+MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue")
 
 # The seven provider cards of `R-OG-12.1` and the four usage windows of
 # `R-OG-12.4`, written independently of `orchestration.bridge` and
@@ -125,5 +125,5 @@ CONTROL_DOCUMENTS = ("/launch",)
 
 # The authority's own counts at the `v2.5.0` pin (`S1-48`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 48
-LAST_REQUIREMENT = "R-A-60"
+LAST_S1_ITEM = 56
+LAST_REQUIREMENT = "R-A-62"

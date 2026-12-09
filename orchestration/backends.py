@@ -69,6 +69,62 @@ def available_models(kind):
     return None
 
 
+#: One agent's measured catalogue under the console root (`R-OG-20.5`, `S1-53`):
+#: `{version, kind, read_at, source, models, reason}`, owner-only. The layout is
+#: stated here once because two tiers read it - the write service that measures it
+#: and the console that refuses a model against it - and only one may write it.
+CATALOGUE_DIRECTORY = "catalogue"
+CATALOGUE_VERSION = 1
+
+#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): the
+#: two the console drives itself plus `opencode`, the one agent whose listing
+#: command is verified here (`RS-391`). A **closed set** either way: the kind
+#: arrives as a URL segment, so it is matched against this tuple and never
+#: interpolated into a file name (`R-A-62`, `F10`).
+CATALOGUE_KINDS = AGENT_KINDS + ("opencode",)
+
+
+def catalogue_path(root, kind):
+    """Where one agent's measured catalogue lives (`R-OG-20.5`).
+
+    `R-A-62`: the kind is one of :data:`CATALOGUE_KINDS`, checked **before** it
+    becomes a file name. The kind arrives as a URL segment, so it is a caller's
+    operand and not a literal of this build: a `..\\..\\x` kind names nothing
+    rather than reading and parsing JSON outside `<root>/catalogue/` (`F10`).
+    """
+
+    if kind not in CATALOGUE_KINDS:
+        raise ValueError(f"Unknown agent {kind!r}.")
+    return Path(root) / CATALOGUE_DIRECTORY / f"{kind}.json"
+
+
+def read_catalogue(root, kind):
+    """One stored catalogue of this build, or ``None`` when there is none."""
+
+    try:
+        payload = json.loads(catalogue_path(root, kind).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != CATALOGUE_VERSION:
+        return None
+    if not isinstance(payload.get("models"), list):
+        return None
+    return payload
+
+
+def catalogue_models(root, kind):
+    """The model names one agent's catalogue carries, or ``None`` when unmeasured.
+
+    ``None`` and ``[]`` are different answers: *not measured* refuses no choice,
+    while a measured empty list is "this agent lists nothing".
+    """
+
+    payload = read_catalogue(root, kind)
+    if payload is None:
+        return None
+    return [str(model) for model in payload["models"]]
+
+
 def select_model(kind, model, available=None):
     """``(argv, refusal)`` for one step's model on one agent, exactly one non-``None``.
 
@@ -306,6 +362,39 @@ def earlier_findings(store, run_id):
     return found
 
 
+def role_prompt(store, run):
+    """The block that conveys each role's own agent and model (`R-OG-20.7`).
+
+    The console spawns one agent per attempt, so a role's pair travels as a
+    **record**: the delegated role is told which agent and model its own work is
+    assigned to, and `RS-382` owns the enforcement the installed clients do not
+    offer. A run that named no role adds no block at all, so an untouched launch
+    changes no prompt.
+    """
+
+    raw = run["role_choices"] if "role_choices" in run.keys() else None
+    if not raw:
+        return ""
+    try:
+        pairs = json.loads(raw)
+    except (TypeError, ValueError):
+        return ""
+    if not isinstance(pairs, dict) or not pairs:
+        return ""
+    lines = [
+        "Models per role. This run assigns each role below its own agent and model; "
+        "give the role its pair when you delegate to it, and say so in your "
+        "OUTCOME. The console spawns one agent per attempt, so the pair is "
+        "conveyed rather than enforced (RS-382)."
+    ]
+    for role in sorted(pairs):
+        pair = pairs[role] if isinstance(pairs[role], list) else []
+        agent = pair[0] if len(pair) > 0 and pair[0] else "the step's agent"
+        model = pair[1] if len(pair) > 1 and pair[1] else "the step's model"
+        lines.append(f"- {role}: agent {agent}, model {model}")
+    return "\n".join(lines)
+
+
 def step_prompt(store, run, step, operator_answers=None):
     name = step["name"]
     sections = [
@@ -328,6 +417,14 @@ def step_prompt(store, run, step, operator_answers=None):
         "Database verification may use approved application entry points only.",
         f"Operator request:\n{run['request']}",
     ]
+    # `R-OG-20.7`: the pair each role carries, conveyed to the step that delegates
+    # to it. A client that cannot run a role on another model receives the pair as
+    # a record rather than an instruction, which is what the clause asks for and
+    # what `RS-382` records; the transcript keeps the block, so the run page can
+    # say which pair a role was given.
+    role_block = role_prompt(store, run)
+    if role_block:
+        sections.append(role_block)
     if name in ("plan", "plan-review"):
         lessons = earlier_findings(store, run["id"])
         if lessons:

@@ -45,6 +45,24 @@ def refusal_rows(body):
     return ROW.findall(body)
 
 
+#: `R-OG-12.3`: the four shapes a key area may never carry. One function, so the
+#: served row and every plant are judged by the same scan (`F20`: the row asserted
+#: the absence on the served body only, and no string could make it fail).
+SECRET_SHAPES = (
+    (re.compile(r"<(?:button|a|input)[^>]*>(?:(?!</).)*?(?:replace|save|remove)",
+                re.IGNORECASE), "a replace, save or remove control"),
+    (re.compile(r'type="password"'), "a password field"),
+    (re.compile(r"<form\b", re.IGNORECASE), "a form"),
+    (re.compile(r"<input\b", re.IGNORECASE), "a key input"),
+)
+
+
+def secret_shapes(text):
+    """The declarations of ``SECRET_SHAPES`` that ``text`` carries, in order."""
+
+    return [name for pattern, name in SECRET_SHAPES if pattern.search(text)]
+
+
 def model_rows(body):
     """``name -> [cells]`` for every row of the model list of ``/ollama``.
 
@@ -140,13 +158,25 @@ class ProviderCardTests(unittest.TestCase):
         self.assertEqual([card["id"] for card in payload["providers"]],
                          list(views_json.PROVIDER_SLUGS))
 
-    def test_each_card_carries_a_version_and_one_of_the_two_state_words(self):
+    def test_each_card_carries_a_version_and_one_of_the_three_state_words(self):
+        """`R-OG-12.1`'s two words, plus the one `R-OG-12.8` adds.
+
+        A card whose CLI the detection cannot find reads "Not installed" instead of
+        claiming the provider is ready for agents - and it is still a card, with its
+        version cell, so the seven never thin out.
+        """
+
         _status, payload = self.running.json("/api/providers")
+        self.assertEqual(payload["count"], 7)
         for card in payload["providers"]:
             with self.subTest(card=card["id"]):
                 self.assertTrue(card["version"])
                 self.assertIn(card["state"], (views_json.PROVIDER_CONNECTED,
-                                              views_json.PROVIDER_READY))
+                                              views_json.PROVIDER_READY,
+                                              views_json.PROVIDER_NOT_INSTALLED))
+                if card["state"] == views_json.PROVIDER_NOT_INSTALLED:
+                    self.assertTrue(card["looked"], "it says where it looked")
+                    self.assertTrue(card["install"], "and how to install it")
 
     def test_the_codex_card_is_subscription_only_and_has_no_key_field(self):
         _status, payload = self.running.json("/api/providers")
@@ -207,12 +237,24 @@ class KeyAreaTests(unittest.TestCase):
         self.assertEqual(views_json.KEY_MASK, "********")
 
     def test_no_replace_save_or_remove_control_and_no_password_field(self):
+        """`F20`: the scan is a function, and each plant reddens it on its own."""
+
         _status, _headers, body = self.running.get("/providers")
-        self.assertIsNone(re.search(r"<(?:button|a|input)[^>]*>(?:(?!</).)*?(?:replace|save|remove)",
-                                    body, re.IGNORECASE))
-        self.assertNotIn('type="password"', body)
-        self.assertNotIn("<form", body)
-        self.assertNotIn("<input", body)
+        self.assertEqual(secret_shapes(body), [])
+        plants = (
+            ('<button data-action="save">Save</button>', "a replace, save or remove control"),
+            ('<input type="password" name="key">', "a password field"),
+            ('<form action="/x">', "a form"),
+            ('<input type="text" name="key">', "a key input"),
+        )
+        for plant, name in plants:
+            with self.subTest(plant=name):
+                self.assertIn(name, secret_shapes(body.replace("</main>", plant + "</main>", 1)))
+        self.assertEqual(
+            [name for _pattern, name in SECRET_SHAPES],
+            ["a replace, save or remove control", "a password field", "a form",
+             "a key input"],
+        )
 
     def test_the_host_command_is_inert_text_inside_no_form(self):
         _status, _headers, body = self.running.get("/providers")
@@ -224,9 +266,27 @@ class KeyAreaTests(unittest.TestCase):
                 self.assertIn(views_json.KEY_MASK, command)
                 self.assertNotIn("<form", body)
 
-    def test_use_this_provider_renders_inert_and_joins_no_refusal_row(self):
+    def test_use_this_provider_acts_and_joins_no_refusal_row(self):
+        """`R-OG-22.1`: the button that did nothing is a button that acts.
+
+        v2.5.0 rendered it as a bare `<span class="inert-control">` with no
+        handler, no route and no dialog - the release's own headline defect. It is
+        now one `<button class="action">` per card carrying its verb, its provider
+        and the route that serves it, and the page carries the dialog it opens.
+        The paired control below is the span it replaced: the same scan finds it.
+        """
+
         _status, _headers, body = self.running.get("/providers")
-        self.assertEqual(body.count(">Use this provider</span>"), 7)
+        self.assertEqual(body.count(">Use this provider</button>"), 7)
+        self.assertEqual(body.count('data-action="use"'), 7)
+        self.assertEqual(body.count('data-action="mode"'), 7)
+        self.assertEqual(body.count('id="confirm"'), 1)
+        self.assertNotIn("inert-control", body)
+        planted = body.replace(
+            '<button type="button" class="action" data-action="use"',
+            '<span class="inert-control" data-action="use"',
+        )
+        self.assertIn("inert-control", planted)
         for _clause, inner in refusal_rows(body):
             self.assertNotIn("Use this provider", inner)
 

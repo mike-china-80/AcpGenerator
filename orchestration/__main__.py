@@ -17,9 +17,11 @@ from .backends import (
     AGENT_KINDS, AGENT_STEPS, Codex, VibeAcp, acp_steps, agent_server_command,
     default_agent_kind, parse_outcome, run_acp, step_prompt,
 )
+
 from . import backends as backends_module
 from .mcp import serve
-from .state import PHASES, Heartbeat, Store, WorkflowError
+from . import state
+from .state import PHASES, Heartbeat, Store, WorkflowError, resolve_role_choices, roles_of
 from . import transcripts
 from .transcripts import TranscriptWriter, transcript_path
 
@@ -127,6 +129,19 @@ def parser():
             help="One step's own agent and model; repeatable. Empty parts keep the "
                  "--agent/--model value.",
         )
+        # `R-OG-20.6`/`R-OG-20.7`: any role of `agents/` may carry its own pair.
+        kind_parser.add_argument(
+            "--role", action="append", default=[], metavar="ROLE:AGENT:MODEL",
+            help="One role's own agent and model; repeatable. The role must be a "
+                 "profile in agents/.",
+        )
+        # `R-OG-21.1`: the name the request's task branch takes, replacing the one
+        # derived from the request. Same operand the window's Branch field sends.
+        kind_parser.add_argument(
+            "--branch", default=None, metavar="NAME",
+            help="Name of the task branch this request begins on; the console "
+                 "derives one from the request when it is absent.",
+        )
     commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -155,6 +170,11 @@ def parser():
             command.add_argument("--choice", action="append", default=[],
                                  metavar="STEP:AGENT:MODEL",
                                  help="One step's own agent and model; repeatable.")
+            command.add_argument("--role", action="append", default=[],
+                                 metavar="ROLE:AGENT:MODEL",
+                                 help="One role's own agent and model; repeatable.")
+            command.add_argument("--branch", default=None, metavar="NAME",
+                                 help="Name of the task branch the request begins on.")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -330,6 +350,32 @@ def dev_acceptance(store, run, name, status, result):
     return "passed", f"Accepted in dev with reservations after {returns} returns:\n{result}"
 
 
+def run_role_choices(args, workspace):
+    """`R-OG-20.7`: one agent and model per role, from ``--role ROLE:AGENT:MODEL``.
+
+    The role must be a profile this worktree carries, so the set is the file set of
+    `agents/*.md` and never a list typed here. An unknown role is refused before a
+    run exists, which is the "never ignore it" limb of the clause: a choice the
+    console cannot use is an error, not a line it silently drops.
+    """
+
+    entries = getattr(args, "role", None) or []
+    if not entries:
+        return {}, roles_of(workspace)
+    roles = roles_of(workspace)
+    chosen = {}
+    for entry in entries:
+        parts = str(entry).split(":", 2)
+        if len(parts) != 3:
+            raise WorkflowError("--role wants ROLE:AGENT:MODEL.")
+        role, agent, model = parts
+        chosen[role] = (agent or None, model or None)
+    # Resolving here refuses an unknown role before any row is written.
+
+    resolve_role_choices(chosen, roles)
+    return chosen, roles
+
+
 def run_choices(args, steps):
     """`R-OG-20.2`: one agent and model for every step, with per-step overrides.
 
@@ -404,7 +450,14 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         if model_choice:
-            _argv, refusal = backends_module.select_model(kind, model_choice)
+            # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
+            # model it no longer carries, by name. A catalogue this build has not
+            # measured is ``None`` and refuses nothing (`RS-265`), so an unmeasured
+            # console never blocks a choice it cannot check.
+            _argv, refusal = backends_module.select_model(
+                kind, model_choice,
+                available=backends_module.catalogue_models(store.directory, kind),
+            )
             if refusal is not None:
                 # `R-OG-20.4`: a model this agent cannot be told to use - or no
                 # longer lists - fails the step by name; falling back to the
@@ -476,16 +529,18 @@ def ask_operator(questions):
     """Prompt the operator for each open question; returns [(question, answer), ...].
 
     answer is None when the operator skipped the question (Enter). Choices are
-    selected by number; free text otherwise.
+    selected by number; free text otherwise. The prompt echoes the question's own
+    text, so it goes through `write_block` for the same reason the block does: a
+    French question keeps its accents on a console whose stdout is `cp1252`.
     """
     answers = []
     for index, question in enumerate(questions, 1):
         text = question["question"]
         choices = question["choices"]
-        print(f"\nOperator decision {index}/{len(questions)}: {text}", flush=True)
+        write_block(f"\nOperator decision {index}/{len(questions)}: {text}")
         if choices:
             for choice_index, choice in enumerate(choices, 1):
-                print(f"  {choice_index}) {choice}", flush=True)
+                write_block(f"  {choice_index}) {choice}")
             while True:
                 raw = input(f"Choose 1-{len(choices)} (Enter to skip): ").strip()
                 if not raw:
@@ -501,26 +556,94 @@ def ask_operator(questions):
     return answers
 
 
+def write_block(text, stream=None):
+    """Write one console block as UTF-8, whatever the console's locale is.
+
+    `R-A-24` as amended by `S1-54` binds the questions block to printable UTF-8,
+    and a Windows console whose stdout carries `cp1252` raises
+    `UnicodeEncodeError` on the first accented character. One helper, two
+    branches: a stream with a `buffer` gets the encoded bytes after its own text
+    is flushed, and a stream without one - `io.StringIO` under a test's
+    `redirect_stdout`, or a caller that supplied its own writer - gets the
+    decoded text, so the block prints the same characters on both. The stream is
+    resolved at call time, never at import, so a redirect is honoured.
+    """
+    target = stream if stream is not None else sys.stdout
+    data = text + "\n"
+    buffer = getattr(target, "buffer", None)
+    if buffer is None:
+        target.write(data)
+        target.flush()
+        return
+    target.flush()
+    buffer.write(data.encode("utf-8"))
+    buffer.flush()
+
+
 def print_questions(store, run_id, attempt_id, questions):
     """Persist a step's open questions, then print the block of §11.5.
 
     The write comes first, so the case that prints them is the case that records
     them: a run that blocks leaves a register a later `questions RUN_ID` reads,
     and `R-A-20`'s printed sentence stays the one a person sees. `R-A-24`'s form
-    is `views.questions_text`, so the console and the verb print the same bytes.
+    is `views.questions_text`, so the console and the verb print the same bytes,
+    and both go through `write_block` so a French question keeps its accents.
     """
     try:
         store.record_questions(run_id, attempt_id, questions)
     except (WorkflowError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
     print("The agent needs operator decisions (rerun start with --stdin to answer):", flush=True)
-    print(views.questions_text(store, run_id), flush=True)
+    write_block(views.questions_text(store, run_id))
+
+
+def another_run_in_progress(store, run_id=None):
+    """Whether a run other than `run_id` holds this checkout (`R-OG-21.2`).
+
+    One sentence per refusal needs one predicate: a run is in progress when one of
+    its attempts is `running`. The run about to be created has no row yet, so it
+    cannot count itself.
+    """
+
+    for run in store.list_runs():
+        if run["id"] == run_id:
+            continue
+        current = store.current(run["id"])
+        if current is not None and current["status"] == "running":
+            return True
+    return False
+
+
+def begin_task_branch(store, workspace, request, name=None, run_id=None):
+    """Create the request's own `task/<id>` before its first step (`R-OG-21.1`).
+
+    Returns the record to store with the run, or ``None`` when the checkout is not
+    a git repository: a workspace with no repository has no branch to create, and
+    every fixture workspace is in that state (`RD-491`). A repository is asked for
+    the branch, and the three refusals of `R-OG-21.2` reach the operator as one
+    `Error: ` line before any run row exists.
+    """
+
+    if not delivery_module.is_git_repository(workspace):
+        return None
+    return delivery_module.create_task_branch(
+        workspace, request, run_id=run_id, name=name,
+        running_fn=lambda: another_run_in_progress(store, run_id),
+    )
 
 
 def run_steps(store, workspace, args):
     run_id = args.run
     with store.lock(run_id):
         store.recover(run_id)
+        # `R-OG-21.3`: a resume continues the run's own work, which is the tree of
+        # the branch it began on; a checkout on another branch is refused before the
+        # first claim, naming both.
+        if args.action in ("resume", "retry"):
+            try:
+                delivery_module.check_run_branch(workspace, store.run(run_id))
+            except delivery_module.DeliveryError as exc:
+                raise WorkflowError(str(exc)) from exc
         if args.action == "resume":
             store.resume(run_id)
         elif args.action == "retry":
@@ -772,6 +895,7 @@ def main(argv=None, workspace=None):
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])
+            role_choices, roles = run_role_choices(args, workspace)
             if args.action == "start" and Path(args.run).is_file():
                 # start <spec-file>: create a vibe run from the file content, then start it
                 if agent_server_command("vibe") is None:
@@ -779,9 +903,20 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
+                # `R-OG-21.1`: the branch exists before the first step, and its id
+                # is minted first so a taken name can be suffixed with it.
+                run_id = state.mint_run_id()
+                branch = begin_task_branch(
+                    store, workspace, request,
+                    name=getattr(args, "branch", None), run_id=run_id,
+                )
                 args.run = store.create(
                     "vibe", request, [(name, []) for name in AGENT_STEPS],
                     phase=args.phase, choices=choices,
+                    role_choices=role_choices, roles=roles, run_id=run_id,
+                    branch=branch["branch"] if branch else None,
+                    branch_source=branch["branch_source"] if branch else None,
+                    checkout=str(workspace) if branch else None,
                 )
                 print(args.run)
             if args.action == "create":
@@ -797,9 +932,18 @@ def main(argv=None, workspace=None):
                         print(f"Existing run(s) for this request: {ids}")
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
+                    new_id = state.mint_run_id()
+                    branch = begin_task_branch(
+                        store, workspace, args.request,
+                        name=getattr(args, "branch", None), run_id=new_id,
+                    )
                     run_id = store.create(
                         args.kind, args.request, [(name, []) for name in AGENT_STEPS],
                         phase=args.phase, choices=choices,
+                        role_choices=role_choices, roles=roles, run_id=new_id,
+                        branch=branch["branch"] if branch else None,
+                        branch_source=branch["branch_source"] if branch else None,
+                        checkout=str(workspace) if branch else None,
                     )
                 else:
                     run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)
@@ -820,7 +964,7 @@ def main(argv=None, workspace=None):
             elif args.action == "show":
                 show_history(store, args.run, args.step)
             elif args.action == "questions":
-                print(views.questions_text(store, args.run))
+                write_block(views.questions_text(store, args.run))
             elif args.action == "transcript":
                 if args.external is not None:
                     print(views.external_text(args.external, args.thread, args.raw, args.last,

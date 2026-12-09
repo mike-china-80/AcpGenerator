@@ -31,6 +31,10 @@ from orchestration.web import server  # noqa: E402
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
 ASSETS = WEB_ROOT / "assets"
 CSS = (ASSETS / "app.css").read_text(encoding="utf-8")
+#: The same sheet with its comments removed, so a selector scan cannot read a
+#: sentence in a comment as a rule (`RV-5`'s class of stale claim).
+WITHOUT_COMMENTS = re.sub(r"/\*.*?\*/", "", CSS, flags=re.DOTALL)
+
 SCRIPT = (ASSETS / "app.js").read_text(encoding="utf-8")
 
 #: The reference attributes a served page may use to reach another address
@@ -109,6 +113,32 @@ def references(text):
         if value:
             found.append(value)
     return found
+
+
+#: The two declarations `R-OG-22.3` forbids: one that stops a line wrapping, and one
+#: that cuts it. The scan is one function so the shipped sheet and every plant are
+#: judged by it (`F9`).
+FORBIDDEN_WRAPPING = ("white-space: nowrap", "text-overflow: ellipsis")
+
+
+def forbidden_wrapping(text):
+    """The declarations of ``text`` that forbid wrapping, in the declared order."""
+
+    return [rule for rule in FORBIDDEN_WRAPPING if rule in text]
+
+
+#: One `overflow-x` carrier: the selector, and the value it declares.
+SCROLL_CARRIER = re.compile(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)")
+
+
+def scroll_carriers(text):
+    """The selectors of ``text`` that declare `overflow-x`, in the sheet's order.
+
+    One function, so the shipped row and the planted row judge with the same scan
+    (`F20`: the plant used to re-run an inline copy of the pattern).
+    """
+
+    return [selector.strip() for selector, _body, _value in SCROLL_CARRIER.findall(text)]
 
 
 class ContrastTests(unittest.TestCase):
@@ -246,7 +276,7 @@ class MotionAndTextTests(unittest.TestCase):
         self.assertNotIn("overflow-x: hidden", CSS)
 
     def test_every_interactive_target_declares_the_minimum_size(self):
-        block = re.search(r"nav a,\s*button,\s*a\s*\{(.*?)\}", CSS, re.DOTALL)
+        block = re.search(r"nav a,\s*summary,\s*button,\s*a\s*\{(.*?)\}", CSS, re.DOTALL)
         self.assertIsNotNone(block)
         body = block.group(1)
         height = re.search(r"min-height:\s*(\d+)px", body)
@@ -530,6 +560,57 @@ class RefusalRowOwnershipTests(unittest.TestCase):
                 continue
             with self.subTest(document=pattern):
                 self.assertEqual(self.ARTICLE.findall(self.body(pattern)), [])
+
+
+class WrapAndReflowTests(unittest.TestCase):
+    """`R-OG-22.3`: no rule forbids wrapping or fixes a width above 320 px.
+
+    The clause hands the rendering itself to the operator's hands-on preview at
+    320, 768 and 1280 px (`RD-468`); what a served stylesheet can prove is that
+    nothing in it *forbids* the wrapping the preview would look for: text,
+    preformatted blocks and table cells carry the wrap rules, no `nowrap` and no
+    ellipsis cut a line, and `main` is the one scroll container so a wide table
+    moves inside the page rather than widening it.
+    """
+
+    WRAPS = ("overflow-wrap: anywhere",)
+
+    def test_the_text_and_the_cells_carry_the_wrap_rule(self):
+        block = re.search(r"p,\s*li,\s*td,\s*th\s*\{(.*?)\}", CSS, re.DOTALL)
+        self.assertIsNotNone(block, "text and cells share one wrap block")
+        for rule in self.WRAPS:
+            self.assertIn(rule, block.group(1))
+
+    def test_preformatted_text_wraps_rather_than_scrolling(self):
+        block = re.search(r"(?<![\w-])pre\s*\{(.*?)\}", CSS, re.DOTALL)
+        self.assertIsNotNone(block, "the preformatted block has its own rule")
+        self.assertIn("white-space: pre-wrap", block.group(1))
+        self.assertIn("overflow-wrap: anywhere", block.group(1))
+
+    def test_no_rule_forbids_wrapping_or_cuts_a_line(self):
+        self.assertEqual(forbidden_wrapping(CSS), [])
+
+    def test_main_is_the_one_scroll_container(self):
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
+        self.assertNotIn("overflow-x: hidden", CSS)
+
+    def test_a_planted_nowrap_on_profile_text_reddens_the_scan(self):
+        """`F9`: the plant runs the scan, and the scan is the one the shipped row runs."""
+
+        planted = CSS + "\n.profile-text, pre { white-space: nowrap; }\n"
+        self.assertEqual(forbidden_wrapping(planted), ["white-space: nowrap"])
+        self.assertIn(".profile-text", planted, "the plant lands on profile text")
+        self.assertEqual(forbidden_wrapping(CSS), [], "the shipped sheet is clean")
+
+    def test_a_planted_second_scroll_container_reddens_the_scan(self):
+        """`F20`: the plant runs the same function the shipped row runs."""
+
+        planted = WITHOUT_COMMENTS + "\npre { overflow-x: auto; }\n"
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
+        self.assertEqual(
+            scroll_carriers(planted), ["main", "pre"],
+            "a second carrier is named by the shipped scan itself",
+        )
 
 
 if __name__ == "__main__":

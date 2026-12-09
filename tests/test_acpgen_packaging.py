@@ -39,7 +39,7 @@ LOCK_PATH = REPO_ROOT / "requirements.lock"
 VERSION_ROW_RE = re.compile(r"^\|\s*Version\s*\|\s*v(\d+\.\d+\.\d+)\s*\|", re.IGNORECASE)
 COMPONENT_ROW_RE = re.compile(r"^\|\s*Component version\s*\|", re.IGNORECASE)
 USAGE_PAIR_RE = re.compile(r"^acpgen( [a-z]+)?: error: ")
-RELEASE_TOKEN = "v2.5.0"
+RELEASE_TOKEN = "v2.6.0"
 MAX_LINE = 80
 PYTEST_ARGS = ["-q"]
 

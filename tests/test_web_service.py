@@ -1213,7 +1213,7 @@ class EntryPointTests(unittest.TestCase):
     def test_the_module_documents_one_command(self):
         self.assertEqual(
             bridge.ACTIONS,
-            ("control", "rotate", "launch", "usage", "provider", "model"),
+            ("control", "rotate", "launch", "usage", "provider", "model", "catalogue"),
         )
         with mock.patch.object(bridge, "family_available", return_value=False), \
              redirect_stderr(io.StringIO()):

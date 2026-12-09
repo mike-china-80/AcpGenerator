@@ -729,7 +729,25 @@ def _straddles_mask(text: str, cut: int) -> bool:
                for match in REDACTED_TOKEN.finditer(text))
 
 
-def truncate(text, budget) -> str:
+def _cut_index(text, budget, measure) -> int:
+    """The longest prefix of `text` that `measure` reads as at most `budget`.
+
+    The one place a budget becomes an index, so a caller that measures in display
+    columns (`views.display_columns`) and a caller that measures in code points
+    (`len`, every other surface) cut by the same rule: a combining mark costs
+    zero, so the walk never ends between a base character and a mark it carries.
+    """
+    index = total = 0
+    for character in text:
+        step = measure(character)
+        if total + step > budget:
+            break
+        total += step
+        index += 1
+    return index
+
+
+def truncate(text, budget, measure=None) -> str:
     """Truncate already-masked text to `budget`, never splitting a masked value.
 
     The third caller of `_mask_safe_ends`, beside `clip` and `fit`, so no surface
@@ -738,6 +756,11 @@ def truncate(text, budget) -> str:
     whole after the ellipsis. A caller that also has a hard width (the questions
     block prints nothing above 80 columns) gets the token kept whole **and** the
     width respected, because the head is shortened again rather than the tail.
+
+    `measure` is the unit the budget is stated in: `len` by default, which is
+    every surface but one, and `views.display_columns` for `R-A-24`'s block,
+    where a combining mark occupies no column (`S1-54`, `RD-473`). One rule, two
+    units, so the mask-safe cut holds in both.
 
     Below the mask floor - `len(ELLIPSIS) + len(REDACTED)`, 17 columns - the two
     rules cannot both hold: the masked value stays intact and the budget is
@@ -749,15 +772,18 @@ def truncate(text, budget) -> str:
     and three digits lower it further, so `views._fit` never asks for less than 60
     and the floor never binds in the block.
     """
+    measure = measure or len
     collapsed = str(text)
-    if len(collapsed) <= budget:
+    if measure(collapsed) <= budget:
         return collapsed
-    if budget < len(ELLIPSIS) + len(REDACTED) and _straddles_mask(
-            collapsed, max(0, budget - len(ELLIPSIS))):
-        budget = len(ELLIPSIS) + len(REDACTED)
-    head, tail = _mask_safe_ends(collapsed, max(0, budget - len(ELLIPSIS)))
-    if len(head) + len(tail) > budget:
-        head = head[:max(0, budget - len(tail))]
+    floor = measure(ELLIPSIS) + measure(REDACTED)
+    cut = _cut_index(collapsed, max(0, budget - measure(ELLIPSIS)), measure)
+    if budget < floor and _straddles_mask(collapsed, cut):
+        budget = floor
+        cut = _cut_index(collapsed, max(0, budget - measure(ELLIPSIS)), measure)
+    head, tail = _mask_safe_ends(collapsed, cut)
+    if measure(head) + measure(tail) > budget:
+        head = head[:_cut_index(head, max(0, budget - measure(tail)), measure)]
     return head + tail
 
 

@@ -23,7 +23,18 @@ Build a **test pyramid** and fill every layer:
 9. **Mutation testing** — run a mutation tool (e.g. `mutmut`) on critical modules; surviving mutants become new test cases. Target: no surviving mutants in security- or data-integrity-critical code.
 10. **Coverage target** — measure line and branch coverage on changed modules; target ≥ 80% on new/changed code, 100% on guardrail and security-critical paths (auth, redaction, pid checks, token consumption). Uncovered lines are either tested or documented as untestable-with-reason.
 
-Use the local .venv, static analysis, automated tests, synthetic fixtures, mock data, and approved offline validation mechanisms. Execute database-backed integration tests only through approved application entry points and only in approved test environments. Never establish direct Oracle connections or retrieve database credentials.
+Use the local .venv, static analysis, automated tests, synthetic fixtures, mock data, and approved offline validation mechanisms.
+
+## 1b. User interfaces: no dead control (mandatory)
+
+A green server-side suite does not prove an interface works. A page whose buttons do nothing can pass every route test. Whenever a change touches a page, a window or any other user interface, verify the controls themselves:
+
+1. **Census from the artifact, not from the spec.** List every interactive control of every affected page (buttons, acting links, selectors, submitting fields, tabs, toggles) by reading the served markup and the page script. Record, per control: page, label, the handler it is bound to, the route or state it reaches, and the effect a user sees. A control with no handler, no route or no visible effect is a **blocking finding**, reported as a dead control.
+2. **Exercise each control.** Drive the real click path: the bound handler, the request it sends, the response it receives and the change it makes to the page, against a stub service. Check the three outcomes of every control: success, refusal (a declined confirmation, a 4xx) and unavailability (the service unreachable, a 503). An action that fails silently is a defect. A disabled control must show its reason in text.
+3. **Paired plant.** Add to the census one planted inert control (no handler) and prove the census turns red, then remove it. A census that cannot fail proves nothing.
+4. **Keep it in the suite.** The census runs with every test run and fails when a control is added without a handler, a route or a reason.
+5. **Refresh, loading and layout.** Check what the page does on load and on refresh (automatic reads, loading and error states) and that no page needs a horizontal scrollbar at 320, 768 and 1280 px, long profile text included. Where no rendering is available to the tester, say "Not Tested" for the rendering and hand the operator the exact preview steps; never report a pass that was not observed.
+6. **Report honestly.** List the controls checked, the controls that failed and the ones not reachable, with the evidence. "The routes pass" is never accepted as evidence that the buttons work.
 
 ## 2. Independent verification after implementation
 
@@ -60,4 +71,4 @@ Architectural, security, data integrity, or operational concerns identified duri
 
 Assumptions, limitations, risks, observations, warnings, and informational findings must be documented even when they do not block approval.
 
-Testing approval may only be granted when all required acceptance criteria have been verified, the test suite is comprehensive per §1 (unit, integration, e2e, regression, property, edge, negative, mutation, coverage targets), blocking defects have been resolved, required regressions have been executed, and sufficient evidence exists to support release readiness.
+Testing approval may only be granted when, for any user interface in scope, the census of §1b is complete with no dead control, and when all required acceptance criteria have been verified, the test suite is comprehensive per §1 (unit, integration, e2e, regression, property, edge, negative, mutation, coverage targets), blocking defects have been resolved, required regressions have been executed, and sufficient evidence exists to support release readiness.

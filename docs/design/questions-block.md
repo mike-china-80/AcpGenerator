@@ -41,14 +41,16 @@ exits `1`, exactly as it would on a non-TTY.
 | the option row | one per option, indented two spaces and shaped `  {j}) {label}`, the label masked, clipped and truncated to the budget left by the prefix | `R-A-24`, `R-A-23` |
 | the endorsed row | the same row with the literal ASCII ` (recommended)` appended - fourteen characters, at most one per question | `R-A-24` |
 | the unmarked row | the same row and nothing else: no marker, no colour, no weight, no glyph, no singled-out ordinal | `R-A-25` |
-| the closing line | one line naming the reader's next step: `Answer through the operator_delegate in the primary thread; nothing is answered from this command.` | `R-A-24` |
+| the closing pair | two lines at column 0 naming the reader's next step: `Answer through the operator_delegate in the primary thread;` and `nothing is answered from this command.` - widths 59 and 38, recovered by joining the break with one space | `R-A-24` |
 | the empty register | `No open questions for RUN.` and exit `0`; no header, no rows and no closing line | `R-A-24` |
 
 Two properties hold across those classes and are the reason the form is frozen
-rather than conventional: **no line is above 80 columns**, and **the block is
-plain ASCII, a non-ASCII character rendered `?`**. A label typed in French
-therefore prints in one code page and one width, and an operator's `awk` and
-`grep` see what the eye sees.
+rather than conventional: **no line is above 80 display columns**, measured one
+per code point with a combining mark counting none, and **printable text is
+printed as itself in UTF-8, while a control, format or bidi character renders
+`?`** (`S1-54`, `RD-472`, `RD-473`). A label typed in French therefore keeps its
+accents and its width, and an operator's `awk` and `grep` see what the eye sees.
+
 
 ## 3. The order, and the budget it leaves
 
@@ -77,7 +79,7 @@ unendorsed row of the same label do not print at different widths.
 | one question, one endorsement | the endorsed row ending in ` (recommended)`, and no other row carrying it | `R-A-24` |
 | two questions | `Q1/2`, `Q2/2`, each with its own options - the counter is per invocation, not per question | `R-A-24` |
 | a label wider than the terminal | the label truncated to its budget, the row still within 80 columns, the marker still intact | `R-A-24` |
-| a label in French | every non-ASCII character rendered `?`, the marker intact and the budget respected | `R-A-24` |
+| a label in French | its accents printed as themselves, a control or bidi character rendered `?`, the marker intact and the budget respected | `R-A-24` |
 | a shaped secret in a label or a question | the masked form of section 16.8 `R-A-03` on every line that prints it | `R-A-23` |
 | a register found half-created | one `Error:` line naming the file, and the store's seven tables untouched - the block is not printed at all | `R-A-27` |
 
@@ -97,15 +99,17 @@ there, not here, and `COMPONENT_NAMES` holds the three names.
 four fixtures through `orchestration.views.questions_text`: two questions with
 one endorsement, an unmarked question, a French question with a 300-column text
 and a 300-column endorsed label, and an empty register. It observed a header line
-of exactly 80 columns, no line above 80, exactly one marker per endorsed question
-and none in the unmarked fixture, no byte outside printable ASCII, the endorsed
-label's 61 columns plus the 14-character marker, `operator_delegate` once in the
-closing line, and the empty sentence for the empty register.
+of exactly 80 columns, no line above 80 display columns, exactly one marker per
+endorsed question and none in the unmarked fixture, the French fixture's accents
+and guillemets printed as themselves, the endorsed label's 61 columns plus the
+14-character marker, `operator_delegate` once in the closing pair, and the empty
+sentence for the empty register.
 
-The in-module half of the clause is the developer's: `max(len(line)) <= 80` and
-one marker per endorsed question are asserted where the renderer lives, and
-`R-A-23`'s masking is checked by `AC-46`-shaped probes over a raw byte read of
-the store. This page repeats neither as a claim of its own.
+The in-module half of the clause is the developer's: `display_columns(line) <= 80`
+and one marker per endorsed question are asserted where the renderer lives, beside
+a decomposed French label that proves the measure is not `len`, and `R-A-23`'s
+masking is checked by `AC-46`-shaped probes over a raw byte read of the store.
+This page repeats neither as a claim of its own.
 
 ## 7. Fail-able check and honest limits
 

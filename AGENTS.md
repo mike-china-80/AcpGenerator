@@ -175,8 +175,8 @@ with the Functional Analyst:
 ## Verification
 
 - Prefer reading and side-effect-free checks.
-- Agents must never connect directly to Oracle, issue live queries, or retrieve or handle database credentials. Use synthetic fixtures for offline tests. Run approved database-backed integration tests through the application's supported entry points in a test environment. The application manages its own connection and credentials.
-- Do not bypass these restrictions with a command, tool, generator or script execution that would modify protected files.
+- Use synthetic fixtures for offline tests.
+- Do not bypass a restriction of this file with a command, tool, generator or script execution that would modify protected files.
 - Before finishing, verify that only authorized changes were made and briefly state the changes, or state that no file was modified.
 
 ## Out-of-scope decisions

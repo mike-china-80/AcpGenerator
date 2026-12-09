@@ -2,7 +2,7 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.5.0            |
+| Version     | v2.6.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -25,7 +25,7 @@ functionalities stay separated: each part keeps its own section numbering
 (Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
 it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
 
-The release version is `v2.5.0`; each part declares its own **component**
+The release version is `v2.6.0`; each part declares its own **component**
 version, which is not the release version (§20 V1-V6).
 
 ---
@@ -294,7 +294,9 @@ machine:
   opener of the store. No container carries either of them this cycle - the
   surface and its service run on the host, from the operator's own account - and
   `R-A-52` of that section states the deferral and its reopen condition.
-- The CLI itself stays terminal-only: plain ASCII, no ANSI escapes.
+- The CLI itself stays terminal-only: plain ASCII, no ANSI escapes, with the one
+  carriage `S1-54` declares - the questions block of `R-A-24` prints printable
+  text as UTF-8 and masks only the characters that can reorder a row.
 - Remote machines; localhost only.
 - Modifying the behavior of the existing `codex`/`acp` run lifecycle beyond
   adding transcript capture and worker-agent registration.
@@ -921,8 +923,11 @@ python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]
    separate-invocation L4c interrupt, a fresh live scan with kind +
    masked-cmdline equality and the recorded spawn argv, §9.3) to defeat pid
    reuse; the per-run
-   `worker_lock` remains the enforcement point against a second worker. The
-   `endpoint` of an unmanaged agent is stored for display only and is never
+   `worker_lock` remains the enforcement point against a second worker, and it is
+   the same lock a stop takes when it closes a run no worker holds (`S1-55`,
+   `R-OG-16.5`): a stop and its `audit` row land in one transaction, and a run
+   whose recorded worker is gone reads `stopped` rather than "stop requested".
+   The `endpoint` of an unmanaged agent is stored for display only and is never
    connected to; L4 discovery (`thread/list`) must never send `turn/interrupt`
    or other control methods to a foreign server.
 2. **Explicit confirmation.** Every state-changing action requires a separate
@@ -1187,9 +1192,9 @@ carries exactly one `| Acceptance check |` row and one row per field, so
 A run that blocks on an operator decision or a clarification question stops at a
 step boundary, and the console owns every surface that shows or answers it: the
 questions are persisted in the store the console writes, printed by one verb in
-a block a person reads at 80 columns, masked with the same form the transcripts
-carry, and deleted with the run that asked them. Nothing in this block creates a
-second writer, a second mask, or a second key set.
+a block a person reads inside 80 display columns, masked with the same form the
+transcripts carry, and deleted with the run that asked them. Nothing in this
+block creates a second writer, a second mask, or a second key set.
 
 **R-A-20 (the console never reads standard input).** `orchestration create` and
 `orchestration start` SHALL NOT read standard input, on a terminal or not, with
@@ -1251,12 +1256,14 @@ SHALL print the block below and no other form: a constant header line filling
 exactly 80 columns, printed once per invocation; one question line per question,
 prefixed `Q{j}/{n} ` with `j` from 1 and `n` the number of questions; one option
 row per option, indented two spaces and shaped `  {j}) {label}`; the endorsed
-option appending the literal ASCII ` (recommended)`, that marker reserved before
+option appending the literal ` (recommended)`, that marker reserved before
 truncation so an endorsed label's budget is `80 - len(prefix) - 14`; the order
-mask, then clip, then truncate; plain ASCII, every character above code point
-126 rendered through the enumerated fold of this clause before the budget is
-measured, and any character above code point 126 that the fold does not map
-rendered `?`; no line above 80 columns; and the closing sentence printed as
+mask, then clip, then truncate; printable text printed as itself in UTF-8
+whatever the locale, and every non-printable code point - the C0 and C1
+controls, the `Cf` format characters and therefore every bidi override -
+rendered `?`; no line above 80 **display** columns, a display column being one
+per code point with a combining mark counting none, so the budget is measured in
+that unit and never in code points; and the closing sentence printed as
 exactly two lines at column 0, of widths `59` and `38`: `Answer through the
 operator_delegate in the primary thread;` and `nothing is answered from this
 command.`, the two lines recovered from this clause by joining its own line break
@@ -1270,29 +1277,29 @@ before the budget, every occurrence and never by truncation, and a label that
 opens with the marker's text, with or without its leading space, is stripped of
 that text as well, so an endorsed
 question's row carries one occurrence of the marker and an unendorsed one carries
-none. The fold is enumerated, it maps only code points above 126, and it may
-lengthen a value:
+none. The ASCII fold this clause carried until `S1-54` is **withdrawn for this
+block alone**: the console's plain-ASCII rule (§2, `R-A-32`) is carved for this
+one surface and for no other, because eight of eight operator decisions of
+2026-12-09 carried non-ASCII characters and `?` on every accent is a value that
+reads as a damaged one. Every other console line keeps the plain-ASCII rule and
+`RS-399` records the transcript block that already passes UTF-8 without an
+amendment of its own.
 
-| From | To |
-| --- | --- |
-| `é è ê à â ç ô î û ù ë ï ü` | `e e e a a c o i u u e i u` |
-| `« »` | `"` |
-| `— –` | `-` |
-| `…` | `...` |
-| `→` | `->` |
-| `§` | `Sec.` |
-| any character above 126 not in the table | `?` |
-
-*Check:* in-module `max(len(line)) <= 80` and one ` (recommended)` per endorsed
-question, plus an artefact probe under a temporary working directory where
-`awk 'length>80'` reads `0`, `LC_ALL=C grep -c '[^ -~]'` reads `0` on a French
-fixture, and a 300-column label, a 300-column question text and a French label
-each keep the marker and the budget; the count of characters above code point
-126 reads `0` on the mapped fixtures and `1` for one unmappable character, the
-two closing lines are read from the module constants and measure `59` and `38`
-columns, so that `59 + 1 + 38` equals the sentence's own `98` and a re-split at
-any other word boundary reddens, a `TEXT` ordinal prints `-`, and the
-marker count reads `1` on an endorsed row and `0` on an unmarked one.
+*Check:* a predicate asserts `display_columns(line) <= 80` for every line of the
+block and `display_columns("e\u0301" * 2) == 2` beside
+`display_columns("é" * 3) == 3`, so the unit is proven not to be `len`; a
+decomposed 200-code-point French label yields lines inside the width while at
+least one of them is longer than 80 code points, its endorsed row fills the
+`61`-column budget by equality and no cut orphans a combining mark from its base;
+the French fixture prints its accents and its marker whole, beside a paired
+control that the same label rendered through a character fold would carry `?`
+for; `U+202E`, `U+009B` and `U+0007` each render `?` on a line still inside the
+width; the two closing lines are read from the module constants and measure `59`
+and `38` columns, so that `59 + 1 + 38` equals the sentence's own `98` and a
+re-split at any other word boundary reddens; a `TEXT` ordinal prints `-`; a label
+opening with the marker's text prints one occurrence of the marker and none of
+its own; and the marker count reads `1` on an endorsed row and `0` on an unmarked
+one.
 
 **R-A-25 (no endorsement, no marker).** When the producer set no endorsement the
 block SHALL print no marker and no substitute for one: no colour, no weight, no
@@ -1422,6 +1429,53 @@ prevents it.
 *Check:* `tests/test_orchestration_lessons.py` finds another run's refusal in
 both prompts and not in the `implement` prompt, finds neither a passed result nor
 a remaining-increments result, and finds the size bound honoured.
+
+### 11.10 The task branch of a request, and the catalogue's listing child (normative)
+
+**R-A-61 (every request begins on its own branch).** A request launched from the
+console or from the window SHALL begin by creating its task branch before the
+first step: the console fetches `origin`, creates `task/<id>` from the latest
+`origin/<default>` - the default branch resolved by the procedure of `AGENTS.md`
+and never a name written from memory - checks it out and records the branch, its
+provenance and its checkout with the run; `<id>` is derived from the request (its
+release token, else a short slug), a name already present locally or on `origin`
+gains the run id as a suffix, no existing branch is reused or moved, and an
+explicit name replaces the derived one. The creation refuses with one `Error: `
+line naming no path, creating no run and no branch, when the working tree has
+uncommitted changes, when another run is `running` on the same checkout, or when
+`origin` cannot be reached, and the window shows that refusal. A resume or a retry
+stays on the run's own branch, and a checkout on another branch is refused naming
+both. The name is validated before any child runs: one `git
+check-ref-format --branch` and this file's character rule, so a leading dash, a
+space, a `..` or a substitution is refused rather than passed on.
+*Check:* on a stub repository the branch tip equals `origin/<default>`'s tip
+before the run row exists, the derived, the explicit and the suffixed names are
+each created, and a taken name moves no existing branch; the dirty tree, the
+second running run and the unreachable `origin` each leave the branch list and
+the run count unchanged, print one line, and print no path; `-x`, `a b`, `a..b`
+and `$(id)` are refused before any child; two concurrent creations yield one
+branch and one refusal; a second run recording the same branch is refused by the
+store's own index; a resume from another branch is refused naming both; and the
+run page renders the recorded branch, or `not recorded` for a run written before
+the column existed.
+
+**R-A-62 (one short-lived listing child per agent and load).** The catalogue read
+of `R-OG-20.5` SHALL use one child process per agent and per load, and that child
+is not an ACP server and not a registry entry: it receives no standard input, is
+started with the minimal launch environment of `R-OG-11.3`, resolves its
+executable to an absolute path, runs one constant argument vector with no shell,
+stops at the clause's timeout, and its exit status and its reading time are
+recorded with the reading it produced. A listing command the agent's own CLI does
+not carry is never spawned: the read falls back to the agent's configuration file
+and states its reason. Nothing this child prints is rendered as HTML before it is
+escaped, and a reading that fails writes no partial catalogue.
+*Check:* a stub agent with three models yields three entries and a second stub
+agent swaps the list on change; a posted value outside the list answers `400`
+naming the model and leaves the run count unchanged; a stub spawn records zero
+listing calls for the six clients whose CLI carries no listing command; the
+reading time renders and moves on an explicit refresh; the sidecar carries the
+exit status beside the reading; and a planted non-zero exit leaves the previous
+catalogue and its reason in place.
 
 ## 12. Tests (offline, synthetic fixtures only)
 
@@ -2424,9 +2478,11 @@ each redden.
 the console's presentation by identifier - `R-A-24` for the questions block's
 form and `R-A-25` for its unmarked state - instead of restating their width,
 budget, marker text or truncation order, states no refresh cadence for any
-surface, and claims no accessibility conformance: the console prints plain ASCII
-with no ANSI escapes (§2), and every rendered or traversed subject stays
-`blocked (BLK-WEB-RENDER)` until a surface that renders one is measured.
+surface, and claims no accessibility conformance: every console line other than
+the questions block of `R-A-24` prints plain ASCII with no ANSI escapes (§2),
+because `S1-54` carves that one block and no other surface, and every rendered or
+traversed subject stays `blocked (BLK-WEB-RENDER)` until a surface that renders
+one is measured.
 *Check:* a token predicate over this section's own window - from its heading to
 the next level-2 heading - reads `0` occurrences of the claim-bearing vocabulary
 this clause forbids, and the clause names that vocabulary without writing the
@@ -2710,43 +2766,61 @@ reddens it.
 SHALL act only on one confirmed gesture: a mutating route accepts a request only
 with `confirm: true`, forwards the action and its target, and the service
 compares each accepted connection's peer user id with its own before it reads a
-request. A gesture is not a credential - a scripted request can carry one - so
-what the gesture proves is that a person asked for this action on this page, and
-the peer comparison is what confines the request to the operator's own account.
+request. `S1-50` names one exception and only one: `POST
+/api/providers/{id}/usage` is admitted without `confirm` and without a token,
+because it is the load-time reading of `R-OG-17.1` and the page issues it on
+every load, while that same route is refused on `GET`, so the reading cannot be
+reached cross-origin by an image or a link. A gesture is not a credential - a
+scripted request can carry one - so what the gesture proves is that a person
+asked for this action on this page, and the peer comparison is what confines the
+request to the operator's own account.
 *Check:* a `POST` without `confirm: true` answers `declined` and opens no service
-connection, a peer that carries no user id (`socket.socketpair()` on this host)
-skips the comparison with its named reason in the evidence row, a request from
-another user id is refused before it is read where a real `AF_UNIX` peer exposes
-one, and a planted row that renders an authorisation in a served body reddens the
-response-body predicate of `R-A-45`.
+connection, a `POST` to the usage route without `confirm` is admitted and a `GET`
+on it answers `405` with an `Allow` header, a peer that carries no user id
+(`socket.socketpair()` on this host) skips the comparison with its named reason
+in the evidence row, a request from another user id is refused before it is read
+where a real `AF_UNIX` peer exposes one, and a planted row that renders an
+authorisation in a served body reddens the response-body predicate of `R-A-45`.
 
-**R-A-59 (one egress, on a confirmed click, and its custody).** The one outbound
-call this surface makes SHALL be the usage probe of `R-OG-17`, made by the module
-that holds the `AF_UNIX` endpoint through `http.client`, on an explicit confirmed
-gesture and never on a page load or a timer: the request goes to a host that
-module names literally, follows no redirect, reads no proxy variable of this
-machine, verifies the peer, and carries the credential already configured here
-rather than one a page, a request body or a new environment name supplies.
+**R-A-59 (one egress, on a load or a confirmed click, and its custody).** The one
+outbound call this surface makes SHALL be the usage probe of `R-OG-17`, made by
+the module that holds the `AF_UNIX` endpoint through `http.client`: `S1-50`
+admits its two uncredentialed sources - the provider's own configuration file and
+its local CLI - once per provider per page load, in parallel, bounded and writing
+only its own sidecar, while the credentialed source stays on an explicit
+confirmed gesture and is never on a page load or a timer. The request goes to a
+host that module names literally, follows no redirect, reads no proxy variable of
+this machine, verifies the peer, and carries the credential already configured
+here rather than one a page, a request body or a new environment name supplies.
 *Check:* a recorded probe reaches loopback only, with redirect following
-disabled, no proxy variable read and the host equal to the module literal; a
-planted `CERT_NONE`, a planted proxy read and a planted `follow_redirects` in a
-temporary copy of that module each redden; and a planted key's four-character
-suffix is absent from the response body, the response stderr, the process log,
-the audit rows, the reading sidecar and `git ls-files`, while the paired control
-finds it in the fixture that holds it.
+disabled, no proxy variable read and the host equal to the module literal; two
+loads inside the interval spawn once per provider and two loads apart spawn
+twice, the credentialed probe makes zero calls across ten loads and one after one
+confirmed click; a planted `CERT_NONE`, a planted proxy read and a planted
+`follow_redirects` in a temporary copy of that module each redden; and a planted
+key's four-character suffix is absent from the response body, the response
+stderr, the process log, the audit rows, the reading sidecar and `git ls-files`,
+while the paired control finds it in the fixture that holds it.
 
-**R-A-60 (one agent and one model per step, named and validated).** A run SHALL
-carry the agent and the model chosen for each of its steps, store them with the
-run, record them on every attempt, keep them across a resume or a retry, and use
-them for that step's attempts; a value carrying a shell metacharacter, a
-whitespace, a leading `-` or a path separator is rejected before any process
-starts, and a chosen model that is no longer available fails that attempt with a
-message naming it instead of falling back to another.
+**R-A-60 (one agent and one model per step or role, named and validated).** A run
+SHALL carry the agent and the model chosen for each of its steps - and, where the
+operator named one, for each role of `agents/` that a step consults (`S1-52`,
+`R-OG-20.7`) - store them with the run, record them on every attempt, keep them
+across a resume or a retry, and use them for that step's attempts; the pair of a
+role is conveyed to the step that consults it, and a client that cannot receive a
+role's pair has that role's controls disabled with the reason and its
+command-line choice refused, never ignored. A value carrying a shell
+metacharacter, a whitespace, a leading `-` or a path separator is rejected before
+any process starts, and a chosen model that is no longer available fails that
+attempt with a message naming it instead of falling back to another.
 *Check:* two different pairs are both stored, a retried step keeps its pair, a
-vanished model fails the attempt naming it with one `Error: ` line, each of
-`a;b`, `$(id)`, `a b`, `-x` and `../m` is rejected before any child starts, and
-the read tier migrates nothing - the store's digest is identical on a v2.4.0
-shaped root after a full read walk.
+role's pair reaches the delegated role's prompt with a stub client and a blank
+role falls back to the step's pair, a client marked incapable disables that
+role's controls with one reason sentence and the command line refuses the same
+choice with one `Error: ` line, a vanished model fails the attempt naming it with
+one `Error: ` line, each of `a;b`, `$(id)`, `a b`, `-x` and `../m` is rejected
+before any child starts, and the read tier migrates nothing - the store's digest
+is identical on a v2.4.0 shaped root after a full read walk.
 
 ---
 
@@ -2755,7 +2829,7 @@ shaped root after a full read walk.
 
 | Key               | Value                                    |
 |-------------------|------------------------------------------|
-| Component version | 2.5.0 (Part B; derived from the release version, §20 V1) |
+| Component version | 2.6.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
 | Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
@@ -4130,6 +4204,70 @@ in prose and the naive count does not reproduce.
       the pair. No requirement id is minted; the `S1` markers run to 48 and the
       requirement ids to `R-A-60`.
 
+49. **S1-49 - release `v2.6.0`.** The release version moves to `v2.6.0`; the web
+    component's working text asks for a combo box fed by each agent's own model
+    catalogue, an optional model per role, and a task branch created before the
+    first step of every new request. No requirement id is minted here; the
+    amendments the run makes to this file are recorded by the run itself, and the
+    `S1` markers run to 49 until it does.
+50. **S1-50 - the load-time usage read.** `R-A-59` bound the one egress to an
+    explicit confirmed gesture and `R-A-58` admitted a mutating route only with
+    `confirm: true`, so `R-OG-17.1`'s "read on every load" had no form it could
+    take. The read is a same-origin `POST` on the existing
+    `/api/providers/{id}/usage` route, admitted without `confirm` and without a
+    token and refused on `GET`; its two uncredentialed sources run once per
+    provider per load, in parallel, bounded, writing only their own sidecar, and
+    the credentialed source stays on a click. `R-A-59`, `R-A-58`, `R-OG-8.1` and
+    `R-OG-12.4`'s check sentence are amended in place, and `RS-383` keeps the
+    cache a declared reservation rather than a silent one.
+51. **S1-51 - the task branch of a request.** §11.1 said the console commits the
+    plan file and nothing else, and the §11 CLI block named no branch operand,
+    while `R-OG-21` asks every new request to begin by creating its own branch.
+    The creation is stated as `R-A-61` in the new §11.10, the CLI block gains
+    `--branch`, and the refusal set, its order and its one-line shape are fixed
+    before any child runs.
+52. **S1-52 - one agent and one model per step or role.** `R-A-60` bound the pair
+    to a step, and `R-OG-20.7` asks for a pair per role that the step conveys,
+    which no step grain could carry. `R-A-60` is widened to the step-or-role
+    grain with the conveyance and the refusal of a client that cannot receive it,
+    and `R-OG-13.5`'s reason widens from a clause to a clause or a host condition,
+    because a role's pair is disabled by what the client can receive and not by a
+    clause of this file.
+53. **S1-53 - the catalogue's listing child.** §10 carried no uppercase keyword
+    and no acceptance check, so the model catalogue of `R-OG-20.5` would have
+    spawned a short-lived child under prose alone. It is stated as `R-A-62` in the
+    new §11.10: one child per agent and per load, no standard input, the minimal
+    launch environment, an absolute executable, one constant argv, no shell, a
+    timeout, and its exit status and reading time recorded with the reading.
+    `RS-265`'s withdrawal is recorded in the run's register, not here.
+54. **S1-54 - the questions block prints UTF-8, and its width is display
+    columns.** Operator decision of 2026-12-09: a French question keeps its
+    accents. §2's plain-ASCII bullet, `R-A-24`'s fold, `R-A-32`'s sentence,
+    §11.5's preamble and `R-A-24`'s check are amended together, because the block
+    would otherwise print `?` on every accent while a pinned clause claimed a fold
+    no code applied. The fold is withdrawn **for that block alone**; C0 and C1
+    controls, `Cf` format characters and therefore every bidi override still
+    render `?`, so an operator question cannot reorder its own row; the width is
+    measured in display columns, one per code point with a combining mark counting
+    none; the closing pair, the ordinal rule and the marker immunity the clause
+    already stated are implemented rather than restated. Not touched: `R-A-12`'s
+    62-column rule, acpgen's own surfaces (§6.4, §9.7, Part B §12 V12).
+55. **S1-55 - a read never writes, and a stop always closes.** `R-OG-16.5` and
+    §10 item 1 met at the run's `worker_lock`: the clause said "stop requested" for
+    a run nothing would stop, and the lock was named as the enforcement point
+    without saying what a stop does with it. The stop and its one `audit` row land
+    in one transaction under that lock, a run whose recorded worker is gone reads
+    `stopped` on the next read, and the read tier still writes nothing.
+56. **S1-56 - Part D lands sections D.17 to D.23, its revision moves, and one
+    figure is corrected.** Part D carried no `R-OG-16`…`R-OG-22` clause while D.0
+    claimed to be the single live text, so the release's own clauses had no home.
+    Seven sections land at the working text's wording, D.0 states the one
+    qualification that claim now carries, D.16's inverted mirror is corrected
+    (`orchestrator_gui.md` is the working text and the French file its mirror),
+    `R-OG-17.1`'s check is amended so "a second load repeats it once" agrees with
+    the per-interval throttle `S1-50` admits, and Part D's revision moves to
+    `v2.2`. No requirement id is minted beyond `R-A-61` and `R-A-62`.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
@@ -4154,13 +4292,16 @@ requirement.
 
 | Key               | Value                                                                 |
 |-------------------|-----------------------------------------------------------------------|
-| Revision          | v2.1 (Part D; independent of the release version, Part B §20.1 V1)    |
+| Revision          | v2.2 (Part D; independent of the release version, Part B §20.1 V1)    |
 | Status            | Draft, not in force (see §D.0 and §D.13)                              |
 | Deliverable       | Web UI over the ACP run flow, `agents/` profiles and local AI providers, served on the host on loopback this cycle; the container limb is deferred (R-OG-14.5) |
 
-This part is the component's single live text. It was the file
+This part is the component's single live text **in this file**. It was the file
 `orchestrator_gui.spec` under `spec/` until `S1-32` folded it in here; the
-`R-OG-*` ids are unchanged.
+`R-OG-*` ids are unchanged. `S1-56` states the one qualification that claim now
+carries: the clauses a landing has taken into force are carried here, and a clause
+of the working text `spec/orchestrator_gui.md` whose implement has not landed stays
+there and is not in force, so no id is live in two texts at once.
 
 ### D.0 Standing of this part
 
@@ -4428,11 +4569,19 @@ served through the read-only opener of R-OG-14.4.
 ### D.8 Security and guardrails (R-OG-8)
 
 - R-OG-8.1 Every mutating action SHALL go through the host-side write service of
-  §D.14: run control (R-OG-14.3), transcript rotation (R-OG-14.2) and flow launch
-  (R-OG-11.3), each with the service's single-use token or an explicit
-  confirmation. *Check:* each of the three is refused when the token is withheld
-  and when the confirmation is declined, and each acts exactly once when both
-  are given.
+  §D.14: run control (R-OG-14.3), transcript rotation (R-OG-14.2), flow launch
+  (R-OG-11.3), the provider and model actions of §D.12 and the catalogue refresh
+  of R-OG-20.5, each with the service's single-use token or an explicit
+  confirmation. One route is named and no other: `POST
+  /api/providers/{id}/usage` is confirm-free and token-free, because it is the
+  load-time reading `S1-50` admits, and it answers `405` on `GET` so a page load
+  cannot be forged cross-origin. *Check:* each of the listed actions is refused
+  when the token is withheld and when the confirmation is declined, and each acts
+  exactly once when both are given; the confirm-free route answers `405` with an
+  `Allow` header on `GET` and is admitted on `POST` without a confirmation; and
+  the set of mutating routes the served tier declares equals this clause's list
+  in both directions, so a route added without a clause or a clause without a
+  route reddens.
 - R-OG-8.2 The UI SHALL never initiate a process kill or an autonomous stop.
   *Check:* a scan of `orchestration/web/` finds zero `os.kill`, `signal.` and
   `control.` call, and the same scan finds a planted `os.kill(` in a copy of one
@@ -4594,13 +4743,15 @@ NOT be shared with a common project.
   leaves the model's verdict unset with its reason. *(Superseded: `S1-46`
   withdraws `RS-06`'s refusal of this clause.)*
 - R-OG-13.5 A control that cannot act SHALL render disabled with its reason, a
-  sentence naming the clause it cannot meet, and no acceptance check SHALL assert
+  sentence naming the clause - or the host condition - it cannot meet, and no
+  acceptance check SHALL assert
   the behaviour of a disabled control: a disabled clause is verified by its
   disabled rendering and its reason, never by the action it describes. *Check:*
   each control whose clause names a precondition renders disabled with one reason
   sentence naming that clause, the enabled control answers its action once
   confirmed, and a planted control that renders enabled with no reason reddens
-  the scan. *(Superseded: `S1-46` restates this clause; `RS-06`'s "refused in
+  the scan. *(Superseded: `S1-46` restates this clause and `S1-52` widens its
+  reason from a clause to a clause or a host condition; `RS-06`'s "refused in
   this build" wording is withdrawn.)*
 
 ### D.13 Open points (decided at v2.1)
@@ -4697,6 +4848,146 @@ R-OG-14.5 the limb this cycle does not carry.
 
 ### D.16 References
 
-- [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md): the text this component follows.
-- [orchestrator_gui.md](../spec/orchestrator_gui.md): the English mirror of this part.
+- [orchestrator_gui.md](../spec/orchestrator_gui.md): the working text this part
+  follows, in English, and the file the `R-OG-*` identifiers are authored in.
+- [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md): the French mirror of
+  that working text - one translation, the same identifier set, and never the
+  text this part is read from.
 - [AGENTS.md](../AGENTS.md): team workflow and the blob pin.
+
+### D.17 Run control that always closes (R-OG-16)
+
+`S1-56` lands sections D.17 to D.23 at the working text's wording: each item here
+is the clause of `spec/orchestrator_gui.md` that carries it, and a clause of that
+file whose implement has not landed yet stays in the working text and enters here
+with its own landing. No id is minted in this part.
+
+- R-OG-16.1 `python -m orchestration web` SHALL start the write service itself, so
+  one command serves the page and its actions. *Check:* after that one command a
+  confirmed action succeeds with no second process started by the operator.
+- R-OG-16.2 The service socket SHALL live on a file system that supports it, in a
+  directory only the operator can open, never under a Windows mount such as
+  `/mnt/c`. *Check:* with the workspace under a mount that refuses `AF_UNIX`, the
+  service binds and "Stop" succeeds from the page.
+- R-OG-16.3 "Stop", "Resume", "Retry", rotation and flow launch SHALL act on the
+  real console state from the page, and the page SHALL show the outcome and the
+  new run state. *Check:* an end-to-end test drives each from the served route on
+  a real socket and reads the state back.
+- R-OG-16.4 A console command run from another operating system on the same
+  checkout SHALL NOT declare a live worker dead nor pause its run. *Check:* a
+  `status` whose worker was recorded by the other system leaves the attempt
+  `running`.
+- R-OG-16.5 A stop request SHALL never stay pending: stopping a run that no worker
+  holds closes it as `stopped` in the same request, and a run found in "stop
+  requested" whose worker is gone is closed as `stopped` on the next read, so the
+  page never shows "stop requested" for a run that nothing will stop. *Check:* a
+  seeded `running` run with no worker is `stopped` after one Stop with one `audit`
+  row added, a seeded "stop requested" run with a dead worker reads `stopped`
+  while the store's `sha256` is unchanged, and a run with a live worker still
+  reads "stop requested".
+
+### D.18 The provider cards, and the usage reading (R-OG-12, R-OG-17)
+
+- R-OG-17.1 The Providers page SHALL read each provider's usage on every load,
+  from the provider's own configuration file and its local CLI, once per provider
+  per load, bounded and parallel, and the credentialed probe stays on one
+  confirmed click; each provider records which of its three forms works. *Check:*
+  the gauges fill on a load with no click, two loads inside the interval read the
+  stored value once and two loads apart read it twice, and the note carries one
+  row per provider naming the form that worked.
+- R-OG-17.3 A provider with no readable source SHALL draw no gauge and state its
+  reason instead of rendering `0`. *Check:* a card with no reading carries no
+  `<meter>` and one sentence.
+- R-OG-12.8 The seven cards SHALL always be listed, Claude Code included, whether
+  or not the provider's CLI is found: one that is not found reads "Not installed",
+  says where it was looked for and how to install it, and keeps its usage area
+  honest. The detection looks in the service's own `PATH` and in the user's
+  standard install directories, such as `~/.local/bin`. *Check:* with no CLI
+  present seven cards render, a stub CLI found only under `~/.local/bin` is
+  detected as installed, and a card never disappears for lack of a CLI.
+
+### D.19 The launch surface, and the catalogue it reads (R-OG-20)
+
+- R-OG-20.5 Each model field SHALL be a combo box fed by the agent's own measured
+  catalogue, shows the time of the reading and its reason when it is unreadable,
+  reloads from that agent's sidecar when the agent changes, and refuses a value
+  outside the list at the attempt rather than at the field. *Check:* a stub agent
+  with three models yields three entries and a second stub agent swaps the list on
+  change, a posted value outside the list answers `400` naming the model with the
+  `runs` count unchanged, the reading time renders and moves on a refresh, and a
+  client whose CLI carries no listing command records zero spawns.
+- R-OG-20.6 Any role of `agents/` SHALL be able to carry its own agent and model in
+  a section that is closed on load, reachable from the keyboard and shows the count
+  of roles already set, and a launch that never opens it records no role choice.
+  *Check:* the section renders closed with its count, the count moves when a role
+  is set, a launch that leaves it closed stores NULL rather than an empty object,
+  and two roles with different pairs are both recorded.
+- R-OG-20.7 A role's pair SHALL be recorded with the run, conveyed to the step that
+  consults that role, and shown on the run page in its own table under the step
+  table; a role without a pair uses the step's; where the client cannot receive a
+  role's pair the controls of that role render disabled with the reason and a
+  command-line choice for it is refused. *Check:* a role choice reaches the
+  delegated role with a stub client, a blank role falls back to the step's pair,
+  two roles with different pairs are both shown, a client marked incapable
+  disables that role's controls with one reason sentence and the command line
+  refuses the same choice with one `Error: ` line.
+
+### D.20 A task branch for every new request (R-OG-21)
+
+- R-OG-21.1 Every new request, from the window or from the command line, begins by
+  creating its task branch before the first step: the console fetches `origin`,
+  creates `task/<id>` from the latest `origin/<default>`, checks it out and records
+  it with the run; a taken name gains the run id, no existing branch is reused or
+  moved, and an explicit name from `--branch` or from the window's Branch field
+  replaces the derived one. *Check:* a launch on a stub repository creates the
+  branch from the default branch's tip before `plan` starts, records it, suffixes
+  a taken name and leaves every existing branch where it was.
+- R-OG-21.2 The creation SHALL refuse with one `Error: ` line, no run and no branch,
+  when the working tree has uncommitted changes, when another run is `running` on
+  the same checkout, or when `origin` cannot be reached; the window shows the
+  refusal. *Check:* each of the three conditions leaves no run and no branch,
+  prints one line naming no path, and leaves the branch list unchanged.
+- R-OG-21.3 A resume or a retry SHALL stay on the run's own branch, and a checkout
+  on another branch is refused naming both; the run page shows the branch.
+  *Check:* a resume from another branch is refused naming both, and the page shows
+  the recorded branch, or `not recorded` for a run written before the column.
+
+### D.21 Controls that work, and pages that fit (R-OG-22)
+
+- R-OG-22.1 Every control of every page SHALL have an effect: it acts with a
+  visible outcome or it is disabled with its reason in text. The Providers page's
+  buttons - "Use this provider", the mode choice, "Test", "Refresh", the model
+  actions - are the release's own defect and are fixed first. *Check:* the controls
+  are listed from the served HTML of every page and each is bound to a declared
+  handler and route or disabled with a reason, a planted inert control reddens the
+  list, and each provider-card button sends its expected request against a stub
+  service.
+- R-OG-22.2 An action that fails SHALL show its outcome on the page and SHALL never
+  fail silently. *Check:* with the service unreachable every click shows one
+  visible message and none is silent.
+- R-OG-22.3 Every page SHALL be free of a horizontal scrollbar from 320 CSS px up,
+  the rendered agent profiles included. *Check:* the styles carry the wrapping
+  rules for text, preformatted blocks and tables, no content rule fixes a width
+  wider than the viewport or forbids wrapping, and a planted `white-space: nowrap`
+  on profile text reddens the check; the rendering itself is the operator's
+  hands-on preview.
+- R-OG-22.4 The census of R-OG-22.1 SHALL be part of the suite and fail when a
+  control is added without a handler, a route or a reason. *Check:* adding a
+  button without any of the three reddens the suite.
+
+### D.22 The console's themes and its run page (R-OG-18, R-OG-19)
+
+The ten themes, their four tokens and the system setting of `R-OG-18.1` to
+`R-OG-18.3`, and the run page's derived duration, ordered steps and empty states of
+`R-OG-19.1`, are carried by `spec/orchestrator_gui.md` and enter this part with the
+landing that implements them; this release ships none of that section and states
+none of it here, so no clause of this part claims behaviour no implement has
+landed.
+
+### D.23 The component's open points and its declaration (R-OG-14, R-OG-15)
+
+The container limb of `R-OG-14.5` stays deferred with `R-OG-4.10`, and the
+version rows of `R-OG-15` are read from `spec/orchestrator_gui.md` as the working
+text's own declaration. Nothing in this part reads a second `Version` row: the
+release version is Part B §20.1 V1's, the component version is the working text's,
+and a third declaration has no place to live.

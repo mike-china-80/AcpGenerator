@@ -23,13 +23,14 @@ from pathlib import Path
 AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # The blob the specification gate and the ITSO review are owed at: the write of
-# `S1-48` (`9d3c7fb`), the third and last write of release v2.5.0 - the end-of-run
-# record and the corrected figure. The six-item write of `S1-42`..`S1-46` and the
-# `S1-47` landing pin before it, and every pin's verdict is owed at the blob it
-# pins.
-PINNED_COMMIT = "9d3c7fb"
-AUTHORITY_SHA256 = "2d27b80575d835c31dd1a175b23653b12498ddcb90a58a8d5e5c7cf8331df192"
-AUTHORITY_LINE_COUNT = 4702
+# `S1-50`..`S1-56` (release v2.6.0, `W1a`), which amends `R-A-24`, `R-A-32`,
+# `R-A-58`, `R-A-59` and `R-A-60`, mints `R-A-61` and `R-A-62` in a new section
+# 11.10, and lands Part D's sections D.17 to D.23. The `S1-49` pin (4709 lines,
+# `6bb59f0a…a60bf4`) precedes it, and every pin's verdict is owed at the blob it
+# pins - no earlier verdict carries over to this one.
+PINNED_COMMIT = "2bdbf77a309b1f7ff478b944612dc1209a41e7ac"
+AUTHORITY_SHA256 = "9e9abeb0293596afdc914b4c06a7671f1161342d77f1babf4658deba33190116"
+AUTHORITY_LINE_COUNT = 4993
 
 PINNED = "pinned"
 MOVED = "moved"

@@ -10,5 +10,5 @@
     "  deliver              pending"
   ],
   "history_text": "Attempt 1  running  2026-01-01T00:00:01+00:00",
-  "questions_text": "Open operator questions---------------------------------------------------------\nQ1/1 Which store does the page serve?\n  1) The seeded root named on the command line (recommended)\n  2) The working directory\n  3) The live console state\nAnswer through the operator_delegate in the primary thread; nothing is answered\nfrom this command."
+  "questions_text": "Open operator questions---------------------------------------------------------\nQ1/1 Which store does the page serve?\n  1) The seeded root named on the command line (recommended)\n  2) The working directory\n  3) The live console state\nAnswer through the operator_delegate in the primary thread;\nnothing is answered from this command."
 }

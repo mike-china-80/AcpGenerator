@@ -28,6 +28,8 @@ rows at all - `/api/mcp/<other>` answers `404`.
 
 import html
 import json
+import os
+from pathlib import Path
 
 from .. import pins, views
 from ..transcripts import redact_text
@@ -54,7 +56,9 @@ MIRROR_TOOL_NAMES = {
 }
 
 #: The field names of one `runs` row, in print order (`R-OG-5.1`).
-RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused")
+RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused",
+              # `R-OG-21.3`: the branch the run began on, and how it was named.
+              "branch", "branch_source", "checkout")
 
 #: The field names of one step in a run's status (`R-OG-5.2`).
 STEP_FIELDS = (
@@ -89,6 +93,14 @@ AUTH_SUBSCRIPTION = "subscription"
 AUTH_KEY = "api_key"
 AUTH_MODES = (AUTH_SUBSCRIPTION, AUTH_KEY)
 SUBSCRIPTION_ONLY = ("openai",)
+
+#: The operator's two provider choices (`R-OG-22.1`), one owner-only sidecar per
+#: card plus the selection, under the console root and never in a provider CLI's
+#: own configuration file. The layout is stated once, here; the write service
+#: writes through `choice_path`/`selection_path` so reader and writer agree.
+PROVIDER_CHOICE_DIRECTORY = "providers"
+PROVIDER_SELECTION_FILE = "selected.json"
+PROVIDER_CHOICE_VERSION = 1
 
 #: The two state words of `R-OG-12.1`.
 PROVIDER_CONNECTED = "Connected"
@@ -176,6 +188,83 @@ PROFILE_DIMENSIONS = {
 #: What a profile whose id the table does not know renders.
 PROFILE_UNDECLARED = "not declared"
 
+#: The state word a card reads when its CLI was not found (`R-OG-12.8`).
+PROVIDER_NOT_INSTALLED = "Not installed"
+#: Where the detection looked, in the clause's own order, as one sentence the card
+#: prints. The service does not run in an interactive shell, so `~/.local/bin` is
+#: searched beside `PATH` or a stub installed there would never be found.
+PROVIDER_LOOKED = (
+    "the service's PATH and the user's standard install directories "
+    "(~/.local/bin, /usr/local/bin)"
+)
+#: The executable the detection looks for, one per card (`R-OG-12.1`, `R-OG-12.8`).
+#: **One literal for the three tables** that name a client's executable - detection
+#: here, the usage probe and "Test" in `orchestration/bridge` - so a rename lands in
+#: one place (`F18`: `google`'s model command still named `antigravity`, which no
+#: vendor ships, while its card read "installed" through `agy`).
+PROVIDER_EXECUTABLES = {
+    "anthropic": "claude",
+    "google": "agy",
+    "openai": "codex",
+    "mistral": "vibe",
+    "openrouter": "opencode",
+    "qwen": "qwen",
+    "kimi": "kimi",
+}
+#: The other names a client ships under, searched after the one above. `google`'s
+#: client ships as `agy` on this host (a single ELF binary whose own strings name
+#: Antigravity), and the older `antigravity` name is still searched so a machine
+#: that has that one installed reads "installed" (`RS-445`).
+PROVIDER_ALIASES = {"google": ("antigravity",)}
+#: The executable name(s) of each provider's CLI, in the order detection tries
+#: them: the provider's own executable first, then its aliases.
+PROVIDER_CLI_NAMES = {
+    slug: (name,) + PROVIDER_ALIASES.get(slug, ())
+    for slug, name in PROVIDER_EXECUTABLES.items()
+}
+#: How to install each CLI, in one sentence the card prints when it is absent
+#: (`R-OG-12.8`'s "how to install it"). A card with no entry says where to read the
+#: provider's own instructions rather than inventing a command.
+PROVIDER_INSTALL = {
+    "anthropic": "npm install -g @anthropic-ai/claude-code",
+    "google": "npm install -g antigravity",
+    "openai": "npm install -g @openai/codex",
+    "mistral": "pip install mistral-vibe",
+    "openrouter": "npm install -g opencode-ai",
+    "qwen": "npm install -g @qwen-code/qwen-code",
+    "kimi": "pip install kimi-cli",
+}
+PROVIDER_INSTALL_FALLBACK = "see the provider's own installation instructions"
+
+
+def detect_cli(slug, environ=None, home=None):
+    """The path of one provider's CLI, or ``""`` when it is not on this machine.
+
+    `R-OG-12.8`: `PATH` of the service's own environment **and** the user's
+    standard install directories, because the service does not run in an
+    interactive shell and so never sees a shell profile's additions. One stat per
+    candidate directory: nothing is executed and nothing leaves the machine.
+    """
+
+    names = PROVIDER_CLI_NAMES.get(slug) or ()
+    if not names:
+        return ""
+    environ = os.environ if environ is None else environ
+    base = Path(home) if home else Path.home()
+    directories = [str(entry) for entry in environ.get("PATH", "").split(os.pathsep) if entry]
+    directories += [str(base / ".local" / "bin"), "/usr/local/bin", "/opt/homebrew/bin"]
+    suffixes = ("", ".exe") if os.name == "nt" else ("",)
+    for name in names:
+        for directory in directories:
+            for suffix in suffixes:
+                candidate = Path(directory) / f"{name}{suffix}"
+                try:
+                    if candidate.is_file():
+                        return str(candidate)
+                except OSError:
+                    continue
+    return ""
+
 
 def mask(value):
     """One free-text value, masked at read (`R-OG-8.3`); `None` stays `None`."""
@@ -186,9 +275,16 @@ def mask(value):
 
 
 def _row(row, fields):
-    """The named fields of one SQLite row, masked where they are free text."""
+    """The named fields of one SQLite row, masked where they are free text.
 
-    return {name: mask(row[name]) if name in FREE_TEXT else row[name] for name in fields}
+    A field the row does not carry is omitted rather than invented: the read tier
+    opens a store without migrating it (`R-OG-5.10`), so a row written by an
+    earlier release has no branch column and the page says `not recorded` instead
+    of this projection claiming a value nobody wrote.
+    """
+
+    return {name: mask(row[name]) if name in FREE_TEXT else row[name]
+            for name in fields if name in row.keys()}
 
 
 #: The fields whose value is operator or agent text, so redaction applies.
@@ -217,6 +313,38 @@ def runs(store):
             "state": state,
         })
     return {"count": len(rows), "runs": rows}
+
+
+def role_pairs(run):
+    """``[{"role", "agent", "model", "choice_text"}]`` for one run (`R-OG-20.7`).
+
+    Each role the run was launched with, in role order, with the pair it carries.
+    A run that named no role answers an empty list, so the page renders no table
+    at all rather than an empty one - and a role a later run does not name reads
+    "uses the step's pair" on the page, which is the clause's own fallback.
+    """
+
+    raw = run["role_choices"] if "role_choices" in run.keys() else None
+    if not raw:
+        return []
+    try:
+        pairs = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(pairs, dict):
+        return []
+    rows = []
+    for role in sorted(pairs):
+        pair = pairs[role] if isinstance(pairs[role], list) else []
+        agent = pair[0] if len(pair) > 0 else None
+        model = pair[1] if len(pair) > 1 else None
+        rows.append({
+            "role": role,
+            "agent": agent,
+            "model": model,
+            "choice_text": choice_text(agent, model),
+        })
+    return rows
 
 
 def run_detail(store, run_id):
@@ -248,6 +376,7 @@ def run_detail(store, run_id):
     return {
         "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
         "state": state,
+        "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
     }
@@ -304,6 +433,30 @@ def launch_agents():
     return rows
 
 
+def step_agent(step, chosen=None, agents=None):
+    """The agent **one step's** controls name (`R-OG-20.5`, `F21`).
+
+    A step's model list, its reading time and its Refresh are that step's agent's,
+    never the first agent's: the served body names the agent its own `<select>`
+    shows, and the script keeps them in step when the agent changes. ``chosen``
+    overrides the default for a step - the seam a caller uses when the form is
+    filled from a decided selection, and the one a test drives (the git function of
+    `create_task_branch` is the same kind of seam). Absent one, the default is the
+    first agent a person can actually pick, so a disabled first option never
+    decides which catalogue the page renders.
+    """
+
+    rows = launch_agents() if agents is None else agents
+    if chosen:
+        candidate = str(chosen)
+        if any(name == candidate for name, _available, _reason in rows):
+            return candidate
+    for name, available, _reason in rows:
+        if available:
+            return name
+    return rows[0][0] if rows else ""
+
+
 def launch_models(kind):
     """``(models, reason)`` for one agent's model picker.
 
@@ -321,6 +474,43 @@ def launch_models(kind):
             f"the {kind} agent's model catalogue is not measured on this machine"
         )
     return list(listing), ""
+
+
+def catalogue(root, kind):
+    """`GET /api/catalogue/{kind}`: one agent's measured catalogue (`R-OG-20.5`).
+
+    The combo box is filled from this projection and never from a list a builder
+    typed. ``models`` is the measured list - possibly empty - and ``measured`` is
+    false when no catalogue was read at all, in which case the field offers the
+    agent's default model and states ``reason``.
+
+    `R-A-62`: the kind is one of the closed set of agents this console drives,
+    checked here **and** at the store's own path constructor, so a `..\\..\\` kind
+    answers `400` instead of reading JSON outside `<root>/catalogue/` (`F10`).
+    """
+
+    from .. import backends, bridge
+
+    if kind not in backends.CATALOGUE_KINDS:
+        raise ValueError("Unknown agent.")
+    payload = bridge.read_catalogue(root, kind)
+    if payload is None:
+        return {
+            "kind": kind,
+            "measured": False,
+            "models": [],
+            "source": "",
+            "read_at": "",
+            "reason": bridge.REFUSAL_NO_CATALOGUE,
+        }
+    return {
+        "kind": kind,
+        "measured": payload.get("source") != bridge.NO_CATALOGUE,
+        "models": [mask(str(model)) for model in payload.get("models") or []],
+        "source": mask(str(payload.get("source") or "")),
+        "read_at": mask(str(payload.get("read_at") or "")),
+        "reason": mask(str(payload.get("reason") or "")),
+    }
 
 
 def step_duration(step):
@@ -593,6 +783,19 @@ def loads(text):
     return json.loads(text)
 
 
+def role_ids(directory):
+    """The role ids one `agents/` directory carries, sorted (`R-OG-20.6`).
+
+    The served section offers exactly the profiles this worktree has, so a role the
+    console accepts and a role the page offers cannot differ.
+    """
+
+    directory = _as_path(directory)
+    if directory is None or not directory.is_dir():
+        return ()
+    return tuple(sorted(path.stem for path in directory.glob("*.md")))
+
+
 def profiles(directory):
     """`GET /api/profiles`: every `agents/*.md` profile and the dimension it gates.
 
@@ -789,7 +992,55 @@ def estimate(snapshot, slug):
     return fields | {"label": ESTIMATE_LABEL, "source": ESTIMATE_SOURCE}
 
 
-def providers(snapshot, readings=None):
+def choice_path(root, slug):
+    """One card's authentication mode under ``root`` (`R-OG-22.1`)."""
+
+    return _as_path(root) / PROVIDER_CHOICE_DIRECTORY / f"{slug}.json"
+
+
+def selection_path(root):
+    """The console's selected provider under ``root`` (`R-OG-22.1`)."""
+
+    return _as_path(root) / PROVIDER_CHOICE_DIRECTORY / PROVIDER_SELECTION_FILE
+
+
+def provider_choices(root):
+    """``{"provider": slug, "modes": {slug: mode}}``, read from the sidecars.
+
+    The two choices `R-OG-22.1` gives the provider cards: which provider this
+    console uses, and each card's authentication mode. They are the console's own
+    files - never a provider CLI's configuration - so a choice recorded here is a
+    choice no other program made. A file that is absent, unparsable or carries
+    another version states nothing, and the card renders the seeded state.
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return {"provider": "", "modes": {}}
+    modes = {}
+    for slug in PROVIDER_SLUGS:
+        try:
+            payload = json.loads(choice_path(root, slug).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("version") != PROVIDER_CHOICE_VERSION:
+            continue
+        mode = payload.get("mode")
+        if mode in AUTH_MODES:
+            modes[slug] = mode
+    try:
+        payload = json.loads(selection_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        payload = None
+    selection = ""
+    if isinstance(payload, dict) and payload.get("provider") in PROVIDER_SLUGS:
+        selection = payload["provider"]
+    return {"provider": selection, "modes": modes}
+
+
+def providers(snapshot, readings=None, choices=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
@@ -803,19 +1054,47 @@ def providers(snapshot, readings=None):
     """
 
     readings = readings or {}
+    choices = choices or {"provider": "", "modes": {}}
+    modes = choices.get("modes") or {}
+    selected = choices.get("provider") or ""
     cards = []
     for slug in PROVIDER_SLUGS:
         entry = _provider_entry(snapshot, slug)
         label = PROVIDER_LABELS[slug]
         mode = entry.get("auth") if entry.get("auth") in AUTH_MODES else AUTH_KEY
+        if slug in SUBSCRIPTION_ONLY:
+            # `R-OG-12.2`: the Codex CLI is subscription only, so its card carries
+            # no key area whatever a snapshot or a stale sidecar says.
+            mode = AUTH_SUBSCRIPTION
+        elif modes.get(slug) in AUTH_MODES:
+            mode = modes[slug]
         connected = bool(entry.get("connected"))
+        # `R-OG-12.8`: a card whose CLI is absent is still listed and reads "Not
+        # installed", says where the detection looked and how to install it. The
+        # snapshot may state the fact; when it states nothing, the detection
+        # decides, so a stub installed under `~/.local/bin` is found.
+        installed = entry.get("installed")
+        if not isinstance(installed, bool):
+            installed = bool(detect_cli(slug)) if entry else bool(detect_cli(slug))
+        state = (
+            PROVIDER_CONNECTED if connected
+            else (PROVIDER_READY if installed else PROVIDER_NOT_INSTALLED)
+        )
         card = {
             "id": slug,
             "label": label,
             "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
             "connected": connected,
-            "state": PROVIDER_CONNECTED if connected else PROVIDER_READY,
+            "installed": installed,
+            "state": state,
+            "looked": "" if installed else PROVIDER_LOOKED,
+            "install": "" if installed else PROVIDER_INSTALL.get(
+                slug, PROVIDER_INSTALL_FALLBACK
+            ),
             "auth": mode,
+            "chosen": bool(modes) and slug in modes,
+            "selected": slug == selected,
+            "subscription_only": slug in SUBSCRIPTION_ONLY,
             "key_field": mode == AUTH_KEY,
             "key_present": bool(entry.get("key_present")),
             "key_mask": KEY_MASK if mode == AUTH_KEY else "",
@@ -827,7 +1106,7 @@ def providers(snapshot, readings=None):
             "estimate": estimate(snapshot, slug),
         }
         cards.append(card)
-    return {"count": len(cards), "providers": cards}
+    return {"count": len(cards), "providers": cards, "selected": selected}
 
 
 def measurements(root):

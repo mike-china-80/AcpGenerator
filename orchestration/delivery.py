@@ -30,6 +30,7 @@ import tempfile
 from pathlib import Path
 
 from . import pins, transcripts
+from .bridge import LAUNCH_ENV_KEYS, spawnable_executable
 
 
 class DeliveryError(Exception):
@@ -49,6 +50,27 @@ AUTHORITY_SPEC_PATH = pins.AUTHORITY_PATH
 BRANCH_INVALID = "E-DELIVERY-BRANCH-INVALID"
 BRANCH_UNRESOLVED = "E-DELIVERY-BRANCH-UNRESOLVED"
 
+#: `R-A-62`/`F16`: the two sentences the delivery's `git` child can be refused
+#: with. Neither names a path, an operand or an environment variable's value: a
+#: refusal is one line a window can show.
+NO_GIT = "E-DELIVERY-NO-GIT"
+GIT_TIMEOUT = "E-DELIVERY-GIT-TIMEOUT"
+REFUSAL_NO_GIT = "git is not an absolute executable on this machine, so no delivery step could run."
+REFUSAL_GIT_TIMEOUT = "git did not answer inside the delivery's time limit; nothing was merged or pushed."
+#: A credential prompt must fail the delivery, never wait for a person, and the
+#: child gets the console's own allowlist (`R-OG-11.3`, `L13`) plus this marker -
+#: never the process environment, which carries the operator's tokens.
+GIT_TERMINAL_PROMPT = "0"
+
+
+def git_environment(environ=None):
+    """The environment one `git` child receives: the allowlist plus its marker."""
+
+    source = os.environ if environ is None else environ
+    environment = {name: source[name] for name in LAUNCH_ENV_KEYS if name in source}
+    environment["GIT_TERMINAL_PROMPT"] = GIT_TERMINAL_PROMPT
+    return environment
+
 # The two branch probes of spec Part A section 11.1, in resolution order.
 LS_REMOTE_SYMREF = ("ls-remote", "--symref", "origin", "HEAD")
 SYMBOLIC_REF_REMOTE_HEAD = ("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
@@ -58,6 +80,214 @@ LOCAL_HEADS_PREFIX = "refs/heads/"
 REMOTE_ORIGIN_PREFIX = "refs/remotes/origin/"
 SHORT_ORIGIN_PREFIX = "origin/"
 BRANCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+/-]{0,199}$")
+
+# v2.6.0 (`R-OG-21`): every new request begins on its own `task/<id>` branch,
+# created from the latest `origin/<default>` before the first step. Four decisions
+# are frozen here so no caller can restate them: the prefix, the ceiling on every
+# git child (the fetch a launch runs is bounded, and the client's timeout sits
+# above it), the slug's own length, and the closed set of provenances recorded
+# beside the branch.
+TASK_PREFIX = "task/"
+GIT_TIMEOUT_SECONDS = 120
+BRANCH_SLUG_LENGTH = 48
+#: The closed set `runs.branch_source` carries: an explicit name from `--branch`
+#: or the window's field, a name derived from the request, or that name suffixed
+#: because it was already taken.
+BRANCH_SOURCES = ("explicit", "derived", "suffixed")
+
+#: `R-OG-21.2`'s three refusals, each one literal sentence naming no path: a
+#: refusal an operator cannot read is the same as a control that does nothing.
+REFUSAL_UNCOMMITTED = (
+    "Uncommitted changes in the working tree; commit or stash them before a "
+    "request begins, because a task branch starts from a clean checkout."
+)
+REFUSAL_RUNNING = (
+    "Another run is running on this checkout; let it finish or stop it before a "
+    "new request begins."
+)
+REFUSAL_ORIGIN = (
+    "Cannot reach origin; a task branch is created from the latest fetched "
+    "origin branch and this checkout has none."
+)
+BRANCH_TAKEN_REFUSAL = (
+    "A run already records this branch; one branch carries one run, so name "
+    "another or let the console derive one."
+)
+#: `R-OG-21.1`: the refusals of a name that would reach a `git` child. The
+#: predicate is this module's own (`BRANCH_NAME_RE` plus the four shapes git
+#: itself refuses), so an operand is refused **before** any child is spawned.
+REFUSAL_BRANCH_NAME = (
+    "[E-DELIVERY-BRANCH-INVALID] a branch name is a letter or a digit first, then "
+    "letters, digits, dot, dash, underscore, plus or slash, with no '..' and no "
+    "trailing slash or '.lock'; refusing to create one from that value."
+)
+
+
+def _refusable_branch_name(name) -> bool:
+    """Whether `name` must be refused before a child runs (`R-OG-21.1`).
+
+    The shapes `git` itself refuses are decided here, so a refusal never depends on
+    a child's stderr (`F4`): a trailing dot (`task/a.`), an empty component
+    (`task/a//b`), a component beginning with a dot (`task/a/.b`), a component
+    ending in `.lock`, and the separator rules of `BRANCH_NAME_RE`.
+    """
+
+    if not name or len(name) > 200 or ".." in name:
+        return True
+    if name.startswith("-") or name.endswith("/") or name.endswith(".lock"):
+        return True
+    if BRANCH_NAME_RE.match(name) is None:
+        return True
+    for component in name.split("/"):
+        if not component or component.startswith(".") or component.endswith("."):
+            return True
+        if component.endswith(".lock") or component == "@":
+            return True
+    return False
+
+
+def _ref_format_admits(workspace, name, git) -> bool:
+    """Whether `git check-ref-format --branch` admits `name` (`R-A-61`).
+
+    The clause names that child, so it runs - before any fetch and before the
+    creation, because its verdict is what the clause is about. It is read-only and
+    prints the normalised name, which this build does not use: what it answers is
+    the verdict. A host whose `git` cannot answer leaves the refusal to
+    :func:`_refusable_branch_name`, which carries the same shapes.
+    """
+
+    try:
+        result = git(Path(workspace), "check-ref-format", "--branch", name, check=False)
+    except (OSError, subprocess.SubprocessError, DeliveryError):
+        return True
+    return getattr(result, "returncode", 0) == 0
+
+
+def is_git_repository(workspace, git_fn=None):
+    """Whether `workspace` is inside a git work tree (`R-OG-21.1`).
+
+    A launch outside a repository has no branch to create: the console records
+    none and the run proceeds, which is the state every fixture workspace is in.
+    """
+
+    git = git_fn or default_git
+    try:
+        result = git(Path(workspace), "rev-parse", "--is-inside-work-tree", check=False)
+    except (OSError, DeliveryError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+def current_branch(workspace, git_fn=None):
+    """The branch this checkout is on, or ``None`` for a detached head."""
+
+    git = git_fn or default_git
+    try:
+        return git(Path(workspace), "branch", "--show-current", check=False).stdout.strip() or None
+    except (OSError, DeliveryError):
+        return None
+
+
+def derive_branch_name(request, run_id=None) -> str:
+    """The `task/<id>` name a request asks for (`R-OG-21.1`).
+
+    The release token when the request names one, because that is the name the
+    release will be read under, and otherwise a slug of the request's first
+    words. The name is always inside `task/`, so a launch never lands on the
+    integration branch by accident.
+    """
+
+    release = detect_release(request)
+    if release:
+        return f"{TASK_PREFIX}{release}"
+    words = re.findall(r"[a-z0-9]+", (request or "").lower())
+    slug = "-".join(words)[:BRANCH_SLUG_LENGTH].strip("-")
+    if not slug:
+        slug = run_id or "request"
+    return f"{TASK_PREFIX}{slug}"
+
+
+def _branch_taken(workspace, name, git):
+    """Whether `name` already exists locally or on `origin`."""
+
+    for ref in (f"{LOCAL_HEADS_PREFIX}{name}", f"{REMOTE_ORIGIN_PREFIX}{name}"):
+        if git(workspace, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0:
+            return True
+    return False
+
+
+def create_task_branch(workspace, request, run_id=None, name=None, git_fn=None,
+                       running_fn=None, log=None):
+    """Begin one request on its own task branch (`R-OG-21.1`, `R-OG-21.2`).
+
+    Order, and every step of it observable: the three refusals first - a dirty
+    tree, another run on this checkout, an unreachable `origin` - then the name,
+    validated before any child runs, then the fetch, then the creation from
+    `origin/<default>` resolved by :func:`resolve_integration_branch` (never a
+    branch name written from memory).
+
+    A name that already exists, locally or on `origin`, gains the run id as a
+    suffix and no existing branch is reused or moved: `git branch` refuses a
+    second branch of one name, so a reused name would move work nobody asked to
+    move. Returns the record the caller stores with the run: the branch, how it
+    was named, the integration branch it came from and that branch's tip.
+    """
+
+    git = git_fn or default_git
+    workspace = Path(workspace)
+    log = log or (lambda message: None)
+    if git(workspace, "status", "--porcelain").stdout.strip():
+        raise DeliveryError(REFUSAL_UNCOMMITTED)
+    if running_fn is not None and running_fn():
+        raise DeliveryError(REFUSAL_RUNNING)
+    explicit = (name or "").strip()
+    if explicit and _refusable_branch_name(explicit):
+        raise DeliveryError(REFUSAL_BRANCH_NAME)
+    if explicit and not _ref_format_admits(workspace, explicit, git):
+        raise DeliveryError(REFUSAL_BRANCH_NAME)
+    integration = resolve_integration_branch(workspace, git_fn=git)
+    base = f"origin/{integration}"
+    fetched = git(workspace, "fetch", "origin", check=False)
+    if fetched.returncode != 0:
+        raise DeliveryError(REFUSAL_ORIGIN)
+    tip = git(workspace, "rev-parse", base, check=False)
+    if tip.returncode != 0:
+        raise DeliveryError(REFUSAL_ORIGIN)
+    source = "explicit" if explicit else "derived"
+    branch = explicit or derive_branch_name(request, run_id)
+    if _branch_taken(workspace, branch, git):
+        branch, source = f"{branch}-{run_id}", "suffixed"
+        if _branch_taken(workspace, branch, git):
+            raise DeliveryError(REFUSAL_BRANCH_NAME)
+    git(workspace, "checkout", "-b", branch, base)
+    log(f"launch: task branch {branch} created from {base} ({source})")
+    return {
+        "branch": branch,
+        "branch_source": source,
+        "integration": integration,
+        "tip": tip.stdout.strip(),
+    }
+
+
+def check_run_branch(workspace, run, git_fn=None):
+    """Refuse a resume from a checkout on another branch (`R-OG-21.3`).
+
+    A resume or a retry continues the run's own work, and that work is the tree
+    of the branch the run began on. The refusal names both branches and nothing
+    else - no path, no operand beyond the two names - and a run that recorded no
+    branch (every run written before this release) is not refused for it.
+    """
+
+    recorded = run["branch"] if "branch" in run.keys() else None
+    if not recorded or not is_git_repository(workspace, git_fn):
+        return None
+    current = current_branch(workspace, git_fn)
+    if current is None or current == recorded:
+        return None
+    raise DeliveryError(
+        f"Run {run['id']} began on branch {recorded}; this checkout is on "
+        f"{current}. Check out {recorded} and resume again."
+    )
 
 
 def spec_release(workspace):
@@ -88,11 +318,31 @@ def detect_release(request):
     return f"v{match.group(1)}" if match else None
 
 def default_git(workspace, *args, check=True):
-    result = subprocess.run(
-        ["git", "-C", str(workspace), *args], capture_output=True, text=True,
-        # A credential prompt must fail the delivery, never wait for a person.
-        stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
+    """One `git` child: absolute, bounded, and handed the minimal environment.
+
+    `R-A-62`/`F16`: the resolver this tier shares with every other child
+    (`orchestration.bridge.spawnable_executable`) names the executable, so a `git`
+    dropped into the operator's checkout is never the one that runs, and a machine
+    with no `git` is refused in one sentence instead of failing as an `OSError`.
+    The environment is the console's allowlist plus `GIT_TERMINAL_PROMPT`, so a
+    credential in this process is not handed to the child and a prompt fails the
+    delivery instead of waiting for a person.
+    """
+
+    executable = spawnable_executable("git")
+    if not executable:
+        raise DeliveryError(REFUSAL_NO_GIT)
+    try:
+        result = subprocess.run(
+            [executable, "-C", str(workspace), *args], capture_output=True, text=True,
+            stdin=subprocess.DEVNULL, env=git_environment(),
+            # `R-OG-21.1` bounds the fetch a launch runs: one child, one ceiling, so a
+            # remote that never answers cannot hold a launch open. The client's own
+            # timeout sits above this one.
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise DeliveryError(REFUSAL_GIT_TIMEOUT)
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
         raise DeliveryError(f"git {' '.join(args)} failed: {detail}")
