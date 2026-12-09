@@ -841,6 +841,73 @@ No secret is recorded here, and none is committed.
 
 ---
 
+## 3l. The second review's two carrier defects closed: `RV-5`, `RV-6`
+
+Implemented on this branch from the second review's return at `a0b55f8` (its note
+committed at `e6658f8`, `RD-383`), phase `dev`. Both findings sit inside `I7`'s
+acceptance cell and both are one-row document fixes, so the implement step closes
+them (`L16`); nothing the validation or either review accepted is re-failed
+(`RD-351`, `RD-373`, `RD-385`). **Two `def test_` rows were added; no
+`orchestration/`, `spec/`, `old_spec/` or `agents/` byte changed, and no secret is
+recorded or committed.** Each finding is re-run here rather than taken on report
+(`L17`), and the plant reddens the **shipped** row, not only a copy of it.
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-5` (`I7` census and per-module figures) | `.venv/Scripts/python.exe -m unittest tests.test_carrier_figures`, then the tester's own plant — `` \| \`test_carrier_figures\` \| 29 OK \| `` → `999 OK` and `` \| \`test_web_providers\` \| 34 OK \| `` → `999 OK` — in a throwaway tree outside the repository (`/mnt/c/DEV/plants-impl16/lead`), then `tests.test_carrier_figures` there | the shipped run reads `Ran 29`, `OK`, and the four returned rows now read `29 / 31 / 52 / 34` (23 / 28 / 49 / 32 at `a0b55f8`); **the plant reddens the shipped row**: `Ran 29`, `FAILED (failures=2)` on `CensusTableFigureTests.test_every_count_the_census_table_states_is_its_module_s_census`, `29 != 999` and `34 != 999`. The tester's own command also named `tests.test_release_docs`, which is left out here because its `ChangelogTests` row shells out to `git log` and no tree without `.git` can answer |
+| `RV-6` (`I7` carrier) | `grep -n "no other word" docs/tasks/orchestrator-gui-v2.5.0.md`; `git diff --numstat 656f2f3 a0b55f8 -- tests/test_v250_floor.py`; `grep -n "FLOOR" tests/test_v250_floor.py` | the "no other word" sentence is gone: the note's `RV-4` row states the `9 +/7 −` over three hunks and both rewritten docstring paragraphs; the landing row names `self.assertEqual(FLOOR, 1955, …)` at `:84` beside `FLOOR = contracts.SUITE_FLOOR` at `:54`; `Ran 3`, `OK` |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-390 | `RV-5` is closed by the **comparing** branch of `RS-354`'s reopen condition, not the labelling one: `CensusTableFigureTests` parses every counted row of the note's census table and compares it with the module's own `def test_` census | a commit label on a row states where a figure came from, never whether it is still true; the comparison reddens on the tester's `999 OK` plant, which the note's table previously could not do at all (`FIGURE_PAIR` needs a space after the backticked module, so `` \| \`test_x\` \| 23 OK \| `` could not match) | — | — (closes `RS-354`) |
+| RD-391 | The four returned rows now state `29 / 31 / 52 / 34`, and each cell also names the value it held at `a0b55f8` (23 / 28 / 49 / 32) | `L8`: a census row must enumerate what it measured; the pair makes the correction auditable instead of replacing one unverifiable number with another. `test_carrier_figures` reads 29, not 27, because this attempt's own two rows land in it | — | `RS-356` |
+| RD-392 | `RV-6`(a) is fixed where the sentence actually lives: the note's `RV-4` row (`docs/tasks/orchestrator-gui-v2.5.0.md:196`), not the register the review cited (`:745`, an empty line in this file) | the defect is real and the citation is off by one table; the sentence is corrected in the file that carries it, and both the review's `RV-6` row below and this decision name where it was | — | — |
+| RD-393 | `RV-6`(b) is fixed by naming both halves of the floor: the assignment `FLOOR = contracts.SUITE_FLOOR` at `:54` and the independent literal `self.assertEqual(FLOOR, 1955, …)` at `:84` | the figure was right and the description wrong; the pair is what makes the floor two-declaration (`RD-279`) instead of one number compared with itself | — | — |
+| RD-394 | The floor rises 1953 → **1955** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal, `SUITE_HISTORY` gains 1953, and both documents state `Ran 1955` as their highest reading | two rows are added and `RD-291` asserts the floor on the gate interpreter only; without the rise a reviewer could delete either row silently, which is the class `RV-3` exists for | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-356 | the per-module `before → after` deltas of the earlier landings (`test_web_providers` 32 → 34, `test_carrier_figures` 23 → 27, …) are historical claims no row replays: the new row reads the census table as it stands, not the delta each landing recorded | tester + note owner | a row recomputes a landing's delta from `git show <rev>:tests/` **or** each cell names the two commits it compares |
+| RS-354 | **closes**: the note's census table is now regenerated row by row against the module each names, and a changed digit reddens a shipped row (plant `FAILED (failures=2)`) | — | — |
+| RS-351, `RS-352`, `RS-353`, `RS-355` | carried unchanged: this landing regenerates no lock, holds no fixed `setuptools` release, consults no new feed and runs no mutation or coverage measurement | as each names | each row's own condition |
+| `RS-344`…`RS-350`, `RS-301`, `RS-325`, `RS-336`, `RS-337`, `RS-338` | carried unchanged: this landing writes no `orchestration/` byte and moves no authority blob | as each names | each row's own condition |
+
+### The document contributions this step hands over
+
+- **Task-note owner** (`docs/tasks/orchestrator-gui-v2.5.0.md`): the subsection
+  "The second review at `a0b55f8`: two carrier defects, closed here", its
+  two-finding table with each reproduction and reading, the second review's own
+  readings (`Ran 1953` in 199.259 s, census 1953, module rows 27 / 31 / 52 / 34),
+  the corrected 3.11.16 census rows with the value each held at `a0b55f8`, the
+  corrected floor sentence, and one landing row in the verification table.
+- **Documentalist** (`docs/releases/v2.5.0.md`): the discover row's `Ran 1955`
+  and `SUITE_FLOOR = 1955`, its timing sample, the specification-gate row's
+  `test_carrier_figures` 29, and the paragraph that names `RV-5` and `RV-6`, the
+  row that now regenerates the census table, and the raised floor.
+  `CHANGELOG.md` carries the same facts as one bullet under `Fixed`, and no
+  `spec/` or `old_spec/` write is involved.
+
+### What this attempt closes and what it leaves
+
+Closed by a control that exists and a plant that reddens, re-run at this tree:
+`RV-5` (with `RS-354`) and `RV-6`. Left open with their owners: `RS-351`…`RS-353`,
+`RS-355`, this attempt's `RS-356`, and the carried `RS-344`…`RS-350`, `RS-301`,
+`RS-325`, `RS-336`, `RS-337`, `RS-338`. The ITSO verdict issued at the unchanged
+blob (`2d27b805…f192` / 4702, pin `9d3c7fb`) stays **issued and withheld** and
+blocks nothing in `dev` (`RD-387`). Readings this step took itself: the full gate
+— `Ran 1955`, `OK (skipped=6)`, exit 0 in **202.5 s** (one sample,
+`RS-349`); the AST census — **1955 over 70 modules** (70 modules, none added or
+removed); the four re-read 3.11.16 rows — `29 / 31 / 52 / 34`; and the plant of
+the table above, `Ran 29`, `FAILED (failures=2)`.
+
+No secret is recorded here, and none is committed.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,

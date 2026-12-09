@@ -106,6 +106,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tests/test_carrier_figures.py` 23 → 27, `tests/test_design_checklist.py`
   49 → 52, `tests/test_design_asbuilt.py` 28 → 31 — and the floor rose from 1941
   to 1953 in the same commit.
+- The second review's two carrier defects are closed, still without a
+  product-code change (`RV-5`, `RV-6`): the task note's 3.11.16 census table
+  stated four readings its modules had already lost — 23 / 28 / 49 / 32 where the
+  modules carry 27 / 31 / 52 / 34 at `a0b55f8` — and no row regenerated it, so
+  `tests/test_carrier_figures.CensusTableFigureTests` now parses every
+  `` | `test_x` | N OK | `` row and compares it with the module's own `def test_`
+  census, which reddens on the tester's `999 OK` plant; the four rows are
+  corrected and name the value each held at `a0b55f8`; and the two sentences the
+  tree contradicted (the note's "no other word of that module changed" and its
+  `FLOOR = 1953` quote) now state the `9 +/7 −` over three hunks and the pair
+  `FLOOR = contracts.SUITE_FLOOR` at `:54` / `self.assertEqual(FLOOR, 1955, …)`
+  at `:84`. Two test rows were added — `tests/test_carrier_figures.py` 27 → 29 —
+  and the floor rose from 1953 to **1955** in the same commit, with both
+  documents' highest `Ran` reading held to it. Source: `spec/orchestrator_gui.md`,
+  the working specification of the orchestrator web interface whose `R-OG-*`
+  clauses land in this release.
 - The run page's step table declares one header per cell (`I4b`, `RF-14`): the
   `data-choice-for` column that names each attempt's pair now sits under
   `Agent and model`, so six cells stand under six `<th scope="col">` headers

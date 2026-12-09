@@ -17,6 +17,7 @@ literals in `tests/support/contracts.py` (`RD-279`).
 """
 
 import hashlib
+import ast
 import re
 import sys
 import unittest
@@ -73,6 +74,13 @@ WEB_MODULE_LINE_RE = re.compile(r"^orchestration/web/[\w/]+\.py$", re.MULTILINE)
 VERIFICATION = re.compile(r"^## Verification results\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL)
 FIGURE_PAIR = re.compile(r"`(test_[a-z0-9_]+)` (\d+)")
 
+#: The note's 3.11.16 census section, and one row of its table:
+#: ``| `test_carrier_figures` | 27 OK | collects and passes | n/a |`` (`RV-5`).
+CENSUS_SECTION = re.compile(
+    r"^### The 3\.11\.16 census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
+)
+CENSUS_ROW = re.compile(r"^\| `(test_[a-z0-9_]+)` \| (\d+) OK \|", re.MULTILINE)
+
 
 def release_figures(text=None):
     """The module counts the release document states, as `{module: count}`."""
@@ -88,6 +96,27 @@ def release_figures(text=None):
         for name, count in FIGURE_PAIR.findall(row):
             figures[name] = int(count)
     return figures
+
+
+def census_figures(text=None):
+    """The module counts the note's 3.11.16 census table states, as `{module: count}`."""
+
+    text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+    section = CENSUS_SECTION.search(text)
+    if section is None:
+        return {}
+    return {name: int(count) for name, count in CENSUS_ROW.findall(section.group(1))}
+
+
+def census_of(module):
+    """The `def test_` definitions `tests/<module>.py` carries, counted without importing it."""
+
+    tree = ast.parse((TESTS_DIR / f"{module}.py").read_text(encoding="utf-8"))
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    )
 
 
 def collected(module):
@@ -425,3 +454,50 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
                 self.assertTrue(
                     (TESTS_DIR / f"{module}.py").is_file(), "a figure for a module that is gone"
                 )
+
+
+class CensusTableFigureTests(unittest.TestCase):
+    """`RV-5`, `RS-354`: every count of the note's census table is its module's own.
+
+    The note stated four 3.11.16 readings the landing below it had already
+    invalidated - `test_carrier_figures` 23 where the module carries 27,
+    `test_design_asbuilt` 28 where it carries 31, `test_design_checklist` 49 where
+    it carries 52, `test_web_providers` 32 where it carries 34 - and no row read
+    that table at all: :class:`ReleaseDocumentFigureTests` reads the release
+    record, and its `FIGURE_PAIR` needs a space after the backticked module name,
+    so `` | `test_x` | 23 OK | `` could not match. The expected value here is the
+    module's own `def test_` census, never the table it is compared with.
+    """
+
+    def test_every_count_the_census_table_states_is_its_module_s_census(self):
+        figures = census_figures()
+        self.assertGreaterEqual(
+            len(figures), 40, "the table must be read before its counts are compared"
+        )
+        for module, stated in sorted(figures.items()):
+            with self.subTest(module=module):
+                self.assertTrue(
+                    (TESTS_DIR / f"{module}.py").is_file(),
+                    "a count for a module this tree does not carry",
+                )
+                self.assertGreater(stated, 0)
+                self.assertEqual(
+                    census_of(module), stated, f"the census table states {stated}"
+                )
+
+    def test_a_changed_census_digit_reddens_the_row(self):
+        # The paired control: the tester's `999 OK` plant on the two rows it
+        # named (`RV-5`), rebuilt on the shipped text, reddens exactly those rows.
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        planted = text
+        for module in ("test_carrier_figures", "test_web_providers"):
+            with self.subTest(module=module):
+                stated = census_figures(text)[module]
+                old = f"| `{module}` | {stated} OK |"
+                self.assertIn(old, planted, "the shipped row must be the one planted")
+                planted = planted.replace(old, f"| `{module}` | 999 OK |", 1)
+        figures = census_figures(planted)
+        for module in ("test_carrier_figures", "test_web_providers"):
+            with self.subTest(module=module):
+                self.assertEqual(figures[module], 999)
+                self.assertNotEqual(census_of(module), figures[module])

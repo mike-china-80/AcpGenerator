@@ -70,20 +70,21 @@ REVIEW_FINDINGS = 21
 # `I4a`, `I4b`, `I5` and `I6`, 1930 at the landing that closes the second
 # review's five blocking findings (`RF-12`…`RF-16`, plus `RF-18` and `RF-19`),
 # 1941 at the landing that closes four increments' own finding rows
-# (`VF-1`…`VF-6`), and **1953** at the landing that closes the review's four
-# returned defects (`RV-1`…`RV-4`, twelve rows) - the AST census of `def test_`
-# on disk, which equals the runner's `Ran` at that commit (`RF-8`: the two
-# readings do not differ, and the earlier note that claimed they did is
-# corrected). The earlier figures stay in `SUITE_HISTORY` below, so the two
-# documents may state them and no document may state another one.
-SUITE_FLOOR = 1953
+# (`VF-1`…`VF-6`), 1953 at the landing that closes the review's four returned
+# defects (`RV-1`…`RV-4`, twelve rows), and **1955** at the landing that closes
+# the second review's two carrier defects (`RV-5`, `RV-6`, two rows) - the AST
+# census of `def test_` on disk, which equals the runner's `Ran` at that commit
+# (`RF-8`: the two readings do not differ, and the earlier note that claimed they
+# did is corrected). The earlier figures stay in `SUITE_HISTORY` below, so the
+# two documents may state them and no document may state another one.
+SUITE_FLOOR = 1955
 
 # The gate's own discover figures, one per landing of this release, in the order
 # they were measured on 3.14.10 (`RV-3`, `TN-3`). `docs/tasks/orchestrator-gui-v2.5.0.md`
 # and `docs/releases/v2.5.0.md` state each of them as a `Ran N` row; a document
 # may state these, the floor itself and the census, and no other reading.
 # Written independently of the two documents (`RD-279`).
-SUITE_HISTORY = (1723, 1802, 1834, 1918, 1930, 1941)
+SUITE_HISTORY = (1723, 1802, 1834, 1918, 1930, 1941, 1953)
 
 # The census interpreter's collection (`RD-293`): a reading, never a verdict, so
 # a document may state it and no document may state another one as the suite's
