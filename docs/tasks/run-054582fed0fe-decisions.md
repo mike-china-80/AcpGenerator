@@ -470,3 +470,77 @@ reddens as `KeyError: 'branch'`, and the file was restored from a copy taken
 before the plant. `F13`'s row was run the same way with `"catalogue"` cut from the
 forwarded key tuple: it reddens as `KeyError: 'catalogue'`. Neither plant is
 committed; both are named here so the tester can rebuild them (`F20`'s class).
+
+## 23. Review-step decisions of the third attempt (`RD-534`…`RD-539`)
+
+Phase `dev` (`agents/team_lead.md` rule 10): nothing below is a question for the
+operator, and none of it is a decision, an advisory or a withheld verdict. The
+review returned `F21`…`F23` because each is a **defect the implement step can fix
+inside the approved plan**; a defect that implement can fix still fails review
+(`agents/team_lead.md` rule 10, and the plan-review note's own sentence).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-534 | `F21` (the catalogue Refresh measures the first agent, not the step's chosen one) is returned as a **blocking** finding, not recorded as a reservation | the defect is `W5`'s own control and the plan's own clause (`R-OG-20.5`); the `22.4` census sees the button as bound because it is, so a reservation would close a clause whose Check passes while its sentence fails | Is "Refresh models" meant to re-read the step's chosen agent, or the console's default agent? | RS-477 |
+| RD-535 | `F22` (three row claims of this attempt do not redden for the fix they certify, and §22's anchor counts are not the tree's) is returned as a **blocking** finding with the row-level fix named | the note states that every named row reddens when its fix is removed; four reviews have treated a carrier sentence the tree denies as blocking, and this is the same class one attempt later; the anchor counts are the same class on a figure | — | RS-478 |
+| RD-536 | `F23` (a `LISTING_FAILED` child that never answered is reported with the empty-answer sentence) is returned as a **minor** defect to fix in the same pass | `R-A-62` asks the recorded reason to name why, and the card renders that sentence; the fix is one sentence per outcome and one row each | Should a failed read and an agent with genuinely no models read differently on the card? | RS-479 |
+| RD-537 | The ITSO verdict stays **withheld** at the pin `2bdbf77`; this step writes no byte under `spec/` or `old_spec/`, so the pin is unchanged and no verdict is re-issued | a verdict binds to a blob (`AGENTS.md`, "Standing blob-pin rule"); re-issuing one at an unchanged blob would invent a review that did not happen | — | RS-466 |
+| RD-538 | The tester's clone venue (`/var/tmp/t054582/`) is accepted as the base for the base-vs-head comparison, and every figure states its venue | `git archive` copies cannot run the rows that read history (`test_release_docs` → `git show`), so an archive-only comparison would report a venue artefact as a failure | — | RS-480 |
+| RD-539 | The ITSO's three Medium findings (`IT-01`…`IT-03`) are recorded as reservations with owners and reopen conditions, not returned as findings | none is a defect the implement step introduced: `IT-01` is the documented `BLK-POSIX-MODE` limit, `IT-02` is the resolve-then-exec window the plan asked for, `IT-03` is a pre-existing sidecar primitive the range did not touch | — | RS-469 |
+
+## 24. Reservations opened by this step (`RS-466`…`RS-481`)
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-466 | The ITSO verdict is **owed** at the blob `2bdbf77` (`9e9abeb0…190116`, 4993 lines) and is withheld here; no earlier verdict carries over (`RD-537`) | itso | the next `spec/` write, or `prod` |
+| RS-467 | `F12`'s note row names three rows; two of them prove the shared refusal sentence of `R-OG-21.2`, not the forwarded field, and stay green under the `F12` plant | documentalist | the next carrier pass that touches that row |
+| RS-468 | The `F15` command-line row reddens by hanging (a real run starts, over 60 s) rather than by one assertion | tester | the row is moved behind a spawn stub |
+| RS-469 | `_spawnable`'s writability limb returns `True` for every regular file where `os.name == "nt"`, so `F16`'s permission guard is inert on the platform the console ships on (`IT-01`) | developer | the next release, or the first non-Windows deployment |
+| RS-470 | The resolver names an absolute path and then execs by path: a stat-then-exec window remains, and `executable_path` always searches `~/.local/bin`, `/usr/local/bin`, `/opt/homebrew/bin` (`IT-02`) | developer | any change to `executable_path`'s directory list |
+| RS-471 | `write_json_owner_only` writes through a fixed `.tmp` name without `O_EXCL`/`O_NOFOLLOW`, and its `chmod` is inert on the 9p mount the default root lives on (`IT-03`) | developer | the next release |
+| RS-472 | A child's whole stdout is buffered with no byte cap, and no cap bounds the number or length of catalogue models (`IT-04`) | developer | the next release |
+| RS-473 | Four spawn seams stay bare-name (`backends.py` agent child, `acpgen`, `powershell`/`ps`, `taskkill`) while the new docstrings say "every child of the tier" (`IT-05`) | developer | the next release |
+| RS-474 | The sandbox's `git` seam passes `minimal_env()` and not `git_environment()`, so it carries no `GIT_TERMINAL_PROMPT`; both seams still let `~/.gitconfig` run a credential helper (`IT-06`) | developer | any new git child |
+| RS-475 | `docs/plans/run-054582fed0fe-contributions-2.md` carries the operator's home directory twice; `RS-458` covers one other carrier only (`IT-07`) | documentalist | the next carrier pass |
+| RS-476 | This step's own contributions carrier redacts the operator's home directory to `~/`; the delivered text is otherwise verbatim | documentalist | the next carrier pass |
+| RS-477 | "Refresh models" acts on the console's first agent rather than the step's chosen one (`F21`, `RD-534`); the two-kind paired row does not exist | developer | the row is added |
+| RS-478 | Three row claims of the third attempt do not redden for the fix they certify (`F22`, `RD-535`): `F16`'s probe and git rows (module-wide resolver patch), `F17`'s as-built figures, `F19`'s two sentences | developer | the rows are re-anchored |
+| RS-479 | A failed read whose child never answered renders the empty-answer sentence (`F23`, `RD-536`) | developer | one sentence per outcome exists |
+| RS-480 | The base comparison rests on a clone venue for the three history-dependent modules; an archive-only copy cannot run them (`RD-538`) | tester | a runner that carries history in its copy |
+| RS-481 | §22's anchor row states `45` / `8` / `15` / `15` for the note, the release, `CHANGELOG` and this register; the suite's own pattern measures `29` / `8` / `17` / `13`, so three figures are wrong in the table that certifies the anchor work (`F22` limb (d)) | documentalist | a row regenerates the four counts, as the census and the usage table have one |
+
+## 25. The readings of this step
+
+Every figure states its host, its interpreter and its filesystem (`RD-481`); this
+step changed no byte under `spec/` or `old_spec/`, so the pin is the one `W1b`
+recorded and no ITSO verdict is re-issued by this step.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The whole discovery at this step's head `1bf8b33` | `Ran 2115`, `FAILED (failures=58, errors=1, skipped=4)`, 245.1 s | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p (`6.18.33.2-microsoft-standard-WSL2`), CPython 3.14.10, `sqlite3` 3.54.1 - a **census**, never the release's verdict (`RS-400`) |
+| The second attempt `936eadc` | `Ran 2093`, same `58 F + 1 E + 4 S` | §18 of this register |
+| The base `c9d96be` | `Ran 1957`, same `58 F + 1 E + 4 S` | §14 of this register, re-measured module by module |
+| **The delta** | **+22 rows, no new red** | the failing-row list, module by module: the 59 red rows are the nine host-limited families and no touched module is among them |
+| The gate modules | 23 + 44 + 40 + 3 + 24 + 7 = **141** `OK` | run by name at this head |
+| The census table of the note | **45 of 45 rows** equal, count and verdict | `python3 -m unittest tests.<module> < /dev/null`, one process per module; the console re-ran 23, the tester all 45 |
+| `test_web_security` + `test_web_gate` + `test_web_server` together | base `Ran 127`, `FAILED (failures=23)`; head `Ran 127`, `FAILED (failures=20)` | the same three modules, same command, base from `git archive c9d96be` - three fewer reds, none added |
+| The authority's pin | unchanged: `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned` | the committed text, re-measured with `git show` |
+| The working texts | `spec/orchestrator_gui.md` 850 lines, `spec/orchestrator_gui.fr.md` 762 lines | `wc -l`, unchanged by this step |
+| The carriers' anchors | every `path:line` resolves; the counts are the note **29**, the release **8**, `CHANGELOG` **17**, this register **13** - not the `45`/`8`/`15`/`15` §22 states | the suite's own pattern `[\w/]+\.py:(?:\d+)(?:-\d+)?`, applied to each document at this head; the twelve opened by hand resolve to the sentence they are cited for (`F22` limb (d), `RS-481`) |
+| The rendered launch page | five `Refresh models` buttons, each `data-name="vibe"`, `data-route="/api/catalogue/vibe/action"`, beside five agent selects offering `vibe` and `codex` | `server.render_launch_page(...)`, grepped for the button and the selects (`F21`) |
+
+### The seven plants this step ran, in copies outside the worktree
+
+| Plant | Reverts | Result |
+| --- | --- | --- |
+| `request["branch"] = payload.get("branch")` → `pass` | `F12` | `LaunchFieldTests` `FAILED (errors=1)`, `KeyError: 'branch'` |
+| `"catalogue"` cut from the reply key tuple | `F13` | `CatalogueTests` `FAILED (errors=1)` |
+| `if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_UNRESOLVED)` → `(LISTING_STATUS,)` | `F14` | `ListingChildTests` `FAILED (failures=3)` |
+| `role_pair_refusal` → always refuse nothing | `F15` | the form row and the resolver row redden; the `main()` row hangs (`RS-468`) |
+| `spawnable_executable` → `return name` | `F16` | `ProbeEnvironmentTests` `FAILED (failures=1)` - the shadowing-stub row only |
+| `PROVIDER_MODEL_COMMANDS["google"]` → `("antigravity","models")` | `F18` | `test_web_usage` `FAILED (failures=1)` |
+| the as-built record back to `670:` and `Ran 29` | `F17` | `test_design_asbuilt` **`OK`** - unguarded (`F22`) |
+
+No plant is committed; each was applied to a `git archive HEAD` copy outside the
+repository, and this worktree's `git status --porcelain` was empty before and
+after (`F20`'s class, `RD-531`).
