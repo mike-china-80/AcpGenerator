@@ -234,9 +234,97 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The authority's list figure, corrected where it is stated twice: the web surface
   adds seven modules, not nine (`S1-48`, `RF-10`), with the regeneration command
   beside each statement.
+- The two served controls the second `v2.6.0` review found dead (`F12`, `F13`, phase
+  `dev`): the launch page's Branch field now reaches the service — the tier
+  forwards `branch` on the launch row at `orchestration/web/server.py:1932`, so a
+  name typed in the window creates the run `--branch` creates (`R-OG-21.1`) — and
+  the "Refresh models" reply carries the measured `catalogue` and the `kind` it
+  belongs to (`orchestration/web/server.py:1957`), so the click fills that step's
+  model list and its reading time instead of blanking both (`R-OG-20.5`). Rows:
+  `tests/test_orchestration_task_branch.py` (the request the tier sends, its
+  no-branch control, the sentence the window shows and the service's own answer)
+  and `tests/test_web_launch.py:404` (the reply's list and time). Source:
+  `spec/orchestrator_gui.md`, the working specification whose `R-OG-*` clauses land
+  in this release.
+- A catalogue read that fails no longer erases a measurement (`F14`, `R-A-62`,
+  phase `dev`): `bridge.listing_reading` answers `(models, exit_status, outcome)`
+  with five outcomes — `LISTING_NO_COMMAND`, `LISTING_UNRESOLVED`,
+  `LISTING_FAILED`, `LISTING_STATUS` and `LISTING_ANSWERED` — and
+  `bridge.agent_catalogue` keeps the stored catalogue with its reading time
+  (`orchestration/bridge.py:1604`) through `_kept_catalogue`, so a child that never
+  answered, an absent executable, a non-zero status and an answer naming no model
+  all leave the previous list standing and record why, writing no byte
+  (`orchestration/bridge.py:1484`). An agent whose listing genuinely names no
+  model cannot erase a previous reading either (`RS-461`, `RD-526`). Rows:
+  `tests/test_web_launch.ListingChildTests`, four of them, one per failure shape.
+- A client that cannot run a role on another model has that role disabled with its
+  reason, and the command line refuses the pair (`F15`, `R-OG-20.7`, phase `dev`):
+  `state.ROLE_PAIR_CAPABLE` (`orchestration/state.py:97`) names the one proxy this
+  tree measures — a client whose own command line selects a model —
+  `state.role_pair_refusal()` (`:104`) states the reason,
+  `resolve_role_choices` refuses the pair rather than ignoring it, and the launch
+  form renders that client's option and the role's model field disabled beside one
+  sentence. Rows: `tests/test_web_launch.RoleSectionTests`
+  (`test_a_client_that_cannot_receive_a_pair_has_the_role_disabled`) and
+  `tests/test_orchestration_choices.RoleChoiceTests` (the predicate and one error
+  line through `main()`). The pairing stays **conveyed, not enforced** (`RS-382`),
+  and no vendor was verified per installed client (`RS-462`).
+- Every child of the tier is spawned by its resolved absolute path, and `git`
+  receives a closed environment (`F16`, `R-A-62`, plan `W4`, phase `dev`): one
+  resolver, `bridge.spawnable_executable` (`orchestration/bridge.py:1468`), names
+  an executable this build may run for the usage probe, the model verbs and
+  `delivery`'s `git`; an unresolvable child is refused in one sentence with no
+  spawn, and a file named like a client sitting in the operator's own checkout is
+  no longer executed on a confirm-free page load. `git` gets the console's
+  allowlist plus `GIT_TERMINAL_PROMPT=0` (`orchestration/delivery.py:66`), so an
+  inherited `GIT_AUTHOR_*`, `GIT_SSH_COMMAND` or credential helper is not handed to
+  it (`RS-463`). Rows: `tests/test_web_usage.ProbeEnvironmentTests` (three),
+  `ProviderActionTests.test_an_unresolvable_cli_is_refused_before_any_spawn`, and
+  `tests/test_orchestration_task_branch.GitChildTests` (three).
+- One literal names each provider's executable (`F18`, `R-OG-12.8`, phase `dev`):
+  `views_json.PROVIDER_EXECUTABLES` (`orchestration/web/views_json.py:205`) is the
+  one list, `PROVIDER_CLI_NAMES` and `PROVIDER_ALIASES` derive from it, and
+  `bridge`'s status and model command tables take `argv[0]` from it, so the Google
+  card detects `agy` and its "Test" spawns `agy` instead of `antigravity` — an
+  executable no vendor ships. Row:
+  `tests/test_web_usage.ClosedSetTests.test_the_three_tables_name_one_executable_per_client`,
+  one executable per client in both directions.
+- Two carrier claims the tree denied are corrected, and ten rows that could not
+  redden now can (`F19`, `F20`, plan `W10` and §9 rows 3–5, phase `dev`): the task
+  note states the invocation `test_orchestration_delivery` passes under
+  (`python3 -m unittest tests.test_orchestration_delivery`, eleven tests, `OK`) and
+  that it fails as a bare module, so `RS-395` stays open; the release document
+  attributes `R-OG-20.7` to `tests/test_orchestration_choices.py` and
+  `tests/test_web_launch.py`'s `RoleSectionTests` rather than to `test_web_choices`;
+  and the ten rows each run the shipped function on a plant handed to it — the
+  allowlist control, the out-of-scope profile control at one path and two
+  revisions, the census row that now reads the verdict word, the picker row's two
+  declared halves, the card change on the projection and on the rendered sentence,
+  the one scroll scan, the behaviour-first permission row, the per-document
+  citation anchor and the four `secret_shapes` plants (`tests/test_web_controls.py`,
+  `tests/test_release_docs.py:325`, `tests/test_carrier_figures.py:771`,
+  `tests/test_web_launch.py:335`, `tests/test_web_provider_verbs.py`,
+  `tests/test_web_hygiene.py`, `tests/test_web_providers.py:60`). The seven-row
+  usage-form table is regenerated from `bridge`'s own tables by
+  `tests/test_carrier_figures.UsageFormTableTests`, one row per card in the card
+  order (`RD-531`).
 
 ### Changed
 
+- The design corpus moved with the build (`F17`, plan `W5`…`W7`, phase `dev`):
+  `docs/design/as-built/launch-surface.md` is re-measured against this release —
+  `render_launch_page` at `orchestration/web/server.py:744`, the picker group at
+  `:839`, the phase select at `:893` and the answer node at `:920`, where the record
+  carried `:670`, `:722`, `:744` and `:767`, and its served half now prints
+  `Ran 70` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
+  `docs/design/component-inventory.md` gains the run page's `role-pairs` table and
+  the closed "Models per role" section as two component rows, 40 → **42**, with
+  `COMPONENT_NAMES` (`tests/test_design_checklist.py:155`) 40 → **42**; and
+  `docs/design/interaction-guidelines.md`'s focus and target sentences now name
+  `summary`, the control of that section (`R-OG-20.6`). The five `app.js` line
+  numbers §6.1 still quotes for the web-action sentences are carried as `RS-464`
+  (`RD-529`). Source: `spec/orchestrator_gui.md`, the working specification whose
+  `R-OG-*` clauses land in this release.
 - Release version `v2.6.0` (`S1-49`); the web component's working specification asks for
   a model combo box fed by each agent's catalogue, an optional model per role, and
   a task branch created before the first step of every new request.

@@ -411,3 +411,62 @@ tree.
 Both contributions are recorded as delivered in
 [`run-054582fed0fe-contributions-2.md`](../plans/run-054582fed0fe-contributions-2.md)
 for the task-note owner.
+
+## 20. Implement-step decisions of the third attempt (`RD-525`…`RD-533`)
+
+The review of the second attempt (`RF-23` = `F12`…`F20`) closed `F1`…`F11` and
+refused nine findings. This step implements those nine inside the approved plan:
+no increment is renumbered, no scope is added, and the review's own rows are the
+object. Phase `dev`, `agents/team_lead.md` rule 10: every choice below is the most
+prudent reversible option, and none is a question for the operator.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-525 | `F12` and `F13` are fixed at the tier boundary, in `orchestration/web/server.py`, and each gets a **served** row driven through the HTTP route with the service call patched | the value was dropped where the request is built, so a row on `bridge.launch` or on `app.js` could not have seen it; the row asserts the request the tier *sends*, and the plant that removes the forwarding line was run once and reddens it | — | — |
+| RD-526 | `F14` separates **five** listing outcomes, and an answer with no model in it counts as a failed read | "no command" and "a read that failed" both answer no list; treating an empty successful answer as a measurement is what let a Refresh blank `['large-1']`, so the prudent reversible choice keeps the previous catalogue and records the reason | Should an agent that genuinely lists zero models be able to erase a previous catalogue? | RS-461 |
+| RD-527 | `F15`'s capability is the one proxy this tree measures: a client whose own command line selects a model (`MODEL_ARGUMENT`). One literal, one function, one row asserting the two sets equal in both directions | the clause asks the builder to verify the limb per installed client, which is unavailable here; the pair was and remains **conveyed**, never enforced (`RS-382`), so the disabled limb is the honest half | Should a client that cannot receive a pair be refused, or accepted as conveyed-only? | RS-462 |
+| RD-528 | `F16`: one resolver (`spawnable_executable`) for every child of the tier, and `git` receives the console's allowlist plus `GIT_TERMINAL_PROMPT` | the probe ran on every `/providers` load, so a `claude` in the operator's checkout was executable; the closed environment is the shape `R-OG-11.3`/`L13` already require of every other child | Does the delivery need `GIT_AUTHOR_*` or a credential helper in its environment? | RS-463 |
+| RD-529 | `F17`: the design corpus moves in the same commit as the code, including two `docs/design/README.md` cells the move falsified | a corpus that its own commands refute is the class `F17` names; the README cells were falsified by the same edit, so leaving them would have created the next finding | — | RS-464 |
+| RD-530 | `F18`: `views_json.PROVIDER_EXECUTABLES` is the one literal; detection aliases and both argv tables derive from it; one row asserts the equality per card in both directions | the Google card read "installed" through `agy` while its "Test" spawned `antigravity`; a third table moved alone is the same defect, so the derivation replaces the comparison | — | — |
+| RD-531 | `F20`'s ten rows gain one paired control each, and the two figures that had no row (the seven-provider usage table, the per-document citation) gain one | a check that cannot redden is the class the plan's §9 rows 3–5 name; the plants run the **shipped** function, never an inline copy | — | — |
+| RD-532 | `F19`'s two false claims are corrected in the carriers, not in the code: the note states the invocation `test_orchestration_delivery` passes under, and the release document attributes `R-OG-20.7` to the two modules that carry its rows | the tree is right and the prose was wrong; `RS-395` stays open because the standalone failure is a pre-existing import-path defect (`RD-470`) | — | RS-395 |
+| RD-533 | The suite is re-measured at the new head and every figure states its provenance; `SUITE_FLOOR` stays `1959` and the release's verdict stays **owed** | the gate interpreter is not reachable from this sandbox (`RS-400`), so no new floor may be claimed; a census is labelled a census | — | RS-400 |
+
+## 21. Reservations opened by this step (`RS-461`…`RS-465`)
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-461 | An agent's successful listing that names no model is read as a failed read, so a client whose catalogue is genuinely empty cannot erase a previous reading (`RD-526`) | developer | an agent ships a listing command that answers an empty list on purpose |
+| RS-462 | The incapable-client limb is decided by a proxy - a client whose command line selects a model - and no vendor was verified per installed client (`RD-527`) | developer | a client exposes per-subagent model selection, or a vendor documents one |
+| RS-463 | The delivery's `git` child receives the console allowlist, so `GIT_AUTHOR_*`, `GIT_SSH_COMMAND` and a credential helper in the parent's environment are not handed to it (`RD-528`) | ITSO | a delivery on a host whose identity lives only in its environment |
+| RS-464 | `docs/design/interaction-guidelines.md` §6.1 still quotes five stale `app.js` line numbers for the web-action sentences - the same class as `F17`, outside the two sentences the finding names | documentalist | the next carrier pass that touches that section |
+| RS-465 | The two served `F12`/`F13` rows run through the real route with `orchestration.web.client.request` patched, so what they prove is the tier's own request and reply shaping, not a socket round trip (`RS-276`) | tester | the endpoint family this interpreter lacks (`AF_UNIX`) or a browser harness |
+
+## 22. The readings of this step
+
+Every figure states its host, its interpreter and its filesystem (`RD-481`); this
+step changed no byte under `spec/` or `old_spec/`, so the pin is the one `W1b`
+recorded and no ITSO verdict is re-issued by this step.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The whole discovery at this step's head | `Ran 2115`, `FAILED (failures=58, errors=1, skipped=4)`, 209.3 s | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p (`6.18.33.2-microsoft-standard-WSL2`), CPython 3.14.10, `sqlite3` 3.54.1 - a **census**, never the release's verdict (`RS-400`) |
+| The base `c9d96be` | `Ran 1957`, `FAILED (failures=58, errors=1, skipped=4)` | the register's §14, re-measured module by module from `git archive c9d96be` |
+| The head of the second attempt, `936eadc` | `Ran 2093`, `FAILED (failures=58, errors=1, skipped=4)`, 242.8 s and 239.3 s | §18 of this register |
+| **The delta** | **+22 rows and no new red**: the 59 red rows are the nine host-limited ones the base carries (no Oracle driver, mode bits read `777`, no `AF_UNIX`, no `DISPLAY`), and no module this step touched is among them | the failing-row list of the census, module by module |
+| The gate modules | 23 + 44 + 40 + 3 + 24 + 7 = **141** `OK` | `test_spec_blob_pin` 23, `test_spec_truthup` 44, `test_carrier_figures` 40, `test_v250_floor` 3, `test_release_docs` 24, `test_orchestration_module_manifest` 7, run by name at this head |
+| The modules this step moves | `test_carrier_figures` 36 → **40**, `test_orchestration_choices` 31 → **33**, `test_orchestration_task_branch` 26 → **32**, `test_web_launch` 45 → **51**, `test_web_usage` 51 → **55** | `python3 -m unittest tests.<module>`, each `OK`; the same numbers are what `test_carrier_figures` collects, so the carriers cannot state another |
+| The modules the F17 pass re-measured | `test_design_asbuilt` 31, `test_design_checklist` 52, `test_web_launch` + `test_web_controls` = 70 (the as-built record stated 29) | `python3 -m unittest`, and the corpus rows themselves |
+| The authority's pin | unchanged: `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned` | the committed text; this step writes no byte under `spec/` or `old_spec/` |
+| The working texts | `spec/orchestrator_gui.md` 850 lines, `spec/orchestrator_gui.fr.md` 762 lines | `wc -l`, unchanged by this step |
+| The carriers' anchors | the note 45 `path:line` anchors, the release document 8, `CHANGELOG` 15, this register 15 - every one resolves at this head, and `CitationAnchorTests` now requires at least one per document | `CitationAnchorTests.test_each_document_cites_at_least_one_anchor` and `test_every_anchor_a_document_cites_is_a_line_its_module_carries` |
+| The design corpus | `as-built/launch-surface.md` at `server.py:744/:839/:893/:920` (was `:670/:722/:744/:767`); the inventory 39 → **42** names, `COMPONENT_NAMES` 40 → **42** | the corpus' own commands, `tests.test_design_asbuilt` 31 `OK`, `tests.test_design_checklist` 52 `OK` |
+
+### The one plant this step ran to prove a served row
+
+`F12`'s row was run once against the tree with the forwarding line removed from
+`orchestration/web/server.py` (`request["branch"] = payload.get("branch")`): it
+reddens as `KeyError: 'branch'`, and the file was restored from a copy taken
+before the plant. `F13`'s row was run the same way with `"catalogue"` cut from the
+forwarded key tuple: it reddens as `KeyError: 'catalogue'`. Neither plant is
+committed; both are named here so the tester can rebuild them (`F20`'s class).

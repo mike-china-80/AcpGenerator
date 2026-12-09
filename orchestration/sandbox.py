@@ -156,8 +156,23 @@ def spawn_env(grant=None, environ=None):
 
 
 def default_git(args, cwd):
-    """Thin injectable git seam: the only place real `git` is invoked."""
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+    """Thin injectable git seam: the only place real `git` is invoked.
+
+    `R-A-62`/`F16`: the executable is resolved absolutely through the one resolver
+    and the child receives the console's allowlist, so a `git` dropped into a
+    sandbox's own directory is never the one that runs and no token in this
+    process is handed to it.
+    """
+
+    from .bridge import spawnable_executable
+
+    executable = spawnable_executable("git")
+    if not executable:
+        raise WorkflowError("git is not an absolute executable on this machine.")
+    result = subprocess.run(
+        [executable, *args], cwd=cwd, capture_output=True, text=True, check=False,
+        stdin=subprocess.DEVNULL, env=minimal_env(),
+    )
     if result.returncode != 0:
         raise WorkflowError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout
