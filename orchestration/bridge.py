@@ -1516,6 +1516,10 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
     below, because a timeout is not an answer.
     """
 
+    if kind == "claude":
+        return _claude_listing_reading(
+            spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
+        )
     argv = AGENT_MODEL_COMMANDS.get(kind)
     if argv is None:
         return None, None, LISTING_NO_COMMAND
@@ -1553,6 +1557,86 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
     if status is not None and status != 0:
         return None, status, LISTING_STATUS
     models = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    if not models:
+        return None, status, LISTING_EMPTY
+    return models, status, LISTING_ANSWERED
+
+
+#: The one control line the Claude Code CLI answers its catalogue to (`R-OG-32.3`):
+#: no stdin-free listing exists on the installed version, so this child gets exactly
+#: this line and then EOF - the one written line `R-A-62` allows (`S1-57`).
+CLAUDE_CATALOGUE_REQUEST = (
+    b'{"type":"control_request","request_id":"r1","request":{"subtype":"initialize"}}\n'
+)
+CLAUDE_CATALOGUE_ARGV = (
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+)
+
+
+def _claude_models_of(output):
+    """The model names of one control reply, projected by allowlist, or ``[]``.
+
+    Only ``response.response.models[].value`` is read: the reply also carries the
+    account, the organisation and the commands, and none of that is kept.
+    """
+
+    for line in (output or "").splitlines():
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(message, dict) or message.get("type") != "control_response":
+            continue
+        outer = message.get("response")
+        inner = outer.get("response") if isinstance(outer, dict) else None
+        listed = inner.get("models") if isinstance(inner, dict) else None
+        if not isinstance(listed, list):
+            return []
+        names = []
+        for entry in listed:
+            value = entry.get("value") if isinstance(entry, dict) else None
+            if isinstance(value, str) and value.strip() and value not in names:
+                names.append(value.strip())
+        return names
+    return []
+
+
+def _claude_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,
+                            environ=None, home=None):
+    """``(models, exit_status, outcome)`` of the Claude Code catalogue (`R-OG-32.3`)."""
+
+    resolver = resolve or (lambda name: executable_path(name, environ=environ, home=home))
+    executable = resolver("claude")
+    if not executable or not _spawnable(executable):
+        return None, None, LISTING_UNRESOLVED
+    spawn = subprocess.Popen if spawn is None else spawn
+    try:
+        child = spawn(
+            [executable, *CLAUDE_CATALOGUE_ARGV],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=_environment(),
+        )
+    except OSError:
+        return None, None, LISTING_FAILED
+    try:
+        output, _error = child.communicate(input=CLAUDE_CATALOGUE_REQUEST, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            child.kill()
+            child.communicate(timeout=timeout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return None, None, LISTING_TIMEOUT
+    except OSError:
+        return None, None, LISTING_FAILED
+    status = getattr(child, "returncode", None)
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", "replace")
+    if status is not None and status != 0:
+        return None, status, LISTING_STATUS
+    models = _claude_models_of(output)
     if not models:
         return None, status, LISTING_EMPTY
     return models, status, LISTING_ANSWERED

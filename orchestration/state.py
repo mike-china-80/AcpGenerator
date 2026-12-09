@@ -64,6 +64,14 @@ OWNER_COLUMNS = ("owner", "heartbeat")
 # may already have been retried with another pair.
 CHOICE_COLUMNS = ("agent", "model")
 
+# v2.6.1 (`R-OG-32.2`): the interface an attempt was driven through and the model the
+# agent reported it served - two nullable columns on `attempts`, written once by
+# `record_interface` and read as `not recorded` when absent.
+INTERFACE_COLUMNS = ("interface", "model_resolved")
+#: What an interface or a served model may look like: a short printable phrase, no
+#: `@` (nothing account-shaped is ever stored) and no control character.
+INTERFACE_VALUE = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9 ._:/+()\-\[\]]{0,119}$")
+
 #: What a stored choice may look like: one literal an argv can carry, and nothing
 #: else (`R-A-60`). `R-OG-20.3` hands the value to a command, so a value carrying a
 #: shell metacharacter, a space, a leading dash or a `..` is refused **before** a
@@ -94,7 +102,7 @@ ROLE_CHOICE_REFUSAL = (
 #: (`backends.MODEL_ARGUMENT`) - and one row asserts the two sets are equal in both
 #: directions, so a client added to one table cannot be missing from the other
 #: (`F15`).
-ROLE_PAIR_CAPABLE = ("vibe", "codex")
+ROLE_PAIR_CAPABLE = ("vibe", "codex", "claude")
 ROLE_PAIR_REFUSAL = (
     "The {kind} client cannot run a role on a model other than its session's, so "
     "this role's agent and model cannot be chosen for it."
@@ -497,6 +505,7 @@ class Store:
                 status TEXT NOT NULL, started TEXT NOT NULL, finished TEXT,
                 thread_id TEXT, turn_id TEXT, result TEXT,
                 owner TEXT, heartbeat TEXT, agent TEXT, model TEXT,
+                interface TEXT, model_resolved TEXT,
                 FOREIGN KEY (run_id, step) REFERENCES steps(run_id, name)
             );
             CREATE TABLE IF NOT EXISTS agents (
@@ -562,6 +571,40 @@ class Store:
         # transaction and refused when half-present.
         if not set(BRANCH_COLUMNS) <= run_columns:
             self._migrate_branch()
+        # v2.6.1 (`R-OG-32.2`): the interface and the served model of each attempt.
+        if not set(INTERFACE_COLUMNS) <= attempt_columns:
+            self._migrate_interface()
+
+    def _migrate_interface(self):
+        """Add `attempts.interface` and `attempts.model_resolved` in one transaction.
+
+        Shaped on :meth:`_migrate_choices`: the snapshot is read **inside** the
+        transaction, only the absent columns are added, a file carrying one of the
+        pair without the other is refused with one sentence and the connection
+        closed, and the read tier never calls this. Additive and idempotent.
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            present = {row[1] for row in self.db.execute("PRAGMA table_info(attempts)")}
+            found = present & set(INTERFACE_COLUMNS)
+            if found and found != set(INTERFACE_COLUMNS):
+                self.db.execute("ROLLBACK")
+                self.db.close()
+                raise WorkflowError(
+                    "The attempts table carries part of the interface and served model "
+                    "columns. Restore the file from a backup, or re-create it."
+                )
+            for column in INTERFACE_COLUMNS:
+                if column not in present:
+                    self.db.execute(f"ALTER TABLE attempts ADD COLUMN {column} TEXT")
+            self.db.execute("COMMIT")
+        except WorkflowError:
+            raise
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
 
     def _migrate_branch(self):
         """Add the three branch columns to `runs` in one write transaction (`R-OG-21`).
@@ -1244,6 +1287,24 @@ class Store:
             self.db.execute(
                 "UPDATE attempts SET thread_id = ?, turn_id = ? WHERE id = ?",
                 (thread_id, turn_id, attempt_id),
+            )
+
+    def record_interface(self, attempt_id, interface, model_resolved=None):
+        """Record how an attempt was driven and which model served it (`R-OG-32.2`).
+
+        Both values are short printable phrases: one that looks like an account
+        (carries an ``@``) or anything else outside :data:`INTERFACE_VALUE` is
+        refused with one sentence that echoes nothing, so a reply can never put an
+        identity into the store.
+        """
+
+        for value in (interface, model_resolved):
+            if value is not None and not (isinstance(value, str) and INTERFACE_VALUE.match(value)):
+                raise WorkflowError("The recorded interface or model is not a plain phrase.")
+        with self.write():
+            self.db.execute(
+                "UPDATE attempts SET interface = ?, model_resolved = ? WHERE id = ?",
+                (interface, model_resolved, attempt_id),
             )
 
     def _finish(self, run_id, attempt_id, status, result):
