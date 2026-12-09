@@ -422,8 +422,13 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if sandbox_row is not None:
             child_env = sandbox_module.spawn_env(store.run_env(run_id))
             child_workspace = sandbox_module.resolve_contained(workspace, sandbox_row["path"])
-        with backend(child_workspace, transcript=transcript, env=child_env,
-                     model=model_choice) as agent:
+        # The model is passed only when the step has one: a backend that carries no
+        # model operand is the shape every existing call site and test double has,
+        # and an absent choice must not change the call it makes (`R-OG-20.3`).
+        backend_arguments = {"transcript": transcript, "env": child_env}
+        if model_choice:
+            backend_arguments["model"] = model_choice
+        with backend(child_workspace, **backend_arguments) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),

@@ -41,10 +41,12 @@ OLLAMA_ADDRESS = ("127.0.0.1", 11434)
 # no console variable, nothing the process did not name.
 LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 
-# The suite's floor on the gate interpreter: 1723 at `762b96e` (`RD-291`), raised
-# to 1802 by the `I2a`/`I2b` landing (`Ran 1802 ... OK`) and raised again by every
-# increment that adds a test.
-SUITE_FLOOR = 1834
+# The suite's floor on the gate interpreter: 1723 at `762b96e` (`RD-291`), 1802 at
+# the `I2a`/`I2b` landing, 1834 at `I3`, and **1918** at the landing that closes
+# `I1`, `I4a`, `I4b`, `I5` and `I6` - the AST census of `def test_` on disk, which
+# equals the runner's `Ran` at that commit (`RF-8`: the two readings do not
+# differ, and the earlier note that claimed they did is corrected).
+SUITE_FLOOR = 1918
 
 # The ten themes of `R-OG-18.1`, in the order the picker offers them, and the
 # eleven selectable options of `R-OG-18.2` - the ten plus the system's own

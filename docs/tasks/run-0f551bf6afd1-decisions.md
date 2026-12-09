@@ -89,6 +89,26 @@ team_lead again). The rows below are what the review changed.
 
 ---
 
+## 2b. This attempt's decisions
+
+The attempt that closes `I1`'s four blocking defects and delivers `I4a`, `I4b`,
+`I5`, `I6` and `I7`. Phase `dev`, branch `task/orchestrator-gui-v2.5.0`: every
+row is the most prudent reversible option, and each carries the question `prod`
+would have asked.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-319 | `ServiceThread.start()` blocks on a `ready` event the thread sets as the last act of binding, and `stop()` unlinks the endpoint **only** when that thread set `bound` | `RF-3` is a race the caller cannot lose: `error` was read on the line after `start()`, so a bind that had not run answered `None`. `RF-2` is an ownership fact: a console refused at the bind holds no endpoint and must delete none, or one root acquires two writers | — | `RS-282`, `RS-283` |
+| RD-320 | `main()` stops and joins the page's service in a `finally` around `serve(server)`, and `serve()`'s own `finally` keeps doing it | `RF-1`: a caller that replaces `serve` - the start-up plants of `test_web_server.py`, an embedder - skipped the only stop path, and the live thread kept the root's store open. Two stop paths are harmless because `stop()` is idempotent | — | `RS-290` |
+| RD-321 | `state.Heartbeat` is a daemon thread with its own `Store`, beating once at `start` and once per `HEARTBEAT_SECONDS`, wired around `execute_step` in `run_steps`; a failed beat is recorded in `error` and never raised | `RF-4`: `Store.heartbeat` had no production caller, so a live worker was declared dead after the grace. A second connection is what SQLite requires (one connection is not shared between threads) and a beat failure must not fail the step it watches | — | — |
+| RD-322 | The per-step pair is `steps.agent`/`steps.model` **and** the per-attempt snapshot; one migration adds all four columns in one transaction; the attempt's copy is written by `_new_attempt` from the step row | `R-OG-20.3` asks for the pair to survive a resume or retry and for the page to say what produced each attempt. A join at read time would answer with a later choice for an earlier attempt; one migration keeps a half-migrated file refused with one sentence | — | — |
+| RD-323 | `set_model`'s availability limb reads `backends.available_models(kind)`, which answers `None` (not measured) on this host; `None` refuses nothing, a measured list refuses a model it no longer carries, and an agent with no model seam refuses the model by name | `R-OG-20.4` forbids a silent substitution. Enumerating an installed agent's catalogue needs that CLI (`RS-265`), so the honest answer is "not measured" - the mechanism exists and its input is recorded as owed, rather than a fabricated list refusing every choice | Should the console enumerate each agent's catalogue, and with which command per agent? | `RS-293` |
+| RD-324 | The launch surface is a page row reached by one `<a target="_blank" rel="noopener">`, carries **no** `<form>`, and posts through the existing `/api/flows` row only after the page's own confirmation dialog | the pinned CSP is `form-action 'none'` and `window.open(` is scanned; `RD-276`/`RD-282` fix the link and leave window-versus-tab to the browser. Reusing the confirmation keeps one gesture for every mutating action (`R-OG-8.1`) | — | `RS-272` |
+| RD-325 | The theme picker is one `<select>` in the header of every page with eleven options, and the choice is written to `document.documentElement.dataset.theme` and `localStorage`; `:root` carries Light, one `prefers-color-scheme` block carries Dark for a reader who chose nothing, and ten `[data-theme]` blocks follow | `R-OG-18.1`/`18.2` want ten themes on every page, remembered, with the system as the default. `dataset` is the only hook that needs no inline style or script (`R-OG-18.3`), and the media block must precede the ten so a stored choice wins by order as well as by attribute | — | `RS-264` |
+| RD-326 | The authority's third write and the pin are two commits: `9d3c7fb` writes `S1-48` and corrects "nine" to "seven", `c2c7476` re-pins `pins.py` alone; the ITSO verdict at the new blob is recorded **owed**, not taken | a commit cannot carry its own digest, and the implement step takes no role's verdict (`RD-297`). `RF-10` is a figure, so it is corrected where it is stated twice, with the regeneration command beside each statement | — | `RS-275` |
+
+---
+
 ## 3. Reservations opened in `dev`
 
 Owner in parentheses, reopen condition after the semicolon. A reservation is
@@ -209,6 +229,32 @@ The ITSO's proposed rule text (`R-A-61` endpoint ownership, `R-A-62` peer
 identity as a precondition, `R-A-63` one audit row per mutation) is handed to
 the `spec_specialist` through the next run's OD report; it is **not** in force
 and no code may cite it before an `S1-48` mints it.
+
+## 3c. What this attempt delivered and what it leaves
+
+| Increment | State after this attempt |
+| --- | --- |
+| `P0`, `I2a`/`I2b`, `I3` | delivered before it and accepted with reservations at `RD-314` |
+| `I1` | **repaired and closed**: the four blocking defects (`RF-1`…`RF-4`) are fixed with their plants, and each reproduction re-run is recorded in the task note (`L17`) |
+| `I4a`, `I4b` | delivered: `R-OG-20.2`/`20.3`'s storage, console operands, per-attempt snapshot and page display |
+| `I5` | delivered: `R-OG-20.1`/`20.4`'s launch surface, five pickers, reflow and focus at source |
+| `I6` | delivered: `R-OG-18.1`…`18.3`'s ten themes, per-block contrast and the remembered choice |
+| `I7` | delivered: `S1-48`, the re-pin, `docs/releases/v2.5.0.md`, `CHANGELOG.md`, this run's task note and the design corpus |
+
+The carrier findings `RF-5`, `RF-6`, `RF-8` and `RF-10` are closed in the note
+and in the authority; `RF-7`, `RF-9` and `RF-11` are closed by
+`tests/test_web_limbs.py` and the two re-aimed rows of `tests/test_web_pages.py`
+and `tests/test_web_usage.py`.
+
+Reservations this attempt opens, in the same form as the table below:
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-293 | Each agent's model catalogue is unmeasured, so the launch form's model fields render disabled with their reason and `available_models` answers `None` | itso | one agent's catalogue is enumerated once and recorded per agent |
+| RS-294 | The launch surface's confirmed gesture, its follow-the-run behaviour and the theme picker's painted result are measured at source and projection level only | product_designer | a browser or headless renderer runs on the host, or a manual pass over `build/previews/<sha>` |
+| RS-295 | `--choice`/`--agent`/`--model` are exercised at the store and argv level; no live agent run received a model through them | developer | one real agent run is driven with a `--model`, recorded with its CLI version |
+
+---
 
 ## 4. What this file does not decide
 

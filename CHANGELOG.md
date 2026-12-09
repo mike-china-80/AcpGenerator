@@ -13,6 +13,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
+  by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
+  a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that
+  renders disabled with its reason) and a `fieldset#step-picker` with one labelled
+  agent picker and model field for each of plan, plan-review, implement, review and
+  validate plus an `apply-to-all` default. The confirmed launch posts to the
+  existing `/api/flows` row and the window follows the run it created; no `<form>`,
+  no `window.open(`, and the CSP is untouched (`R-A-59`, `RD-276`).
+- The agent and the model a step runs with (`R-OG-20.2`, `R-OG-20.3`, `I4a`/`I4b`):
+  `steps.agent`/`steps.model` beside the per-attempt snapshot, one additive
+  migration for the four columns, `--agent`, `--model` and a repeatable
+  `--choice STEP:AGENT:MODEL` on `create` and `start`, and the run page's own cell
+  naming each attempt's pair or `not recorded` for a run written before it.
+- Ten themes (`R-OG-18.1`-`18.3`, `I6`): Light, Dark, Light high contrast, Dark
+  high contrast, Sand, Slate, Forest, Ocean, Plum and Ember, each a
+  `[data-theme]` block redefining all four tokens and its own `color-scheme`, with
+  the system's setting as the default and the choice remembered; every block's
+  four declared pairs clear 4.5:1 (text) and 3:1 (non-text).
+- `state.Heartbeat`: the writer `R-OG-16.4` was missing, beating once per
+  `HEARTBEAT_SECONDS` on its own connection while a step attempt runs.
+- Six test modules: `test_orchestration_choices`, `test_orchestration_heartbeat`,
+  `test_web_choices`, `test_web_launch`, `test_web_themes` and `test_web_limbs`,
+  each with its paired plant; `tests/support/contracts.py` gains the theme, launch
+  and agent sets as independent literals (`RD-279`).
+
 - The orchestrator console of `spec/orchestrator_gui.md`, whose `R-OG-*` clauses
   amend `spec/acpgen_and_monitor.spec` Part D, delivered in phase `dev` of run
   `b4123a8825d5`: seven documents served
@@ -39,6 +64,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `views.run_state()`: the state word and the current step decided once, so the
   page and the console verb cannot disagree.
 
+### Fixed
+
+- One command serves the page and its actions without leaving a thread behind
+  (`R-OG-16`, `I1`): `main()` stops and joins the page's write service in a
+  `finally`, a `ServiceThread` that never bound removes no endpoint byte - so a
+  console refused at the bind no longer deletes the incumbent's socket - and
+  `start()` settles the bind outcome before it returns, so a page is never served
+  while the refusal is still being written.
+- The authority's list figure, corrected where it is stated twice: the web surface
+  adds seven modules, not nine (`S1-48`, `RF-10`), with the regeneration command
+  beside each statement.
+
 ### Changed
 
 - Release version `v2.5.0`; the working specification of the web interface asks
@@ -54,6 +91,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   record without a reload. `orchestration/web/document.py` is the one renderer:
   it imports `html` and nothing else, emits no link and no inline style, and a
   planted tag in a plan or a transcript arrives as text (`S1-47`).
+- The specification gate's reading at the re-pinned blob: the authority moved from
+  `6020f2fd…eed9`/4674 to `2d27b805…f192`/4702 at `9d3c7fb`, the pin moved in its
+  own commit, and the ITSO verdict at that blob is owed, never carried over
+  (`S1-48`, `RS-275`).
 - The provider cards' usage half and their controls (`I2a`/`I2b`, `R-OG-17`,
   `R-OG-12.4`-`12.6`, `R-OG-13.3`-`13.5`): a reading is taken from the provider's
   own CLI status command first, from the data the CLI keeps on this machine next

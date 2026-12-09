@@ -421,16 +421,30 @@ class NoAnswerPathTests(unittest.TestCase):
     CONTROL_DOCUMENTS = ("/launch",)
 
     def test_no_page_carries_an_answer_control(self):
+        """`R-OG-6.2`: no page answers a question - the theme picker is not one.
+
+        `I6` puts one `<select>` on every page (`R-OG-18.1`), so the guard is
+        aimed at what it is actually about: the count of answer-shaped controls is
+        one theme picker and nothing else, and no document carries a `<form>`.
+        """
+
         for pattern, _title, _refresh in live_documents():
-            if pattern in self.CONTROL_DOCUMENTS:
-                continue
             path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             with self.subTest(document=path):
+                self.assertNotIn("<form", body)
+                self.assertIn('<select id="theme">', body, "the theme picker is not an answer")
+                if pattern in self.CONTROL_DOCUMENTS:
+                    # The launch page carries fields by design, and its one
+                    # answer-shaped field is the typed request, disabled with its
+                    # reason (`RD-281`, `RS-268`).
+                    self.assertIn('<textarea id="launch-request" disabled', body)
+                    self.assertEqual(body.count("<textarea"), 1)
+                    continue
                 self.assertNotIn("<textarea", body)
                 self.assertNotIn("<input", body)
-                self.assertNotIn("<select", body)
-                self.assertNotIn("<form", body)
+                self.assertEqual(body.count("<select"), 1, "one theme picker, no answer")
+                self.assertNotIn("data-choice=", body, "no launch picker here")
 
     def test_the_launch_page_carries_labelled_pickers_and_no_form(self):
         """`R-OG-20.1`, `R-OG-20.2`: the one control document, measured."""
@@ -500,10 +514,14 @@ class NoAnswerPathTests(unittest.TestCase):
 class RendererUnitTests(unittest.TestCase):
     """The five slots, the escaping and the sanitised refusals, without a socket."""
 
-    def test_the_template_carries_exactly_five_slots(self):
+    def test_the_template_carries_exactly_six_slots(self):
         text = (ASSETS / "index.html").read_text(encoding="utf-8")
         slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
-        self.assertEqual(sorted(set(slots)), ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH"])
+        self.assertEqual(
+            sorted(set(slots)),
+            ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
+            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0",
+        )
 
     def test_a_rendered_document_leaves_no_unfilled_slot(self):
         text = (ASSETS / "index.html").read_text(encoding="utf-8")

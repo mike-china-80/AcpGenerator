@@ -56,7 +56,7 @@ BLOCK_PATTERN = re.compile(r'(\[data-theme="([a-z-]+)"\]|:root)\s*\{([^}]*)\}', 
 
 
 def tokens(text=CSS):
-    """The **`\:root`** tokens of the stylesheet, by name.
+    """The **`:root`** tokens of the stylesheet, by name.
 
     `I6` put ten theme blocks after `:root`, so a flat scan would return whichever
     block came last: this reads the root's own block, and
