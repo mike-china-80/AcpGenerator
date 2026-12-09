@@ -208,8 +208,7 @@ All eight commands are registered in the CLI, and all eight resolve to a real
 handler in this release, so none answers with the CLI's fallback line
 `Error: <cmd> is not implemented in this build`; the fallback remains for a
 handler module that is absent, and a manifest step that named one would fail
-cleanly instead of producing partial output. Run database-backed commands such
-as `deploy` only against an approved test environment.
+cleanly instead of producing partial output.
 
 ```text
 python -m orchestration create vibe "Describe the requested change"

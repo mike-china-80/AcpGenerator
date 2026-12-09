@@ -46,3 +46,18 @@ Against:
 Suggested path if it goes ahead: first put a storage interface in front of `state.py`, keep SQLite
 as the default, add PostgreSQL as an option behind it, and decide after measuring the parallel runs
 of v2.7.0. Do not start before that measure.
+
+## Oracle: what is left to remove (found 2026-12-09)
+
+The rule "never connect to Oracle" is removed from `AGENTS.md`, `README.md`, `docs/team-workflow.md`
+and the tester and DBA profiles. Agents still write "no Oracle connection, no credential" in their
+plans and reviews because these sources remain:
+
+- `old_spec/acpgen_and_monitor.spec` line 279 (Part A, "Out of scope": any direct Oracle access or
+  credential handling) and Part B, which still specifies the Oracle Data Transforms generator
+  (about 20 more lines). Removing them is an authority edit: re-pin.
+- `AGENTS.md` lines 7 and 10 still describe the project as the Oracle Data Transforms generator.
+- The `acpgen/` package itself (`discovery.py`, `odt_api.py`, `deploy.py`, `oracledb`) is still in
+  the repository. Decide whether it is deleted or kept, then remove or keep its specification.
+- The history under `docs/plans/`, `docs/releases/` and `docs/tasks/` repeats the sentence; leave
+  it as a record.
