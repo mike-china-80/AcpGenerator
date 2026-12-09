@@ -854,17 +854,17 @@ recorded or committed.** Each finding is re-run here rather than taken on report
 
 | Finding | Reproduction re-run here | Reading at this tree |
 | --- | --- | --- |
-| `RV-5` (`I7` census and per-module figures) | `.venv/Scripts/python.exe -m unittest tests.test_carrier_figures`, then the tester's own plant — `` \| \`test_carrier_figures\` \| 29 OK \| `` → `999 OK` and `` \| \`test_web_providers\` \| 34 OK \| `` → `999 OK` — in a throwaway tree outside the repository (`/mnt/c/DEV/plants-impl16/lead`), then `tests.test_carrier_figures` there | the shipped run reads `Ran 29`, `OK`, and the four returned rows now read `29 / 31 / 52 / 34` (23 / 28 / 49 / 32 at `a0b55f8`); **the plant reddens the shipped row**: `Ran 29`, `FAILED (failures=2)` on `CensusTableFigureTests.test_every_count_the_census_table_states_is_its_module_s_census`, `29 != 999` and `34 != 999`. The tester's own command also named `tests.test_release_docs`, which is left out here because its `ChangelogTests` row shells out to `git log` and no tree without `.git` can answer |
-| `RV-6` (`I7` carrier) | `grep -n "no other word" docs/tasks/orchestrator-gui-v2.5.0.md`; `git diff --numstat 656f2f3 a0b55f8 -- tests/test_v250_floor.py`; `grep -n "FLOOR" tests/test_v250_floor.py` | the "no other word" sentence is gone: the note's `RV-4` row states the `9 +/7 −` over three hunks and both rewritten docstring paragraphs; the landing row names `self.assertEqual(FLOOR, 1955, …)` at `:84` beside `FLOOR = contracts.SUITE_FLOOR` at `:54`; `Ran 3`, `OK` |
+| `RV-5` (`I7` census and per-module figures) | `.venv/Scripts/python.exe -m unittest tests.test_carrier_figures`, then the tester's own plant — `` \| \`test_carrier_figures\` \| 29 OK \| `` → `999 OK` and `` \| \`test_web_providers\` \| 34 OK \| `` → `999 OK` — in a throwaway tree outside the repository (`/mnt/c/DEV/plants-impl16/lead`), then `tests.test_carrier_figures` there | the shipped run reads `Ran 29`, `OK` at that landing (`33` after this landing's four rows), and the four returned rows now carry the commit each previous value belongs to (`72b1cb0`: 23 / 28 / 49 / 32) (23 / 28 / 49 / 32 at `72b1cb0`, `27 / 31 / 52 / 34` at `a0b55f8`); **the plant reddens the shipped row**: `Ran 29`, `FAILED (failures=2)` on `CensusTableFigureTests.test_every_count_the_census_table_states_is_its_module_s_census`, `29 != 999` and `34 != 999`. The tester's own command also named `tests.test_release_docs`, which is left out here because its `ChangelogTests` row shells out to `git log` and no tree without `.git` can answer |
+| `RV-6` (`I7` carrier) | `grep -n "no other word" docs/tasks/orchestrator-gui-v2.5.0.md`; `git diff --numstat 656f2f3 a0b55f8 -- tests/test_v250_floor.py`; `grep -n "FLOOR" tests/test_v250_floor.py` | the "no other word" sentence is gone: the note's `RV-4` row states the `9 +/7 −` over three hunks and both rewritten docstring paragraphs; the landing row names `self.assertEqual(FLOOR, 1955, …)` beside `FLOOR = contracts.SUITE_FLOOR`, by declaration rather than by line; `Ran 3`, `OK` |
 
 ### Decisions of this attempt
 
 | ID | Choice | Reason | Question for the operator | Reservation |
 | --- | --- | --- | --- | --- |
 | RD-390 | `RV-5` is closed by the **comparing** branch of `RS-354`'s reopen condition, not the labelling one: `CensusTableFigureTests` parses every counted row of the note's census table and compares it with the module's own `def test_` census | a commit label on a row states where a figure came from, never whether it is still true; the comparison reddens on the tester's `999 OK` plant, which the note's table previously could not do at all (`FIGURE_PAIR` needs a space after the backticked module, so `` \| \`test_x\` \| 23 OK \| `` could not match) | — | — (closes `RS-354`) |
-| RD-391 | The four returned rows now state `29 / 31 / 52 / 34`, and each cell also names the value it held at `a0b55f8` (23 / 28 / 49 / 32) | `L8`: a census row must enumerate what it measured; the pair makes the correction auditable instead of replacing one unverifiable number with another. `test_carrier_figures` reads 29, not 27, because this attempt's own two rows land in it | — | `RS-356` |
+| RD-391 | The four returned rows now state `29 / 31 / 52 / 34`, and each cell also names the commit its previous value belongs to (`72b1cb0`: 23 / 28 / 49 / 32) | `L8`: a census row must enumerate what it measured; the pair makes the correction auditable instead of replacing one unverifiable number with another. `test_carrier_figures` reads 29, not 27, because this attempt's own two rows land in it | — | `RS-356` |
 | RD-392 | `RV-6`(a) is fixed where the sentence actually lives: the note's `RV-4` row (`docs/tasks/orchestrator-gui-v2.5.0.md:196`), not the register the review cited (`:745`, an empty line in this file) | the defect is real and the citation is off by one table; the sentence is corrected in the file that carries it, and both the review's `RV-6` row below and this decision name where it was | — | — |
-| RD-393 | `RV-6`(b) is fixed by naming both halves of the floor: the assignment `FLOOR = contracts.SUITE_FLOOR` at `:54` and the independent literal `self.assertEqual(FLOOR, 1955, …)` at `:84` | the figure was right and the description wrong; the pair is what makes the floor two-declaration (`RD-279`) instead of one number compared with itself | — | — |
+| RD-393 | `RV-6`(b) is fixed by naming both halves of the floor: the assignment `FLOOR = contracts.SUITE_FLOOR` and the independent literal `self.assertEqual(FLOOR, 1955, …)`, both named by declaration, because the line numbers this row first carried (`:54`, `:84`) were stale at the commit it describes (`RV-9`) | the figure was right and the description wrong; the pair is what makes the floor two-declaration (`RD-279`) instead of one number compared with itself | — | — |
 | RD-394 | The floor rises 1953 → **1955** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal, `SUITE_HISTORY` gains 1953, and both documents state `Ran 1955` as their highest reading | two rows are added and `RD-291` asserts the floor on the gate interpreter only; without the rise a reviewer could delete either row silently, which is the class `RV-3` exists for | — | — |
 
 ### Reservations opened or closed by this step
@@ -882,7 +882,7 @@ recorded or committed.** Each finding is re-run here rather than taken on report
   "The second review at `a0b55f8`: two carrier defects, closed here", its
   two-finding table with each reproduction and reading, the second review's own
   readings (`Ran 1953` in 199.259 s, census 1953, module rows 27 / 31 / 52 / 34),
-  the corrected 3.11.16 census rows with the value each held at `a0b55f8`, the
+  the corrected 3.11.16 census rows with the commit each previous value held at (`72b1cb0`), the
   corrected floor sentence, and one landing row in the verification table.
 - **Documentalist** (`docs/releases/v2.5.0.md`): the discover row's `Ran 1955`
   and `SUITE_FLOOR = 1955`, its timing sample, the specification-gate row's
@@ -1080,6 +1080,76 @@ defect the implement step can fix keeps its increment open (`L16`).
   `RV-9`.
 
 ---
+
+## 3o. The second validation's three carrier defects, closed at this landing
+
+Implemented at `d2d9555`, phase `dev`, on `task/orchestrator-gui-v2.5.0`; the
+finding this step received is the validation's list, `I7` only. **Nine
+increments keep their verdicts and are not re-failed here.** This landing writes
+`tests/test_carrier_figures.py`, `tests/support/contracts.py`,
+`tests/test_v250_floor.py`, the note, the release record, `CHANGELOG.md` and this
+register. **No `orchestration/`, `spec/`, `old_spec/` or `agents/` byte was
+written, the authority blob did not move (`2d27b805…f192` / 4702, pin `9d3c7fb`,
+`pins.verdict()` = `pinned`), and no secret is recorded or committed.**
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-7` — the pre-correction census readings, ten sites | `git show <rev>:tests/<module>.py \| grep -c 'def test_'` for `test_carrier_figures`, `test_design_asbuilt`, `test_design_checklist`, `test_web_providers`; then `grep -n "a0b55f8"` over the note, `CHANGELOG.md` and this file | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` and this tree → **29 / 31 / 52 / 34** before this landing's four rows, **33 / 31 / 52 / 34** after. Every one of the ten sites now names the commit its value belongs to; no sentence says a `72b1cb0` reading held at `a0b55f8` |
+| `RV-8` — three sentences the tree contradicts | `sed -n '246p'` of the note; `git show a0b55f8:docs/tasks/orchestrator-gui-v2.5.0.md \| grep -n "no other word"`; the census table's six failure rows | (a) two timings are now **two samples**; (b) the sentence lived in the note at `:194` at `a0b55f8`, not in this register at `:745`, and the release record now says so; (c) the paragraph states what the table does, and `test_orchestration_sandbox` (`failures=3`, `RS-271`) is a row it measures |
+| `RV-9` — the floor cited at `:54`/`:84`, six sites | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n "FLOOR"`; `git show 3e0beb8:tests/test_v250_floor.py \| grep -n "FLOOR = \|self.assertEqual(FLOOR,"` | this tree reads `:61` and `:91`, `3e0beb8` reads `:57`/`:87`, `a0b55f8` reads `:54`/`:84` — every move a paragraph above the declarations. The six current-tense sites now name `FLOOR = contracts.SUITE_FLOOR` and `self.assertEqual(FLOOR, 1959, …)` and cite no line |
+
+The two rows this landing adds, and their plants, run here:
+
+- `tests/test_carrier_figures.FloorCitationTests` — `Ran 2`, `OK`; the plant
+  replaces the quoted assignment with `FLOOR = 1953` and the quoted number with a
+  floor the tree does not assert, and both redden the shipped comparison.
+- `tests/test_carrier_figures.CitationAnchorTests` — `Ran 2`, `OK`; it resolves
+  **68** anchors across the note, the release record, this register and
+  `CHANGELOG.md`, and its plant moves the note's
+  `tests/test_web_service.py:1108-1111` anchor past that module's last line.
+
+Readings this step took itself: the full gate `Ran 1959`, `OK (skipped=6)`, exit 0
+in **228.742 s**, **200.420 s** and **202.667 s** (three samples of one
+command, a range of 200.420–228.742 s, no bound claimed: `L6`); the AST census **1959 over 70 modules**; the
+specification gate `Ran 143`, `OK` (`44 + 23 + 6 + 33 + 16 + 21`).
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-410 | `RV-7` closes by naming the commit each reading belongs to, in all ten sites — `72b1cb0` for `23 / 28 / 49 / 32`, `a0b55f8` for `27 / 31 / 52 / 34`, `3e0beb8` for `29 / 31 / 52 / 34` — rather than by a blanket replacement of one string | the handover forbids the blanket edit because `27 / 31 / 52 / 34` and every later reading of the same modules legitimately name `a0b55f8`; a site that states both commits is auditable where a replaced one is not | — | — |
+| RD-411 | `RV-9` closes by the **declaration** branch of its own condition, not by re-aiming two digits: `FLOOR = contracts.SUITE_FLOOR` and `self.assertEqual(FLOOR, 1959, …)`, and no line number at the six current-tense sites | the numbers moved twice in one run (`:54`/`:84` → `:57`/`:87` → `:61`/`:91`), each time because a paragraph landed above them; a line is the wrong home for this citation, and the declaration is the text a reader needs anyway | — | closes `RS-358` |
+| RD-412 | `RV-8` closes in its three sentences, the third by stating what the census table does: a row the note does not measure carries its `BLK-` id, and a row it measures states its reading with the reservation that owns the cause | the `BLK-` sentence claimed a uniformity the table never had; the replacement describes the six failure rows as they are, without weakening the `L8` rule it was defending | — | — |
+| RD-413 | the class is armed with two rows rather than with a promise: `FloorCitationTests` holds the two documents to the module's own declarations and plants `RV-6`'s stale quote, and `CitationAnchorTests` resolves every `module.py:NN` anchor the four documents state against the module it names and plants a moved anchor | four rounds have returned nine defects of this class and `RS-361` records why: no row read a citation. A figure is a row here, and a citation is a figure | — | closes `RS-361` |
+| RD-414 | the floor rises 1955 → **1959** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s independent literal, `SUITE_HISTORY` gains 1955, `test_carrier_figures` reads 33, and both documents state `Ran 1959` as their highest reading | `RD-394`'s rule: a landing that adds rows raises the floor to its census, or a reviewer can delete them silently. 1959 is the AST census of `def test_` on disk and the runner's own `Ran` at this landing | — | — |
+| RD-415 | the two rows read an anchor's **existence**, not its meaning, and the note and this register say so in place | the honest limit is part of the control: `:54` existed and held `GATE_INTERPRETER = "3.14"`, so a resolver of existence alone would not have caught `RV-9`; the floor's own sites are therefore held to their declarations, and the gap is `RS-363` | — | `RS-363` |
+| RD-416 | nothing is escalated and no question is put to the operator: the three returns are reversible document edits plus two test rows, and `dev` blocks on neither a withheld verdict nor an advisory (`agents/team_lead.md` rule 10) | rule 10's condition is met: every finding is either fixed here or carried as a reservation with an owner and a reopen condition, and the ITSO verdict stays issued and withheld at the unchanged blob (`RD-347`, `RD-402`) | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-358` | **closes**: the six current-tense floor citations name the two declarations and cite no line, and `FloorCitationTests` reads them back from the module with its plant | note owner + documentalist + register owner | — |
+| `RS-361` | **closes for the class it names**: `CitationAnchorTests` resolves all 68 `module.py:NN` anchors the four documents state, and the floor's six sites name declarations instead of lines; the duration limb is split out as `RS-362` | tester + note owner + register owner | — |
+| `RS-362` | no row reads a **duration**: the note's, this register's and the release record's timings are samples and every one says so, but a changed sample reddens nothing (`RS-349` carries the missing bound) | tester | a row bounds a timing with its samples and measured range, or reads each stated timing against a recorded run log |
+| `RS-363` | a **bare** `:NN` anchor names no module, so `CitationAnchorTests` does not resolve it: the note's two historical sites (`:189`, `:245`) and several rows of this register cite bare lines that were correct at their own commit and can drift unread | note owner + register owner | each bare anchor states the commit it belongs to beside it, or the row widens to bare anchors read against that commit |
+| `RS-357`, `RS-360` | carried unchanged: the census table's 28 non-pass rows are read by nothing and its row set is not pinned | tester + note owner | each row's own condition |
+| `RS-324`, `RS-349`, `RS-301`, `RS-330`, `RS-333`, `RS-336`, `RS-337`, `RS-338`, `RS-348`, `RS-351`…`RS-356`, `RS-359`, `RS-344`…`RS-350`, `RS-325`, `RS-281`, `RS-295`, `RS-303`, `RS-319`, `RS-313`, `RS-276`, `RS-277`, `RS-271`, `RS-259`…`RS-273` | carried unchanged: this landing writes no product, spec, `old_spec`, `agents` or dependency byte and moves no authority blob | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Tester and ITSO**: review the same synchronized SHA on
+  `task/orchestrator-gui-v2.5.0`. The two new rows live in
+  `tests/test_carrier_figures.py` (`FloorCitationTests`, `CitationAnchorTests`),
+  the floor is 1959, and the blob is unchanged, so no verdict needs re-issuing.
+- **Documentalist** (`docs/releases/v2.5.0.md`): the gate row's `Ran 1959` and its
+  declaration citations, the specification-gate row's `test_carrier_figures` 33,
+  the new row for `RV-7`…`RV-9`, the `RV-5`/`RV-6` row's `33 / 31 / 52 / 34`, and
+  the paragraph naming the three closures and the four added rows.
+- **Task-note owner** (`docs/tasks/orchestrator-gui-v2.5.0.md`): the corrected ten
+  `RV-7` sites and six `RV-9` sites, the three `RV-8` sentences, the census row at
+  33, one landing row, and the section "The three carrier defects of the second
+  validation, closed at this landing".
 
 ## 4. What this file does not decide
 

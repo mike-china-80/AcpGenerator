@@ -38,6 +38,8 @@ MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
 RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
 NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
 REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+CHANGELOG = REPO_ROOT / "CHANGELOG.md"
+FLOOR_MODULE = TESTS_DIR / "test_v250_floor.py"
 
 #: One finding identifier of the review register (`RF-1` … `RF-21`).
 FINDING_RE = re.compile(r"\bRF-\d+\b")
@@ -357,6 +359,130 @@ class GateFigureTests(unittest.TestCase):
                 self.assertNotEqual(planted, text, "the plant must change the document")
                 found = {int(count) for count in self.DISCOVER_FIGURE.findall(planted)}
                 self.assertNotEqual(max(found), contracts.SUITE_FLOOR)
+
+
+def floor_declarations():
+    """``(assignment, assertion)``: the floor's two declarations, read from the module."""
+
+    lines = read(FLOOR_MODULE).splitlines()
+    assignment = next(line.strip() for line in lines if line.strip().startswith("FLOOR = "))
+    assertion = next(
+        line.strip() for line in lines if line.strip().startswith("self.assertEqual(FLOOR, ")
+    )
+    return assignment, assertion
+
+
+class FloorCitationTests(unittest.TestCase):
+    """`RV-9`: the floor is cited by its declarations, not by a line number.
+
+    Both documents cited the floor as `:54` and `:84`, and the same landing's two
+    rewritten docstring paragraphs moved those declarations to `:57` and `:87`:
+    `:54` had become `GATE_INTERPRETER = "3.14"`. A citation is a figure like any
+    other, so it is regenerated here from the module that carries it, and the
+    expected text is that module's own declaration - never the document's.
+    """
+
+    def test_both_documents_quote_the_floor_s_declarations(self):
+        assignment, assertion = floor_declarations()
+        number = f"self.assertEqual(FLOOR, {contracts.SUITE_FLOOR},"
+        self.assertIn(number, assertion, "the module states the floor in that assertion")
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT):
+            body = read(path)
+            with self.subTest(document=path.name):
+                self.assertIn(assignment, body, f"{path.name} must quote the assignment")
+                self.assertIn(number, body, f"{path.name} must quote the assertion")
+
+    def test_a_stale_floor_quote_reddens_the_row(self):
+        # The paired control: `RV-6`'s own stale quote, `FLOOR = 1953`, and a floor
+        # the tree no longer asserts. Both fail the comparison above on that
+        # document alone.
+        assignment, _ = floor_declarations()
+        text = read(NOTE_DOCUMENT)
+        self.assertIn(assignment, text, "the shipped row must be the one planted")
+        planted = text.replace(assignment, "FLOOR = 1953")
+        self.assertNotEqual(planted, text, "the plant must change the document")
+        self.assertNotIn(assignment, planted)
+        number = f"self.assertEqual(FLOOR, {contracts.SUITE_FLOOR},"
+        stale = text.replace(number, "self.assertEqual(FLOOR, 1953,")
+        self.assertNotEqual(stale, text, "the plant must change the document")
+        self.assertNotIn(number, stale, "the comparison above reddens on the planted floor")
+
+
+class CitationAnchorTests(unittest.TestCase):
+    """`RS-361`: every line anchor a document cites resolves in the module it names.
+
+    `RV-7`, `RV-8` and `RV-9` are one class - a document stating a figure, a commit
+    or a line that its own artefact contradicts - returned in four consecutive
+    rounds. This row reads the other half of that class: a `tests/x.py:1108`
+    anchor that a later landing moves out of the module it names. What it reads is
+    the anchor's existence, not its meaning: `:54` existed and held the wrong
+    declaration, which is why the floor's own two sites are held to their
+    declarations by :class:`FloorCitationTests` as well.
+    """
+
+    #: A line anchor a document states for a named module: `server.py:767`,
+    #: `tests/test_web_service.py:1108-1111`.
+    ANCHOR = re.compile(r"\b([\w/]+\.py):(\d+)(?:-(\d+))?")
+
+    #: The documents whose anchors this row resolves.
+    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, CHANGELOG)
+
+    #: Where a bare module name is looked up, in this order, so a name carried by
+    #: two directories resolves the same way on every run.
+    BASES = (REPO_ROOT, TESTS_DIR, TESTS_DIR / "support", REPO_ROOT / "orchestration",
+             REPO_ROOT / "orchestration" / "web", REPO_ROOT / "spec")
+
+    def resolve(self, name):
+        """The file a document's anchor names, or ``None``."""
+
+        for base in self.BASES:
+            candidate = base / name
+            if candidate.is_file():
+                return candidate
+        found = sorted(REPO_ROOT.rglob(name))
+        return found[0] if found else None
+
+    def anchors(self):
+        """``[(document, name, first, last)]`` over the four documents."""
+
+        found = []
+        for path in self.DOCUMENTS:
+            for match in self.ANCHOR.finditer(read(path)):
+                name, first, last = match.group(1), int(match.group(2)), match.group(3)
+                found.append((path.name, name, first, int(last) if last else first))
+        return found
+
+    def test_every_anchor_a_document_cites_is_a_line_its_module_carries(self):
+        anchors = self.anchors()
+        self.assertGreaterEqual(len(anchors), 40, "the documents must be read first")
+        for document, name, first, last in anchors:
+            with self.subTest(document=document, anchor=f"{name}:{first}"):
+                path = self.resolve(name)
+                self.assertIsNotNone(path, f"{document} cites {name}, which this tree lacks")
+                lines = len(read(path).splitlines())
+                self.assertLessEqual(first, lines, f"{document} cites {name}:{first}, past its end")
+                self.assertLessEqual(last, lines, f"{document} cites {name}:{last}, past its end")
+                self.assertLessEqual(first, last, f"{document} cites {name}:{first}-{last} backwards")
+
+    def test_a_stale_anchor_reddens_the_row(self):
+        # The paired control: the note's live anchor in `tests/test_web_service.py`
+        # moved past the end of that module reddens this row, and so does a module
+        # name the tree does not carry.
+        text = read(NOTE_DOCUMENT)
+        self.assertIn("tests/test_web_service.py:1108-1111", text)
+        planted = text.replace(
+            "tests/test_web_service.py:1108-1111", "tests/test_web_service.py:11088", 1
+        )
+        self.assertNotEqual(planted, text, "the plant must change the document")
+        lines = len(read(TESTS_DIR / "test_web_service.py").splitlines())
+        moved = [
+            int(one.group(2))
+            for one in self.ANCHOR.finditer(planted)
+            if one.group(1).endswith("web_service.py")
+        ]
+        self.assertIn(11088, moved)
+        self.assertEqual([anchor for anchor in moved if anchor > lines], [11088])
+        self.assertIsNone(self.resolve("test_web_service_gone.py"))
 
 
 class WorkingSpecFigureTests(unittest.TestCase):

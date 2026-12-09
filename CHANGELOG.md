@@ -113,15 +113,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tests/test_carrier_figures.CensusTableFigureTests` now parses every
   `` | `test_x` | N OK | `` row and compares it with the module's own `def test_`
   census, which reddens on the tester's `999 OK` plant; the four rows are
-  corrected and name the value each held at `a0b55f8`; and the two sentences the
+  corrected and name the value each held at `72b1cb0`; and the two sentences the
   tree contradicted (the note's "no other word of that module changed" and its
   `FLOOR = 1953` quote) now state the `9 +/7 −` over three hunks and the pair
-  `FLOOR = contracts.SUITE_FLOOR` at `:54` / `self.assertEqual(FLOOR, 1955, …)`
-  at `:84`. Two test rows were added — `tests/test_carrier_figures.py` 27 → 29 —
+  `FLOOR = contracts.SUITE_FLOOR` beside `self.assertEqual(FLOOR, 1955, …)`, both
+  named by declaration rather than by line (`RV-9`). Two test rows were added —
+  `tests/test_carrier_figures.py` 27 → 29 —
   and the floor rose from 1953 to **1955** in the same commit, with both
   documents' highest `Ran` reading held to it. Source: `spec/orchestrator_gui.md`,
   the working specification of the orchestrator web interface whose `R-OG-*`
   clauses land in this release.
+- The second validation's three carrier defects are closed, still without a
+  product-code change (`RV-7`, `RV-8`, `RV-9`): the pre-correction census
+  readings are the `72b1cb0` figures and `27 / 31 / 52 / 34` the `a0b55f8` ones,
+  named in all ten sites; the floor is cited by its declarations
+  (`FLOOR = contracts.SUITE_FLOOR` beside `self.assertEqual(FLOOR, 1959, …)`) in
+  the six sites that had cited `:54`/`:84`, and `FloorCitationTests` reads both
+  back from `tests/test_v250_floor.py` and plants `RV-6`'s stale quote;
+  `CitationAnchorTests` resolves every `module.py:NN` anchor the note, this
+  record, the register and this file state against the module it names; and the
+  three contradicted sentences now say two samples, name the note's own `RV-4`
+  row rather than a register row that never carried that sentence, and describe
+  what the census table does. Four test rows were added —
+  `tests/test_carrier_figures.py` 29 → 33 — and the floor rose from 1955 to
+  **1959** in the same commit.
 - The run page's step table declares one header per cell (`I4b`, `RF-14`): the
   `data-choice-for` column that names each attempt's pair now sits under
   `Agent and model`, so six cells stand under six `<th scope="col">` headers
