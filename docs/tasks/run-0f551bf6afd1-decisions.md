@@ -1533,3 +1533,8 @@ RF-12..RF-16, RF-18 and RF-19 close with plants that redden; RF-20 (S1-48 names 
 
 Accepted in dev with reservations after 2 returns:
 RV-5 and RV-6 close on their own reproductions (census table regenerated row by row, both plant directions redden, floor 1955 = AST census = runner), but the corrections ship three one-edit carrier defects of the same class: RV-7 attributes the pre-correction census readings to a0b55f8 where they held at 72b1cb0 (ten sites), RV-9 cites the floor at :54/:84 where the tree reads :57/:87 (six sites), RV-8 states three sentences the tree contradicts. I7 not accepted; P0-I6 unchanged. Tester and ITSO independently reproduce the closure and the same three defects; ITSO re-issues its withheld verdict at the unchanged blob, which blocks nothing in dev. Committed at 83227a5.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review 6 at 8f723d7: RV-14 closes on its own reproduction and every measurable carrier figure reproduces (gate 1959 OK/skipped=6, spec gate 143 OK, carrier figures 33 on both interpreters, blob 2d27b805/4702 pinned), but three low carrier defects of the release's recurring class remain and each is one edit for implement: RV-15 (the RV-14 row cites :417/:418 for rows that end at :418/:419, in three documents), RV-16 (the I7 cell states test_carrier_figures 23 where the tree carries 33 and the note's own census row says 33), RV-17 (the release record names five of the six skips). I7 not accepted; P0 and I1-I6 keep their verdicts. Tester returns the same three independently; ITSO issues its verdict at the unchanged blob with RS-372..RS-375 and closes RS-275. Committed at 5e260e8.
