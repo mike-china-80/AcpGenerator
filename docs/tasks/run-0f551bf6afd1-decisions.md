@@ -980,6 +980,105 @@ and three plants, `FAILED (failures=2)` / `FAILED (failures=1)` /
 
 No secret is recorded here, and none is committed.
 
+## 3n. Validation of `v2.5.0` at `8577345`: nine increments stand, `I7` returned
+
+Validated read-only at `85773451d01705ff8fa75e48ce3459b626966526` on
+`task/orchestrator-gui-v2.5.0`, phase `dev`, gate interpreter
+`.venv/Scripts/python.exe` **3.14.10**, census `/usr/bin/python3` **3.11.16**,
+`git status --porcelain` empty before and after. **No `orchestration/`, `spec/`,
+`old_spec/`, `agents/` or `tests/` byte was written by this step**: it reads the
+ten increments, their task note and their version document, and returns what
+does not reproduce. No secret is recorded here, and none is committed.
+
+The **spec gate** (`agents/team_lead.md` rule 11) has nothing to gate:
+`git diff --name-only e88590f HEAD -- spec/ old_spec/` is empty, so no
+specification moved since the previous validate (§3g) and this phase runs on the
+same blob — `2d27b805…f192` / 4702 lines, `pins.verdict()` = `pinned`, pin
+`9d3c7fb`. The gate suites were re-run anyway: `Ran 126`, `OK`.
+
+### Readings this step took itself (`L17`)
+
+| Reading | Command | Result |
+| --- | --- | --- |
+| Full gate | `.venv/Scripts/python.exe -m unittest discover -s tests` | `Ran 1955`, `OK (skipped=6)`, exit 0, **200.122 s** (one sample, `RS-349`) |
+| Floor, census, runner | `-m unittest tests.test_v250_floor`; `contracts.SUITE_FLOOR = 1955` | `Ran 3`, `OK` — 1955 = 1955 = 1955 = the runner's `Ran` |
+| Specification gate | `test_spec_truthup` `test_spec_blob_pin` `test_spec_authority` `test_release_docs` `test_carrier_figures` `test_v250_floor` | `Ran 126`, `OK` (`44 + 23 + 6 + 21 + 29 + 3`) |
+| Pin and blob | `pins.py`, `git show <rev>:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l` | `pinned`, `2d27b805…f192` / 4702, `PINNED_COMMIT = 9d3c7fb`; the four pin rows regenerate (`c0f48f4` `7e5988f4…`/4554, `7a30598` `e3c5db54…`/4662, `6541d59` `6020f2fd…`/4674, `9d3c7fb` `2d27b805…`/4702) |
+| Increment suites | each module by name | `test_web_runtime` 23 (4 skips), `test_web_server` 46, `test_orchestration_heartbeat` 5, `test_web_usage` 45 (1 skip), `test_web_service` 74, `test_web_providers` 34, `test_web_transcript` 32, `test_orchestration_choices` 21, `test_web_choices` 7, `test_web_pages` 39, `test_web_launch` 17, `test_web_themes` 12, `test_web_hygiene` 42, `test_web_limbs` 14 (1 skip), `test_design_checklist` 52, `test_design_asbuilt` 31 — every one `OK`, every one the figure its record states |
+| Census interpreter | `/usr/bin/python3 -m unittest tests.test_carrier_figures` | `Ran 29`, `OK` — a census, never a verdict (`BLK-GATE-CENSUS`, `RS-271`) |
+| Tree since the previous validate | `git diff --name-only e88590f HEAD` | `CHANGELOG.md`, seven files under `tests/`, and `docs/`; **no `orchestration/` byte** |
+
+### Criteria, one row per increment
+
+An increment already accepted in `dev` keeps that verdict for what it was
+accepted on; a criterion that does not reproduce here is a new finding, and a
+defect the implement step can fix keeps its increment open (`L16`).
+
+| Increment | Status | Evidence at `8577345` | Gap |
+| --- | --- | --- | --- |
+| `P0` | met | `test_spec_truthup` 44 green at the pinned blob; `S1-42`…`S1-46` at `old_spec/acpgen_and_monitor.spec:4061-4093`; `LAST_S1_ITEM = 48`; `pins.verdict()` = `pinned` | — |
+| `I1` | met with reservations | `test_web_runtime` 23 + `test_web_server` 46, `OK (skipped=4)`; `ServiceThread` at `orchestration/bridge.py:1328` with `start`/`stop`, `Heartbeat` at `state.py:1240` | `RS-276`, `RS-277`, `RS-313` (host limbs) |
+| `I2a` | met | `VF-1`/`RF-21` closed: `tests/test_web_service.py:1108-1111` asserts **set equality** both ways, `test_web_service` 74 and `test_web_usage` 45, `OK` | `RS-330` (carried) |
+| `I2b` | met with reservations | `VF-4` closed: `contracts.OLLAMA_MODEL_CELLS` at `tests/support/contracts.py:45`, `test_web_providers` 34; `VF-5` closed: the five web-action sentences in `test_design_checklist` 52 | `RS-333`, `RS-336`, `RS-337` |
+| `I3` | met with reservations | `test_web_transcript` 32; `orchestration/web/document.py` present; the run page, transcript page and plan answer their rows | `RS-281` |
+| `I4a` | met with reservations | `test_orchestration_choices` 21; `CHOICE_COLUMNS` at `orchestration/state.py:65`, `validate_choice`/`resolve_choices` at `:219`/`:242`; a half-migration is refused at `:443-444` | `RS-295`, `RS-303`, `RS-319` |
+| `I4b` | met | `test_web_choices` 7, `test_web_pages` 39; six headers over six cells and every `<label for>` resolved | — |
+| `I5` | met with reservations | `test_web_launch` 17; `VF-6` closed: `docs/design/as-built/launch-surface.md` exists and `AS_BUILT_PAGES` reads nine in `tests/test_design_asbuilt.py:50`, `test_design_asbuilt` 31 | `RS-338`, `RS-348` |
+| `I6` | met with reservations | `test_web_themes` 12 and `test_web_hygiene` 42; ten `[data-theme]` blocks in `orchestration/web/assets/app.css` | `RS-336`, `RS-337` |
+| `I7` | **not met** | the release record's figures regenerate (gate 1955, spec gate 126, the twelve increment suites), the pin table equals `pins.py` and the blob, the census table's 42 counted rows equal their modules — but the corrections it shipped state a wrong commit in ten sites, a stale line citation in six, and three sentences the tree contradicts | `RV-7`, `RV-8`, `RV-9`; `RS-357`, `RS-358`, `RS-360`, `RS-361` |
+
+### Version-document and task-note evidence for the approved scope
+
+| Document | What it must carry for the approved scope | Reading here |
+| --- | --- | --- |
+| `docs/releases/v2.5.0.md` | the delivered scope, a verification table whose rows regenerate, the review findings and the known limitations | the gate row reads 1955 (the floor), the specification-gate row reads `44 / 23 / 6 / 29 / 16 / 21`, the increment row reads `17 / 12 / 7 / 39 / 21 / 5 / 14 / 23 / 34 / 74 / 52 / 31` — **every one of those twelve was re-collected here and matches**; its `RV-5` row is accurate and stays. It carries two of the three returned defects: the floor citation (`RV-9`, its `:95`) and the register attribution (`RV-8`(b), its `:124-125`) |
+| `docs/tasks/orchestrator-gui-v2.5.0.md` | one deliverable table, the pin table, the census table, a verification row per landing, the known limitations | the pin table's four rows regenerate from the four commits; the census table's 42 counted rows equal an `ast` census of their modules and the 3.11.16 runner (29 / 31 / 52 / 34 for the four rows `RV-5` named); 28 rows that record `import error` or `failures=N` are read by nothing (`RS-357`) and the row set is unpinned (`RS-360`). It carries all three returned defects |
+| `CHANGELOG.md` | one entry per change under `[Unreleased]` | the `v2.5.0` entry carries the two landings; its `:116` repeats `RV-7` and its `:119-120` repeat `RV-9` |
+
+### The three returned defects, re-run here rather than taken on report
+
+| Finding | This step's command | Reading at this tree | Independent check |
+| --- | --- | --- | --- |
+| `RV-7` — the pre-correction census readings are attributed to the wrong commit | `git show <rev>:tests/<module>.py \| grep -c 'def test_'` for the four modules at `72b1cb0`, `a0b55f8`, `3e0beb8`; `grep -n "at \`a0b55f8\`"` over the note, `CHANGELOG.md` and this register | `72b1cb0` → **23 / 28 / 49 / 32**; `a0b55f8` → **27 / 31 / 52 / 34**; `3e0beb8` → 29 / 31 / 52 / 34. **Ten sites** quote the first set as the state at `a0b55f8`: note `:222`, `:281-282`, `:322`, `:323`, `:324`, `:360`; `CHANGELOG.md:116`; this register `:857`, `:865`, `:885` | the `tester` reaches the same four censuses with `ast` and lists the same ten sites (eleven lines); the release record `:95` and `CHANGELOG.md:111-112` are the accurate halves |
+| `RV-8` — three sentences the tree contradicts | `sed -n '246p'` of the note; `git grep -n "no other word" a0b55f8 -- docs/ CHANGELOG.md`; the census table's own rows | (a) `note:246`: "**one sample** … **202.5 s** and **197.6 s**, a spread of 4.9 s" — two timings and a spread are two samples, and `:245` says "two samples" for the same command; (b) `docs/releases/v2.5.0.md:124-125` names "the register's `RV-4` row", but the sentence lived at `note:194` and `git log -S` finds it in the register only from `e6658f8`, the review that quotes it; (c) `note:285-286`: "a row whose figure no command … regenerates carries its `BLK-` identifier instead of a number", against three of its own six failure rows that state a number with no `BLK-` id (`:342`, `:365`, `:367`) | the tester adds the second carrier of (b): this register contradicts itself at `:799` ("this file's `RV-4` row") and `RD-392` (`:934`, the note at `:194`), and the release record follows the wrong half |
+| `RV-9` — the floor cited at `:54`/`:84` | `grep -n "FLOOR" tests/test_v250_floor.py`; `git show a0b55f8:tests/test_v250_floor.py \| grep -n FLOOR` | HEAD reads **`57:FLOOR = contracts.SUITE_FLOOR`** and **`87: self.assertEqual(FLOOR, 1955, …)`**; `a0b55f8` read `54`/`84` with the `1953` literal. **Six sites**: note `:223`, `:246`; `docs/releases/v2.5.0.md:95`; `CHANGELOG.md:119-120`; this register `:858`, `:867` | the tester measures the same six, and finds that `note:223`'s quoted `grep` transcript (`54:`/`84:` beside the `1955` literal) **reproduces at no commit** — `a0b55f8`'s line numbers with HEAD's value — so the fix drops the transcript rather than renumbering it |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-403 | `I7` is **not met** and goes back to implement; `RV-7`, `RV-8`, `RV-9` are re-confirmed here by this step's own commands and by the `tester`'s independent `ast` censuses | a defect the implement step can fix keeps its increment open (`L16`), and the three are one-edit document corrections in files that step already writes; nothing the earlier validate or either review accepted is re-failed (`RD-351`) | — | `RS-358` |
+| RD-404 | the other nine increments keep their verdicts, and their suites were re-collected rather than trusted: `git diff --name-only e88590f HEAD` carries no `orchestration/` byte, so the code under them is the reviewed code | re-running a suite whose module did not move measures the same tree; the readings are recorded anyway so a later step can see they were taken (`L17`) | — | — |
+| RD-405 | the version document is accepted as the evidence of the approved scope, with two of the three returns inside it: its figures regenerate and its `RV-5` row is accurate, while its floor citation and its register attribution are `RV-9` and `RV-8`(b) | the Documentalist owns it, and `L16` sends a fixable sentence back instead of recording it as a limitation | — | — |
+| RD-406 | `RS-324` **closes**: the release document now names the `BLK-POSIX-MODE` and `BLK-AF-UNIX` limbs in a row of their own (`docs/releases/v2.5.0.md:90`, "named apart from the rows above") instead of inside a verified increment row | its reopen condition — "the skipped subtest is split out of the verified row" — is met at this tree | — | — (closes `RS-324`) |
+| RD-407 | the tree's own census reading is used as a census only: `/usr/bin/python3` `Ran 29`, `OK` for `test_carrier_figures` | 3.11.16 fails 21 + 34 rows on this host by design (`RS-271`), so its numbers are counts and never a verdict | — | — |
+| RD-408 | no question is put to the operator and nothing is escalated: the three returns are reversible document edits, their owners are this run's note and register writers, and `dev` blocks on neither a withheld verdict nor an advisory (`agents/team_lead.md` rule 10) | the choice this rule asks for is recorded here with its reason; nothing was bypassed that `prod` would keep (`RS-359` is the only security item and it is unchanged) | — | — |
+| RD-409 | the handover to implement names the exact edits and forbids the blanket ones: `a0b55f8` → `72b1cb0` only where the value is `23 / 28 / 49 / 32`; `:54`/`:84` → the declaration names or `:57`/`:87` only in the six current-tense sites; the quoted `grep` transcript at `note:223` is removed rather than renumbered; `docs/releases/v2.5.0.md:95` and `CHANGELOG.md:111-112` are already right and must not be swept | a blanket search-and-replace would re-break the two historical citations (`note:189`, `note:245`) and the release record's accurate halves — the class the four earlier carrier rounds were returned for | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-361` | no row reads a document's **citation**: the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answers nothing, and the same gap covers durations (`202.5 s`, `197.6 s`, no row reads a timing) — four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it |
+| `RS-358` | carried unchanged: the six current-tense floor citations are two digits stale until implement lands `RV-9` | note owner + documentalist + register owner | the six sites name the declaration or the corrected lines, and a row reads them |
+| `RS-357`, `RS-360` | carried unchanged: the census table's 28 non-pass rows are read by nothing, and its row set is not pinned | tester + note owner | each row's own condition |
+| `RS-324` | **closes** (see `RD-406`) | documentalist | — |
+| `RS-349`, `RS-301`, `RS-330`, `RS-333`, `RS-336`, `RS-337`, `RS-338`, `RS-348`, `RS-351`…`RS-356`, `RS-359`, `RS-344`…`RS-350`, `RS-325`, `RS-281`, `RS-295`, `RS-303`, `RS-319`, `RS-313`, `RS-276`, `RS-277`, `RS-271` | carried unchanged: this step writes no product, spec, test or dependency byte, so no condition it could meet has moved | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Implement** (`I7` only): `RV-7` ten sites (`a0b55f8` → `72b1cb0` where the value
+  is `23 / 28 / 49 / 32`), `RV-9` six sites (declaration names or `:57`/`:87`,
+  and the `note:223` transcript removed), `RV-8` three sentences ("two samples",
+  the note rather than the register, and the `BLK-` claim replaced by what the
+  table does). Suites are the ones above; the gate floor stays `1955`.
+- **Documentalist**: `docs/releases/v2.5.0.md:95` (floor citation) and `:124-125`
+  (register attribution); `CHANGELOG.md:116` and `:119-120`. `:111-112` and the
+  release record's `RV-5` row stay as they are.
+- **Register owner**: `:799` and `RD-392` disagree about where the "no other word"
+  sentence lived; `:857`, `:865`, `:885` carry `RV-7`, `:858` and `:867` carry
+  `RV-9`.
+
 ---
 
 ## 4. What this file does not decide

@@ -404,4 +404,50 @@ what it measured). The four families:
 | three `..._reddens_...` rows are self-plants | `test_a_changed_size_cell_reddens_the_row`, `test_a_changed_figure_reddens_the_pair` and `test_a_dropped_row_reddens_the_equality` prove the parser and the comparison inside the module that owns them; the evidence that the shipped rows redden is the shell plants of §"The review at `72b1cb0`" (`TN-4`) | tester | a plant is claimed as a plant of the shipped row without reverting the shipped line at a reviewed SHA | `RS-347`, opened by this landing with `RD-380` |
 | the console's key map says nothing about `/launch` | `docs/design/interaction-guidelines.md:300` describes the browser's tab order over the skip link, the navigation, the toggle and the page's own controls; the five pickers of `/launch` and their own order are not described, and the plan's `I5` cell names a key map (`RD-380`) | product_designer | a manual pass over a preview, or a keyboard row for `/launch`, recorded in the same guide | `RS-348`, opened by this landing |
 | the gate timing is a sample | the review read 210.220 s and the tester 212.459 s, against the `193.3–197.3 s` band this note records; no bound exists, and this landing's two samples are recorded beside them (`L6`) | tester | a bound stated with its samples and measured range | `RS-349`, carried from `RS-325` |
+| no row reads a document's citation | the eleven `RV-7` lines and the six `RV-9` lines are green in every suite, `grep -rn "a0b55f8\|72b1cb0\|:54\b\|:84\b" tests/` answers nothing, and no row reads a duration either; four consecutive rounds have returned nine carrier defects of this one class | tester + note owner + register owner | one row resolves each `:NN` anchor a document cites for a named module against that module, **or** the documents name declarations instead of line numbers and state the commit a reading belongs to beside it | `RS-361`, opened by the second validation (§"The second validation of `v2.5.0` at `8577345`") |
 
+## The second validation of `v2.5.0` at `8577345`: nine increments stand, `I7` returned
+
+Validated read-only at `85773451d01705ff8fa75e48ce3459b626966526`, phase `dev`,
+gate interpreter `.venv/Scripts/python.exe` 3.14.10, census `/usr/bin/python3`
+3.11.16; `git status --porcelain` empty before and after. No specification moved
+since the previous validate (`git diff --name-only e88590f HEAD -- spec/
+old_spec/` empty), so the phase ran on the same blob — `2d27b805…f192` / 4702,
+`pins.verdict()` = `pinned`, pin `9d3c7fb` — and the gate suites answered
+`Ran 126`, `OK`.
+
+| Increment | Status | Evidence at `8577345` | Gap |
+| --- | --- | --- | --- |
+| `P0` | met | `test_spec_truthup` 44 green at the pinned blob; `S1-42`…`S1-46` in the authority | — |
+| `I1` | met with reservations | `test_web_runtime` 23 (`4` skips) + `test_web_server` 46; `ServiceThread` `start`/`stop`, `Heartbeat` with its caller | `RS-276`, `RS-277`, `RS-313` |
+| `I2a` | met | `tests/test_web_service.py:1108-1111` asserts set equality both ways (`VF-1` closed); `test_web_service` 74, `test_web_usage` 45 (`1` skip) | `RS-330` |
+| `I2b` | met with reservations | `contracts.OLLAMA_MODEL_CELLS`; `test_web_providers` 34, `test_design_checklist` 52 (`VF-4`, `VF-5` closed) | `RS-333`, `RS-336`, `RS-337` |
+| `I3` | met with reservations | `test_web_transcript` 32; `orchestration/web/document.py` | `RS-281` |
+| `I4a` | met with reservations | `test_orchestration_choices` 21; `CHOICE_COLUMNS`, `validate_choice`, `resolve_choices`, the half-migration refusal | `RS-295`, `RS-303`, `RS-319` |
+| `I4b` | met | `test_web_choices` 7, `test_web_pages` 39; six headers over six cells, every `<label for>` resolved | — |
+| `I5` | met with reservations | `test_web_launch` 17; `docs/design/as-built/launch-surface.md` and `AS_BUILT_PAGES` nine (`VF-6` closed) | `RS-338`, `RS-348` |
+| `I6` | met with reservations | `test_web_themes` 12, `test_web_hygiene` 42; ten `[data-theme]` blocks | `RS-336`, `RS-337` |
+| `I7` | **not met** | the figures regenerate — gate `Ran 1955`, `OK (skipped=6)`, exit 0 in 200.122 s; the twelve increment suites collect `17 / 12 / 7 / 39 / 21 / 5 / 14 / 23 / 34 / 74 / 52 / 31`; the pin table equals `pins.py`; the census table's 42 counted rows equal their modules — but the corrections ship `RV-7`, `RV-8` and `RV-9` | `RV-7`, `RV-8`, `RV-9`; `RS-357`, `RS-358`, `RS-360`, `RS-361` |
+
+The version document, [`docs/releases/v2.5.0.md`](../releases/v2.5.0.md), carries
+the approved scope: its gate row reads 1955, its specification-gate row
+`44 / 23 / 6 / 29 / 16 / 21`, its increment row the twelve readings above, and
+every one of those was re-collected here and matches. Two of the three returned
+defects are inside it — the floor citation (`RV-9`, `:95`) and the register
+attribution (`RV-8`(b), `:124-125`) — and its `RV-5` row is accurate and stays.
+This note carries all three: `:222`, `:281-282`, `:322`…`:324`, `:360` and
+`CHANGELOG.md:116` for `RV-7`; `:223` and `:246` for `RV-9` (with a quoted `grep`
+transcript that reproduces at no commit); `:246`, `:285-286` for `RV-8`.
+
+Reproductions re-run here rather than taken on report (`L17`): the four modules
+read `23 / 28 / 49 / 32` at `72b1cb0` and `27 / 31 / 52 / 34` at `a0b55f8`; the
+floor reads `:57`/`:87` at HEAD and `:54`/`:84` at `a0b55f8`; the three sentences
+are contradicted by `:245`'s own "two samples", by `git log -S"no other word"`
+answering only from `e6658f8`, and by three of the census table's six failure
+rows. The `tester` reproduced all three with its own `ast` censuses and added
+`note:222` and the register's `:857` / `:885` to the `RV-7` site list, and the
+register's `:799` / `RD-392` contradiction to `RV-8`(b). `RS-324` closes: the
+release document now
+names the skipped limbs in a row of their own. The decisions and reservations of
+this step are `RD-403`…`RD-409` and `RS-361` in
+[the register](run-0f551bf6afd1-decisions.md).
