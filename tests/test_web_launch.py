@@ -758,7 +758,7 @@ class CatalogueTests(unittest.TestCase):
             def communicate(self, timeout=None):
                 return b"m1\nm2\n", b""
 
-        self.assertIsNone(bridge.listing_models("claude", spawn=Stub))
+        self.assertIsNone(bridge.listing_models("qwen", spawn=Stub))
         self.assertIsNone(bridge.listing_models("codex", spawn=Stub))
         self.assertEqual(calls, [], "no subcommand that this host does not have")
         self.assertEqual(
@@ -1071,7 +1071,7 @@ class ListingChildTests(unittest.TestCase):
     def test_a_kind_with_no_listing_command_does_not_erase_a_measurement(self):
         """`F14`: the three outcomes are told apart - this one is "no command"."""
 
-        self.assertEqual(bridge.listing_reading("claude")[2], bridge.LISTING_NO_COMMAND)
+        self.assertEqual(bridge.listing_reading("qwen")[2], bridge.LISTING_NO_COMMAND)
         self.assertEqual(
             bridge.listing_reading("opencode", spawn=lambda *a, **k: None,
                                    resolve=lambda name: "")[2],
@@ -1221,21 +1221,21 @@ class RoleSectionTests(unittest.TestCase):
         shipped = self.body()
         self.assertNotIn('data-role-part="model" value="" disabled', shipped)
         self.assertNotIn("cannot run a role on a model", shipped)
-        incapable = [("claude", True, "")]
+        incapable = [("qwen", True, "")]
         with mock.patch.object(views_json, "launch_agents", return_value=incapable):
             body = server.render_launch_page(
                 "127.0.0.1:1", "OK", roles=("analyst",)
             )
-        self.assertIn('<option value="claude" disabled>', body)
+        self.assertIn('<option value="qwen" disabled>', body)
         self.assertIn(
             "cannot run a role on a model other than its session", body
         )
         self.assertIn(
             'data-role="analyst" data-role-part="model" value="" disabled', body
         )
-        self.assertEqual(body.count("<span class=\"reason\">Disabled: The claude client"),
+        self.assertEqual(body.count("<span class=\"reason\">Disabled: The qwen client"),
                          1, "one sentence, on the role's own controls")
-        self.assertTrue(state.role_pair_refusal("claude"))
+        self.assertTrue(state.role_pair_refusal("qwen"))
         self.assertEqual(state.role_pair_refusal("vibe"), "")
 
     def test_the_summary_is_keyboard_reachable_and_sized(self):

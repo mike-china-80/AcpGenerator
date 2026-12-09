@@ -659,23 +659,23 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         if details["present"] else
         "<p>The raw view appears once this attempt has a transcript.</p>"
     )
-    produced = views_json.NOT_RECORDED
+    produced = interface = views_json.NOT_RECORDED
     if attempt_id is not None:
         try:
             attempt = store.attempt(attempt_id)
         except views.WorkflowError:
             attempt = None
         if attempt is not None:
-            produced = views_json.choice_text(
-                attempt["agent"] if "agent" in attempt.keys() else None,
-                attempt["model"] if "model" in attempt.keys() else None,
-            )
+            # `R-OG-32.2`: the second line says how the attempt was driven and which
+            # model served it; both read as `not recorded` on an attempt that has none.
+            produced = views_json.choice_text(attempt.get("agent"), attempt.get("model"))
+            interface = views_json.interface_text(attempt.get("interface"), attempt.get("model_resolved"))
     body = (
         f"<h2>Transcript of {_escape(run_id)}, {_escape(step)}"
         + (f", attempt {_escape(attempt_id)}" if attempt_id is not None else "")
         + "</h2>"
         f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
-        f"Produced by: {_escape(produced)}</p>"
+        f"Produced by: {_escape(produced)}<br>{_escape(interface)}</p>"
         f'<div class="transcript" id="transcript" data-transcript-for="'
         f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
         f"{markup}{absent}</div>"

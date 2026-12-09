@@ -379,8 +379,8 @@ class RoleChoiceTests(unittest.TestCase):
 
         before = len(self.store.list_runs())
         with self.assertRaises(state.WorkflowError) as caught:
-            self.create({"developer": ("claude", "sonnet")})
-        self.assertEqual(str(caught.exception), state.ROLE_PAIR_REFUSAL.format(kind="claude"))
+            self.create({"developer": ("qwen", "sonnet")})
+        self.assertEqual(str(caught.exception), state.ROLE_PAIR_REFUSAL.format(kind="qwen"))
         self.assertEqual(len(self.store.list_runs()), before, "no run was created")
         run_id = self.create({"developer": ("vibe", "large-1")})
         self.assertEqual(
@@ -389,7 +389,7 @@ class RoleChoiceTests(unittest.TestCase):
         )
 
     def test_the_command_line_refuses_that_pair_in_one_error_line(self):
-        """The CLI limb: `--role role:claude:sonnet` prints one `Error: ` line.
+        """The CLI limb: `--role role:qwen:sonnet` prints one `Error: ` line.
 
         Driven through `main`, not through the resolver, because the clause asks for
         the console's own line: one line, the same sentence the form renders, and no
@@ -412,14 +412,14 @@ class RoleChoiceTests(unittest.TestCase):
             with mock.patch.object(sys, "stderr", stderr):
                 code = main_module.main(
                     ["start", "spec/orchestrator_gui.md",
-                     "--role", "developer:claude:sonnet"],
+                     "--role", "developer:qwen:sonnet"],
                     workspace=workspace,
                 )
             self.assertEqual(code, 1)
             lines = [line for line in stderr.getvalue().splitlines() if line.strip()]
             self.assertEqual(len(lines), 1, lines)
             self.assertEqual(
-                lines[0], f"Error: {state.ROLE_PAIR_REFUSAL.format(kind='claude')}"
+                lines[0], f"Error: {state.ROLE_PAIR_REFUSAL.format(kind='qwen')}"
             )
             self.assertEqual(
                 sqlite3.connect(workspace / ".acp-orchestrator" / "state.sqlite3")

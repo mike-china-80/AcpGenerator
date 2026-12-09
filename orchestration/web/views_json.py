@@ -388,6 +388,23 @@ def run_detail(store, run_id):
 NOT_RECORDED = "not recorded"
 
 
+def interface_text(interface, model_resolved):
+    """The second line of an attempt's origin (`R-OG-32.2`): how it was driven.
+
+    ``Interface used: headless stream-json · model served: claude-opus-5-5``. An
+    attempt that recorded neither (a legacy one, or a backend that names none) is
+    `not recorded`, never an invented interface; the model part is left out when
+    the agent reported none.
+    """
+
+    if not interface:
+        return NOT_RECORDED
+    text = f"Interface used: {interface}"
+    if model_resolved:
+        text += f" · model served: {model_resolved}"
+    return text
+
+
 def choice_text(agent, model):
     """The one phrase a page shows for a stored pair (`R-OG-20.3`).
 

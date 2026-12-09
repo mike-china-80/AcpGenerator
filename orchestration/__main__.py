@@ -14,9 +14,12 @@ from . import delivery as delivery_module
 from . import sandbox as sandbox_module
 from . import views
 from .backends import (
-    AGENT_KINDS, AGENT_STEPS, Codex, VibeAcp, acp_steps, agent_server_command,
+    AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, acp_steps, agent_server_command,
     default_agent_kind, parse_outcome, run_acp, step_prompt,
 )
+
+#: The kind a registered worker agent carries, by backend (`agents.SIGNATURES`).
+WORKER_KINDS = {"vibe": "vibe-acp", "codex": "codex-app-server", "claude": "claude"}
 
 from . import backends as backends_module
 from .mcp import serve
@@ -109,6 +112,9 @@ def parser():
     kinds = create.add_subparsers(dest="kind", required=True)
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
     kinds.add_parser("codex").add_argument("request")
+    kinds.add_parser(
+        "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
+    ).add_argument("request")
     kinds.add_parser("acp").add_argument("manifest", type=Path)
     for kind_parser in kinds.choices.values():
         kind_parser.add_argument(
@@ -410,6 +416,26 @@ def _chosen(row, column):
     return value or None
 
 
+def _record_interface(store, attempt_id, agent):
+    """Record the interface this attempt was driven through (`R-OG-32.2`).
+
+    Best effort by design: a backend that names no interface (a test double) records
+    nothing, and a refused value never fails the step it describes.
+    """
+
+    interface = getattr(agent, "interface", None)
+    if not isinstance(interface, str) or not interface:
+        return
+    served = getattr(agent, "model_served", None)
+    try:
+        store.record_interface(attempt_id, interface, served if isinstance(served, str) else None)
+    except WorkflowError:
+        try:
+            store.record_interface(attempt_id, interface, None)
+        except WorkflowError:
+            pass
+
+
 def execute_step(store, workspace, run, step, attempt_id, operator_answers=None):
     """Run one step attempt; returns (status, result, questions) where questions
     are the operator decisions the agent asked for in its OUTCOME (if any)."""
@@ -423,7 +449,6 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
             status, result = run_acp(workspace, json.loads(step["args"]))
             return status, result, []
 
-        prompt = step_prompt(store, run, step, operator_answers)
         transcript = None
         try:
             transcript = TranscriptWriter(
@@ -443,12 +468,18 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     "machine. No other agent was used."
                 ), []
             kind = agent_choice
-        elif run_kind in ("vibe", "codex"):
-            kind = run_kind  # the run's kind selects the ACP backend explicitly
+        elif run_kind in AGENT_KINDS:
+            kind = run_kind  # the run's kind selects the backend explicitly
         else:
             kind = default_agent_kind()
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
+        if kind == "claude" and agent_server_command("claude") is None:
+            # `R-OG-32.1`: no silent fallback to another agent.
+            return "failed", (
+                "The step's agent claude is not installed on this machine. "
+                "No other agent was used."
+            ), []
         if model_choice:
             # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
             # model it no longer carries, by name. A catalogue this build has not
@@ -464,7 +495,9 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 # agent's own default would be the silent substitution the clause
                 # forbids.
                 return "failed", refusal, []
-        backend = VibeAcp if kind == "vibe" else Codex
+        prompt = step_prompt(store, run, step, operator_answers, agent=kind)
+        # Looked up at call time, by name, so a test double bound to one name is honoured.
+        backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
         # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
         # worktree and gets the default-deny allowlist plus this run's display
         # grant, handed here and then to Popen's cwd and env; any other run keeps
@@ -481,12 +514,16 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         backend_arguments = {"transcript": transcript, "env": child_env}
         if model_choice:
             backend_arguments["model"] = model_choice
+        if kind == "claude":
+            # The headless CLI takes its permission mode on the command line, so the
+            # write access of the step is known before the child starts.
+            backend_arguments["write"] = step["name"] == "implement"
         with backend(child_workspace, **backend_arguments) as agent:
             worker_agent = store.register_worker_agent(
                 run_id, attempt_id, getattr(agent.process, "pid", None),
                 agents_module.mask_command(" ".join(agent.command)),
                 endpoint=json.dumps(agent.command),
-                kind="vibe-acp" if kind == "vibe" else "codex-app-server",
+                kind=WORKER_KINDS[kind],
             )
             try:
                 previous_session = step["thread_id"] if step["status"] == "stopped" else None
@@ -496,6 +533,7 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                         store.record_context(attempt_id, previous_session)
                     return "stopped", "Stop requested before the agent turn started.", []
                 store.record_context(attempt_id, session_id)
+                _record_interface(store, attempt_id, agent)
                 started = True
                 status, result = agent.run(
                     session_id, prompt, stopped=lambda: store.run(run_id)["paused"],
@@ -518,6 +556,7 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                             child_workspace, run, step["name"], result)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
+                _record_interface(store, attempt_id, agent)  # now with the served model
                 store.clear_worker_agent(worker_agent)
     except (WorkflowError, OSError, KeyError, ValueError) as exc:
         return ("uncertain" if started else "failed"), str(exc), []
@@ -863,6 +902,8 @@ def main(argv=None, workspace=None):
             raise WorkflowError("Codex runs require .codex/config.toml at the repository root.")
         if args.action == "create" and args.kind == "vibe" and agent_server_command("vibe") is None:
             raise WorkflowError("vibe runs require the vibe-acp executable on PATH.")
+        if args.action == "create" and args.kind == "claude" and agent_server_command("claude") is None:
+            raise WorkflowError("claude runs require the Claude Code CLI (claude) to be installed.")
         if args.action == "transcript":
             if args.external is not None:
                 if args.run is not None or args.step is not None or args.attempt is not None:
@@ -920,7 +961,7 @@ def main(argv=None, workspace=None):
                 )
                 print(args.run)
             if args.action == "create":
-                if args.kind in ("vibe", "codex"):
+                if args.kind in AGENT_KINDS:
                     if not args.request.strip():
                         raise WorkflowError(f"Provide the {args.kind} task request.")
                     # §18 resume-not-duplicate: a request that already has a local
