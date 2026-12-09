@@ -256,6 +256,96 @@ Reservations this attempt opens, in the same form as the table below:
 
 ---
 
+## 3d. Review of `fa9c445`: the increments delivered so far
+
+Reviewed read-only at `fa9c445b9dcf139ac07323f6605be50d9e970072`, gate interpreter
+`.venv/Scripts/python.exe` 3.14.10, `git status --porcelain` empty before and
+after. Scope: the `I1` repair, `I4a`, `I4b`, `I5`, `I6`, `I7` and the carrier
+findings `RF-5`…`RF-11` of §3b. The plan's remaining increments are owed and are
+**not** findings; the review judges what is delivered.
+
+The tester and the ITSO reviewed independently in separate sessions; every
+deciding finding below was then re-reproduced by the reviewer rather than taken
+on report (`L17`), and the two contributors' new reservation numbers collided
+(both opened at `RS-296`) — this carrier is the single namespace (`RD-332`).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-327 | `I1` is **repaired and accepted**: `RF-1`…`RF-4` are closed | each defect's own reproduction was re-run at `fa9c445` and each claimed plant reddens: `RF-1` start-only fails 0 in 12 where `c41d77c` failed 3 in 6; `RF-2`'s three-console transcript runs and passes on a real `AF_UNIX` socket (`/usr/bin/python3` 3.11.16) and the bound gate's removal reddens it; `RF-3`'s `ready` removal reddens `test_start_answers_with_the_bind_outcome_settled`; `RF-4`'s scan answers a production caller and disabling the block reddens two rows. Three consecutive clean full gates at this one SHA (199.3 s, 190.2 s, 195.9 s) close `RS-290` | — | — |
+| RD-328 | `P0`, `I2a`/`I2b`, `I3` stay **accepted with reservations** at `RD-314` | a later step does not re-fail a result accepted in `dev`; nothing in this delta changes their evidence | — | RS-275 |
+| RD-329 | `I4a`, `I5` and `I6` are **accepted with reservations**; `I4b` is **not accepted** on `RF-14` | `test_orchestration_choices` 21, `test_web_launch` 17, `test_web_themes` 12 and `test_web_choices` 7 run green with their plants, and the store, argv and CSS seams are as `R-A-60`/`R-OG-20.2`/`18.1` state; the run page's step table ships one column with no header | — | RS-308, RS-310 |
+| RD-330 | `I7` is **not accepted**: the release record's own verification table and the note's census sentence do not regenerate, and one figure the run itself minted is stale | `RF-12`, `RF-15` and `RF-16` are measured facts about documents this run wrote; a figure that cannot regenerate is the `L1`/`RF-8`/`RF-10` class the plan raised a floor against | — | RS-301, RS-309, RS-311, RS-312 |
+| RD-331 | The ITSO verdict at the `S1-48` blob is **issued and withheld**, binding `fa9c445` / `2d27b805…f192` / 4702 | `RS-275` is answered: the verdict owed by `RD-297` now exists. It is withheld for one **Critical** (`RS-296`) and one **High** (`RS-297`) that are unmeasured on this host. In `dev` a withheld verdict blocks nothing (`agents/team_lead.md` rule 10, `agents/itso.md` §3), and it is **not** by itself a review failure: the findings above are | — | RS-296…RS-307 |
+| RD-332 | The two contributors' new reservations are renumbered into one namespace: the tester's four become `RS-308`…`RS-311`, the ITSO's keep `RS-296`…`RS-307`, and `RS-312` is the reviewer's own | two independent sessions opened `RS-296` for different findings, and a carrier with two rows for one id cannot be reopened by measurement | — | — |
+| RD-333 | This step writes **this carrier alone**; no `spec/`, `old_spec/` or `agents/` byte is written | `RD-317`'s precedent: a write here would move the authority blob a fourth time inside the run and void the verdict the step just issued; the two text findings (`RF-16`, `RF-17`) go to the `spec_specialist` with their regeneration commands | — | RS-301, RS-312 |
+| RD-334 | The next attempt closes the five blocking findings by re-running the reproductions below; nothing else in the delivered increments requires rework | `L16`/`L17`: a defect the implement step can fix still fails review, and a finding closes only by re-running its original reproduction at the reviewed SHA | — | — |
+
+### Review findings
+
+Blocking means a defect the implement step can fix (`L16`); each carries its
+reproduction, so a later attempt closes it by running that command (`L17`).
+
+| ID | Increment | Finding | Reproduction | Owner | Blocking |
+| --- | --- | --- | --- | --- | --- |
+| **RF-12** | `I7` | **Blocking.** `docs/releases/v2.5.0.md:83` claims ``test_spec_truthup`` **45** and ``test_carrier_figures`` **12**; the tree runs **44** and **11**, and no row of `tests/test_carrier_figures.py` regenerates either figure, so the release record cannot redden on its own table | `.venv/Scripts/python.exe -m unittest tests.test_spec_truthup tests.test_carrier_figures` → `Ran 44` and `Ran 11`; `grep -c "def test_" tests/test_carrier_figures.py` → 11 | note owner + documentalist | yes |
+| **RF-13** | `I1` carrier | **Blocking.** The note's `RF-1` row (`docs/tasks/orchestrator-gui-v2.5.0.md:72`) records `Ran 55` for the command beside it; the command runs **69** (23 + 46) and has since `c41d77c` | `.venv/Scripts/python.exe -m unittest tests.test_web_runtime tests.test_web_server` → `Ran 69 … OK (skipped=4)` | note owner | yes |
+| **RF-14** | `I4b` | **Blocking.** The run page's step table emits five `<th scope="col">` (`orchestration/web/server.py:549-551`) and six `<td>` per row (`step_rows`): the `data-choice-for` column `I4b` added has no header, so the pair is served in an unlabelled cell | `render_run_page` over a seeded run: five header cells, six body cells on the first row; `grep -n 'th scope="col"' orchestration/web/server.py` → 549-551 | developer | yes |
+| **RF-15** | `I7` | **Blocking (missing evidence).** The note contradicts itself and neither statement is delivered: line 110 says "the 3.11.16 census with its per-module table (below)", line 120 says "the per-module cause table remains owed", and no table exists. `RS-271`'s reopen condition is unmet while `I7` is declared delivered | `grep -n "per-module" docs/tasks/orchestrator-gui-v2.5.0.md` → 110, 120 only; no census table in the note | note owner + tester | yes |
+| **RF-16** | `I7` | **Blocking.** The request document and its mirror still state the amendment set the run has outgrown: "The authority's amendment set is `S1-42` to `S1-46`" (`spec/orchestrator_gui.md:123`, `spec/orchestrator_gui.fr.md:134`), where the run wrote `S1-47` and `S1-48` and `tests/support/contracts.py:82` declares `LAST_S1_ITEM = 48` | `grep -n "S1-42. to .S1-46" spec/orchestrator_gui.md spec/orchestrator_gui.fr.md` → both files; `grep -n LAST_S1_ITEM tests/support/contracts.py` → 48 | spec_specialist + documentalist | yes |
+| RF-17 | `I7` authority text | `S1-48` names two regeneration commands; the second, ``grep -c '^orchestration/web/*.py'``, reads **0** against the committed list (``'^orchestration/web/.*\.py'`` reads 7). The figure is right, its command is not | `git show HEAD:old_spec/acpgen_and_monitor.spec > /tmp/a.spec; grep -c '^orchestration/web/*.py' /tmp/a.spec` → 0; `…'^orchestration/web/.*\.py'` → 7 | spec_specialist | no (needs the next blob) |
+| RF-18 | `I1` carrier | The note (line 75) says the `RF-4` scan "now answers `state.py` and `__main__.py`"; the re-run answers `orchestration/state.py:1279` only, because the production caller is `with Heartbeat(...)`, not a `.heartbeat(` call | `grep -rn "\.heartbeat(" --include=*.py . \| grep -v "^./tests/"` → one line | note owner | no |
+| RF-19 | `I5` coverage | No test binds `<label for>` to a control `id`: re-pointing `for="apply-to-all"` at a non-existent id leaves `test_web_launch` green at 17 | mutation in a copy: `for="apply-to-all"` → `for="apply-to-all-x"`; `test_web_launch` still 17 OK | tester | no |
+
+### What reproduced as claimed
+
+`Ran 1918 … OK (skipped=6)`, exit 0, three consecutive full runs at `fa9c445`
+(199.3 s, 190.2 s, 195.9 s) — `RF-1`'s red does not return and `RS-290` closes;
+the AST census reads 1918 = `FLOOR` = the runner's `Ran` (`RF-8` closed); a copy
+with one `def test_` deleted reddens the floor (`1917 not greater than or equal
+to 1918`); `test_web_runtime` 23 (`4` skips), `test_web_launch` 17,
+`test_web_themes` 12, `test_web_choices` 7, `test_orchestration_choices` 21,
+`test_orchestration_heartbeat` 5, `test_web_limbs` 14 (`1` skip),
+`test_web_transcript` 32, `test_web_usage` 45 (`1` skip), `test_spec_blob_pin`
+23, `test_spec_authority` 6, `test_static_scans` 16 (under `discover`),
+`test_release_docs` 21, `test_v250_floor` 3; the four authority pins regenerate
+(`7e5988f4…`/4554, `e3c5db54…`/4662, `6020f2fd…`/4674, `2d27b805…f192`/4702),
+`pins.verdict()` = `pinned`, `PINNED_COMMIT = 9d3c7fb`, and each pin commit
+touches `orchestration/pins.py` alone (`7a30598`, `6541d59`, `c2c7476`);
+`grep -c '^orchestration/web/'` = 7 and `grep -c '^orchestration/'` = 24, so
+`RF-10` is closed; `RF-5`, `RF-6`, `RF-7`, `RF-9`, `RF-11` close on the note's
+new rows and on `tests/test_web_limbs.py` with their plants; no test file is
+deleted and no per-module count lowered between `c41d77c` and `fa9c445`
+(1834 → 1918 test methods).
+
+### Reservations opened or changed by this review
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-296 | `pip==26.2.1` sits inside `CVE-2026-133949`'s affected range (`lessThan 26.2.2`, CVSS 9.3, EPSS 0.0058); hash pinning and the interpreter mitigate but do not cover `pip install -e .` | developer | the lock is regenerated at `pip ≥ 26.2.2` and the gate re-run at the new lock |
+| RS-297 | On `nt` the endpoint sits inside the workspace with no measured mode and `peer_refusal` fails open, so any local account can issue the confirmed mutations | developer + architect | a real `AF_UNIX` peer on `nt` runs the endpoint and peer rows, or the `nt` surface refuses mutations (`RS-284` restated) |
+| RS-298 | Five of the six mutating classes write no `audit` row; `bridge.py:602` is the only `store.audit(` call | developer + spec_specialist | `R-A-63` is in force and a test asserts one row for all six (`RS-288`) |
+| RS-299 | One `confirm: true` covers a weights delete, a registry download and a provider CLI spawn; the gesture is not a credential | architect + spec_specialist | the service token is required for destructive verbs, or the acceptance is recorded (`RS-260`) |
+| RS-300 | `endpoint_is_live` probes a socket that may be bound but not yet listening, and `start()` ignores `ready.wait()`'s result, so a slow bind leaves `error=None, bound=False` | developer | the endpoint is published atomically, or a plant reddens on the reversal (`RS-270`) |
+| RS-301 | `S1-48`'s second regeneration command reads 0 where the figure is 7 (`RF-17`) | spec_specialist | both commands named in the clause reproduce 7 and 24 at the next blob (`RS-291`) |
+| RS-302 | `R-OG-8.1` is stated twice with different content (three action classes in the blob, six in the request) and the blob carries `R-OG-18`/`R-OG-20` by reference only | spec_specialist + tester | one text, and the ids present or the claim removed (`RS-286`) |
+| RS-303 | A model name reaches the sidecar key and the Ollama payload with only a non-empty check (`bridge.py:1194-1203`); no traversal reproduced | developer | `state.validate_choice` is applied at the model action |
+| RS-304 | The sidecar key scan asserts absence of strings it never planted and then skips on `BLK-POSIX-MODE` | tester | a key is planted in the payload before the write, and the mode limb is its own row |
+| RS-305 | The run plan is read through `_safe_component` but a symlink is followed; unreproducible here (symlink creation refused) | developer | resolved containment as in `transcripts.transcript_path`, measured on a POSIX host |
+| RS-306 | `tests/test_web_security.py:385-399` states the inverse of `R-OG-8.3` ("redaction happens at read, not at write") while the writer masks at write | tester | the row is reworded to the read-side legacy case |
+| RS-307 | `RS-289` is narrowed and `RS-292`'s interpreter limb closed: NVD, OSV record, EPSS and PSF were consulted directly with timestamps, the GitHub Advisories API, the KEV JSON feed, the 3.14.11 changelog and OSV package queries were unreachable, and `3.14.10` is a security release not superseded by a later one | itso | the four unreachable feeds are fetched and timestamped at one commit |
+| RS-308 | The run page's step table ships an unlabelled column (`RF-14`) | developer + tester | a test asserts header/cell parity per row and reddens when the choice cell loses its header |
+| RS-309 | No row regenerates the release record's verification table, so two false figures shipped green (`RF-12`) | tester + documentalist | a carrier row parses `docs/releases/v2.5.0.md`'s table and reddens on a changed digit |
+| RS-310 | `<label for>` → control-`id` binding is unguarded (`RF-19`) | tester | a scan resolves every `for="…"` to an `id`, with its plant |
+| RS-311 | `RS-271`'s per-module 3.11.16 census table is still owed after `I7` declared delivered (`RF-15`) | note owner + tester | the table exists, one row per module with its cause and its `BLK-*`/`RS-` id |
+| RS-312 | The request document and its mirror name `S1-42`…`S1-46` as the amendment set (`RF-16`) | spec_specialist + documentalist | both rows name the run's last write, `S1-48` |
+
+Answered and closed by this review: `RS-275` (verdict issued at the `S1-48`
+blob), `RS-282` and `RS-283` (plants red), `RS-290` (three consecutive clean
+gates at one SHA), `RS-279` (the inverted refusal scan and its plants),
+`RS-289` (narrowed to four feeds, recorded) and `RS-292`'s interpreter limb.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
