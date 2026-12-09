@@ -474,3 +474,8 @@ The `prod` answers to the questions above; the twelve typed-request, `nt`,
 source-3, AAA-contrast, per-CLI model-selection and design-vocabulary items
 belong to the next run's OD report, which the `spec_specialist` folds in under
 the blob-pin procedure. No secret is recorded here, and none is committed.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+RF-12..RF-16, RF-18 and RF-19 close with plants that redden; RF-20 (S1-48 names a carrier row that does not exist) and RF-21 (test_web_service.py:1103 still a subset assertion the plan named and RD-295 records as raised) block I7 and I2a; RF-17 stays open as RS-301, and the ITSO verdict is restated as issued and withheld over an unchanged blob, which blocks nothing in dev.
