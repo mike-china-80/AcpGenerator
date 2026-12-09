@@ -98,6 +98,8 @@ in its own worktree and sub-branch, up to --max-parallel N (default 20, 1 = sequ
 Merge one task at a time with --no-ff; a conflict goes to the Project Lead agent; a failed
 task blocks only its dependents; resume runs only tasks not merged.
 Show the tasks on the run page, with no inert control and no horizontal scrollbar.
+Implement section 24 (R-OG-24.1 to R-OG-24.7): --project PATH, the projects allow-list, the project's
+profile overrides and its VERSION file, so the console can work on another git repository.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.

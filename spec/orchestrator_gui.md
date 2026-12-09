@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -910,3 +910,56 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   scratch repository, and SHALL not require any provider. The suite SHALL include a
   plant that raises the concurrency above `N` and one that merges two tasks
   together, each reddening a check. *Check:* both plants fail the suite.
+
+### 24. Another project as the target (R-OG-24)
+
+- R-OG-24.1 A run SHALL be able to work on another git repository, the **target
+  project**: `--project PATH` at creation on the command line and a "Project"
+  field in the launch window (inside the collapsed section of R-OG-20.6); without
+  it the target is the console's own checkout, as before. The path SHALL be an
+  existing git repository with a clean working tree and an `origin` that can be
+  reached; otherwise the creation is refused with one `Error: ` line, no run and no
+  branch created. *Check:* a scratch repository is accepted; a plain folder, a
+  dirty repository and a repository without `origin` are each refused with one
+  line and leave nothing behind.
+- R-OG-24.2 The run's workspace SHALL be the target project: its state
+  (`.acp-orchestrator/`), its task branch (R-OG-21), its worktrees (R-OG-23), its
+  `docs/` files and its commits all live in the target, and nothing is written in
+  the console's own checkout. The project path is recorded with the run; a resume
+  or a retry started from any folder uses the recorded path and is refused, naming
+  it, when that path is no longer a git repository. *Check:* a run on a stub project
+  leaves the console's checkout byte-identical; a resume from another folder acts
+  on the project; a removed project is refused naming the path.
+- R-OG-24.3 Only registered projects SHALL be accepted. The console keeps a list
+  of allowed projects: `projects add PATH`, `projects list` and `projects remove
+  PATH` on the command line, and the window offers that list in a selector, never
+  a free path. A path that is not listed, that is a symbolic link leaving its own
+  location, or that contains `..` SHALL be refused with one `Error: ` line. *Check:*
+  an unlisted path, a symbolic link out of a listed one and a path with `..` are
+  each refused; a listed one is accepted.
+- R-OG-24.4 The role profiles SHALL come from the console's own `agents/` and
+  `AGENTS.md`, and the target project MAY override them: a file `agents/<id>.md`
+  or an `AGENTS.md` at the project's root wins over the console's copy for that
+  role or file. The run records, per role, which source it used and the run page
+  shows it. *Check:* with no override every role reads the console's profile; a
+  project `agents/tester.md` replaces only the tester's; the page names the source
+  of each role.
+- R-OG-24.5 For a target project other than the console's own, the release version
+  SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
+  and a missing or malformed file SHALL stop the delivery before any merge with a
+  coded error naming the file. The blob pin, the specification gate and the
+  `old_spec` authority (R-A-*) apply to the console's own repository only and are
+  never required of a target project. *Check:* a project with `VERSION` delivers
+  that version; a project without it, or with `latest`, stops before the merge; the
+  pin test is unchanged for the console's repository.
+- R-OG-24.6 The task note, the plan and the release note SHALL be written in the
+  target project under `docs/tasks/`, `docs/plans/` and `docs/releases/`, created
+  when missing; the delivery resolves the default branch from the target's own
+  `origin` as in `AGENTS.md`, "Integration branch", and never touches another
+  repository. *Check:* a run on a stub project writes the three files there,
+  merges into that project's default branch and leaves the console's repository
+  untouched.
+- R-OG-24.7 The behaviour SHALL be covered offline with scratch repositories and
+  stub backends. The suite SHALL include a plant that writes into the console's
+  own checkout during a run on a target project, and one that accepts a path
+  outside the list, each reddening a check. *Check:* both plants fail the suite.

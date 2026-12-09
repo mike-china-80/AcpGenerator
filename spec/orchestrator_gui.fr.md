@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -830,3 +830,60 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   plante qui fait dépasser `N` à la concurrence et une qui fusionne deux tâches
   ensemble, chacune faisant rougir un contrôle. *Check* : les deux plantes
   échouent la suite.
+
+### 24. Un autre projet comme cible (R-OG-24)
+
+- R-OG-24.1 Un run SHALL pouvoir travailler sur un autre dépôt git, le **projet
+  cible** : `--project CHEMIN` à la création en ligne de commande et un champ
+  « Projet » dans la fenêtre de lancement (dans la section repliée de R-OG-20.6) ;
+  sans lui la cible est le checkout propre de la console, comme avant. Le chemin
+  SHALL être un dépôt git existant, à arbre de travail propre et dont l'`origin`
+  est joignable ; sinon la création est refusée par une ligne `Error: `, sans run
+  ni branche créés. *Check* : un dépôt jetable est accepté ; un dossier simple, un
+  dépôt sale et un dépôt sans `origin` sont refusés chacun par une ligne et ne
+  laissent rien.
+- R-OG-24.2 L'espace de travail du run SHALL être le projet cible : son état
+  (`.acp-orchestrator/`), sa branche de tâche (R-OG-21), ses worktrees (R-OG-23),
+  ses fichiers `docs/` et ses commits vivent tous dans la cible, et rien n'est
+  écrit dans le checkout propre de la console. Le chemin du projet est enregistré
+  avec le run ; une reprise ou un retry lancé depuis n'importe quel dossier utilise
+  le chemin enregistré et est refusé, en le nommant, quand ce chemin n'est plus un
+  dépôt git. *Check* : un run sur un projet bouchon laisse le checkout de la
+  console identique à l'octet ; une reprise depuis un autre dossier agit sur le
+  projet ; un projet supprimé est refusé en nommant le chemin.
+- R-OG-24.3 Seuls les projets enregistrés SHALL être acceptés. La console tient une
+  liste de projets autorisés : `projects add CHEMIN`, `projects list` et `projects
+  remove CHEMIN` en ligne de commande, et la fenêtre propose cette liste dans un
+  sélecteur, jamais un chemin libre. Un chemin non listé, qui est un lien
+  symbolique sortant de son emplacement, ou qui contient `..` SHALL être refusé par
+  une ligne `Error: `. *Check* : un chemin non listé, un lien symbolique sortant
+  d'un chemin listé et un chemin avec `..` sont refusés chacun ; un chemin listé
+  est accepté.
+- R-OG-24.4 Les profils de rôle SHALL venir de `agents/` et `AGENTS.md` de la
+  console, et le projet cible PEUT les surcharger : un fichier `agents/<id>.md` ou
+  un `AGENTS.md` à la racine du projet l'emporte sur la copie de la console pour ce
+  rôle ou ce fichier. Le run enregistre, par rôle, la source utilisée et la page du
+  run l'affiche. *Check* : sans surcharge chaque rôle lit le profil de la console ;
+  un `agents/tester.md` du projet ne remplace que celui du tester ; la page nomme
+  la source de chaque rôle.
+- R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
+  livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
+  (`vX.Y.Z` ou `X.Y.Z`), et un fichier absent ou mal formé SHALL arrêter la
+  livraison avant toute fusion par une erreur codée qui nomme le fichier. Le blob
+  pin, la barrière de spécification et l'autorité `old_spec` (R-A-*) ne
+  s'appliquent qu'au dépôt de la console et ne sont jamais exigés d'un projet
+  cible. *Check* : un projet avec `VERSION` livre cette version ; un projet sans
+  elle, ou avec `latest`, s'arrête avant la fusion ; le test du pin est inchangé
+  pour le dépôt de la console.
+- R-OG-24.6 La note de tâche, le plan et la note de version SHALL être écrits dans
+  le projet cible sous `docs/tasks/`, `docs/plans/` et `docs/releases/`, créés
+  s'ils manquent ; la livraison résout la branche par défaut depuis l'`origin` de
+  la cible comme dans `AGENTS.md`, « Integration branch », et ne touche jamais un
+  autre dépôt. *Check* : un run sur un projet bouchon y écrit les trois fichiers,
+  fusionne dans la branche par défaut de ce projet et laisse le dépôt de la console
+  intact.
+- R-OG-24.7 Le comportement SHALL être couvert hors ligne avec des dépôts jetables
+  et des backends bouchons. La suite SHALL contenir une plante qui écrit dans le
+  checkout propre de la console pendant un run sur un projet cible, et une qui
+  accepte un chemin hors de la liste, chacune faisant rougir un contrôle. *Check* :
+  les deux plantes échouent la suite.
