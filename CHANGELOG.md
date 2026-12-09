@@ -44,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Specification of a launch page with nothing disabled for lack of proof (v2.7.0, R-OG-31): the typed request is
   enabled, each model field is a choice among the available models read on load, with a single default entry
   when a catalogue cannot be read.
+- Specification of Claude as an agent that runs steps (v2.7.0, R-OG-32): a `claude` agent kind driven through a
+  documented non-interactive interface, its models from its own catalogue, the guardrails of the other agents.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that

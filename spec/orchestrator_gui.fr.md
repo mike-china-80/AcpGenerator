@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), et Claude peut exécuter des étapes comme agent (R-OG-32). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -1136,3 +1136,40 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   succès, son refus et sa raison de désactivation. *Check* : le recensement liste ces
   contrôles depuis le balisage servi et rougit quand l'un est inerte ou désactivé
   sans raison.
+
+### 32. Claude comme agent qui exécute des étapes (R-OG-32)
+
+- R-OG-32.1 `claude` SHALL être un type d'agent à côté de `vibe` et `codex` : un run,
+  une étape ou un rôle (R-OG-20) peut le nommer, `create` et la fenêtre de lancement
+  l'acceptent, et il n'est proposé que si la CLI Claude Code est trouvée (R-OG-12.8,
+  `~/.local/bin` compris). Une étape qui le nomme l'exécute ; aucune ne retombe en
+  silence sur un autre agent. *Check* : avec un exécutable `claude` bouchon dans le
+  chemin le type est proposé et un run bouchon exécute son étape avec lui ; sans lui il
+  est listé « Not installed » avec sa raison (R-OG-13.5) et un run qui le nomme est
+  refusé par une ligne `Error: `.
+- R-OG-32.2 La console SHALL piloter Claude uniquement par une interface documentée
+  non interactive : un adaptateur ACP quand il est installé, sinon le mode de flux sans
+  tête de la CLI, jamais son terminal interactif. Le constructeur SHALL vérifier sur la
+  version installée laquelle des deux elle offre et comment elle liste et choisit un
+  modèle (comme R-OG-20.4 l'exige pour les autres agents), et le run enregistre
+  l'interface utilisée. *Check* : le bouchon couvre les deux interfaces ; l'interface
+  enregistrée d'une tentative est affichée sur la page du run.
+- R-OG-32.3 Les modèles de l'agent `claude` SHALL être ceux que son propre catalogue
+  liste sur cette machine (R-OG-20.5), parmi lesquels `claude-haiku-5-5`,
+  `claude-sonnet-5-5`, `claude-opus-5-5` et `claude-fable-5-2` quand le compte les
+  offre, de sorte qu'on peut donner à une étape ou à un rôle, par exemple, Haiku 5.5
+  pour relire et un modèle plus grand pour planifier. Un modèle qui n'est plus listé
+  fait échouer l'étape en le nommant (R-OG-20.4). *Check* : un catalogue bouchon de
+  trois modèles remplit la liste déroulante ; un modèle disparu fait échouer l'étape
+  avec son nom.
+- R-OG-32.4 Les garde-fous des autres agents SHALL rester inchangés : aucune lecture
+  de stdin (R-A-20), écritures confinées à l'espace de travail ou au worktree du run
+  (R-OG-23.3, R-OG-24.2), transcription capturée et masquée (R-A-03), ligne de
+  battement (`AGENTS.md`, « Git hygiene »), une interruption qui arrête le tour
+  (R-OG-16.5), et aucun identifiant lu, stocké ou transmis par la console : la CLI
+  utilise la connexion de l'opérateur. *Check* : le processus bouchon est lancé avec
+  stdin fermé et un environnement minimal sans jeton ; une demande d'arrêt
+  l'interrompt ; sa transcription est masquée.
+- R-OG-32.5 Le comportement SHALL être couvert hors ligne avec des exécutables
+  bouchons et sans réseau. *Check* : la suite porte les contrôles de R-OG-32.1 à
+  32.4 sans vrai `claude` ni compte.

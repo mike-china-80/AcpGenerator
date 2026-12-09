@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), and Claude can run steps as an agent (R-OG-32). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1189,3 +1189,38 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   (R-OG-29.1) and "Launch", each with its success, its refusal and its disabled
   reason. *Check:* the census lists those controls from the served markup and
   reddens when one is inert or disabled without a reason.
+
+### 32. Claude as an agent that runs steps (R-OG-32)
+
+- R-OG-32.1 `claude` SHALL be an agent kind beside `vibe` and `codex`: a run, a step
+  or a role (R-OG-20) can name it, `create` and the launch window accept it, and it is
+  offered only when the Claude Code CLI is found (R-OG-12.8, including
+  `~/.local/bin`). A step that names it runs it; none falls back silently to another
+  agent. *Check:* with a stub `claude` executable on the path the kind is offered and a
+  stub run executes its step with it; without one it is listed "Not installed" with its
+  reason (R-OG-13.5) and a run that names it is refused with one `Error: ` line.
+- R-OG-32.2 The console SHALL drive Claude only through a documented non-interactive
+  interface: an ACP adapter when one is installed, otherwise the CLI's headless
+  streaming mode, never its interactive terminal. The builder SHALL verify against the
+  installed version which of the two it offers and how it lists and selects a model
+  (as R-OG-20.4 requires for the other agents), and the run records the interface
+  used. *Check:* the stub covers both interfaces; the recorded interface of an attempt
+  is shown on the run page.
+- R-OG-32.3 The models of the `claude` agent SHALL be the ones its own catalogue
+  lists on this machine (R-OG-20.5), among them `claude-haiku-5-5`,
+  `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-fable-5-2` when the account
+  offers them, so a step or a role can be given, for example, Haiku 5.5 to
+  review and a larger model to plan. A model that is no longer listed fails the step
+  naming it (R-OG-20.4). *Check:* a stub catalogue of three models fills the combo
+  box; a vanished model fails the step with its name.
+- R-OG-32.4 The guardrails of the other agents SHALL hold unchanged: no read of stdin
+  (R-A-20), writes confined to the run's workspace or worktree (R-OG-23.3,
+  R-OG-24.2), the transcript captured and masked (R-A-03), the heartbeat line
+  (`AGENTS.md`, "Git hygiene"), an interrupt that stops the turn (R-OG-16.5), and no
+  credential read, stored or forwarded by the console: the CLI uses the operator's
+  own sign-in. *Check:* the stub child is started with stdin closed and a minimal
+  environment carrying no token; a stop request interrupts it; its transcript is
+  masked.
+- R-OG-32.5 The behaviour SHALL be covered offline with stub executables and no
+  network. *Check:* the suite carries the checks of R-OG-32.1 to 32.4 with no real
+  `claude` and no account.
