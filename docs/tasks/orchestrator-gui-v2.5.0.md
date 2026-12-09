@@ -534,5 +534,39 @@ Readings taken here rather than taken on report (`L17`): the full gate `Ran 1959
 the authority blob unchanged at `2d27b805…f192` / 4702 with `pins.verdict()` =
 `pinned` at pin `9d3c7fb`, so no specification moved and no verdict is
 re-issued. This landing adds no test row, so the floor stays at **1959**
-(`RD-394`), and no product code changed. The two reservation rows it opens,
+(`RD-394`), and no product code changed. The two reservation rows it carries,
 `RS-364` and `RS-366`, are carried in the same register.
+
+## Review 5's fresh attribution, closed at this landing
+
+Review 5 ([`docs/plans/run-0f551bf6afd1-review-5.md`](../plans/run-0f551bf6afd1-review-5.md))
+re-ran the four closures at `3771385` and found each of them sound. It returned
+one sentence — the closing paragraph of the section above — as `RV-14`, **low**
+and counted blocking by class (`L1`, `L16`). `I7` is re-opened on that sentence
+alone: `P0`, `I1`, `I2a`, `I2b`, `I3`, `I4a`, `I4b`, `I5` and `I6` keep the
+verdicts they hold, and nothing they were accepted on moved.
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-14`, the paragraph said this landing **opens** `RS-364` and `RS-366` | `grep -n "The two reservation rows" docs/tasks/orchestrator-gui-v2.5.0.md`, then the two ids in this note's reservation table and in the register | the opening is the close-out review's and the carriage is this landing's, as three artefacts agree: this note's table ends both rows "`RS-364`, opened by the close-out review" and "`RS-366`, opened by the close-out review" (`:417`, `:418`), register §3p opens both (`RD-422`, `RD-423`) under its heading "Reservations opened or closed by this step", and `RD-427` states that they are "carried from this step". The paragraph now reads "The two reservation rows it carries, `RS-364` and `RS-366`, are carried in the same register" — the review's own first wording for the fix |
+
+Readings taken here rather than taken on report (`L17`): the full gate `Ran
+1959`, `OK (skipped=6)`, exit 0 — one sample, with its duration in §3s of
+[the register](run-0f551bf6afd1-decisions.md) and not restated here (`L6`,
+`RS-362`); the AST census **1959 over 70 modules**, equal to `FLOOR` and
+`contracts.SUITE_FLOOR`, with `SUITE_HISTORY` unmoved; the specification gate
+`Ran 143`, `OK` (`44 + 23 + 6 + 33 + 16 + 21`) after this landing's own four
+documents were written, not before; `test_carrier_figures` `Ran 33`, `OK` on
+both interpreters, and `test_v250_floor` `Ran 3`, `OK (skipped=1)` on the census
+interpreter; the finding-id sets `RF-1`…`RF-21` still 21 / 21 / 21 across this
+note, the register and the release record; and the authority blob unchanged at
+`2d27b805…f192` / 4702 with `pins.verdict()` = `pinned` at pin `9d3c7fb`, so no
+specification moved and no verdict is re-issued. This landing adds no test row,
+so the floor stays at **1959** (`RD-394`); it writes no product, `spec/`,
+`old_spec/`, `agents/` or test byte. The sweep the class invites is **not**
+taken (`RD-439`): the dated sentences this fifth round leaves looking stale —
+`:417`'s "four consecutive rounds … nine carrier defects" and `:470`'s "four
+rounds in a row" — are left exactly as they stand and flagged to this note's
+owner, because they are records of the rounds they were written in. The
+decisions and reservations of this step are `RD-440`…`RD-446` in
+[the register](run-0f551bf6afd1-decisions.md).

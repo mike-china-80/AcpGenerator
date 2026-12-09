@@ -1377,6 +1377,63 @@ statement is dated with the three lines this tree answers and `RS-361` closed.
   wordings at the next authority write, the verdict re-issued at that blob.
 - **Console**: the merge with `--no-ff`, the push and the version branch.
 
+## 3s. Review 5's single carrier defect, closed at this landing
+
+Read-only review 5 returned one finding at `3771385`: `RV-14`, one word of
+attribution in this run's task note. This step closes it in that note and
+records the reasons the diff is exactly the word returned. Phase `dev`, gate
+interpreter `.venv/Scripts/python.exe` 3.14.10, census `/usr/bin/python3`
+3.11.16; `git status --porcelain` empty at `50e7337` before the step. This step
+writes four documents — [the note](orchestrator-gui-v2.5.0.md),
+[the release record](../releases/v2.5.0.md), `CHANGELOG.md` and this section —
+and no `spec/`, `old_spec/`, `agents/`, `orchestration/` or test byte, no test
+row, no floor move, no blob move, no secret.
+
+| Reading | Command | Output |
+| --- | --- | --- |
+| the returned sentence | `grep -n "The two reservation rows" docs/tasks/orchestrator-gui-v2.5.0.md` | `:537-538`, "opens" → "carries"; both lines keep their numbers, so the `:417`/`:418` citation in the review's own row still resolves |
+| the attribution's three artefacts | this note's reservation table `:417-418`; `grep -n "RD-42[237]"` here | "opened by the close-out review" twice; `RD-422`/`RD-423` in §3p under "Reservations opened or closed by this step"; `RD-427` "carried from this step" |
+| the full gate | `-m unittest discover -s tests`, on this landing's final tree | `Ran 1959`, `OK (skipped=6)`, exit 0 in **195.196 s** — one sample of the same command, no bound (`RS-362`); two earlier samples of this step read 198.166 s and 194.349 s, the first two taken while the documents were still being written |
+| the three floor readings | `scan_test_methods(Path("tests"))`; `contracts.SUITE_FLOOR`; the module's literal | **1959 over 70 modules** = `1959` = `self.assertEqual(FLOOR, 1959, …)` (`:91`, beside `FLOOR = contracts.SUITE_FLOOR` at `:61`); `SUITE_HISTORY` `(1723, 1802, 1834, 1918, 1930, 1941, 1953, 1955)` unmoved |
+| the specification gate | the six modules in one invocation, re-run **after** this landing's four documents were written | `Ran 143`, `OK` = `44 + 23 + 6 + 33 + 16 + 21` |
+| the carrier module, both interpreters | `tests.test_carrier_figures` on 3.14.10 and 3.11.16; `tests.test_v250_floor` on 3.11.16 | `Ran 33`, `OK` · `Ran 33`, `OK` · `Ran 3`, `OK (skipped=1)` |
+| the finding-id sets | `grep -o "RF-[0-9]*"` over the note, this file and the release record | `RF-1`…`RF-21` in each — 21 / 21 / 21, no id added by this step |
+| the blob and the pin | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum`, `\| wc -l`; `pins.verdict()`, `pins.measure()` | `2d27b805…f192` / **4702**, `pinned`, `9d3c7fb` — no verdict is owed at a new blob |
+| what this step writes | `git status --short` before the commit | `CHANGELOG.md`, `docs/releases/v2.5.0.md`, the note, this file — documents only |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-440 | `RV-14` is corrected with the word the review names first — "**carries**" for "opens" — in `docs/tasks/orchestrator-gui-v2.5.0.md:537-538`, and nowhere else | the review gives the fix and the register's own wording; the paragraph keeps both its lines, so the `:417`/`:418` citation in the review's row and in this file still resolves | — | — |
+| RD-441 | the second word the first draft also changed — "are carried in the same register" → "are recorded in the same register" — is **reverted**, and the sentence now reads "carries … are carried" | `RD-439` hands over **one** edit and forbids a sweep; a repeat of the verb inside one sentence is not a false statement, while a wider diff is the shape this release has returned for. The repetition is recorded here rather than removed (`L16`) | — | — |
+| RD-442 | the five observations review 5 carries rather than returns — the omitted `skipped=` limb (`TST-2`, `RS-370`), the two memberships under "the twelve increment suites" (`TST-3`, `RS-369`), the document's own line pointer (`TST-4`, `RS-371`), the host-path census and the ITSO's `O-3` — are **carried unchanged** | each is accepted evidence at `dbe9226` (`RD-407`, `RD-433`…`RD-435`) or a wording gap with no security effect; re-failing them would be the error `RD-351` names | — | `RS-369`, `RS-370`, `RS-371` |
+| RD-443 | no test row is added and the floor stays **1959** | the defect is one word in a document; `RS-364`/`RS-366` already own the reach of the rows, and a row that reads this sentence would be the prose-figure row those reservations ask for, not this step's scope (`RD-394`) | — | `RS-364`, `RS-366` |
+| RD-444 | the release record gains **one verification row** naming the fifth review and its single closure, and `CHANGELOG.md` one `Unreleased` bullet; `docs/README.md` is unchanged | the version document's table is the record of what each round returned and how it closed, and every other document that carries the class does so there; the index row summarises the note generically and names no round | — | — |
+| RD-445 | the two dated sentences a fifth round leaves looking stale — the note's `:417` "four consecutive rounds … nine carrier defects" and `:470` "four rounds in a row" — are **left as they stand** and flagged to the note owner | both are records of the rounds they were written in and both were true when written (`L2`: a superseded sentence keeps its place); sweeping them is what `RD-439` forbids, and the new section dates this round instead | — | — |
+| RD-446 | nothing is escalated and no question is put to the operator; the ITSO verdict is not re-issued | the verdict stands at the unchanged blob `2d27b805…f192` / 4702 (`RD-436`), this landing writes no security clause, and `dev` blocks on nothing (`agents/team_lead.md` rule 10) | — | `RS-296`, `RS-297`, `RS-369`, `RS-370`, `RS-371` |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| `RS-369`, `RS-370`, `RS-371` | carried unchanged: the two memberships under "the twelve increment suites", the census row's unread `skipped=` limb, and a document's pointer at its own line | note owner + register owner; tester | each row's own condition, as §3r states it |
+| `RS-364`, `RS-347`, `RS-366` | carried unchanged: the citation rows read the document and not the site, the `…_reddens_…` rows are self-plants, and no row reads a prose figure — which is why `RV-14`, a sentence, was closed by a reader and not by the suite | tester + note owner | each row's own condition |
+| `RS-362`, `RS-349`, `RS-301`, `RS-305`, `RS-357`, `RS-359`, `RS-367`, `RS-368`, `RS-259`…`RS-268` | carried unchanged: this step writes no product, `spec/`, `old_spec/`, `agents/` or test byte and moves no blob; `RS-361` and `RS-358` stay closed, as §3o and §3q closed them | as each names | each row's own condition |
+
+### The handover this step leaves
+
+- **Review** (the console's next step): `RV-14` closes by re-running its own
+  reproduction, `grep -n "The two reservation rows"` over the note, with the
+  gate, the specification gate and `test_carrier_figures` readings above.
+- **Task-note owner**: the landing section, and the two dated sentences `RD-445`
+  leaves standing.
+- **Documentalist**: the release record's new verification row, which reproduces
+  in this step's readings.
+- **Spec specialist**: nothing — no `spec/` or `old_spec/` byte moved, so no
+  blob moved and no verdict is owed.
+- **Console**: the merge with `--no-ff`, the push and the version branch.
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,

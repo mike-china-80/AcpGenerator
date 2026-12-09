@@ -152,6 +152,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the register no longer describes a transcript as dropped that the note keeps
   and verifies (`RV-13`). The floor stays **1959**, and the class's two remaining
   limits are carried as `RS-364` and `RS-366`.
+- The fifth review's one returned defect is closed in the task note alone
+  (`RV-14`, phase `dev`): the closing paragraph said the landing that closed the
+  fourth review *opened* the two reservation rows `RS-364` and `RS-366`, where
+  the note's own reservation table, the register's §3p (`RD-422`, `RD-423`) and
+  `RD-427` all place the opening with that review and the carriage with this
+  landing. The word is corrected to **carries**, the register's own wording; no
+  other sentence, figure, set or row moved, no test row was added, so the floor
+  stays **1959**, and the authority blob is unchanged at `2d27b805…f192` / 4702
+  with `pins.verdict()` = `pinned` at pin `9d3c7fb`.
 - The run page's step table declares one header per cell (`I4b`, `RF-14`): the
   `data-choice-for` column that names each attempt's pair now sits under
   `Agent and model`, so six cells stand under six `<th scope="col">` headers
