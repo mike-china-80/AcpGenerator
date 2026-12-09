@@ -906,6 +906,80 @@ the table above, `Ran 29`, `FAILED (failures=2)`.
 
 No secret is recorded here, and none is committed.
 
+## 3m. The third review at `3e0beb8`: two closures, three fresh carrier defects
+
+Judged read-only at `3e0beb8afb380ad21eaf0d72beef5b96a8c39fc5` (landing
+`e6658f8..3e0beb8`), phase `dev`, note
+`docs/plans/run-0f551bf6afd1-review-3.md`. `RV-5` and `RV-6` **close** on their own
+reproductions, re-run by this step, by the tester and by the ITSO. The corrections
+they shipped carry **three carrier defects of the same class** — a reading
+attributed to the wrong commit (`RV-7`), a floor citation this landing's own `+3`
+docstring lines moved (`RV-9`), and three sentences the tree contradicts (`RV-8`).
+Each is one edit in a file that step already writes, so `L16` returns `I7`;
+nothing accepted by the validation or by either review is re-failed. **No
+`orchestration/`, `spec/`, `old_spec/`, `agents/` or `tests/` byte was written by
+this step, and no secret is recorded or committed.**
+
+| Finding | Reproduction re-run here | Reading at this tree |
+| --- | --- | --- |
+| `RV-5` (`I7` census and per-module figures) | `-m unittest tests.test_carrier_figures` in a throwaway tree; then `` \| `test_carrier_figures` \| 29 OK \| `` → `27 OK` and `` \| `test_web_providers` \| 34 OK \| `` → `32 OK` (`/mnt/c/DEV/plants-review17/plant-a`), and, in the other direction, one test method deleted from `tests/test_design_checklist.py` (`plant-b`) | shipped: `Ran 29`, `OK`; the table's 42 counted rows equal the `ast` census of their modules and the 3.11.16 runner's own readings. Plant A: `Ran 29`, **`FAILED (failures=2)`**, `29 != 27` and `34 != 32`. Plant B: **`FAILED (failures=1)`**, `51 != 52`. Both directions redden the shipped row |
+| `RV-6` (`I7` carrier) | `git diff --numstat 656f2f3 a0b55f8 -- tests/test_v250_floor.py`; `git grep -n "no other word" 72b1cb0 a0b55f8 -- docs/`; `grep -n FLOOR tests/test_v250_floor.py` | `9 7` over three hunks; the sentence is in force nowhere (it lived in the note at `:194`, not in the register at `:745`, which is an empty line there — the previous review's citation was wrong and `RD-392` diagnoses it correctly); the floor is a pair. **The citation it ships is stale — `RV-9`** |
+| `RV-3` regression after the floor rose | `-m unittest tests.test_carrier_figures.GateFigureTests` in `plant-c` with `Ran 1955` → `Ran 1930` in the release record | clean `Ran 4`, `OK`; plant **`FAILED (failures=2)`**, `1930 != 1955` — the earlier closure still holds at the raised floor |
+
+### Decisions of this attempt
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-395 | `RV-5` closes on the **comparing** branch and on a wider measurement than it asked for: the 42 counted rows were read against the `ast` census of their modules *and* against a fresh 70-module 3.11.16 run, and both plants (note digit, module deletion) redden the shipped row | the finding asked for rows that regenerate; a control that only reddens one way would still let a test be deleted silently, which is the class `RV-3` exists for | — | — (closes `RS-354` for the rows it names) |
+| RD-396 | `RV-6` closes, and the previous review's own `RV-6`(a) citation is corrected in the note: the sentence was `docs/tasks/orchestrator-gui-v2.5.0.md:194` at `a0b55f8`, not `docs/tasks/run-0f551bf6afd1-decisions.md:745` | a review that returns a wrong location has not proved its own defect; the defect was real and the register must not carry the mis-citation forward as fact | — | — |
+| RD-397 | `RV-7` is returned: the pre-correction census readings (`23 / 28 / 49 / 32`) are said to have held "at `a0b55f8`" in ten sites, where they held at `72b1cb0` (`27 / 31 / 52 / 34` at `a0b55f8`) | the exact class `RV-5` was returned for — a figure whose commit is wrong — introduced by the correction and checkable in one command; the release record's own row is accurate and stays | — | — |
+| RD-398 | `RV-8` is returned as three low, one-edit sentences: "one sample" carrying two timings; the release record naming the register for a sentence the register never carried; the "`BLK-` identifier instead of a number" claim contradicted by the `test_orchestration_sandbox` row | each states something the tree does not support, and each is fixable in the documents this step is already editing; leaving them would make the fourth review's carrier audit repeat the third's | — | — |
+| RD-399 | `RV-9` is returned: the floor is cited at `:54`/`:84` in six places where this landing's own `+3` docstring lines put it at `:57`/`:87`; the two **historical** citations (`:189`, `:245`) were correct at `a0b55f8` and stay | the figure was right and the citation is what `RV-6` was about; a citation that does not reproduce is the same defect one notch down, and the fix is two digits or a declaration name | — | `RS-358` |
+| RD-400 | the census table's **28 non-pass rows** and its **unpinned row set** are carried as `RS-357` and `RS-360`, not returned | they are missing controls, not false statements: the table's own paragraph claims only the counted rows, and its only over-claim about them is `RV-8`(c), which is returned. A control that must be designed belongs to the tester's backlog, not to a carrier return | — | `RS-357`, `RS-360` |
+| RD-401 | `I7` is **not accepted** at `3e0beb8`; `P0`, `I1`, `I2a`, `I2b`, `I3`, `I4a`, `I4b`, `I5` and `I6` keep their verdicts unchanged | every figure the release states is true; what fails is three sentences about how they were obtained, all fixable in the increment that owns them (`L16`) | — | — |
+| RD-402 | the ITSO verdict is **re-issued at the unchanged blob and withheld** (`2d27b805…f192` / 4702, pin `9d3c7fb`): `IS-25-01` Critical, `IS-25-03` High, `IS-25-02`/`IS-25-04` Medium, `IS-25-09` re-opened on an unreachable source, `IS-25-10` Low new | no product byte moved, so the verdict describes this tree; `agents/team_lead.md` rule 10 and `agents/itso.md` §3 make it block nothing in `dev` | — | `RS-359` |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-357 | the census-table control reads 42 of the table's 70 rows; the 28 that record `import error` or `failures=N` — including `test_web_security failures=8` — are read by nothing, so a false `N OK` beside a standing failure sentence reddens no shipped row (`IS-25-10`) | tester + note owner | a row compares every row of the table, including the `failures=N` rows against a census run and their cause column, **or** the note states a pass only where the number is that outcome |
+| RS-358 | the landing's floor citations (`:54`/`:84`) are three lines stale at `3e0beb8` (`:57`/`:87`), tracked as **`RV-9`** | note owner + documentalist + register owner | the six sites name the declaration or the corrected lines, and a row reads them |
+| RS-359 | the CISA KEV feed and catalogue page were refused at this consultation (`03:10:06Z`, `03:10:19Z`), so KEV membership of the three CVEs is unverified at this commit; `IS-25-09`'s evidence limb does not re-close | itso (feeds) + primary thread | the KEV feed answers at a reviewed commit and the three CVEs are checked in it, **or** an equivalent first-party source is authorised |
+| RS-360 | the census table's row **set** is not pinned: deleting `test_web_read_api`'s row leaves `Ran 53`, `OK`, and a module added without a row would read as complete | tester + note owner | a row compares the table's module set with `sorted(TESTS_DIR.glob("test_*.py"))` |
+| RS-354 | **closes for the rows it names** (42 of 70; a changed digit and a deleted test both redden); its two limits are `RS-357` and `RS-360` | tester + note owner | as `RS-357` / `RS-360` |
+| RS-353 | **closes**: OSV now carries `CVE-2026-133949` with `26.2.1` in `versions` and `introduced 0 → fixed 26.2.2`, so the "OSV answers 0" premise no longer holds; the multi-source cross-check stays the standing rule | itso (feeds) | — |
+| RS-351, `RS-352`, `RS-355`, `RS-356`, `RS-344`…`RS-350`, `RS-301`, `RS-325`, `RS-336`, `RS-337`, `RS-338` | carried unchanged: this landing regenerates no lock, holds no fixed `setuptools` release, runs no mutation or coverage measurement, replays no historical delta and writes no `orchestration/` byte | as each names | each row's own condition |
+
+### The document contributions this step hands over
+
+- **Task-note owner** (`docs/tasks/orchestrator-gui-v2.5.0.md`): a paragraph naming
+  this review and its SHA; `RV-5` and `RV-6` re-confirmed with their
+  reproductions; the three returned rows `RV-7`, `RV-8`, `RV-9` with the corrected
+  readings (`72b1cb0` for `23 / 28 / 49 / 32`, `:57`/`:87` for the floor, "two
+  samples" for `202.5 s` and `197.6 s`); this review's one gate sample
+  (`231.453 s`, beside a 70-module census on the same host).
+- **Documentalist** (`docs/releases/v2.5.0.md`): its `RV-5` row is accurate and
+  stands; its `RV-6` row must stop naming the register, and its floor citation
+  must read `:57`/`:87`. `CHANGELOG.md` carries `RV-7` and `RV-9` in its bullet.
+- **Tester** (`tests/test_carrier_figures.py`): `RS-357` and `RS-360` are the two
+  controls its own audit named.
+
+### Readings this step took itself
+
+The full gate — `Ran 1955`, `OK (skipped=6)`, exit 0 in **231.453 s** (one sample,
+beside a 70-module census on the same host, `RS-349`); the AST census — **1955
+over 70 modules**; the note's census table — **42 counted rows parsed, 0
+mismatches**, against a fresh 3.11.16 run of all 70 modules (`42` green, `22`
+import errors, `6` modules with `25` runtime failures); the specification gate —
+`Ran 123`, `OK` (`44 + 23 + 6 + 21 + 29`); the authority blob —
+`2d27b805…f192` / 4702, `pinned`, pin `9d3c7fb`; the landing's scope — 7 files,
+`+238 −32`, **no byte** under `orchestration/`, `spec/`, `old_spec/` or `agents/`;
+and three plants, `FAILED (failures=2)` / `FAILED (failures=1)` /
+`FAILED (failures=2)`.
+
+No secret is recorded here, and none is committed.
+
 ---
 
 ## 4. What this file does not decide
