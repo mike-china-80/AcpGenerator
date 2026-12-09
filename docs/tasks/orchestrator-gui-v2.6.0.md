@@ -49,10 +49,15 @@ with the reservation that keeps them open (`RD-488`).
 | | `HEAD` | sha256 | lines |
 | --- | --- | --- | --- |
 | Earlier pin | `9d3c7fb` | `2d27b80575d835c31dd1a175b23653b12498ddcb90a58a8d5e5c7cf8331df192` | 4702 |
-| New pin | `1264d59` | `6bb59f0ad9bcd112d4c2e3d49e4a47c17d3a8933d11c2d72a2e1a20649a60bf4` | 4709 |
+| The `S1-49` pin | `1264d59` | `6bb59f0ad9bcd112d4c2e3d49e4a47c17d3a8933d11c2d72a2e1a20649a60bf4` | 4709 |
+| This release's write (`S1-50`…`S1-56`) | `2bdbf77` | `9e9abeb0293596afdc914b4c06a7671f1161342d77f1babf4658deba33190116` | 4993 |
+| This release's pin (`W1b`) | `orchestration/pins.py` names `2bdbf77` and the blob above | — | — |
 
-The blob differs, so the specification gate and the ITSO verdict are owed at the
-new blob before the next landing.
+The blob differs from the `S1-49` pin, so the specification gate and the ITSO
+verdict are owed at the new blob before the next landing; no earlier verdict
+carries over to it. The pin was measured with `git show 2bdbf77:old_spec/
+acpgen_and_monitor.spec | sha256sum` and `| wc -l`, on the committed text and
+never on the disk.
 
 ## The census of this run
 
