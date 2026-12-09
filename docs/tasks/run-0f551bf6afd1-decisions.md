@@ -376,6 +376,98 @@ Reservations this attempt opens or changes:
 
 ---
 
+## 3f. Review of `95f8137`: five findings closed, two new ones
+
+Reviewed read-only at `95f8137` on `task/orchestrator-gui-v2.5.0`, gate
+interpreter `.venv/Scripts/python.exe` 3.14.10, census `/usr/bin/python3`
+3.11.16, `git status --porcelain` empty before and after, no `spec/`,
+`old_spec/`, `agents/` byte written. Scope: the closures of `RF-12`…`RF-19` and
+the delta `fa9c445..95f8137`. All ten increments are delivered, so none of them
+is still to come and every one is judged here.
+
+The tester and the ITSO reviewed independently in separate sessions. Every
+deciding finding below was re-reproduced by the reviewer rather than taken on
+report (`L17`), and the two contributors' new reservation numbers collided a
+second time (both opened at `RS-314`) — this carrier is the single namespace
+(`RD-332`).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-344 | `RF-12`, `RF-13`, `RF-14`, `RF-15`, `RF-16`, `RF-18` and `RF-19` are **closed**, each by re-running its own reproduction and each with a plant that reddens | `RF-12`: `test_spec_truthup`+`test_carrier_figures` `Ran 60 … OK` (44 + 16), and the release table's `44` → `45` reddens two rows; `RF-14`: header struck from `server.py` in a copy reddens four `TableParityTests` rows; `RF-19`: `for="apply-to-all"` → `-x` reddens two `LabelBindingTests` rows; `RF-15`: 70 census rows = the 70 modules on disk, and six sampled rows reproduce on 3.11.16; `RF-13`/`RF-18`: `Ran 69 … OK (skipped=4)` and the one production `.heartbeat(` line; `RF-16`: both version rows read `S1-42` to `S1-48` in three writes | — | RS-308…RS-312, RS-324 |
+| RD-345 | `I2a` is **not accepted** (`RF-21`) and `I7` is **not accepted** (`RF-20`); `P0`, `I1`, `I2b`, `I3`, `I4a`, `I4b`, `I5` and `I6` are **accepted with reservations** | two defects the implement step can fix in this branch remain, and one carried decision row states as done what is not done. Nothing else in the delivered increments requires rework: the gate is green at `Ran 1930 … OK (skipped=6)`, the floor is asserted and red-capable, the census table is true, and the pins regenerate | — | RS-314…RS-329 |
+| RD-346 | `RF-17` stays **open as `RS-301`** and is **not blocking** | `S1-48`'s second command reads `0` where the figure is `7` (`'^orchestration/web/.*\.py'` reads 7, `'^orchestration/'` reads 24); correcting it is a fourth authority write inside the run and voids the verdict at the current blob (`RD-341`) | — | RS-301 |
+| RD-347 | The ITSO verdict is **restated, not re-issued**, at `95f8137`: it remains **issued and withheld**, binding `2d27b805…f192` / 4702, and no limb it rests on changed | the delta touches twelve files and one production line (`server.py` `2/+2−`, two HTML literals); `bridge.py`, `state.py`, `backends.py`, `__main__.py`, `gate.py`, `views_json.py` and every security test module are byte-identical to `fa9c445`; the blob is byte-identical at `9d3c7fb`, `c2c7476`, `fa9c445` and here, so `RD-331` stands. `SF-1`…`SF-4` are recorded as reservations, not as review failures: `SF-1`/`SF-4` are the withheld `High` (`RS-297`) and `RS-298` restated, `SF-3` is `RS-304`, and `SF-2`'s redirect limb is unsatisfiable as worded, so its correction needs the next blob | — | RS-296, RS-297, RS-298, RS-304, RS-328, RS-329 |
+| RD-348 | The delta is a **carrier and test delta**: twelve files, `+561/−40`, no file added, **no test file deleted, no per-module count lowered**, and the floor rose `1918 → 1930` with the twelve `def test_` methods it adds | `L12`: a guard weakened in the commit that makes it pass would be a finding, and `git diff fa9c445 95f8137 -- tests/` shows the only removed lines are the two floor literals, raised | — | RS-327 |
+| RD-349 | This step writes **this carrier alone**; the two blocking findings go back to implement with their reproductions, and the note-owner contributions are handed over in the step's own message | `RD-318`/`RD-333`'s precedent: a write here would move the authority blob a fourth time inside the run. `RF-20` needs one carrier row and `RF-21` one line, so neither closure runs into `RS-301`'s obstacle | — | — |
+| RD-350 | The gate's timing figure is recorded as a **sample, not a bound**: three full `discover` runs at this one SHA read 202.2 s (reviewer), 203.5 s (tester) and 199.1 s (ITSO), all green, and they ran concurrently, so they do not measure a quiet tree | `L6`: a timing claim states bound, samples, range and margin; the note's `183.1 s` is a sample from a quieter host state and the release table quotes it as one | — | RS-325 |
+
+### Review findings
+
+Blocking means a defect the implement step can fix (`L16`); each carries the
+command that reproduces it, so a later attempt closes it by running that command
+(`L17`).
+
+| ID | Increment | Finding | Reproduction | Owner | Blocking |
+| --- | --- | --- | --- | --- | --- |
+| **RF-20** | `I7` authority `S1-48` | **Blocking.** `S1-48` states that "`tests/test_carrier_figures.py` re-reads the pair" (`old_spec/acpgen_and_monitor.spec:4129`) — the `7` web modules beside the `24` of §4's list. No row of that file reads either figure, and no other test reads the `7`; only the `24` is guarded (`DECLARED_COUNT`, `test_orchestration_module_manifest`). A promised red-capable control that does not exist is the `L3`/`L8` class, and the fix is a test row — **no authority write**, so it does not meet `RS-301`'s obstacle | `grep -n "orchestration/web" tests/test_carrier_figures.py` → no match; `sed -n '4129p' /tmp/spec95.spec` → the sentence; `grep -rn "orchestration/web" tests/*.py` → the module-manifest and static-scan rows, none counting 7 | tester | yes |
+| **RF-21** | `I2a` | **Blocking.** The plan's `I2a` acceptance check names one line — "probe env **set-equal** to `bridge.LAUNCH_ENV_KEYS` (`test_web_service.py:1103` raised from `⊆`)" — and `RD-295` records it as raised from `⊆`; at `95f8137` line 1103 still reads `assertTrue(set(stub.kwargs["env"]) <= set(bridge.LAUNCH_ENV_KEYS))`. The equality was added in a different module (`tests/test_web_usage.py:181`) for the probe, so the launched child's environment can silently **drop** an allowlisted name and every row stays green | `sed -n '1103p' tests/test_web_service.py`; plant in a copy: `bridge._environment()` returns `… and name != "PATH"` → `test_web_usage.test_the_probe_environment_is_set_equal_to_the_allowlist` reddens, `test_web_service`'s launch row stays `OK` | tester (one line) | yes |
+| RF-17 | `I7` authority text | Unchanged: `S1-48`'s second regeneration command reads `0` where the figure is `7` (`RD-346`) | `grep -c '^orchestration/web/*.py' /tmp/spec95.spec` → `0`; `'^orchestration/web/.*\.py'` → `7` | spec_specialist | no (needs the next blob) |
+
+### What reproduced as claimed
+
+`Ran 1930 … OK (skipped=6)`, exit 0 at `95f8137` — three independent full runs
+(202.2 s, 203.5 s, 199.1 s, concurrent, so not a quiet-tree band: `RS-325`); the
+AST census reads `1930` = `Ran` = `FLOOR` = `contracts.SUITE_FLOOR`, and a copy
+with one `def test_` disabled reddens it (`1929 not greater than or equal to
+1930`); the specification gate's five modules `Ran 69 … OK`
+(23 + 6 + 21 + 16 + 3); `pins.verdict()` = `pinned`, `2d27b805…f192` / 4702,
+`PINNED_COMMIT = 9d3c7fb`, and each of `7a30598`, `6541d59`, `c2c7476` touches
+`orchestration/pins.py` alone; the pin table's four rows regenerate
+(`7e5988f4…`/4554, `e3c5db54…`/4662, `6020f2fd…`/4674, `2d27b805…`/4702); the
+census table's 70 rows are the 70 modules on disk and its sampled rows read as
+stated (`test_web_pages` 39, `test_web_limbs` 14, `test_web_usage` 45,
+`test_web_themes` 12, `test_carrier_figures` 16, `test_spec_truthup` 44,
+`test_web_gate` `failures=10`, `test_web_service` `failures=1`,
+`test_web_server` `failures=2`); `§22` carries `S1-43`'s three ids in
+`AMENDED_BLOCKS`, `test_spec_truthup` runs `range(1,49)` and `R-A-58`…`R-A-60`
+each with a keyword and one `*Check:*`; the plants the tester ran beyond this
+step's own redden on the Part D sentence, the refusal census, `service_state`,
+the theme tokens, the transcript escaper and the probe environment.
+
+One environment note for the next reviewer: the **gate interpreter cannot open a
+SQLite store under a WSL `/tmp` path** (`sqlite3.OperationalError: database is
+locked` — `\\wsl.localhost\…`); a plant that needs a store must run on
+`/usr/bin/python3` or on a Windows-side path, and the interpreter must be named
+beside each such red.
+
+### Reservations opened or changed by this review
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-314 | `setuptools 84.2.1` sits inside `CVE-2026-145817` (`lessThanOrEqual 84.2.1`, CVSS 4.0 5.7) and is not hash-pinned: it resolves from `pyproject.toml:2`'s unpinned floor | developer | the build floor is raised above `84.2.1` and the resolved version pinned in the lock |
+| RS-315 | The gate interpreter is one maintenance release behind: `3.14.11` was released 2026-12-08; `RS-307`'s "not superseded" no longer holds, and whether it carries an in-scope fix is unverified | developer + itso | `3.14.11`'s changelog is read for security items and the interpreter reviewed |
+| RS-316 | `R-A-59`'s Check names six absence surfaces; "the process log" is covered only as the served process's stderr, and the audit-row limb scans the token prefix rather than a planted key's four-character suffix | tester | a planted key's suffix is asserted absent from the `audit` table's own bytes and from the process log stream, with the paired control |
+| RS-317 | A non-sandbox run hands the agent child the whole console environment (`__main__.py:414-424`, `child_env = None`), contradicting `LAUNCH_ENV_KEYS`' docstring and `R-OG-11.3`; pre-existing, untouched by the delta | architect + spec_specialist | the clause states the agent-launch environment, or the child receives the allowlist plus its own credential only |
+| RS-318 | `git` is spawned with the full environment (`delivery.py:94`), so a repository hook inherits every provider key the console carries; no test pins it | developer + architect | the git spawn receives the allowlisted environment, or hooks are disabled for delivery commits |
+| RS-319 | The model name reaches the sidecar key and the Ollama payload after a non-empty check only: `state.validate_choice` is not applied at `bridge.py:1194-1197` (`RS-303` restated) | developer | `state.validate_choice` is applied at the model action |
+| RS-320 | Dependency intelligence at this review (2026-12-09T00:52Z): NVD 2.0, EPSS and the GitHub Advisories API answered; the CISA KEV feed and OSV did not, so KEV membership of `CVE-2026-133949` is unverified here; `RS-289`/`RS-307`'s "consulted directly" wording is narrowed accordingly | itso | the KEV JSON feed and an OSV fetch succeed at one commit, with source, URL, timestamp and sha recorded |
+| RS-321 | The store-byte limb is guarded by a row that asserts the inverse (`tests/test_web_security.py:385-399`, "redaction happens at read, not at write") while the writer masks at write (`RS-306` restated) | tester | the row plants through the writer and asserts the masked form on disk, with a plant that removes the write-side mask |
+| RS-322 | `tests/test_web_providers.py:283` compares a literal five-tuple with itself; the real assertion is the `data-clause=` loop beneath it (`RF-11`'s tautology class, moved not removed) | tester | the row is rewritten against a derived set, or removed |
+| RS-323 | `orchestration/__main__.py:250`'s `--help` still says the page is read-only in this build, while `build_server` starts the write service by default (`RS-142` restated) | developer | the help text names the in-process write service |
+| RS-324 | `docs/releases/v2.5.0.md:84` mixes a `BLK-POSIX-MODE` skip into the verified increment-suites row, where the plan's `I7` check asks that no verified row cite a `BLK-*` code; the skip itself is honest and the row claims no measurement for it | documentalist | the skipped subtest is split out of the verified row |
+| RS-325 | The gate timing is a sample, not a bound: 183.1 s recorded, 202.2/203.5/199.1 s measured here under concurrent load | tester | three timed runs at one SHA in a quiet tree, recorded with their commands |
+| RS-326 | `tests/test_orchestration_module_manifest.py`'s docstring still says the web surface adds "eight" (23) where its own `DECLARED_COUNT` and the corrected authority say seven (24) — `RF-10`'s class not swept into the test's comment | tester + developer | both comments state 17 + 7 |
+| RS-327 | `tests/test_v250_floor.py`'s docstring says "the ten tests those closures add" where the delta adds **twelve**; the note and the commit message say twelve, which is right | tester (one word) | the docstring states twelve |
+| RS-328 | `bridge.peer_refusal()` fails open: a credential query that raises (`AttributeError`/`OSError`) is read as authorisation, and **no test anywhere drives it** — `grep -rn "peer_refusal" tests/` answers nothing — so `R-A-58`'s foreign-user limb has no red-capable control on any host, `nt` included (`SF-1`; `RS-284`/`RS-297` restated) | developer + tester | a row drives `peer_refusal` with a foreign, a broken and a bare peer object, and the fail-open branch reddens when it is removed |
+| RS-329 | `R-A-59`'s Check names three plants (a `CERT_NONE`, a proxy read, a `follow_redirects`) in a temporary copy of the egress module and none exists (`SF-2`); the properties hold at source and the proxy row is an absence scan over `bridge.py`, but the redirect limb is unsatisfiable as worded — `http.client` has no redirect-follow to plant | itso + spec_specialist | the Check's redirect limb is restated measurably at the next blob and the two remaining plants exist, each reddening |
+
+Answered or closed by this review: `RS-308`…`RS-312` (each re-run, not
+reported), `RS-271`'s census limb (the table is delivered and true), and
+`RS-290`'s reopen condition is met in the weak form only — three green full runs
+at one SHA, taken concurrently, so `RS-325` keeps the band open.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
