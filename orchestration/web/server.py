@@ -1162,7 +1162,12 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             f'<article class="card" data-provider="{_escape(card["id"])}">'
             f'<h3>{_escape(card["label"])}</h3>'
             f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}{chosen}.</p>'
-            f'<p>Authentication {_escape(card["auth"])}.</p>'
+            + (
+                f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
+                f'To install it: {_escape(card["install"])}</p>'
+                if not card["installed"] else ""
+            )
+            + f'<p>Authentication {_escape(card["auth"])}.</p>'
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"

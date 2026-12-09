@@ -933,25 +933,48 @@ class Store:
         return worker_lock(self.directory / f"{run_id}.lock")
 
     def stop(self, run_id):
+        """Pause a run, and close an attempt no worker holds (`R-OG-16.5`).
+
+        One transaction: the pause, then - when the current attempt's worker is
+        gone - the attempt and its step are finished as `stopped`, so a stop on a
+        workerless run closes it in the same request and `drop` is never blocked by
+        a dead worker. The decision is the heartbeat, the same predicate the read
+        tier uses (`R-OG-16.4`, `R-OG-16.5`): a beating worker, of this family or
+        another, keeps its attempt and observes the pause itself.
+        """
+
         with self.write():
-            self._stop(run_id)
-        # If no worker holds the run, finish the orphaned running attempt now,
-        # otherwise `drop` stays blocked forever on a dead worker.
-        try:
-            with self.lock(run_id):
-                with self.write():
-                    step = self.current(run_id)
-                    if step is not None and step["status"] == "running":
-                        attempt = self.attempt(step["current_attempt"])
-                        if self._foreign_and_fresh(attempt):
-                            # Another operating system's worker holds this attempt
-                            # and is still beating; the pause stands and this
-                            # process finishes nothing (`R-OG-16.4`).
-                            return
-                        self._finish(run_id, step["current_attempt"], "stopped",
-                                     "Stop requested; no active worker holds the run.")
-        except WorkflowError:
-            pass  # an active worker owns the run; it will observe the pause
+            self.stop_in_transaction(run_id)
+
+    def stop_in_transaction(self, run_id):
+        """The pause and the orphan close, for a caller that owns the transaction.
+
+        `R-OG-16.5` asks for the stop and its `audit` row in one transaction, and
+        `R-OG-14.1` for the mutation to be atomic with the token it spends, so the
+        service calls this inside its own `write()` rather than opening a second.
+        """
+
+        self._stop(run_id)
+        step = self.current(run_id)
+        if step is not None and step["status"] == "running":
+            attempt = self.attempt(step["current_attempt"])
+            if not self._worker_is_live(attempt):
+                self._finish(run_id, step["current_attempt"], "stopped",
+                             "Stop requested; no active worker holds the run.")
+
+    def _worker_is_live(self, attempt):
+        """``True`` while the attempt's recorded worker is still beating.
+
+        One predicate for both families: an own-family worker and another
+        operating system's worker are equally live while their heartbeat is within
+        :data:`HEARTBEAT_GRACE_SECONDS`. An owner-less or never-beaten row is not
+        live, so a v2.4.0-shaped store still recovers (`R-OG-16.4`).
+        """
+
+        if attempt is None:
+            return False
+        stamp = attempt["heartbeat"] if "heartbeat" in attempt.keys() else None
+        return heartbeat_is_fresh(stamp)
 
     def _stop(self, run_id):
         if self.current(run_id) is None:

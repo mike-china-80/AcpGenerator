@@ -36,7 +36,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 from orchestration import views  # noqa: E402
-from orchestration.web import server  # noqa: E402
+from orchestration.web import server, views_json  # noqa: E402
 
 GOLDEN_PATH = TESTS_DIR / "fixtures" / "console_golden.json"
 
@@ -386,6 +386,159 @@ class LoadTimeReadTests(unittest.TestCase):
             [row[0] for row in server.ROUTE_TABLE if row[2] == "mutate:usage"],
             [self.ROW],
         )
+
+
+class StopNeverPendingTests(unittest.TestCase):
+    """`R-OG-16.5`: "stop requested" only while a worker still holds the run.
+
+    A paused run whose recorded worker is gone reads `stopped` on the next read,
+    and the read writes nothing: the row is closed by the next mutation. A run with
+    a live worker keeps reading "stop requested" until that worker stops.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.run_ids = seeder.seed(self.root, runs=1, phase="prod", running=True,
+                                   questions=False)
+        self.run_id = self.run_ids[0]
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def pause(self, heartbeat):
+        from orchestration.state import Store
+
+        writer = Store(self.root)
+        try:
+            with writer.write():
+                writer.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (self.run_id,))
+                writer.db.execute(
+                    "UPDATE attempts SET heartbeat = ? WHERE run_id = ?",
+                    (heartbeat, self.run_id),
+                )
+        finally:
+            writer.close()
+
+    def digest(self):
+        import hashlib
+
+        return hashlib.sha256((self.root / "state.sqlite3").read_bytes()).hexdigest()
+
+    def test_a_paused_run_whose_worker_is_gone_reads_stopped(self):
+        self.pause("2000-01-01T00:00:00+00:00")
+        before = self.digest()
+        from orchestration.web.reader import ReadOnlyStore
+
+        store = ReadOnlyStore(self.root)
+        try:
+            state, current = views.run_state(store, self.run_id)
+        finally:
+            store.close()
+        self.assertEqual(state, "stopped")
+        self.assertIsNotNone(current)
+        self.assertEqual(self.digest(), before, "a read closes nothing")
+
+    def test_a_paused_run_whose_worker_still_beats_reads_stop_requested(self):
+        from orchestration.state import now
+
+        self.pause(now())
+        from orchestration.web.reader import ReadOnlyStore
+
+        store = ReadOnlyStore(self.root)
+        try:
+            self.assertEqual(views.run_state(store, self.run_id)[0], "stop requested")
+        finally:
+            store.close()
+
+    def test_a_stop_on_a_workerless_run_closes_it_in_the_same_request(self):
+        from orchestration import bridge
+        from orchestration.state import Store
+
+        writer = Store(self.root)
+        try:
+            with writer.write():
+                writer.db.execute(
+                    "UPDATE attempts SET heartbeat = ? WHERE run_id = ?",
+                    ("2000-01-01T00:00:00+00:00", self.run_id),
+                )
+                before = writer.db.execute(
+                    "SELECT COUNT(*) FROM audit WHERE run_id = ?", (self.run_id,)
+                ).fetchone()[0]
+        finally:
+            writer.close()
+        reply = bridge.run_control(
+            self.root, {"run": self.run_id, "verb": "stop", "confirm": True}
+        )
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        writer = Store(self.root)
+        try:
+            after = writer.db.execute(
+                "SELECT COUNT(*) FROM audit WHERE run_id = ?", (self.run_id,)
+            ).fetchone()[0]
+            self.assertEqual(after, before + 1, "one audit row, not two")
+            self.assertEqual(writer.run(self.run_id)["paused"], 1)
+            step = writer.current(self.run_id)
+            self.assertIn(step["status"] if step else "completed", ("stopped", "completed"))
+        finally:
+            writer.close()
+
+    def test_the_page_shows_the_same_word_the_console_prints(self):
+        self.pause("2000-01-01T00:00:00+00:00")
+        from orchestration.web import views_json
+        from orchestration.web.reader import ReadOnlyStore
+        from orchestration import views as console_views
+
+        store = ReadOnlyStore(self.root)
+        try:
+            self.assertEqual(
+                views_json.run_detail(store, self.run_id)["state"],
+                console_views.run_state(store, self.run_id)[0],
+            )
+        finally:
+            store.close()
+
+
+class DetectionTests(unittest.TestCase):
+    """`R-OG-12.8`: seven cards always, and a stub under `~/.local/bin` is found."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.home = Path(self.directory.name)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_stub_only_under_local_bin_is_detected(self):
+        target = self.home / ".local" / "bin" / "claude"
+        target.parent.mkdir(parents=True)
+        target.write_text("#!/bin/sh\n", encoding="utf-8")
+        target.chmod(0o755)
+        found = views_json.detect_cli("anthropic", environ={"PATH": "/nonexistent"}, home=str(self.home))
+        self.assertEqual(found, str(target))
+        self.assertEqual(
+            views_json.detect_cli("openai", environ={"PATH": "/nonexistent"}, home=str(self.home)),
+            "",
+        )
+
+    def test_seven_cards_render_with_an_empty_path_and_no_installed_cli(self):
+        from orchestration.web import server
+
+        with mock.patch.dict("os.environ", {"PATH": ""}, clear=False):
+            body = server.render_providers_page({}, {}, "127.0.0.1:1", "ENFORCED")
+        self.assertEqual(body.count('class="card"'), 7)
+        self.assertIn("Providers (7)", body)
+        self.assertIn(views_json.PROVIDER_NOT_INSTALLED, body)
+        self.assertIn("looked in", body)
+        self.assertNotIn("<meter", body, "no source, no gauge (`R-OG-17.3`)")
+
+    def test_a_card_never_disappears_for_lack_of_a_cli(self):
+        from orchestration.web import server
+
+        body = server.render_providers_page({}, {}, "127.0.0.1:1", "ENFORCED")
+        for slug in views_json.PROVIDER_SLUGS:
+            with self.subTest(provider=slug):
+                self.assertIn(f'data-provider="{slug}"', body)
 
 
 class AccessLineTests(unittest.TestCase):

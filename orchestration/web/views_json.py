@@ -28,6 +28,8 @@ rows at all - `/api/mcp/<other>` answers `404`.
 
 import html
 import json
+import os
+from pathlib import Path
 
 from .. import pins, views
 from ..transcripts import redact_text
@@ -183,6 +185,67 @@ PROFILE_DIMENSIONS = {
 
 #: What a profile whose id the table does not know renders.
 PROFILE_UNDECLARED = "not declared"
+
+#: The state word a card reads when its CLI was not found (`R-OG-12.8`).
+PROVIDER_NOT_INSTALLED = "Not installed"
+#: Where the detection looked, in the clause's own order, as one sentence the card
+#: prints. The service does not run in an interactive shell, so `~/.local/bin` is
+#: searched beside `PATH` or a stub installed there would never be found.
+PROVIDER_LOOKED = (
+    "the service's PATH and the user's standard install directories "
+    "(~/.local/bin, /usr/local/bin)"
+)
+#: The executable the detection looks for, one per card (`R-OG-12.1`, `R-OG-12.8`).
+PROVIDER_CLI_NAMES = {
+    "anthropic": "claude",
+    "google": "antigravity",
+    "openai": "codex",
+    "mistral": "vibe",
+    "openrouter": "opencode",
+    "qwen": "qwen",
+    "kimi": "kimi",
+}
+#: How to install each CLI, in one sentence the card prints when it is absent
+#: (`R-OG-12.8`'s "how to install it"). A card with no entry says where to read the
+#: provider's own instructions rather than inventing a command.
+PROVIDER_INSTALL = {
+    "anthropic": "npm install -g @anthropic-ai/claude-code",
+    "google": "npm install -g antigravity",
+    "openai": "npm install -g @openai/codex",
+    "mistral": "pip install mistral-vibe",
+    "openrouter": "npm install -g opencode-ai",
+    "qwen": "npm install -g @qwen-code/qwen-code",
+    "kimi": "pip install kimi-cli",
+}
+PROVIDER_INSTALL_FALLBACK = "see the provider's own installation instructions"
+
+
+def detect_cli(slug, environ=None, home=None):
+    """The path of one provider's CLI, or ``""`` when it is not on this machine.
+
+    `R-OG-12.8`: `PATH` of the service's own environment **and** the user's
+    standard install directories, because the service does not run in an
+    interactive shell and so never sees a shell profile's additions. One stat per
+    candidate directory: nothing is executed and nothing leaves the machine.
+    """
+
+    name = PROVIDER_CLI_NAMES.get(slug)
+    if not name:
+        return ""
+    environ = os.environ if environ is None else environ
+    base = Path(home) if home else Path.home()
+    directories = [str(entry) for entry in environ.get("PATH", "").split(os.pathsep) if entry]
+    directories += [str(base / ".local" / "bin"), "/usr/local/bin", "/opt/homebrew/bin"]
+    suffixes = ("", ".exe") if os.name == "nt" else ("",)
+    for directory in directories:
+        for suffix in suffixes:
+            candidate = Path(directory) / f"{name}{suffix}"
+            try:
+                if candidate.is_file():
+                    return str(candidate)
+            except OSError:
+                continue
+    return ""
 
 
 def mask(value):
@@ -951,12 +1014,28 @@ def providers(snapshot, readings=None, choices=None):
         elif modes.get(slug) in AUTH_MODES:
             mode = modes[slug]
         connected = bool(entry.get("connected"))
+        # `R-OG-12.8`: a card whose CLI is absent is still listed and reads "Not
+        # installed", says where the detection looked and how to install it. The
+        # snapshot may state the fact; when it states nothing, the detection
+        # decides, so a stub installed under `~/.local/bin` is found.
+        installed = entry.get("installed")
+        if not isinstance(installed, bool):
+            installed = bool(detect_cli(slug)) if entry else bool(detect_cli(slug))
+        state = (
+            PROVIDER_CONNECTED if connected
+            else (PROVIDER_READY if installed else PROVIDER_NOT_INSTALLED)
+        )
         card = {
             "id": slug,
             "label": label,
             "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
             "connected": connected,
-            "state": PROVIDER_CONNECTED if connected else PROVIDER_READY,
+            "installed": installed,
+            "state": state,
+            "looked": "" if installed else PROVIDER_LOOKED,
+            "install": "" if installed else PROVIDER_INSTALL.get(
+                slug, PROVIDER_INSTALL_FALLBACK
+            ),
             "auth": mode,
             "chosen": bool(modes) and slug in modes,
             "selected": slug == selected,

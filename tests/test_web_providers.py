@@ -140,13 +140,25 @@ class ProviderCardTests(unittest.TestCase):
         self.assertEqual([card["id"] for card in payload["providers"]],
                          list(views_json.PROVIDER_SLUGS))
 
-    def test_each_card_carries_a_version_and_one_of_the_two_state_words(self):
+    def test_each_card_carries_a_version_and_one_of_the_three_state_words(self):
+        """`R-OG-12.1`'s two words, plus the one `R-OG-12.8` adds.
+
+        A card whose CLI the detection cannot find reads "Not installed" instead of
+        claiming the provider is ready for agents - and it is still a card, with its
+        version cell, so the seven never thin out.
+        """
+
         _status, payload = self.running.json("/api/providers")
+        self.assertEqual(payload["count"], 7)
         for card in payload["providers"]:
             with self.subTest(card=card["id"]):
                 self.assertTrue(card["version"])
                 self.assertIn(card["state"], (views_json.PROVIDER_CONNECTED,
-                                              views_json.PROVIDER_READY))
+                                              views_json.PROVIDER_READY,
+                                              views_json.PROVIDER_NOT_INSTALLED))
+                if card["state"] == views_json.PROVIDER_NOT_INSTALLED:
+                    self.assertTrue(card["looked"], "it says where it looked")
+                    self.assertTrue(card["install"], "and how to install it")
 
     def test_the_codex_card_is_subscription_only_and_has_no_key_field(self):
         _status, payload = self.running.json("/api/providers")

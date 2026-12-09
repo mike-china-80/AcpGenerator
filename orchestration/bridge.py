@@ -668,6 +668,11 @@ def run_control(root, request):
                     store.consume_token_in_transaction(
                         token, run_id, verb, step=step if verb == "retry" else None
                     )
+                    # `R-OG-16.5`: the stop itself is this transaction, so the pause,
+                    # the orphan close and the one `audit` row land together or not
+                    # at all. A run whose worker is gone reads `stopped` at once.
+                    if verb == "stop":
+                        store.stop_in_transaction(run_id)
                     store.audit(
                         action=f"control:{verb}",
                         outcome=OK,

@@ -13,7 +13,7 @@ import json
 import sys
 
 from . import agents as agents_module
-from .state import PHASES, WorkflowError
+from .state import PHASES, WorkflowError, heartbeat_is_fresh
 from .transcripts import (
     ELLIPSIS, TRANSCRIPT_WIDTH, backing_file, check_transcript_path, clip,
     read_transcript_details, read_transcript_from, redact, redact_text,
@@ -180,10 +180,42 @@ def run_state(store, run_id):
     if current["status"] == "uncertain":
         return "needs inspection", current
     if run["paused"]:
-        return ("stop requested" if current["status"] == "running" else "stopped"), current
+        if current["status"] != "running":
+            return "stopped", current
+        # `R-OG-16.5`: "stop requested" is a promise that something will stop. A
+        # run whose recorded worker is gone reads `stopped` at once, so the page
+        # never shows a request nothing will answer. The read decides the word and
+        # writes nothing: the row is closed by the next mutation (`RD-463`), and
+        # `heartbeat_is_fresh` is the one predicate for "a worker is alive".
+        if not worker_is_live(store, run_id, current):
+            return "stopped", current
+        return "stop requested", current
     if current["name"] == "approval":
         return "awaiting approval", current
     return current["status"], current
+
+
+def worker_is_live(store, run_id, step):
+    """Whether the attempt the current step names still has a live worker.
+
+    One predicate, the console's own: the attempt's recorded heartbeat is within
+    `HEARTBEAT_GRACE_SECONDS` (`R-OG-16.4`, `R-OG-16.5`). An attempt with no
+    heartbeat - every row a v2.4.0 store carries, and a worker that never beat -
+    is not live, which is what lets a stranded "stop requested" close.
+    """
+
+    attempt_id = step["current_attempt"] if "current_attempt" in step.keys() else None
+    if not attempt_id:
+        return False
+    try:
+        history = store.history(run_id, step["name"])
+    except WorkflowError:
+        return False
+    row = next((item for item in history if item["id"] == attempt_id), None)
+    if row is None or row["status"] != "running":
+        return False
+    stamp = row["heartbeat"] if "heartbeat" in row.keys() else None
+    return heartbeat_is_fresh(stamp)
 
 
 def status_lines(store, run_id, recover=True):
