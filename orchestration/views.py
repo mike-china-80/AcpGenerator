@@ -17,6 +17,7 @@ import sys
 import unicodedata
 
 from . import agents as agents_module
+from . import textsafe
 from .state import PHASES, WorkflowError, heartbeat_is_fresh
 from .transcripts import (
     ELLIPSIS, TRANSCRIPT_WIDTH, backing_file, check_transcript_path, clip,
@@ -100,32 +101,20 @@ def _redacted(entry) -> dict:
 
 
 def _printable(text) -> str:
-    """Printable UTF-8, with the characters that can reorder a row rendered `?`.
+    """Printable UTF-8 for the questions block (`R-A-24`, `S1-54`, `R-OG-30.3`).
 
-    `R-A-24` as amended by `S1-54`: the block prints printable text in UTF-8
-    whatever the locale, so a French question keeps its accents; every
-    non-printable code point of Unicode's `Other` and `Separator` categories -
-    the C0 and C1 controls, the `Cf` format characters and therefore every bidi
-    override (`U+202E`, `U+2066`) and the C1 control `U+009B` - still renders
-    `?`, because an operator question may not be able to reorder its own row
-    (`RD-472`). The ASCII fold of the clause is withdrawn for this block alone
-    and for no other surface (`RS-399`).
+    The one rule of :mod:`orchestration.textsafe`: a French question keeps its
+    accents, and a control, a format character or a bidirectional override renders
+    `?`, so an operator question cannot reorder its own row (`RD-472`).
     """
-    return "".join(
-        character if character.isprintable() else "?" for character in str(text)
-    )
+
+    return textsafe.printable(text)
 
 
 def display_columns(text) -> int:
-    """The width of `text` in display columns: one per code point, a mark zero.
+    """The width of ``text`` in display columns (`R-A-24`, `RD-473`, `R-OG-30.4`)."""
 
-    `R-A-24`'s "80 columns" is a count of terminal columns, and a combining mark
-    occupies none of its own (`RD-473`): `display_columns("e\\u0301")` is `1`,
-    not `2`. A wide (CJK) or emoji code point counts one as well, so a line this
-    helper accepts can still paint two terminal columns (`RS-397`) - the block
-    states the unit it enforces rather than claiming a terminal's own width.
-    """
-    return sum(0 if unicodedata.combining(character) else 1 for character in str(text))
+    return textsafe.display_columns(text)
 
 
 def _ordinal(value) -> str:

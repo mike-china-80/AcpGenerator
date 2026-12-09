@@ -35,7 +35,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, transcripts, views
+from .. import bridge, pins, textsafe, transcripts, views
 from ..state import WorkflowError, role_pair_refusal
 from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
@@ -488,6 +488,20 @@ def refusal_row(clause, heading, note):
     )
 
 
+def time_cell(stored):
+    """A stored UTC instant as a `data-utc` time, or `not recorded` (`R-OG-27.1`).
+
+    The browser replaces the text with the viewer's own zone (`app.js`, `formatTime`).
+    The server does not guess the zone: without the script the stored instant reads
+    as stored, with a space for its `T`.
+    """
+
+    if not stored:
+        return _escape("not recorded")
+    text = str(stored)
+    return f'<time data-utc="{_escape(text)}">{_escape(text.replace("T", " ", 1))}</time>'
+
+
 def duration_text(seconds):
     """A step's duration as text, or `not finished` - never a fabricated `0`."""
 
@@ -517,7 +531,7 @@ def step_rows(run_id, steps):
             f"{_escape(step['status'])}</td>"
             f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
             f"<td>{_escape(duration_text(step.get('duration')))}</td>"
-            f"<td>{_escape(step['started'] or '-')}</td>"
+            f"<td>{time_cell(step['started'])}</td>"
             f"<td data-choice-for=\"{_escape(run_id)}/{_escape(step['name'])}\">"
             f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
@@ -1727,7 +1741,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
     def _send(self, status, body, content_type=HTML_TYPE, extra=()):
         self._restore_timeout()
-        payload = body.encode("utf-8")
+        # Printable text only reaches the page (`R-OG-30.3`); the bytes are UTF-8 and
+        # the `charset=utf-8` of every content type says so (`R-OG-30.1`).
+        payload = textsafe.printable(body).encode("utf-8")
         self.send_response(status)
         for name, value in HEADERS:
             self.send_header(name, value)

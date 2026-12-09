@@ -12,6 +12,7 @@ from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
 from . import sandbox as sandbox_module
+from . import textsafe
 from . import views
 from .backends import (
     AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, agent_server_command,
@@ -856,6 +857,8 @@ def run_steps(store, workspace, args):
 
 
 def main(argv=None, workspace=None):
+    # UTF-8 at the standard streams, whatever the host locale says (`R-OG-30.1`).
+    textsafe.use_utf8_streams()
     cli = parser()
     args = cli.parse_args(argv)
     workspace = Path.cwd() if workspace is None else workspace
