@@ -243,7 +243,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   model list and its reading time instead of blanking both (`R-OG-20.5`). Rows:
   `tests/test_orchestration_task_branch.py` (the request the tier sends, its
   no-branch control, the sentence the window shows and the service's own answer)
-  and `tests/test_web_launch.py:485` (the reply's list and time). Source:
+  and `tests/test_web_launch.py:574` (the reply's list and time). Source:
   `spec/orchestrator_gui.md`, the working specification whose `R-OG-*` clauses land
   in this release.
 - A catalogue read that fails no longer erases a measurement (`F14`, `R-A-62`,
@@ -302,8 +302,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   declared halves, the card change on the projection and on the rendered sentence,
   the one scroll scan, the behaviour-first permission row, the per-document
   citation anchor and the four `secret_shapes` plants (`tests/test_web_controls.py`,
-  `tests/test_release_docs.py:325`, `tests/test_carrier_figures.py:771`,
-  `tests/test_web_launch.py:416`, `tests/test_web_provider_verbs.py`,
+  `tests/test_release_docs.py:325`, `tests/test_carrier_figures.py:807`,
+  `tests/test_web_launch.py:505`, `tests/test_web_provider_verbs.py`,
   `tests/test_web_hygiene.py`, `tests/test_web_providers.py:60`). The seven-row
   usage-form table is regenerated from `bridge`'s own tables by
   `tests/test_carrier_figures.UsageFormTableTests`, one row per card in the card
@@ -314,7 +314,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   **first** agent rather than the agent that step shows, so a step set to another
   agent was filled with the wrong catalogue (`views_json.step_agent`, one
   resolution per step at `orchestration/web/server.py:816`, and `retargetCatalogue`
-  in `orchestration/web/assets/app.js:541`); a listing child that never answered,
+  in `orchestration/web/assets/app.js:557`); a listing child that never answered,
   one that could not be started and one that answered no model all took the
   "answered no model" sentence, so a timeout said the agent had answered
   (`orchestration/bridge.py:1404-1425` names the seven outcomes and `:1599-1606`
@@ -331,6 +331,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   load starts is the reading the page renders (`tests/test_web_usage.JoinedRenderTests`)
   and no timer fires (`tests/test_web_usage.NoTimerTests`, with a planted
   `setInterval` reddening the same scan).
+- The three defects the fourth `v2.6.0` review found (`F24`…`F26`, phase `dev`):
+  "Apply to all five steps" wrote an agent into four pickers from a script, which
+  fires no `change`, so those steps kept the previous agent's model list, reading
+  time and Refresh - the wrong-catalogue state `F21` had removed, reached by the
+  one control that changes an agent without the picker (`reloadCatalogue` in
+  `orchestration/web/assets/app.js:299`, called from `applyToAll` at `:308`); the
+  run register restated the plan's promised tally of the operator's decisions
+  rather than the one the carriers state
+  (`docs/tasks/run-054582fed0fe-decisions.md:621`); and the attribution row that
+  closed `F19` scanned a line for the word "never", so the defect it certifies
+  passed beside the same line's denial (`tests/test_carrier_figures.py:914`,
+  `:950`). Rows: `tests/test_web_launch.py`
+  `ApplyToAllTests.test_the_default_reloads_each_step_s_own_catalogue` - which
+  reads the default's own body - and
+  `tests/test_carrier_figures.DecisionTallyTests` and `AttributionTests`, whose
+  plants restore the plan's tally and the historical attribution with its denial
+  intact. Source: `spec/orchestrator_gui.md`, `run-054582fed0fe-review-4.md`.
 
 ### Changed
 
@@ -339,7 +356,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `render_launch_page` at `orchestration/web/server.py:744`, the picker group at
   `:854`, the phase select at `:908` and the answer node at `:935`, where the record
   carried `:670`, `:722`, `:744` and `:767`, and its served half now prints
-  `Ran 74` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
+  `Ran 75` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
   every figure of that record is read back from the tree by
   `tests/test_design_asbuilt.FigureClaimTests`, which reddens on a moved line or a
   count the runner does not collect (`F22`);

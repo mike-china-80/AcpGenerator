@@ -72,6 +72,42 @@ ANCHOR_DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG, REGISTER)
 #: so an unreadable document cannot make the equality hold vacuously.
 ANCHOR_FLOOR = 8
 
+#: The separators an attribution is judged across: a table cell, a clause, a
+#: sentence. A **line** is not one of them, and that is `F26`: the corrected
+#: sentence and the second attempt's defect share one (`RS-493`).
+CLAUSE_SPLIT = re.compile(r"[;|\n]|\.\s")
+#: A module a carrier names: `test_web_choices`, `tests/test_web_launch.py:1120`.
+MODULE_MENTION = re.compile(r"`(?:[\w/]*/)?(test_[a-z0-9_]+)(?:\.py)?(?::[\d-]+)?`")
+#: The markdown emphasis around the word that governs a mention.
+EMPHASIS = re.compile(r"[*`_]+")
+#: A negation at the end of the text before a module mention: `never`, `never to`,
+#: `rather than`, `not`. A mention after one of these is denied, not attributed.
+NEGATION = re.compile(r"(?:never(?:\s+(?:to|in|on))?|rather than(?:\s+to)?|not)$")
+#: A parenthesised clause list right after a module mention - the release
+#: document's table shape, where the module attributes exactly those clauses.
+CLAUSE_LIST = re.compile(r"^\s*\(([^)]*)\)")
+
+#: The note's total line of the operator-decision tally (`F25`): one shape, the
+#: four outcomes named in the order the note states them.
+NOTE_TALLY = re.compile(
+    r"That is \*\*(\d+) applied, (\d+) carried, (\d+) recorded, (\d+) not applicable\*\*"
+)
+#: The release document's sentence of the same tally, in words.
+RELEASE_TALLY = re.compile(
+    r"tallied (\w+) applied in code, (\w+) carried, (\w+) recorded with an owner "
+    r"and (\w+) not applicable"
+)
+#: The register's `RD-552` cell, which restated the plan's figure instead (`F25`).
+REGISTER_TALLY = re.compile(
+    r"the note tallies the operator's eight decisions \*\*(\d+) applied, (\d+) carried, "
+    r"(\d+) recorded, (\d+) not applicable\*\*"
+)
+#: The words a tally may be written in, so one figure can be read from both forms.
+NUMBER_WORDS = {
+    "no": 0, "one": 1, "two": 2, "three": 3, "four": 4,
+    "five": 5, "six": 6, "seven": 7, "eight": 8,
+}
+
 #: One finding identifier of the review register (`RF-1` … `RF-21`).
 FINDING_RE = re.compile(r"\bRF-\d+\b")
 
@@ -875,22 +911,63 @@ class AttributionTests(unittest.TestCase):
         )
         return match.group(0) if match else ""
 
-    def misleading(self, text):
-        """The lines that attribute `R-OG-20.7` to the module with no role row.
+    def attributed_modules(self, clause):
+        """The modules a clause **attributes** `R-OG-20.7` to, one per mention.
 
-        A mention of `test_web_choices` on its own is not an attribution - it is a
-        module list or a census row. What this row reads is the sentence that names
-        the clause **and** that module: it may do so only to say "never" or "rather
-        than", which is what the corrected carriers state and what the plant undoes.
+        Two shapes state an attribution, and only these two are read (`F26`):
+
+        * a module followed by a parenthesised clause list that holds the id - the
+          release document's "`test_web_launch` (`R-OG-20.5`, `R-OG-20.7`, …)";
+          a list without the id attributes other clauses, as
+          "`test_web_controls` (`R-OG-22.1`, `22.4`)" does;
+        * a module named **after** the id - "attributes `R-OG-20.7` to
+          `tests/test_orchestration_choices.py`", or the corrected "… are the
+          `RoleChoiceTests` of `test_orchestration_choices` … never
+          `test_web_choices`". A module the clause names before the id is another
+          subject, which is the row that describes this very defect.
+
+        A mention a negation governs - "never `test_web_choices`", "rather than to
+        it" - is not an attribution, and the entries are per occurrence, so a
+        sentence that denies one mention and makes another cannot hide the second.
         """
 
-        return [
-            line for line in text.splitlines()
-            if "R-OG-20.7" in line
-            and "test_web_choices" in line
-            and "never" not in line
-            and "rather than" not in line
-        ]
+        found = []
+        first_id = clause.find("R-OG-20.7")
+        for match in MODULE_MENTION.finditer(clause):
+            listed = CLAUSE_LIST.match(clause[match.end():])
+            if listed is not None:
+                if "R-OG-20.7" in listed.group(1):
+                    found.append(match.group(1))
+                continue
+            if match.start() < first_id:
+                continue
+            head = " ".join(EMPHASIS.sub(" ", clause[:match.start()]).split())
+            if NEGATION.search(head.rstrip(",;: ")):
+                continue
+            found.append(match.group(1))
+        return found
+
+    def misleading(self, text):
+        """The clauses that attribute `R-OG-20.7` to a module with no role row.
+
+        Judged per clause, not per line (`F26`): the corrected sentence and the
+        second attempt's defect share one line, so a scan for the word "never"
+        anywhere on that line passed under the defect it certifies. Inside a clause
+        the clause id and each module it names are read together, and only a module
+        the clause itself denies is exempt. Line breaks are joined first, so a
+        wrapped sentence is judged whole (`RS-493`).
+        """
+
+        found = []
+        for clause in CLAUSE_SPLIT.split(" ".join(text.split())):
+            if "R-OG-20.7" not in clause:
+                continue
+            if any(
+                module not in self.ROLE_ROW_MODULES
+                for module in self.attributed_modules(clause)
+            ):
+                found.append(clause.strip())
+        return found
 
     def test_the_delivery_module_s_row_states_the_invocation_that_passes(self):
         row = self.census_row("test_orchestration_delivery")
@@ -918,11 +995,157 @@ class AttributionTests(unittest.TestCase):
             self.assertIn(name, release, f"the release names no {name}")
 
     def test_a_planted_attribution_reddens_the_scan(self):
-        text = read(RELEASE_DOCUMENT)
-        planted = text.replace("never `test_web_choices`", "in `test_web_choices`", 1)
-        self.assertNotEqual(planted, text, "the plant changed the release document")
-        self.assertTrue(self.misleading(planted),
-                        "a carrier attributing a role row there passes")
+        """`F26`: the historical defect, planted **with** its denial intact.
+
+        The second attempt attributed `R-OG-20.7` to `test_web_choices`. The first
+        row built for it planted that attribution by *breaking* the sentence's
+        trailing "never" clause, which was the one shape a line scan could catch;
+        the shape the defect actually took kept the clause. This row plants it
+        that way, on both documents that state the correction.
+        """
+
+        plants = {
+            RELEASE_DOCUMENT: (
+                "the `RoleChoiceTests` of `test_orchestration_choices`",
+                "the `RoleChoiceTests` of `test_web_choices`",
+            ),
+            NOTE_DOCUMENT: (
+                "`tests/test_orchestration_choices.py` and",
+                "`tests/test_web_choices.py` and",
+            ),
+        }
+        for path, (correct, defect) in plants.items():
+            with self.subTest(document=path.name):
+                text = read(path)
+                planted = text.replace(correct, defect, 1)
+                self.assertNotEqual(planted, text, "the plant must change the document")
+                self.assertEqual(self.misleading(text), [],
+                                 "the shipped document must be the one that passes")
+                self.assertTrue(
+                    self.misleading(planted),
+                    f"{path.name}: an attribution beside a denial passes",
+                )
+
+
+def tally_of(pattern, text, words=False):
+    """The four outcomes ``pattern`` states in ``text``, or ``None``.
+
+    The text is joined first: the release document wraps its sentence across three
+    lines, and a figure a row cannot read is a figure no row regenerates. The
+    predicate takes text rather than a path, so a plant hands it planted text and
+    the row that certifies the figure is the row the plant drives (`F25`).
+    """
+
+    match = pattern.search(" ".join(text.split()))
+    if match is None:
+        return None
+    values = []
+    for group in match.groups():
+        if words:
+            if group not in NUMBER_WORDS:
+                return None
+            values.append(NUMBER_WORDS[group])
+        else:
+            values.append(int(group))
+    return tuple(values)
+
+
+class DecisionTallyTests(unittest.TestCase):
+    """`F25`: one tally of the operator's decisions, in the three carriers stating it.
+
+    The register's `RD-552` restated the approved plan's `W10` figure - "5 applied
+    / 3 recorded" - as though it described the delivered note, while the note and
+    the release document both classify the operator's eight decisions as one
+    applied, three carried, three recorded with an owner and one not applicable.
+    Three carriers, two figures, and no row read them: this row does, per outcome
+    and in the order the note states them, so a cell restating another document's
+    promise reddens instead of standing beside it.
+    """
+
+    def test_the_three_carriers_state_one_tally(self):
+        note = tally_of(NOTE_TALLY, read(NOTE_DOCUMENT))
+        release = tally_of(RELEASE_TALLY, read(RELEASE_DOCUMENT), words=True)
+        register = tally_of(REGISTER_TALLY, read(REGISTER))
+        self.assertIsNotNone(note, "the note states its tally in the one shape")
+        self.assertIsNotNone(release, "the release document states the same tally")
+        self.assertIsNotNone(register, "the register restates that tally")
+        self.assertEqual(note, release, "the note and the release document disagree")
+        self.assertEqual(note, register, "the register contradicts both carriers")
+        self.assertEqual(sum(note), 8, "all eight decisions carry one outcome")
+
+    def test_a_register_restating_another_figure_reddens_the_row(self):
+        note = tally_of(NOTE_TALLY, read(NOTE_DOCUMENT))
+        text = read(REGISTER)
+        planted = REGISTER_TALLY.sub(
+            "the note tallies the operator's eight decisions "
+            "**5 applied, 3 carried, 0 recorded, 0 not applicable**",
+            text,
+            count=1,
+        )
+        self.assertNotEqual(planted, text, "the plant must change the register")
+        self.assertNotEqual(
+            tally_of(REGISTER_TALLY, planted), note,
+            "the plan's figure passes as the note's own",
+        )
+        # And the note's own figure moved: the comparison is read, not restated.
+        moved = read(NOTE_DOCUMENT).replace("That is **1 applied", "That is **2 applied", 1)
+        self.assertNotEqual(tally_of(NOTE_TALLY, moved), note,
+                            "a note stating another tally passes")
+
+
+#: A carrier's sentence stating what one runner command collects (`F27`): the
+#: `Ran N` a live carrier prints for a named module list, which the as-built record
+#: regenerates and no carrier was read against.
+RUNNER_FIGURE = re.compile(
+    r"`Ran (\d+)`\s+for\s+`?python3 -m unittest "
+    r"((?:tests\.[a-z0-9_]+)(?:\s+tests\.[a-z0-9_]+)*)"
+)
+
+
+class RecordedRunnerFigureTests(unittest.TestCase):
+    """`F27`: a carrier printing the record's runner count prints the record's own.
+
+    The note and `CHANGELOG` printed `Ran 74` for
+    `python3 -m unittest tests.test_web_launch tests.test_web_controls` while the
+    runner collected 75: the as-built record had been regenerated by
+    :class:`tests.test_design_asbuilt.FigureClaimTests` and the carriers quoting it
+    were read by no row - `F19`'s class again, in the attempt that closed it. This
+    row reads every `Ran N` a live carrier prints for a named module list and
+    compares it with what the runner collects, so the figure cannot drift from its
+    artefact. The register is not one of the documents read: it states each
+    attempt's own reading, scoped to the revision it was taken at.
+    """
+
+    def stated(self, text):
+        """``[(count, modules)]`` for every runner figure ``text`` prints."""
+
+        return [
+            (int(count), tuple(name.split(".")[-1] for name in modules.split()))
+            for count, modules in RUNNER_FIGURE.findall(" ".join(text.split()))
+        ]
+
+    def test_every_runner_figure_a_carrier_prints_is_what_the_runner_collects(self):
+        found = 0
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT, CHANGELOG):
+            for count, modules in self.stated(read(path)):
+                found += 1
+                with self.subTest(document=path.name, modules=modules):
+                    self.assertEqual(count, sum(collected(name) for name in modules),
+                                     f"{path.name} states {count} for {modules}")
+        self.assertGreaterEqual(found, 2, "the carriers must state a figure first")
+
+    def test_a_carrier_stating_the_old_count_reddens_the_row(self):
+        text = read(NOTE_DOCUMENT)
+        planted = text.replace("`Ran 75`", "`Ran 74`", 1)
+        self.assertNotEqual(planted, text, "the plant must change the note")
+        shipped = self.stated(text)
+        old = self.stated(planted)
+        self.assertEqual(len(old), len(shipped), "the plant moved no other figure")
+        self.assertNotEqual(old, shipped, "the old figure passes as the record's own")
+        self.assertNotEqual(
+            old[0][0], sum(collected(name) for name in old[0][1]),
+            "the row compares the planted count with the runner too",
+        )
 
 
 class ShippedRecordTests(unittest.TestCase):

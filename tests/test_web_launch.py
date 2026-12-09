@@ -140,6 +140,72 @@ def retarget_missing(source):
     return [token for token in RETARGET_TOKENS if token not in source]
 
 
+#: What the one default must carry so the list follows the agent it writes
+#: (`F24`): the reload a script-written value needs, the retarget and the load
+#: inside it. The call site is read from `applyToAll`'s own body, not from the file.
+RELOAD_TOKENS = (
+    "function reloadCatalogue(control)",
+    'control.getAttribute("data-catalogue")',
+    "retargetCatalogue(step, control.value);",
+    "loadCatalogue(step, control.value);",
+)
+
+
+def function_body(source, name):
+    """The text of ``function name(…) {…}`` in ``source``, or ``\"\"``.
+
+    A token set read over the whole script cannot tell a call inside `applyToAll`
+    from one anywhere else - the shape that kept `F24` green - so the row reads the
+    body of the function the control runs. The body is sliced by matching braces
+    from the declaration, and no body this module reads carries a brace in a
+    string.
+    """
+
+    start = source.find(f"function {name}(")
+    if start < 0:
+        return ""
+    opening = source.find("{", start)
+    if opening < 0:
+        return ""
+    depth = 0
+    for index in range(opening, len(source)):
+        character = source[index]
+        if character == "{":
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:index + 1]
+    return ""
+
+
+def default_reload_gap(source):
+    """Why the one default does not keep each step's catalogue in step, or ``[]``.
+
+    Read from `applyToAll`'s own body - the function the control runs - rather than
+    from a token anywhere in the file, which is how `F24` stayed green. The plant
+    drives this same predicate, so it reddens the way the defect did rather than
+    proving only that a string changed.
+    """
+
+    body = function_body(source, "applyToAll")
+    reload_body = function_body(source, "reloadCatalogue")
+    gap = [token for token in RELOAD_TOKENS if token not in source]
+    if "control.value = pair[0].value;" not in body:
+        gap.append("the default writes no picker")
+    if "reloadCatalogue(control);" not in body:
+        gap.append("the default reloads no catalogue")
+    elif body.index("reloadCatalogue(control);") < body.index(
+        "control.value = pair[0].value;"
+    ):
+        gap.append("the reload runs before the write")
+    if "retargetCatalogue(step, control.value);" not in reload_body:
+        gap.append("the step's Refresh is not retargeted")
+    if "loadCatalogue(step, control.value);" not in reload_body:
+        gap.append("the step's list is not reloaded")
+    return gap
+
+
 class LaunchLinkTests(unittest.TestCase):
     """`R-OG-20.1`: one link, one browsing context, no script in the gesture."""
 
@@ -412,6 +478,29 @@ class ApplyToAllTests(unittest.TestCase):
         self.assertEqual(body.count('id="apply-to-all"'), 1)
         self.assertEqual(body.count('data-choice="agent"'), 5)
         self.assertEqual(body.count('data-choice="model"'), 5)
+
+    def test_the_default_reloads_each_step_s_own_catalogue(self):
+        """`F24`: the write keeps that step's list, time and Refresh on the agent.
+
+        A programmatic `.value` fires no `change`, so the picker's own listener
+        never runs and four steps keep the previous agent's list - the state `F21`
+        was returned for, reached without the picker. The reload must sit inside
+        `applyToAll()`, after the write, and the plant removes the call the way the
+        second attempt's version lacked it and drives the same predicate.
+        """
+
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(default_reload_gap(script), [],
+                         "the one default keeps every step's catalogue in step")
+        # The plant: the call removed from the default, which is the defect.
+        planted = script.replace("            reloadCatalogue(control);\n", "")
+        self.assertNotEqual(planted, script, "the plant removed the call")
+        self.assertIn("the default reloads no catalogue", default_reload_gap(planted))
+        # And the second plant: the list reloaded, the step's Refresh left behind.
+        retargeted = script.replace("    retargetCatalogue(step, control.value);\n", "")
+        self.assertNotEqual(retargeted, script, "the plant removed the retarget")
+        self.assertIn("the step's Refresh is not retargeted",
+                      default_reload_gap(retargeted))
 
     def test_a_picker_without_a_reason_is_not_disabled(self):
         """`F20`: both halves are declared, so this row cannot depend on the host.

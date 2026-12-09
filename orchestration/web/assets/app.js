@@ -292,6 +292,19 @@
     }
   );
 
+  /* `F24`: a value written by a script fires no `change`, so the step's list, its
+   * reading time and its Refresh are kept here, on the agent just written - a
+   * model chosen afterwards would otherwise come from the previous agent's
+   * catalogue, and the launch would refuse it by name (`R-OG-20.5`). */
+  function reloadCatalogue(control) {
+    var step = control.getAttribute("data-catalogue");
+    if (!step) {
+      return;
+    }
+    retargetCatalogue(step, control.value);
+    loadCatalogue(step, control.value);
+  }
+
   function applyToAll() {
     var box = document.getElementById("apply-to-all");
     if (!box || !box.checked) {
@@ -300,8 +313,8 @@
     var agent = document.getElementById("agent-plan");
     var model = document.getElementById("model-plan");
     var pairs = [
-      [agent, document.querySelectorAll('[data-choice="agent"]')],
-      [model, document.querySelectorAll('[data-choice="model"]')]
+      [agent, document.querySelectorAll('[data-choice="agent"]'), true],
+      [model, document.querySelectorAll('[data-choice="model"]'), false]
     ];
     pairs.forEach(function (pair) {
       if (!pair[0]) {
@@ -310,6 +323,9 @@
       Array.prototype.forEach.call(pair[1], function (control) {
         if (!control.disabled) {
           control.value = pair[0].value;
+          if (pair[2]) {
+            reloadCatalogue(control);
+          }
         }
       });
     });

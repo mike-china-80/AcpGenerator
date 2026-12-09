@@ -48,7 +48,7 @@ printed in this worktree.
 | the disabled role controls (`R-OG-20.7`) | `grep -n 'role_blocked' orchestration/web/server.py` | `803:    role_blocked = "" if any(not refusal for _name, refusal in role_agents) else (` - where no offered client can receive a role's pair, that role's model `input` renders ` disabled` (line 874) and `<span class="reason">Disabled: <reason></span>` follows it (line 876); with no profile at all the reason reads `No agent client is available, so no role can be given its own pair.` (line 805) |
 | the answer node | `grep -n 'id="launch-result"' orchestration/web/server.py` | `935:        + '<p id="launch-result"></p>'` - an empty paragraph, and no `aria-live` attribute on it in the served markup |
 | the run page's role table (`R-OG-20.7`) | `grep -n 'role-pairs' orchestration/web/server.py` | `610:        "\n<table class=\"role-pairs\">\n<thead>\n<tr>"` - built by `role_pairs_block` (line 586) and called from the run page at line 560, directly under the step table; three `th` cells reading `Role`, `Agent` and `Model`, and one `<tr data-role="<role>">` per recorded pair (lines 601 to 604), a role with no pair reading `the step's agent` and `the step's model`; a run that names no role appends no table (lines 596 to 597) |
-| the shipped half costs one command | `python3 -m unittest tests.test_web_launch tests.test_web_controls` | `Ran 74 tests`, then `OK` - the served half is measured in process; the spawn half needs `AF_UNIX`, which this host does not carry (`BLK-AF-UNIX`, `RS-276`) |
+| the shipped half costs one command | `python3 -m unittest tests.test_web_launch tests.test_web_controls` | `Ran 75 tests`, then `OK` - the served half is measured in process; the spawn half needs `AF_UNIX`, which this host does not carry (`BLK-AF-UNIX`, `RS-276`) |
 
 ## 2. The theme picker, measured
 
@@ -57,7 +57,7 @@ printed in this worktree.
 | the option set | `python3 -c "from orchestration.web import server; print(len(server.THEME_OPTIONS)); print(server.THEME_OPTIONS[0])"` | `11` then `('system', 'Follow the system')` - the system row plus the ten themes of `R-OG-18.1` |
 | the palette blocks | `grep -c 'data-theme="' orchestration/web/assets/app.css` | `10` - one `[data-theme="..."]` rule per theme |
 | where the picker sits | `grep -n '{{THEME}}' orchestration/web/assets/index.html` | `16:{{THEME}}`, inside `<header>`, so every document that goes through the template carries the one picker |
-| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `658:      delete document.documentElement.dataset.theme;` and `660:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
+| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `674:      delete document.documentElement.dataset.theme;` and `676:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
 | the offered labels | `grep -n "THEME_OPTIONS" orchestration/web/server.py` | `391:THEME_OPTIONS = (` with its eleven rows at 392 to 402, running from `392:    ("system", "Follow the system"),` to `402:    ("ember", "Ember"),`; line 411 is the comprehension that renders them |
 | the theme half costs one command | `python3 -m unittest tests.test_web_themes` | `Ran 12 tests in 0.003s`, then `OK` - the option set, the ten palette blocks and the attribute-only write are measured in process |
 
@@ -109,8 +109,8 @@ reopen condition. What a paint looks like is not claimed here.
 ## 5. One finding, stated once and not repaired here
 
 **The launch answer has no live region.** `p#launch-result` is a plain paragraph
-that the script writes on a failed launch (`app.js` line 319 reads the node,
-line 329 writes `The launch could not act: ` into it, and line 331 asks
+that the script writes on a failed launch (`app.js` line 335 reads the node,
+line 345 writes `The launch could not act: ` into it, and line 347 asks
 `announce()` to say the same reply), and the console's one live region is
 `#live`, which the script
 resolves at `22:  var live = document.getElementById("live");` and which the
