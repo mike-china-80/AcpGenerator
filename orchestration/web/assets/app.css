@@ -355,18 +355,29 @@ p.estimate {
 }
 
 pre {
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* A long word in a transcript or in a plan wraps instead of widening the page
- * (`R-OG-19.3`, `R-OG-20.4`'s reflow limb); a table and a `pre` scroll inside
- * `main` rather than moving the document. */
+ * (`R-OG-19.3`, `R-OG-22.3`); a table and a `pre` wrap inside `main` rather than
+ * moving the document. */
 .transcript,
 section.plan,
 .rt-speech,
 .rt-console,
 .rt-error,
 .rt-raw {
+  overflow-wrap: anywhere;
+}
+
+/* `R-OG-22.3`: prose, list items and table cells wrap rather than overflow, so
+ * no page has a horizontal scrollbar from 320 CSS px up - the rendered agent
+ * profiles included, whose text is one `<pre>`. */
+p,
+li,
+td,
+th {
   overflow-wrap: anywhere;
 }
 
