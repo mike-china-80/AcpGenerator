@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Specification of Claude as an agent that runs steps (`R-OG-32`, `spec/orchestrator_gui.md` and its French
+  mirror): a `claude` agent kind driven through a non-interactive interface, its models from its own catalogue.
 - Release `v2.6.0`, from [the working specification](spec/orchestrator_gui.md):
   - A task branch per request (`R-OG-21`, `R-A-61`): `delivery.create_task_branch`
     creates `task/<id>` from the fetched `origin/<default>` before the run exists,

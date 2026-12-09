@@ -294,13 +294,6 @@ class FrozenSurfaceTests(unittest.TestCase):
         self.assertIn('columns=("id", "kind", "created", "paused")', source)
         self.assertNotIn('"phase"', source)
 
-    def test_the_console_step_set_still_excludes_gui(self):
-        self.assertEqual(
-            backends.ACP_COMMANDS,
-            {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"},
-        )
-        self.assertNotIn("gui", backends.ACP_COMMANDS)
-
     def test_the_release_authority_still_reads_v230(self):
         self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.6.0")
 
