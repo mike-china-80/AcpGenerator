@@ -545,6 +545,60 @@ No plant is committed; each was applied to a `git archive HEAD` copy outside the
 repository, and this worktree's `git status --porcelain` was empty before and
 after (`F20`'s class, `RD-531`).
 
+## 26. Validate-step decisions (`RD-540`…`RD-545`)
+
+This step validated every approved acceptance criterion against evidence it
+measured itself (`docs/plans/run-054582fed0fe-validate.md`), with the `tester` and
+`documentalist` profiles consulted read-only. Phase `dev`,
+`agents/team_lead.md` rule 10.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-540 | The release **fails validation** for four increments — `W4`, `W5`, `W8`, `W10` — and the console continues with `implement`; it does **not** fail for the owed gate-interpreter verdict, the withheld ITSO verdict, the floor at `Ran 1959` or any open reservation | each of the four has an acceptance criterion whose evidence is a defect a fix inside the plan closes (`F21`, `F23`, the two unjoined `Check`s, `F22`), and "a defect that implement can fix still fails review"; a withheld verdict and an owed figure are closed in `dev` by rule 10 | — | RS-466, RS-409 |
+| RD-541 | `F21` is fixed at the render **and** at the action: each step's datalist is its own agent's, and the button's kind is derived from the step's own select at action time; the paired row uses two kinds with distinct catalogues | measured here: the served page carries the first agent's models in all five datalists and `data-name="vibe"` on all five buttons, so the defect is broader than the click path the review named | — | RS-477 |
+| RD-542 | `F22`'s three claims are narrowed to what a row proves, and the four anchor counts gain a **regenerating row** rather than a corrected literal | a corrected literal drifts on the next carrier edit, which is the class plan §9 row 1 names; the census and the usage table already show the shape | — | RS-481 |
+| RD-543 | This step corrects `F21`'s citation in its own record (`server.py:803-804`, where the review's `:795` resolves to the role-option line) and does not rewrite the review step's carrier | a step may not rewrite another step's record; the corrected anchor travels in the validate record and in the implement row | — | RS-482 |
+| RD-544 | The `tester`'s two new findings — the unguarded `begin_task_branch` and `R-OG-17.1`'s unjoined render and missing timer row — join the returned list as `W8`'s and `W4`'s own acceptance gap, not as new increments | both are the plan's own `§5` checks for increments already delivered, and no scope is added | — | RS-485, RS-486 |
+| RD-545 | The task note's missing "how to try them" and the operator-decision tally are `W10`'s acceptance items, not a new increment | both are written into `W10` by the reviewed plan and by `AGENTS.md`, so `W10` is re-delivered rather than extended | — | RS-487 |
+
+## 27. Reservations opened by the validate step (`RS-482`…`RS-488`)
+
+| ID | Reservation | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-482 | The review record's `F21` anchor `orchestration/web/server.py:795` resolves to `role_agents[0][1] if role_agents` at both `1bf8b33` and this head; the finding's line is `:803-804` (the same class as plan §9 row 2) | documentalist | the next carrier pass that sweeps the review records |
+| RS-483 | The `R-OG-22.1` census is a **binding** census, not a targeting one: a bound control naming the wrong entity stays green, which is why `F21` survived it | tester | a clause needs "as expected" → the census compares the control's operand with the page state it belongs to |
+| RS-484 | `R-OG-22.1`'s "clicked against a stub service" and `R-OG-22.2`'s "every click shows a message" are asserted on the service and on the script, never driven; no JS engine exists on this host | tester | a browser or JS runner in the gate |
+| RS-485 | `R-OG-17.1`'s joined limb (a stub CLI's percentages visible after **one** load with no click) and its "no timer fires" limb have no row; the numbers reach the page on the following load | developer | the two rows exist, or the `Check` states the two-load behaviour |
+| RS-486 | `R-OG-21.1`'s console wiring is unguarded: `__main__.py:617` `begin_task_branch`, called at `:909` and `:936`, is referenced by no test, and no test runs `git init` | developer | a row drives the console's own call against a stub repository |
+| RS-487 | The task note carries no "how to try them" (`AGENTS.md` requires it of the task note) and `docs/README.md` does not index `v2.6.0` | documentalist | `W10`'s carrier pass lands both |
+| RS-488 | `test_static_scans` runs only as `cd tests && python3 -m unittest test_static_scans` and offers no package-name invocation; the release's gate table states its 16 `OK` without naming the command (`RS-395`'s class, new module) | documentalist | every gate figure states the command it was read with |
+
+## 28. The readings of this step
+
+Every figure states its host, interpreter and filesystem (`RD-481`). No byte under
+`spec/` or `old_spec/` moved, so the pin is the one `W1b` recorded.
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The whole discovery at `5459f11` | `Ran 2115`, `FAILED (failures=58, errors=1, skipped=4)`, 239.2 s — no new red against the review's reading at `1bf8b33` | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p, CPython 3.14.10, `sqlite3` 3.54.1; a **census**, never the release's verdict (`RS-400`) |
+| The gate modules | 23 + 44 + 40 + 3 + 24 + 7 + 6 = **147** `OK`, and `test_static_scans` **16** `OK` under its own invocation | run by name at this head |
+| The 20 modules of the delivered scope | **651** rows, every module `OK`, each count equal to the note's census | `python3 -m unittest tests.<module>`, one process per module |
+| The authority's pin | unchanged: `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned` | `git show 2bdbf77:… \| sha256sum` and `\| wc -l`, against `pins.py:31-33` |
+| The carriers' anchors | the note **29**, the release **8**, `CHANGELOG` **17**, this register **13**, every one resolving — not the `45`/`8`/`15`/`15` §22 states (`F22`) | the suite's own pattern, applied per document at this head |
+| The stylesheet | 0 `nowrap`, 0 `ellipsis`, 1 `overflow-x` carrier (`main`, `auto`), 4 `overflow-wrap: anywhere`, no width above 320 px | `orchestration/web/assets/app.css`, scanned in this step |
+| The rendered `/launch` | 5 `Refresh models` buttons each `data-name="vibe"`, 5 datalists carrying vibe's models, 1 `<details>` with no `open`, `id="launch-branch"` present | `server.render_launch_page(...)` in process with two sidecars in a temporary root |
+
+### The three plants this step ran, in copies outside the worktree
+
+| Plant | Reverts | Result |
+| --- | --- | --- |
+| the as-built record's `670:def render_launch_page` and `Ran 29` | `F17` | `test_design_asbuilt` 31 `OK` — unguarded (`F22`) |
+| the note's delivery row and the release's `R-OG-20.7` attribution | `F19` | `test_carrier_figures` 40 `OK` — unguarded (`F22`) |
+| `spawnable_executable` → `return name` | `F16` | `test_web_usage` + `test_orchestration_task_branch` `Ran 87`, `FAILED (failures=1)` — one row of six (`F22`) |
+
+No plant is committed; each ran on a `git archive HEAD` copy under `/tmp`, and
+this worktree's `git status --porcelain` was empty before and after.
+
 ## Reservation accepted by the console: review
 
 Accepted in dev with reservations after 2 returns:
