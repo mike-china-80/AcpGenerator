@@ -56,7 +56,9 @@ MIRROR_TOOL_NAMES = {
 }
 
 #: The field names of one `runs` row, in print order (`R-OG-5.1`).
-RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused")
+RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paused",
+              # `R-OG-21.3`: the branch the run began on, and how it was named.
+              "branch", "branch_source", "checkout")
 
 #: The field names of one step in a run's status (`R-OG-5.2`).
 STEP_FIELDS = (
@@ -257,9 +259,16 @@ def mask(value):
 
 
 def _row(row, fields):
-    """The named fields of one SQLite row, masked where they are free text."""
+    """The named fields of one SQLite row, masked where they are free text.
 
-    return {name: mask(row[name]) if name in FREE_TEXT else row[name] for name in fields}
+    A field the row does not carry is omitted rather than invented: the read tier
+    opens a store without migrating it (`R-OG-5.10`), so a row written by an
+    earlier release has no branch column and the page says `not recorded` instead
+    of this projection claiming a value nobody wrote.
+    """
+
+    return {name: mask(row[name]) if name in FREE_TEXT else row[name]
+            for name in fields if name in row.keys()}
 
 
 #: The fields whose value is operator or agent text, so redaction applies.

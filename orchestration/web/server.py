@@ -549,7 +549,8 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         f"<h2>Run {_escape(run['id'])}</h2>"
         f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
         f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
-        "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        + branch_line(run)
+        + "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
         '<th scope="col">Started</th><th scope="col">Agent and model</th>'
@@ -562,6 +563,24 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def branch_line(run):
+    """The branch the run began on, in one sentence (`R-OG-21.3`).
+
+    A run written before a request began on a branch reads `not recorded`, which is
+    the honest answer: the column is absent from its row, and a page that invented
+    one would claim a checkout nobody checked.
+    """
+
+    recorded = run["branch"] if "branch" in run.keys() else None
+    if not recorded:
+        return ('<p class="branch">Branch: <span data-branch-for="'
+                f'{_escape(run["id"])}">not recorded</span>.</p>')
+    source = run["branch_source"] if "branch_source" in run.keys() else None
+    detail = f" ({_escape(source)})" if source else ""
+    return ('<p class="branch">Branch: <span data-branch-for="'
+            f'{_escape(run["id"])}">{_escape(recorded)}</span>{detail}.</p>')
 
 
 def role_pairs_block(detail):
@@ -845,6 +864,14 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=()):
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        # `R-OG-21.1`: the Branch field, fed by the same path as `--branch`. The
+        # placeholder shows the shape the console derives, so leaving the field
+        # empty asks for its own name rather than a promise this page invented.
+        '<p><label for="launch-branch">Branch</label> '
+        '<input type="text" id="launch-branch" placeholder="task/&lt;id&gt;"></p>'
+        '<p class="reason">A request begins on its own task branch, created before '
+        "its first step; leave this empty to let the console derive the name from "
+        "the request.</p>"
         '<p><label for="launch-request">Typed request</label> '
         '<textarea id="launch-request" disabled></textarea></p>'
         '<p class="reason">Disabled: a typed request is not proven off-line through '

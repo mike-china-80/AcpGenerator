@@ -158,6 +158,14 @@ REFUSAL_RUNTIME_DIRECTORY = "The console's runtime directory is open to other us
 REFUSAL_ENDPOINT_HELD = "The host-side write service already holds its endpoint."
 REFUSAL_PEER = "The request came from another user."
 REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
+#: `R-OG-21.1`: the Branch field's operand, refused before it reaches an argv.
+REFUSAL_BRANCH = (
+    "A branch name is a letter or a digit first, then letters, digits, dot, dash, "
+    "underscore, plus or slash, with no space, no '..' and no leading dash."
+)
+#: The prefix every console refusal carries, so a launched console's refusal is
+#: recognisable as one (`R-OG-21.2`).
+ERROR_PREFIX = "Error: "
 REFUSAL_EGRESS = "That address is not on this machine's loopback interface."
 REFUSAL_NO_READING = "The provider's CLI reported no usage percentage and no other source gave a value."
 REFUSAL_NO_PROVIDER_CLI = "The provider's CLI could not be run on this machine."
@@ -842,6 +850,15 @@ def launch(root, request, workspace, spawn=None):
         sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome),
         "--phase", phase, LAUNCH_NO_DELIVER,
     ]
+    # `R-OG-21.1`: the window's Branch field takes the same path as `--branch`, and
+    # the name is refused by the console before any child runs, so the field cannot
+    # smuggle an operand into an argv. One operand, one refusal, one sentence.
+    branch = request.get("branch")
+    if branch not in (None, ""):
+        if not isinstance(branch, str) or len(branch) > 200 or any(
+                character.isspace() for character in branch) or ".." in branch:
+            return {"code": BAD_REQUEST, "reason": REFUSAL_BRANCH}
+        argv.extend(["--branch", branch])
     for step, (agent, model) in choices.items():
         if agent or model:
             argv.extend(["--choice", f"{step}:{agent or ''}:{model or ''}"])
@@ -859,6 +876,11 @@ def launch(root, request, workspace, spawn=None):
         return {"code": INTERNAL, "reason": "The flow could not be launched."}
     run_id = _first_line(child)
     threading.Thread(target=_drain, args=(child,), daemon=True).start()
+    # `R-OG-21.2`: the window shows the refusal. The console's refusal is the one
+    # `Error: ` line it prints before a run exists, so it is reported as the launch's
+    # reason instead of being read as a run id.
+    if run_id.startswith(ERROR_PREFIX):
+        return {"code": BAD_REQUEST, "reason": run_id}
     if not run_id:
         return {"code": INTERNAL, "reason": "The launched console printed no run id."}
     return {"code": OK, "run": run_id, "phase": phase}

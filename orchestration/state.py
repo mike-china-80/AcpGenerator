@@ -87,10 +87,38 @@ ROLE_CHOICE_REFUSAL = (
     "ROLE:AGENT:MODEL; the role must be a profile this worktree carries."
 )
 
+#: `R-OG-21.1`: one branch carries one run. The index is created with the table on
+#: a fresh store and by `_migrate_branch` on an existing one, so the uniqueness is
+#: the store's own and not a caller's convention.
+BRANCH_INDEX_DDL = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS runs_branch ON runs (branch)"
+    " WHERE branch IS NOT NULL"
+)
+
 # v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
 # `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
 # write it.
 APPLICATION_ID = 0x41434F52
+
+# v2.6.0 (`R-OG-21.1`, `R-OG-21.3`): the branch a request began on. Three columns
+# are **one group** - the name, how it was named and the checkout it was created
+# in - because a store carrying the name without its provenance cannot answer why
+# the page shows it, and a store carrying neither is what every earlier release
+# wrote. `BRANCH_SOURCES` is the closed set `branch_source` accepts, declared once
+# here and imported by the console.
+BRANCH_COLUMNS = ("branch", "branch_source", "checkout")
+BRANCH_SOURCES = ("explicit", "derived", "suffixed")
+BRANCH_REFUSAL = (
+    "A run's branch is a task branch name of at most 200 characters, with no "
+    "space, no '..', no leading dash and no trailing slash or '.lock'."
+)
+BRANCH_SOURCE_REFUSAL = (
+    "A run's branch source is one of explicit, derived or suffixed."
+)
+#: A run id this store mints: twelve hexadecimal characters, so the value can be
+#: the file name of a transcript directory (`SAFE_COMPONENT`'s shape, narrower).
+RUN_ID_PATTERN = re.compile(r"^[0-9a-f]{12}$")
+RUN_ID_REFUSAL = "A run id is twelve hexadecimal characters."
 # The seven tables the base schema owns, plus the register's three.
 STORE_TABLES = frozenset(
     {"runs", "steps", "attempts", "agents", "tokens", "sandboxes", "run_env"}
@@ -161,6 +189,21 @@ def register_script():
 def phase_source_check():
     """The CHECK list of `runs.phase_source`, built from `PHASE_SOURCES`."""
     return ", ".join(repr(value) for value in PHASE_SOURCES)
+
+
+def branch_source_check():
+    """The CHECK list of `runs.branch_source`, built from `BRANCH_SOURCES` (`R-OG-21.1`)."""
+    return ", ".join(repr(value) for value in BRANCH_SOURCES)
+
+
+def mint_run_id():
+    """A fresh run id, minted **before** the run's branch is created (`R-OG-21.1`).
+
+    The id is the branch's suffix when a name is already taken, so it has to exist
+    before the branch does - and :meth:`Store.create` takes it back, which is how
+    a branch and its run carry the same identifier without a second write.
+    """
+    return uuid4().hex[:12]
 
 
 def now():
@@ -312,6 +355,43 @@ def resolve_role_choices(role_choices, roles):
     return resolved
 
 
+def _validated_run_id(run_id):
+    """A run id: the caller's when it is well formed, a fresh one otherwise.
+
+    `R-OG-21.1` mints the id before the branch, so the caller owns it; it is
+    validated here because the same value becomes a directory name under
+    `transcripts/`. `None` mints a fresh one, which is what a run created without a
+    branch does.
+    """
+
+    if run_id is None:
+        return uuid4().hex[:12]
+    if not isinstance(run_id, str) or not RUN_ID_PATTERN.match(run_id):
+        raise WorkflowError(RUN_ID_REFUSAL)
+    return run_id
+
+
+def _validated_branch(branch, branch_source):
+    """`(branch, branch_source)`, or `(None, None)` when the run records no branch.
+
+    `R-OG-21.1` records the branch a request began on and how it was named. Both
+    halves are validated before the row is written, so a forged name cannot reach
+    a `git` child through the store, and the pair is all-or-nothing: a name
+    without its provenance is not a record this store can keep.
+    """
+
+    if not branch:
+        return None, None
+    text = str(branch)
+    if (len(text) > 200 or ".." in text or text.startswith("-")
+            or text.endswith("/") or text.endswith(".lock")
+            or any(character.isspace() for character in text)):
+        raise WorkflowError(BRANCH_REFUSAL)
+    if branch_source not in BRANCH_SOURCES:
+        raise WorkflowError(BRANCH_SOURCE_REFUSAL)
+    return text, branch_source
+
+
 def roles_of(workspace):
     """The role ids a worktree carries: one per `agents/*.md` profile (`R-OG-20.6`).
 
@@ -372,7 +452,11 @@ class Store:
                 phase TEXT NOT NULL DEFAULT '{DEFAULT_PHASE}',
                 phase_source TEXT NOT NULL DEFAULT '{DEFAULT_PHASE_SOURCE}'
                     CHECK (phase_source IN ({phase_source_check()})),
-                role_choices TEXT CHECK (role_choices IS NULL OR json_valid(role_choices))
+                role_choices TEXT CHECK (role_choices IS NULL OR json_valid(role_choices)),
+                branch TEXT,
+                branch_source TEXT
+                    CHECK (branch_source IS NULL OR branch_source IN ({branch_source_check()})),
+                checkout TEXT
             );
             CREATE TABLE IF NOT EXISTS steps (
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
@@ -413,7 +497,7 @@ class Store:
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
                 value TEXT NOT NULL, PRIMARY KEY (run_id, name)
             );
-        """ + (register_script() if fresh else ""))
+        """ + (register_script() if fresh else "") + (BRANCH_INDEX_DDL if fresh else ""))
         # v1.6 (§18): request identity key for resume-not-duplicate; added
         # idempotently because CREATE TABLE IF NOT EXISTS never alters a table.
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
@@ -446,6 +530,45 @@ class Store:
         run_columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
         if ROLE_CHOICE_COLUMN not in run_columns:
             self._migrate_role_choices()
+        # v2.6.0 (`R-OG-21.1`, `R-OG-21.3`): the branch the request began on, its
+        # provenance and the checkout it was created in - one group, added in one
+        # transaction and refused when half-present.
+        if not set(BRANCH_COLUMNS) <= run_columns:
+            self._migrate_branch()
+
+    def _migrate_branch(self):
+        """Add the three branch columns to `runs` in one write transaction (`R-OG-21`).
+
+        Shaped on :meth:`_migrate_scope`: the snapshot is read **inside** the
+        transaction, only the absent columns are added, a file carrying part of
+        the group is refused with one sentence naming no path, and the connection
+        is closed on the refusal. An existing run reads no branch, which is the
+        honest answer: it was launched before a request began on one. Additive and
+        idempotent, so the upgrade of a v2.5.0 store is one `ALTER` batch on first
+        open and no write on the next.
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            present = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+            if present & set(BRANCH_COLUMNS) and not set(BRANCH_COLUMNS) <= present:
+                self.db.execute("ROLLBACK")
+                self.db.close()
+                raise WorkflowError(
+                    "The store carries part of the run branch columns; restore it "
+                    "from a backup, or re-create it."
+                )
+            for column in BRANCH_COLUMNS:
+                if column not in present:
+                    self.db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
+            self.db.execute(BRANCH_INDEX_DDL)
+            self.db.execute("COMMIT")
+        except WorkflowError:
+            raise
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
 
     def _migrate_role_choices(self):
         """Add `runs.role_choices` in one write transaction (`R-OG-20.7`).
@@ -660,7 +783,8 @@ class Store:
             self.db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
     def create(self, kind, request, steps, phase=None, choices=None,
-               role_choices=None, roles=()):
+               role_choices=None, roles=(), run_id=None, branch=None,
+               branch_source=None, checkout=None):
         """Create a run, resolving its phase and recording why it holds it.
 
         `phase=None` means the operator named no phase: the declared default
@@ -674,6 +798,14 @@ class Store:
         creates no run. The step `INSERT` names its columns: the statement was
         positional, so a new column silently shifted every later value into it
         (`RD-274`).
+
+        ``run_id`` is minted by the caller when the request's branch is created
+        first (`R-OG-21.1`): the id is the branch's suffix when a name is taken, so
+        the branch cannot come after the row. It is validated before it becomes a
+        file name, and ``branch``/``branch_source``/``checkout`` arrive as the
+        record :func:`orchestration.delivery.create_task_branch` returned, in one
+        group. A second run recording one branch is refused with one sentence: the
+        index holds that, not a convention.
         """
 
         if phase is None:
@@ -684,23 +816,33 @@ class Store:
             raise WorkflowError("phase must be dev or prod.")
         resolved = resolve_choices(choices, [name for name, _args in steps])
         role_pairs = resolve_role_choices(role_choices, roles)
-        run_id = uuid4().hex[:12]
+        run_id = _validated_run_id(run_id)
+        branch, branch_source = _validated_branch(branch, branch_source)
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
-        with self.write():
-            self.db.execute(
-                "INSERT INTO runs (id, kind, request, created, request_hash, phase,"
-                " phase_source, role_choices) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (run_id, kind, request, now(), request_hash, phase, phase_source,
-                 json.dumps({role: list(pair) for role, pair in role_pairs.items()},
-                            sort_keys=True) if role_pairs else None),
-            )
-            self.db.executemany(
-                "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"
-                " agent, model) VALUES (?, ?, ?, ?, 'pending', NULL, ?, ?)",
-                [(run_id, name, ordinal, json.dumps(args),
-                  *resolved.get(name, (None, None)))
-                 for ordinal, (name, args) in enumerate(steps)],
-            )
+        try:
+            with self.write():
+                self.db.execute(
+                    "INSERT INTO runs (id, kind, request, created, request_hash, phase,"
+                    " phase_source, role_choices, branch, branch_source, checkout)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (run_id, kind, request, now(), request_hash, phase, phase_source,
+                     json.dumps({role: list(pair) for role, pair in role_pairs.items()},
+                                sort_keys=True) if role_pairs else None,
+                     branch, branch_source, checkout if branch else None),
+                )
+                self.db.executemany(
+                    "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"
+                    " agent, model) VALUES (?, ?, ?, ?, 'pending', NULL, ?, ?)",
+                    [(run_id, name, ordinal, json.dumps(args),
+                      *resolved.get(name, (None, None)))
+                     for ordinal, (name, args) in enumerate(steps)],
+                )
+        except sqlite3.IntegrityError as exc:
+            if "runs.branch" in str(exc):
+                raise WorkflowError(
+                    "A run already records this branch; one branch carries one run."
+                ) from exc
+            raise
         return run_id
 
     def run(self, run_id):

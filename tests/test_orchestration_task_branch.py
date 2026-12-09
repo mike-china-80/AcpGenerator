@@ -1,0 +1,382 @@
+"""The task branch of `R-OG-21`: created first, refused cleanly, shown.
+
+Three limbs, and each one is asserted where it acts:
+
+* **the creation** (`R-OG-21.1`): the branch is created from the resolved
+  default's tip **before** the run exists, a name derived from the request, an
+  explicit name replacing it, and a taken name suffixed with the run id while
+  every existing branch stays where it was;
+* **the refusals** (`R-OG-21.2`): a dirty tree, another run on this checkout and
+  an unreachable `origin` each raise one sentence and leave the branch list, the
+  run count and every child after the refusal untouched - the refusal is asserted
+  by the calls that did **not** happen, so a refusal that fetched anyway reddens;
+* **the branch of a run** (`R-OG-21.1`, `R-OG-21.3`): stored with the run, refused
+  twice on one branch, refused on a resume from another checkout naming both, and
+  rendered on the run page.
+
+Every `git` call goes through a **stub** that records its argv and answers from a
+script (:class:`StubGit`), so the module never touches this worktree's own
+repository and no test asserts a live branch.
+"""
+
+import gc
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import delivery, state  # noqa: E402
+from orchestration.state import Store, WorkflowError  # noqa: E402
+
+STEPS = [("plan", []), ("implement", [])]
+
+#: The default branch the stub's `ls-remote --symref` names, and its tip.
+DEFAULT_BRANCH = "main"
+TIP = "0f1e2d3c4b5a69788796a5b4c3d2e1f00a1b2c3d"
+
+#: A refusal that names a path is a refusal an operator cannot act on: a Windows
+#: drive, a POSIX absolute path or a home directory each reddens every refusal row.
+PATH_SHAPED = re.compile(r"/mnt/|/home/|[A-Za-z]:\\\\|/tmp/")
+
+
+class StubGit:
+    """A `git` answering from a script, recording every argv it was given.
+
+    ``existing`` is the set of branch names that already exist locally or on
+    `origin`; ``fails`` names the verbs whose call answers non-zero, so a refusal
+    can be planted at the fetch and nowhere else.
+    """
+
+    def __init__(self, existing=(), fails=(), dirty=False, branch=DEFAULT_BRANCH,
+                 inside=True):
+        self.existing = set(existing)
+        self.fails = set(fails)
+        self.dirty = dirty
+        self.branch = branch
+        self.inside = inside
+        self.calls = []
+
+    def __call__(self, workspace, *args, check=True):
+        self.calls.append(args)
+        stdout, code = "", 0
+        verb = args[0] if args else ""
+        if verb == "status":
+            stdout = " M docs/tasks/x.md\n" if self.dirty else ""
+        elif verb == "branch" and args[1:] == ("--show-current",):
+            stdout = self.branch
+        elif verb == "rev-parse" and args[1:] == ("--is-inside-work-tree",):
+            stdout = "true" if self.inside else "false"
+            code = 0 if self.inside else 128
+        elif verb == "ls-remote":
+            stdout = f"ref: refs/heads/{DEFAULT_BRANCH}\tHEAD\n"
+        elif verb == "fetch":
+            code = 1 if "fetch" in self.fails else 0
+        elif verb == "rev-parse" and args[1:3] == ("--verify", "--quiet"):
+            ref = args[3]
+            name = ref.split("refs/heads/")[-1].split("refs/remotes/origin/")[-1]
+            code = 0 if name in self.existing else 1
+        elif verb == "rev-parse":
+            code = 0 if "origin/" in args[1] else 1
+            stdout = TIP if code == 0 else ""
+        elif verb == "checkout":
+            stdout = "Switched to a new branch\n"
+        result = type("Result", (), {})()
+        result.stdout, result.stderr, result.returncode = stdout, "", code
+        if check and code != 0:
+            raise delivery.DeliveryError(f"git {' '.join(args)} failed")
+        return result
+
+    def verbs(self):
+        return [call[0] for call in self.calls]
+
+    def checkouts(self):
+        return [call for call in self.calls if call[0] == "checkout"]
+
+
+class BranchCreationTests(unittest.TestCase):
+    """`R-OG-21.1`: the branch exists before the first step, from the right tip."""
+
+    def test_a_release_request_creates_its_own_branch_from_the_default_tip(self):
+        git = StubGit()
+        record = delivery.create_task_branch(
+            Path("/tmp/checkout"), "release v2.6.0, implement the spec", git_fn=git,
+        )
+        self.assertEqual(record["branch"], "task/v2.6.0")
+        self.assertEqual(record["branch_source"], "derived")
+        self.assertEqual(record["integration"], DEFAULT_BRANCH)
+        self.assertEqual(record["tip"], TIP)
+        self.assertEqual(git.checkouts(), [("checkout", "-b", "task/v2.6.0",
+                                            f"origin/{DEFAULT_BRANCH}")],
+                         "the branch comes from origin/<default>, not from HEAD")
+        self.assertIn("fetch", git.verbs(), "the tip is the fetched one")
+        self.assertLess(git.verbs().index("status"), git.verbs().index("fetch"),
+                        "the refusals are decided before the fetch")
+
+    def test_an_explicit_name_replaces_the_derived_one(self):
+        git = StubGit()
+        record = delivery.create_task_branch(
+            Path("/tmp/checkout"), "release v2.6.0", name="task/mine", git_fn=git,
+        )
+        self.assertEqual(record["branch"], "task/mine")
+        self.assertEqual(record["branch_source"], "explicit")
+        self.assertEqual(git.checkouts()[0][2], "task/mine")
+
+    def test_a_taken_name_gains_the_run_id_and_no_branch_moves(self):
+        git = StubGit(existing={"task/v2.6.0"})
+        record = delivery.create_task_branch(
+            Path("/tmp/checkout"), "release v2.6.0", run_id="abcdef123456", git_fn=git,
+        )
+        self.assertEqual(record["branch"], "task/v2.6.0-abcdef123456")
+        self.assertEqual(record["branch_source"], "suffixed")
+        for verb in ("branch", "branch -f", "push", "update-ref", "branch -m"):
+            self.assertNotIn(verb, git.verbs(), "an existing branch is never moved")
+
+    def test_a_request_with_no_words_still_gets_a_name(self):
+        self.assertEqual(delivery.derive_branch_name("", "abcdef123456"),
+                         "task/abcdef123456")
+        self.assertEqual(delivery.derive_branch_name("Implement  the thing!", None),
+                         "task/implement-the-thing")
+
+
+class RefusalTests(unittest.TestCase):
+    """`R-OG-21.2`: one sentence, no run, no branch, nothing after the refusal."""
+
+    def refuse(self, git, **kwargs):
+        with self.assertRaises(delivery.DeliveryError) as caught:
+            delivery.create_task_branch(Path("/tmp/checkout"), "release v2.6.0",
+                                        git_fn=git, **kwargs)
+        return str(caught.exception)
+
+    def test_a_dirty_tree_refuses_before_any_fetch(self):
+        git = StubGit(dirty=True)
+        sentence = self.refuse(git)
+        self.assertEqual(sentence, delivery.REFUSAL_UNCOMMITTED)
+        self.assertEqual(git.checkouts(), [])
+        self.assertNotIn("fetch", git.verbs())
+
+    def test_another_run_on_the_checkout_refuses(self):
+        git = StubGit()
+        sentence = self.refuse(git, running_fn=lambda: True)
+        self.assertEqual(sentence, delivery.REFUSAL_RUNNING)
+        self.assertEqual(git.checkouts(), [])
+        self.assertNotIn("fetch", git.verbs())
+
+    def test_an_unreachable_origin_refuses_and_creates_no_branch(self):
+        git = StubGit(fails={"fetch"})
+        sentence = self.refuse(git)
+        self.assertEqual(sentence, delivery.REFUSAL_ORIGIN)
+        self.assertEqual(git.checkouts(), [])
+        self.assertNotIn("-b", [part for call in git.calls for part in call])
+
+    def test_a_name_a_child_would_refuse_is_refused_before_the_child(self):
+        for name in ("-x", "a b", "a..b", "$(id)", "a/", "x.lock"):
+            with self.subTest(name=name):
+                git = StubGit()
+                sentence = self.refuse(git, name=name)
+                self.assertEqual(sentence, delivery.REFUSAL_BRANCH_NAME)
+                self.assertEqual(git.checkouts(), [], "no child ran")
+                self.assertNotIn("fetch", git.verbs())
+
+    def test_every_refusal_names_no_path(self):
+        for git, kwargs in (
+            (StubGit(dirty=True), {}),
+            (StubGit(), {"running_fn": lambda: True}),
+            (StubGit(fails={"fetch"}), {}),
+            (StubGit(), {"name": "a b"}),
+        ):
+            with self.subTest(kwargs=kwargs):
+                sentence = self.refuse(git, **kwargs)
+                self.assertIsNone(PATH_SHAPED.search(sentence), sentence)
+                self.assertEqual(len(sentence.splitlines()), 1, "one line, one cause")
+
+
+class RunBranchTests(unittest.TestCase):
+    """`R-OG-21.1`, `R-OG-21.3`: the run records its branch, once."""
+
+    def setUp(self):
+        self._temporary = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self._temporary.name) / ".acp-orchestrator")
+
+    def tearDown(self):
+        try:
+            self.store.close()
+        except Exception:
+            pass
+        gc.collect()
+        try:
+            self._temporary.cleanup()
+        except OSError:
+            pass
+
+    def test_a_run_records_the_branch_its_provenance_and_its_checkout(self):
+        run_id = self.store.create(
+            "vibe", "a request", STEPS, branch="task/v2.6.0",
+            branch_source="derived", checkout="/tmp/checkout",
+            run_id="abcdef123456",
+        )
+        self.assertEqual(run_id, "abcdef123456")
+        row = self.store.run(run_id)
+        self.assertEqual((row["branch"], row["branch_source"], row["checkout"]),
+                         ("task/v2.6.0", "derived", "/tmp/checkout"))
+
+    def test_a_run_begins_with_no_branch_and_reads_none(self):
+        run_id = self.store.create("vibe", "a request", STEPS)
+        row = self.store.run(run_id)
+        self.assertIsNone(row["branch"])
+        self.assertIsNone(row["branch_source"])
+        self.assertIsNone(row["checkout"])
+
+    def test_a_second_run_on_one_branch_is_refused_with_one_sentence(self):
+        self.store.create("vibe", "first", STEPS, branch="task/one",
+                          branch_source="derived", checkout="/tmp/checkout")
+        with self.assertRaises(WorkflowError) as caught:
+            self.store.create("vibe", "second", STEPS, branch="task/one",
+                              branch_source="derived", checkout="/tmp/checkout")
+        self.assertIn("one branch carries one run", str(caught.exception))
+        self.assertEqual(len(self.store.list_runs()), 1, "no second run was written")
+
+    def test_a_forged_name_or_source_creates_no_run(self):
+        for branch, source in (("task/../etc", "derived"), ("task/one", "invented"),
+                               ("task/a b", "derived")):
+            with self.subTest(branch=branch):
+                with self.assertRaises(WorkflowError):
+                    self.store.create("vibe", "a request", STEPS, branch=branch,
+                                      branch_source=source, checkout="/tmp/checkout")
+        self.assertEqual(self.store.list_runs(), [])
+
+    def test_a_preminted_id_is_validated_before_it_is_a_file_name(self):
+        for run_id in ("../../etc", "ABCDEF123456", "abc"):
+            with self.subTest(run_id=run_id):
+                with self.assertRaises(WorkflowError):
+                    self.store.create("vibe", "a request", STEPS, run_id=run_id)
+        self.assertEqual(self.store.list_runs(), [])
+
+    def test_a_resume_from_another_branch_is_refused_naming_both(self):
+        run_id = self.store.create("vibe", "a request", STEPS, branch="task/mine",
+                                   branch_source="derived", checkout="/tmp/checkout")
+        run = self.store.run(run_id)
+        with self.assertRaises(delivery.DeliveryError) as caught:
+            delivery.check_run_branch(Path("/tmp/checkout"), run,
+                                      git_fn=StubGit(branch="master"))
+        sentence = str(caught.exception)
+        self.assertIn("task/mine", sentence)
+        self.assertIn("master", sentence)
+        self.assertIsNone(PATH_SHAPED.search(sentence), sentence)
+
+    def test_a_resume_on_its_own_branch_is_admitted(self):
+        run_id = self.store.create("vibe", "a request", STEPS, branch="task/mine",
+                                   branch_source="derived", checkout="/tmp/checkout")
+        self.assertIsNone(delivery.check_run_branch(
+            Path("/tmp/checkout"), self.store.run(run_id),
+            git_fn=StubGit(branch="task/mine")))
+
+    def test_a_run_written_before_the_column_is_not_refused_for_it(self):
+        row = {"id": "abcdef123456"}
+        self.assertIsNone(delivery.check_run_branch(
+            Path("/tmp/checkout"), row, git_fn=StubGit(branch="master")))
+
+    def test_the_columns_are_one_group_and_the_migration_is_idempotent(self):
+        import sqlite3
+        directory = Path(self._temporary.name) / ".acp-orchestrator"
+
+        def snapshot():
+            connection = sqlite3.connect(directory / "state.sqlite3")
+            try:
+                columns = [row[1] for row in connection.execute("PRAGMA table_info(runs)")]
+                indexes = [row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'runs_branch'")]
+                return columns, indexes
+            finally:
+                connection.close()
+
+        columns, indexes = snapshot()
+        self.assertTrue(set(state.BRANCH_COLUMNS) <= set(columns))
+        self.assertEqual(indexes, ["runs_branch"],
+                         "one branch carries one run, held by the store")
+        second = Store(directory)
+        try:
+            self.assertEqual(snapshot(), (columns, indexes),
+                             "a second open adds no column and no index")
+        finally:
+            second.close()
+
+    def test_a_half_migrated_store_is_refused_with_one_sentence(self):
+        import sqlite3
+        directory = Path(self._temporary.name) / "half"
+        directory.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(directory / "state.sqlite3")
+        connection.execute(
+            "CREATE TABLE runs (id TEXT PRIMARY KEY, kind TEXT NOT NULL,"
+            " request TEXT NOT NULL, created TEXT NOT NULL,"
+            " paused INTEGER NOT NULL DEFAULT 0, phase TEXT NOT NULL DEFAULT 'dev',"
+            " phase_source TEXT NOT NULL DEFAULT 'default', request_hash TEXT,"
+            " role_choices TEXT, branch TEXT)"
+        )
+        connection.commit()
+        connection.close()
+        with self.assertRaises(WorkflowError) as caught:
+            Store(directory)
+        self.assertIn("part of the run branch columns", str(caught.exception))
+        self.assertIsNone(PATH_SHAPED.search(str(caught.exception)))
+
+
+class RunPageTests(unittest.TestCase):
+    """`R-OG-21.3`: the run page shows the recorded branch, and says so honestly."""
+
+    @classmethod
+    def setUpClass(cls):
+        def build(root):
+            store = Store(root)
+            try:
+                return [
+                    store.create("vibe", "a branched request", STEPS,
+                                 branch="task/v2.6.0", branch_source="derived",
+                                 checkout="/tmp/checkout"),
+                    store.create("codex", "an old request", STEPS),
+                ]
+            finally:
+                store.close()
+
+        cls.server = fixtures.RunningServer(runs=0, build=build, running=False,
+                                            questions=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.close()
+
+    def test_the_page_shows_the_branch_of_a_run_that_began_on_one(self):
+        _status, _headers, body = self.server.get(f"/runs/{self.server.run_ids[0]}")
+        self.assertIn('class="branch"', body)
+        self.assertIn("task/v2.6.0", body)
+        self.assertIn("(derived)", body)
+
+    def test_a_run_with_no_branch_reads_not_recorded(self):
+        _status, _headers, body = self.server.get(f"/runs/{self.server.run_ids[1]}")
+        self.assertIn("not recorded", body)
+        self.assertNotIn("task/", body)
+
+
+class LaunchFieldTests(unittest.TestCase):
+    """`R-OG-21.1`: the window's Branch field reaches the same path as `--branch`."""
+
+    def test_the_launch_page_carries_a_labelled_branch_field(self):
+        server = fixtures.RunningServer(runs=1, running=False, questions=False)
+        try:
+            _status, _headers, body = server.get("/launch")
+        finally:
+            server.close()
+        self.assertIn('<label for="launch-branch">Branch</label>', body)
+        self.assertIn('id="launch-branch"', body)
+        self.assertIn("task/&lt;id&gt;", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

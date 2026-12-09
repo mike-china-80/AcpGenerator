@@ -334,6 +334,7 @@
   function launchFlow() {
     var spec = document.getElementById("launch-spec");
     var phase = document.getElementById("launch-phase");
+    var branch = document.getElementById("launch-branch");
     applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
@@ -341,6 +342,8 @@
       body: JSON.stringify({
         spec: spec ? spec.value : "",
         phase: phase ? phase.value : "dev",
+        /* `R-OG-21.1`: the Branch field and `--branch` are one path. */
+        branch: branch ? branch.value : "",
         choices: stepChoices(),
         roles: roleChoices(),
         confirm: true
