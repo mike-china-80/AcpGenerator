@@ -768,6 +768,79 @@ stays **issued and withheld** and blocks nothing in `dev` (`RD-375`).
 
 ---
 
+## 3k. Review of `a0b55f8`: the four returned defects close, two carrier defects returned
+
+Reviewed read-only at `a0b55f834ee01bd297f074579852a0309e41482d`, phase `dev`, on
+the landing `72b1cb0..a0b55f8` (two commits: `656f2f3`, the previous review's
+note, and `a0b55f8`). The full note, with the `tester`'s and the `itso`'s
+contributions reproduced in full for the task-note owner, is
+[`docs/plans/run-0f551bf6afd1-review-2.md`](../plans/run-0f551bf6afd1-review-2.md).
+`git status --porcelain` was empty before and after; no `spec/`, `old_spec/`,
+`agents/`, `orchestration/` or `tests/` byte was written; every plant ran in a
+throwaway tree outside the repository (`/mnt/c/DEV/plants-review16/lead`).
+
+**`RV-1`, `RV-2`, `RV-3` and `RV-4` close**, each re-run here with its own plant
+and each reproduced independently by the `tester` with its own clones. Two
+carrier defects the implement step can fix are returned with them, both inside
+`I7`'s acceptance cell (`RV-5`, `RV-6`), so `I7` is not accepted at this commit.
+Nothing the validation or the previous review accepted is re-failed (`RD-351`,
+`RD-373`).
+
+| Finding | Increment | Re-run here | Reading |
+| --- | --- | --- | --- |
+| `RV-1` | `I2b` | `tests.test_web_providers`, then `views_json.ollama`'s two keys read from each other's field in a throwaway tree and restored | `Ran 34`, `OK`; planted `Ran 34`, `FAILED (failures=3)`, the shipped row answering `llama3:8b-instruct: the size column states 'Q4_K_M', not '4.7 GB'` |
+| `RV-2` | `I5` | `tests.test_design_checklist tests.test_design_asbuilt`, then the `/launch` box cut from `docs/design/orchestrator-console.md:56-75`, then the `launch-surface.md` row deleted from `docs/design/as-built/index.md`, each restored from `git archive` | `Ran 83`, `OK` (52 + 31); the cut box `Ran 52`, `FAILED (failures=1, errors=1)`; the deleted row `Ran 83`, `FAILED (failures=2)` |
+| `RV-3` | `I7` | `tests.test_carrier_figures`, then `Ran 1953` → `Ran 1930` in the note **and** the release record, restored | `Ran 27`, `OK`; planted `Ran 27`, `FAILED (failures=4)` |
+| `RV-4` | `I7` carrier | `tests/test_v250_floor.py:9`, beside the AST census of `72b1cb0` and of this tree | the sentence reads "the twelve tests those closures add"; `1941 → 1953` is **+12**, matching the four modules' row counts |
+
+| Id | Increment | Finding | Reproduction re-run here | Reservation |
+| --- | --- | --- | --- | --- |
+| `RV-5` (= tester's `TN-1`) | `I7` census and per-module figures | four census rows state readings this landing invalidated — `test_carrier_figures` 23, `test_design_asbuilt` 28, `test_design_checklist` 49, `test_web_providers` 32 — where the modules carry 27 / 31 / 52 / 34, and the paragraph above the table still says they "were re-read at this landing"; no row regenerates the note's per-module or census figures either (`ReleaseDocumentFigureTests` reads the release record only, and `FIGURE_PAIR` needs a space after the backticked module, so `` `test_x` \| 23 OK `` cannot match) | `/usr/bin/python3 -m unittest tests.test_carrier_figures` → `Ran 27`, `OK`; `…test_design_asbuilt` → `Ran 31`; `…test_design_checklist` → `Ran 52`; `…test_web_providers` → `Ran 34`; the tester's `999 OK` plant leaves `tests.test_carrier_figures tests.test_release_docs tests.test_v250_floor` `Ran 51`, **`OK`** | `RS-354` |
+| `RV-6` (= tester's `TN-2`, `TN-3`) | `I7` carrier | two sentences contradict the tree: this file's `RV-4` row says "no other word of that module changed" while `tests/test_v250_floor.py` moves `9 +/7 −` in three hunks, and the note's landing row says "`test_v250_floor.py`'s own literal (`FLOOR = 1953`)" while the module reads `FLOOR = contracts.SUITE_FLOOR` (`:54`) and pins the literal at `:84` | `git diff --numstat 656f2f3 a0b55f8 -- tests/test_v250_floor.py` → `9 7`; `grep -n "FLOOR" tests/test_v250_floor.py` → `54:FLOOR = contracts.SUITE_FLOOR`, `84: self.assertEqual(FLOOR, 1953, …)` | — |
+
+### Decisions of this step
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-381 | `I2b` is **accepted with reservations**: `RV-1` closes by a contract literal — `OLLAMA_MODEL_CELLS` — that the seeded fixture and the served body are each compared with through one `model_cell_problems()`, and the key swap reddens the shipped row | `RD-279`/`RD-376`: an expectation read out of the module under test cannot fail; two comparisons now stand against one literal, and neither reads the renderer | — | — (closes `RS-340`) |
+| RD-382 | `I5` is **accepted with reservations**: `RV-2` closes by reading the record's first fence, resolving its eight labels against `server.ROUTE_TABLE`, and holding the index's nine rows and markers to `AS_BUILT_PAGES` | both of the previous review's plants now redden shipped rows, re-run here and by the tester; `RS-338`, `RS-348` and `RS-272` stand | — | — (closes `RS-341`) |
+| RD-383 | `I7` is **not accepted** (`RV-5`, `RV-6`): the census table states four readings the tree contradicts and no row regenerates the note's per-module figures, and two carrier sentences state as done what the diff does not support | `L1`/`L16`: a figure that cannot regenerate is the class `RV-3` was returned for, and a claim the same commit contradicts is the class `RV-4` was returned for. Both are one-row fixes in the documents, so the implement step closes them | — | `RS-354` |
+| RD-384 | `RV-3` and `RV-4` **close**: the gate figure is regenerated in both documents at the floor and reddens when lowered, and the delta word matches the census | re-run here (`FAILED (failures=4)` on the lowered figure) and independently by the tester, including a single-document plant that reddens that document alone | — | — (closes `RS-342`, `RS-343`) |
+| RD-385 | Every increment the validation or the previous review accepted keeps its verdict (`RD-314`, `RD-327`, `RD-328`, `RD-345`, `RD-351`, `RD-356`, `RD-369`, `RD-373`); nothing accepted is re-failed and no product byte changed at this landing | `git diff --name-only 72b1cb0..HEAD` holds no `orchestration/`, `spec/`, `old_spec/` or `agents/` path, so no accepted behaviour was disturbed; the gate reads `Ran 1953`, `OK (skipped=6)`, exit 0 | — | — |
+| RD-386 | The `tester`'s `TN-2` and `TN-3` are folded into `RV-6` and returned with `RV-5`; its `TN-4` (gate timing) stays an observation | the two claim-accuracy rows are one-line corrections in this run's own documents, and `L16` sends a fixable defect back rather than recording it; `RS-349` already carries the timing as a sample | — | `RS-349` |
+| RD-387 | The ITSO verdict is **re-issued at the unchanged blob**, still **issued and withheld**: one **Critical** (`IS-25-01`, `pip 26.2.1`), one **High** (`IS-25-03`, the `nt` endpoint), two **Medium** (`IS-25-02`, `IS-25-04`) | the authority did not move (`2d27b805…f192` / 4702, `pinned`, `PINNED_COMMIT = 9d3c7fb`) and no dependency declaration changed, so the verdict issued at that blob still describes the tree. In `dev` a withheld verdict blocks nothing (`agents/team_lead.md` rule 10, `agents/itso.md` §3) | Should the next run mint `R-A-61`…`R-A-63` at its first amendment write, so the `nt` endpoint, the peer precondition and the audit row stop being review findings? Recommended: yes, first item of the next run | `RS-344`, `RS-345`, `RS-351`, `RS-352`, `RS-353` |
+| RD-388 | `IS-25-09` **closes**: every mandatory source of `agents/itso.md` §1 answered at this commit and CISA KEV membership of the three CVEs is verified absent; the OSV gap on `pip 26.2.1` becomes `RS-353` | an unconsulted source is not a clean source, and a source that answers "clean" where NVD says otherwise may not stand alone | — | `RS-346` (evidence limb closed), `RS-353` |
+| RD-389 | This step writes the review note and this section alone; the two returned defects go back to implement with their reproductions | a write under `spec/`, `old_spec/` or `orchestration/` in a review step would move the authority blob and void the verdict just re-issued; both findings are document rows, so no such write is needed | — | — |
+
+### Reservations opened or closed by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-351 | `pip==26.2.1` is lock- and hash-pinned while the `certifi` wheel inside it carries the compromised eMudhra/emSign roots; the mitigation is the interpreter denylist, present on the gate interpreter (3.14.10) and absent on the census interpreter (3.11.16) | developer + itso | the lock is regenerated at `pip ≥ 26.2.2` and the gate re-run beside it, **or** a time-bound acceptance names every interpreter allowed to run `pip install --require-hashes` |
+| RS-352 | `setuptools 84.2.1` sits inside `CVE-2026-145817`, no fixed release exists, and the artefact is in no lock | developer + primary thread | a release above 84.2.1 exists **and** the floor is hash-pinned, **or** a time-bound acceptance is recorded |
+| RS-353 | OSV answers `0` vulnerabilities for `pip 26.2.1` while NVD and PSF confirm affectedness, so one source may not stand alone | itso (feeds) | OSV carries the record, **or** the multi-source cross-check becomes the standing review rule |
+| RS-354 | the note's per-module and 3.11.16 census figures are regenerated by no row, and four of them were stale at `a0b55f8` (`RV-5`) | tester + note owner | one row compares each census reading with the module it names **or** the table states the commit each row was measured at, and a changed digit reddens |
+| RS-355 | the tester's profile §1 mutation-testing and ≥80 % coverage targets are unevidenced for this release: no mutation run and no coverage measurement at any landing | tester | a mutation run over the changed modules turns surviving mutants into rows, **and** a coverage reading is taken on the changed modules |
+
+`RS-340`, `RS-341`, `RS-342` and `RS-343` **close**: each defect's own
+reproduction is re-run here and independently by the `tester`, and each plant
+reddens a shipped row. `RS-344`…`RS-350`, `RS-301`, `RS-325`, `RS-336`, `RS-337`
+and `RS-338` are carried unchanged.
+
+Readings this step took itself (`L17`): the full gate at `a0b55f8` — `Ran 1953`,
+`OK (skipped=6)`, exit 0 in 199.259 s (one sample; the tester's own two runs read
+197.245 s and 190.827 s, `RS-349`); the AST census — **1953 over 70 modules**
+against **1941** at `72b1cb0`, `+12` over the four modules of the table above; the
+authority triple — `2d27b805…f192` / 4702, `pins.verdict()` = `pinned`,
+`PINNED_COMMIT = 9d3c7fb`; the specification gate — `Ran 121`, `OK`
+(44 + 23 + 6 + 21 + 27); the six modules the closures own — `34 / 27 / 52 / 31 /
+74 / 3`; the census interpreter's four re-read rows — `27 / 52 / 31 / 34`; the
+finding-id sets — 21 / 21 / 21; and the four plants of the table above.
+
+No secret is recorded here, and none is committed.
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
