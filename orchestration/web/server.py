@@ -35,7 +35,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, textsafe, transcripts, views
+from .. import bridge, pins, projects, textsafe, transcripts, views
 from ..state import WorkflowError, role_pair_refusal
 from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
@@ -755,6 +755,17 @@ def render_control_block(run_id, steps):
     )
 
 
+def _listed_projects(root):
+    """The allow-list of target projects the launch window offers (`R-OG-24.3`); none without a root."""
+
+    if not root:
+        return []
+    try:
+        return projects.load(root)
+    except WorkflowError:
+        return []
+
+
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
                        step_agents=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
@@ -921,6 +932,22 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        # `R-OG-24.1`: the target is one of the listed projects, never a free path.
+        + '<p><label for="launch-project">Project</label> '
+        '<select id="launch-project"><option value="">The console\'s own checkout</option>'
+        + "".join(
+            f'<option value="{_escape(path)}">{_escape(path)}</option>'
+            for path in (_listed_projects(root))
+        )
+        + "</select></p>"
+        # `R-OG-23.2`: the number of developers working at once; empty means the default.
+        '<p><label for="launch-max-parallel">Developers at once</label> '
+        '<input type="number" id="launch-max-parallel" min="1" value="20"></p>'
+        # `R-OG-29`: checked by default; an unchecked box adds `--no-deliver` to the launch.
+        '<p><input type="checkbox" id="launch-deliver" checked> '
+        '<label for="launch-deliver">Deliver at the end</label></p>'
+        '<p class="reason">When the run completes, its task branch is merged and pushed, '
+        "as the gates of the command line allow.</p>"
         # `R-OG-21.1`: the Branch field, fed by the same path as `--branch`. The
         # placeholder shows the shape the console derives, so leaving the field
         # empty asks for its own name rather than a promise this page invented.
@@ -929,10 +956,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p class="reason">A request begins on its own task branch, created before '
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
+        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
+        # place of the spec file.
         '<p><label for="launch-request">Typed request</label> '
-        '<textarea id="launch-request" disabled></textarea></p>'
-        '<p class="reason">Disabled: a typed request is not proven off-line through '
-        "the service yet; launch a spec file (RS-268).</p>"
+        '<textarea id="launch-request" rows="4"></textarea></p>'
+        '<p class="reason">A typed request is launched as its own run. An empty request '
+        "launches the spec file above.</p>"
         "</fieldset>"
         + steps_field
         + service_note
@@ -1961,6 +1990,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # boundary and the field acts on nothing (`F12`).
             if payload.get("branch") is not None:
                 request["branch"] = payload.get("branch")
+            # `R-OG-29`, `R-OG-24.1`, `R-OG-23.2`, `R-OG-31.1`: the window's other fields
+            # travel with the launch, or they act on nothing at the tier boundary.
+            for key in ("request", "deliver", "project", "max_parallel"):
+                if payload.get(key) is not None:
+                    request[key] = payload.get(key)
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:

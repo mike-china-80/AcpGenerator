@@ -381,6 +381,8 @@ orchestration/views.py
 orchestration/textsafe.py
 orchestration/parallel.py
 orchestration/implementation.py
+orchestration/projects.py
+orchestration/testrun.py
 ```
 
 Any deviation between a generated file and this list is a defect: the run must
@@ -4297,7 +4299,9 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     (the pure engine of `R-OG-23`) and `orchestration/implementation.py` (the per-task
     worktrees, sub-branches, `--no-ff` merges and the Project Lead's conflict turn), so
     the list carries **twenty-seven** files; no requirement id is minted and the `S1`
-    markers stop at 58.
+    markers stop at 58. The target-project allow-list of `R-OG-24` (`orchestration/projects.py`)
+    and the sharded test command of `R-OG-26.2` (`orchestration/testrun.py`) join it, so the
+    list carries **twenty-nine** files.
 
 
 Two consequences worth stating once, because they are easy to lose:

@@ -1089,15 +1089,63 @@ class LaunchTests(unittest.TestCase):
     def request(self, spec="spec/flow.md", phase="dev"):
         return {"action": "launch", "spec": spec, "phase": phase, "confirm": True}
 
+    def test_an_unchecked_deliver_box_adds_no_deliver_and_a_checked_one_does_not(self):
+        """`R-OG-29`: the flag is the only difference, and the spawn is the same otherwise."""
+
+        for deliver, flagged in ((False, True), (True, False)):
+            with self.subTest(deliver=deliver):
+                stub = self.Stub()
+                request = dict(self.request(), deliver=deliver)
+                reply = bridge.handle(self.root, request, workspace=self.workspace, spawn=stub)
+                self.assertEqual(reply["code"], bridge.OK, reply)
+                self.assertEqual("--no-deliver" in stub.argv, flagged)
+
+    def test_a_project_off_the_allow_list_is_refused_before_any_spawn(self):
+        """`R-OG-24.3`: an unlisted project is refused by name; no child, no run."""
+
+        stub = self.Stub()
+        request = dict(self.request(), project=str(self.workspace))
+        reply = bridge.handle(self.root, request, workspace=self.workspace, spawn=stub)
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertIn("not on the allow-list", reply["reason"])
+        self.assertIsNone(stub.argv, "a refused launch spawns nothing")
+
+    def test_a_developer_count_outside_the_range_is_refused_before_any_spawn(self):
+        """`R-OG-23.2`: 0, -3 and text are refused; 1 is accepted and passed on."""
+
+        for value in ("0", "-3", "abc"):
+            with self.subTest(value=value):
+                stub = self.Stub()
+                reply = bridge.handle(self.root, dict(self.request(), max_parallel=value),
+                                      workspace=self.workspace, spawn=stub)
+                self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+                self.assertIsNone(stub.argv)
+        stub = self.Stub()
+        reply = bridge.handle(self.root, dict(self.request(), max_parallel="1"),
+                              workspace=self.workspace, spawn=stub)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(stub.argv[-2:], ["--max-parallel", "1"])
+
+    def test_a_typed_request_is_launched_from_the_console_store_and_not_a_project(self):
+        """`R-OG-31.1`: the typed request is written under the console's store and launched."""
+
+        stub = self.Stub()
+        reply = bridge.handle(self.root, dict(self.request(), request="Build the thing."),
+                              workspace=self.workspace, spawn=stub)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        written = Path(stub.argv[4])
+        self.assertTrue(str(written).startswith(str(self.workspace / ".acp-orchestrator" / "requests")))
+        self.assertEqual(written.read_text(encoding="utf-8"), "Build the thing.")
+
     def test_the_recorded_argv_cwd_stdin_and_environment(self):
         stub = self.Stub()
         reply = bridge.handle(self.root, self.request(), workspace=self.workspace, spawn=stub)
         self.assertEqual(reply["code"], bridge.OK, reply)
+        # `R-OG-29`: "Deliver at the end" is checked by default, so no `--no-deliver`.
         self.assertEqual(
             stub.argv,
             [sys.executable, "-m", "orchestration", "start",
-             str((self.workspace / "spec" / "flow.md").resolve()), "--phase", "dev",
-             "--no-deliver"],
+             str((self.workspace / "spec" / "flow.md").resolve()), "--phase", "dev"],
         )
         self.assertEqual(stub.kwargs["cwd"], str(self.workspace))
         self.assertEqual(stub.kwargs["stdin"], subprocess.DEVNULL)

@@ -331,7 +331,7 @@ class ModuleListFigureTests(unittest.TestCase):
         self.assertEqual(
             len(self.lines) - len(self.web),
             contracts.AUTHORITY_OUTSIDE_MODULE_COUNT,
-            "twenty outside the web surface plus those seven make the twenty-seven",
+            "twenty-two outside the web surface plus those seven make the twenty-nine",
         )
 
     def test_the_web_seven_are_the_modules_the_surface_carries(self):

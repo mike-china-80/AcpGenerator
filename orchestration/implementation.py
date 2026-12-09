@@ -3,7 +3,7 @@
 :mod:`orchestration.parallel` decides what runs when; this module does the work of
 one run of the schedule in the repository:
 
-* each task works in its own worktree ``.acp-orchestrator/worktrees/<run>/<task>``
+* each task works in its own worktree ``<store>/projects/<key>/worktrees/<run>/<task>``
   on its own sub-branch ``task/<id>/<task>``, created from the tip of the run's
   task branch (`R-OG-23.3`);
 * the developer's work is committed on the sub-branch, and a commit whose diff
@@ -14,7 +14,10 @@ one run of the schedule in the repository:
   and its resolution is committed and recorded; a refused resolution aborts the
   merge and leaves the task branch clean;
 * a merged task's worktree is removed; a failed one is kept for inspection
-  (`R-OG-23.6`).
+  (`R-OG-23.6`);
+* the console's state of a target project lives under the console store, never in
+  the target (`R-OG-24.2`); a merge whose diff names a console path is refused
+  before it runs (`R-OG-24.8`).
 
 The agent turns are supplied by the caller (``turn`` for a developer in a worktree,
 ``conflict_turn`` for the Project Lead in the task branch checkout), so the module
@@ -23,16 +26,16 @@ runs offline with stub turns and real scratch repositories.
 
 from pathlib import Path
 
-from . import parallel
+from . import parallel, projects
 
-#: The directory under the console's store that holds the task worktrees.
-WORKTREE_DIRECTORY = Path(".acp-orchestrator") / "worktrees"
+#: The directory under a project's state directory that holds the task worktrees.
+WORKTREE_DIRECTORY = "worktrees"
 
 
-def worktree_path(workspace, run_id, task_id):
-    """``<workspace>/.acp-orchestrator/worktrees/<run>/<task>`` (`R-OG-23.3`)."""
+def worktree_path(store_directory, workspace, run_id, task_id):
+    """``<store>/projects/<key>/worktrees/<run>/<task>`` (`R-OG-23.3`, `R-OG-24.2`)."""
 
-    return Path(workspace) / WORKTREE_DIRECTORY / run_id / task_id
+    return projects.state_directory(store_directory, workspace) / WORKTREE_DIRECTORY / run_id / task_id
 
 
 def sub_branch(run_id, task_id):
@@ -54,6 +57,15 @@ def _git(cwd, *args):
 
 def _ok(completed):
     return completed.returncode == 0
+
+
+def _denied_in_diff(workspace, base, branch):
+    """The console paths the sub-branch changes against ``base`` (`R-OG-24.8`), checked before a merge."""
+
+    diff = _git(workspace, "diff", "--name-only", f"{base}...{branch}")
+    if not _ok(diff):
+        return []
+    return parallel.denied_paths([line for line in diff.stdout.splitlines() if line.strip()])
 
 
 def _commit_developer_work(path, task_id, base_branch):
@@ -94,13 +106,16 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
     if not base.startswith("task/"):
         return "failed", "The run has no task branch to implement on; no task was started."
     schedule = parallel.schedule(tasks)
+    store_directory = store.directory
     merged_before = {row["task"] for row in store.tasks(run_id) if row["status"] == "merged"}
     for task in tasks:
-        store.task_put(run_id, task.id, worktree=worktree_path(workspace, run_id, task.id).relative_to(workspace).as_posix(),
+        store.task_put(run_id, task.id,
+                       worktree=worktree_path(store_directory, workspace, run_id, task.id)
+                       .relative_to(store_directory).as_posix(),
                        branch=sub_branch(run_id, task.id), agent=kind_of(run))
 
     def run_task(task):
-        path = worktree_path(workspace, run_id, task.id)
+        path = worktree_path(store_directory, workspace, run_id, task.id)
         branch = sub_branch(run_id, task.id)
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
@@ -108,7 +123,7 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
         added = _git(workspace, "worktree", "add", "-B", branch, str(path), base)
         if not _ok(added):
             return False, "the task worktree could not be created"
-        ok, text = turn(path, task, _developer_prompt(task, base))
+        ok, text = turn(path, task, _developer_prompt(task, base, _profile_hint(store, workspace)))
         if not ok:
             return False, text or "the developer did not finish the task"
         committed, message = _commit_developer_work(path, task.id, base)
@@ -118,10 +133,14 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
 
     def merge(task):
         branch = sub_branch(run_id, task.id)
+        denied = _denied_in_diff(workspace, base, branch)
+        if denied:
+            # Refused before the merge runs: the task fails naming the path (`R-OG-24.8`).
+            return False, f"the task changed {denied[0]}, which the console never merges"
         merged = _git(workspace, "merge", "--no-ff", "-m",
                       f"Merge {branch}: task {task.id} (orchestration console)", branch)
         if _ok(merged):
-            return _finish_merge(workspace, run_id, task)
+            return _finish_merge(store_directory, workspace, run_id, task)
         conflicted = _git(workspace, "diff", "--name-only", "--diff-filter=U").stdout.split()
         ok, text = conflict_turn(_conflict_prompt(task, branch, conflicted))
         unresolved = _git(workspace, "diff", "--name-only", "--diff-filter=U").stdout.strip()
@@ -129,7 +148,7 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
             _git(workspace, "add", "-A")
             if _ok(_git(workspace, "commit", "-q", "--no-edit")):
                 _record_resolution(workspace, run_id, task, conflicted, text)
-                return _finish_merge(workspace, run_id, task)
+                return _finish_merge(store_directory, workspace, run_id, task)
         _git(workspace, "merge", "--abort")
         return False, "a conflict the Project Lead could not resolve; the merge was aborted"
 
@@ -158,10 +177,10 @@ def kind_of(run):
     return run["kind"] if "kind" in run.keys() else None
 
 
-def _finish_merge(workspace, run_id, task):
+def _finish_merge(store_directory, workspace, run_id, task):
     """A merged task's worktree is removed; a failed one is kept (`R-OG-23.6`)."""
 
-    worktree = worktree_path(workspace, run_id, task.id)
+    worktree = worktree_path(store_directory, workspace, run_id, task.id)
     if worktree.exists():
         _git(workspace, "worktree", "remove", "--force", str(worktree))
     return True, ""
@@ -182,9 +201,19 @@ def _record_resolution(workspace, run_id, task, files, text):
         pass
 
 
-def _developer_prompt(task, base):
+def _profile_hint(store, workspace):
+    """Where the run's ``AGENTS.md`` and developer profile are read (`R-OG-24.4`)."""
+
+    console = store.directory.parent
+    project = None if Path(workspace).resolve() == console.resolve() else workspace
+    profile, source = projects.role_profile(console, project, "developer")
+    agents, agents_source = projects.profile_source(console, project, projects.CONSOLE_PROFILE_FILE)
+    return (f"the developer profile {profile} ({source}) and AGENTS.md {agents} ({agents_source})")
+
+
+def _developer_prompt(task, base, profile_hint="agents/developer.md"):
     return (
-        f"Implement task {task.id} only, in this worktree. Follow AGENTS.md and agents/developer.md "
+        f"Implement task {task.id} only, in this worktree. Follow {profile_hint} "
         f"from this worktree. Own exactly these files: {', '.join(task.files)}. Do not change any other "
         "file, and do not delegate further. Run the acceptance checks of this task in this worktree "
         f"before you report done. Your work is merged into {base} by the console; leave it uncommitted "

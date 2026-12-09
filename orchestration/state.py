@@ -556,6 +556,9 @@ class Store:
         # Added after the phase refusal, so a half-migrated file gets no second ALTER.
         if "max_parallel" not in {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}:
             self.db.execute("ALTER TABLE runs ADD COLUMN max_parallel INTEGER")
+        # v2.7.0 (`R-OG-24.2`): the target project of the run, absent for the console's own.
+        if "project" not in {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}:
+            self.db.execute("ALTER TABLE runs ADD COLUMN project TEXT")
         # v2.3.0 (§11.5, `R-A-27`): the questions register, added statement by
         # statement in one write transaction, and only when it is absent.
         if not set(REGISTER_TABLES) <= self._tables():
@@ -866,7 +869,7 @@ class Store:
 
     def create(self, kind, request, steps, phase=None, choices=None,
                role_choices=None, roles=(), run_id=None, branch=None,
-               branch_source=None, checkout=None, max_parallel=None):
+               branch_source=None, checkout=None, max_parallel=None, project=None):
         """Create a run, resolving its phase and recording why it holds it.
 
         `phase=None` means the operator named no phase: the declared default
@@ -913,12 +916,12 @@ class Store:
             with self.write():
                 self.db.execute(
                     "INSERT INTO runs (id, kind, request, created, request_hash, phase,"
-                    " phase_source, role_choices, branch, branch_source, checkout, max_parallel)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " phase_source, role_choices, branch, branch_source, checkout, max_parallel, project)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (run_id, kind, request, now(), request_hash, phase, phase_source,
                      json.dumps({role: list(pair) for role, pair in role_pairs.items()},
                                 sort_keys=True) if role_pairs else None,
-                     branch, branch_source, checkout if branch else None, limit),
+                     branch, branch_source, checkout if branch else None, limit, project),
                 )
                 self.db.executemany(
                     "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"

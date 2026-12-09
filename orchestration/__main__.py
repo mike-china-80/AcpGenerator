@@ -14,6 +14,7 @@ from . import delivery as delivery_module
 from . import sandbox as sandbox_module
 from . import implementation
 from . import parallel
+from . import projects
 from . import textsafe
 from . import views
 from .backends import (
@@ -119,6 +120,10 @@ def parser():
         "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
     ).add_argument("request")
     for kind_parser in kinds.choices.values():
+        # `R-OG-24.1`: another git repository as the target; the console keeps its state.
+        kind_parser.add_argument("--project", default=None, metavar="PATH",
+                                 help="Target project: a listed git repository (see the projects command).")
+    for kind_parser in kinds.choices.values():
         kind_parser.add_argument("--max-parallel", default=None, metavar="N",
                                  help="Developers working at once on the declared tasks (default 20).")
     for kind_parser in kinds.choices.values():
@@ -203,6 +208,10 @@ def parser():
                 "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
             )
             command.add_argument(
+                "--project", default=None, metavar="PATH",
+                help="Target project: a listed git repository (see the projects command).",
+            )
+            command.add_argument(
                 "--max-retries", type=int, default=50, metavar="N",
                 help="Auto-retry a failed step up to N times (default 50); each previous "
                      "failure is fed back to the agent in the next attempt. Also "
@@ -251,6 +260,16 @@ def parser():
     kill.add_argument("agent", help="Agent id from the registry.")
     prune = agents_sub.add_parser("prune", help="Delete registry rows for agents no longer running.")
     prune.add_argument("--json", action="store_true", help="Print the prune report as JSON.")
+    test_cmd = commands.add_parser(
+        "test", help="Run the test suite, sharded over --jobs N worker processes (`R-OG-26.2`).")
+    test_cmd.add_argument("--jobs", default=None, metavar="N",
+                          help="Worker processes (default: the CPUs, at most 8; 1 is the serial run).")
+    project_cmd = commands.add_parser(
+        "projects", help="The allow-list of target projects: add, list, remove (`R-OG-24.3`).")
+    project_sub = project_cmd.add_subparsers(dest="projects_action", required=True)
+    project_sub.add_parser("add", help="Add a git repository to the allow-list (checked first).").add_argument("path")
+    project_sub.add_parser("list", help="List the allowed projects.")
+    project_sub.add_parser("remove", help="Take a path off the allow-list; the project is not touched.").add_argument("path")
     issue = commands.add_parser("issue-token", help="Issue a one-time token for an MCP control action (phase 1 of 2).")
     issue.add_argument("run", nargs="?", help="Run id (run actions), or omit with --sandbox NAME (v1.7 sandbox actions).")
     issue.add_argument("operation", metavar="OPERATION",
@@ -736,6 +755,12 @@ def begin_task_branch(store, workspace, request, name=None, run_id=None):
 
 def run_steps(store, workspace, args):
     run_id = args.run
+    recorded = store.run(run_id)
+    recorded_project = recorded["project"] if "project" in recorded.keys() else None
+    if recorded_project:
+        # `R-OG-24.2`: the recorded path is the workspace; a path that is no longer a
+        # git repository is refused, naming it.
+        workspace = projects.still_a_repository(recorded_project)
     with store.lock(run_id):
         store.recover(run_id)
         # `R-OG-21.3`: a resume continues the run's own work, which is the tree of
@@ -908,11 +933,13 @@ def run_steps(store, workspace, args):
             if not getattr(args, "no_deliver", False):
                 if delivery_module.current_task_branch(workspace):
                     try:
-                        delivery_module.check_authority_mirror(workspace)
-                        delivery_module.deliver(
-                            workspace, release=delivery_module.detect_release(run["request"])
-                            or delivery_module.spec_release(workspace)
-                        )
+                        if recorded_project:
+                            release = projects.read_version(workspace)
+                        else:
+                            delivery_module.check_authority_mirror(workspace)
+                            release = (delivery_module.detect_release(run["request"])
+                                       or delivery_module.spec_release(workspace))
+                        delivery_module.deliver(workspace, release=release)
                     except delivery_module.DeliveryError as exc:
                         print(f"delivery: {exc}", flush=True)
                         return 1
@@ -1009,6 +1036,26 @@ def main(argv=None, workspace=None):
                 parallel.parse_max_parallel(getattr(args, "max_parallel", None))
             except parallel.PlanError as exc:
                 raise WorkflowError(str(exc)) from exc
+        if args.action == "test":
+            from . import testrun
+            jobs = testrun.parse_jobs(args.jobs) if args.jobs is not None else testrun.default_jobs()
+            status, _merged = testrun.run(jobs)
+            return status
+        if args.action == "projects":
+            # The allow-list is the console's own; no store is opened for it.
+            if args.projects_action == "add":
+                print(f"Added {projects.add(workspace, args.path)} to the allow-list.")
+            elif args.projects_action == "remove":
+                print(f"Removed {projects.remove(workspace, args.path)} from the allow-list.")
+            else:
+                listed = projects.load(workspace)
+                print("\n".join(listed) if listed else "No projects on the allow-list.")
+            return 0
+        # `R-OG-24.1`: a refused --project creates no store, no run and no branch.
+        target = None
+        if getattr(args, "project", None) and (
+                args.action == "create" or (args.action == "start" and Path(args.run).is_file())):
+            target = projects.resolve(workspace, args.project)
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])
@@ -1023,8 +1070,9 @@ def main(argv=None, workspace=None):
                 # `R-OG-21.1`: the branch exists before the first step, and its id
                 # is minted first so a taken name can be suffixed with it.
                 run_id = state.mint_run_id()
+                where = target or workspace
                 branch = begin_task_branch(
-                    store, workspace, request,
+                    store, where, request,
                     name=getattr(args, "branch", None), run_id=run_id,
                 )
                 args.run = store.create(
@@ -1033,8 +1081,9 @@ def main(argv=None, workspace=None):
                     role_choices=role_choices, roles=roles, run_id=run_id,
                     branch=branch["branch"] if branch else None,
                     branch_source=branch["branch_source"] if branch else None,
-                    checkout=str(workspace) if branch else None,
+                    checkout=str(where) if branch else None,
                     max_parallel=getattr(args, "max_parallel", None),
+                    project=str(target) if target is not None else None,
                 )
                 print(args.run)
             if args.action == "create":
@@ -1051,8 +1100,9 @@ def main(argv=None, workspace=None):
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
                     new_id = state.mint_run_id()
+                    where = target or workspace
                     branch = begin_task_branch(
-                        store, workspace, args.request,
+                        store, where, args.request,
                         name=getattr(args, "branch", None), run_id=new_id,
                     )
                     run_id = store.create(
@@ -1061,8 +1111,9 @@ def main(argv=None, workspace=None):
                         role_choices=role_choices, roles=roles, run_id=new_id,
                         branch=branch["branch"] if branch else None,
                         branch_source=branch["branch_source"] if branch else None,
-                        checkout=str(workspace) if branch else None,
+                        checkout=str(where) if branch else None,
                         max_parallel=getattr(args, "max_parallel", None),
+                        project=str(target) if target is not None else None,
                     )
                 print(run_id)
             elif args.action == "drop":

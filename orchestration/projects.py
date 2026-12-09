@@ -1,0 +1,215 @@
+"""Target projects: the console may work on another git repository (`R-OG-24`).
+
+The console keeps its own allow-list of projects in ``.acp-orchestrator/projects.json``
+(`R-OG-24.3`). A path is accepted only when it is listed, names no ``..`` component,
+is not a symbolic link leaving its own location, is a git repository with a clean
+working tree and an ``origin`` that answers (`R-OG-24.1`). Every refusal is a
+:class:`orchestration.state.WorkflowError` whose text is one line, and a refusal
+writes no byte (the registry is written only after every check passes).
+
+Nothing here writes into a target project. The run's state, its logs and its
+worktrees live under the console store in ``projects/<key>/`` (`R-OG-24.2`). The
+role profiles and ``AGENTS.md`` come from the console, unless the project carries
+its own copy at its root (`R-OG-24.4`). The release version of a target comes from
+its ``VERSION`` file (`R-OG-24.5`).
+
+Standard library only at import time, and UTF-8 at every text boundary (`R-OG-30`).
+"""
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+from .state import WorkflowError
+
+#: The allow-list of the console, relative to its state root.
+REGISTRY = Path(".acp-orchestrator") / "projects.json"
+#: The root file of a target project that names its release (`R-OG-24.5`).
+VERSION_FILE = "VERSION"
+#: What a target's ``VERSION`` file may say: ``vX.Y.Z`` or ``X.Y.Z``, nothing else.
+VERSION_RE = re.compile(r"^v?(\d+\.\d+\.\d+)$")
+#: The directory of the console's own role profiles and the top-level profile file.
+PROFILE_DIRECTORY = "agents"
+CONSOLE_PROFILE_FILE = "AGENTS.md"
+GIT_TIMEOUT_SECONDS = 120
+
+
+def _git(cwd, *args):
+    # Imported here: the delivery module pulls the pins, and this module stays light.
+    from .delivery import default_git
+
+    return default_git(cwd, *args, check=False)
+
+
+def _ok(completed):
+    return completed.returncode == 0
+
+
+def _normal(raw):
+    """The absolute, unresolved form of a path, after the ``..`` refusal (`R-OG-24.3`)."""
+
+    text = str(raw)
+    if not text.strip():
+        raise WorkflowError("The project path is empty.")
+    if ".." in re.split(r"[\\/]", text):
+        raise WorkflowError(f"The project path may not contain '..': {text!r}.")
+    return Path(os.path.abspath(text))
+
+
+def registry_path(console_root):
+    return Path(console_root) / REGISTRY
+
+
+def load(console_root):
+    """The listed project paths, in the order they were added. A missing file lists none."""
+
+    path = registry_path(console_root)
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise WorkflowError(f"The project allow-list {REGISTRY.as_posix()} cannot be read.") from exc
+    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        raise WorkflowError(f"The project allow-list {REGISTRY.as_posix()} is malformed.")
+    return data
+
+
+def _save(console_root, entries):
+    path = registry_path(console_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def check_repository(path):
+    """Refuse a path that is not a usable target repository (`R-OG-24.1`); return ``path``.
+
+    The checks are: a directory, the top of its own git repository, a clean working
+    tree, and an ``origin`` that answers.
+    """
+
+    if not path.is_dir():
+        raise WorkflowError(f"The project path is not a directory: {path.name}.")
+    top = _git(path, "rev-parse", "--show-toplevel")
+    if not _ok(top) or Path(top.stdout.strip()).resolve() != path.resolve():
+        raise WorkflowError(f"The project path is not the top of a git repository: {path.name}.")
+    if not _ok(_git(path, "remote", "get-url", "origin")):
+        raise WorkflowError(f"The project has no origin remote: {path.name}.")
+    status = _git(path, "status", "--porcelain")
+    if not _ok(status) or status.stdout.strip():
+        raise WorkflowError(f"The project working tree is not clean: {path.name}.")
+    reached = _git(path, "ls-remote", "--symref", "origin", "HEAD")
+    if not _ok(reached):
+        raise WorkflowError(f"The project origin cannot be reached: {path.name}.")
+    return path
+
+
+def resolve(console_root, raw):
+    """The listed project ``raw`` names, checked; raises :class:`WorkflowError` otherwise.
+
+    A path that is not listed, that is a symbolic link leaving its own location, or
+    that contains ``..`` is refused before anything is read from it (`R-OG-24.3`).
+    """
+
+    candidate = _normal(raw)
+    _refuse_link(candidate, raw)
+    if str(candidate) not in load(console_root):
+        raise WorkflowError(f"The project is not on the allow-list: {raw}.")
+    return check_repository(candidate)
+
+
+def _refuse_link(candidate, raw):
+    """Refuse a path whose resolved form differs from it: a link leaving its location (`R-OG-24.3`)."""
+
+    if candidate.is_symlink() or str(candidate.resolve()) != str(candidate):
+        raise WorkflowError(f"The project path is a symbolic link leaving its own location: {raw}.")
+
+
+def add(console_root, raw):
+    """Add ``raw`` to the allow-list after the checks; a refused path writes nothing."""
+
+    candidate = _normal(raw)
+    _refuse_link(candidate, raw)
+    check_repository(candidate)
+    entries = load(console_root)
+    text = str(candidate)
+    if text not in entries:
+        entries.append(text)
+        _save(console_root, entries)
+    return text
+
+
+def remove(console_root, raw):
+    """Take ``raw`` off the allow-list. The project itself is never touched."""
+
+    text = str(_normal(raw))
+    entries = load(console_root)
+    if text not in entries:
+        raise WorkflowError(f"The project is not on the allow-list: {raw}.")
+    _save(console_root, [entry for entry in entries if entry != text])
+    return text
+
+
+def key(project_path):
+    """A stable short key of a project path, used as its state directory name."""
+
+    return hashlib.sha256(str(Path(project_path).resolve()).encode("utf-8")).hexdigest()[:16]
+
+
+def state_directory(store_directory, project_path):
+    """``<store>/projects/<key>/``: where a run's worktrees and state for one project live (`R-OG-24.2`)."""
+
+    return Path(store_directory) / "projects" / key(project_path)
+
+
+def profile_source(console_root, project_path, name):
+    """``(path, source)`` of a role profile or ``AGENTS.md`` for a run on ``project_path`` (`R-OG-24.4`).
+
+    The project's own copy wins when it exists at the project root; otherwise the
+    console's copy is used. ``source`` is ``"project"`` or ``"console"`` and is what
+    the run records and the page shows.
+    """
+
+    console = Path(console_root)
+    relative = Path(name)
+    if project_path is not None:
+        local = Path(project_path) / relative
+        if local.is_file():
+            return local, "project"
+    return console / relative, "console"
+
+
+def role_profile(console_root, project_path, role):
+    """The profile of ``role``: ``agents/<role>.md`` of the project or of the console."""
+
+    return profile_source(console_root, project_path, Path(PROFILE_DIRECTORY) / f"{role}.md")
+
+
+def read_version(project_path):
+    """The release version named by the project's ``VERSION`` file (`R-OG-24.5`).
+
+    A missing file, ``latest`` or any other text stops the delivery before a merge,
+    naming the file.
+    """
+
+    path = Path(project_path) / VERSION_FILE
+    if not path.is_file():
+        raise WorkflowError(f"The project has no {VERSION_FILE} file at its root; no release is delivered.")
+    text = path.read_text(encoding="utf-8").strip()
+    match = VERSION_RE.match(text)
+    if not match:
+        raise WorkflowError(f"The {VERSION_FILE} file of the project names no vX.Y.Z version.")
+    return f"v{match.group(1)}"
+
+
+def still_a_repository(project_path):
+    """Refuse a recorded project that is no longer a git repository, naming it (`R-OG-24.2`)."""
+
+    path = Path(project_path)
+    if not path.is_dir() or not _ok(_git(path, "rev-parse", "--is-inside-work-tree")):
+        raise WorkflowError(f"The recorded project is no longer a git repository: {project_path}.")
+    return path

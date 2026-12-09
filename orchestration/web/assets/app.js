@@ -406,12 +406,21 @@
     var spec = document.getElementById("launch-spec");
     var phase = document.getElementById("launch-phase");
     var branch = document.getElementById("launch-branch");
+    var typed = document.getElementById("launch-request");
+    var deliver = document.getElementById("launch-deliver");
+    var project = document.getElementById("launch-project");
+    var parallel = document.getElementById("launch-max-parallel");
     applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         spec: spec ? spec.value : "",
+        request: typed ? typed.value : "",
+        /* `R-OG-29`: unchecked is the only way to send `deliver: false`. */
+        deliver: deliver ? deliver.checked : true,
+        project: project ? project.value : "",
+        max_parallel: parallel ? parallel.value : "",
         phase: phase ? phase.value : "dev",
         /* `R-OG-21.1`: the Branch field and `--branch` are one path. */
         branch: branch ? branch.value : "",
