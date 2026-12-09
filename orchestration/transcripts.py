@@ -23,6 +23,7 @@ import shutil
 from threading import Lock
 
 from . import pins
+from . import textsafe
 from .state import WorkflowError
 
 SAFE_COMPONENT = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -59,7 +60,7 @@ STDERR_NOISE = re.compile(r"unrecognized|deprecated", re.I)
 # the authority therefore reaches the detector at the next import - there is no
 # second literal to keep in step - and a disagreement raises `WorkflowError`
 # instead of masking less in silence.
-AUTHORITY_SPEC_PATH = Path(__file__).resolve().parents[1] / pins.AUTHORITY_PATH
+AUTHORITY_SPEC_PATH = Path(__file__).resolve().parents[1] / pins.LEGACY_AUTHORITY_PATH
 AUTHORITY_REDACTION_ITEM = "**R-A-03 ("
 
 # The masked form of a value in a transcript: `key: ***REDACTED***`. A stored
@@ -1166,12 +1167,16 @@ def render_stream(entries, last=None, width=None):
 
 
 def render_text_line(line: str, width=None) -> str:
-    """Render one stored JSONL line, and label `RAW` a line that is not JSON."""
+    """Render one stored JSONL line, and label `RAW` a line that is not JSON.
+
+    The line is printable UTF-8 (`R-OG-30.3`): a control, a format character or a
+    bidirectional override in a stored value shows as `?`.
+    """
     try:
         record = json.loads(line)
     except ValueError:
-        return fit(raw_line(line), width)
-    return render([record], width=width)[0]
+        return textsafe.printable(fit(raw_line(line), width))
+    return textsafe.printable(render([record], width=width)[0])
 
 
 def render_text_lines(text: str, last=None, width=None):

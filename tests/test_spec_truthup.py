@@ -102,7 +102,7 @@ AMENDED_BLOCKS = (
     # documentation `AGENTS.md` owes - the flow, the eleven profiles and the
     # console - four ids. The heading is Part A's, and the lookup takes the
     # first match in the file, so Part B's `## 20` is never read here.
-    ("## 20. The ACP flow, the eleven profiles and the console", 4),
+    ("## 20. The ACP flow, the twelve profiles and the console", 4),
     # Added by the remediation plan's act A (`S1-27`): Part A's security review
     # record and the release gate, five ids. The heading sits in Part A, before
     # `## Part B`, so the part letter the pin declares is `A`.
@@ -506,7 +506,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 57)]
+        expected = [f"S1-{number:02d}" for number in range(1, 59)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)
@@ -517,7 +517,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         """`AC-30`: Part A section 20's profile set equals `ls agents/*.md`."""
 
         def names_of(text):
-            body = _block(text, "## 20. The ACP flow, the eleven profiles and the console")
+            body = _block(text, "## 20. The ACP flow, the twelve profiles and the console")
             rows = [line for line in _lines(body) if line.startswith("| `")]
             return rows, {line.split("|")[1].strip().strip("`") for line in rows}
 
@@ -537,7 +537,7 @@ class RequirementDisciplineTests(unittest.TestCase):
                   "implementation", "verification", "delivery")
 
         def positions(text):
-            body = _block(text, "## 20. The ACP flow, the eleven profiles and the console")
+            body = _block(text, "## 20. The ACP flow, the twelve profiles and the console")
             return [body.index(f"**{name}**") if f"**{name}**" in body else -1
                     for name in stages], body
 
@@ -563,7 +563,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         )
 
     def test_the_part_a_twenty_section_state_no_unmeasured_claim(self):
-        body = _block(self.text, "## 20. The ACP flow, the eleven profiles and the console")
+        body = _block(self.text, "## 20. The ACP flow, the twelve profiles and the console")
         for needle in ("80 columns", "every second", "WCAG", "conforms"):
             with self.subTest(needle=needle):
                 self.assertNotIn(needle, body)
@@ -928,16 +928,22 @@ class CitationSweepTests(unittest.TestCase):
 
 
 class ReleaseRowTests(unittest.TestCase):
-    """Exactly one file answers the version question."""
+    """Exactly one file answers the version question: the first row of the pair's table."""
 
-    def test_exactly_one_row_under_spec_matches_the_release_pattern(self):
-        matches = []
-        for path in sorted(SPEC_DIR.rglob("*")):
-            if not path.is_file():
-                continue
-            for found in delivery.SPEC_VERSION_RE.finditer(_text(path)):
-                matches.append((path.name, found.group(1)))
-        self.assertEqual(matches, [(AUTHORITY.name, "2.6.0")])
+    def test_the_release_row_is_the_first_row_of_the_authority_table(self):
+        authority = _text(REPO_ROOT / "spec" / "orchestrator_gui.md")
+        table = authority.split("## Version and changelog", 1)[1].split("\n## ", 1)[0]
+        first = next(line for line in table.splitlines() if line.startswith("| `v"))
+        match = re.match(r"^\|\s*`v(\d+\.\d+\.\d+)`", first)
+        self.assertIsNotNone(match)
+        self.assertEqual(f"v{match.group(1)}", delivery.spec_release(REPO_ROOT))
+
+    def test_no_formal_spec_under_old_spec_carries_a_version_row(self):
+        carriers = [
+            path.name for path in sorted(SPEC_DIR.rglob("*"))
+            if path.is_file() and re.search(r"^\| *Version\b", _text(path), re.MULTILINE)
+        ]
+        self.assertEqual(carriers, [])
 
 
 if __name__ == "__main__":

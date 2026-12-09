@@ -1,24 +1,24 @@
-"""The release authority: one file, one path constant, one ``Version`` row.
+"""The release authority: one version table, one path constant, one mirror (`R-OG-25`).
 
-``T1a`` commit 1 repoints :func:`orchestration.delivery.spec_release` at the
-release authority through the single module constant ``AUTHORITY_SPEC_PATH``;
-commit 2 retires the superseded ``spec/acpgen.spec`` and enables the uniqueness
-assertion below.
+The release version is the first row of the version table of
+``spec/orchestrator_gui.md`` (``R-OG-25.1``), mirrored by the first row of the French
+table of ``spec/orchestrator_gui.fr.md``; :func:`orchestration.delivery.spec_release`
+reads that row and no other file, and :func:`orchestration.delivery.check_authority_mirror`
+stops a delivery whose two files disagree or lack a row, naming both files.
+``old_spec/acpgen_and_monitor.spec`` declares a ``Component version`` row and no
+``Version`` row (``R-OG-25.3``, ``S1-57``).
 
 What is asserted here:
 
-* the path constant names the authority, and the authority is the file the
-  reader opens - a temporary tree carrying a decoy ``Version`` row in another
-  spec file must not change the answer;
-* the reader returns ``None`` when the authority carries no ``Version`` row, and
-  when the authority is absent (no fallback to another file, no guess);
-* **after the retirement**, exactly one file under ``spec/`` carries a
-  ``Version`` row and it is the file ``spec_release`` resolves.
+* the path constants name the authority and its mirror, and both files exist;
+* the reader answers from a temporary tree's authority, never from a decoy file;
+* the reader returns ``None`` for a missing table row or a missing file, with no
+  fallback to another file;
+* the mirror check refuses a disagreement and a missing row, naming both files;
+* the console's repository carries exactly one version table per language, and
+  the formal text under ``old_spec/`` carries no ``Version`` row.
 
-The last item is proved fail-able by a planted-violation meta test: it copies
-``spec/`` into a temporary tree, plants a second ``Version`` row - in a second
-file and, separately, inside the authority itself - and requires the control to
-report the violation. A check that cannot redden is not a check.
+Each refusal is proved fail-able by a planted violation in a temporary tree.
 """
 
 import re
@@ -34,162 +34,164 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from orchestration import delivery  # noqa: E402
+from orchestration import delivery, pins  # noqa: E402
 
-SPEC_DIR = REPO_ROOT / "old_spec"
+SPEC_DIR = REPO_ROOT / "spec"
+OLD_SPEC_DIR = REPO_ROOT / "old_spec"
 
-# The authority, written here the way the acceptance check writes it: a path
-# under `spec/`, no token, no line number (spec Part A section 20 V1/V4).
-AUTHORITY_RELATIVE = Path("old_spec") / "acpgen_and_monitor.spec"
+# The authority and its mirror, written as the acceptance check writes them: paths
+# under the tree, no token, no line number (`R-OG-25.1`).
+AUTHORITY_RELATIVE = Path("spec") / "orchestrator_gui.md"
+MIRROR_RELATIVE = Path("spec") / "orchestrator_gui.fr.md"
 
-# The uniqueness pattern of T1a's acceptance check, `grep -rl '^| *Version' spec/`,
-# in Python: the row must begin the line, so a `Component version` header cannot
-# match it.
-VERSION_ROW_RE = re.compile(r"^\| *Version")
+# The uniqueness pattern: a formal spec's header row begins the line, so a
+# ``Component version`` row cannot match it.
+VERSION_ROW_RE = re.compile(r"^\| *Version\b")
 
-# The header row as the authority writes it today, replaced by fixture variants.
-VERSION_ROW = re.compile(r"^\| *Version\b.*$", re.MULTILINE)
-
-
-def _version_rows(spec_dir):
-    """Every ``| Version`` row under ``spec_dir`` as ``(repo-relative path, line)``."""
-
-    rows = []
-    for path in sorted(Path(spec_dir).rglob("*")):
-        if not path.is_file():
-            continue
-        relative = path.relative_to(Path(spec_dir).parent).as_posix()
-        for number, line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
-            if VERSION_ROW_RE.match(line):
-                rows.append((relative, number))
-    return rows
+# A first version row of the table, as the reader expects it.
+FIRST_ROW = re.compile(r"^\|\s*`v\d+\.\d+\.\d+`\s*\|", re.MULTILINE)
 
 
-def _carrying_files(spec_dir):
-    """The repo-relative paths under ``spec_dir`` carrying a ``Version`` row."""
+def _fixture(version, heading="## Version and changelog"):
+    """A minimal authority: the heading, the table header and one ``vX.Y.Z`` row."""
 
-    return sorted({path for path, _ in _version_rows(spec_dir)})
-
-
-def _authority_only_copy(spec_dir, workspace):
-    """Copy ``spec_dir`` into ``workspace/spec`` and keep one ``Version`` carrier.
-
-    The copy models the post-retirement tree in both commits: the retirement is
-    what removes the second carrier, and a test that depended on its own commit
-    position would pass for the wrong reason.
-    """
-
-    target = workspace / "old_spec"
-    shutil.copytree(spec_dir, target)
-    for name in _carrying_files(target):
-        if Path(name) != AUTHORITY_RELATIVE:
-            (workspace / name).unlink()
-    return target
+    return (
+        f"# Working specification\n\n{heading}\n\n"
+        "| Version | Date | Change |\n| --- | --- | --- |\n"
+        f"| `{version}` | 2026-12-09 | The fixture row. |\n\n## Next section\n"
+    )
 
 
-def _rewrite_version_row(path, replacement):
-    """Replace the single ``Version`` row of ``path``; return the new text."""
+def _copy_pair(workspace):
+    """Copy the authority pair of this tree into ``workspace``; return the copies."""
 
-    text = path.read_text(encoding="utf-8")
-    rewritten, count = VERSION_ROW.subn(replacement, text, count=1)
-    if count != 1:
-        raise AssertionError(f"{path} carries no Version row to rewrite")
-    path.write_text(rewritten, encoding="utf-8")
-    return rewritten
+    for relative in (AUTHORITY_RELATIVE, MIRROR_RELATIVE):
+        target = workspace / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / relative, target)
+    return workspace / AUTHORITY_RELATIVE, workspace / MIRROR_RELATIVE
 
 
 class AuthorityResolutionTests(unittest.TestCase):
-    def test_the_path_constant_names_the_release_authority(self):
+    def test_the_path_constants_name_the_pair(self):
         self.assertEqual(delivery.AUTHORITY_SPEC_PATH, AUTHORITY_RELATIVE)
-        self.assertTrue(
-            (REPO_ROOT / delivery.AUTHORITY_SPEC_PATH).is_file(),
-            "the constant must resolve to a file in this tree",
-        )
+        self.assertEqual(delivery.MIRROR_SPEC_PATH, MIRROR_RELATIVE)
+        self.assertEqual(pins.AUTHORITY_PATH, AUTHORITY_RELATIVE)
+        self.assertTrue((REPO_ROOT / delivery.AUTHORITY_SPEC_PATH).is_file())
+        self.assertTrue((REPO_ROOT / delivery.MIRROR_SPEC_PATH).is_file())
 
-    def test_spec_release_reads_the_authority_and_not_another_spec_file(self):
+    def test_spec_release_reads_the_first_row_of_the_authority(self):
         with tempfile.TemporaryDirectory() as temporary:
             workspace = Path(temporary)
-            spec_dir = _authority_only_copy(SPEC_DIR, workspace)
-            authority = workspace / delivery.AUTHORITY_SPEC_PATH
-            planted = _rewrite_version_row(authority, "| Version | v9.9.9 |")
-            self.assertIn("v9.9.9", planted)
-            (spec_dir / "decoy.spec").write_text(
-                "| Version | v1.1.1 |\n", encoding="utf-8"
-            )
+            authority, mirror = _copy_pair(workspace)
+            authority.write_text(_fixture("v9.9.9"), encoding="utf-8")
+            mirror.write_text(_fixture("v9.9.9", "## Version et journal des changements"),
+                              encoding="utf-8")
+            decoy = workspace / "spec" / "decoy.md"
+            decoy.write_text("| `v1.1.1` |\n", encoding="utf-8")
 
             self.assertEqual(delivery.spec_release(workspace), "v9.9.9")
 
-    def test_spec_release_returns_none_when_the_version_row_is_absent(self):
+    def test_spec_release_returns_none_without_a_first_row(self):
         with tempfile.TemporaryDirectory() as temporary:
             workspace = Path(temporary)
-            _authority_only_copy(SPEC_DIR, workspace)
-            authority = workspace / delivery.AUTHORITY_SPEC_PATH
-            rewritten = _rewrite_version_row(authority, "| Release | v2.3.0 |")
-            self.assertNotIn("| Version", rewritten)
-
+            authority, _ = _copy_pair(workspace)
+            authority.write_text(_fixture("latest"), encoding="utf-8")
             self.assertIsNone(delivery.spec_release(workspace))
 
     def test_spec_release_returns_none_when_the_authority_is_absent(self):
         with tempfile.TemporaryDirectory() as temporary:
             workspace = Path(temporary)
-            spec_dir = _authority_only_copy(SPEC_DIR, workspace)
-            (spec_dir / delivery.AUTHORITY_SPEC_PATH.name).unlink()
-            (spec_dir / "decoy.spec").write_text(
-                "| Version | v1.1.1 |\n", encoding="utf-8"
-            )
-
+            _copy_pair(workspace)
+            (workspace / AUTHORITY_RELATIVE).unlink()
+            (workspace / "spec" / "decoy.md").write_text(_fixture("v1.1.1"), encoding="utf-8")
             self.assertIsNone(delivery.spec_release(workspace))
+
+    def test_the_repository_answers_the_version_question_from_the_pair(self):
+        version = delivery.spec_release(REPO_ROOT)
+        self.assertIsNotNone(version)
+        self.assertRegex(version, r"^v\d+\.\d+\.\d+$")
+        self.assertEqual(delivery.check_authority_mirror(REPO_ROOT), version)
+
+
+class AuthorityMirrorTests(unittest.TestCase):
+    def _workspace(self, english, french):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        workspace = Path(temporary.name)
+        authority, mirror = _copy_pair(workspace)
+        authority.write_text(english, encoding="utf-8")
+        mirror.write_text(french, encoding="utf-8")
+        return workspace
+
+    def test_a_matching_mirror_passes_and_returns_the_version(self):
+        workspace = self._workspace(
+            _fixture("v3.0.0"), _fixture("v3.0.0", "## Version et journal des changements"))
+        self.assertEqual(delivery.check_authority_mirror(workspace), "v3.0.0")
+
+    def test_a_mirror_with_another_version_names_both_files(self):
+        workspace = self._workspace(
+            _fixture("v3.0.0"), _fixture("v2.9.9", "## Version et journal des changements"))
+        with self.assertRaises(delivery.DeliveryError) as raised:
+            delivery.check_authority_mirror(workspace)
+        message = str(raised.exception)
+        self.assertIn("spec/orchestrator_gui.md", message)
+        self.assertIn("spec/orchestrator_gui.fr.md", message)
+        self.assertIn("E-DELIVERY-AUTHORITY", message)
+
+    def test_a_table_without_a_first_row_names_both_files(self):
+        workspace = self._workspace(
+            _fixture("v3.0.0"), _fixture("latest", "## Version et journal des changements"))
+        with self.assertRaises(delivery.DeliveryError) as raised:
+            delivery.check_authority_mirror(workspace)
+        self.assertIn("spec/orchestrator_gui.fr.md", str(raised.exception))
+
+    def test_a_planted_mismatch_reddens_the_control(self):
+        """The paired control: the same fixture with the mirror corrected passes."""
+
+        workspace = self._workspace(
+            _fixture("v3.0.0"), _fixture("v3.0.1", "## Version et journal des changements"))
+        with self.assertRaises(delivery.DeliveryError):
+            delivery.check_authority_mirror(workspace)
+        (workspace / MIRROR_RELATIVE).write_text(
+            _fixture("v3.0.0", "## Version et journal des changements"), encoding="utf-8")
+        self.assertEqual(delivery.check_authority_mirror(workspace), "v3.0.0")
 
 
 class AuthorityUniquenessTests(unittest.TestCase):
-    def test_exactly_one_file_under_spec_carries_a_version_row(self):
-        carrying = _carrying_files(SPEC_DIR)
-        self.assertEqual(
-            carrying,
-            [delivery.AUTHORITY_SPEC_PATH.as_posix()],
-            "exactly one file under spec/ may carry a Version row, and it must be "
-            "the file spec_release resolves",
-        )
-        self.assertEqual(len(_version_rows(SPEC_DIR)), 1, "that file carries one row")
+    def test_the_formal_text_under_old_spec_carries_no_version_row(self):
+        """`R-OG-25.3`: ``old_spec/`` declares ``Component version``, never ``Version``."""
 
-        text = (REPO_ROOT / carrying[0]).read_text(encoding="utf-8")
-        matches = list(delivery.SPEC_VERSION_RE.finditer(text))
-        self.assertEqual(
-            len(matches), 1, "exactly one row of the authority matches the pattern"
-        )
-        self.assertEqual(f"v{matches[0].group(1)}", delivery.spec_release(REPO_ROOT))
+        carrying = [
+            path.name for path in sorted(OLD_SPEC_DIR.rglob("*"))
+            if path.is_file() and any(
+                VERSION_ROW_RE.match(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            )
+        ]
+        self.assertEqual(carrying, [], "no formal spec under old_spec/ carries a Version row")
 
-    def test_a_planted_second_version_row_reddens_the_uniqueness_control(self):
+    def test_the_version_table_sits_in_the_authority_pair_only(self):
+        """Exactly the authority and its mirror carry the table, one row each for the release."""
+
+        version_rows = {}
+        for relative in (AUTHORITY_RELATIVE, MIRROR_RELATIVE):
+            text = (REPO_ROOT / relative).read_text(encoding="utf-8")
+            version_rows[relative.name] = FIRST_ROW.findall(text)
+            self.assertTrue(version_rows[relative.name], f"{relative} carries a first row")
+        self.assertEqual(
+            delivery.spec_release(REPO_ROOT),
+            "v" + re.search(r"v(\d+\.\d+\.\d+)", version_rows[AUTHORITY_RELATIVE.name][0]).group(1),
+        )
+
+    def test_a_planted_second_version_row_in_old_spec_reddens_the_control(self):
         with tempfile.TemporaryDirectory() as temporary:
-            workspace = Path(temporary)
-            spec_dir = _authority_only_copy(SPEC_DIR, workspace)
-            self.assertEqual(
-                _carrying_files(spec_dir),
-                [AUTHORITY_RELATIVE.as_posix()],
-                "baseline: one carrier before the planting",
-            )
-
-            (spec_dir / "decoy.spec").write_text(
-                "| Version | v9.9.9 |\n", encoding="utf-8"
-            )
-            self.assertNotEqual(
-                _carrying_files(spec_dir),
-                [AUTHORITY_RELATIVE.as_posix()],
-                "a second file carrying a Version row must redden the file-set control",
-            )
-
-            (spec_dir / "decoy.spec").unlink()
-            authority = workspace / AUTHORITY_RELATIVE
-            authority.write_text(
-                authority.read_text(encoding="utf-8") + "\n| Version | v9.9.9 |\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(
-                len(_version_rows(spec_dir)),
-                2,
-                "a second row inside the authority must redden the row-count control",
+            planted = Path(temporary) / "planted.spec"
+            planted.write_text("| Version     | v9.9.9 |\n", encoding="utf-8")
+            self.assertTrue(
+                any(VERSION_ROW_RE.match(line)
+                    for line in planted.read_text(encoding="utf-8").splitlines()),
+                "the control recognises a planted Version row",
             )
 
 

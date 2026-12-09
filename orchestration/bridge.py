@@ -74,6 +74,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
+from . import parallel, projects
 from .backends import (
     CATALOGUE_KINDS,
     CATALOGUE_VERSION,
@@ -351,6 +352,9 @@ OLLAMA_DISCUSSION_VERDICT = "text only: Discussions only"
 
 #: What a probe that may leave the machine is allowed to reach (`R-A-59`, `RS-259`).
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
+
+#: The largest typed request the launch window sends (`R-OG-31.1`), in UTF-8 bytes.
+TYPED_REQUEST_LIMIT = 65536
 
 #: The launch argv, written once (`R-OG-11.3`).
 LAUNCH_MODULE = "orchestration"
@@ -880,14 +884,53 @@ def launch(root, request, workspace, spawn=None):
     refusal = catalogue_refusal(root, choices, role_choices)
     if refusal:
         return {"code": BAD_REQUEST, "reason": refusal}
-    outcome = _contained_spec(workspace, request.get("spec"))
+    # `R-OG-31.1`: a typed request is written to the console's store, never to a
+    # project, and launched as its own run; an empty one falls back to the spec file.
+    typed = request.get("request")
+    if typed not in (None, ""):
+        if not isinstance(typed, str) or len(typed.encode("utf-8")) > TYPED_REQUEST_LIMIT:
+            return {"code": BAD_REQUEST, "reason": "The typed request must be text of at most 64 KiB."}
+        if typed.strip():
+            directory = Path(workspace) / ".acp-orchestrator" / "requests"
+            directory.mkdir(parents=True, exist_ok=True)
+            typed_path = directory / f"{os.urandom(8).hex()}.md"
+            typed_path.write_text(typed, encoding="utf-8")
+            outcome = typed_path
+        else:
+            outcome = _contained_spec(workspace, request.get("spec"))
+    else:
+        outcome = _contained_spec(workspace, request.get("spec"))
     if isinstance(outcome, dict):
         return outcome
     spawn = subprocess.Popen if spawn is None else spawn
-    argv = [
-        sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome),
-        "--phase", phase, LAUNCH_NO_DELIVER,
-    ]
+    # `R-OG-29`: "Deliver at the end" is checked by default; only an unchecked box
+    # drops nothing and adds `--no-deliver`. Every gate of the command line still applies.
+    deliver = request.get("deliver", True)
+    if not isinstance(deliver, bool):
+        return {"code": BAD_REQUEST, "reason": "deliver must be true or false."}
+    # `R-OG-24.1`: the target is a listed project, checked before any child runs.
+    project = request.get("project")
+    if project not in (None, ""):
+        if not isinstance(project, str):
+            return {"code": BAD_REQUEST, "reason": "The project must be a listed path."}
+        try:
+            projects.resolve(workspace, project)
+        except WorkflowError as exc:
+            return {"code": BAD_REQUEST, "reason": str(exc)}
+    # `R-OG-23.2`: the number of developers, refused before a child runs.
+    max_parallel = request.get("max_parallel")
+    if max_parallel not in (None, ""):
+        try:
+            max_parallel = str(parallel.parse_max_parallel(str(max_parallel)))
+        except parallel.PlanError as exc:
+            return {"code": BAD_REQUEST, "reason": str(exc)}
+    argv = [sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome), "--phase", phase]
+    if not deliver:
+        argv.append(LAUNCH_NO_DELIVER)
+    if project not in (None, ""):
+        argv.extend(["--project", project])
+    if max_parallel not in (None, ""):
+        argv.extend(["--max-parallel", max_parallel])
     # `R-OG-21.1`: the window's Branch field takes the same path as `--branch`, and
     # the name is refused by the console before any child runs, so the field cannot
     # smuggle an operand into an argv. One operand, one refusal, one sentence.

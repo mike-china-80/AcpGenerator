@@ -168,6 +168,24 @@ def _connect(root):
     return connection
 
 
+def declared_tasks(store, run_id):
+    """The run's declared task rows, read-only (`R-OG-23.7`).
+
+    A module function, not a method: the opener's public set is declared
+    (`PUBLIC_NAMES`), so a task read adds no name to it. A store from before v2.7.0
+    has no ``tasks`` table, and reads as no tasks.
+    """
+    store.run(run_id)
+    # A reader keeps its connection private as `_db`; the writing `Store` as `db`.
+    connection = store._db if hasattr(store, "_db") else store.db
+    try:
+        return connection.execute(
+            "SELECT * FROM tasks WHERE run_id = ? ORDER BY rowid", (run_id,)
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
 class ReadOnlyStore:
     """The nine read names over one ``mode=ro`` connection."""
 
@@ -185,6 +203,7 @@ class ReadOnlyStore:
 
     def list_runs(self):
         return self._db.execute("SELECT * FROM runs ORDER BY created, id").fetchall()
+
 
     def steps(self, run_id):
         self.run(run_id)
