@@ -17,15 +17,12 @@ from pathlib import Path
 import support.staticscan as staticscan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ACP_ROOT = REPO_ROOT / "acpgen"
 ORCHESTRATION_ROOT = REPO_ROOT / "orchestration"
 
 SIGNAL_MODULES = {"orchestration/control.py"}
 NETWORK_MODULES = ("socket", "socketserver", "http", "ssl", "urllib", "webbrowser")
 # `R-A-48` is two equalities over two roots (`RD-79`): the served tier's own set
-# under `orchestration/`, and the read-only acpgen GUI's set under `acpgen/`. They
-# are kept apart so a module joining the tier never widens the acpgen equality
-# and the GUI never enters the tier's. The tier set is the **measured** pair, not
+# under `orchestration/`. The tier set is the **measured** pair, not
 # the plan's predicted three (`RD-99`, `RD-128`): `web/client.py` imports no
 # network module and delegates the socket to `orchestration.bridge`, so the
 # authority's three-path Check does not hold and `RS-141` carries the amendment
@@ -34,24 +31,7 @@ TIER_NETWORK_ALLOWLIST = {
     "orchestration/web/server.py",
     "orchestration/bridge.py",
 }
-GUI_NETWORK_ALLOWLIST = {"acpgen/gui.py"}
-NETWORK_ALLOWLIST = TIER_NETWORK_ALLOWLIST | GUI_NETWORK_ALLOWLIST
-GUI_MODULE = "acpgen/gui.py"
-GUI_DENYLIST = (
-    "webbrowser",
-    "oracledb",
-    "discovery",
-    "deploy",
-    "odt_api",
-    "generate",
-    "sqlgen",
-    "odtgen",
-)
-THIRD_PARTY_ALLOWLIST = {
-    "acpgen/discovery.py": {"oracledb"},
-    "acpgen/yaml_io.py": {"ruamel"},
-    "acpgen/odt_api.py": {"oracledb"},
-}
+NETWORK_ALLOWLIST = TIER_NETWORK_ALLOWLIST
 CALL_DENYLIST = ("shell", "pickle", "os.system", "os.popen", "eval", "exec")
 
 
@@ -101,42 +81,8 @@ class NetworkFamilyTests(unittest.TestCase):
             "only the declared tier modules may import the network stack",
         )
 
-    def test_the_gui_network_scan_is_its_own_exact_equality(self):
-        """`R-A-48`, second path: the equality of the previous revision, untouched."""
-
-        self.assertTrue(GUI_NETWORK_ALLOWLIST, "an empty allowlist would pass vacuously")
-        self.assertEqual(_scanned("acpgen", NETWORK_MODULES), GUI_NETWORK_ALLOWLIST)
-        self.assertEqual(GUI_NETWORK_ALLOWLIST, {GUI_MODULE})
-
-    def test_the_two_sets_are_disjoint_and_the_union_names_the_measured_paths(self):
-        self.assertEqual(TIER_NETWORK_ALLOWLIST & GUI_NETWORK_ALLOWLIST, set())
-        self.assertEqual(
-            NETWORK_ALLOWLIST,
-            {"acpgen/gui.py", "orchestration/web/server.py", "orchestration/bridge.py"},
-        )
-        # `orchestration/web/client.py` is **not** in the tier set: it delegates the
-        # socket to `orchestration.bridge` and imports no network module itself, so
-        # the equality is the measurement (`RD-81`) and not the plan's prediction.
-        self.assertNotIn("orchestration/web/client.py", NETWORK_ALLOWLIST)
-
-    def test_the_split_bites_in_both_directions(self):
-        """A plant per direction: a tier module in the GUI set and the reverse."""
-
-        planted = TIER_NETWORK_ALLOWLIST | GUI_NETWORK_ALLOWLIST
-        self.assertNotEqual(planted, TIER_NETWORK_ALLOWLIST)
-        self.assertNotEqual(planted, GUI_NETWORK_ALLOWLIST)
-
-    def test_no_urllib_under_orchestration_or_acpgen(self):
+    def test_no_urllib_under_orchestration(self):
         self.assertEqual(_scanned("orchestration", ("urllib",)), set())
-        self.assertEqual(_scanned("acpgen", ("urllib",)), set())
-
-    def test_acpgen_network_import_is_empty_or_gui_only(self):
-        found = _scanned("acpgen", NETWORK_MODULES)
-        self.assertEqual(
-            found,
-            {GUI_MODULE},
-            "acpgen/gui.py is the single module that imports the network stack",
-        )
 
     def test_meta_test_docstring_mentions_are_not_findings(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -161,13 +107,6 @@ class LayeringTests(unittest.TestCase):
                 )
                 self.assertNotIn("acpgen", staticscan.absolute_modules(path))
 
-    def test_third_party_imports_confined_to_the_declared_boundaries(self):
-        for path in staticscan.python_files(ACP_ROOT):
-            relative = staticscan.repo_path(path, REPO_ROOT)
-            with self.subTest(path=relative):
-                expected = THIRD_PARTY_ALLOWLIST.get(relative, set())
-                self.assertEqual(staticscan.third_party_modules(path), expected)
-
     def test_platform_guarded_imports_count_as_stdlib(self):
         for name in ("fcntl", "msvcrt"):
             self.assertTrue(staticscan.is_stdlib(name))
@@ -180,9 +119,9 @@ class LayeringTests(unittest.TestCase):
 
 
 class CallDenylistTests(unittest.TestCase):
-    def test_no_denylisted_call_under_acpgen_or_orchestration(self):
+    def test_no_denylisted_call_under_orchestration(self):
         for name in CALL_DENYLIST:
-            for relative_root in ("acpgen", "orchestration"):
+            for relative_root in ("orchestration",):
                 with self.subTest(call=name, root=relative_root):
                     self.assertEqual(_scanned_calls(relative_root, (name,)), set())
 
@@ -200,17 +139,6 @@ class CallDenylistTests(unittest.TestCase):
                         staticscan.calls(real_module, name),
                         "the real-import fixture must produce a finding",
                     )
-
-
-class GuiDenylistTests(unittest.TestCase):
-    def test_gui_module_denylist(self):
-        gui = ACP_ROOT / "gui.py"
-        self.assertTrue(gui.is_file(), "task T5 lands acpgen/gui.py; the scan needs it")
-        imported = staticscan.imported_modules(gui)
-        for name in GUI_DENYLIST:
-            with self.subTest(name=name):
-                self.assertNotIn(name, imported)
-                self.assertNotIn(f".{name}", imported)
 
 
 if __name__ == "__main__":

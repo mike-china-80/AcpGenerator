@@ -315,7 +315,6 @@ measured). The four families:
 | `test_acpgen_generate_ddl` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_generate_load` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_gui` | import error | fails to import `support` when run by name - an invocation artefact: `discover` puts `tests/` on the path | `RS-271` |
-| `test_acpgen_hub_uniqueness` | 29 OK | collects and passes | n/a |
 | `test_acpgen_odt` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_packaging` | import error | fails to import `support` when run by name - an invocation artefact: `discover` puts `tests/` on the path | `RS-271` |
 | `test_acpgen_pit_bridge` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
@@ -323,7 +322,6 @@ measured). The four families:
 | `test_acpgen_rules_multi_active` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_rules_record_tracking` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_selection` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
-| `test_acpgen_snapshot` | 24 OK | collects and passes | n/a |
 | `test_acpgen_sql_validity` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_suggest` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_acpgen_suggest_pit` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
@@ -331,7 +329,7 @@ measured). The four families:
 | `test_acpgen_yaml_io` | import error | fails to import: `ModuleNotFoundError: No module named 'ruamel'` | `RS-271` |
 | `test_carrier_figures` | 33 OK | collects and passes (`RV-5`: 23 at `72b1cb0`, 27 at `a0b55f8`, 29 at `3e0beb8`; `CensusTableFigureTests` regenerates this row) | n/a |
 | `test_design_asbuilt` | 31 OK | collects and passes (`RV-5`: 28 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
-| `test_design_checklist` | 52 OK | collects and passes (`RV-5`: 49 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
+| `test_design_checklist` | 50 OK | collects and passes (`RV-5`: 49 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
 | `test_orchestration_choices` | 31 OK | collects and passes | n/a |
 | `test_orchestration_component_version` | 20 OK | collects and passes | n/a |
 | `test_orchestration_delivery` | 11 OK | collects and passes | n/a |

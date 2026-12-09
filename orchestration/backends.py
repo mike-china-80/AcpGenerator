@@ -1,4 +1,4 @@
-"""Adapters for the Codex App Server and the acpgen application CLI."""
+"""Adapters for the Codex App Server and the Vibe ACP agent."""
 
 import json
 import os
@@ -13,7 +13,6 @@ from .state import WorkflowError
 
 
 AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")
-ACP_COMMANDS = {"discover", "select", "suggest", "validate", "generate", "diff", "deploy"}
 
 #: The agents this console can drive itself (`R-OG-20.2`, `R-OG-20.4`). A step that
 #: names another one fails by name instead of being run by whichever backend happens
@@ -285,41 +284,6 @@ def outcome_questions(outcome):
     return questions
 
 
-def acp_steps(manifest: Path):
-    document = json.loads(manifest.read_text(encoding="utf-8-sig"))
-    if not isinstance(document, dict) or not isinstance(document.get("steps"), list):
-        raise WorkflowError("An ACP manifest must contain a steps array.")
-    steps = {}
-    for step in document["steps"]:
-        if not isinstance(step, dict):
-            raise WorkflowError("Each ACP step must be an object.")
-        name = step.get("name")
-        args = step.get("args")
-        if not isinstance(name, str) or not name.strip() or name == "approval" or name in steps:
-            raise WorkflowError("Each ACP step requires a unique, nonempty name other than approval.")
-        if (
-            not isinstance(args, list) or not args or not all(isinstance(arg, str) for arg in args)
-            or args[0] not in ACP_COMMANDS
-        ):
-            raise WorkflowError(f"ACP step {name} must use a supported acpgen command and string arguments.")
-        steps[name] = args
-    if not steps:
-        raise WorkflowError("An ACP manifest must define at least one step.")
-    return list(steps.items())
-
-
-def run_acp(workspace, args, executable=None):
-    executable = executable or shutil.which("acpgen.exe" if os.name == "nt" else "acpgen")
-    if executable is None:
-        return "failed", "The acpgen executable is not installed or is not on PATH."
-    result = subprocess.run(
-        [executable, *args], cwd=workspace, stdin=subprocess.DEVNULL, check=False
-    )
-    if result.returncode:
-        return "failed", f"acpgen exited with code {result.returncode}. Check for partial effects."
-    return "passed", "acpgen exited successfully."
-
-
 # §11.9: how much of the earlier findings a planning prompt may carry.
 LESSONS_LIMIT = 30000
 
@@ -328,7 +292,7 @@ def earlier_findings(store, run_id):
     """What `review` and `validate` refused in other runs, newest first (§11.9)."""
     found, size = [], 0
     for other in reversed(list(store.list_runs())):
-        if other["id"] == run_id or other["kind"] == "acp":
+        if other["id"] == run_id:
             continue
         names = {step["name"] for step in store.steps(other["id"])}
         for name in ("validate", "review"):

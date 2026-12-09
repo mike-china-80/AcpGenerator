@@ -70,13 +70,6 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 DESIGN_ROOT = REPO_ROOT / "docs" / "design"
 AUTHORITY = REPO_ROOT / "old_spec" / "acpgen_and_monitor.spec"
 
-# The three console modules whose ``Error: `` templates the tone guide quotes.
-CONSOLE_MODULES = (
-    REPO_ROOT / "acpgen" / "selection.py",
-    REPO_ROOT / "acpgen" / "presentation.py",
-    REPO_ROOT / "acpgen" / "generate.py",
-)
-
 # The index states no design claim, so it is the one page without a
 # ``Derived from:`` locator. It is excluded by name, never by pattern, so a new
 # page cannot dodge the check by looking like an index.
@@ -274,13 +267,6 @@ EVIDENCE_CLASS_PHRASES = (
     "not a conformance score",
     "not claimed",
 )
-
-ERROR_CALL_RE = re.compile(
-    r'(?:raise errors\.\w+Error\(|_fail\()\s*"([A-Z][A-Z0-9_]+)"\s*,\s*'
-    r'(f?"(?:[^"\\]|\\.)*")'
-)
-SURFACE_ERROR_CODE_RE = re.compile(r"^(?:SELECTION_|INTERACTIVE_|GENERATE_)")
-TEMPLATE_QUOTE_FLOOR = 10
 
 # The five sentences the console's only script writes when a provider, model or
 # launch action answers, quoted with the trailing space each carries in
@@ -480,27 +466,6 @@ def conformance_conflicts(text):
         if CONFORMANCE_WORD_RE.search(line):
             conflicts.append(f"line {number}: {line.strip()}")
     return conflicts
-
-
-def error_templates(modules=CONSOLE_MODULES):
-    """Every ``Error: `` message template the console surfaces raise, in order.
-
-    The templates are re-derived from the code on every run, so a message added
-    to one of the three modules reddens the tone-guide check until the guide
-    quotes it. Only the codes of the two surfaces are taken; a presentation
-    contract violation is an assertion failure, not a designed refusal.
-    """
-
-    templates = []
-    for path in modules:
-        for code, literal in ERROR_CALL_RE.findall(read_text(path)):
-            if not SURFACE_ERROR_CODE_RE.match(code):
-                continue
-            text = literal
-            if text.startswith("f"):
-                text = text[1:]
-            templates.append(text[1:-1])
-    return templates
 
 
 def copy_design(workspace):
@@ -802,35 +767,6 @@ class ComponentInventoryTests(unittest.TestCase):
 
 
 class ToneGuideTests(unittest.TestCase):
-    def test_every_emitted_error_template_is_quoted_verbatim(self):
-        templates = error_templates()
-        distinct = sorted(set(templates))
-        self.assertGreaterEqual(
-            len(distinct),
-            TEMPLATE_QUOTE_FLOOR,
-            "the extraction must find the emitted templates, or the check is vacuous",
-        )
-        guide = read_text(DESIGN_ROOT / GUIDELINE_PAGE)
-        missing = [template for template in distinct if template not in guide]
-        self.assertEqual(
-            missing,
-            [],
-            "every Error: template of the two console surfaces is quoted verbatim",
-        )
-
-    def test_a_planted_refusal_missing_from_the_guide_reddens(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = copy_design(temporary)
-            page = root / GUIDELINE_PAGE
-            rewrite(page, "{MODEL_FILE} is missing.", "<redacted for the control>")
-            guide = read_text(page)
-            missing = [template for template in set(error_templates()) if template not in guide]
-            self.assertEqual(
-                missing,
-                ["{MODEL_FILE} is missing."],
-                "a template the guide no longer quotes must redden the check",
-            )
-
     def test_every_web_action_sentence_is_quoted_verbatim(self):
         """`VF-5`, `RS-334`: the error tone of a web action, in both directions.
 

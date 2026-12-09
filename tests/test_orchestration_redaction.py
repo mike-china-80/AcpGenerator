@@ -885,17 +885,16 @@ class MaskedFormDisciplineTest(unittest.TestCase):
 
 MASKED_FORM_NAMES = ("REDACTED", "SHAPE_PATTERNS")
 
-# The three files that define the masked form. `AC-21a` reads the same three with
+# The file that defines the masked form. `AC-21a` reads the same file with
 # a grep; this tuple is the mechanism its "a planted alias reddens" limb needs, so
 # a fourth definition cannot land without reddening a test.
-MASKED_FORM_DEFINERS = ("acpgen/log.py",
-                        "orchestration/transcripts.py")
+MASKED_FORM_DEFINERS = ("orchestration/transcripts.py",)
 
 
 class MaskedFormKnownersTest(unittest.TestCase):
     """One masked form means one set of definitions, and the set is measured."""
 
-    def test_exactly_three_files_define_the_masked_form(self):
+    def test_exactly_one_file_defines_the_masked_form(self):
         self.assertEqual(sorted(masked_form_definers(REPO_ROOT)),
                          sorted(MASKED_FORM_DEFINERS),
                          "a fourth definition of the masked form must redden this")
@@ -926,7 +925,7 @@ def masked_form_definers(root):
     """
 
     found = []
-    for tree in ("acpgen", "orchestration"):
+    for tree in ("orchestration",):
         for path in sorted((Path(root) / tree).rglob("*.py")):
             text = path.read_text(encoding="utf-8", errors="replace")
             if any(MASKED_FORM_DEFINITION.match(line) for line in text.splitlines()):

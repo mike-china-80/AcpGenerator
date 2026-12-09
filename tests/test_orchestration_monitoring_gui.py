@@ -32,7 +32,6 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from acpgen import gui as acpgen_gui  # noqa: E402
 from orchestration import delivery, monitoring_gui  # noqa: E402
 
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
@@ -43,6 +42,10 @@ CONSTRUCTOR_SPAN_RE = re.compile(r"`(Constructor: [^`]+)`")
 
 # The label each surface composes around the shared value.
 LABEL = "Constructor: "
+
+# The constructor line both surfaces print. The Oracle generator that used to carry the other
+# copy is deleted, so the line is declared here and the authority is compared with it.
+CONSTRUCTOR_LINE = LABEL + "FPS Mobility and Transports - DBBI"
 
 # How many times a copy's import is attempted before its failure is believed. The finder
 # decides that a sibling exists from one `stat` of the copy's directory and one of the
@@ -181,22 +184,22 @@ class AuthorityConstructorLineTests(unittest.TestCase):
     def test_section_16_12_carries_exactly_one_constructor_span(self):
         spans = constructor_spans(_section(self.text, "### 16.12 Version embedding", 3))
         self.assertEqual(len(spans), 1, spans)
-        self.assertEqual(spans[0], acpgen_gui.CONSTRUCTOR_LINE)
+        self.assertEqual(spans[0], CONSTRUCTOR_LINE)
 
     def test_the_v12_item_carries_exactly_one_constructor_span(self):
         spans = constructor_spans(_item(self.text, "- **V12"))
         self.assertEqual(len(spans), 1, spans)
-        self.assertEqual(spans[0], acpgen_gui.CONSTRUCTOR_LINE)
+        self.assertEqual(spans[0], CONSTRUCTOR_LINE)
 
     def test_the_two_surfaces_compose_the_line_the_same_way(self):
         self.assertEqual(
-            acpgen_gui.CONSTRUCTOR_LINE, LABEL + monitoring_gui.CONSTRUCTOR
+            CONSTRUCTOR_LINE, LABEL + monitoring_gui.CONSTRUCTOR
         )
-        self.assertEqual(acpgen_gui.CONSTRUCTOR_LINE.count(LABEL), 1)
+        self.assertEqual(CONSTRUCTOR_LINE.count(LABEL), 1)
 
     def test_about_text_ends_on_the_composed_line(self):
         text = monitoring_gui.about_text("1.17.0")
-        self.assertEqual(text.splitlines()[-1], acpgen_gui.CONSTRUCTOR_LINE)
+        self.assertEqual(text.splitlines()[-1], CONSTRUCTOR_LINE)
         self.assertIn("Version 1.17.0", text.splitlines())
         self.assertEqual(monitoring_gui.about_text("1.17.0"), text, "a pure function")
 
@@ -232,16 +235,16 @@ class MutantConstructorControlTests(unittest.TestCase):
     def test_the_old_literal_breaks_the_composition(self):
         mutant = self._mutate("MC config")
         self.assertNotEqual(
-            acpgen_gui.CONSTRUCTOR_LINE, LABEL + mutant.CONSTRUCTOR
+            CONSTRUCTOR_LINE, LABEL + mutant.CONSTRUCTOR
         )
         self.assertNotEqual(
             mutant.about_text("1.17.0").splitlines()[-1],
-            acpgen_gui.CONSTRUCTOR_LINE,
+            CONSTRUCTOR_LINE,
         )
 
     def test_the_unmutated_copy_still_agrees(self):
         module = load_monitoring_gui(self.root)
-        self.assertEqual(LABEL + module.CONSTRUCTOR, acpgen_gui.CONSTRUCTOR_LINE)
+        self.assertEqual(LABEL + module.CONSTRUCTOR, CONSTRUCTOR_LINE)
 
 
 if __name__ == "__main__":
