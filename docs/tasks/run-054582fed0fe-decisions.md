@@ -83,3 +83,43 @@ targeted follow-ups (`spec_specialist`, `product_designer`, `tester`,
 | RS-399 | The transcript block passes UTF-8 text through today (`transcripts.clip`/`fit`/`truncate`), although Part B `§5.2` item 5 states the console prints plain ASCII | spec_specialist | the next authority write |
 | RS-400 | The suite's verdict depends on the host: 1957/58F/1E/4S over 9p without `pytest` and the Oracle driver, against 1959 OK on the gate interpreter (`RD-481`) | tester | a portable-environment row |
 | RS-401 | The census reads the served body only: a control `app.js` creates after load is outside it, and `#auto-refresh` is a script-local toggle that needs a declared exemption | tester | the next census pass |
+
+---
+
+## 4. Implement-step decisions (`RD-483`…`RD-488`)
+
+Recorded here per rule 10 of `agents/team_lead.md`: phase `dev`, so each is the
+most prudent reversible option, committed with the increment that needed it.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-483 | The model catalogue's Refresh is a **confirmed mutating row** (`POST /api/catalogue/{id}/action`, verb `refresh`, action `catalogue`), not a `GET` | a `GET` that spawns a child is reachable cross-origin through an `<img src>` (`R-OG-10.6`) and would make a read write a sidecar; the plan named the measure but no route | May a catalogue refresh run on page load instead of on a click? | RS-403 |
+| RD-484 | The detection of `R-OG-12.8` decides **only when the seeded host snapshot states nothing**; a snapshot that carries `installed` stays authoritative | the served cards read a snapshot by design (`RD-73`), and a detection that overrode it would make the seeded evidence and the page disagree | Should the page detect live instead of reading the snapshot? | RS-405 |
+| RD-485 | `Store.stop` is now `stop_in_transaction`, and the web `stop` calls it: the pause, the orphan close and the one `audit` row land together | the web control recorded a token and never paused the run, so `R-OG-16.5`'s first limb could not hold through the page | — | RS-404 |
+| RD-486 | The v2.5.0 census table and release figure rows track **this tree's** counts while the increments land, and `W10` re-homes them into the v2.6.0 carriers | the rows are regenerated from the modules (`CensusTableFigureTests`, `ReleaseDocumentFigureTests`), so a grown module reddens them in the same commit; leaving them stale would be the class `RV-5` condemns | — | RS-402 |
+| RD-487 | The `test_web_launch` model field no longer renders `disabled` for an unmeasured catalogue: it states the reason and offers the agent's default | `R-OG-20.5` asks for a combo box with the reason, and a disabled field cannot be typed into; the disabled limb stays for an agent the machine cannot drive (`R-OG-20.4`) | — | — |
+| RD-488 | The five increments the plan puts after this one are **not** delivered in this commit series: `W1a`/`W1b` (the authority write and re-pin), `W1c` (the UTF-8 questions block), `W8` (the task branch of `R-OG-21`) and `W10` (the carriers) | each needs either a blob move with an ITSO re-verdict or a change this run could not complete within its budget; delivering a half-amended authority or a branch limbo would be worse than naming them | Shall the next run deliver `W1a`, `W1b`, `W1c`, `W8` and `W10` as the whole of its scope? | RS-406, RS-407, RS-408 |
+
+## 5. Reservations opened by the implement step (`RS-402`…`RS-408`)
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-402 | The v2.5.0 census table and release figure rows now state this run's module counts; the release record of v2.5.0 is a historical document carrying live figures | documentalist | `W10` moves the literals into the v2.6.0 carriers |
+| RS-403 | The mutating route set grew again: seven rows, the model catalogue's refresh among them (`RD-483`) | architect | `W1a`'s amended `R-OG-8.1` list is read at the new blob |
+| RS-404 | The web `stop` now pauses the run (`RD-485`); `run_control` had recorded a token only | developer | a stop leaves a run unpaused |
+| RS-405 | The `~/.local/bin` detection reads the service's own `PATH` and the three standard directories, so a CLI on a shell profile's private path is still not found (`RD-484`) | developer | a card reads "Not installed" for a CLI the operator can run |
+| RS-406 | `R-A-24`'s UTF-8 limb is **not** delivered: the questions block still renders non-ASCII as `?`, and no `S1` item has amended the clause | spec_specialist | `W1c` lands with the authority write |
+| RS-407 | `R-OG-21` is **not** delivered: a request still begins on whatever branch the checkout is on, and no branch is recorded with the run | developer | `W8` lands |
+| RS-408 | The authority still carries `S1` only to `S1-49`, so `S1-50`…`S1-56`, `R-A-61` and `R-A-62` do not exist and the new behaviour has no amended clause behind it | spec_specialist | `W1a` and `W1b` land and the pin holds at the new blob |
+
+## 6. Measured readings of this run (`RD-481`)
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The worktree at the implementation base `c9d96be` | `Ran 1957`, `FAILED (failures=58, errors=1, skipped=4)`, 216.9 s | Linux over 9p, CPython 3.14.10, no `pytest`, no Oracle driver — a census, never a verdict |
+| The worktree after `W0`, `W2`, `W3`, `W4`, `W5`, `W6`, `W7`, `W9` | `Ran 2015`, `FAILED (failures=58, errors=1, skipped=4)`, 225.1 s | same host, same interpreter; the 58 failures are the eight host families the base already carried, and no module gained one |
+| The gate's verdict for the release | `Ran 1959`, `OK (skipped=6)` | the Windows gate interpreter, quoted from the v2.5.0 release record; `SUITE_FLOOR` is unchanged at `1959` (`RD-480`: it rises at `W10`, which this run does not reach) |
+
+The reading is a census because one figure answers two different causes: the
+failure count on this host is the host, and the count of executed tests is the
+tree. Both are recorded so neither is mistaken for the other (`RS-400`).

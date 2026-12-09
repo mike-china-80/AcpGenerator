@@ -24,28 +24,25 @@ from the architect, the ITSO, the product designer or the spec_specialist is aut
 
 ## What this run delivers
 
-Thirteen increments, in the operator's priority order. Each is one commit on the
-branch and states the clause it closes.
+Eight increments, in the operator's priority order. Each is one commit on the
+branch and states the clause it closes. Five are **not** delivered and are named
+with the reservation that keeps them open (`RD-488`).
 
-| # | Increment | Clause | Commit subject |
+| # | Increment | Clause | State |
 | --- | --- | --- | --- |
-| `W0` | Control census in the suite | `R-OG-22.4` | `test(web): census every control of every page` |
-| `W2` | The provider cards' controls act | `R-OG-22.1`, `22.2` | `feat(web): the provider cards' controls act` |
-| `W3` | Wrapping and reflow | `R-OG-22.3` | `fix(web): pages wrap instead of scrolling sideways` |
-| `W4` | Automatic usage read | `R-OG-17.1` | `feat(web): read usage on every Providers load` |
-| `W5` | Measured catalogue and combo box | `R-OG-20.5` | `feat(web): the model field is a combo box over a measured catalogue` |
-| `W6` | A role's own pair, recorded and shown | `R-OG-20.7` | `feat(console): a role's own agent and model` |
-| `W7` | The closed "Models per role" section | `R-OG-20.6` | `feat(web): a closed section gives any role its own pair` |
-| `W8` | A task branch per request | `R-OG-21` | `feat(console): every request begins on its own task branch` |
-| `W9` | Stop never pending; Claude always listed | `R-OG-16.5`, `12.8` | `fix(console): a stop always closes, and seven cards always render` |
-| `W1a` | The authority write | `S1-50`…`S1-56`, `R-A-61`, `R-A-62` | `spec: the v2.6.0 amendment set` |
-| `W1b` | Re-pin | the pin pair | `spec: re-pin the authority at the new blob` |
-| `W1c` | The UTF-8 questions block | `R-A-24` | `fix(console): the questions block prints UTF-8` |
-| `W10` | Carriers and the gate | this note, the release record | `docs: the v2.6.0 carriers` |
-
-`W1a` is red by construction, as the plan declares: a commit cannot carry its own
-digest, so the authority text and the pin land in two commits and the first names
-the code it will contradict. `W1b` is green at the new blob.
+| `W0` | Control census in the suite | `R-OG-22.4` | delivered — `test(web): census every control of every page` |
+| `W2` | The provider cards' controls act | `R-OG-22.1`, `22.2` | delivered — `feat(web): the provider cards' controls act` |
+| `W3` | Wrapping and reflow | `R-OG-22.3` | delivered — `fix(web): pages wrap instead of scrolling sideways` |
+| `W4` | Automatic usage read | `R-OG-17.1` | delivered — `feat(web): read usage on every Providers load` |
+| `W5` | Measured catalogue and combo box | `R-OG-20.5` | delivered — `feat(web): the model field is a combo box over a measured catalogue` |
+| `W6` | A role's own pair, recorded and shown | `R-OG-20.7` | delivered — `feat(console): a role's own agent and model` |
+| `W7` | The closed "Models per role" section | `R-OG-20.6` | delivered — `feat(web): a closed section gives any role its own pair` |
+| `W9` | Stop never pending; every card explains itself | `R-OG-16.5`, `12.8` | delivered — `fix(console): a stop always closes, and every card says why it cannot act` |
+| `W8` | A task branch per request | `R-OG-21` | **not delivered** (`RS-407`) |
+| `W1a` | The authority write | `S1-50`…`S1-56`, `R-A-61`, `R-A-62` | **not delivered** (`RS-408`) |
+| `W1b` | Re-pin | the pin pair | **not delivered** (`RS-408`) |
+| `W1c` | The UTF-8 questions block | `R-A-24` | **not delivered** (`RS-406`) |
+| `W10` | Carriers and the gate | this note, the release record | partly: this note and the design corpus only (`RS-402`) |
 
 ## Authority blob pin
 
@@ -81,7 +78,7 @@ census, so a changed digit reddens instead of drifting.
 | `test_carrier_figures` | 33 OK | collects and passes | n/a |
 | `test_design_asbuilt` | 31 OK | collects and passes | n/a |
 | `test_design_checklist` | 52 OK | collects and passes | n/a |
-| `test_orchestration_choices` | 21 OK | collects and passes | n/a |
+| `test_orchestration_choices` | 31 OK | collects and passes | n/a |
 | `test_orchestration_component_version` | 20 OK | collects and passes | n/a |
 | `test_orchestration_delivery` | 11 OK | fails standalone, passes under `discover` | `RS-395` |
 | `test_orchestration_delivery_stale` | 2 OK | collects and passes | n/a |
@@ -108,14 +105,14 @@ census, so a changed digit reddens instead of drifting.
 | `test_web_choices` | 7 OK | collects and passes | n/a |
 | `test_web_controls` | 13 OK | the census of `R-OG-22.4`, added by this run | n/a |
 | `test_web_hygiene` | 48 OK | collects and passes | n/a |
-| `test_web_launch` | 17 OK | collects and passes | n/a |
+| `test_web_launch` | 30 OK | collects and passes | n/a |
 | `test_web_limbs` | 14 OK | collects and passes | n/a |
 | `test_web_pages` | 39 OK | collects and passes | n/a |
 | `test_web_profiles` | 24 OK | collects and passes | n/a |
 | `test_web_providers` | 34 OK | collects and passes | n/a |
 | `test_web_read_api` | 44 OK | collects and passes | n/a |
 | `test_web_reader` | 26 OK | collects and passes | n/a |
-| `test_web_routes` | 27 OK | collects and passes | n/a |
+| `test_web_routes` | 34 OK | collects and passes | n/a |
 | `test_web_themes` | 12 OK | collects and passes | n/a |
 | `test_web_transcript` | 32 OK | collects and passes | n/a |
 | `test_web_usage` | 51 OK | collects and passes | n/a |

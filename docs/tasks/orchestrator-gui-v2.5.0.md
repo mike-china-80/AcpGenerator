@@ -370,7 +370,7 @@ measured). The four families:
 | `test_web_providers` | 34 OK | collects and passes (`RV-5`: 32 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
 | `test_web_read_api` | 44 OK | collects and passes | n/a |
 | `test_web_reader` | 26 OK | collects and passes | n/a |
-| `test_web_routes` | 27 OK | collects and passes | n/a |
+| `test_web_routes` | 34 OK | collects and passes | n/a |
 | `test_web_runtime` | failures=1, skipped=3 | 1 failure: the open-to-others runtime directory cannot be planted under this umask, so the refusal is not raised | `RS-262`, `BLK-POSIX-MODE` |
 | `test_web_security` | failures=8 | 8 failures in two classes: the mode rows read `ENFORCED`, and the three `503` refusal rows measure a server whose service binds on this interpreter | `RS-262`, `RS-276`, `RS-313` |
 | `test_web_server` | failures=2 | 2 failures: a held store is removed and a socket is constructed for a refused store - both mode limbs | `RS-262`, `BLK-POSIX-MODE` |
