@@ -227,6 +227,38 @@ def runs(store):
     return {"count": len(rows), "runs": rows}
 
 
+def role_pairs(run):
+    """``[{"role", "agent", "model", "choice_text"}]`` for one run (`R-OG-20.7`).
+
+    Each role the run was launched with, in role order, with the pair it carries.
+    A run that named no role answers an empty list, so the page renders no table
+    at all rather than an empty one - and a role a later run does not name reads
+    "uses the step's pair" on the page, which is the clause's own fallback.
+    """
+
+    raw = run["role_choices"] if "role_choices" in run.keys() else None
+    if not raw:
+        return []
+    try:
+        pairs = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(pairs, dict):
+        return []
+    rows = []
+    for role in sorted(pairs):
+        pair = pairs[role] if isinstance(pairs[role], list) else []
+        agent = pair[0] if len(pair) > 0 else None
+        model = pair[1] if len(pair) > 1 else None
+        rows.append({
+            "role": role,
+            "agent": agent,
+            "model": model,
+            "choice_text": choice_text(agent, model),
+        })
+    return rows
+
+
 def run_detail(store, run_id):
     """`GET /api/runs/{id}`: the state word plus every step, decision included.
 
@@ -256,6 +288,7 @@ def run_detail(store, run_id):
     return {
         "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
         "state": state,
+        "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
     }

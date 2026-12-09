@@ -128,6 +128,12 @@ def parser():
             help="One step's own agent and model; repeatable. Empty parts keep the "
                  "--agent/--model value.",
         )
+        # `R-OG-20.6`/`R-OG-20.7`: any role of `agents/` may carry its own pair.
+        kind_parser.add_argument(
+            "--role", action="append", default=[], metavar="ROLE:AGENT:MODEL",
+            help="One role's own agent and model; repeatable. The role must be a "
+                 "profile in agents/.",
+        )
     commands.add_parser("list", help="List existing runs.", description=PHASE_GLOSS)
     drop = commands.add_parser("drop", help="Delete a run with its steps, attempts and tokens.")
     drop.add_argument("run")
@@ -156,6 +162,9 @@ def parser():
             command.add_argument("--choice", action="append", default=[],
                                  metavar="STEP:AGENT:MODEL",
                                  help="One step's own agent and model; repeatable.")
+            command.add_argument("--role", action="append", default=[],
+                                 metavar="ROLE:AGENT:MODEL",
+                                 help="One role's own agent and model; repeatable.")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -329,6 +338,42 @@ def dev_acceptance(store, run, name, status, result):
     if returns < DEV_MAX_RETURNS:
         return status, result
     return "passed", f"Accepted in dev with reservations after {returns} returns:\n{result}"
+
+
+def run_role_choices(args, workspace):
+    """`R-OG-20.7`: one agent and model per role, from ``--role ROLE:AGENT:MODEL``.
+
+    The role must be a profile this worktree carries, so the set is the file set of
+    `agents/*.md` and never a list typed here. An unknown role is refused before a
+    run exists, which is the "never ignore it" limb of the clause: a choice the
+    console cannot use is an error, not a line it silently drops.
+    """
+
+    entries = getattr(args, "role", None) or []
+    if not entries:
+        return {}, roles_of(workspace)
+    roles = roles_of(workspace)
+    chosen = {}
+    for entry in entries:
+        parts = str(entry).split(":", 2)
+        if len(parts) != 3:
+            raise WorkflowError("--role wants ROLE:AGENT:MODEL.")
+        role, agent, model = parts
+        chosen[role] = (agent or None, model or None)
+    # Resolving here refuses an unknown role before any row is written.
+    from .state import resolve_role_choices
+
+    resolve_role_choices(chosen, roles)
+    return chosen, roles
+
+
+def roles_of(workspace):
+    """The role ids this worktree carries: one per `agents/*.md` profile."""
+
+    directory = Path(workspace) / "agents"
+    if not directory.is_dir():
+        return ()
+    return tuple(sorted(path.stem for path in directory.glob("*.md")))
 
 
 def run_choices(args, steps):
@@ -780,6 +825,7 @@ def main(argv=None, workspace=None):
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])
+            role_choices, roles = run_role_choices(args, workspace)
             if args.action == "start" and Path(args.run).is_file():
                 # start <spec-file>: create a vibe run from the file content, then start it
                 if agent_server_command("vibe") is None:
@@ -790,6 +836,7 @@ def main(argv=None, workspace=None):
                 args.run = store.create(
                     "vibe", request, [(name, []) for name in AGENT_STEPS],
                     phase=args.phase, choices=choices,
+                    role_choices=role_choices, roles=roles,
                 )
                 print(args.run)
             if args.action == "create":
@@ -808,6 +855,7 @@ def main(argv=None, workspace=None):
                     run_id = store.create(
                         args.kind, args.request, [(name, []) for name in AGENT_STEPS],
                         phase=args.phase, choices=choices,
+                        role_choices=role_choices, roles=roles,
                     )
                 else:
                     run_id = store.create("acp", "", acp_steps(args.manifest), phase=args.phase)

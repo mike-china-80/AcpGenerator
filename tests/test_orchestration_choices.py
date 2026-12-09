@@ -314,5 +314,124 @@ class ChoiceMigrationTests(unittest.TestCase):
         self.assertEqual(before, digest(self.root / "state.sqlite3"))
 
 
+class RoleChoiceTests(unittest.TestCase):
+    """`R-OG-20.7`: a role's own pair is recorded, conveyed and shown.
+
+    Three limbs, three controls: the store keeps the pair as one JSON object (and
+    NULL when no role was named), the delegated prompt carries the record, and the
+    run page shows each role's pair in its own table. A role this worktree does not
+    carry is refused before a run exists, and a client that cannot run a role on
+    another model is refused by the console rather than ignored (`RS-382`).
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "state"
+        self.store = state.Store(self.root)
+
+    def tearDown(self):
+        self.store.close()
+        self.directory.cleanup()
+
+    def create(self, role_choices=None, roles=("architect", "developer", "product_designer")):
+        return self.store.create(
+            "vibe", "release v2.6.0", STEPS, phase="dev",
+            role_choices=role_choices, roles=roles,
+        )
+
+    def test_a_role_pair_is_stored_and_two_different_pairs_both_survive(self):
+        run_id = self.create({
+            "product_designer": ("vibe", "glm-flash"),
+            "architect": ("codex", "large-1"),
+        })
+        stored = self.store.run(run_id)["role_choices"]
+        self.assertEqual(
+            state.json.loads(stored),
+            {"architect": ["codex", "large-1"], "product_designer": ["vibe", "glm-flash"]},
+        )
+
+    def test_a_launch_naming_no_role_records_null_and_not_an_empty_object(self):
+        run_id = self.create()
+        self.assertIsNone(self.store.run(run_id)["role_choices"])
+
+    def test_a_role_this_worktree_does_not_carry_is_refused_before_the_run(self):
+        before = len(self.store.list_runs())
+        with self.assertRaises(state.WorkflowError) as caught:
+            self.create({"head_of_everything": ("vibe", "m")})
+        self.assertEqual(str(caught.exception), state.ROLE_CHOICE_REFUSAL)
+        self.assertEqual(len(self.store.list_runs()), before, "no run was created")
+
+    def test_a_role_pair_is_one_literal_per_value(self):
+        for bad in (("vibe", "a;b"), ("vibe", "$(id)"), ("vibe", "a b"), ("vibe", "../m")):
+            with self.subTest(pair=bad):
+                with self.assertRaises(state.WorkflowError):
+                    self.create({"developer": bad})
+
+    def test_the_delegated_prompt_carries_the_role_block(self):
+        run_id = self.create({"architect": ("codex", "large-1")})
+        run = self.store.run(run_id)
+        step = self.store.steps(run_id)[0]
+        prompt = backends.step_prompt(self.store, run, step)
+        self.assertIn("Models per role", prompt)
+        self.assertIn("- architect: agent codex, model large-1", prompt)
+        self.assertIn("RS-382", prompt, "the conveyance is stated, not implied")
+
+    def test_a_run_with_no_role_adds_no_block(self):
+        run_id = self.create()
+        run = self.store.run(run_id)
+        step = self.store.steps(run_id)[0]
+        self.assertNotIn("Models per role", backends.step_prompt(self.store, run, step))
+
+    def test_the_run_page_shows_each_pair_in_its_own_table(self):
+        from orchestration.web import server, views_json
+
+        run_id = self.create({
+            "architect": ("codex", "large-1"),
+            "product_designer": ("vibe", "glm-flash"),
+        })
+        detail = views_json.run_detail(self.store, run_id)
+        self.assertEqual(
+            [(row["role"], row["agent"], row["model"]) for row in detail["role_pairs"]],
+            [("architect", "codex", "large-1"), ("product_designer", "vibe", "glm-flash")],
+        )
+        block = server.role_pairs_block(detail)
+        self.assertIn('<table class="role-pairs">', block)
+        self.assertIn('data-role="architect"', block)
+        self.assertIn("the step&#x27;s agent", server.role_pairs_block(
+            views_json.run_detail(self.store, self.create({"architect": (None, "m1")}))
+        ))
+
+    def test_a_run_with_no_role_renders_no_table(self):
+        from orchestration.web import server, views_json
+
+        run_id = self.create()
+        self.assertEqual(server.role_pairs_block(views_json.run_detail(self.store, run_id)), "")
+
+    def test_the_migration_is_additive_and_idempotent(self):
+        """A store that already carries the column takes no second write."""
+
+        self.store.close()
+        probe = state.Store(self.root)
+        try:
+            columns = {row[1] for row in probe.db.execute("PRAGMA table_info(runs)")}
+            self.assertIn(state.ROLE_CHOICE_COLUMN, columns)
+        finally:
+            probe.close()
+        digest_before = digest(self.root / "state.sqlite3")
+        reopened = state.Store(self.root)
+        try:
+            self.assertEqual(digest(self.root / "state.sqlite3"), digest_before)
+        finally:
+            reopened.close()
+
+    def test_a_database_check_refuses_a_non_json_value(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute(
+                "UPDATE runs SET role_choices = 'not json' WHERE id = ?",
+                (self.create(),),
+            )
+            self.store.db.commit()
+
+
 if __name__ == "__main__":
     unittest.main()

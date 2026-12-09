@@ -556,11 +556,45 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        + role_pairs_block(detail)
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)
         + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def role_pairs_block(detail):
+    """The pair each role used, in its own table under the step table (`R-OG-20.7`).
+
+    A separate table rather than a seventh column of the six: a role is not a step,
+    and a step's row must not be widened by a choice that belongs to the roles
+    consulted inside it. A role the run names no pair for is not a row; the page
+    says in one sentence that a role without a pair uses the step's.
+    """
+
+    pairs = detail.get("role_pairs") or []
+    if not pairs:
+        return ""
+    rows = []
+    for pair in pairs:
+        rows.append(
+            f'<tr data-role="{_escape(pair["role"])}">'
+            f'<td>{_escape(pair["role"])}</td>'
+            f'<td>{_escape(pair["agent"] or "the step\'s agent")}</td>'
+            f'<td>{_escape(pair["model"] or "the step\'s model")}</td></tr>'
+        )
+    return (
+        "<h2>Models per role</h2>"
+        "<p>A role without a pair here uses the pair of the step it is consulted "
+        "in.</p>"
+        "\n<table class=\"role-pairs\">\n<thead>\n<tr>"
+        '<th scope="col">Role</th><th scope="col">Agent</th>'
+        '<th scope="col">Model</th>'
+        "</tr>\n</thead>\n<tbody>\n"
+        + "\n".join(rows)
+        + "\n</tbody>\n</table>"
+    )
 
 
 def render_transcript_page(store, run_id, step, authority, verdict):

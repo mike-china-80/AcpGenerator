@@ -332,7 +332,7 @@ measured). The four families:
 | `test_carrier_figures` | 33 OK | collects and passes (`RV-5`: 23 at `72b1cb0`, 27 at `a0b55f8`, 29 at `3e0beb8`; `CensusTableFigureTests` regenerates this row) | n/a |
 | `test_design_asbuilt` | 31 OK | collects and passes (`RV-5`: 28 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
 | `test_design_checklist` | 52 OK | collects and passes (`RV-5`: 49 at `72b1cb0`; `CensusTableFigureTests` regenerates this row) | n/a |
-| `test_orchestration_choices` | 21 OK | collects and passes | n/a |
+| `test_orchestration_choices` | 31 OK | collects and passes | n/a |
 | `test_orchestration_component_version` | 20 OK | collects and passes | n/a |
 | `test_orchestration_delivery` | 11 OK | collects and passes | n/a |
 | `test_orchestration_delivery_stale` | 2 OK | collects and passes | n/a |

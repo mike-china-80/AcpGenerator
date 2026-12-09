@@ -76,6 +76,17 @@ CHOICE_REFUSAL = (
     "plus - and must not carry '..'."
 )
 
+# v2.6.0 (`R-OG-20.7`, `R-OG-20.6`): one agent and model per **role** of `agents/`,
+# stored on the run and conveyed to every step that consults that role. The column
+# is one nullable JSON object, so a run that names no role stores NULL rather than
+# an empty object - "no role choice" and "a role choice that is empty" are answers
+# the page renders differently.
+ROLE_CHOICE_COLUMN = "role_choices"
+ROLE_CHOICE_REFUSAL = (
+    "A role choice names one role of agents/ and its agent and model, as "
+    "ROLE:AGENT:MODEL; the role must be a profile this worktree carries."
+)
+
 # v2.3.0 (§11.5, `R-A-26`): the writer's identity, and nothing else. The value is
 # `ACOR` in ASCII - a stamp a read-only reader can verify without being able to
 # write it.
@@ -268,6 +279,39 @@ def resolve_choices(choices, steps):
     return resolved
 
 
+def resolve_role_choices(role_choices, roles):
+    """``{role: (agent, model)}`` from a per-role map, everything validated.
+
+    `R-OG-20.6`/`R-OG-20.7`: any role of `agents/` may be given its own agent and
+    model. The role name is checked against the profiles this worktree carries
+    - an unknown one is refused before a run exists rather than stored and
+    ignored - and the pair is validated like a step's, because the same literal
+    reaches an argv. Nothing is required: an empty map resolves to an empty map
+    and the run stores NULL.
+    """
+
+    resolved = {}
+    if not role_choices:
+        return resolved
+    if not isinstance(role_choices, dict):
+        raise WorkflowError(ROLE_CHOICE_REFUSAL)
+    known = set(roles)
+    for role, pair in role_choices.items():
+        if role not in known:
+            raise WorkflowError(ROLE_CHOICE_REFUSAL)
+        if isinstance(pair, str):
+            pair = (pair, None)
+        if isinstance(pair, dict):
+            pair = (pair.get("agent"), pair.get("model"))
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            raise WorkflowError(ROLE_CHOICE_REFUSAL)
+        agent, model = validate_choice(pair[0]), validate_choice(pair[1])
+        if not agent and not model:
+            continue
+        resolved[role] = (agent, model)
+    return resolved
+
+
 @contextmanager
 def worker_lock(path):
     """Keep a run's worker exclusive until the process releases its handle."""
@@ -313,7 +357,8 @@ class Store:
                 created TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0,
                 phase TEXT NOT NULL DEFAULT '{DEFAULT_PHASE}',
                 phase_source TEXT NOT NULL DEFAULT '{DEFAULT_PHASE_SOURCE}'
-                    CHECK (phase_source IN ({phase_source_check()}))
+                    CHECK (phase_source IN ({phase_source_check()})),
+                role_choices TEXT CHECK (role_choices IS NULL OR json_valid(role_choices))
             );
             CREATE TABLE IF NOT EXISTS steps (
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
@@ -380,6 +425,36 @@ class Store:
         step_columns = {row[1] for row in self.db.execute("PRAGMA table_info(steps)")}
         if not set(CHOICE_COLUMNS) <= attempt_columns or not set(CHOICE_COLUMNS) <= step_columns:
             self._migrate_choices()
+        # v2.6.0 (`R-OG-20.6`, `R-OG-20.7`): the per-role pair, one nullable JSON
+        # object on the run. One column, so "present or absent" is the whole
+        # snapshot; additive only, and a store that already carries it takes no
+        # write.
+        run_columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+        if ROLE_CHOICE_COLUMN not in run_columns:
+            self._migrate_role_choices()
+
+    def _migrate_role_choices(self):
+        """Add `runs.role_choices` in one write transaction (`R-OG-20.7`).
+
+        Shaped on :meth:`_migrate_choices`: the snapshot is read inside the
+        transaction, only the absent column is added, and a file that already
+        carries it is left alone, so the upgrade is additive and idempotent. An
+        existing run reads no role choice, which is the honest answer: it was
+        launched before the console could carry one.
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+            if ROLE_CHOICE_COLUMN not in columns:
+                self.db.execute(
+                    f"ALTER TABLE runs ADD COLUMN {ROLE_CHOICE_COLUMN} TEXT"
+                )
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
 
     def _migrate_scope(self):
         """Add `attempts.owner` and `attempts.heartbeat` in one write transaction.
@@ -570,7 +645,8 @@ class Store:
             # integer constant, never a value read from anywhere.
             self.db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
-    def create(self, kind, request, steps, phase=None, choices=None):
+    def create(self, kind, request, steps, phase=None, choices=None,
+               role_choices=None, roles=()):
         """Create a run, resolving its phase and recording why it holds it.
 
         `phase=None` means the operator named no phase: the declared default
@@ -593,13 +669,16 @@ class Store:
         else:
             raise WorkflowError("phase must be dev or prod.")
         resolved = resolve_choices(choices, [name for name, _args in steps])
+        role_pairs = resolve_role_choices(role_choices, roles)
         run_id = uuid4().hex[:12]
         request_hash = hashlib.sha256(f"{kind}\0{request}".encode()).hexdigest()[:16]
         with self.write():
             self.db.execute(
-                "INSERT INTO runs (id, kind, request, created, request_hash, phase, phase_source)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (run_id, kind, request, now(), request_hash, phase, phase_source),
+                "INSERT INTO runs (id, kind, request, created, request_hash, phase,"
+                " phase_source, role_choices) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (run_id, kind, request, now(), request_hash, phase, phase_source,
+                 json.dumps({role: list(pair) for role, pair in role_pairs.items()},
+                            sort_keys=True) if role_pairs else None),
             )
             self.db.executemany(
                 "INSERT INTO steps (run_id, name, ordinal, args, status, current_attempt,"

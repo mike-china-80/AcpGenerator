@@ -347,6 +347,39 @@ def earlier_findings(store, run_id):
     return found
 
 
+def role_prompt(store, run):
+    """The block that conveys each role's own agent and model (`R-OG-20.7`).
+
+    The console spawns one agent per attempt, so a role's pair travels as a
+    **record**: the delegated role is told which agent and model its own work is
+    assigned to, and `RS-382` owns the enforcement the installed clients do not
+    offer. A run that named no role adds no block at all, so an untouched launch
+    changes no prompt.
+    """
+
+    raw = run["role_choices"] if "role_choices" in run.keys() else None
+    if not raw:
+        return ""
+    try:
+        pairs = json.loads(raw)
+    except (TypeError, ValueError):
+        return ""
+    if not isinstance(pairs, dict) or not pairs:
+        return ""
+    lines = [
+        "Models per role. This run assigns each role below its own agent and model; "
+        "give the role its pair when you delegate to it, and say so in your "
+        "OUTCOME. The console spawns one agent per attempt, so the pair is "
+        "conveyed rather than enforced (RS-382)."
+    ]
+    for role in sorted(pairs):
+        pair = pairs[role] if isinstance(pairs[role], list) else []
+        agent = pair[0] if len(pair) > 0 and pair[0] else "the step's agent"
+        model = pair[1] if len(pair) > 1 and pair[1] else "the step's model"
+        lines.append(f"- {role}: agent {agent}, model {model}")
+    return "\n".join(lines)
+
+
 def step_prompt(store, run, step, operator_answers=None):
     name = step["name"]
     sections = [
@@ -369,6 +402,14 @@ def step_prompt(store, run, step, operator_answers=None):
         "Database verification may use approved application entry points only.",
         f"Operator request:\n{run['request']}",
     ]
+    # `R-OG-20.7`: the pair each role carries, conveyed to the step that delegates
+    # to it. A client that cannot run a role on another model receives the pair as
+    # a record rather than an instruction, which is what the clause asks for and
+    # what `RS-382` records; the transcript keeps the block, so the run page can
+    # say which pair a role was given.
+    role_block = role_prompt(store, run)
+    if role_block:
+        sections.append(role_block)
     if name in ("plan", "plan-review"):
         lessons = earlier_findings(store, run["id"])
         if lessons:
