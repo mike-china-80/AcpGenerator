@@ -167,3 +167,65 @@ asked and the reservation that keeps it visible.
 | The suite | recorded in the note's census table with its provenance; the failure count on this host is the host, and the executed count is the tree (`RD-481`, `RS-400`) | Linux over 9p, CPython 3.14.10 |
 | The tree's own test census at this branch | **2045** `def test_` items over 72 modules | AST walk of `tests/test_*.py` (`ast.FunctionDef` whose name starts with `test_`), the same census `tests/test_v250_floor.py` and `tests/test_carrier_figures.py` read (`RF-8`); the floor stays `1959` until the carrier documents move (`RD-495`, `RS-409`) |
 | The full `discover` run of this branch | **not completed on this host**: the run was started twice and its output was truncated by the second start, so no `Ran` figure is published here | Linux over 9p, CPython 3.14.10; the per-module readings of §6 and the note's census table are the evidence this attempt offers, and the gate interpreter's `Ran` is owed (`RS-409`, `RS-415`) |
+
+## 10. Review-step decisions (`RD-497`…`RD-504`)
+
+The `review` step reviewed the working tree read-only against the approved plan,
+with the `tester` and the `itso` verifying independently. Each row is the most
+prudent reversible option of phase `dev`, with the question `prod` would have
+asked; no question is returned, per rule 10.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-497 | The review returns `ok=false` on eleven defects (`F1`…`F11` of [`run-054582fed0fe-review.md`](../plans/run-054582fed0fe-review.md)) rather than accepting them with reservations | each is a defect the `implement` step can fix inside the approved plan, and each is an instance of a class the plan's own §9 names: a `*Check:*` the landed text cannot pass, a carrier figure no row regenerates, a planted row that cannot redden, a dormant document asserting what its own table denies. A finding that is a closed decision, an advisory or a withheld verdict still blocks nothing (rule 10) and none of the eleven is one | — | — |
+| RD-498 | `eafc0f4` (`agents/tester.md`, `agents/dba_dwh_specialist.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`; co-authored by a non-Vibe client at 14:50, mid-run) is left in place and recorded, not reverted | it is not the `implement` step's commit, it is inside the range only because it landed between two increments, and reverting another client's commit is not a review action. The operator's request places `agents/tester.md` out of scope, so the change needs the operator's word either way | Shall the removal of the "never connect directly to Oracle" rule from `AGENTS.md`, `README.md` and `agents/tester.md` stand, or be restored? | RS-433 |
+| RD-499 | `R-OG-20.5`'s Check is read as the pinned text states it — a posted value outside the list answers `400` with the `runs` count unchanged — and not as "at the attempt start" | the plan's own W5 bullet says "at attempt start", the clause it implements says `400` and an unchanged count, and D.19 has been the live text since `W1a`; a subordinate planning sentence does not narrow a pinned Check | — | — |
+| RD-500 | `R-A-62`'s two closing limbs are implemented, not reserved (following `RD-474`) | they are the Check of a clause the same write minted; a clause whose own Check fails cannot pass the ITSO re-verdict at the blob it was pinned at | — | — |
+| RD-501 | The `v2.5.0` task note and release record are to be restored to their own figures, and this run's counts moved into the `v2.6.0` carriers | `RD-486`'s premise was that `W10` re-homes the numbers; `RD-495` declined the re-homing, so the tracking now leaves a shipped release record asserting counts that were never true of it — the class §9 row 1 condemns, inverted | — | RS-434 |
+| RD-502 | The suite is read with `python3 -m unittest discover -s tests < /dev/null`, and the plan's `-t .` form is recorded as unrunnable on this host | `tests/` carries no `__init__.py`, so `-t .` makes `discover` refuse its start directory; without the redirect the run blocks in `test_acpgen_selection.InteractiveTests`. Both readings of this step reproduce the base's profile with 86 more items executed | — | RS-435 |
+| RD-503 | The catalogue `kind` traversal (`F10`) is recorded as a defect rather than an advisory, although it is Windows-only | the read path is new in this diff, one membership check against the closed agent set closes it, and `_safe_component` already exists in the same module for exactly that purpose | — | RS-436 |
+| RD-504 | The review records the ITSO's withheld verdict (`RS-414` → `RS-431`) as a reservation and not as a blocker | phase `dev`, rule 10: a withheld verdict is not a finding against the step; it is the security gate's own state and it reopens at the next named commit | — | RS-431 |
+
+## 11. Reservations opened by the review step (`RS-416`…`RS-439`)
+
+Owner and reopen condition on each; none blocks a step or the integration in
+`dev`.
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-416 | `R-A-62`'s own Check fails at `85eed1b`: the catalogue sidecar carries no exit status, and a non-zero exit's stdout becomes the model list and overwrites the previous catalogue (`bridge.py:1339-1372`) | developer | the two rows exist and the landed Check passes at the new blob |
+| RS-417 | The listing child is spawned as a bare `PATH` name, not the absolute executable `R-A-62` names (`bridge.py:1347-1358`) | developer | an absolute resolution with the write-bit check is in place and rowed |
+| RS-418 | `R-A-61` names `git check-ref-format --branch`; the tree carries a regex instead, and `task/a.`, `task/a//b`, `task/a/.b` reach `git checkout -b` (`delivery.py:104-114`) | spec_specialist | the clause names the predicate the code carries, or the child is added |
+| RS-419 | `R-A-61`'s concurrency Check is unmet: no checkout lock, the second simultaneous creation passes, and the row is proved by a stub flag (`test_orchestration_task_branch.py:165-170`) | developer | a two-creation row exists and reddens without the control |
+| RS-420 | The load-time read runs `claude -p /usage` — a billable turn the register's own `RS-384` records — on every `/providers` load, in a clause that calls its load-time sources uncredentialed | ITSO and operator | the source moves behind the click, or the spend is pinned and decided |
+| RS-421 | The catalogue `kind` reaches a file name unchecked on the read path, so `..\..\` reads outside `<root>/catalogue/` on the Windows gate host (`views_json.py:439-450`) | developer | the closed-set validation is in place on both paths |
+| RS-422 | `R-A-24`/`R-A-32`/§2 claim the block masks "only the characters that can reorder a row"; printable RTL letters and combining marks still reorder and overprint | spec_specialist | the clause states the real mask set, or those code points are masked too |
+| RS-423 | `S1-55`'s derived `stopped` may declare a live worker dead across an OS or clock boundary (180 s grace), against `R-OG-16.4` | developer | a cross-OS worker reads "stop requested" |
+| RS-424 | The plan's sidecar-hardening limbs are undelivered: no `O_NOFOLLOW`/`O_EXCL`, `communicate()` unbounded, the read inline on the serving thread, no concurrency cap | developer | the three limbs land or the plan is amended |
+| RS-425 | `git fetch origin` is not refspec-scoped and carries no `--no-tags` | developer | an explicit refspec is in place |
+| RS-426 | `GET /api/runs{,/{id}}` projects `checkout`, the operator's absolute worktree path | developer | the field is masked or dropped from `RUN_FIELDS` |
+| RS-427 | A refused run-row insert leaves a created, checked-out branch with no run | developer | the rollback is in place and rowed |
+| RS-428 | The provider choice is written before its `audit` row, in two transactions | developer | both land in one transaction |
+| RS-429 | `agent_catalogue(refresh=False)` would spawn despite its docstring, and `AUTO_SOURCES` gates nothing | developer | one caller or the constant is removed and the other wired |
+| RS-430 | Three divergent branch-name predicates, and the confirm-free route's only gate is a forgeable `Host`/`Origin` pair | architect | one predicate, and a peer check where the platform exposes it |
+| RS-431 | The ITSO **withholds** the verdict at `2bdbf77` with six blocking findings and two clause-text defects; `RS-414` stays owed and no earlier verdict carries over | ITSO | the six are resolved with evidence against a named commit, the two clauses are re-pinned, and the KEV consultation (`RS-385`) is completed |
+| RS-432 | `tests.test_web_security` + `tests.test_web_routes` read `Ran 89, failures=8` at `85eed1b` in the ITSO's session; this review reproduced the same eight as host families | tester | the gate interpreter's `Ran` at this branch's head, with the eight triaged |
+| RS-433 | `agents/tester.md` — a file the operator placed out of scope — is modified by `eafc0f4`, a non-Vibe client's commit inside this range, and no row asserts the prohibition the plan claimed (`RD-498`) | operator | the operator's word on `RD-498`'s question, and the row that asserts both profiles unchanged against the base |
+| RS-434 | The shipped `v2.5.0` note and release record state this run's counts (`test_web_launch` 30, `test_orchestration_questions` 45, `test_web_hygiene` 48, `test_web_routes` 34, `test_web_usage` 51, `test_orchestration_choices` 31), figures never true of v2.5.0 (`RD-486`'s tracking, `RD-495`'s declined re-homing) | documentalist | the `v2.5.0` figures are restored and `test_carrier_figures`' three literals name the `v2.6.0` carriers |
+| RS-435 | The plan's literal discovery command is unrunnable on this host and blocks without a redirect; the review's and the tester's readings state the invocation they used (`RD-502`) | tester | a portable invocation row, or a `tests/__init__.py` |
+| RS-436 | The note's census table calls itself "the census of this run" while omitting 28 of 72 modules, including every module that is red here | documentalist | the table names its own coverage, or covers the tree |
+| RS-437 | The register's EN/FR line counts read 850 and 762; the working texts are 852 and 764 at this head (`RD-494` chose no row for them) | documentalist | the figure has a regenerating row or is dropped |
+| RS-438 | `RS-398`'s citation (`server.py:1067-1082`) no longer resolves to the questions block, which is at `:1285-1303`; the claim itself still holds | documentalist | the anchor is re-pointed |
+| RS-439 | Two carriers print a repeated block: `docs/releases/v2.6.0.md:119-122` repeats its `RS-410` bullet, and `tests/test_web_controls.py:96-102` repeats its own comment | documentalist | the next carrier pass |
+
+## 12. The review step's readings
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The suite at head `85eed1b` | `Ran 2043`, `FAILED (failures=58, errors=1, skipped=4)`, 227.719 s | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p, CPython 3.14.10 — the same profile as the base's `58/1/4`, with 86 more items executed (`RD-502`) |
+| The base `c9d96be` | `Ran 1957`, `FAILED (failures=58, errors=1, skipped=4)` | the register's §6, re-read at this step |
+| The authority's pin | `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned` | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l`, on the committed text |
+| The gate modules | `test_spec_blob_pin` 23, `test_spec_truthup` 44, `test_carrier_figures` 33, `test_v250_floor` 3, `test_release_docs` 21, `test_orchestration_module_manifest` 7, `test_static_scans` 16 — all `OK` | each run by name; `test_static_scans` imports `support`, so it runs from `tests/` |
+| The increments and their commits | 13 increments, 13 increment commits, 17 commits in `c9d96be..HEAD` | `git log --oneline c9d96be..HEAD` against the plan's §2 table |
+| The carrier id sets | every `RD-`/`RS-` cited in the note and the release is defined in the register; the reverse does not hold (29 `RD` and 22 `RS` are defined and cited nowhere else) | `grep -o` over the three carriers, both directions |
+| The working texts | `spec/orchestrator_gui.md` 852 lines, `spec/orchestrator_gui.fr.md` 764 lines at this head | `wc -l` — the register's 850/762 are the `W1a` reading (`RS-437`) |
