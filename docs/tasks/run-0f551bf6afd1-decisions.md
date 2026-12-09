@@ -466,6 +466,112 @@ reported), `RS-271`'s census limb (the table is delivered and true), and
 `RS-290`'s reopen condition is met in the weak form only — three green full runs
 at one SHA, taken concurrently, so `RS-325` keeps the band open.
 
+
+---
+
+## 3g. Validation of release `v2.5.0`: every criterion, its evidence, four blocked increments
+
+Validated read-only at `e88590f` on `task/orchestrator-gui-v2.5.0`, gate
+interpreter `.venv/Scripts/python.exe` 3.14.10, census `/usr/bin/python3`
+3.11.16, `git status --porcelain` empty before and after. No `spec/`,
+`old_spec/` or `agents/` byte is written and no test file is written: the task
+note and the release document are read here and repaired by the increments that
+own them.
+
+Readings this step took itself rather than took on report (`L17`):
+
+| Reading | Command | Result |
+| --- | --- | --- |
+| Full gate | `.venv/Scripts/python.exe -m unittest discover -s tests` | `Ran 1930`, `OK (skipped=6)`, exit 0, 195.4 s (a sample: `RS-325`) |
+| Floor, census | `scan_test_methods(Path("tests"))`, `contracts.SUITE_FLOOR`, `test_v250_floor.FLOOR` | 1930 = 1930 = 1930 = `Ran` |
+| Specification gate | `test_spec_truthup` `test_spec_blob_pin` `test_spec_authority` `test_release_docs` `test_static_scans` `test_carrier_figures` `test_v250_floor` `test_orchestration_module_manifest` | `Ran 136`, `OK` |
+| Pin and blob | `pins.verdict()`, `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l` | `pinned`, `2d27b805…f192` / 4702, `PINNED_COMMIT = 9d3c7fb`; the four pin rows regenerate |
+| Census table | `docs/tasks/orchestrator-gui-v2.5.0.md:141-240` against `tests/test_*.py` | 70 rows = 70 modules, no missing row, no extra |
+| Module counts of the plan's checks | the 17 increment and gate modules, two at a time | every count reproduces except where `VF-9` says otherwise |
+| Plant for `RF-21` | `_environment()` returning no `PATH` in a copy of `HEAD` | `test_web_service` `Ran 74`, `OK`; one `test_web_usage` row reddens |
+
+### Criteria, one row per increment
+
+An increment already accepted in `dev` at `RD-314`/`RD-327`/`RD-328`/`RD-345`
+keeps that verdict for everything it was accepted on; a criterion that does not
+reproduce here is a new finding, and a defect the implement step can fix fails
+this step too (`L16`).
+
+| Increment | Verdict | Evidence | Gap |
+| --- | --- | --- | --- |
+| `P0` | met | gate green at the pinned blob; `test_spec_truthup` `range(1,49)`; `R-A-58`…`R-A-60` each with a keyword and one `*Check:*`; `§22` in `AMENDED_BLOCKS`; both version rows name `S1-42` to `S1-48` in three writes (`RF-16` closed); `LAST_S1_ITEM = 48` | — |
+| `I1` | met | `test_web_runtime` + `test_web_server` `Ran 69`, `OK (skipped=4)`; `ServiceThread` at `bridge.py:1328`; the heartbeat has a production caller (`__main__.py:562`, `with Heartbeat(...)`); the four reproductions of `RF-1`…`RF-4` do not return | `RS-276`, `RS-277`, `RS-313` (host limbs) |
+| `I2a` | **not met** | `tests/test_web_service.py:1103` still reads `assertTrue(set(stub.kwargs["env"]) <= set(bridge.LAUNCH_ENV_KEYS))`; the plant drops `PATH` and the launch row stays green at 74 | `VF-1` (= `RF-21`) |
+| `I2b` | **not met** | the five refusal rows are retired with the inverted scan and three plants, the census reads `0`, the gauges and the model actions have their rows — but no test asserts the model list's size or quantization, and the corpus carries three `I2b` components where the plan names five | `VF-4`, `VF-5` |
+| `I3` | met with reservations | `test_web_transcript` 32, `document.py` 14 198 B with no `Path`/`socket`/`sqlite3`, `DECLARED_COUNT = 24` = the 24 module lines | `RS-281` (painted limbs) |
+| `I4a` | met with reservations | `test_orchestration_choices` 21, `test_orchestration_heartbeat` 5, the four columns in the fresh DDL and in `_migrate_scope()` | `RS-295`, `RS-319`, `RS-303` |
+| `I4b` | met | `TableParityTests` `tests/test_web_pages.py:593-604` asserts header/cell parity on every served table with three plants, so the `RF-14` cell is labelled | — |
+| `I5` | **not met** | the one `<a target="_blank" rel="noopener">`, the five labelled pickers, the `apply-to-all` control, the reflow scans and the `LabelBindingTests` row all hold — but `docs/design/` carries **no `/launch` wireframe** and no as-built page for the launch surface, and the disabled-model branch is asserted only by its negated twin | `VF-6`, `VF-7` |
+| `I6` | met with reservations | ten `[data-theme]` blocks each redefining the four tokens, `color-scheme` in all eleven, the system block emitted before the ten, the Sand plant reddening Sand only, one planted pair per theme | `VF-8`, `VF-9`, `RS-264` |
+| `I7` | **not met** | the release table's figures regenerate (44 / 23 / 6 / 16 / 16 / 21, 17 / 12 / 7 / 39 / 21 / 5 / 14 / 23), the pin table equals `pins.py` and the blob, the census table is true — but `S1-48` promises a carrier row that does not exist, and the note carries no row for `RF-20`/`RF-21`, so the id sets are not equal both ways | `VF-2` (= `RF-20`), `VF-3`, `RS-324` |
+
+### Findings of this step
+
+Blocking means a defect the implement step can fix; each carries the command
+that reproduces it, so a later attempt closes it by running that command.
+
+| ID | Increment | Finding | Reproduction | Owner | Blocking |
+| --- | --- | --- | --- | --- | --- |
+| **VF-1** | `I2a` | **Blocking.** The launched child's environment is guarded by a subset assertion, so `_environment()` may drop an allowlisted name and every row stays green; the plan named this line and `RD-295` recorded it as raised from `⊆` | `sed -n '1103p' tests/test_web_service.py`; plant in a copy of `HEAD`: `and name != "PATH"` → `test_web_service` `Ran 74 OK`, `test_web_usage` reddens one row (`RF-21`, re-run) | tester (one line) | yes |
+| **VF-2** | `I7` authority text | **Blocking.** `S1-48` states that `tests/test_carrier_figures.py` "re-reads the pair" of figures, the 7 web modules beside the 24; no row of that file reads either, and only the 24 is guarded elsewhere | `grep -n "orchestration/web" tests/test_carrier_figures.py` → no match; `sed -n '4129p' old_spec/acpgen_and_monitor.spec` → the sentence; `grep -c '^orchestration/'` → 24, `grep -c '^orchestration/web/.*\.py'` → 7 (`RF-20`, re-run) | tester | yes |
+| **VF-3** | `I7` note | **Blocking.** The plan's `I7` check asks the register, the note and the release to hold the same id set both ways; the register carries `RF-1`…`RF-21`, the note `RF-1`…`RF-19` and the release six of them, so the two findings that decide `I2a`'s and `I7`'s own status have no row in the documents they block | `grep -o "RF-[0-9]*" docs/tasks/run-0f551bf6afd1-decisions.md \| sort -u` → 21 ids; the same over `docs/tasks/orchestrator-gui-v2.5.0.md` → 19; `docs/releases/v2.5.0.md` → 6 | note owner + documentalist | yes |
+| **VF-4** | `I2b` | **Blocking (coverage).** The card renders each model's size and quantization (`orchestration/web/server.py:1021-1026`) and the fixture carries both, but no test reads either, so a row that states a wrong size stays green — the plan's "model list with size and quantization" has no control | `grep -rn "quantization\|data-size" tests/*.py` → empty; `sed -n '1021,1026p' orchestration/web/server.py` → the two cells | tester | yes |
+| **VF-5** | `I2b` design corpus | **Blocking (missing evidence).** The plan asks design rows for the five new components and the `Error: ` tone; the corpus records "`I2b` of `v2.5.0` by the three usage and action components", and no row covers the estimate block or the disabled-with-reason sentence | `grep -n "I2b" docs/design/component-inventory.md` → three rows and the sentence naming three; `grep -rn "usage-none\|estimate" docs/design/*.md` → no row | product_designer | yes |
+| **VF-6** | `I5` design corpus | **Blocking (missing evidence).** The plan names a `/launch` wireframe; `docs/design/` holds no launch wireframe and `docs/design/as-built/index.md` no page for the launch surface or the themes, so `R-OG-20.1`'s layout is designed nowhere | `grep -rln "launch" docs/design/` → `component-inventory.md` only; `ls docs/design/as-built/` → no launch page | product_designer | yes |
+| VF-7 | `I5` | The unavailable-model branch (`listing is None` → `data-choice="model" disabled` plus `Disabled: <reason>`, `server.py:706-720`) is asserted only by its negated twin: `test_web_launch.py:250` asserts the field is *not* disabled when a catalogue is measured, and the one `assertIn("disabled", body)` at `:237` is satisfied by that same sentence on a host with no agent | `grep -rn 'data-choice="model" disabled' tests/*.py` → `:250` only | tester | no |
+| VF-8 | `I6` | The contrast pairs a theme is judged on are parsed **out of the served stylesheet** (`PAIR` over `app.css`, `tests/test_web_themes.py:52`), and the ten blocks carry ten un-commented prose lines inside their declaration blocks (`app.css:56-60`, `:70-74`, … `:182-186`), which are invalid declarations a browser drops by error recovery. The tokens survive, no behaviour is lost, and no test reads CSS validity — but the expectation and the artifact are one text (`RD-279`'s class) | `sed -n '46,70p' orchestration/web/assets/app.css`; `grep -n "PAIR = " tests/test_web_themes.py` | developer + tester | no |
+| VF-9 | `I6` | The pair count is a floor, not a derivation: `assertGreaterEqual(len(pairs), 3)` where `R-OG-18.3` names four subjects, and `test_web_themes.py:156` asserts only that the set is non-empty | `sed -n '115,120p' tests/test_web_hygiene.py`; `sed -n '154,160p' tests/test_web_themes.py` | tester | no |
+
+### Decisions of this step
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-351 | Every criterion that reproduces here keeps its earlier verdict: `P0`, `I1`, `I3`, `I4a`, `I4b` stand as accepted with reservations (`RD-314`, `RD-327`, `RD-328`, `RD-345`) and nothing accepted is re-failed | a later step does not re-fail a result accepted in `dev`, and the evidence that decided those increments was not disturbed by this one | — | — |
+| RD-352 | `I2a` is **not accepted**: `VF-1` is `RF-21` re-run, not a new reading | the plan named one line, `RD-295` recorded it as raised, and the line is still a subset assertion whose plant proves a name can be dropped in silence | — | `RS-330` |
+| RD-353 | `I7` is **not accepted**: `VF-2` is `RF-20` re-run, and `VF-3` is the same class in the note — an `I7` criterion the review did not test | the authority promises a control that does not exist and the documents that would show it carry no row for the two findings that block them | — | `RS-331`, `RS-332` |
+| RD-354 | `I2b` is **not accepted** on `VF-4` and `VF-5`: a rendered field with no assertion is the `RF-7` class, and a named design deliverable short by two rows is the `RF-15` class | both are one test row and two corpus rows, and both are inside the increment's own acceptance cell | — | `RS-333`, `RS-334` |
+| RD-355 | `I5` is **not accepted** on `VF-6`: the wireframe is a named deliverable of the increment, not an advisory | a surface whose layout is designed nowhere is the one deliverable the increment cannot show; `RS-264`/`RS-294` cover painted measurements, not a missing document | — | `RS-335` |
+| RD-356 | `I6` stays **accepted with reservations** (`VF-8`, `VF-9` recorded, not raised as blockers) | the tokens resolve, every contrast pair passes, the plants redden, and the stylesheet prose is a data channel the tests read: the defect is in how the expectation is held, not in what the page paints | Should the pair list move into a comment block **and** `contracts.py`, so the expectation is no longer the artifact? | `RS-336`, `RS-337` |
+| RD-357 | This step writes **this carrier alone**; no `spec/`, `old_spec/` or `agents/` byte, no note or release write | `RD-318`/`RD-333`/`RD-349`'s precedent: a write under `spec/` moves the blob a fourth time and voids the verdict issued at it, and the note and release are `I2a`'s and `I7`'s own deliverables | — | — |
+| RD-358 | The four increments go back to implement, in the operator's priority order: `I2a` and `I2b`, then `I5`, then the release record `I7`; `ok` is false and nothing else is owed | each finding is a defect the implement step can fix inside this branch, and the six accepted increments need no rework | — | — |
+| RD-359 | The gate timing is recorded as the sample it is: 195.4 s here against 183.1 s in the release table, 202.2 / 203.5 / 199.1 s in the review (`RD-350`) | `L6`: a timing claim states bound, samples, range and margin, and no bound exists | — | `RS-325` |
+
+### Reservations opened by this step
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-330 | The launched child's environment is guaranteed by a subset assertion, so an allowlisted name can be dropped in silence (`VF-1`) | tester | `tests/test_web_service.py:1103` asserts set equality and the `PATH` plant reddens it |
+| RS-331 | `S1-48` names a carrier row that re-reads the 7 / 24 pair and no row does (`VF-2`) | tester | a `test_carrier_figures.py` row re-reads both figures from the authority and reddens on a changed digit |
+| RS-332 | The register, the note and the release do not hold the same id set both ways; `RF-20` and `RF-21` have no row in the note (`VF-3`) | note owner + documentalist | one command over the three documents returns the register's id set in each |
+| RS-333 | The model list's size and quantization are served and unasserted (`VF-4`) | tester | a row asserts both cells from the seeded fixture and reddens on a changed size |
+| RS-334 | The design corpus carries three `I2b` components where the plan names five, and no `Error: ` tone row for a web action (`VF-5`) | product_designer | the two missing rows exist and `COMPONENT_NAMES` and the corpus count are re-derived in the same commit |
+| RS-335 | No `/launch` wireframe and no as-built page for the launch surface or the themes (`VF-6`) | product_designer | `docs/design/` holds the wireframe and the as-built row, with the corpus index updated |
+| RS-336 | A theme's contrast expectation is parsed out of the served stylesheet, and ten un-commented prose lines sit inside the ten declaration blocks (`VF-8`) | developer + tester | the pair set has an independent literal in `contracts.py` and the prose sits in a comment block, or a CSS-validity row reddens on a stray line |
+| RS-337 | The pair count is a `>= 3` floor where `R-OG-18.3` names four subjects (`VF-9`) | tester | the count is derived from the clause's subjects per theme and a removed pair reddens that theme only |
+| RS-324 | unchanged: a `BLK-POSIX-MODE` skip sits inside a verified row of the release table (`docs/releases/v2.5.0.md:84`) | documentalist | the skipped subtest is split out of the verified row |
+
+### What this step closes and what it leaves
+
+Closed by reading, not by opinion: `RF-12`…`RF-19`'s closures hold at `e88590f` (`TestParity` 5 rows and `LabelBinding` 2 rows present with
+their plants, the release table's figures regenerate, the census table is 70 rows
+= 70 modules, `RF-16`'s two version rows name `S1-42` to `S1-48`); the five
+refusal rows are retired with the inverted scan and three plants; `RS-271`'s
+census limb is met. `RF-17` stays open as `RS-301` and is not blocking
+(`RD-346`): correcting it is a fourth authority write inside the run.
+
+Left for implement, in this order: `I2a` (one line, `VF-1`), `I7` (`VF-2`,
+`VF-3` — one carrier row plus the note's two finding rows), `I2b` (`VF-4`,
+`VF-5`), `I5` (`VF-6`). No release document is rewritten here and no authority
+byte moves, so the ITSO verdict at `2d27b805…f192` / 4702 stays as issued and
+withheld (`RD-347`) and blocks nothing in `dev`.
+
+No secret is recorded here, and none is committed.
+
 ---
 
 ## 4. What this file does not decide
