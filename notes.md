@@ -103,6 +103,9 @@ profile overrides and its VERSION file, so the console can work on another git r
 Implement section 25 (R-OG-25): the release version and the blob pin come from spec/orchestrator_gui.md and
 spec/orchestrator_gui.fr.md, no longer from old_spec/acpgen_and_monitor.spec (update pins.py, delivery.py,
 AGENTS.md, README.md and the tests). R-OG-24.8: never write any console file into a target project.
+Implement section 26 (R-OG-26): each developer runs its task's checks in its own worktree, the test command takes
+--jobs N (sharded, isolated state), tester and ITSO reviews start in parallel, and one full-suite gate runs
+after the last merge.
 Cover it offline with stub backends and a scratch repository, with the two plants of R-OG-23.8.
 Raise the version to v2.7.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Split into increments if useful; this run delivers every one of them.

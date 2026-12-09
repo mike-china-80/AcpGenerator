@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24). |
+| `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-49`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
 | `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
@@ -1009,3 +1009,34 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   the new authority. *Check:* a search of the authority constant, of `AGENTS.md`
   and of `README.md` finds `spec/orchestrator_gui.md` and no `Version` row in
   `old_spec/`.
+
+### 26. Faster verification (R-OG-26)
+
+- R-OG-26.1 A developer agent SHALL run the acceptance checks of its own task in
+  its own worktree (R-OG-23.3) before the task reports done, concurrently with the
+  other tasks and within the limit of R-OG-23.2; a task whose checks fail is not
+  `done` and is not merged. *Check:* on a stub backend two tasks run their checks
+  at the same time, and a task whose stub check fails is marked `failed` and is not
+  merged.
+- R-OG-26.2 The console's test command SHALL accept `--jobs N` and shard the test
+  modules over `N` worker processes, default the number of CPUs capped at 8; `1`
+  gives today's serial run. Each worker SHALL use its own temporary directory,
+  store and port (port 0), so no two share state. The shards' results are merged
+  into one report; a failing, crashed or missing shard fails the run. *Check:* the
+  union of the shards' tests equals the serial set, no test runs twice, `--jobs 1`
+  prints the serial report, and a shard that crashes reddens the run.
+- R-OG-26.3 The independent reviews of the same synchronized commit (the tester's
+  and the ITSO's, `AGENTS.md`, "Task branches and releases") SHALL be started in
+  parallel, each with its own agent and verdict. After the last merge of a run the
+  full suite SHALL run once on the integrated task branch, sharded as in R-OG-26.2,
+  and this run is the gate: the per-task checks of R-OG-26.1 never replace it.
+  *Check:* both reviews of a stub commit are running at the same time; a plan whose
+  tasks all passed their own checks still runs the full suite once before review
+  and fails there when the integrated branch is red.
+- R-OG-26.4 The elapsed time of each task's checks and of each shard SHALL be
+  recorded and shown on the run page beside the tasks of R-OG-23.7, read-only, with
+  no inert control. *Check:* the served page of a stub run shows a duration for
+  every task and every shard.
+- R-OG-26.5 The behaviour SHALL be covered offline. The suite SHALL include a plant
+  that drops a shard without failing the run and one that makes two shards share
+  one store directory, each reddening a check. *Check:* both plants fail the suite.

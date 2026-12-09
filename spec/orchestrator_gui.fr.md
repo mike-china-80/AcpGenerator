@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24). |
+| `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-49`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
@@ -936,3 +936,39 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   `AGENTS.md` et `README.md` SHALL nommer la nouvelle autorité. *Check* : une
   recherche de la constante d'autorité, d'`AGENTS.md` et de `README.md` trouve
   `spec/orchestrator_gui.md` et aucune ligne `Version` dans `old_spec/`.
+
+### 26. Une vérification plus rapide (R-OG-26)
+
+- R-OG-26.1 Un agent développeur SHALL exécuter les contrôles d'acceptation de sa
+  propre tâche dans son propre worktree (R-OG-23.3) avant que la tâche se déclare
+  terminée, en même temps que les autres tâches et dans la limite de R-OG-23.2 ;
+  une tâche dont les contrôles échouent n'est pas `done` et n'est pas fusionnée.
+  *Check* : sur un backend bouchon, deux tâches exécutent leurs contrôles en même
+  temps, et une tâche dont le contrôle bouchon échoue est marquée `failed` et n'est
+  pas fusionnée.
+- R-OG-26.2 La commande de test de la console SHALL accepter `--jobs N` et répartir
+  les modules de test sur `N` processus, par défaut le nombre de CPU plafonné à 8 ;
+  `1` donne l'exécution sérielle actuelle. Chaque processus SHALL utiliser son
+  propre dossier temporaire, son propre stockage et son propre port (port 0), de
+  sorte que deux processus ne partagent aucun état. Les résultats des tranches sont
+  fusionnés en un seul rapport ; une tranche en échec, plantée ou manquante fait
+  échouer le run. *Check* : l'union des tests des tranches égale l'ensemble sériel,
+  aucun test ne tourne deux fois, `--jobs 1` imprime le rapport sériel, et une
+  tranche qui plante fait rougir le run.
+- R-OG-26.3 Les revues indépendantes d'un même commit synchronisé (celle du tester
+  et celle de l'ITSO, `AGENTS.md`, « Task branches and releases ») SHALL être
+  démarrées en parallèle, chacune avec son agent et son verdict. Après la dernière
+  fusion d'un run, la suite complète SHALL tourner une fois sur la branche de tâche
+  intégrée, par tranches comme en R-OG-26.2, et cette exécution est la barrière : les
+  contrôles par tâche de R-OG-26.1 ne la remplacent jamais. *Check* : les deux
+  revues d'un commit bouchon tournent en même temps ; un plan dont toutes les
+  tâches ont passé leurs contrôles exécute quand même la suite complète une fois
+  avant la revue et y échoue quand la branche intégrée est rouge.
+- R-OG-26.4 Le temps écoulé des contrôles de chaque tâche et de chaque tranche SHALL
+  être enregistré et affiché sur la page du run à côté des tâches de R-OG-23.7, en
+  lecture seule, sans contrôle inerte. *Check* : la page servie d'un run bouchon
+  montre une durée pour chaque tâche et chaque tranche.
+- R-OG-26.5 Le comportement SHALL être couvert hors ligne. La suite SHALL contenir
+  une plante qui abandonne une tranche sans faire échouer le run et une qui fait
+  partager un même dossier de stockage à deux tranches, chacune faisant rougir un
+  contrôle. *Check* : les deux plantes échouent la suite.

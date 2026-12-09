@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Specification of the version authority (v2.7.0, R-OG-25): the release version and the blob pin move to
   `spec/orchestrator_gui.md` and its French mirror; and R-OG-24.8, the console never deploys an ACP into a
   target project (its state and worktrees stay in its own store).
+- Specification of faster verification (v2.7.0, R-OG-26): checks per task in parallel, a suite sharded with
+  `--jobs N`, parallel tester and ITSO reviews, and one full-suite gate on the integrated branch.
 - The launch surface of `R-OG-20.1`/`20.2` (`I5`): `/launch`, one page row reached
   by one `<a id="new-run" target="_blank" rel="noopener">` on the run list, carries
   a labelled `<fieldset>` for the flow (spec file, phase, and a typed request that
