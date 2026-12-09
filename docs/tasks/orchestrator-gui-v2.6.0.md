@@ -22,7 +22,12 @@ from the architect, the ITSO, the product designer or the spec_specialist is aut
 
 ## Authority blob pin
 
-Recorded at the pin commit that follows this one.
+| | `HEAD` | sha256 | lines |
+| --- | --- | --- | --- |
+| Earlier pin | `9d3c7fb` | `2d27b80575d835c31dd1a175b23653b12498ddcb90a58a8d5e5c7cf8331df192` | 4702 |
+| New pin | `1264d59` | `6bb59f0ad9bcd112d4c2e3d49e4a47c17d3a8933d11c2d72a2e1a20649a60bf4` | 4709 |
+
+The blob differs, so the specification gate and the ITSO verdict are owed at the new blob before the next landing.
 
 ## Known limitations
 
