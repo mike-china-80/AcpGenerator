@@ -79,7 +79,7 @@ targeted follow-ups (`spec_specialist`, `product_designer`, `tester`,
 | RS-395 | `test_orchestration_delivery` fails standalone (`RD-470`) | tester | the next test-module refactor |
 | RS-396 | Run completion from absent rows stays as is (operator decision 3) | developer | a wrong `stopped` is observed |
 | RS-397 | A wide (CJK) or emoji code point paints two terminal columns and counts one by `RD-473`'s rule, so a line can occupy more than 80 columns on a real terminal | developer | a wide-character label reaches a real question, or a width table is admitted |
-| RS-398 | The served questions block bypasses `clip()`/`truncate()` (`server.py:1067-1082`), so a newline in a stored question still breaks the markup | developer | the next `views_json.questions` pass |
+| RS-398 | The served questions block bypasses `clip()`/`truncate()` (`server.py:1285-1302`, re-pointed from `:1067-1082` by `RS-438`), so a newline in a stored question still breaks the markup | developer | the next `views_json.questions` pass |
 | RS-399 | The transcript block passes UTF-8 text through today (`transcripts.clip`/`fit`/`truncate`), although Part B `§5.2` item 5 states the console prints plain ASCII | spec_specialist | the next authority write |
 | RS-400 | The suite's verdict depends on the host: 1957/58F/1E/4S over 9p without `pytest` and the Oracle driver, against 1959 OK on the gate interpreter (`RD-481`) | tester | a portable-environment row |
 | RS-401 | The census reads the served body only: a control `app.js` creates after load is outside it, and `#auto-refresh` is a script-local toggle that needs a declared exemption | tester | the next census pass |
@@ -118,7 +118,7 @@ most prudent reversible option, committed with the increment that needed it.
 | --- | --- | --- |
 | The worktree at the implementation base `c9d96be` | `Ran 1957`, `FAILED (failures=58, errors=1, skipped=4)`, 216.9 s | Linux over 9p, CPython 3.14.10, no `pytest`, no Oracle driver — a census, never a verdict |
 | The worktree after `W0`, `W2`, `W3`, `W4`, `W5`, `W6`, `W7`, `W9` | `Ran 2015`, `FAILED (failures=58, errors=1, skipped=4)`, 225.1 s | same host, same interpreter; the 58 failures are the eight host families the base already carried, and no module gained one |
-| The gate's verdict for the release | `Ran 1959`, `OK (skipped=6)` | the Windows gate interpreter, quoted from the v2.5.0 release record; `SUITE_FLOOR` is unchanged at `1959` (`RD-480`: it rises at `W10`, which this run does not reach) |
+| The floor, last measured at `v2.5.0` | `Ran 1959`, `OK (skipped=6)` | the Windows gate interpreter, quoted from the `v2.5.0` release record. It is **the floor and not this release's verdict**: that verdict is owed, and no `Ran` here is borrowed for it (`RD-495`, `RS-409`, `F8`) |
 
 The reading is a census because one figure answers two different causes: the
 failure count on this host is the host, and the count of executed tests is the
@@ -165,7 +165,7 @@ asked and the reservation that keeps it visible.
 | The authority's pin at this branch | `2bdbf77`, sha256 `9e9abeb0293596afdc914b4c06a7671f1161342d77f1babf4658deba33190116`, 4993 lines | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec \| sha256sum`, `\| wc -l` |
 | The clauses this attempt closes | `R-A-24` (four limbs), `R-OG-21` (three limbs), `R-A-61`, `R-A-62`, plus the seven `S1` items | committed as `4300a75`, `e0f4ba9`, `2bdbf77`, `fcd8cc5` |
 | The suite | recorded in the note's census table with its provenance; the failure count on this host is the host, and the executed count is the tree (`RD-481`, `RS-400`) | Linux over 9p, CPython 3.14.10 |
-| The tree's own test census at this branch | **2045** `def test_` items over 72 modules | AST walk of `tests/test_*.py` (`ast.FunctionDef` whose name starts with `test_`), the same census `tests/test_v250_floor.py` and `tests/test_carrier_figures.py` read (`RF-8`); the floor stays `1959` until the carrier documents move (`RD-495`, `RS-409`) |
+| The tree's own test census at this branch | **2091** `def test_` items over **73** modules, re-measured in §13 (`RD-516`) | AST walk of `tests/test_*.py` (`ast.FunctionDef` whose name starts with `test_`), the same census `tests/test_v250_floor.py` and `tests/test_carrier_figures.py` read (`RF-8`); the floor stays `1959` until the gate prints a new one (`RD-495`, `RS-409`). The first attempt's 2045-over-72 was a reading before `test_web_provider_verbs` and its five control rows existed (`N2`) |
 | The full `discover` run of this branch | **not completed on this host**: the run was started twice and its output was truncated by the second start, so no `Ran` figure is published here | Linux over 9p, CPython 3.14.10; the per-module readings of §6 and the note's census table are the evidence this attempt offers, and the gate interpreter's `Ran` is owed (`RS-409`, `RS-415`) |
 
 ## 10. Review-step decisions (`RD-497`…`RD-504`)
@@ -228,4 +228,119 @@ Owner and reopen condition on each; none blocks a step or the integration in
 | The gate modules | `test_spec_blob_pin` 23, `test_spec_truthup` 44, `test_carrier_figures` 33, `test_v250_floor` 3, `test_release_docs` 21, `test_orchestration_module_manifest` 7, `test_static_scans` 16 — all `OK` | each run by name; `test_static_scans` imports `support`, so it runs from `tests/` |
 | The increments and their commits | 13 increments, 13 increment commits, 17 commits in `c9d96be..HEAD` | `git log --oneline c9d96be..HEAD` against the plan's §2 table |
 | The carrier id sets | every `RD-`/`RS-` cited in the note and the release is defined in the register; the reverse does not hold (29 `RD` and 22 `RS` are defined and cited nowhere else) | `grep -o` over the three carriers, both directions |
-| The working texts | `spec/orchestrator_gui.md` 852 lines, `spec/orchestrator_gui.fr.md` 764 lines at this head | `wc -l` — the register's 850/762 are the `W1a` reading (`RS-437`) |
+| The working texts | `spec/orchestrator_gui.md` 852 lines, `spec/orchestrator_gui.fr.md` 764 lines at this head | `wc -l` — **corrected in §13**: `wc -l` prints 850 and 762 at this head, so the `W1a` figures stand (`RS-437`) |
+
+## 13. The implement step of the second attempt (`RD-505`…`RD-515`)
+
+The review of the first attempt returned eleven blocking findings (`F1`…`F11`) and
+closed nothing: each is a defect the `implement` step can fix inside the approved
+plan. This step fixes them, keeps the thirteen increments and their order, and
+returns no question (phase `dev`, `agents/team_lead.md` rule 10).
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-505 | `test_carrier_figures`' three document literals move to the `v2.6.0` note, the `v2.6.0` release record and this register; the `v2.5.0` note and release record are restored byte for byte, and a row reads both back from `c9d96be` | a figure must be regenerated by a row, and `W10`'s rewrite left a shipped record asserting counts never true of it (`F7`); a `v2.6.0` carrier that restated `RF-1`…`RF-21` would publish another release's review, so the finding id-set rows keep reading the `v2.5.0` carriers | — | — |
+| RD-506 | The listing child's exit status is recorded as `exit_status`; a non-zero exit answers no list, writes nothing and keeps the previous catalogue with the status in its reason | `R-A-62`'s two closing limbs (`F2`); a failing probe must not be able to erase a measurement | — | — |
+| RD-507 | The listing child is resolved to an absolute executable (regular file, no group/other write bit) and spawned by that path; the permission limb does not run on `nt` | `R-A-62` names the absolute path (`F3`); `nt` reports one mode for every file, so the limb would refuse every executable and prove nothing (`BLK-POSIX-MODE`) | — | — |
+| RD-508 | `bridge.launch` refuses a posted model against the agent's measured catalogue, `400` naming the model, before any child; a pair naming a model and no agent is left to the attempt-start refusal | `R-OG-20.5`'s Check is the posted value, and a datalist is not a constraint (`F1`, `RD-499`); a model with no agent names no catalogue to check it against | — | — |
+| RD-509 | The closed set for a catalogue kind is `backends.CATALOGUE_KINDS` = the two agents the console drives plus `opencode`, the one whose listing command is verified | `F10`: a URL segment must be matched against a literal tuple, never interpolated into a file name; the three kinds are the ones this build can actually measure | — | — |
+| RD-510 | `F11`'s row asserts `agents/product_designer.md` against `c9d96be` and `agents/tester.md` against `eafc0f4` | `eafc0f4` is another client's commit inside the range and reverting it is not this step's action (`RD-498`); the row still reddens on any later write to either profile | Shall `eafc0f4`'s removal of the Oracle rule stand, or be restored? | RS-433 |
+| RD-511 | The census is one function (`unbound_controls`); the planted button, the planted inert span and a planted dead route are all handed to it; `VERBS_BY_ROUTE` gains a both-ways equality against the route table | `F9`: a plant that is only counted cannot redden the judgement, and the declared verb table was compared with nothing | — | — |
+| RD-512 | The per-provider record of the three usage forms is measured with the service's own predicates and no provider CLI is executed; the table states that no form gave a value on this host | `claude -p /usage` is a billable turn (`RS-384`, `IT-05`) and the other six subcommands are undocumented here, so running them would spend or invent; `R-OG-17.1` asks for the record, and an honest "none" is the measured one (`F6`) | May a billable status turn be spent to verify source 1? | RS-444 |
+| RD-513 | `PROVIDER_MODEL_COMMANDS` keeps its seven rows this attempt; narrowing it is left to the run that measures a listing command per provider | the plan's `W5` sentence asks for one row; the review records the seven as **non-blocking** and inherited from `c9d96be`, and narrowing it would make six cards' "Test" answer a sentence `R-OG-12.6`'s own Check does not contemplate | Should "Test" refuse on six cards until their listing command is measured? | RS-441 |
+| RD-514 | The note's census table states its own coverage - the modules this release adds, moves or gates - instead of calling itself the census of the tree | `RS-436`: the table claimed the whole tree and omitted 28 of 72 modules; a table that names its coverage is true, and a full-tree table would state readings this step did not take on the gate host | — | — |
+| RD-515 | No second authority write: `S1` stays at `S1-56` and the pin at `2bdbf77` | the two clause-text defects (`RS-420`, `RS-422`) are reservations, not findings; the approved plan places one write and one re-pin in `W1a`/`W1b`, a second write would move the blob after the release carriers are sealed, and the review offers the re-verdict at the same blob as the alternative | — | RS-440 |
+| RD-516 | The tree's own test census is recorded as the figure the step measures (**2091** `def test_` items over 73 modules), and the first attempt's 2045/72 is corrected in the same row | a figure no row regenerates is not stated; the AST walk is that row, and `N2` is what a stale cell costs (`RD-514`) | — | — |
+| RD-517 | `detect_cli` searches a tuple of executable names per provider, and `google`'s is `("agy", "antigravity")` | `R-OG-12.8` requires a card to read its state from a measurement, and this host's Antigravity client is `agy` - the tree's single name made a connected card read "Not installed" (`N3`, `RS-445`) | Is `agy` the vendor's documented name, or a host-local alias? | RS-445 |
+
+### Reservations opened by this attempt (`RS-440`…`RS-444`)
+
+| Id | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-440 | The ITSO verdict at `2bdbf77` is still owed: this step asks for a re-verdict at the new head and records one if it is given, and phase `dev` makes a withheld verdict a reservation, not a blocker (`RD-504`, `RD-515`) | ITSO | a verdict against a named commit, with the KEV consultation (`RS-385`) |
+| RS-441 | `PROVIDER_MODEL_COMMANDS` still carries seven rows and "Test" spawns six subcommands that do not exist on this host (`RD-513`) | developer | a measured listing command per provider, or the clause amended |
+| RS-442 | `test_suite_size`'s `test_runner_parity` row reads `executed 0` on this host; it is not attributable to this branch's diff and the review recorded the same red at the base's profile | tester | the gate interpreter's reading of the same module |
+| RS-443 | The suite is read as `python3 -m unittest discover -s tests < /dev/null`; the plan's `-t .` form refuses its start directory because `tests/` carries no `__init__.py` (`RS-435`, `RD-502`) | tester | a portable invocation row, or a `tests/__init__.py` |
+| RS-444 | The three usage forms gave no value for any of the seven providers on this host, so no card shows a percentage (`RD-512`, `R-OG-17.3`) | developer and operator | a measured reading from one of the three forms, or the billable-turn question answered |
+| RS-445 | `detect_cli("google")` searched only `antigravity`, which no vendor ships; the installed client is `agy`, so the card read "Not installed" for an installed CLI until this step searched both names (`RD-517`) | product designer | a vendor-documented executable name per provider, checked on the gate host |
+| RS-446 | A relative `PATH` entry would resolve the listing executable against the service's working directory (the operator's checkout); the search now takes absolute entries only (`A-1`) | developer | a host whose `PATH` legitimately carries a relative entry |
+| RS-447 | The `_spawnable` permission limb is a POSIX rule: `nt` reports one mode for every file, so on the gate host a third party's `0755` binary is accepted (`A-2`, `BLK-POSIX-MODE`) | developer | an owner and permission row on the gate interpreter |
+| RS-448 | The ITSO verdict at `2bdbf77` is **withheld** at this build's own commit: `P-2` (`RS-385`) has no KEV, NVD or EPSS reading reachable from this sandbox, and `agents/itso.md` §3 has no "approved with open findings" state (`RS-431`, `RS-440`) | ITSO and operator | a KEV and NVD reading at this commit, or the operator's time-bound acceptance |
+
+### Reservations the review opened and this attempt closes
+
+| Closed | By |
+| --- | --- |
+| RS-416 (`R-A-62`'s exit-status limb) | `RD-506`, `test_web_launch.ListingChildTests` |
+| RS-417 (the bare `PATH` name) | `RD-507`, the same class's resolution rows |
+| RS-418 (`git check-ref-format --branch` unnamed by the code) | `RD-511`'s sibling: the child runs before the fetch, `test_orchestration_task_branch` |
+| RS-419 (the concurrency limb proved by a stub flag) | two real creations over a store, the same module |
+| RS-421 (the catalogue kind unchecked) | `RD-509`, the read, write and served rows |
+| RS-434 (the rewritten `v2.5.0` record) | `RD-505`, `test_carrier_figures.ShippedRecordTests` |
+| RS-436 (the census table's own coverage) | `RD-514` |
+| RS-437 (the EN/FR line counts) | re-measured in this step: `wc -l` prints **850** and **762** on both files at this head, which are the register's figures; the review's 852/764 was the wrong reading, so the register stands and the reservation closes |
+| RS-438 (`RS-398`'s stale anchor) | re-pointed in `RS-398`'s own row |
+| RS-439 (the two repeated blocks) | both removed in this step's carriers |
+| RS-435 / RS-440 / RS-441 | carried as `RS-443`, `RS-440`, `RS-441`; nothing is closed by being renamed |
+
+## 14. The readings of this attempt
+
+| Reading | Figure | Provenance |
+| --- | --- | --- |
+| The suite, whole discovery, at this attempt's head | `Ran 2093`, `FAILED (failures=58, errors=1, skipped=4)`, 218.0 s (three runs, 3 m 39 s wall) | `python3 -m unittest discover -s tests < /dev/null`, Linux over 9p, CPython 3.14.10 — a **census**, never a verdict. The profile is the base's own `58/1/4` (`Ran 1957`) with **136 more items executed**, so no module gained a red in the diff; the families are the host's (no Oracle driver, no `DISPLAY`, mode bits read `777`, `AF_UNIX` absent, a service that binds). The verdict on the gate interpreter is owed (`RS-409`, `F8`) |
+| The modules this step moves | `test_web_controls` 13 → 19, `test_web_launch` 30 → 45, `test_web_read_api` 44 → 45, `test_release_docs` 21 → 24, `test_orchestration_task_branch` 22 → 26, `test_carrier_figures` 33 → 36, `test_web_hygiene` 48 (rows rewritten, none added), `test_web_provider_verbs` 18 (new) | each module's own `Ran`, and the same count from `unittest.TestLoader().loadTestsFromNames` |
+| The authority's pin | unchanged: `2bdbf77`, sha256 `9e9abeb0…190116`, 4993 lines, `pins.verdict()` = `pinned` (`RD-515`) | `git show 2bdbf77:old_spec/acpgen_and_monitor.spec \| sha256sum` |
+| The three usage forms | no form gave a value for any of the seven providers: source 1 unverified (one billable turn), source 2 absent on this machine, source 3 declined at load | `bridge.cli_reading` (not spawned), `bridge.disk_reading`, `views_json.detect_cli` (`RD-512`) |
+
+## 15. The independent contributions to this attempt
+
+Two generic subagents were dispatched, each given its role id, its scope and its
+exact profile path in this worktree, and each instructed to read `AGENTS.md` and
+that profile before acting. Both were read-only: neither wrote a file nor changed
+git state.
+
+### Tester verification contribution
+
+Independently re-ran the eleven findings: **9 of 11 pass, `F3` partial, `F6` pass
+with one contradicted cell.** `F1` (posted value `400`, `runs` unchanged, one
+line), `F2` (`exit_status` in the sidecar; a status-2 child leaves the previous
+catalogue and the reading time), `F4` (`check-ref-format` before the fetch and the
+creation; ten shapes refused with no child; two real creations), `F5` (18 rows),
+`F7` (`git diff c9d96be` on the two v2.5.0 files prints nothing), `F8`, `F9`
+(every plant reddens in memory), `F10` (served `400` for four kind shapes, `200`
+for `vibe`), `F11` all pass. `F3`'s gap - `executable_path` itself had no row -
+is closed by three rows in `test_web_launch.ListingChildTests`. Its three new
+defects are fixed: `N1` (a row that resolved the host's `opencode` and not its
+plant - `catalogue_action` now takes the resolver and the row injects it), `N2`
+(the register's `2045`/72 census cell - corrected to the measured `2091`/73,
+`RD-516`), `N3` (`detect_cli("google")` searched `antigravity`, which no vendor
+ships, while the installed client is `agy` - both names are searched now,
+`RD-517`, `RS-445`). Its two minor observations are closed: the F6 tables state
+home-relative paths (`P-1`), and the served-kind row asserts `400` rather than
+"not 200".
+
+### ITSO security review contribution
+
+**Verdict: withheld, at `2bdbf77`, for this build's commit.** Blob re-measured
+unchanged (`9e9abeb0…190116`, 4993 lines), so no re-pin. Two blocking items:
+`P-1`, this attempt's new publication of the operator's absolute paths in two
+carriers - **fixed in this commit** (both tables now state `~/.local/bin/...`) -
+and `P-2`, the unavailability of a KEV, NVD or EPSS reading from this sandbox
+(`RS-385`, `RS-448`), which no code change closes. Seven advisories: `A-1` (a
+relative `PATH` entry resolves against the checkout - fixed, with a row,
+`RS-446`), `A-2` (`nt` has no mode limb - carried, `RS-447`), `A-3` (a
+`TimeoutExpired` from the new `git` child escaped as a traceback - fixed,
+`SubprocessError` caught), `A-4` (the new refusal echoed the operand - fixed: one
+fixed sentence on both tiers, with a row), `A-5` (the sidecar's `.tmp` is still
+`O_CREAT|O_TRUNC` - carried, `IT-07`/`RS-424`), `A-6` and `A-7` (both fixed
+above). It confirms three things sound: the closed catalogue kind on all three
+tiers, the absolute resolution and permission limb, and the exit-status/previous
+catalogue discipline; and it finds **no weakening** of `R-OG-8.1`'s closed set,
+the confirm rule, or `R-A-58`…`R-A-62`.
+
+### The review step's own contribution, re-read
+
+`F1`…`F11` are the object of the two contributions above; nothing in either one
+reopens a closed decision, an advisory or a withheld verdict (`RD-504`). The
+withheld ITSO verdict is recorded as `RS-448`, not as a blocker: phase `dev`,
+`agents/team_lead.md` rule 10.

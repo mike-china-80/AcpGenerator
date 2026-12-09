@@ -56,9 +56,10 @@ class StubGit:
     """
 
     def __init__(self, existing=(), fails=(), dirty=False, branch=DEFAULT_BRANCH,
-                 inside=True):
+                 inside=True, refuses=()):
         self.existing = set(existing)
         self.fails = set(fails)
+        self.refuses = set(refuses)
         self.dirty = dirty
         self.branch = branch
         self.inside = inside
@@ -70,6 +71,11 @@ class StubGit:
         verb = args[0] if args else ""
         if verb == "status":
             stdout = " M docs/tasks/x.md\n" if self.dirty else ""
+        elif verb == "check-ref-format":
+            # `R-A-61`: the clause's own child. Its verdict is scripted, so a name
+            # this build's predicate admits can still be refused by `git` itself.
+            code = 1 if args[-1] in self.refuses else 0
+            stdout = args[-1] if code == 0 else ""
         elif verb == "branch" and args[1:] == ("--show-current",):
             stdout = self.branch
         elif verb == "rev-parse" and args[1:] == ("--is-inside-work-tree",):
@@ -145,6 +151,58 @@ class BranchCreationTests(unittest.TestCase):
         self.assertEqual(delivery.derive_branch_name("Implement  the thing!", None),
                          "task/implement-the-thing")
 
+    def test_the_clause_s_own_child_runs_before_the_fetch_and_the_creation(self):
+        """`R-A-61`, `F4`: `git check-ref-format --branch` is what the clause names.
+
+        The child is asked before the fetch and before `checkout -b`, so its verdict
+        is a refusal that leaves the branch list and the run count untouched.
+        """
+
+        git = StubGit()
+        delivery.create_task_branch(Path("/tmp/checkout"), "release v2.6.0",
+                                    name="task/mine", git_fn=git)
+        verbs = git.verbs()
+        self.assertIn("check-ref-format", verbs, "the clause's child is run")
+        self.assertLess(verbs.index("check-ref-format"), verbs.index("fetch"))
+        self.assertLess(verbs.index("check-ref-format"), verbs.index("checkout"))
+        checked = [call for call in git.calls if call[0] == "check-ref-format"]
+        self.assertEqual(checked, [("check-ref-format", "--branch", "task/mine")])
+
+    def test_a_name_the_clause_s_child_refuses_is_refused_before_any_fetch(self):
+        # The paired control for the row above: a verdict this build's predicate
+        # cannot see (`task/mine` is a legal shape) still refuses, with one sentence
+        # and no fetch.
+        git = StubGit(refuses={"task/mine"})
+        with self.assertRaises(delivery.DeliveryError) as caught:
+            delivery.create_task_branch(Path("/tmp/checkout"), "release v2.6.0",
+                                        name="task/mine", git_fn=git)
+        self.assertEqual(str(caught.exception), delivery.REFUSAL_BRANCH_NAME)
+        self.assertEqual(git.checkouts(), [])
+        self.assertNotIn("fetch", git.verbs())
+
+    def test_the_four_shapes_git_refuses_are_refused_before_any_child(self):
+        """`F4`: `task/a.`, `task/a//b` and `task/a/.b` are refused by the predicate.
+
+        `F4` measured all three reaching `git checkout -b`, where the refusal became
+        the child's stderr. They are refused by this module's own predicate now, so
+        no `git` child of any kind runs.
+        """
+
+        for name in ("task/a.", "task/a//b", "task/a/.b", "task/a.lock", "-x", "a b",
+                     "a..b", "$(id)", "a/", "x.lock"):
+            with self.subTest(name=name):
+                git = StubGit()
+                with self.assertRaises(delivery.DeliveryError) as caught:
+                    delivery.create_task_branch(Path("/tmp/checkout"),
+                                                "release v2.6.0", name=name,
+                                                git_fn=git)
+                self.assertEqual(str(caught.exception), delivery.REFUSAL_BRANCH_NAME)
+                self.assertEqual(
+                    [call for call in git.calls
+                     if call[0] in ("check-ref-format", "fetch", "checkout")],
+                    [], "no git child of any kind ran",
+                )
+
 
 class RefusalTests(unittest.TestCase):
     """`R-OG-21.2`: one sentence, no run, no branch, nothing after the refusal."""
@@ -168,6 +226,59 @@ class RefusalTests(unittest.TestCase):
         self.assertEqual(sentence, delivery.REFUSAL_RUNNING)
         self.assertEqual(git.checkouts(), [])
         self.assertNotIn("fetch", git.verbs())
+
+    def test_two_creations_on_one_checkout_admit_one(self):
+        """`R-OG-21.2`, `F4`: the concurrency limb is measured by two creations.
+
+        `F4` found the row proved by a stub flag (`running_fn=lambda: True`), which
+        cannot tell one creation from two. Here the predicate is the console's own -
+        :func:`orchestration.__main__.another_run_in_progress` over a real store - so
+        the first request creates its branch while its run is `running`, and the
+        second is refused by the state the first one left behind, with a second
+        `git` child of neither kind.
+        """
+
+        from orchestration.__main__ import another_run_in_progress
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / ".acp-orchestrator")
+            try:
+                request = "release v2.6.0, implement the spec"
+                first_git = StubGit()
+                running = lambda: another_run_in_progress(store)  # noqa: E731
+                self.assertFalse(running(), "an empty store holds no checkout")
+                first = delivery.create_task_branch(
+                    Path("/tmp/checkout"), request, run_id="abcdef123456",
+                    git_fn=first_git, running_fn=running,
+                )
+                self.assertEqual(first["branch"], "task/v2.6.0")
+                run_id = store.create("vibe", request, STEPS, branch=first["branch"],
+                                      branch_source=first["branch_source"],
+                                      checkout="/tmp/checkout", run_id="abcdef123456")
+                _step, attempt = store.claim(run_id)
+                self.assertTrue(running(), "the first request's run is running now")
+                second_git = StubGit()
+                with self.assertRaises(delivery.DeliveryError) as caught:
+                    delivery.create_task_branch(
+                        Path("/tmp/checkout"), "another request", run_id="123456abcdef",
+                        git_fn=second_git, running_fn=running,
+                    )
+                self.assertEqual(str(caught.exception), delivery.REFUSAL_RUNNING)
+                self.assertEqual(
+                    [call for call in second_git.calls
+                     if call[0] in ("check-ref-format", "fetch", "checkout")],
+                    [], "the refused creation ran no child",
+                )
+                store.finish(run_id, attempt, "ok", "{}")
+                self.assertFalse(running(), "the checkout is free once the run ends")
+                third_git = StubGit()
+                third = delivery.create_task_branch(
+                    Path("/tmp/checkout"), "another request", run_id="123456abcdef",
+                    git_fn=third_git, running_fn=running,
+                )
+                self.assertEqual(third["branch"], "task/another-request")
+            finally:
+                store.close()
 
     def test_an_unreachable_origin_refuses_and_creates_no_branch(self):
         git = StubGit(fails={"fetch"})

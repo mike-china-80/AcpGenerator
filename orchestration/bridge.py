@@ -74,7 +74,15 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from .backends import CATALOGUE_VERSION, LAUNCH_STEPS, catalogue_path, read_catalogue
+from .backends import (
+    CATALOGUE_KINDS,
+    CATALOGUE_VERSION,
+    LAUNCH_STEPS,
+    catalogue_models,
+    catalogue_path,
+    model_selection_refusal,
+    read_catalogue,
+)
 from .state import (
     Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of, token_prefix,
 )
@@ -198,7 +206,7 @@ PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "
 #: reading records which source answered, never a form that was not tried.
 PROVIDER_STATUS_COMMANDS = {
     "anthropic": ("claude", "-p", "/usage"),
-    "google": ("antigravity", "--usage"),
+    "google": ("agy", "--usage"),
     "openai": ("codex", "usage"),
     "mistral": ("vibe", "usage"),
     "openrouter": ("opencode", "usage"),
@@ -289,6 +297,9 @@ CATALOGUE_SOURCE_LISTING = "listing command"
 CATALOGUE_SOURCE_CONFIG = "agent configuration"
 NO_CATALOGUE = "no catalogue read"
 REFUSAL_NO_CATALOGUE = "This agent's model catalogue could not be read on this machine."
+#: A catalogue kind outside the closed set, in one sentence that echoes no operand
+#: (`F10`, `A-4`): the read tier answers the same text.
+REFUSAL_UNKNOWN_AGENT = "Unknown agent."
 #: The one listing command this build has verified (`S1-53`, `RS-391`). The other
 #: agents take no `models` subcommand on this host, so spawning one would be a
 #: child that answers an error - the catalogue says so instead.
@@ -818,6 +829,26 @@ def _gzip_into(source, archive):
         os.fsync(raw.fileno())
 
 
+def catalogue_refusal(root, choices, role_choices=None):
+    """The first model a measured catalogue does not carry, or ``""`` (`R-OG-20.5`).
+
+    A pair that names no model chooses nothing. A pair that names a model and no
+    agent names no catalogue to check it against, so nothing is refused here - the
+    agent's own attempt-start refusal covers that case. A pair whose agent's
+    catalogue this build has not measured refuses nothing either (`RS-265`): *not
+    measured* is never *nothing available*.
+    """
+
+    pairs = list((choices or {}).values()) + list((role_choices or {}).values())
+    for agent, model in pairs:
+        if not model or not agent:
+            continue
+        available = catalogue_models(root, agent)
+        if available is not None and model not in available:
+            return model_selection_refusal(agent, model)
+    return ""
+
+
 def launch(root, request, workspace, spawn=None):
     """Create one run from a file under `spec/` (`R-OG-11`).
 
@@ -842,6 +873,12 @@ def launch(root, request, workspace, spawn=None):
         role_choices = resolve_role_choices(request.get("roles"), roles_of(workspace))
     except WorkflowError as exc:
         return {"code": BAD_REQUEST, "reason": str(exc)}
+    # `R-OG-20.5`: the field accepts no value outside the agent's measured
+    # catalogue, and a datalist is not a constraint - the posted pair is refused by
+    # name here, before any child, with the `runs` count untouched (`F1`).
+    refusal = catalogue_refusal(root, choices, role_choices)
+    if refusal:
+        return {"code": BAD_REQUEST, "reason": refusal}
     outcome = _contained_spec(workspace, request.get("spec"))
     if isinstance(outcome, dict):
         return outcome
@@ -1336,28 +1373,101 @@ def config_models(kind, home=None):
     return found
 
 
-def listing_models(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS):
-    """The models the agent's own listing command reports, or ``None``.
+#: `R-A-62`: the listing child is resolved to an absolute executable before it is
+#: spawned. A bare name is whatever `PATH` happens to say when the service runs,
+#: and the service is not the operator's interactive shell.
+REFUSAL_NO_EXECUTABLE = (
+    "The agent's listing command is not an absolute executable on this machine."
+)
+#: A child that failed says so, and its output is never read as a catalogue.
+REFUSAL_LISTING_FAILED = (
+    "The agent's listing command exited with status {status}; its output is not a "
+    "catalogue, so the last reading stands."
+)
+
+
+def executable_path(name, environ=None, home=None):
+    """The absolute path of ``name`` in the service's own search path, or ``""``.
+
+    `R-A-62`: `PATH` of this process **and** the user's standard install
+    directories, because the service never sees a shell profile's additions. One
+    `stat` per candidate: nothing is executed and nothing leaves the machine.
+    """
+
+    text = "" if name is None else str(name)
+    if not text or os.sep in text or (os.altsep and os.altsep in text):
+        return ""
+    environ = os.environ if environ is None else environ
+    base = Path(home) if home else Path.home()
+    # A-1 (`RS-446`): a relative `PATH` entry would resolve against the service's
+    # own working directory, which is the operator's checkout, so only absolute
+    # entries are searched.
+    directories = [
+        entry for entry in environ.get("PATH", "").split(os.pathsep)
+        if entry and os.path.isabs(entry)
+    ]
+    directories += [str(base / ".local" / "bin"), "/usr/local/bin", "/opt/homebrew/bin"]
+    suffixes = ("", ".exe") if os.name == "nt" else ("",)
+    for directory in directories:
+        for suffix in suffixes:
+            candidate = Path(directory) / f"{text}{suffix}"
+            try:
+                if candidate.is_file():
+                    return str(candidate)
+            except OSError:
+                continue
+    return ""
+
+
+def _spawnable(path):
+    """Whether ``path`` is a regular file no group or other user may write.
+
+    The permission limb is POSIX's: `nt` reports one mode for every file whatever
+    its ACL says, so there it would refuse every executable and prove nothing
+    (`BLK-POSIX-MODE`, `RS-400`).
+    """
+
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    if os.name == "nt":
+        return True
+    return not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,
+                    environ=None, home=None):
+    """``(models, exit_status)`` of one agent's own listing command (`R-A-62`).
 
     Only a kind in :data:`AGENT_MODEL_COMMANDS` is spawned: the others take no such
     subcommand on this host, so running one would be a child that answers an error
-    (`S1-53`).
+    (`S1-53`). ``models`` is ``None`` when no child answered with a list, and
+    ``exit_status`` is that child's own status - ``None`` when no child ran. A
+    non-zero exit answers no list whatever it printed, so a failing child cannot
+    overwrite a catalogue that was measured (`RD-506`).
     """
 
     argv = AGENT_MODEL_COMMANDS.get(kind)
     if argv is None:
-        return None
+        return None, None
+    resolver = resolve or (lambda name: executable_path(name, environ=environ, home=home))
+    executable = resolver(argv[0])
+    if not executable or not _spawnable(executable):
+        return None, None
     spawn = subprocess.Popen if spawn is None else spawn
     try:
         child = spawn(
-            list(argv),
+            [executable] + list(argv[1:]),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=_environment(),
         )
     except OSError:
-        return None
+        return None, None
     try:
         output, _error = child.communicate(timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
@@ -1366,26 +1476,57 @@ def listing_models(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS):
             child.communicate(timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             pass
-        return None
+        return None, None
+    status = getattr(child, "returncode", None)
     if isinstance(output, bytes):
         output = output.decode("utf-8", "replace")
-    return [line.strip() for line in (output or "").splitlines() if line.strip()]
+    if status is not None and status != 0:
+        return None, status
+    return [line.strip() for line in (output or "").splitlines() if line.strip()], status
 
 
-def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None):
+def listing_models(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None):
+    """The models one agent's listing command reports, or ``None`` (`S1-53`)."""
+
+    models, _status = listing_reading(
+        kind, spawn=spawn, timeout=timeout, resolve=resolve
+    )
+    return models
+
+
+def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
+                    resolve=None):
     """One agent's catalogue: measured by the service, never by a render.
 
     A load reads the stored catalogue and, absent one, measures it from the files
     the agent keeps here - no child, no egress. An explicit Refresh runs the one
     verified listing command and writes the result; a kind with no listing command
     is not spawned at all and its catalogue states the reason instead.
+
+    `R-A-62`: the child's exit status is recorded beside the reading time, and a
+    child that failed writes no model list - the previous catalogue stands and the
+    reason names the status, so a probe that errored cannot erase a measurement.
     """
 
     if not refresh:
         stored = read_catalogue(root, kind)
         if stored is not None:
             return stored
-    models = listing_models(kind, spawn=spawn)
+    models, status = listing_reading(kind, spawn=spawn, resolve=resolve)
+    if status is not None and status != 0:
+        previous = read_catalogue(root, kind)
+        reason = REFUSAL_LISTING_FAILED.format(status=status)
+        if previous is not None:
+            return dict(previous, exit_status=status, reason=reason)
+        return {
+            "version": CATALOGUE_VERSION,
+            "kind": kind,
+            "read_at": "",
+            "source": NO_CATALOGUE,
+            "models": [],
+            "exit_status": status,
+            "reason": reason,
+        }
     source = CATALOGUE_SOURCE_LISTING
     reason = ""
     if models is None:
@@ -1400,24 +1541,27 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None):
         "read_at": _utc_now() if now is None else str(now),
         "source": source,
         "models": models,
+        "exit_status": status,
         "reason": reason,
     }
     write_json_owner_only(catalogue_path(root, kind), payload)
     return payload
 
 
-def catalogue_action(root, request, spawn=None):
+def catalogue_action(root, request, spawn=None, resolve=None):
     """`catalogue`: measure one agent's models (`R-OG-20.5`'s Refresh).
 
     A read of the agent's own catalogue, and the one place that may run its
     listing command. It writes the catalogue sidecar and nothing else: no run, no
-    audit row, no provider file.
+    audit row, no provider file. `R-A-62`: the kind is checked against the closed
+    set of agents this console drives, so a path segment cannot become a file name
+    outside `<root>/catalogue/`.
     """
 
     kind = request.get("kind")
-    if not isinstance(kind, str) or not kind or "/" in kind or kind.startswith("."):
-        return {"code": BAD_REQUEST, "reason": "Unknown agent."}
-    payload = agent_catalogue(root, kind, refresh=True, spawn=spawn)
+    if not isinstance(kind, str) or kind not in CATALOGUE_KINDS:
+        return {"code": BAD_REQUEST, "reason": REFUSAL_UNKNOWN_AGENT}
+    payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve)
     return {"code": OK, "kind": kind, "catalogue": payload}
 
 

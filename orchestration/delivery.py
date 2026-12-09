@@ -102,13 +102,43 @@ REFUSAL_BRANCH_NAME = (
 
 
 def _refusable_branch_name(name) -> bool:
-    """Whether `name` must be refused before a child runs (`R-OG-21.1`)."""
+    """Whether `name` must be refused before a child runs (`R-OG-21.1`).
+
+    The shapes `git` itself refuses are decided here, so a refusal never depends on
+    a child's stderr (`F4`): a trailing dot (`task/a.`), an empty component
+    (`task/a//b`), a component beginning with a dot (`task/a/.b`), a component
+    ending in `.lock`, and the separator rules of `BRANCH_NAME_RE`.
+    """
 
     if not name or len(name) > 200 or ".." in name:
         return True
     if name.startswith("-") or name.endswith("/") or name.endswith(".lock"):
         return True
-    return BRANCH_NAME_RE.match(name) is None
+    if BRANCH_NAME_RE.match(name) is None:
+        return True
+    for component in name.split("/"):
+        if not component or component.startswith(".") or component.endswith("."):
+            return True
+        if component.endswith(".lock") or component == "@":
+            return True
+    return False
+
+
+def _ref_format_admits(workspace, name, git) -> bool:
+    """Whether `git check-ref-format --branch` admits `name` (`R-A-61`).
+
+    The clause names that child, so it runs - before any fetch and before the
+    creation, because its verdict is what the clause is about. It is read-only and
+    prints the normalised name, which this build does not use: what it answers is
+    the verdict. A host whose `git` cannot answer leaves the refusal to
+    :func:`_refusable_branch_name`, which carries the same shapes.
+    """
+
+    try:
+        result = git(Path(workspace), "check-ref-format", "--branch", name, check=False)
+    except (OSError, subprocess.SubprocessError, DeliveryError):
+        return True
+    return getattr(result, "returncode", 0) == 0
 
 
 def is_git_repository(workspace, git_fn=None):
@@ -190,6 +220,8 @@ def create_task_branch(workspace, request, run_id=None, name=None, git_fn=None,
         raise DeliveryError(REFUSAL_RUNNING)
     explicit = (name or "").strip()
     if explicit and _refusable_branch_name(explicit):
+        raise DeliveryError(REFUSAL_BRANCH_NAME)
+    if explicit and not _ref_format_admits(workspace, explicit, git):
         raise DeliveryError(REFUSAL_BRANCH_NAME)
     integration = resolve_integration_branch(workspace, git_fn=git)
     base = f"origin/{integration}"

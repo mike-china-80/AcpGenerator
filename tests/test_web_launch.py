@@ -145,6 +145,95 @@ class LaunchSpawnTests(unittest.TestCase):
                 self.assertEqual(reply["code"], bridge.BAD_REQUEST)
         self.assertEqual(calls, [], "a refused choice spawned nothing")
 
+    def write_catalogue(self, kind, models):
+        """One measured catalogue under this root, in the store's own layout."""
+
+        from orchestration import backends
+
+        path = backends.catalogue_path(self.root, kind)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            bridge.json.dumps({
+                "version": backends.CATALOGUE_VERSION,
+                "kind": kind,
+                "read_at": "2026-12-09T10:00:00Z",
+                "source": "listing command",
+                "models": list(models),
+                "exit_status": 0,
+                "reason": "",
+            }),
+            encoding="utf-8",
+        )
+
+    def runs_count(self):
+        from orchestration.state import Store
+
+        store = Store(self.root)
+        try:
+            return len(store.list_runs())
+        finally:
+            store.close()
+
+    def test_a_posted_model_outside_the_catalogue_answers_400_and_creates_no_run(self):
+        """`R-OG-20.5`: a datalist is not a constraint, so the launch refuses the value.
+
+        `F1`: the refusal exists at the launch and not only in the helper a form
+        would call, the sentence names the model, and no child and no run exist
+        after it.
+        """
+
+        self.write_catalogue("vibe", ["large-1"])
+        before = self.runs_count()
+        fake, calls = self.spawn(None)
+        reply = bridge.handle(self.root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "choices": {"plan": {"agent": "vibe", "model": "flash-9"}},
+        }, workspace=self.workspace, spawn=fake)
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertIn("flash-9", reply["reason"])
+        self.assertEqual(len(reply["reason"].splitlines()), 1)
+        self.assertEqual(calls, [], "a refused model spawned nothing")
+        self.assertEqual(self.runs_count(), before, "and created no run")
+
+    def test_a_posted_model_inside_the_catalogue_is_admitted(self):
+        # The paired control for the row above: the same request, one measured
+        # model, reaches the child.
+        self.write_catalogue("vibe", ["large-1"])
+        fake, calls = self.spawn(None)
+        reply = bridge.handle(self.root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "choices": {"plan": {"agent": "vibe", "model": "large-1"}},
+        }, workspace=self.workspace, spawn=fake)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertIn("plan:vibe:large-1", calls[0][0])
+
+    def test_a_role_s_posted_model_outside_the_catalogue_is_refused_too(self):
+        """`R-OG-20.7`: a role's pair takes the same path as a step's (`F1`)."""
+
+        self.write_catalogue("codex", ["gpt-5"])
+        (self.workspace / "agents").mkdir(exist_ok=True)
+        (self.workspace / "agents" / "product_designer.md").write_text(
+            "# Product Designer\n", encoding="utf-8"
+        )
+        fake, calls = self.spawn(None)
+        reply = bridge.handle(self.root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "roles": {"product_designer": {"agent": "codex", "model": "gpt-9"}},
+        }, workspace=self.workspace, spawn=fake)
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertIn("gpt-9", reply["reason"])
+        self.assertEqual(calls, [])
+
+    def test_a_model_with_no_catalogue_measured_refuses_nothing(self):
+        # `RS-265`: *not measured* is never *nothing available*.
+        fake, calls = self.spawn(None)
+        reply = bridge.handle(self.root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "choices": {"plan": {"agent": "vibe", "model": "unmeasured-1"}},
+        }, workspace=self.workspace, spawn=fake)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(len(calls), 1)
+
     def test_an_unconfirmed_launch_spawns_nothing(self):
         fake, calls = self.spawn(None)
         reply = bridge.handle(self.root, {
@@ -337,12 +426,35 @@ class CatalogueTests(unittest.TestCase):
         self.assertIsNone(backends.catalogue_models(self.root, "vibe"))
         self.assertIsNone(backends.select_model("vibe", "anything", available=None)[1])
 
+    def stub_executable(self, mode=0o755):
+        """A real, absolute, executable file for the listing child to resolve to."""
+
+        import os
+        import tempfile as temp
+
+        directory = temp.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / ("opencode.exe" if os.name == "nt" else "opencode")
+        path.write_text("#!/bin/sh\n", encoding="utf-8")
+        path.chmod(mode)
+        return str(path)
+
     def test_only_the_one_verified_listing_command_is_spawned(self):
+        """`R-A-62`: the one listing command, spawned by its absolute path.
+
+        The argv's first word is the resolved executable and not the bare name: a
+        bare name is whatever `PATH` says when the service runs, and the service is
+        not the operator's interactive shell.
+        """
+
         calls = []
+        executable = self.stub_executable()
 
         class Stub:
+            returncode = 0
+
             def __init__(self, *args, **kwargs):
-                calls.append(args[0])
+                calls.append((args[0], kwargs))
 
             def communicate(self, timeout=None):
                 return b"m1\nm2\n", b""
@@ -350,8 +462,139 @@ class CatalogueTests(unittest.TestCase):
         self.assertIsNone(bridge.listing_models("claude", spawn=Stub))
         self.assertIsNone(bridge.listing_models("codex", spawn=Stub))
         self.assertEqual(calls, [], "no subcommand that this host does not have")
-        self.assertEqual(bridge.listing_models("opencode", spawn=Stub), ["m1", "m2"])
-        self.assertEqual(calls, [["opencode", "models"]])
+        self.assertEqual(
+            bridge.listing_models("opencode", spawn=Stub, resolve=lambda name: executable),
+            ["m1", "m2"],
+        )
+        self.assertEqual(calls[0][0], [executable, "models"], "the absolute path, not PATH")
+        self.assertIs(calls[0][1]["stdin"], bridge.subprocess.DEVNULL)
+        self.assertNotIn("shell", calls[0][1])
+
+    def test_an_unresolvable_listing_command_is_not_spawned(self):
+        # `R-A-62`'s paired control: no absolute executable, no child at all.
+        calls = []
+
+        class Stub:
+            def __init__(self, *args, **kwargs):
+                calls.append(args)
+
+        self.assertIsNone(
+            bridge.listing_models("opencode", spawn=Stub, resolve=lambda name: "")
+        )
+        self.assertEqual(calls, [], "an unresolved name never reaches a spawn")
+
+    def test_a_group_or_other_writable_executable_is_refused(self):
+        import os
+
+        if os.name == "nt":
+            self.skipTest("nt reports one mode for every file (BLK-POSIX-MODE)")
+        writable = self.stub_executable(mode=0o775)
+        self.assertFalse(bridge._spawnable(writable))
+        self.assertIsNone(
+            bridge.listing_models("opencode", spawn=lambda *a, **k: None,
+                                  resolve=lambda name: writable)
+        )
+        self.assertTrue(bridge._spawnable(self.stub_executable()))
+
+    def test_the_resolver_finds_the_first_match_on_the_service_path(self):
+        """`R-A-62`, `F3`: the search itself is a row, and a shadowing stub wins.
+
+        `executable_path` is what turns a bare name into the absolute executable the
+        clause names. A directory earlier on `PATH` that carries the same name is
+        the shadowing case: the first match is taken, and nothing later on the path
+        is consulted.
+        """
+
+        import os
+        import tempfile
+
+        first = tempfile.TemporaryDirectory()
+        second = tempfile.TemporaryDirectory()
+        self.addCleanup(first.cleanup)
+        self.addCleanup(second.cleanup)
+        name = "opencode.exe" if os.name == "nt" else "opencode"
+        shadow = Path(first.name) / name
+        shadow.write_text("#!/bin/sh\n", encoding="utf-8")
+        shadow.chmod(0o755)
+        (Path(second.name) / name).write_text("#!/bin/sh\n", encoding="utf-8")
+        environ = {"PATH": os.pathsep.join([first.name, second.name])}
+        self.assertEqual(
+            bridge.executable_path(name, environ=environ, home=first.name),
+            str(shadow),
+        )
+        self.assertEqual(
+            bridge.executable_path(name, environ={"PATH": second.name}, home=first.name),
+            str(Path(second.name) / name),
+        )
+        self.assertEqual(
+            bridge.executable_path("acpgen-no-such-cli", environ=environ, home=first.name), ""
+        )
+
+    def test_the_resolver_searches_the_user_s_install_directory(self):
+        # The service never sees a shell profile: `~/.local/bin` is searched
+        # explicitly, which is where every CLI on this host actually lives.
+        import os
+        import tempfile
+
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        name = "acpgen-stub-cli.exe" if os.name == "nt" else "acpgen-stub-cli"
+        target = Path(home.name) / ".local" / "bin" / name
+        target.parent.mkdir(parents=True)
+        target.write_text("#!/bin/sh\n", encoding="utf-8")
+        target.chmod(0o755)
+        self.assertEqual(
+            bridge.executable_path(name, environ={"PATH": ""}, home=home.name), str(target)
+        )
+
+    def test_a_relative_path_entry_is_not_searched(self):
+        """`A-1`: a relative `PATH` entry resolves against the operator's checkout."""
+
+        import os
+        import tempfile
+
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        relative = Path(home.name) / "bin"
+        relative.mkdir()
+        name = "acpgen-relative-cli.exe" if os.name == "nt" else "acpgen-relative-cli"
+        (relative / name).write_text("#!/bin/sh\n", encoding="utf-8")
+        here = os.getcwd()
+        try:
+            os.chdir(home.name)
+            self.assertEqual(
+                bridge.executable_path(name, environ={"PATH": "bin"}, home=home.name), "",
+                "a relative entry is skipped, so nothing resolves against the cwd",
+            )
+        finally:
+            os.chdir(here)
+        self.assertEqual(
+            bridge.executable_path(name, environ={"PATH": str(relative)}, home=home.name),
+            str(relative / name),
+            "the same directory by its absolute path is searched",
+        )
+
+    def test_an_unknown_catalogue_kind_answers_one_fixed_sentence(self):
+        """`A-4`: the refusal echoes no operand, on either tier."""
+
+        from orchestration.web import views_json
+
+        for kind in ("../../etc/passwd", "oracle", ""):
+            with self.subTest(kind=kind):
+                reply = bridge.catalogue_action(self.root, {"kind": kind})
+                self.assertEqual(reply["reason"], bridge.REFUSAL_UNKNOWN_AGENT)
+                self.assertNotIn("passwd", reply["reason"])
+                with self.assertRaises(ValueError) as caught:
+                    views_json.catalogue(self.root, kind)
+                self.assertEqual(str(caught.exception), bridge.REFUSAL_UNKNOWN_AGENT)
+
+    def test_a_directory_is_not_an_executable(self):
+        import tempfile as temp
+
+        directory = temp.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.assertFalse(bridge._spawnable(directory.name))
+        self.assertFalse(bridge._spawnable("/nonexistent/acpgen-no-such-file"))
 
     def test_the_configuration_form_reads_a_file_and_never_executes(self):
         import json
@@ -363,6 +606,114 @@ class CatalogueTests(unittest.TestCase):
             target.write_text(json.dumps({"models": ["cfg-1", {"id": "cfg-2"}]}), encoding="utf-8")
             self.assertEqual(bridge.config_models("vibe", home=home), ["cfg-1", "cfg-2"])
         self.assertEqual(bridge.config_models("vibe", home="/nonexistent-home"), [])
+
+
+class ListingChildTests(unittest.TestCase):
+    """`R-A-62`: the listing child's exit status is recorded, and it never lies.
+
+    A child that exits non-zero answers no catalogue, whatever it printed, so a
+    probe that errored cannot erase the last measurement; a child that exits zero
+    records its status beside the reading time in the sidecar it writes.
+    """
+
+    def setUp(self):
+        import tempfile
+
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name) / "state"
+        self.root.mkdir()
+        self.executable = self.real_executable()
+
+    def real_executable(self):
+        import os
+        import tempfile
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / ("opencode.exe" if os.name == "nt" else "opencode")
+        path.write_text("#!/bin/sh\n", encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    def spawn(self, output, status):
+        calls = []
+
+        class Child:
+            def __init__(self, argv, **kwargs):
+                calls.append(argv)
+                self.returncode = status
+
+            def communicate(self, timeout=None):
+                return output, b""
+
+        return Child, calls
+
+    def resolve(self, name):
+        return self.executable
+
+    def stored(self, kind="opencode"):
+        from orchestration import backends
+
+        return backends.read_catalogue(self.root, kind)
+
+    def test_a_child_that_exits_zero_records_its_status_with_the_reading(self):
+        spawn, calls = self.spawn(b"m1\nm2\n", 0)
+        payload = bridge.agent_catalogue(
+            self.root, "opencode", refresh=True, spawn=spawn, resolve=self.resolve,
+            now="2026-12-09T10:00:00Z",
+        )
+        self.assertEqual(payload["models"], ["m1", "m2"])
+        self.assertEqual(payload["exit_status"], 0)
+        self.assertEqual(payload["read_at"], "2026-12-09T10:00:00Z")
+        self.assertEqual(self.stored()["exit_status"], 0, "the status reaches the sidecar")
+        self.assertEqual(len(calls), 1)
+
+    def test_a_child_that_fails_writes_no_list_over_the_previous_catalogue(self):
+        spawn, _calls = self.spawn(b"m1\nm2\n", 0)
+        bridge.agent_catalogue(self.root, "opencode", refresh=True, spawn=spawn,
+                               resolve=self.resolve, now="2026-12-09T10:00:00Z")
+        failing, calls = self.spawn(b"garbage\n", 2)
+        payload = bridge.agent_catalogue(self.root, "opencode", refresh=True,
+                                         spawn=failing, resolve=self.resolve,
+                                         now="2026-12-09T11:00:00Z")
+        self.assertEqual(payload["models"], ["m1", "m2"], "the last reading stands")
+        self.assertEqual(payload["exit_status"], 2)
+        self.assertIn("2", payload["reason"])
+        self.assertEqual(len(calls), 1, "one child, one attempt")
+        stored = self.stored()
+        self.assertEqual(stored["models"], ["m1", "m2"], "the sidecar is not overwritten")
+        self.assertEqual(stored["read_at"], "2026-12-09T10:00:00Z",
+                         "a failed read moves no reading time")
+        self.assertNotIn("garbage", bridge.json.dumps(stored))
+
+    def test_a_failure_with_no_previous_reading_states_its_status(self):
+        failing, _calls = self.spawn(b"garbage\n", 3)
+        payload = bridge.agent_catalogue(self.root, "opencode", refresh=True,
+                                         spawn=failing, resolve=self.resolve)
+        self.assertEqual(payload["models"], [])
+        self.assertEqual(payload["exit_status"], 3)
+        self.assertEqual(payload["source"], bridge.NO_CATALOGUE)
+        self.assertIsNone(self.stored(), "nothing was written")
+
+    def test_the_kind_is_a_closed_set_on_the_read_and_the_write_path(self):
+        """`F10`: a URL segment is not a file name, on either tier."""
+
+        from orchestration import backends
+        from orchestration.web import views_json
+
+        for kind in ("..\\..\\x", "../../x", "vibe/../x", "oracle", ""):
+            with self.subTest(kind=kind):
+                with self.assertRaises(ValueError):
+                    backends.catalogue_path(self.root, kind)
+                with self.assertRaises(ValueError):
+                    views_json.catalogue(self.root, kind)
+                reply = bridge.catalogue_action(self.root, {"kind": kind})
+                self.assertEqual(reply["code"], bridge.BAD_REQUEST)
+                self.assertEqual(reply["reason"], "Unknown agent.")
+        self.assertEqual(
+            backends.catalogue_path(self.root, "vibe"), self.root / "catalogue" / "vibe.json"
+        )
 
 
 class RoleSectionTests(unittest.TestCase):

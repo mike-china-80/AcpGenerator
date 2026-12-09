@@ -198,14 +198,19 @@ PROVIDER_LOOKED = (
     "(~/.local/bin, /usr/local/bin)"
 )
 #: The executable the detection looks for, one per card (`R-OG-12.1`, `R-OG-12.8`).
+#: The executable name(s) of each provider's CLI, in the order detection tries
+#: them. `google`'s client ships as `agy` on this host (a single ELF binary whose
+#: own strings name Antigravity), so both names are searched: a card that reads
+#: "Not installed" for an installed client is exactly the defect `R-OG-12.8`
+#: exists to prevent (`F6`, `RS-445`).
 PROVIDER_CLI_NAMES = {
-    "anthropic": "claude",
-    "google": "antigravity",
-    "openai": "codex",
-    "mistral": "vibe",
-    "openrouter": "opencode",
-    "qwen": "qwen",
-    "kimi": "kimi",
+    "anthropic": ("claude",),
+    "google": ("agy", "antigravity"),
+    "openai": ("codex",),
+    "mistral": ("vibe",),
+    "openrouter": ("opencode",),
+    "qwen": ("qwen",),
+    "kimi": ("kimi",),
 }
 #: How to install each CLI, in one sentence the card prints when it is absent
 #: (`R-OG-12.8`'s "how to install it"). A card with no entry says where to read the
@@ -231,22 +236,23 @@ def detect_cli(slug, environ=None, home=None):
     candidate directory: nothing is executed and nothing leaves the machine.
     """
 
-    name = PROVIDER_CLI_NAMES.get(slug)
-    if not name:
+    names = PROVIDER_CLI_NAMES.get(slug) or ()
+    if not names:
         return ""
     environ = os.environ if environ is None else environ
     base = Path(home) if home else Path.home()
     directories = [str(entry) for entry in environ.get("PATH", "").split(os.pathsep) if entry]
     directories += [str(base / ".local" / "bin"), "/usr/local/bin", "/opt/homebrew/bin"]
     suffixes = ("", ".exe") if os.name == "nt" else ("",)
-    for directory in directories:
-        for suffix in suffixes:
-            candidate = Path(directory) / f"{name}{suffix}"
-            try:
-                if candidate.is_file():
-                    return str(candidate)
-            except OSError:
-                continue
+    for name in names:
+        for directory in directories:
+            for suffix in suffixes:
+                candidate = Path(directory) / f"{name}{suffix}"
+                try:
+                    if candidate.is_file():
+                        return str(candidate)
+                except OSError:
+                    continue
     return ""
 
 
@@ -443,10 +449,16 @@ def catalogue(root, kind):
     typed. ``models`` is the measured list - possibly empty - and ``measured`` is
     false when no catalogue was read at all, in which case the field offers the
     agent's default model and states ``reason``.
+
+    `R-A-62`: the kind is one of the closed set of agents this console drives,
+    checked here **and** at the store's own path constructor, so a `..\\..\\` kind
+    answers `400` instead of reading JSON outside `<root>/catalogue/` (`F10`).
     """
 
-    from .. import bridge
+    from .. import backends, bridge
 
+    if kind not in backends.CATALOGUE_KINDS:
+        raise ValueError("Unknown agent.")
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {

@@ -91,13 +91,11 @@ EXPECTED = {
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of
-#: `orchestration.web.server.ROUTE_TABLE`, by method, so a control that names a
-#: route the tier does not serve reddens instead of pointing at a `404`.
-#: The routes a control's `data-route` must resolve to: the mutating rows of
 #: `orchestration.web.server.ROUTE_TABLE`, with the verbs each row serves, written
 #: here independently. A control naming a route the tier does not serve, or a verb
 #: its row does not answer, reddens instead of pointing at a `404` or a
-#: `bad_request` an operator only meets by clicking.
+#: `bad_request` an operator only meets by clicking. `RouteSetTests` compares this
+#: table with the route table in both directions (`F9`).
 VERBS_BY_ROUTE = {
     "/api/runs/{id}/control": ("stop", "resume", "retry"),
     "/api/transcripts/rotate": ("rotate",),
@@ -178,6 +176,88 @@ def disabled_with_reason(body, markup):
     """Whether one control is disabled **and** its reason follows it in text."""
 
     return "disabled" in attributes(markup) and "Disabled:" in body
+
+
+#: The elements this census judges one by one: the four shapes that act, the
+#: `summary` of a disclosure, and the release's own defect shape.
+ONE_BY_ONE = re.compile(
+    r"<(button|select|input|summary|a)\b[^>]*>", re.IGNORECASE
+)
+#: Any element that calls itself inert, whatever its tag: the shape v2.5.0 shipped.
+INERT_ELEMENT = re.compile(
+    r"<([a-z]+)\b[^>]*\bclass=\"[^\"]*\binert-control\b[^\"]*\"[^>]*>", re.IGNORECASE
+)
+
+
+def _candidates(body):
+    """``[(start, tag, markup)]`` for every element the census must judge, in order."""
+
+    found = []
+    for match in ONE_BY_ONE.finditer(body):
+        found.append((match.start(), match.group(1).lower(), match.group(0)))
+    for match in INERT_ELEMENT.finditer(body):
+        found.append((match.start(), match.group(1).lower(), match.group(0)))
+    return sorted(found)
+
+
+def _label(body, start):
+    """The text between one element's start and the next tag, so a plant is named."""
+
+    following = body.find("<", start + 1)
+    return body[start:following if following != -1 else len(body)]
+
+
+def unbound_controls(body):
+    """Every control of one body that neither acts nor says why it cannot (`R-OG-22.1`).
+
+    This is the census **itself**, as one function: the served rows and the planted
+    rows both run it, so a plant cannot pass by being counted without being judged
+    (`F9`). A control is bound when it carries a verb resolving to a declared route
+    that serves that verb, when it is the script's own toggle or one of the dialog's
+    two buttons, when it is a labelled field of a form, or when it is `disabled`
+    with `Disabled: ` in text beside it.
+    """
+
+    found = []
+    labelled = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', body))
+    for start, tag, markup in _candidates(body):
+        found_attributes = attributes(markup)
+        if "inert-control" in found_attributes.get("class", ""):
+            found.append(_label(body, start))
+            continue
+        if found_attributes.get("type") == "hidden":
+            continue
+        if tag == "a" and "data-action" not in found_attributes:
+            continue
+        if "data-action" in found_attributes:
+            route = found_attributes.get("data-route")
+            declared = matching_route(route) if route else None
+            if declared is None or found_attributes["data-action"] not in VERBS_BY_ROUTE[declared]:
+                found.append(_label(body, start))
+            continue
+        if tag == "summary":
+            # A disclosure's summary is bound by the section it opens, and it says
+            # which one: an empty summary is the shape this census refuses.
+            end = body.find("</summary>", start)
+            label = body[start:end] if end != -1 else ""
+            if re.sub(r"<[^>]*>", "", label).strip():
+                continue
+            found.append(_label(body, start))
+            continue
+        if tag == "button":
+            if (found_attributes.get("id") in SCRIPT_TOGGLES
+                    or found_attributes.get("id") in DIALOG_CONTROLS):
+                continue
+            if disabled_with_reason(body, markup):
+                continue
+            found.append(_label(body, start))
+            continue
+        if disabled_with_reason(body, markup):
+            continue
+        if found_attributes.get("id") in labelled:
+            continue
+        found.append(_label(body, start))
+    return found
 
 
 class CensusFixture(unittest.TestCase):
@@ -316,10 +396,21 @@ class CensusTests(CensusFixture):
                 self.assertTrue(reason.strip(), "an exemption states its reason")
 
     def test_a_planted_button_without_a_binding_reddens_the_census(self):
+        """`F9`: the plant is handed to the census, not only to the counter.
+
+        Counting was all this row did, so a planted button could pass by being
+        counted and never judged. It now goes through :func:`unbound_controls` - the
+        function the served rows run - and is named there.
+        """
+
         body = self.body("/providers")
         planted = body.replace("</main>", "<button>Do nothing</button></main>", 1)
         self.assertIn("<button>Do nothing</button>", planted)
         self.assertGreater(len(controls(planted)), EXPECTED["/providers"])
+        self.assertEqual(unbound_controls(body), [], "the shipped page is bound")
+        named = unbound_controls(planted)
+        self.assertEqual(len(named), 1, named)
+        self.assertIn("Do nothing", named[0])
 
     def test_a_planted_inert_control_reddens_the_span_scan(self):
         body = self.body("/providers")
@@ -328,6 +419,32 @@ class CensusTests(CensusFixture):
         )
         self.assertEqual(len(inert_controls(planted)), len(inert_controls(body)) + 1)
         self.assertNotIn("inert:Stop now", CONTROL_ALLOWLIST)
+        named = unbound_controls(planted)
+        self.assertEqual(len(named), 1, named)
+        self.assertIn("Stop now", named[0])
+
+    def test_a_planted_dead_route_reddens_the_census(self):
+        # The third plant: a button that carries a verb and a route no row serves.
+        body = self.body("/providers")
+        planted = body.replace(
+            "</main>",
+            '<button data-action="use" data-route="/api/providers/anthropic/nothing">'
+            "</button></main>",
+            1,
+        )
+        named = unbound_controls(planted)
+        self.assertEqual(len(named), 1, named)
+        self.assertIn("/api/providers/anthropic/nothing", named[0])
+
+    def test_no_page_carries_an_unbound_control(self):
+        """`R-OG-22.4`: the census runs over every page, one function, one verdict."""
+
+        for pattern in PAGES:
+            with self.subTest(page=pattern):
+                body = self.body(pattern)
+                self.assertGreaterEqual(len(controls(body)), EXPECTED[pattern],
+                                        "an empty body cannot pass")
+                self.assertEqual(unbound_controls(body), [])
 
     def test_reinstating_one_allowlist_entry_reddens_without_touching_the_census(self):
         """The paired control for the exemption set: it cannot hide a dead control.
@@ -344,6 +461,39 @@ class CensusTests(CensusFixture):
         self.assertGreater(len(controls(planted)), EXPECTED["/providers"])
         self.assertEqual(inert_controls(planted), inert_controls(body) + [INERT.findall(dead)[0]])
         self.assertIn("inert:Ghost", reinstated)
+
+
+class RouteSetTests(unittest.TestCase):
+    """`R-OG-8.1`, `F9`: the declared verb table **is** the route table's mutations.
+
+    The census resolved `data-route` against a table no row compared with the tier
+    that serves it, so a route added to one and not the other was green. The
+    comparison is an equality over the declared routes, in both directions, with a
+    planted extra and a planted missing row proving it can redden.
+    """
+
+    def mutating(self):
+        return sorted({row[0] for row in server.ROUTE_TABLE if "POST" in row[1]})
+
+    def test_the_declared_routes_are_the_served_mutations(self):
+        self.assertTrue(self.mutating(), "the route table must be read first")
+        self.assertEqual(sorted(VERBS_BY_ROUTE), self.mutating())
+
+    def test_a_planted_extra_route_reddens_the_equality(self):
+        planted = dict(VERBS_BY_ROUTE, **{"/api/planted": ("nothing",)})
+        self.assertNotEqual(sorted(planted), self.mutating())
+
+    def test_a_planted_missing_route_reddens_the_equality(self):
+        planted = {name: verbs for name, verbs in VERBS_BY_ROUTE.items()
+                   if name != "/api/flows"}
+        self.assertNotEqual(sorted(planted), self.mutating())
+        self.assertIn("/api/flows", self.mutating(), "the row is the served one")
+
+    def test_every_declared_route_carries_at_least_one_verb(self):
+        for name, verbs in VERBS_BY_ROUTE.items():
+            with self.subTest(route=name):
+                self.assertTrue(verbs)
+                self.assertEqual(len(set(verbs)), len(verbs), "a verb is stated once")
 
 
 class DeclaredCountTests(CensusFixture):

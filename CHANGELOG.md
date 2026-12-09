@@ -82,6 +82,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The eleven defects the `v2.6.0` review returned are closed (`F1`…`F11`), each
+  with the row that reproduces it: the served launch refuses a posted model
+  outside the agent's measured catalogue with `400` naming it (`R-OG-20.5`); the
+  catalogue's listing child resolves to an absolute executable, records its exit
+  status and never overwrites a measurement with a failed child's output
+  (`R-A-62`); `git check-ref-format --branch` runs as `R-A-61` names it, the four
+  branch-name shapes git refuses are refused before any child, and the concurrency
+  limb is two real creations; every provider-card verb now has an acceptance row
+  through the write service (`tests/test_web_provider_verbs.py`, eighteen rows);
+  the per-provider record of the three usage forms is measured and published; the
+  `v2.5.0` note and release record are restored byte for byte and this release's
+  counts live in its own carriers; the floor is stated as `Ran 1959`, last measured
+  at `v2.5.0`, with this release's verdict owed rather than borrowed; the control
+  census is one function its plants run through, and its declared verb table is
+  compared with the route table both ways; the catalogue kind is checked against a
+  closed set on the read and the write path; and a row asserts both out-of-scope
+  role profiles are unchanged.
 - The questions block prints printable UTF-8 instead of `?` on every accent, and
   still masks the characters that can reorder a row (`R-A-24`, `S1-54`); its width
   is measured in display columns, its closing pair is the clause's two lines of 59

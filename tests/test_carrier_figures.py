@@ -19,6 +19,7 @@ literals in `tests/support/contracts.py` (`RD-279`).
 import hashlib
 import ast
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -35,9 +36,23 @@ from orchestration import delivery, pins  # noqa: E402
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
 WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
 MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
-RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
-NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
-REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+
+#: **This release's** carriers (`F7`, `RD-505`): the three documents whose figures
+#: regenerate here. The v2.5.0 note and release record keep their own figures -
+#: restored to the ones they were published with - and their own review's finding
+#: rows; a figure this branch changed belongs in a v2.6.0 carrier, not in the
+#: record of a shipped release.
+RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.6.0.md"
+NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.6.0.md"
+REGISTER = REPO_ROOT / "docs" / "tasks" / "run-054582fed0fe-decisions.md"
+
+#: The v2.5.0 carriers: the review register that carries `RF-1`…`RF-21`, and the
+#: two documents that must state every one of them. That review's findings are its
+#: own record, so the id-set rows read these and never this release's documents.
+V250_REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+V250_NOTE = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
+V250_RELEASE = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
+
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
 FLOOR_MODULE = TESTS_DIR / "test_v250_floor.py"
 
@@ -259,17 +274,22 @@ class FindingIdSetTests(unittest.TestCase):
     `RF-1`…`RF-19` and the release six of them, so the two findings that decided
     `I2a`'s and `I7`'s own status had no row in the documents they block. One
     command now reads all three.
+
+    `F7` (`RD-505`): the three documents are the **v2.5.0** carriers of that review.
+    This release's finding ids are `F1`…`F11` of its own review, and they are read
+    by `tests/test_release_docs.py` and the register; a v2.6.0 note that had to
+    restate `RF-1`…`RF-21` would be publishing another release's review.
     """
 
     def readings(self):
         """``document -> {RF-n}``, the register first."""
         return {
             path.name: set(FINDING_RE.findall(path.read_text(encoding="utf-8")))
-            for path in (REGISTER, NOTE_DOCUMENT, RELEASE_DOCUMENT)
+            for path in (V250_REGISTER, V250_NOTE, V250_RELEASE)
         }
 
     def test_the_register_carries_every_finding_of_the_review(self):
-        register = self.readings()[REGISTER.name]
+        register = self.readings()[V250_REGISTER.name]
         self.assertEqual(
             sorted(register, key=finding_number),
             [f"RF-{number}" for number in range(1, contracts.REVIEW_FINDINGS + 1)],
@@ -277,7 +297,7 @@ class FindingIdSetTests(unittest.TestCase):
         )
 
     def test_every_document_states_the_register_s_id_set(self):
-        register = self.readings()[REGISTER.name]
+        register = self.readings()[V250_REGISTER.name]
         for name, found in self.readings().items():
             with self.subTest(document=name):
                 self.assertEqual(
@@ -289,8 +309,8 @@ class FindingIdSetTests(unittest.TestCase):
     def test_a_dropped_row_reddens_the_equality(self):
         # The paired control: the note without its `RF-20` row is one id short,
         # which is exactly the state this class was written for.
-        register = self.readings()[REGISTER.name]
-        planted = set(FINDING_RE.findall(NOTE_DOCUMENT.read_text(encoding="utf-8")))
+        register = self.readings()[V250_REGISTER.name]
+        planted = set(FINDING_RE.findall(V250_NOTE.read_text(encoding="utf-8")))
         planted.discard("RF-20")
         self.assertNotEqual(
             sorted(planted, key=finding_number), sorted(register, key=finding_number)
@@ -425,7 +445,8 @@ class CitationAnchorTests(unittest.TestCase):
     ANCHOR = re.compile(r"\b([\w/]+\.py):(\d+)(?:-(\d+))?")
 
     #: The documents whose anchors this row resolves.
-    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, CHANGELOG)
+    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, V250_NOTE,
+                 V250_RELEASE, V250_REGISTER, CHANGELOG)
 
     #: Where a bare module name is looked up, in this order, so a name carried by
     #: two directories resolves the same way on every run.
@@ -468,7 +489,7 @@ class CitationAnchorTests(unittest.TestCase):
         # The paired control: the note's live anchor in `tests/test_web_service.py`
         # moved past the end of that module reddens this row, and so does a module
         # name the tree does not carry.
-        text = read(NOTE_DOCUMENT)
+        text = read(V250_NOTE)
         self.assertIn("tests/test_web_service.py:1108-1111", text)
         planted = text.replace(
             "tests/test_web_service.py:1108-1111", "tests/test_web_service.py:11088", 1
@@ -630,3 +651,60 @@ class CensusTableFigureTests(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertEqual(figures[module], 999)
                 self.assertNotEqual(census_of(module), figures[module])
+
+
+class ShippedRecordTests(unittest.TestCase):
+    """`F7`: a shipped release record keeps the figures it was published with.
+
+    `W10` of the first attempt rewrote the `v2.5.0` task note and release record
+    with this run's counts - `test_web_launch` 30, `test_orchestration_questions`
+    45, `test_web_hygiene` 48, `test_web_routes` 34, `test_web_usage` 51,
+    `test_orchestration_choices` 31 - figures never true of `v2.5.0`. The two files
+    are restored and read back from the commit this branch forked from, so a later
+    landing cannot restate them again (`RD-505`).
+    """
+
+    #: The implementation base of v2.6.0: the state both documents were published in.
+    BASE = "c9d96be"
+
+    def blob(self, path):
+        """The committed text of ``path`` at :data:`BASE`, or ``None``."""
+
+        try:
+            result = subprocess.run(
+                ["git", "show", f"{self.BASE}:{path}"],
+                cwd=str(REPO_ROOT), capture_output=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        return result.stdout.decode("utf-8", "replace")
+
+    def test_both_v2_5_0_documents_are_the_ones_that_were_published(self):
+        for path in ("docs/tasks/orchestrator-gui-v2.5.0.md", "docs/releases/v2.5.0.md"):
+            committed = self.blob(path)
+            if committed is None:
+                self.skipTest("this checkout carries no git history to compare with")
+            with self.subTest(path=path):
+                self.assertEqual(read(REPO_ROOT / path), committed,
+                                 f"{path} is a shipped record and does not move")
+
+    def test_this_release_s_counts_are_not_in_the_shipped_record(self):
+        shipped = read(V250_NOTE) + read(V250_RELEASE)
+        for figure in ("`test_web_launch` 30", "`test_web_launch` 41",
+                       "`test_web_controls` 19", "`test_web_provider_verbs` 18"):
+            with self.subTest(figure=figure):
+                self.assertNotIn(figure, shipped,
+                                 "this release's counts belong in its own carriers")
+
+    def test_a_planted_count_reddens_the_restoration(self):
+        # The paired control: the shipped row with this run's number in it is
+        # exactly what `W10` wrote, and it fails the equality above.
+        committed = self.blob("docs/tasks/orchestrator-gui-v2.5.0.md")
+        if committed is None:
+            self.skipTest("this checkout carries no git history to compare with")
+        planted = committed.replace("| `test_web_launch` | 17 OK |",
+                                    "| `test_web_launch` | 30 OK |", 1)
+        self.assertNotEqual(planted, committed, "the plant must change the text")
+        self.assertNotEqual(read(V250_NOTE), planted)
