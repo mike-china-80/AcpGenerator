@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-46` ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
+| `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
 | `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
 
 ## Comment ça tourne

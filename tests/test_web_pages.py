@@ -58,6 +58,13 @@ DOCUMENTS = (
 HEADING = re.compile(r"<h([1-6])[ >]")
 SUBRESOURCE = re.compile(r'(?:src|href)="([^"]+)"')
 TABINDEX = re.compile(r'tabindex="(-?\d+)"')
+TABLE_BLOCK = re.compile(r"<table>(.*?)</table>", re.S)
+TABLE_ROW = re.compile(r"<tr>(.*?)</tr>", re.S)
+COLUMN_HEAD = re.compile(r"<th[^>]*>")
+COLUMN_CELL = re.compile(r"<td([^>]*)>")
+COLSPAN = re.compile(r'colspan="(\d+)"')
+LABEL_FOR = re.compile(r'<label[^>]*\bfor="([^"]+)"')
+IDENTIFIER = re.compile(r'\bid="([^"]+)"')
 
 
 def page_rows():
@@ -538,6 +545,160 @@ class RendererUnitTests(unittest.TestCase):
                 self.assertTrue(sentence.endswith("."), sentence)
                 self.assertLess(len(sentence), 120)
                 self.assertNotIn("/", sentence, "no path in a rendered failure")
+
+
+def table_parity(markup):
+    """Each served table as `(headers, [cells per row])`, colspan counted (`RF-14`).
+
+    The counts are the ones a reader sees: a row of six cells under a header row
+    of five leaves one column unlabelled, and a row that spans six cells under six
+    headers is whole. Only `<table>` blocks are read, so a layout `<td>` elsewhere
+    cannot mask a broken table.
+    """
+
+    tables = []
+    for block in TABLE_BLOCK.findall(markup):
+        rows = TABLE_ROW.findall(block)
+        if not rows:
+            continue
+        headers = len(COLUMN_HEAD.findall(rows[0]))
+        cells = [
+            sum(
+                int(COLSPAN.search(cell).group(1)) if COLSPAN.search(cell) else 1
+                for cell in COLUMN_CELL.findall(row)
+            )
+            for row in rows[1:]
+        ]
+        tables.append((headers, cells))
+    return tables
+
+
+class TableParityTests(unittest.TestCase):
+    """`R-OG-19.1`, `R-OG-20.3`: every served cell sits under a declared header.
+
+    `RF-14` is the defect this class prevents: the `I4b` pair was served in a
+    sixth cell of the step row while the header row still declared five, so the
+    page answered "who produced this attempt" in an unlabelled column.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=2, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_every_table_cell_sits_under_a_declared_header(self):
+        seen = 0
+        for pattern, _title, _refresh in live_documents():
+            path = fill(pattern, self.run_id)
+            status, _headers, body = self.running.get(path)
+            self.assertEqual(status, 200, path)
+            for index, (headers, cells) in enumerate(table_parity(body)):
+                seen += 1
+                with self.subTest(document=path, table=index):
+                    self.assertGreater(headers, 0, "a table without a header row")
+                    self.assertEqual(set(cells), {headers}, "a cell outside the header set")
+        self.assertGreaterEqual(seen, 3, "the scan must see the tables it measures")
+
+    def test_the_run_page_names_the_pair_under_its_own_header(self):
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        self.assertIn('<th scope="col">Agent and model</th>', body)
+        self.assertEqual(body.count('<th scope="col">'), 6, "one header per step column")
+        self.assertIn(f'data-choice-for="{self.run_id}/', body)
+
+    def test_a_header_removed_from_the_same_page_reddens_the_scan(self):
+        # The paired control: the served bytes with one header struck are the
+        # `RF-14` page, and the scan above must call it unequal.
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        planted = body.replace('<th scope="col">Agent and model</th>', "", 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        headers, cells = table_parity(planted)[0]
+        self.assertEqual(headers, 5)
+        self.assertEqual(cells, [6, 6, 6, 6, 6, 6])
+        self.assertNotEqual(set(cells), {headers})
+
+    def test_the_no_step_table_spans_its_whole_header_row(self):
+        """The other branch of the same table (`RF-14`): six columns, not five."""
+
+        import tempfile
+
+        from orchestration import state
+        from orchestration.web import server as web_server
+
+        with tempfile.TemporaryDirectory() as scratch:
+            store = state.Store(Path(scratch) / "state")
+            try:
+                run_id = store.create("vibe", "a request", [])
+                body = web_server.render_run_page(store, run_id, "127.0.0.1:1", "DEGRADED")
+            finally:
+                store.close()
+        headers, cells = table_parity(body)[0]
+        self.assertEqual(headers, 6)
+        self.assertEqual(cells, [6], "the empty state spans the whole header row")
+        self.assertIn("No steps recorded.", body)
+
+    def test_a_short_empty_state_reddens_the_same_scan(self):
+        # The paired control: a `colspan="4"` empty state is one cell short of
+        # the header row, and the parity above must call it unequal.
+        import tempfile
+
+        from orchestration import state
+        from orchestration.web import server as web_server
+
+        with tempfile.TemporaryDirectory() as scratch:
+            store = state.Store(Path(scratch) / "state")
+            try:
+                run_id = store.create("vibe", "a request", [])
+                body = web_server.render_run_page(store, run_id, "127.0.0.1:1", "DEGRADED")
+            finally:
+                store.close()
+        planted = body.replace('colspan="6"', 'colspan="4"', 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        headers, cells = table_parity(planted)[0]
+        self.assertEqual(cells, [4])
+        self.assertNotEqual(set(cells), {headers})
+
+
+class LabelBindingTests(unittest.TestCase):
+    """`R-OG-20.2`: every `<label for>` names a control that the page carries.
+
+    `RF-19` is the gap this class closes: a `for` re-pointed at an identifier no
+    control carries left the launch suite green, so the visible label and the
+    field it names could drift apart unnoticed.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=2, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_every_label_names_a_control_on_its_own_page(self):
+        labelled = 0
+        for pattern, _title, _refresh in live_documents():
+            path = fill(pattern, self.run_id)
+            status, _headers, body = self.running.get(path)
+            self.assertEqual(status, 200, path)
+            identifiers = set(IDENTIFIER.findall(body))
+            for target in LABEL_FOR.findall(body):
+                labelled += 1
+                with self.subTest(document=path, label=target):
+                    self.assertIn(target, identifiers, "a label naming no control")
+        self.assertGreaterEqual(labelled, 15, "the launch page alone carries fifteen")
+
+    def test_a_re_pointed_label_reddens_the_scan(self):
+        _status, _headers, body = self.running.get("/launch")
+        planted = body.replace('for="apply-to-all"', 'for="apply-to-all-x"', 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        identifiers = set(IDENTIFIER.findall(planted))
+        self.assertNotIn("apply-to-all-x", identifiers)
+        self.assertIn("apply-to-all-x", LABEL_FOR.findall(planted))
 
 
 if __name__ == "__main__":

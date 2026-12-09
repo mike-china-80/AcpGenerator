@@ -4,9 +4,11 @@
 It would let a commit delete sixteen hundred tests and stay green. This module is
 the release's own floor: the gate interpreter collected **1723** tests at
 `762b96e` (3.14.10, `Ran 1723 ... OK`), **1802** at the `I2a`/`I2b` landing
-(`Ran 1802 ... OK`), **1834** at `I3` (`Ran 1834 ... OK`) and **1918** at the
-landing that closes `I1`, `I4a`, `I4b`, `I5` and `I6`, and this landing raises
-that figure with each increment.
+(`Ran 1802 ... OK`), **1834** at `I3` (`Ran 1834 ... OK`), **1918** at the
+landing that closes `I1`, `I4a`, `I4b`, `I5` and `I6`, and **1930** at the
+landing that closes the second review's five blocking findings - with the ten
+tests those closures add - and this landing raises that figure with each
+increment.
 
 Two readings, kept apart on purpose (`L8`):
 
@@ -14,12 +16,12 @@ Two readings, kept apart on purpose (`L8`):
   interpreter. It is recorded in the note, never re-derived here;
 * the **census** below counts the test methods the tree carries by scanning the
   files, so it needs no import and no second discovery. It reads `def test_`
-  definitions on disk: **1723** at `762b96e`, **1834** at `c41d77c` and **1918**
-  at this release's last landing - the same numbers the runner reports at those
-  commits (`RF-8` corrected the earlier note that claimed a 1726/1723 gap which
-  did not exist). A deleted test reddens it; a test the loader cannot import is
-  counted here and not by the runner, and the gate row says which interpreter it
-  was measured on.
+  definitions on disk: **1723** at `762b96e`, **1834** at `c41d77c`, **1918** at
+  the previous landing and **1930** at this release's last landing - the same
+  numbers the runner reports at those commits (`RF-8` corrected the earlier note
+  that claimed a 1726/1723 gap which did not exist). A deleted test reddens it; a
+  test the loader cannot import is counted here and not by the runner, and the
+  gate row says which interpreter it was measured on.
 
 The census interpreter is not a verdict (`RD-293`): `/usr/bin/python3` 3.11.16
 collects fewer modules (the `ruamel` peers are absent), so a floor asserted there
@@ -75,7 +77,7 @@ class SuiteFloorTests(unittest.TestCase):
         self.total, self.files = scan_test_methods(TESTS_DIR)
 
     def test_the_floor_is_the_release_figure(self):
-        self.assertEqual(FLOOR, 1918, "the floor is the release's own count")
+        self.assertEqual(FLOOR, 1930, "the floor is the release's own count")
 
     def test_the_tree_carries_at_least_the_floor(self):
         if sys.version_info[:2] < tuple(int(part) for part in GATE_INTERPRETER.split(".")):

@@ -548,9 +548,9 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
-        '<th scope="col">Started</th>'
+        '<th scope="col">Started</th><th scope="col">Agent and model</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="5">No steps recorded.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)

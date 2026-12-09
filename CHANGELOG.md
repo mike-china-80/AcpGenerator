@@ -66,6 +66,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The run page's step table declares one header per cell (`I4b`, `RF-14`): the
+  `data-choice-for` column that names each attempt's pair now sits under
+  `Agent and model`, so six cells stand under six `<th scope="col">` headers
+  instead of five, and `tests/test_web_pages.py` asserts header/cell parity on
+  every served table, reddens when the header is struck, and resolves every
+  `<label for>` to a control identifier (`RF-19`, `RS-308`, `RS-310`).
+- The release record's verification table regenerates (`I7`, `RF-12`): the
+  specification gate row read 45/12 where the tree collects 44/11, and no row of
+  `tests/test_carrier_figures.py` re-read them. That module now parses
+  `docs/releases/v2.5.0.md`'s verification table and compares every module count
+  with what the runner collects, so a changed digit reddens it (`RS-309`).
+- The task note's `I1` rows state what their commands print (`RF-13`, `RF-18`):
+  `Ran 69` for the runtime and server modules, and one production `.heartbeat(`
+  line at `orchestration/state.py:1279` with its `with Heartbeat(...)` caller at
+  `orchestration/__main__.py:562`.
+- The request document and its mirror name the amendment set the run actually
+  wrote (`RF-16`): the `v2.5.0` row reads `S1-42` to `S1-48` in three writes in
+  both languages, and `tests/test_carrier_figures.py` holds the row to
+  `contracts.LAST_S1_ITEM` (`RS-312`).
 - One command serves the page and its actions without leaving a thread behind
   (`R-OG-16`, `I1`): `main()` stops and joins the page's write service in a
   `finally`, a `ServiceThread` that never bound removes no endpoint byte - so a

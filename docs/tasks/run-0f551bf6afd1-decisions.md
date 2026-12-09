@@ -346,6 +346,36 @@ gates at one SHA), `RS-279` (the inverted refusal scan and its plants),
 
 ---
 
+## 3e. This attempt's decisions: closing the five blocking findings
+
+Phase `dev`, so every row below is the most prudent reversible option and no
+question was put to the operator (`agents/team_lead.md` rule 10). Each closure is
+a re-run of the reproduction the review recorded, at this attempt's commit (`L17`),
+and each is reproduced in the task note's own table.
+
+| ID | Choice | Reason | Question for the operator | Reservation |
+| --- | --- | --- | --- | --- |
+| RD-335 | `RF-14` is closed in the code: the run page's step table ships a sixth `<th scope="col">Agent and model</th>` and the empty-state row spans six, with `TableParityTests` asserting header/cell parity on every served table and reddening when that one header is struck | a page that answers "who produced this attempt" in an unlabelled column states the pair where a reader cannot find it; the row is the `L11` closed-set discipline applied to a header set | — | RS-308 closed |
+| RD-336 | `RF-19` is closed in the same commit: `LabelBindingTests` resolves every `<label for>` on every served document to an `id` the page carries, with the re-pointed-`for` plant | it is the same class of unlabelled/unbound control, it costs one scan, and the implement step can fix it (`L16`) | — | RS-310 closed |
+| RD-337 | `RF-12` is closed by shipping the measured figures (**44** and **16**, not 45 and 12) and by adding `ReleaseDocumentFigureTests`, which parses `docs/releases/v2.5.0.md`'s verification table, collects every module it names and compares the count | a figure with no command is the `L1` class; the expected value is now the runner's own collection, never a number read from the document | — | RS-309 closed |
+| RD-338 | `RF-13` and `RF-18` are closed by re-measuring both readings: `Ran 69`, `OK (skipped=4)` for the runtime and server modules, and one production `.heartbeat(` line at `orchestration/state.py:1279` with its `with Heartbeat(...)` caller at `orchestration/__main__.py:562` | both rows state a figure their own command contradicts, which is the defect the carrier exists to prevent | — | — |
+| RD-339 | `RF-15` is closed by the note's per-module 3.11.16 census: one row per module, each with its reading, its cause and its `BLK-`/`RS-` id, measured module by module at this commit | a discover-level number answers one figure for two causes (22 import failures, 25 runtime failures); `RS-271`'s reopen condition asks for the table | — | `RS-271` narrowed to `RS-313` |
+| RD-340 | `RF-16` is closed by naming the run's own amendment set, `S1-42` to `S1-48` in three writes, in `spec/orchestrator_gui.md:123` and `spec/orchestrator_gui.fr.md:134`, with a carrier row holding both to `contracts.LAST_S1_ITEM` | the request document is the scope of the run and must not name a set the tree has outgrown; this is a working-spec row, **not** the authority, so no pin moves | — | RS-312 closed |
+| RD-341 | `RF-17` stays open: `S1-48`'s second regeneration command remains `grep -c '^orchestration/web/*.py'`, which reads 0 where the figure is 7 | correcting it is a fourth authority write inside this run; that voids the ITSO verdict issued at the third blob and no verdict can be re-issued before the review phase, so fixing it would leave the release worse than leaving it recorded. The review classified it **not blocking** | (next run) correct the pattern in the authority, or drop the command and keep the figure | RS-301 open |
+| RD-342 | The note and the release document state the ITSO verdict as **issued and withheld** at the `S1-48` blob (`RD-331`), not "owed", and the suite floor rises from 1918 to the measured **1930** in `contracts.SUITE_FLOOR` and in `test_v250_floor.py`'s own literal | two documents claimed a verdict that exists, and a floor left at 1918 would let this run's twelve new tests be deleted silently (`L11`) | — | — |
+| RD-343 | This attempt writes no byte of `old_spec/acpgen_and_monitor.spec`: the blob is `2d27b805…f192` / 4702 on disk and at `3197e76`, `pins.verdict()` reads `pinned`, and the spec gate is green at that blob | `RD-333`'s precedent: a fourth write voids the verdict the previous review issued; the one `spec/` write here is the request document's version row, which no pin covers | — | RS-301 |
+
+Reservations this attempt opens or changes:
+
+| ID | Finding | Owner | Reopen condition |
+| --- | --- | --- | --- |
+| RS-313 | The `503` refusal rows of `tests/test_web_security.py` assume a host whose service cannot bind: on 3.11.16 the endpoint binds and the same rows read `200`/`400`/`409`, so three subtests and two neighbours fail there | tester | the rows pass on an interpreter where the service binds, or they skip with `BLK-AF-UNIX` named (the `RS-276` limb restated for the test set) |
+| RS-271 | narrowed: the per-module census table now exists in the note; what remains open is that the census is taken module by module because a discover-level number cannot separate the 22 import failures from the 25 runtime failures | tester | a discover-level reading with a per-module cause map at one commit |
+| RS-308, RS-309, RS-310, RS-311, RS-312 | closed by this attempt: header/cell parity, the release-table carrier row, the label-binding scan, the census table and the request document's amendment set | — | each reopens on a changed digit, a struck header, a re-pointed `for`, a missing census row or a stale version row |
+| RS-301 | still open (`RF-17`): `S1-48`'s second regeneration command reads 0 where the figure is 7 | spec_specialist | both commands named in the clause reproduce 7 and 24 at the next blob |
+
+---
+
 ## 4. What this file does not decide
 
 The `prod` answers to the questions above; the twelve typed-request, `nt`,
