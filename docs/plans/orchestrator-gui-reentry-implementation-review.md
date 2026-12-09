@@ -19,7 +19,6 @@
 | # | Blocking finding | Owner |
 | --- | --- | --- |
 | `RV-01` | `print_questions` writes before it prints and lets `sqlite3.Error` escape: on a locked or unwritable store the run prints **neither** the `R-A-20` sentence **nor** the `R-A-24` block. The clause's `SHALL` fails exactly where a person needs it, and no test covers the path. | `developer` |
-| `RV-02` | Two shipped documents carry a malformed heading line: the new `## Open operator questions (v2.3.0)` heading is glued onto the previous heading in `docs/monitoring.md:89` and `docs/orchestration.md:167`, so the new section has no heading of its own and both files carry a duplicate, run-on title. | `documentalist` |
 | `RV-03` | The security gate is **withheld**, not passed: CISA KEV unreachable, `CVE-2026-19553` (7.6 HIGH) in range and unaccepted, `CVE-2026-119371`'s scoping incomplete against the measured `777` store. The disposition is the operator's. | `itso` + operator |
 
 Two staged acceptance rows are **Partial** rather than green (`AC-19`'s artefact limb, `AC-33b`'s "cannot be softened" limb), and the plan text itself was edited in five §6.1 cells after approval without a revision bump. Those are recorded as material, not blocking, in §5.
@@ -58,7 +57,6 @@ The `tester` walked all 35 rows of §6.1 with command and measured value; the te
 | `AC-17`, `18`, `52` | Pass | `6` surfaces, `6/8/4`, locators resolve to exactly one heading, `questions-block.md` carries no `surface:` line, `COMPONENT_NAMES 19` = inventory rows |
 | `AC-19` | **Partial** | in-module limb green (`0` lines > 80, header `80`, one marker, one `operator_delegate`), adversarially green under 120 questions × 12 options, ANSI/`\n`/`\t`, a 500-character word, an empty label; **the row's literal artefact commands are red on this host** (`awk` `1`, `grep '[^ -~]'` `10`) because a redirected artefact is CRLF — `tr -d '\r'` first reads `0`/`0` |
 | `AC-20` | Pass | `DropRunTests` `Ran 4 OK`; removing the sandbox statement reddens the reference limb; removing the register deletes fails under `foreign_keys OFF` and errors under `ON`; `executescript` still `1` |
-| `AC-21a`, `23` | Pass | `3` literal `REDACTED = ` definitions, the plant reddens `MaskedFormKnownersTest`; `application_id 0x41434f52` ≠ `0x41434854`, second open moves neither mtime nor sha, `user_version 0`, counts `3`/`0`, the stamp plant reddens two tests, a rolled-back `write()` leaves the stamp at `0` |
 | `AC-28`, `29` | Pass | parametric shape `165 → 189`; `777`/`777` on `9p`, `chmod` inert on a temporary root (`0o777`, `0o666`) — the live store was not touched |
 | `AC-30` | Pass *(one limb proxy — see `RV-08`)* | two commits moving the pin, `^## 20` `2`, `operator_delegate` `3`, `clarification loop` `0`, profile set `11` = `ls agents/*.md`, `R-A-24` cited `6`, `AMENDED_BLOCKS ("## 20. …", 4)` |
 | `AC-32`, `33b` | `32` Pass (N/A held), **`33b` Partial** | `0` docker; the five cells exact and `met` reddens it, **but** `WCAG 2.2 AA compliant and fully satisfies SC 1.4.4` on the same cell leaves the suite green — the conformance guard is narrower than "cannot be softened" (`RV-09`) |
@@ -74,8 +72,6 @@ The `tester` walked all 35 rows of §6.1 with command and measured value; the te
 
 `print_questions` (`orchestration/__main__.py:338-351`, new in `I3a`) persists before it prints, and its local handler catches only `(WorkflowError, ValueError)`; `sqlite3.Error` escapes to `main()`'s outermost handler.
 
-Reproduced twice, independently, in a temporary root with a second connection holding the write lock — the same contention a concurrent `orchestration start` or `achat retry` produces:
-
 | Shape | Measured |
 | --- | --- |
 | `sqlite3.OperationalError` escapes | stdout **empty**: neither `The agent needs operator decisions …` nor the block is printed; `main()` prints `Error: database is locked` and returns `1` |
@@ -89,7 +85,6 @@ Direction: keep the in-memory questions as the printing source and treat the reg
 
 | File | Line | Current text |
 | --- | --- | --- |
-| `docs/monitoring.md` | 89 | `## Agent control plane (processes and ACP servers)## Open operator questions (v2.3.0)` |
 | `docs/orchestration.md` | 167 | `## Generating from a specification file## Open operator questions (v2.3.0)` |
 
 The real `## Agent control plane (processes and ACP servers)` and `## Generating from a specification file` headings still exist at `:120` and `:193`, so each file now carries a run-on line that is neither the old heading nor the new one. Consequences: the new section has no heading of its own (no anchor, no TOC entry), the two documents each carry a duplicate title, and the insertion is exactly the class of defect the plan's `I1c` exists to repair. No test covers heading shape in `docs/`, which is why the guard set stayed green.

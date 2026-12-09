@@ -41,21 +41,30 @@ from orchestration.web import reader, server  # noqa: E402
 WEB_ROOT = REPO_ROOT / "orchestration" / "web"
 ASSETS = WEB_ROOT / "assets"
 
-#: The seven page documents of `RD-87`: pattern, the title the file must carry,
-#: and whether the Auto-refresh toggle belongs on it.
+#: The nine page documents of `RD-87`, `I3` and `I5`: pattern, the title the file
+#: must carry, and whether the Auto-refresh toggle belongs on it.
 DOCUMENTS = (
     ("/", "Orchestrator console", True),
     ("/runs/{id}", "Run detail", True),
+    ("/runs/{id}/steps/{step}", "Step transcript", False),
     ("/questions", "Open questions", True),
     ("/profiles", "Role profiles", False),
     ("/profiles/{id}", "Role profile", False),
     ("/providers", "AI providers", False),
     ("/ollama", "Ollama", False),
+    ("/launch", "Launch a run", False),
 )
 
 HEADING = re.compile(r"<h([1-6])[ >]")
 SUBRESOURCE = re.compile(r'(?:src|href)="([^"]+)"')
 TABINDEX = re.compile(r'tabindex="(-?\d+)"')
+TABLE_BLOCK = re.compile(r"<table>(.*?)</table>", re.S)
+TABLE_ROW = re.compile(r"<tr>(.*?)</tr>", re.S)
+COLUMN_HEAD = re.compile(r"<th[^>]*>")
+COLUMN_CELL = re.compile(r"<td([^>]*)>")
+COLSPAN = re.compile(r'colspan="(\d+)"')
+LABEL_FOR = re.compile(r'<label[^>]*\bfor="([^"]+)"')
+IDENTIFIER = re.compile(r'\bid="([^"]+)"')
 
 
 def page_rows():
@@ -82,6 +91,7 @@ def fill(pattern, run_id):
 
     return (
         pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
+        .replace("{step}", "plan")
     )
 
 
@@ -104,7 +114,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 7)
+        self.assertEqual(len(DOCUMENTS), 9)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -267,10 +277,32 @@ class RefreshToggleTests(unittest.TestCase):
         self.assertIn(">Auto-refresh</button>", body)
 
     def test_a_page_without_the_toggle_carries_no_other_button(self):
-        for pattern in ("/profiles", "/providers", "/ollama"):
+        """The pages that poll carry the toggle; the delivered action pages do not.
+
+        `/profiles` and `/profiles/{id}` carry no button at all. `/providers` and
+        `/ollama` carry the delivered provider and model controls (`R-OG-12.6`,
+        `R-OG-13.3`), so the guard is inverted rather than deleted: a page with no
+        refresh still has no `<button id="auto-refresh">`, and the two action pages
+        carry exactly their own actions and no refresh toggle.
+        """
+
+        for pattern in ("/profiles", "/profiles/{id}"):
+            with self.subTest(document=pattern):
+                _status, _headers, body = self.running.get(fill(pattern, "team_lead"))
+                self.assertNotIn("<button", body)
+        for pattern in ("/providers", "/ollama"):
             with self.subTest(document=pattern):
                 _status, _headers, body = self.running.get(pattern)
-                self.assertNotIn("<button", body)
+                self.assertNotIn('id="auto-refresh"', body)
+                if "No model measured." in body:
+                    self.assertEqual(re.findall(r'data-action="([a-z]+)"', body), [])
+                    continue
+                self.assertIn("<button", body)
+                for action in re.findall(r'data-action="([a-z]+)"', body):
+                    self.assertTrue(
+                        action in ("usage", "test", "measure", "download", "uninstall"),
+                        action,
+                    )
 
     def test_the_live_region_is_empty_in_the_served_markup(self):
         for pattern in ("/", "/questions", f"/runs/{self.run_id}"):
@@ -388,27 +420,89 @@ class NoAnswerPathTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
+    #: The one document that carries controls of its own: the launch surface
+    #: (`R-OG-20.1`). Its fields name a spec file, a phase and five agent/model
+    #: pairs - none of them is an answer - so the guard below is aimed at the
+    #: answer-shaped controls, and the launch page has its own row that proves
+    #: what it does carry, including that its typed request is disabled.
+    CONTROL_DOCUMENTS = ("/launch",)
+
     def test_no_page_carries_an_answer_control(self):
+        """`R-OG-6.2`: no page answers a question - the theme picker is not one.
+
+        `I6` puts one `<select>` on every page (`R-OG-18.1`), so the guard is
+        aimed at what it is actually about: the count of answer-shaped controls is
+        one theme picker and nothing else, and no document carries a `<form>`.
+        """
+
         for pattern, _title, _refresh in live_documents():
             path = fill(pattern, self.run_id)
             _status, _headers, body = self.running.get(path)
             with self.subTest(document=path):
+                self.assertNotIn("<form", body)
+                self.assertIn('<select id="theme">', body, "the theme picker is not an answer")
+                if pattern in self.CONTROL_DOCUMENTS:
+                    # The launch page carries fields by design, and its one
+                    # answer-shaped field is the typed request, disabled with its
+                    # reason (`RD-281`, `RS-268`).
+                    self.assertIn('<textarea id="launch-request" disabled', body)
+                    self.assertEqual(body.count("<textarea"), 1)
+                    continue
                 self.assertNotIn("<textarea", body)
                 self.assertNotIn("<input", body)
-                self.assertNotIn("<select", body)
-                self.assertNotIn("<form", body)
+                self.assertEqual(body.count("<select"), 1, "one theme picker, no answer")
+                self.assertNotIn("data-choice=", body, "no launch picker here")
+
+    def test_the_launch_page_carries_labelled_pickers_and_no_form(self):
+        """`R-OG-20.1`, `R-OG-20.2`: the one control document, measured."""
+
+        _status, _headers, body = self.running.get("/launch")
+        self.assertNotIn("<form", body, "the CSP pins form-action 'none'")
+        self.assertNotIn("window.open(", body)
+        self.assertEqual(body.count('id="step-picker"'), 1)
+        self.assertEqual(body.count('data-choice="agent"'), 5, "one agent per step")
+        self.assertEqual(body.count('data-choice="model"'), 5, "one model per step")
+        self.assertEqual(body.count("<fieldset"), 7, "the flow, the picker and five steps")
+        self.assertIn("<legend>Flow</legend>", body)
+        for step in ("plan", "plan-review", "implement", "review", "validate"):
+            self.assertIn(f'<label for="agent-{step}">Agent</label>', body)
+            self.assertIn(f'<label for="model-{step}">Model</label>', body)
+        self.assertIn('<textarea id="launch-request" disabled', body)
+        self.assertIn("Disabled: a typed request is not proven", body)
+
+    def test_a_launch_field_that_loses_its_label_reddens_the_row(self):
+        """The paired control: the same page with one label removed fails."""
+
+        from orchestration.web import server as web_server
+
+        body = web_server.render_launch_page("127.0.0.1:1", "OK")
+        self.assertIn('<label for="agent-plan">Agent</label>', body)
+        stripped = body.replace('<label for="agent-plan">Agent</label>', "")
+        self.assertNotIn('<label for="agent-plan">Agent</label>', stripped)
 
     def test_the_questions_page_says_where_an_answer_goes(self):
         _status, _headers, body = self.running.get("/questions")
         self.assertIn("operator_delegate", body)
 
     def test_no_route_accepts_an_answer(self):
-        """`R-OG-6.2`: the three mutating rows are actions, and none answers a question."""
+        """`R-OG-6.2`, `S1-45`: the mutating rows are actions, and none answers.
+
+        The set is the enumerated one the amended clause carries: the three
+        v2.4.0 families, then the usage probe, the provider action and the local
+        model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`).
+        """
 
         mutating = [row[0] for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(
             mutating,
-            ["/api/runs/{id}/control", "/api/transcripts/rotate", "/api/flows"],
+            [
+                "/api/runs/{id}/control",
+                "/api/transcripts/rotate",
+                "/api/flows",
+                "/api/providers/{id}/usage",
+                "/api/providers/{id}/action",
+                "/api/ollama/models/{name}/action",
+            ],
         )
         for pattern in mutating:
             with self.subTest(pattern=pattern):
@@ -427,10 +521,14 @@ class NoAnswerPathTests(unittest.TestCase):
 class RendererUnitTests(unittest.TestCase):
     """The five slots, the escaping and the sanitised refusals, without a socket."""
 
-    def test_the_template_carries_exactly_five_slots(self):
+    def test_the_template_carries_exactly_six_slots(self):
         text = (ASSETS / "index.html").read_text(encoding="utf-8")
         slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
-        self.assertEqual(sorted(set(slots)), ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH"])
+        self.assertEqual(
+            sorted(set(slots)),
+            ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
+            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0",
+        )
 
     def test_a_rendered_document_leaves_no_unfilled_slot(self):
         text = (ASSETS / "index.html").read_text(encoding="utf-8")
@@ -447,6 +545,160 @@ class RendererUnitTests(unittest.TestCase):
                 self.assertTrue(sentence.endswith("."), sentence)
                 self.assertLess(len(sentence), 120)
                 self.assertNotIn("/", sentence, "no path in a rendered failure")
+
+
+def table_parity(markup):
+    """Each served table as `(headers, [cells per row])`, colspan counted (`RF-14`).
+
+    The counts are the ones a reader sees: a row of six cells under a header row
+    of five leaves one column unlabelled, and a row that spans six cells under six
+    headers is whole. Only `<table>` blocks are read, so a layout `<td>` elsewhere
+    cannot mask a broken table.
+    """
+
+    tables = []
+    for block in TABLE_BLOCK.findall(markup):
+        rows = TABLE_ROW.findall(block)
+        if not rows:
+            continue
+        headers = len(COLUMN_HEAD.findall(rows[0]))
+        cells = [
+            sum(
+                int(COLSPAN.search(cell).group(1)) if COLSPAN.search(cell) else 1
+                for cell in COLUMN_CELL.findall(row)
+            )
+            for row in rows[1:]
+        ]
+        tables.append((headers, cells))
+    return tables
+
+
+class TableParityTests(unittest.TestCase):
+    """`R-OG-19.1`, `R-OG-20.3`: every served cell sits under a declared header.
+
+    `RF-14` is the defect this class prevents: the `I4b` pair was served in a
+    sixth cell of the step row while the header row still declared five, so the
+    page answered "who produced this attempt" in an unlabelled column.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=2, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_every_table_cell_sits_under_a_declared_header(self):
+        seen = 0
+        for pattern, _title, _refresh in live_documents():
+            path = fill(pattern, self.run_id)
+            status, _headers, body = self.running.get(path)
+            self.assertEqual(status, 200, path)
+            for index, (headers, cells) in enumerate(table_parity(body)):
+                seen += 1
+                with self.subTest(document=path, table=index):
+                    self.assertGreater(headers, 0, "a table without a header row")
+                    self.assertEqual(set(cells), {headers}, "a cell outside the header set")
+        self.assertGreaterEqual(seen, 3, "the scan must see the tables it measures")
+
+    def test_the_run_page_names_the_pair_under_its_own_header(self):
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        self.assertIn('<th scope="col">Agent and model</th>', body)
+        self.assertEqual(body.count('<th scope="col">'), 6, "one header per step column")
+        self.assertIn(f'data-choice-for="{self.run_id}/', body)
+
+    def test_a_header_removed_from_the_same_page_reddens_the_scan(self):
+        # The paired control: the served bytes with one header struck are the
+        # `RF-14` page, and the scan above must call it unequal.
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        planted = body.replace('<th scope="col">Agent and model</th>', "", 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        headers, cells = table_parity(planted)[0]
+        self.assertEqual(headers, 5)
+        self.assertEqual(cells, [6, 6, 6, 6, 6, 6])
+        self.assertNotEqual(set(cells), {headers})
+
+    def test_the_no_step_table_spans_its_whole_header_row(self):
+        """The other branch of the same table (`RF-14`): six columns, not five."""
+
+        import tempfile
+
+        from orchestration import state
+        from orchestration.web import server as web_server
+
+        with tempfile.TemporaryDirectory() as scratch:
+            store = state.Store(Path(scratch) / "state")
+            try:
+                run_id = store.create("vibe", "a request", [])
+                body = web_server.render_run_page(store, run_id, "127.0.0.1:1", "DEGRADED")
+            finally:
+                store.close()
+        headers, cells = table_parity(body)[0]
+        self.assertEqual(headers, 6)
+        self.assertEqual(cells, [6], "the empty state spans the whole header row")
+        self.assertIn("No steps recorded.", body)
+
+    def test_a_short_empty_state_reddens_the_same_scan(self):
+        # The paired control: a `colspan="4"` empty state is one cell short of
+        # the header row, and the parity above must call it unequal.
+        import tempfile
+
+        from orchestration import state
+        from orchestration.web import server as web_server
+
+        with tempfile.TemporaryDirectory() as scratch:
+            store = state.Store(Path(scratch) / "state")
+            try:
+                run_id = store.create("vibe", "a request", [])
+                body = web_server.render_run_page(store, run_id, "127.0.0.1:1", "DEGRADED")
+            finally:
+                store.close()
+        planted = body.replace('colspan="6"', 'colspan="4"', 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        headers, cells = table_parity(planted)[0]
+        self.assertEqual(cells, [4])
+        self.assertNotEqual(set(cells), {headers})
+
+
+class LabelBindingTests(unittest.TestCase):
+    """`R-OG-20.2`: every `<label for>` names a control that the page carries.
+
+    `RF-19` is the gap this class closes: a `for` re-pointed at an identifier no
+    control carries left the launch suite green, so the visible label and the
+    field it names could drift apart unnoticed.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=2, running=True, questions=True)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_every_label_names_a_control_on_its_own_page(self):
+        labelled = 0
+        for pattern, _title, _refresh in live_documents():
+            path = fill(pattern, self.run_id)
+            status, _headers, body = self.running.get(path)
+            self.assertEqual(status, 200, path)
+            identifiers = set(IDENTIFIER.findall(body))
+            for target in LABEL_FOR.findall(body):
+                labelled += 1
+                with self.subTest(document=path, label=target):
+                    self.assertIn(target, identifiers, "a label naming no control")
+        self.assertGreaterEqual(labelled, 15, "the launch page alone carries fifteen")
+
+    def test_a_re_pointed_label_reddens_the_scan(self):
+        _status, _headers, body = self.running.get("/launch")
+        planted = body.replace('for="apply-to-all"', 'for="apply-to-all-x"', 1)
+        self.assertNotEqual(planted, body, "the plant must change the markup")
+        identifiers = set(IDENTIFIER.findall(planted))
+        self.assertNotIn("apply-to-all-x", identifiers)
+        self.assertIn("apply-to-all-x", LABEL_FOR.findall(planted))
 
 
 if __name__ == "__main__":

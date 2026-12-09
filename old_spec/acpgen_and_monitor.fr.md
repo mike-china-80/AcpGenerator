@@ -5,7 +5,7 @@
 
 ## Ce que c'est
 
-L'autorité de release du dépôt (release v2.4.0). Un seul fichier fusionne quatre
+L'autorité de release du dépôt (release v2.5.0). Un seul fichier fusionne quatre
 parties, chacune avec sa propre numérotation :
 
 - **Partie A** — le plan de contrôle d'agents local : la console `orchestration`
@@ -27,13 +27,11 @@ parties, chacune avec sa propre numérotation :
   une run découpée en incréments continue jusqu'à ce que `validate` n'en liste
   plus aucun, et n'est livrée qu'à ce moment ; un cycle qui ne raccourcit pas la
   liste coûte un retry. §11.8 : en `dev`, le troisième refus de suite de `review`
-  ou `validate` est accepté, ses constats étant notés comme réserves.
+  ou `validate` est accepté, ses constats étant notés comme réserves. §11.9 : la planification reçoit ce
+  qui a été refusé aux runs précédentes.
 - **Partie B** — `acpgen`, le générateur de mappings : de la découverte des
   métadonnées CDC_view jusqu'à la génération du modèle Raw Data Vault 2.1 et au
   déploiement ODT.
-- **Partie C** — un simple pointeur : le composant de monitoring `achat` vit dans
-  [old_spec/monitoring.spec](monitoring.spec) ; la partie C ne porte aucune clause de
-  comportement.
 - **Partie D** — le composant web de l'orchestrateur (`R-OG-*`), un brouillon
   non en vigueur.
 
@@ -55,8 +53,7 @@ parties, chacune avec sa propre numérotation :
 - Nouvelle demande ? Lire `AGENTS.md` d'abord, puis la partie A §5 (commandes
   de step autorisées) et §16-§19 pour le plan de contrôle, la partie B §5 pour
   l'ensemble des commandes `acpgen`.
-- Monitoring d'`achat` ? [old_spec/monitoring.spec](monitoring.spec) pour les
-  règles du composant. Le composant web de l'orchestrateur est la partie D de
+- Le composant web de l'orchestrateur est la partie D de
   [acpgen_and_monitor.spec](acpgen_and_monitor.spec), un brouillon non en
   vigueur ; ses miroirs lisibles sont
   [orchestrator_gui.md](../spec/orchestrator_gui.md) et

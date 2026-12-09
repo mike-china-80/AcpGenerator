@@ -96,6 +96,26 @@ COMPONENT_PAGE = "component-inventory.md"
 GUIDELINE_PAGE = "interaction-guidelines.md"
 CHECKLIST_PAGE = "wcag-2-2-aa-checklist.md"
 
+# The record that draws the console, and the eight documents it draws - one box
+# per served page route (`R-OG-20.1`, `RV-2`). Written here independently of the
+# page, so a figure that is deleted, or that renames a document, reddens the set.
+CONSOLE_PAGE = "orchestrator-console.md"
+WIREFRAME_DOCUMENTS = (
+    "/",
+    "/runs/{id}",
+    "/questions",
+    "/profiles",
+    "/launch",
+    "/profiles/{id}",
+    "/ollama",
+    "/providers",
+)
+
+# The first fence of the record, and a document label inside it: a route at the
+# start of a line or after the drawing's two-column gap, never an `href=` value.
+FENCE_RE = re.compile(r"^```[a-z]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+WIREFRAME_LABEL_RE = re.compile(r"(?:^|\s)(/[\w/{}]*)(?=\s{2,}|\s*$)")
+
 SURFACE_MARKER_RE = re.compile(r"^surface:\s*(\S+)\s*$", re.MULTILINE)
 DERIVED_RE = re.compile(r"^Derived from:\s*(.+?)\s*$", re.MULTILINE)
 HEADING_RE = re.compile(r"^#{1,6} ")
@@ -163,6 +183,35 @@ COMPONENT_NAMES = frozenset(
         "pin-banner",
         "confirmation-dialog",
         "web-empty-state",
+        # The three components `I2b` of v2.5.0 ships (`RD-290`): the recorded
+        # usage gauge of `R-OG-12.4`/`17.3`, and the two control families of
+        # `R-OG-12.6`, `13.3` and `13.5`. The set is widened in the commit that
+        # creates the need, so a control that ships with no row here reddens.
+        "usage-gauge",
+        "provider-action",
+        "model-action",
+        # The two components `I2b` ships that the corpus recorded nowhere
+        # (`VF-5`, `RS-334`): the estimate paragraph `R-OG-12.5` renders in place
+        # of a gauge, and the `Disabled: <reason>` sentence `R-OG-13.5` puts
+        # beside a control that cannot act.
+        "usage-estimate",
+        "disabled-control",
+        # The two components `I3` of v2.5.0 ships (`RD-290`): the readable
+        # transcript of `R-OG-19.2`/`19.3` and the plan document of `R-OG-19.4`.
+        "transcript-block",
+        "plan-document",
+        # The five components `I5` of v2.5.0 ships (`RD-290`): the launch surface
+        # of `R-OG-20.1`, its five pickers and their default, the availability
+        # sentences of `R-OG-20.4`, and the per-attempt pair `I4b` displays for
+        # `R-OG-20.3`.
+        "choice-column",
+        "launch-form",
+        "step-picker",
+        "apply-to-all",
+        "availability-list",
+        # The one component `I6` of v2.5.0 ships: the eleven-option theme picker
+        # of `R-OG-18.1` and `18.2`.
+        "theme-picker",
     }
 )
 
@@ -231,6 +280,20 @@ ERROR_CALL_RE = re.compile(
 )
 SURFACE_ERROR_CODE_RE = re.compile(r"^(?:SELECTION_|INTERACTIVE_|GENERATE_)")
 TEMPLATE_QUOTE_FLOOR = 10
+
+# The five sentences the console's only script writes when a provider, model or
+# launch action answers, quoted with the trailing space each carries in
+# `app.js`: the error tone of a web action (`VF-5`, `RS-334`). The guide must
+# quote every one of them, so an action answer that changes its wording reddens
+# here and a guide that drops a row reddens too.
+SCRIPT_PATH = REPO_ROOT / "orchestration" / "web" / "assets" / "app.js"
+WEB_ACTION_SENTENCES = (
+    "The provider action answered ",
+    "The model action answered ",
+    "The launch answered ",
+    "The action could not act: ",
+    "The launch could not act: ",
+)
 
 # The key map of Part B section 7, as the checklist reads it: the heading that
 # opens the block, the header of its key table, and the backticked key tokens.
@@ -455,6 +518,41 @@ def rewrite(path, old, new):
         raise AssertionError(f"{path} carries {text.count(old)} occurrences of {old!r}")
     Path(path).write_text(text.replace(old, new), encoding="utf-8")
     return Path(path)
+
+
+def wireframe_documents(root=DESIGN_ROOT):
+    """The document labels the console record draws, read from its first fence.
+
+    A drawing is the record's only statement of which documents the console
+    serves, so it is read rather than trusted: a box deleted from the fence takes
+    its document out of the set (`RV-2`).
+    """
+
+    text = read_text(Path(root) / CONSOLE_PAGE)
+    fences = FENCE_RE.findall(text)
+    if not fences:
+        raise AssertionError(f"{CONSOLE_PAGE} must draw its wireframes in a fence")
+    labels = set()
+    for line in fences[0].splitlines():
+        labels.update(match.group(1) for match in WIREFRAME_LABEL_RE.finditer(line))
+    return labels
+
+
+def served_page_routes():
+    """The page routes the console serves, from its own route table.
+
+    Resolved against `orchestration.web.server.ROUTE_TABLE` rather than against a
+    second prose list, so a wireframe naming a document the build does not serve
+    reddens here instead of shipping as a drawing of nothing.
+    """
+
+    from orchestration.web import server
+
+    return {
+        path
+        for path, methods, kind, _content_type in server.ROUTE_TABLE
+        if "GET" in methods and kind.startswith("page")
+    }
 
 
 class SurfaceMarkerTests(unittest.TestCase):
@@ -731,6 +829,35 @@ class ToneGuideTests(unittest.TestCase):
                 ["{MODEL_FILE} is missing."],
                 "a template the guide no longer quotes must redden the check",
             )
+
+    def test_every_web_action_sentence_is_quoted_verbatim(self):
+        """`VF-5`, `RS-334`: the error tone of a web action, in both directions.
+
+        The five sentences are the script's own, so this row reads them back out
+        of `app.js` before it reads the guide: a wording that drifts in the
+        script reddens, and a guide that stops quoting one reddens as well.
+        """
+
+        script = read_text(SCRIPT_PATH)
+        self.assertTrue(script, "the script must be readable before this compares")
+        for sentence in WEB_ACTION_SENTENCES:
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, script, "the script still writes this sentence")
+        guide = read_text(DESIGN_ROOT / GUIDELINE_PAGE)
+        missing = [sentence for sentence in WEB_ACTION_SENTENCES if sentence not in guide]
+        self.assertEqual(
+            missing, [], "every web action sentence is quoted verbatim in the guide"
+        )
+
+    def test_a_dropped_web_action_row_reddens_the_same_check(self):
+        # The paired control: the guide with the launch refusal's row removed.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / GUIDELINE_PAGE
+            rewrite(page, "The launch could not act: ", "<redacted for the control>")
+            guide = read_text(page)
+            missing = [s for s in WEB_ACTION_SENTENCES if s not in guide]
+            self.assertEqual(missing, ["The launch could not act: "])
 
 
 class ChecklistTests(unittest.TestCase):
@@ -1144,7 +1271,7 @@ class RegistryTests(unittest.TestCase):
             len(SURFACE_PAGES), 6, "six intent pages, one per operator-facing surface"
         )
         self.assertEqual(
-            len(as_built_pages()), 8, "eight as-built pages, one marker each"
+            len(as_built_pages()), 9, "nine as-built pages, one marker each"
         )
         self.assertEqual(
             len(SHIPPED_SURFACES), 4, "four of the six surfaces ship today"
@@ -1169,14 +1296,17 @@ class RegistryTests(unittest.TestCase):
             [],
             "a pin on a page no registry declares is a dead claim",
         )
-        # The index and the renderer record are as-built pages without an intent
-        # page of their own, and they are excluded by name rather than by
-        # pattern, so a new page cannot dodge the check by looking like one.
+        # The index, the renderer record and the launch surface are as-built pages
+        # without an intent page of their own, and they are excluded by name
+        # rather than by pattern, so a new page cannot dodge the check by looking
+        # like one. The launch surface answers for `R-OG-20.1` of
+        # `spec/orchestrator_gui.md`, which is the request document and not one of
+        # the authority's six operator-facing surfaces (`VF-6`, `RS-335`).
         self.assertEqual(
             sorted(
                 set(as_built_pages())
                 - set(SURFACE_PAGES)
-                - {"index.md", "transcript-renderer.md"}
+                - {"index.md", "transcript-renderer.md", "launch-surface.md"}
             ),
             [],
             "every other as-built page answers for a declared surface",
@@ -1239,6 +1369,53 @@ class KeyMapEqualityTests(unittest.TestCase):
         planted = self.authority.replace(SECTION_7_HEADING, "## 7. Renamed section", 1)
         with self.assertRaises(AssertionError):
             key_map_keys(planted)
+
+
+class WireframeTests(unittest.TestCase):
+    """`RV-2`, `TN-2`: the eight drawings are declared, resolved and regenerated.
+
+    The plan's `I5` cell names the `/launch` wireframe as a deliverable. It
+    shipped, and nothing regenerated it: cutting twenty lines out of
+    `orchestrator-console.md` left the corpus green, the same "declared, not
+    guarded" class as `VF-5`/`VF-6`. The set is read from the fence, compared with
+    this module's own tuple, and resolved against the route table the console
+    serves.
+    """
+
+    def setUp(self):
+        self.drawn = wireframe_documents()
+        self.served = served_page_routes()
+
+    def test_the_eight_documents_of_the_record_are_drawn(self):
+        self.assertEqual(
+            sorted(self.drawn),
+            sorted(WIREFRAME_DOCUMENTS),
+            "one drawing per served document, and no drawing for a document nobody serves",
+        )
+
+    def test_every_drawn_document_is_a_route_the_console_serves(self):
+        self.assertTrue(self.served, "the route table must be read before it is compared")
+        self.assertEqual(
+            sorted(self.drawn - self.served),
+            [],
+            "a wireframe naming a route the build does not serve draws nothing",
+        )
+
+    def test_a_deleted_wireframe_reddens_the_set(self):
+        # The paired control, the review's own plant: the `/launch` figure is cut
+        # out of a copy of the record and the set loses that document alone.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = copy_design(temporary)
+            page = root / CONSOLE_PAGE
+            text = read_text(page)
+            start = text.index("\n/launch ")
+            end = text.index("\n/profiles/{id}")
+            self.assertLess(start, end, "the cut must stay inside the fence")
+            Path(page).write_text(text[:start] + text[end:], encoding="utf-8")
+            planted = wireframe_documents(root)
+        self.assertNotIn("/launch", planted)
+        self.assertEqual(set(WIREFRAME_DOCUMENTS) - planted, {"/launch"})
+        self.assertNotEqual(sorted(planted), sorted(WIREFRAME_DOCUMENTS))
 
 
 if __name__ == "__main__":

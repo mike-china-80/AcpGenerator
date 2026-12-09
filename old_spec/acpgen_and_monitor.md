@@ -5,7 +5,7 @@
 
 ## What this is
 
-The release authority of the repository (release v2.4.0). One file merges four
+The release authority of the repository (release v2.5.0). One file merges four
 parts, each with its own section numbering:
 
 - **Part A** — the local agent control plane: the `orchestration` console
@@ -26,12 +26,11 @@ parts, each with its own section numbering:
   split into increments continues until `validate` lists none left, and is
   delivered only then; a cycle that does not shorten the list costs a retry.
   §11.8: in `dev`, the third refusal in a row of `review` or `validate` is
-  accepted, with its findings recorded as reservations.
+  accepted, with its findings recorded as reservations. §11.9: planning receives
+  what earlier runs were refused for.
 - **Part B** — `acpgen`, the mapping generator: CDC_view metadata discovery to
   Raw Data Vault 2.1 model generation and ODT deployment commands.
-- **Part C** — a pointer only: the `achat` monitoring component lives in
-  [old_spec/monitoring.spec](monitoring.spec); Part C carries no behaviour clause of
-  its own.
+- Part C carries no behaviour clause of its own.
 - **Part D** — the orchestrator web component (`R-OG-*`), a draft not in
   force.
 
@@ -51,8 +50,7 @@ parts, each with its own section numbering:
 
 - New request? Read `AGENTS.md` first, then Part A §5 (allowed step commands)
   and §16-§19 for the control plane, Part B §5 for the `acpgen` command set.
-- Monitoring of `achat`? [old_spec/monitoring.spec](monitoring.spec) for the
-  component's rules. The orchestrator web component is Part D of
+- The orchestrator web component is Part D of
   [acpgen_and_monitor.spec](acpgen_and_monitor.spec), a draft not in force; its
   readable mirrors are [orchestrator_gui.md](../spec/orchestrator_gui.md) and
   [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md).

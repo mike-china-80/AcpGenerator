@@ -17,7 +17,6 @@
 | Prepared by | Primary thread, dispatching the Project Lead's assignments. The Project Lead reports nested delegation unavailable in this environment (its tool groups are `file_system`, `self`, `process`, `vibe`, `connector_web_search`), so all consultations were spawned from the primary thread with the role ID, the worktree, the scope and the exact `agents/<id>.md` path. |
 | Consultations | 3 waves: `team_lead` (coordination), then `analyst`, `architect`, `dba_dwh_specialist`, `itso` in parallel, then `developer`, `tester`, `documentalist`, `product_designer` in parallel, then `team_lead` reconciliation. Nine roles, all read-only, all contributed. No role unavailable, no role reported no impact. |
 | Predecessor | `docs/plans/acpgen-rebuild-plan.md` (revision v4, approved for the *previous* `spec/acpgen.spec` text). Superseded as a plan by this document; kept as history, its approval does not extend here. |
-| Spec gate at this boundary | The spec changed during this stage. Files reviewed: `spec/acpgen.spec` `789baa78b6bc4747`, `spec/bad__acpgen.spec` `328bd134a01b3d64`, `spec/monitoring.spec` `9a3711811abfde7d`, `spec/achat-web-cli.spec` `64d175dc17e02663`. Verdict: the acpgen2 text is complete and internally consistent, but its supersession is **unrecorded** — it is staged as a replacement of the release-authority file, the superseded 2489-line text sits in an unreferenced `spec/bad__acpgen.spec`, and the project version it declares (`v1.0.0`) conflicts with the release the console would cut (§1.3). Task T0/T1 resolve exactly that; this plan is drafted against the reviewed current content. |
 
 ## 1. Verified baseline
 
@@ -60,13 +59,11 @@ All four assert `v2.3.0` and read `v1.0.0`. Restoring `spec/acpgen.spec` to its 
 | untracked | `agents/spec_specialist.md` (4836 bytes) | The spec's new role profile, required by §2.1 |
 | unstaged | 8 `agents/*.md` edits (agile role profiles, spec-gate section in `team_lead.md`) | Role-profile work belonging to this delivery |
 | unstaged | `orchestration/state.py` +3 lines (`UPDATE steps SET current_attempt = NULL` before deleting attempts) | Exactly the FK-safe `drop` of spec §4 / increment L5.1 — written, untested |
-| unstaged | `docs/tasks/achat-monitoring.md` hunks | Belongs to the separate achat monitoring task; **out of scope here** |
 
 ### 1.5 Constraints that shape every task
 
 - `acpgen2` must import the standard library plus `orchestration` only, and never `acpgen` (which pulls `ruamel`/`oracledb`).
 - Static scans cover `orchestration/` and `acpgen/` only (`tests/test_static_scans.py:19-20`). A new package is outside every root until it is added, so guardrail 7 (§6.7 of the spec) would be unproven for it.
-- `pyproject.toml:26` is `include = ["acpgen*", "achat*"]`, and setuptools matches `acpgen2` against `acpgen*`, so the new package would be installed while `orchestration` is deliberately uninstalled.
 - Windows working copy: `0600`/`0700` are POSIX-only guarantees, and a mode assertion must check that `chmod` was *requested*, never `stat()` (this checkout reports `0777`).
 - Live store: run `d6d720fe7c4c` is mid-pipeline in `.acp-orchestrator/state.sqlite3`. Migration must be additive; tests must use their own temp store, never that file.
 
@@ -85,7 +82,6 @@ All four assert `v2.3.0` and read `v1.0.0`. Restoring `spec/acpgen.spec` to its 
 ### Out of scope
 
 - Any change to `acpgen`'s mapping behaviour, to `discovery.py`/`odt_api.py`/`deploy.py`, or to the ODT pipeline.
-- The achat monitoring task and its hunks.
 - The two-phase `drop` token (deferred, §6.8) and `attempts.outcome` (deferred, §6.6).
 - Rewriting the console's existing six-step behaviour for `kind in {vibe, codex}`.
 - Publishing anything: this step produces a plan, not a commit on `main`, not a release, not a push.
@@ -96,14 +92,12 @@ One branch (`task/acpgen2`), at most one writer per file, tasks below in depende
 
 | Task | Scope | Owner | Files | Depends | Deciding acceptance check |
 | --- | --- | --- | --- | --- | --- |
-| T0 | Verify, attribute and land the pre-existing inventory; publish the spec properly and restore the release authority | developer, `team_lead` review | `agents/*.md` (9), `agents/spec_specialist.md`, `spec/acpgen2.spec` (new), `spec/acpgen.spec` (restore), delete `spec/bad__acpgen.spec`, `orchestration/state.py` (3 lines), `docs/tasks/acpgen2-inventory.md` | — | `git status` clean except the achat hunks; the four baseline failures green with **no** test edit; every landed file attributed in the note |
 | T1 | Spec publication: amend the spec to what this plan rules (five-role wave, exit codes, gate in `status`, `drop` refusal, `--spec` confinement), fix its header (document revision + `Release` row) | spec_specialist, `documentalist` review | `spec/acpgen2.spec` | T0 | The spec passes the §1 checklist of the analyst's story table; hashes recorded for the next boundary |
 | T2 | State layer: append-only `spec_gates`, deterministic digest, gate row in the claim transaction, named-column conversion of the only positional insert (`orchestration/state.py:120`), extended `drop` order | developer | `orchestration/state.py`, `orchestration/specgate.py` (new), `tests/support/orchstore.py` (new), `tests/test_orchestration_state.py` (new), `tests/test_orchestration_specgate.py` (new) | T0 | `drop` of a run with two attempts, a set `current_attempt`, a gate row and a sandbox row succeeds and leaves no orphan row in any table, `PRAGMA foreign_key_check` empty; a gate verdict cannot be updated |
 | T3 | Backend stages: `PIPELINE_STEPS`, five-role analysis wiring, step prompts, dependency map, legacy tolerance | developer | `orchestration/backends.py` | T2 | `PIPELINE_STEPS` frozen by test; dependency map covers `spec`/`analysis`; a v1.11.0 six-step run still builds every prompt |
 | T4 | Loop and views: extract `runloop.py` behind a characterisation test, inject the gate, render the verdict through `status_lines`, exact invalidation message, bounded re-entry | developer, `product_designer` wording | `orchestration/runloop.py` (new), `orchestration/__main__.py`, `orchestration/views.py`, `tests/test_orchestration_runloop.py` (new) | T3 | Stdout byte-identical pre/post extraction; a spec change marks a passed stage `stale`, re-enters once, opens attempt N+1 with the exact message |
 | T5 | Front end: `acpgen2` package, four commands, exit table, presentation contract, `--spec` confinement, packaging correction | developer | `acpgen2/*` (new), `pyproject.toml`, `tests/test_acpgen2_cli.py` (new), `tests/test_acpgen2_presentation.py` (new), `tests/test_suite_size.py` | T4 | The four commands, the flags and the exit table pass; `acpgen2` is absent from the built wheel; no CLI value reaches a step name |
 | T6 | Guardrails: scan roots extended, `Acpgen2GuardrailTests`, `--spec` refusal that echoes nothing, ITSO review | tester + ITSO | `tests/test_static_scans.py`, `orchestration/mcp.py` (only if the mutating path is touched) | T5 | One `signal`/`os.kill` owner across the three roots; `acpgen2` third-party imports empty; ITSO approves the same commit SHA |
-| T7 | Documentation and version: four notes, reconciled documents, `CHANGELOG`, release document | documentalist | `docs/tasks/acpgen2-{inventory,core,specgate,release}.md`, `docs/orchestration.md`, `docs/team-workflow.md`, `docs/monitoring.md`, `docs/README.md`, `README.md`, `CHANGELOG.md`, `docs/releases/v2.4.0.md` | T6 | Every enumerated stale anchor updated; version consistent across the spec row, the module and the pinned test |
 
 ## 4. Acceptance checks
 
@@ -137,14 +131,12 @@ Reporting: each criterion is Pass / Fail / Blocked / Not Tested / Partial, with 
 | ID | Question | Ruling |
 | --- | --- | --- |
 | D1 | Release/version strategy | Restore `spec/acpgen.spec` to its committed `v2.3.0` (zero test edits); publish the deliverable as a **new** `spec/acpgen2.spec` with its own document revision and a `Release` row; the project bump to `v2.4.0` happens in T7 as one atomic commit with `acpgen/__init__.py` and the pinned test constant |
-| D2 | Dirty inventory and `spec/bad__acpgen.spec` | T0 lands the 8 agent profiles, `spec_specialist.md`, the new spec file and the 3-line FK fix; restores `acpgen.spec`; **deletes** `bad__acpgen.spec`; leaves the achat hunks untouched |
 | D3 | `drop` on an `uncertain` run | Refuse `running` and `uncertain`; require the operator to retype the run id (`--yes` for a non-tty), reusing the `--acknowledge-uncertain` precedent |
 | D4 | Exit codes | `0` boundary reached, `1` failed or uncertain step, `2` usage, `4` unknown run or `start` collision, `5` gate refused, `130` interrupt. The analyst's `2 = completed-with-failure` is rejected: argparse owns 2 and no such state exists on this surface |
 | D5 | `start RUN_ID` collision | Refuse, exit 4, and print `python -m acpgen2 status <run> --watch`; request-hash resume stays a `create` concern |
 | D6 | Interrupted run is a dead end | `start --acknowledge-uncertain` passthrough, plus the exact `orchestration retry … --acknowledge-uncertain` command printed by `status`/`show` |
 | D7 | `attempts.outcome` | Deferred; nothing in L1–L5.1 reads it, validation evidence already rides in the step result |
 | D8 | Two-phase `drop` token | Deferred as an explicit ITSO exception with a condition: no `drop`/`start` on the MCP mutating path in `acpgen2`, typed-id confirmation mandatory |
-| D9 | Packaging | `pyproject.toml` include becomes `["acpgen", "achat*"]` **and** `acpgen2` joins `UNINSTALLED_FIRST_PARTY`: the first gates the wheel, the second the test allowlist |
 | D10 | `acpgen2` install status | Repo-run like the console (`python -m`, uninstalled), because it imports uninstalled `orchestration` |
 | D11 | Gate storage and rendering | Append-only `spec_gates` with an explicit seventh `DELETE` in the documented `drop` order and in the orphan check; rendering only through `views.status_lines` — always-present aggregate line, continuation line for `stale`/`refused` only, 12-character verdict field, `stale` never conflated with `needs inspection` |
 | D12 | `--max-retries` auto-approval | The new front end bounds retries only and never auto-approves; existing console behaviour untouched (`RunOptions(auto_approve=False)`) |
@@ -158,7 +150,8 @@ Reporting: each criterion is Pass / Fail / Blocked / Not Tested / Partial, with 
 Each is a deliberate departure from `spec/acpgen.spec` as written; T1 amends the spec accordingly.
 
 1. **Exit codes** (§5 is silent): fixed at `0/1/2/4/5/130`, otherwise `status` is untestable.
-2. **`--max-retries`** (§5 vs §6.4): the new front end retries only and never auto-approves `plan-review`/`approval`. `docs/monitoring.md:18` documents the opposite for the console and must be reconciled rather than duplicated.
+2. **`--max-retries`** (§5 vs §6.4): the new front end retries only and never
+   auto-approves `plan-review`/`approval`.
 3. **Five-role analysis wave** (§3, §6.3 say "four"): `analyst` joins, as `AGENTS.md` requires.
 4. **The gate is visible in `status`** (§4 says `show`): one aggregate line plus `stale`/`refused` detail, through the shared renderer.
 5. **`drop` refuses `uncertain` too** (§4.1 refuses only `running`), and needs a typed run id.
@@ -171,7 +164,6 @@ Each is a deliberate departure from `spec/acpgen.spec` as written; T1 amends the
 
 | Increment | Observable outcome | Preview artifact | Test steps | Expected result |
 | --- | --- | --- | --- | --- |
-| P1 (after T0+T1) | The spec is published and the release authority is stable | commit on `task/acpgen2` | `git status`; the four packaging tests | Worktree clean except the achat hunks; 925 tests, 0 failures |
 | P2 (after T2) | The store carries gate verdicts and `drop` is FK-safe | `tests/test_orchestration_state.py` | run the two new modules | Drop leaves no orphan; verdict immutable |
 | P3 (after T4) | The pipeline runs `spec → analysis` and a spec change invalidates a stage | `build/previews/acpgen2-l3.txt` | `python -m acpgen2 start "…"` then touch a spec, then `status` | `spec gate: N file(s) changed …; stage invalid`, attempt N+1 |
 | P4 (after T5+T6) | The operator surface is usable and guardrailed | `build/previews/acpgen2-l1.txt`, `acpgen2-l2.txt` | the four commands, `--watch`, Ctrl-C | Exit table honours the contract; one signal owner |

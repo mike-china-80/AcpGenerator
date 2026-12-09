@@ -106,6 +106,12 @@ In phase `dev`, `review` and `validate` can send the work back twice. The third
 refusal in a row is accepted: its findings are appended to the run's decisions
 file and the run goes on.
 
+## Lessons from earlier reviews
+
+The `plan` and `plan-review` steps receive what `review` and `validate` refused in
+the other runs of this workspace. The plan file then lists the error classes that
+apply and the check that prevents each one.
+
 ## Delivery (merge, push, release)
 
 The console delivers finished work itself — it commits only the run plan, `docs/plans/run-<RUN_ID>-plan.md` (the agent
@@ -167,9 +173,7 @@ python -m orchestration status RUN_ID          # line 1: "phase dev (default)" w
   the Runs tab gains no column.
 - **The store migrates itself once**: `runs` gains `phase` and `phase_source` on
   the first open of an older `.acp-orchestrator/state.sqlite3`, inside one
-  transaction, and pre-existing rows read `phase dev` with `unrecorded`. The repair
-  path for a half-migrated file is in
-  [command-line monitoring](monitoring.md#the-run-entry-phase-v117).
+  transaction, and pre-existing rows read `phase dev` with `unrecorded`.
 - **Two limits worth knowing before relying on it.** The domain is not enforced at
   rest, and a stored `explicit` proves no act: a direct `UPDATE` can forge the
   provenance, and `tokens.used = 1` cannot prove what ran. Rule 8's reservation
@@ -248,8 +252,6 @@ python -m orchestration start RUN_ID [--acknowledge-uncertain]
 #    created at the published commit, with the version read from the authority.
 python -m orchestration deliver --release
 ```
-
-
 
 ## ACP manifests
 
@@ -411,15 +413,12 @@ preserved); attempts still running are skipped and `--dry-run` only reports.
 
 ## Agent control plane, transcripts, and MCP
 
-Since the agent-control-plane increments (see
-[spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec)), the console
-also exposes monitoring commands: `agents list` / `agents detect [--json]` /
-`agents discover [--json]` / `agents interrupt AGENT_ID`,
-`transcript RUN_ID STEP` and `transcript --external {codex,vibe}`,
-`rotate-transcripts`, `issue-token`, and the stdio MCP server
-(`python -m orchestration mcp`). See
-[Command-line monitoring](monitoring.md) for the complete reference with every
-flag and exit code.
+Since the agent-control-plane increments (see [spec/acpgen_and_monitor.spec
+(Part A)](../old_spec/acpgen_and_monitor.spec)), the console also exposes
+monitoring commands: `agents list` / `agents detect [--json]` / `agents discover
+[--json]` / `agents interrupt AGENT_ID`, `transcript RUN_ID STEP` and
+`transcript --external {codex,vibe}`, `rotate-transcripts`, `issue-token`, and
+the stdio MCP server (`python -m orchestration mcp`).
 
 ## Monitoring GUI (L5)
 
@@ -431,18 +430,16 @@ Opens a local desktop monitoring window (tkinter, stdlib only) over the same
 control plane: a live agent list (managed rows first, masked commands, read-only
 poll — the registry is never written by the GUI), a Threads tab refreshed on
 demand via `agents discover` (never on the poll timer), a Runs tab with the
-selected run's status, and a Transcript viewer that reuses the CLI renderers
-(20 000-char cap included) plus a **live tail** of the selected transcript in
-the left pane (v1.5, the `tail -f` equivalent: append-only incremental reads,
+selected run's status, and a Transcript viewer that reuses the CLI renderers (20
+000-char cap included) plus a **live tail** of the selected transcript in the
+left pane (v1.5, the `tail -f` equivalent: append-only incremental reads,
 1000-line cap, rotation reset, redaction at read time — spec §16.8). The only
-state-changing action is **Interrupt** on a
-managed console-run row, behind a modal confirmation dialog that defaults to
-"No"; run-level `stop`/`resume`/`retry` stay on the CLI / MCP token path. If
-tkinter or a display is missing, the command exits 1 with `Error: …` and no
-traceback. No network listener, no credentials, no signaling of foreign
-processes; snapshots never expose the spawn argv (`endpoint`) or token hashes.
-See [spec/acpgen_and_monitor.spec (Part A)](../old_spec/acpgen_and_monitor.spec) §16 incl. §16.8 (v1.5)
-and [command-line monitoring](monitoring.md).
+state-changing action is **Interrupt** on a managed console-run row, behind a
+modal confirmation dialog that defaults to "No"; run-level
+`stop`/`resume`/`retry` stay on the CLI / MCP token path. If tkinter or a
+display is missing, the command exits 1 with `Error: …` and no traceback. No
+network listener, no credentials, no signaling of foreign processes; snapshots
+never expose the spawn argv (`endpoint`) or token hashes.
 
 ## Keeping the machine awake during long runs
 
@@ -471,7 +468,6 @@ The console contract is covered by offline synthetic tests:
 ## Related
 
 - [README.md](../README.md#workflow-console) — console quick reference.
-- [Command-line monitoring](monitoring.md) — full monitoring command reference.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
 - [AGENTS.md](../AGENTS.md#team-workflow) — normative workflow policy.
 - [spec/acpgen_and_monitor.spec (Part B)](../old_spec/acpgen_and_monitor.spec) — the `acpgen` specification.

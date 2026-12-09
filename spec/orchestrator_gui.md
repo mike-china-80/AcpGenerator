@@ -2,7 +2,7 @@
 
 > This file is the working specification of the web interface: a run launched on
 > it implements what it says, summary and requirements. It carries the `R-OG-*`
-> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, revision v2.1. The
+> clauses of Part D of `old_spec/acpgen_and_monitor.spec`, amended here for v2.5.0. The
 > console's own rules (Part A) still apply.
 
 ## What this is
@@ -43,18 +43,10 @@ only; the container limb was deferred to the next cycle (R-OG-14.5).
 
 ### Monitoring
 
-- **Watch**: `achat runs list`, `achat status RUN_ID [--watch]`,
-  `achat show RUN_ID STEP`, `achat transcript RUN_ID [--raw] [--last N]`.
-- **Control** (mutating, token-gated): `achat issue-token RUN_ID
-  {stop,resume,retry}` then `achat stop|resume|retry RUN_ID --token …`. Without
-  a valid, unused, unexpired token the action is refused.
-- **Maintain**: `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzips
-  oversized transcripts.
-- **GUI**: `achat monitor` — local tkinter window (read-only polling, live
-  tail, WSL/SSH-X11/native Windows, modal `default="no"` for the
-  only mutating action).
-- **MCP**: `mcp` — stdio JSON-RPC server, read-only tools
-  (`runs_list`, `status`, `show`, `transcript`); mutating tools need a token.
+- **Watch**: the list of runs, the status of each step, the attempt history and
+  the redacted transcript with a live tail.
+- **Control** (mutating, confirmed): stop, resume and retry.
+- **Maintain**: rotate and gzip oversized transcripts.
 
 ## Flow and agent profile management
 
@@ -118,12 +110,18 @@ a common project.
   OpenCode — slower and less capable than an online model, for simple tasks
   only.
 
-**Not in this build.** Five provider controls are refused this cycle and
-render one `not in this build` row naming their clause: the usage percentages
-(R-OG-12.4), the hub's own measurement (R-OG-12.5), the "Test" button
-(R-OG-12.6), "Measure" / "Download" / "Uninstall" (R-OG-13.3) and the native
-tool-call probe (R-OG-13.4). The rule that renders them is R-OG-13.5; the
-clauses stay in the component text.
+**New in v2.5.** The five provider controls refused before now act (R-OG-12.4
+to 12.6, 13.3, 13.4), the page's actions work on this host (R-OG-16), usage is
+read as R-OG-17 says, and ten themes are offered (R-OG-18). A run page shows
+its steps, the readable transcript of each one and the plan (R-OG-19). A launch
+window picks an agent and a model per step (R-OG-20).
+
+## Version and changelog
+
+| Version | Date | Change |
+| --- | --- | --- |
+| `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
+| `v2.4.0` | 2026-12-06 | The component's first served cycle: the loopback page, the read views, the host-side write service and the three executable actions. |
 
 ## How it runs
 
@@ -152,7 +150,7 @@ this file's; "Part A" and "Part B" name parts of
 - The `orchestration` console seen from the web: runs, steps, phase, open
   decisions, and the launch of a flow on a `.spec` or `.md` file written in
   French or English (R-OG-11).
-- The monitoring features of the `achat` component exposed over HTTP (R-OG-5).
+- The run monitoring features exposed over HTTP (R-OG-5).
 - The agent profiles of `agents/`, read-only (R-OG-7).
 - The hub REST reads (R-OG-10).
 - The AI providers page with subscriptions and usage; the key area holds no key
@@ -163,8 +161,6 @@ this file's; "Part A" and "Part B" name parts of
 
 **Out of scope.**
 
-- Building a GUI for [monitoring.spec](../old_spec/monitoring.spec): the local `achat
-  monitor` tkinter window stays what that component defines.
 - Docker traffic monitoring and inspection for Ollama: refused, because a second
   control would spend the single mutating action of the local surface
   (`docs/tasks/orchestrator-gui.md`).
@@ -294,18 +290,17 @@ Read routes are GET and have no side effect (R-OG-5.10). Every read route is
 served through the read-only opener of R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL list every run with id, kind, intention, phase
-  and creation date (`achat runs list`). *Check:* rows match the verb.
+  and creation date. *Check:* rows match the console state.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL return the status of the run and of each
-  step, refreshed client-side every second (`achat status`). *Check:* fields
-  match the verb.
+  step, refreshed client-side every second. *Check:* fields match the console state.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL return the attempt history of
-  one step (`achat show`). *Check:* attempts match the verb.
+  one step. *Check:* attempts match the console state.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL return the redacted
-  transcript with a live tail (`achat transcript`). *Check:* a planted secret
+  transcript with a live tail. *Check:* a planted secret
   renders `***REDACTED***`, also under `raw`, and the same body carries a benign
   marker so the absence cannot pass on an empty response.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzip
-  oversized transcripts (`achat rotate-transcripts`), under the discipline of
+  oversized transcripts, under the discipline of
   R-OG-14.2. *Check:* a dry run at `max_bytes` `1` leaves every transcript
   byte-identical, and the paired live rotation gzips the oversized file.
 - R-OG-5.8 `GET /api/mcp/{runs_list|status|show|transcript}` SHALL mirror the
@@ -368,12 +363,12 @@ served through the read-only opener of R-OG-14.4.
 
 ### 8. Security and guardrails (R-OG-8)
 
-- R-OG-8.1 Every mutating action SHALL go through the host-side write service of
-  §14: run control (R-OG-14.3), transcript rotation (R-OG-14.2) and flow launch
-  (R-OG-11.3), each with the service's single-use token or an explicit
-  confirmation. *Check:* each of the three is refused when the token is withheld
-  and when the confirmation is declined, and each acts exactly once when both
-  are given.
+- R-OG-8.1 Every mutating or outbound action SHALL go through the host-side write
+  service of §14 after an explicit confirmation: run control (R-OG-14.3),
+  transcript rotation (R-OG-14.2), flow launch (R-OG-11.3), usage reading and
+  "Test" at a provider (R-OG-17), and the model actions (R-OG-13.3, R-OG-13.4).
+  *Check:* each is refused when the token is withheld and when the confirmation
+  is declined, and acts exactly once when both are given.
 - R-OG-8.2 The UI SHALL never initiate a process kill or an autonomous stop.
   *Check:* a scan of `orchestration/web/` finds zero `os.kill`, `signal.` and
   `control.` call, and the same scan finds a planted `os.kill(` in a copy of one
@@ -428,10 +423,9 @@ served through the read-only opener of R-OG-14.4.
   the hub reads writes one masked line per call to the process log, and no line,
   body or audit row holds a planted secret.
 - R-OG-10.6 No hub route SHALL mutate: the only mutating routes of the served
-  surface are the three actions of §14. *Check:* every hub route in the route
-  table is a read, the route table's mutating entries are exactly the three
-  actions of §14, and every other method on a hub path answers `405` with its
-  `Allow` set.
+  surface are the actions listed in R-OG-8.1. *Check:* every hub route is a
+  read, the route table's mutating entries are exactly those of R-OG-8.1, and
+  every other method on a hub path answers `405` with its `Allow` set.
 - R-OG-10.7 Every hub read SHALL be a GET, and no served route SHALL mint or
   consume a hub token. *Check:* the route table's hub entries are `GET` only, a
   scan of `orchestration/web/` finds no token mint and no token spend while the
@@ -484,22 +478,18 @@ NOT be shared with a common project.
   zero key characters in the key area, one constant masked form across every
   seeded key state, no control matching `/replace|save|remove/i` and no
   `type="password"` field, and the host command present as text inside no form.
-- R-OG-12.4 The page SHALL show usage as a percentage with its reset (session,
-  `weekly_all`, 7-day window, monthly subscription); an exhausted quota SHALL
-  show the refusal date and the reading taken at the CLI's last call. Refused in
-  this build (`RS-06`): no usage probe leaves the machine. *Check:* the
-  R-OG-12.4 row renders one `not in this build` row naming this clause
-  (R-OG-13.5), and the crawl records no outbound request.
-- R-OG-12.5 Where a provider publishes no percentage (Antigravity), the page
-  SHALL show the hub's own measure: tokens used in the current window, an
-  estimate drawn from exhausted windows, and the runs behind it. Refused in this
-  build (`RS-06`). *Check:* the R-OG-12.5 row renders one `not in this build` row
-  naming this clause, and the seeded tokens-used figure is absent from every
-  served body.
-- R-OG-12.6 A "Test" button SHALL report the number of models detected. Refused
-  in this build (`RS-06`): the probe needs a live provider call. *Check:* the
-  R-OG-12.6 row renders one `not in this build` row naming this clause, and a
-  disconnected card still renders its state.
+- R-OG-12.4 Each provider card SHALL show a usage gauge with the percentage used
+  and its reset (session, `weekly_all`, 7-day window, monthly subscription), the
+  source it was read from and the time of the reading; an exhausted quota SHALL
+  show the refusal date. *Check:* seeded readings render the gauge, its text
+  value, source and time for every window.
+- R-OG-12.5 Where a provider publishes no percentage, the card SHALL show the
+  hub's own measure (tokens used in the current window, an estimate drawn from
+  exhausted windows, the runs behind it), labelled as an estimate. *Check:* a
+  seeded provider without a percentage renders the three values and the label.
+- R-OG-12.6 A "Test" button SHALL report the number of models detected, through
+  the write service. *Check:* a stub provider answering three models renders `3`;
+  an unreachable one renders its state and one sanitized `Error: ` line.
 - R-OG-12.7 For an agent not yet connected (Qwen Code, Kimi Code), the page SHALL
   show how to sign in from a WSL terminal: `qwen`, then `kimi login --region
   global`, or the optional host script `./host_bridge/agent_clis_setup.sh`, which
@@ -515,23 +505,20 @@ NOT be shared with a common project.
   `http://127.0.0.1:11434/v1` only, because Ollama has no authentication.
   *Check:* the port is not reachable on another address.
 - R-OG-13.3 The card SHALL list models with size and quantization, with
-  "Measure", "Download" and "Uninstall". Refused in this build (`RS-06`): each is
-  an egress or a process spawn. *Check:* the three controls each render their
-  confirmation, and confirming one renders one `not in this build` row naming
-  R-OG-13.3 with the model list unchanged.
+  "Measure", "Download" and "Uninstall" that act after a confirmation naming the
+  model and, for "Download", the size in gigabytes; a download SHALL show its
+  progress. *Check:* against a stub Ollama each action happens once after
+  confirmation, none after a refusal, and the list reflects the result.
 - R-OG-13.4 "Measure" SHALL probe native tool calls: a model that answers with a
   native tool call MAY serve agent runs through OpenCode; one that answers in
-  text SHALL be limited to Discussions. The selection rule is delivered, the
-  probe is refused in this build (`RS-06`). *Check:* a text-only model cannot be
-  selected for a run on seeded model state, and confirming a "Measure" renders
-  one `not in this build` row naming R-OG-13.4.
-- R-OG-13.5 A control refused in this build SHALL render as one `not in this
-  build` row naming the clause that refuses it, and no acceptance check SHALL
-  assert the behaviour of a refused control: a refused clause is verified by its
-  refusal rendering, never by the action it describes. *Check:* each of
-  R-OG-12.4, R-OG-12.5, R-OG-12.6, R-OG-13.3 and R-OG-13.4 renders exactly one
-  `not in this build` row naming its own clause, and a planted refusal row that
-  names no clause makes the scan redden.
+  text SHALL be limited to Discussions. *Check:* a stub answering with a tool
+  call and one answering in text give the two verdicts, and the text-only model
+  cannot be selected for a run.
+- R-OG-13.5 A control that cannot act on this host SHALL render disabled with the
+  reason in text, and SHALL NOT look usable. *Check:* with the write service
+  unreachable every action control is disabled and states why, and none of
+  R-OG-12.4, 12.5, 12.6, 13.3 or 13.4 renders a `not in this build` row.
+
 
 ### 13. Open points (decided at v2.1)
 
@@ -610,7 +597,7 @@ R-OG-14.5 the limb this cycle does not carry.
   `tests/support/seed_orchestration.py` drives `orchestration.state.Store`,
   stamps `application_id`, seeds one `running` attempt and writes a stub
   `AGENTS.md` where a console verb is compared. No browser, no image, no network
-  call and no `achat` verb as evidence.
+  call.
 - Every assertion that could pass vacuously carries a paired control: the
   `recover=True` read creates one `.lock` on a copy, a planted external
   `<script src>` reddens the crawl, a planted symlink answers `404`, a withheld
@@ -624,3 +611,109 @@ R-OG-14.5 the limb this cycle does not carry.
   tracked files.
 - No authentication is offered: one operator, loopback only. No request leaves
   the machine, and no test opens the live `.acp-orchestrator/` read-write.
+
+### 16. Actions that work on this host (R-OG-16)
+
+- R-OG-16.1 `python -m orchestration web` SHALL start the write service itself, so
+  one command serves the page and its actions. *Check:* after that one command a
+  confirmed action succeeds with no second process started by the operator.
+- R-OG-16.2 The service socket SHALL live on a file system that supports it, in a
+  directory only the operator can open, never under a Windows mount such as
+  `/mnt/c`. *Check:* with the workspace under a mount that refuses `AF_UNIX`, the
+  service binds and "Stop" succeeds from the page.
+- R-OG-16.3 "Stop", "Resume", "Retry", rotation and flow launch SHALL act on the
+  real console state from the page, and the page SHALL show the outcome and the
+  new run state; "Stop" SHALL also close a run left `running` with no worker.
+  *Check:* an end-to-end test drives each from the served route on a real socket
+  and reads the state back.
+- R-OG-16.4 A console command run from another operating system on the same
+  checkout (Windows beside WSL) SHALL NOT declare a live worker dead nor pause
+  its run. *Check:* a `status` whose worker was recorded by the other system
+  leaves the attempt `running`.
+
+### 17. Reading usage (R-OG-17)
+
+- R-OG-17.1 The first source of a gauge SHALL be what the provider's own CLI
+  reports in its status command (`/status`, or `/usage` where that is the one that
+  gives the limits), obtained without an interactive terminal; next the data the
+  CLI keeps on this machine; last the provider's documented interface. The builder
+  SHALL verify each form against the installed CLI version and record, per
+  provider, which one works. Anything that may leave the machine, the status
+  command included, SHALL run only on an explicit confirmed click, never on a page
+  load or a timer; a page load shows the last reading and its time. *Check:* a
+  stub CLI status report renders its percentages and reset dates; a page crawl
+  runs no CLI and makes no outbound request.
+- R-OG-17.2 A credential used for that call SHALL be the one already configured on
+  this machine, used by the write service only, and SHALL NOT appear in a page,
+  response, log, audit row or tracked file; tests use synthetic credentials.
+  *Check:* the scan of R-OG-8.7 over a run with a planted credential finds none.
+- R-OG-17.3 Where neither source gives a value, the card SHALL say so with the
+  reason and SHALL NOT draw a gauge or invent a number. *Check:* a provider with
+  no source renders the reason and no gauge element.
+
+### 18. Themes (R-OG-18)
+
+- R-OG-18.1 The page SHALL offer ten themes, selectable from every page: Light,
+  Dark, Light high contrast, Dark high contrast, Sand, Slate, Forest, Ocean, Plum
+  and Ember. *Check:* ten options, each changing the colour tokens.
+- R-OG-18.2 The choice SHALL persist in the browser; with none made, the page
+  SHALL follow the system's light or dark setting. *Check:* a reload keeps the
+  theme, and cleared storage follows the system.
+- R-OG-18.3 Every theme SHALL meet WCAG 2.2 AA contrast for text, controls, focus
+  ring and gauges, with no external asset and no inline style or script. *Check:*
+  the computed contrast pairs pass for all ten, and a planted low-contrast pair
+  fails.
+
+### 19. Run steps and readable transcript (R-OG-19)
+
+A **step** here is one row of the run's `steps` table - plan, plan-review,
+approval, implement, review, validate, in the order the console records them -
+and a **phase** is the run's own `phase` column, `dev` or `prod`.
+
+- R-OG-19.1 A run page SHALL show its steps in order (plan, plan-review,
+  approval, implement, review, validate), each with its state, attempt count and
+  duration, the current one marked, in text and not by colour only. *Check:* a
+  seeded run with mixed states renders the six steps with the stored values.
+- R-OG-19.2 Selecting a step, or one of its attempts, SHALL open the transcript
+  of that action only, readable by a person: in time order, saying who speaks
+  (agent, tool, console), the agent's messages as running text (chunks joined),
+  each tool call on one line with its outcome and an expandable detail, thoughts
+  collapsed, errors highlighted, no raw JSON; the raw view stays one click away.
+  *Check:* a message sent in three chunks renders as one paragraph, no JSON brace
+  appears, and no line of another step is present.
+- R-OG-19.3 The view of a running step SHALL follow it live, and secrets are
+  masked as in R-OG-5.4. *Check:* an appended record appears without a reload, and
+  a planted secret is masked in both views.
+- R-OG-19.4 The run page SHALL let the operator read the run's plan, the file the
+  console writes at `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), formatted as a
+  document (headings, lists, tables) from the plan step onwards; while there is
+  none the page SHALL say so. Secrets are masked and no HTML of the file is
+  executed. *Check:* a seeded plan renders its headings and a table; a run without
+  one says so; a planted tag renders as text.
+
+### 20. Launch window and an agent and model per step (R-OG-20)
+
+- R-OG-20.1 A "New run" button SHALL open a separate browser window with the launch
+  form (a spec file of R-OG-11 or a typed request, the phase `dev` or `prod`, an
+  agent and a model for each step). After the confirmed launch the same window
+  SHALL follow the run: its steps, transcripts and plan (R-OG-19). *Check:* the
+  button
+  opens one window, a confirmed launch creates one run, and the window shows it.
+- R-OG-20.2 The form SHALL let the operator choose, for each of plan, plan-review,
+  implement, review and validate, an agent and a model, for example a large model
+  to plan and a fast one (such as a GLM "flash" model) to implement, with one
+  "apply to all" default. *Check:* two different choices are both recorded.
+- R-OG-20.3 The console SHALL accept the same choice from the command line, store
+  it with the run, use it for every attempt of that step, including after a
+  resume or retry, and show on the run page which agent and model produced each
+  attempt. *Check:* with stub agents each step receives its own model, and a
+  retried step keeps it.
+- R-OG-20.4 Only agents and models usable on this machine SHALL be selectable; the
+  others render disabled with the reason (R-OG-13.5). An agent reached only
+  through another client (OpenRouter models through OpenCode over ACP, local
+  models with native tools, R-OG-13.4) SHALL be supported by the console when that
+  client is installed. The builder SHALL verify against the installed versions how
+  each agent lists and selects a model. A choice that stops being available SHALL
+  fail the step with a message naming it, never fall back silently to another
+  model. *Check:* an unavailable model cannot be selected, and a vanished one
+  fails with its name.

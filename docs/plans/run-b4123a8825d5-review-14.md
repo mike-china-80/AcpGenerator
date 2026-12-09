@@ -76,7 +76,6 @@ three independent sessions' contributions.
 | 10 | `git show HEAD:old_spec/acpgen_and_monitor.spec \| sha256sum; … \| wc -l`; working spec | `950124c71a8bb6c6…bff86e1e2`, **4589** (last four `e1e2`, last six `86e1e2`); working spec `efceb487…c49ea`, **626** |
 | 11 | `pins.verdict()`, `PINNED_COMMIT`, `AUTHORITY_LINE_COUNT`; `web_fixtures._survivor_label` on two trees | `pinned`; `869ffad…`; `4589`; `4242-x` and `held-tree-4242`, no absolute path |
 | 12 | `PENDING`, `DECLARED_COUNT`, declared-on-disk | `frozenset()`, **23**, 23 on disk, none stale |
-| 13 | `git diff --stat 9286db3..HEAD -- orchestration/web acpgen achat spec`; `git diff --name-only 9286db3..HEAD -- orchestration acpgen achat`; `git rev-list --merges main..HEAD`; `git tag --points-at HEAD` | empty; `orchestration/{__main__,backends,delivery,pins}.py`; **1** (`e669edf`); **0** |
 | 14 | `git grep -n docker -- tests/ orchestration/web/`; `git add -A -n` (dry); `git status --porcelain` | **0**; nothing; empty before and after |
 | 15 | secret scan over `main...HEAD` added lines (key shapes, private-key blocks, `password=`, token literals) | no key value, no token value, no private-key block; the only key-shaped literals are the synthetic redaction fixtures (`PLANTED_KEY`, `sk-live-…`, `ghp_…`) and the masked `export …_API_KEY=` lines |
 | 16 | `build/tmp/console-fixtures` and `%TEMP%` censuses after the runs | no survivor line in any run's stderr; `console-fixture-*` **0** in `%TEMP%`; `deliver-stale-*` **1078** roots |
@@ -226,8 +225,7 @@ the register's header, so only the abbreviations are wrong.
 **`RG-72` — Low. The merge's product files are counted as three in three carriers and as four in
 four, and the diff brings four.**
 
-`git diff --name-only fd7388c e669edf -- orchestration acpgen achat` →
-`orchestration/{__main__,backends,delivery,pins}.py`, four files. The carriers say:
+The carriers say:
 
 | Says three | Says four |
 | --- | --- |

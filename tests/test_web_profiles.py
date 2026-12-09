@@ -129,12 +129,21 @@ class ProfileBodyTests(unittest.TestCase):
                 self.assertEqual(status, 404, candidate)
 
     def test_the_profile_page_carries_the_text_and_no_control(self):
+        """A profile page is text: no answer control, no action, no editing.
+
+        One `<select>` is on every page since `I6` - the theme picker of
+        `R-OG-18.1` - so the row names it: it is the only control this document
+        may carry, and the profile's own text is not one.
+        """
+
         _status, _headers, body = self.running.get("/profiles/developer")
         self.assertIn("Developer", body)
         self.assertIn("<pre>", body)
-        for forbidden in ("<form", "<input", "<textarea", "<select", "contenteditable", "<button"):
+        for forbidden in ("<form", "<input", "<textarea", "contenteditable", "<button"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, body)
+        self.assertEqual(body.count("<select"), 1, "the theme picker and nothing else")
+        self.assertIn('<select id="theme">', body)
 
     def test_the_profile_page_has_one_h1_equal_to_its_title(self):
         _status, _headers, body = self.running.get("/profiles/developer")

@@ -52,7 +52,7 @@ over from an earlier build.
 
 | Id | Command | Observed |
 | --- | --- | --- |
-| M1 | `grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py acpgen/generate.py docs/monitoring.md` | no file matches, exit 1; the only mention of the byte under `acpgen/` is the guard at `presentation.py:49` (`if code == 0x1B or code > 0x7E:`) |
+| M1 | `grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py acpgen/generate.py` | no file matches, exit 1; the only mention of the byte under `acpgen/` is the guard at `presentation.py:49` (`if code == 0x1B or code > 0x7E:`) |
 | M2 | `python -m acpgen --help` | exit 0; longest line 70 display columns; zero non-ASCII lines |
 | M3 | `python -m acpgen select --interactive` with stdin redirected from `/dev/null` | stderr `Error: this command needs a terminal; run it without --interactive`, exit 1 |
 | M4 | `python -m acpgen generate --target all` in an empty temporary directory | stderr `Error: acp_model.yaml is missing.`, exit 1, no `out/` created; the only file written is `acpgen.log` |

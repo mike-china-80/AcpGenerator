@@ -54,16 +54,7 @@ from orchestration import delivery, pins, transcripts  # noqa: E402
 # The two files the pin covers, derived from the single authority path constant
 # `T1a` landed: no third literal names the authority.
 AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
-MONITORING = AUTHORITY.with_name("monitoring.spec")
-# The purchase component's one live text (`I1`, plan `D-103`): a component
-# spec, so no declared security locator, and pinned as a **verdict anchor**
-# rather than as a security clause set. Its pin is here so that the verdict
-# issued at its blob names bytes a constant records.
-ACHAT_WEB = AUTHORITY.with_name("achat-web.spec")
 DOCUMENT_AUTHORITY = AUTHORITY.relative_to(REPO_ROOT).as_posix()
-DOCUMENT_MONITORING = MONITORING.relative_to(REPO_ROOT).as_posix()
-DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
-
 # --- The pin -----------------------------------------------------------------
 #
 # Measured at `d876aec`, working tree clean, win64 CPython 3.14.7 (MSC v.1944
@@ -82,7 +73,7 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # The previous pin was `24ccdaf` / `59de1d0e…` / 3406 lines, `I2a`'s `C1` of this
 # same landing: section 11.5 and its seven clauses. Before it the chain reads
 # `a0354c3` / `2df8299c…` / 3304 - the blob the `v2.3.0` release ships, written by
-# the `achat` web-purchase CLI's `I0b`; `7ff8e79` / `ce646b64…` / 3298;
+# an `I0b` landing; `7ff8e79` / `ce646b64…` / 3298;
 # `1aaa4e2` / `5364a72a…` / 3251; and `5ce5d71` / `ef668c20…` / 3237. The move is
 # `C1` of increment `I2a` of the
 # orchestrator-GUI re-entry plan: a new `### 11.5` carrying seven clauses -
@@ -176,7 +167,7 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 # security clause set (`SEC-A-18`); `S1-27` records what the landing did. No id
 # is minted, no keyword is added, and the id walk, the `S1` range,
 # `DECLARED_HEADINGS` and the per-block keyword counts are unmoved. The write
-# also restores the `2027-02-06T00:00:00Z` occurrence `spec/achat-web.spec`'s
+# also restores the `2027-02-06T00:00:00Z` occurrence a component spec's
 # `IS-SEC-11` reads, which had been 0 since `A1` (`SEC-A-07`). **No verdict taken
 # at any earlier blob carries over to this one**: the spec gate, the design gate
 # and the ITSO re-review are owed at this blob, and nothing may be called
@@ -206,22 +197,6 @@ DOCUMENT_ACHAT_WEB = ACHAT_WEB.relative_to(REPO_ROOT).as_posix()
 PINNED_COMMIT = pins.PINNED_COMMIT
 AUTHORITY_SHA256 = pins.AUTHORITY_SHA256
 AUTHORITY_LINE_COUNT = pins.AUTHORITY_LINE_COUNT
-MONITORING_SHA256 = "8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac"
-MONITORING_LINE_COUNT = 127
-
-# --- The third document ------------------------------------------------------
-#
-# `spec/achat-web.spec` enters the pin at `I1`'s second commit (`D-115`), with
-# its **own** constants so that a landing which pins another document never
-# re-points `PINNED_COMMIT`. Measured on `git show <R1>:spec/achat-web.spec`
-# and on the worktree bytes, which are equal because the file is LF both ways:
-#   sha256sum spec/achat-web.spec   → 329f723f…
-#   wc -l spec/achat-web.spec       → 1124
-# `R1` is the commit that carries the rule set; this commit records it.
-ACHAT_WEB_PINNED_COMMIT = "09a9e73f4c33ec659daa39ae57ebc2963c0a3fa1"
-ACHAT_WEB_SHA256 = "329f723fe2f548937a1cf11bc7dcb47bb47bba2b4397c9a7a7b01b69c617ea33"
-ACHAT_WEB_LINE_COUNT = 1124
-
 # --- The enumerated security clause set --------------------------------------
 #
 # Each locator is `(document, part, section number, stable prefix)`: the part is
@@ -255,11 +230,6 @@ DECLARED_HEADINGS = (
     # document starts with this one.
     (DOCUMENT_AUTHORITY, "A", "22",
      "The console's web surface and its two declared listeners"),
-    # Part C's normative home, located by its **translated** title: `T1b-1`
-    # replaced the French heading with the English one under AGENTS.md's
-    # Language rule, and this module pins the English title and rejects the
-    # French words. `docs/tasks/spec-blob-pin.md` section 2 quotes both.
-    (DOCUMENT_MONITORING, None, "4", "Two-phase control tokens"),
 )
 
 PREFIXES_BY_DOCUMENT = {
@@ -270,7 +240,7 @@ PREFIXES_BY_DOCUMENT = {
             reverse=True,
         )
     )
-    for document in (DOCUMENT_AUTHORITY, DOCUMENT_MONITORING, DOCUMENT_ACHAT_WEB)
+    for document in (DOCUMENT_AUTHORITY,)
 }
 
 PART_HEADING_RE = re.compile(r"^## Part ([ABC])\b")
@@ -322,8 +292,6 @@ def documents_from_disk():
 
     return {
         DOCUMENT_AUTHORITY: AUTHORITY.read_text(encoding="utf-8"),
-        DOCUMENT_MONITORING: MONITORING.read_text(encoding="utf-8"),
-        DOCUMENT_ACHAT_WEB: ACHAT_WEB.read_text(encoding="utf-8"),
     }
 
 
@@ -547,16 +515,6 @@ class AuthorityBlobPinTests(unittest.TestCase):
             "the authority's line count moved with, or instead of, its blob",
         )
 
-    def test_the_component_spec_blob_is_the_pinned_blob(self):
-        data = _read(MONITORING)
-        self.assertEqual(
-            hashlib.sha256(data).hexdigest(),
-            MONITORING_SHA256,
-            "the component spec's blob moved: its two-phase token section is "
-            "part of the pinned security set",
-        )
-        self.assertEqual(len(data.decode("utf-8").splitlines()), MONITORING_LINE_COUNT)
-
     def test_the_pinned_commit_carries_the_pinned_authority_blob(self):
         measured = pinned_blob(PINNED_COMMIT, DOCUMENT_AUTHORITY)
         if measured is None:
@@ -570,57 +528,6 @@ class AuthorityBlobPinTests(unittest.TestCase):
             "the pinned commit must carry the pinned blob, or the locator names "
             "a different text than this module asserts",
         )
-
-    def test_the_pinned_commit_carries_the_pinned_component_blob(self):
-        measured = pinned_blob(PINNED_COMMIT, DOCUMENT_MONITORING)
-        if measured is None:
-            self.skipTest(
-                f"git cannot read {PINNED_COMMIT}:{DOCUMENT_MONITORING} here; the "
-                "on-disk assertion above still holds"
-            )
-        self.assertEqual(measured, (MONITORING_SHA256, MONITORING_LINE_COUNT))
-
-
-class ThirdDocumentBlobPinTests(unittest.TestCase):
-    """The third document's pin is unconditional: a wrong constant reddens.
-
-    The two authority tests above turn an unreadable object into ``skipTest``,
-    and a skip prints ``OK (skipped=1)`` beside a constant that names the wrong
-    commit. ``D-115`` closes that hole for the document this landing adds:
-    neither assertion below skips, so a git that cannot read the commit reddens
-    instead of excusing itself.
-    """
-
-    def test_the_third_document_blob_is_the_pinned_blob(self):
-        data = _read(ACHAT_WEB)
-        self.assertEqual(
-            hashlib.sha256(data).hexdigest(),
-            ACHAT_WEB_SHA256,
-            "the purchase component's spec moved: re-pin it, or restore it. The "
-            "verdict issued at the previous blob is void for this one; see "
-            "AGENTS.md, the specification-custodianship section",
-        )
-        self.assertEqual(
-            len(data.decode("utf-8").splitlines()),
-            ACHAT_WEB_LINE_COUNT,
-            "the third document's line count moved with, or instead of, its blob",
-        )
-
-    def test_the_third_documents_pinned_commit_carries_its_blob(self):
-        measured = pinned_blob(ACHAT_WEB_PINNED_COMMIT, DOCUMENT_ACHAT_WEB)
-        self.assertIsNotNone(
-            measured,
-            f"git cannot read {ACHAT_WEB_PINNED_COMMIT}:{DOCUMENT_ACHAT_WEB} "
-            "here. This assertion has no skip path on purpose: the constant "
-            "must name the commit that carries the bytes it measures",
-        )
-        self.assertEqual(
-            measured,
-            (ACHAT_WEB_SHA256, ACHAT_WEB_LINE_COUNT),
-            "the pinned commit must carry the pinned blob, or the locator names "
-            "a different text than this module asserts",
-        )
-
 
 class SecurityHeadingSetTests(unittest.TestCase):
     """The security heading set is closed, and the set equality is what closes it."""
@@ -658,14 +565,6 @@ class SecurityHeadingSetTests(unittest.TestCase):
     def test_the_part_scopes_the_scan_relies_on(self):
         authority_parts = part_letters(self.documents[DOCUMENT_AUTHORITY])
         self.assertEqual(authority_parts, ["A", "B", "C"])
-        self.assertEqual(part_letters(self.documents[DOCUMENT_MONITORING]), [])
-
-    def test_the_part_c_locator_is_the_translated_heading(self):
-        text = self.documents[DOCUMENT_MONITORING]
-        self.assertIn("## 4. Two-phase control tokens", text)
-        for original in ("Tokens de controle", "deux phases", "contr\u00f4le"):
-            with self.subTest(original=original):
-                self.assertNotIn(original, text, "the component spec is English")
 
     # --- planted violations: the set equality has to be able to redden --------
     #

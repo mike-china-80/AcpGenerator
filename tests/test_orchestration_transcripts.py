@@ -739,38 +739,9 @@ class SixProducerEqualityTest(_SeededCase):
                 self.assertEqual(lines, expected)
 
 
-SKIPPED_TESTS = frozenset({
-    ("test_achat_confirm.ConfirmationOnATerminalTests."
-     "test_a_negative_or_empty_answer_cancels_identically_for_every_verb",
-     "the pty harness needs a POSIX pseudo-terminal"),
-    ("test_achat_confirm.ConfirmationOnATerminalTests."
-     "test_yes_applies_a_retry_and_audits_the_ordinal_it_created",
-     "the pty harness needs a POSIX pseudo-terminal"),
-    ("test_achat_confirm.ConfirmationOnATerminalTests."
-     "test_yes_applies_the_stop_after_the_scope_was_echoed",
-     "the pty harness needs a POSIX pseudo-terminal"),
-    ("test_achat_confirm.InteractiveGateTests.test_a_terminal_on_stdout_only_is_not_enough",
-     "the pty harness needs a POSIX pseudo-terminal"),
-    ("test_achat_confirm.InteractiveGateTests.test_rotation_refuses_confirm_on_a_terminal_too",
-     "the pty harness needs a POSIX pseudo-terminal"),
-    ("test_achat_exitcodes.UnreadableStoreTests.test_a_mode_zero_database_is_one_error_line",
-     "a Windows interpreter cannot deny read access to a 0000 file"),
-    ("test_achat_state.PermissionTests.test_a_root_that_cannot_be_probed_is_unmeasured",
-     "a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition"),
-    ("test_achat_state.PermissionTests.test_a_transcript_that_grants_group_access_is_degraded",
-     "a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition"),
-    ("test_achat_state.PermissionTests.test_an_absent_root_is_unmeasured",
-     "a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition"),
-    ("test_achat_state.PermissionTests.test_an_owner_only_root_is_enforced",
-     "a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition"),
-    ("test_achat_token_surface.TokenChannelTests."
-     "test_stop_with_a_valid_token_on_a_terminal_never_prompts",
-     "the pty harness needs a POSIX pseudo-terminal"),
-})
+SKIPPED_TESTS = frozenset()
 
-DECLARED_SKIP_COUNT = 11
-
-SKIPPED_TESTS_REASON = dict(SKIPPED_TESTS)
+DECLARED_SKIP_COUNT = 0
 
 MEASURE_COMMAND = ('cd tests && ../.venv/Scripts/python.exe -B -m unittest discover '
                    '-s . -p "test_*.py" -t . -v 2>&1')
@@ -812,13 +783,8 @@ def _measured_skips(cases):
 class SkipSetTest(unittest.TestCase):
     """The skip set is asserted by set equality, not stated in prose.
 
-    Measured on win64 CPython 3.14.7 with
-    `cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p
-    "test_*.py" -t . -v 2>&1` (grep the `skipped` lines): **11** skipped tests,
-    eleven distinct ids and three distinct reasons. The discovery run reports
-    `skipped=11` in its summary line as well, which cross-checks the load-time
-    measurement below. The declared constant is a pin, not a quotation: the task
-    that adds or removes a skip re-measures it, and until then this test reddens.
+    No test carries a skip marker. The task that adds one declares it here, and
+    until then this test reddens.
     """
 
     def test_the_declared_set_is_the_measured_set(self):
@@ -832,27 +798,7 @@ class SkipSetTest(unittest.TestCase):
         self.assertEqual(len(SKIPPED_TESTS), DECLARED_SKIP_COUNT)
         self.assertEqual(len({test_id for test_id, _ in SKIPPED_TESTS}),
                          DECLARED_SKIP_COUNT)
-        self.assertEqual(len({reason for _, reason in SKIPPED_TESTS}), 3)
-
-    def test_un_skipping_one_test_reddens_the_set_equality(self):
-        # The control the plan requires: un-mark one really-skipped test and the
-        # same gate must redden. Nothing is edited on disk - the marker is
-        # patched for the duration of this test and restored on exit - and the
-        # test body is never run, so no terminal is needed.
-        cases = list(_iter_cases(unittest.TestLoader().discover(
-            str(TESTS_DIR), pattern="test_*.py", top_level_dir=str(TESTS_DIR))))
-        skipped = [case for case in cases if _skip_reason(case) is not None]
-        self.assertEqual(len(skipped), DECLARED_SKIP_COUNT)
-        target = skipped[0]
-        function = vars(type(target))[target._testMethodName]
-        with unittest.mock.patch.object(function, "__unittest_skip__", False):
-            self.assertIsNone(_skip_reason(target))
-            perturbed = _measured_skips(cases)
-        self.assertEqual(perturbed, SKIPPED_TESTS - {(target.id(), SKIPPED_TESTS_REASON[target.id()])})
-        self.assertNotEqual(perturbed, SKIPPED_TESTS)
-        self.assertEqual(_skip_reason(target),
-                         SKIPPED_TESTS_REASON[target.id()],
-                         "the marker must come back when the patch exits")
+        self.assertEqual(len({reason for _, reason in SKIPPED_TESTS}), 0)
 
 
 class MaskTokenCutTest(unittest.TestCase):

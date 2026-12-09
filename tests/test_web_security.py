@@ -130,14 +130,24 @@ class NoWritableOpenerTests(unittest.TestCase):
 
 
 class RouteShapeTests(unittest.TestCase):
-    """`R-OG-10.6`, `R-OG-10.7`: three mutating rows, and every hub row is a read."""
+    """`R-OG-10.6`, `R-OG-10.7`: the enumerated mutating rows, hub rows all reads."""
 
-    def test_the_mutating_rows_are_exactly_the_three_actions(self):
+    def test_the_mutating_rows_are_exactly_the_enumerated_actions(self):
+        """`S1-45`: the set is enumerated, so a new mutation reddens here."""
+
         mutating = sorted(row[0] for row in server.ROUTE_TABLE if "POST" in row[1])
         self.assertEqual(
             mutating,
-            ["/api/flows", "/api/runs/{id}/control", "/api/transcripts/rotate"],
+            [
+                "/api/flows",
+                "/api/ollama/models/{name}/action",
+                "/api/providers/{id}/action",
+                "/api/providers/{id}/usage",
+                "/api/runs/{id}/control",
+                "/api/transcripts/rotate",
+            ],
         )
+        self.assertEqual(len(mutating), 6)
 
     def test_every_hub_row_is_a_read(self):
         for row in server.ROUTE_TABLE:
@@ -165,15 +175,21 @@ class RouteShapeTests(unittest.TestCase):
 
         self.assertEqual(set(server.STATUS_FOR_CODE), set(bridge.CODES))
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_STATE], 503)
+        self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_VALUE], 502)
 
-    def test_the_route_table_is_a_closed_set_of_twenty_three_reads_and_three_writes(self):
-        """`R-OG-10.6`: a closed set, so the row count is an identity, not a floor."""
+    def test_the_route_table_is_a_closed_set_of_twenty_five_reads_and_six_writes(self):
+        """`R-OG-10.6` as amended (`S1-45`): the count is an identity, not a floor.
+
+        The reads grew by one at `I5` - the launch page of `R-OG-20.1` - and the
+        writes stayed at six: the launch posts to the row that already existed, so
+        no new mutating surface was added with the new page.
+        """
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(len(writes), 3)
-        self.assertEqual(len(reads), 23)
-        self.assertEqual(len(server.ROUTE_TABLE), 26)
+        self.assertEqual(len(writes), 6)
+        self.assertEqual(len(reads), 25)
+        self.assertEqual(len(server.ROUTE_TABLE), 31)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

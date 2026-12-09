@@ -59,27 +59,56 @@ recurrence guarantee of the two un-tokened actions is stated instead of implied.
 PATH]``. There is no ``web --service`` dispatch and no ``--check`` flag.
 """
 
+import hashlib
+import http.client
 import json
 import os
+import re
 import socket
+import stat
+import struct
 import subprocess
 import sys
 import threading
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from .state import Store, WorkflowError, token_prefix
+from .backends import LAUNCH_STEPS
+from .state import Store, WorkflowError, resolve_choices, token_prefix
 from .web import gate
 
-#: The one endpoint literal (`R-OG-14.1`, `RD-62`).
+#: The one endpoint literal for a host with no runtime directory (`RD-271`).
 ENDPOINT_NAME = "service.sock"
+
+#: The runtime directory the POSIX endpoint lives in (`R-OG-16.2`, `RD-271`): one
+#: directory under the operator's own runtime root, keyed by the resolved console
+#: root, owner-only, and outside the workspace so a workspace on a mount that
+#: refuses `AF_UNIX` still binds. `nt` has no runtime root, so the endpoint keeps
+#: :data:`ENDPOINT_NAME` under the console root and `RS-267` records the fallback.
+RUNTIME_DIRECTORY = "acpgen-orchestrator"
+ENDPOINT_SUFFIX = ".sock"
+RUNTIME_DIRECTORY_MODE = 0o700
+ENDPOINT_MODE = 0o600
+ENDPOINT_NAME_LENGTH = 16
+#: How long a stop waits for the service thread to leave its accept loop.
+SERVICE_STOP_SECONDS = 5.0
+#: How long a start waits for the bind outcome before it answers anyway. The bind
+#: itself is local and bounded, so this is a backstop rather than a race window.
+SERVICE_START_SECONDS = 5.0
+#: How often the accept loop looks at its stop event.
+ACCEPT_TIMEOUT_SECONDS = 0.5
+#: The longest a liveness probe waits for a connection to answer.
+PROBE_TIMEOUT_SECONDS = 0.25
 
 #: The console store file: its absence, or a file this service cannot read as a
 #: console store, is what `state_refusal` answers (`RS-127`).
 STATE_FILE_NAME = "state.sqlite3"
 
-#: The three actions the served tier may ask for (`R-OG-10.6`).
-ACTIONS = ("control", "rotate", "launch")
+#: Every action the served tier may ask for (`R-OG-10.6`, amended by `S1-45`):
+#: the three run-control families of v2.4.0, then the usage probe, the provider
+#: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
+ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model")
 
 #: The three verbs run control admits (`R-OG-14.3`).
 CONTROL_VERBS = ("stop", "resume", "retry")
@@ -97,10 +126,11 @@ BAD_PHASE = "bad_phase"
 PATH_OUTSIDE_SPEC = "path_outside_spec"
 TOO_LARGE = "too_large"
 INTERNAL = "internal"
+NO_VALUE = "no_value"
 
 CODES = (
     OK, DECLINED, NO_STATE, BUSY, RUNNING_ATTEMPTS, UNKNOWN_RUN, UNKNOWN_STEP,
-    BAD_REQUEST, BAD_PHASE, PATH_OUTSIDE_SPEC, TOO_LARGE, INTERNAL,
+    BAD_REQUEST, BAD_PHASE, PATH_OUTSIDE_SPEC, TOO_LARGE, INTERNAL, NO_VALUE,
 )
 
 #: One request line, one reply line, both bounded.
@@ -122,7 +152,14 @@ REFUSAL_HOT_JOURNAL = "The root carries no console state: state.sqlite3 carries 
 REFUSAL_UNFINISHED_WAL = "The root carries no console state: state.sqlite3 carries an abandoned write-ahead log."
 REFUSAL_STALE_WAL_INDEX = "The root carries no console state: state.sqlite3 carries a residual wal-index."
 REFUSAL_SPEC_ROOT = "The flow launch target is outside the spec directory."
+REFUSAL_RUNTIME_DIRECTORY = "The console's runtime directory is open to other users."
+REFUSAL_ENDPOINT_HELD = "The host-side write service already holds its endpoint."
+REFUSAL_PEER = "The request came from another user."
 REFUSAL_NOT_A_SPEC = "The flow launch target is not a .spec or .md file under spec/."
+REFUSAL_EGRESS = "That address is not on this machine's loopback interface."
+REFUSAL_NO_READING = "The provider's CLI reported no usage percentage and no other source gave a value."
+REFUSAL_NO_PROVIDER_CLI = "The provider's CLI could not be run on this machine."
+REFUSAL_NO_OLLAMA = "The local model interface did not answer on loopback."
 
 #: The causes this tier names its own sentence for (`RG-28`, the cause-naming
 #: amendment owed to the next `spec/` write): the predicate returns the sidecar it
@@ -140,6 +177,98 @@ REFUSAL_CAUSES = {
 #: token, no console variable, and nothing this process did not name.
 LAUNCH_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "HOME", "LANG")
 
+#: The seven provider cards of `R-OG-12.1`, in the page's own order. One literal
+#: here and one independent literal in the suite (`RD-279`), so a card added to
+#: one of them reddens the comparison.
+PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi")
+
+#: The status command of each provider's own CLI (`R-OG-17.1`): the argv that
+#: reports the limits without an interactive terminal. `unverified` is the form's
+#: measured state today - no installed CLI was run against it (`RS-265`), and the
+#: reading records which source answered, never a form that was not tried.
+PROVIDER_STATUS_COMMANDS = {
+    "anthropic": ("claude", "-p", "/usage"),
+    "google": ("antigravity", "--usage"),
+    "openai": ("codex", "usage"),
+    "mistral": ("vibe", "usage"),
+    "openrouter": ("opencode", "usage"),
+    "qwen": ("qwen", "usage"),
+    "kimi": ("kimi", "usage"),
+}
+PROVIDER_STATUS_FORMS = {slug: "unverified" for slug in PROVIDERS}
+
+#: The data each CLI keeps on this machine (source 2), relative to the operator's
+#: home directory, and the keys it reports per window.
+PROVIDER_DATA_FILES = {
+    "anthropic": ".claude/usage.json",
+    "google": ".antigravity/usage.json",
+    "openai": ".codex/usage.json",
+    "mistral": ".vibe/usage.json",
+    "openrouter": ".local/share/opencode/usage.json",
+    "qwen": ".qwen/usage.json",
+    "kimi": ".kimi/usage.json",
+}
+
+#: The model-listing argv of each CLI, for `R-OG-12.6`'s "Test".
+PROVIDER_MODEL_COMMANDS = {
+    "anthropic": ("claude", "models"),
+    "google": ("antigravity", "models"),
+    "openai": ("codex", "models"),
+    "mistral": ("vibe", "models"),
+    "openrouter": ("opencode", "models"),
+    "qwen": ("qwen", "models"),
+    "kimi": ("kimi", "models"),
+}
+
+#: The four usage windows of `R-OG-12.4`, in the order a card renders them.
+USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
+
+#: Where a reading answered from (`R-OG-17.1`): the CLI's status command first,
+#: its on-disk data next, the documented interface last, and `NO_SOURCE` when
+#: none of them gave a value (`R-OG-17.3`).
+SOURCE_CLI = "cli status"
+SOURCE_DISK = "cli data on this machine"
+SOURCE_INTERFACE = "documented interface"
+NO_SOURCE = "no source gave a value"
+
+#: One reading under the console root, owner-only, written atomically (`RD-273`).
+USAGE_DIRECTORY = "usage"
+USAGE_DIRECTORY_MODE = 0o700
+USAGE_MODE = 0o600
+READING_VERSION = 1
+
+#: A status command is bounded: a CLI that never answers is killed and the card
+#: says so (`R-OG-17.3`), never a probe that holds the service.
+STATUS_TIMEOUT_SECONDS = 10.0
+
+#: The two parsers of a status report (`R-OG-17.1`). One line per window:
+#: `session: 42% used; resets 2026-12-08T10:00:00Z`, or
+#: `monthly: exhausted; refused 2026-12-01T00:00:00Z`.
+STATUS_PERCENT = re.compile(
+    r"^(session|weekly_all|seven_day|monthly)\s*:\s*(\d{1,3})\s*%\s+used"
+    r"(?:\s*;\s*resets\s+(\S+))?\s*$"
+)
+STATUS_EXHAUSTED = re.compile(
+    r"^(session|weekly_all|seven_day|monthly)\s*:\s*exhausted"
+    r"(?:\s*;\s*refused\s+(\S+))?\s*$"
+)
+
+#: The estimate of `R-OG-12.5`, in one place: tokens used in the current window,
+#: the estimate drawn from exhausted windows, and the runs behind it.
+ESTIMATE_FIELDS = ("tokens_used", "estimate", "runs")
+
+#: The local model's declared interface (`R-OG-13.2`): loopback only, because
+#: Ollama has no authentication, and one port, never a caller's.
+OLLAMA_HOST = "127.0.0.1"
+OLLAMA_PORT = 11434
+OLLAMA_MODEL_VERBS = ("measure", "download", "uninstall")
+OLLAMA_MEASUREMENTS = "ollama"
+OLLAMA_AGENT_VERDICT = "native tools: agent runs through OpenCode"
+OLLAMA_DISCUSSION_VERDICT = "text only: Discussions only"
+
+#: What a probe that may leave the machine is allowed to reach (`R-A-59`, `RS-259`).
+LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
+
 #: The launch argv, written once (`R-OG-11.3`).
 LAUNCH_MODULE = "orchestration"
 LAUNCH_NO_DELIVER = "--no-deliver"
@@ -155,10 +284,105 @@ class BridgeUnavailable(Exception):
     """The service cannot be reached: absent family, absent endpoint or refusal."""
 
 
-def endpoint(root):
-    """The declared endpoint path for one console state root."""
+def runtime_root():
+    """The operator's runtime root on this host, or ``None`` (`R-OG-16.2`).
 
-    return Path(root) / ENDPOINT_NAME
+    No environment name is read: `R-OG-9.1` closes that set at three, so the root
+    is the standard `/run/user/<uid>` when it exists and ``None`` otherwise. A
+    ``None`` root is what puts the endpoint beside the console root instead.
+    """
+
+    if os.name == "nt" or not hasattr(os, "getuid"):
+        return None
+    candidate = Path("/run/user") / str(os.getuid())
+    return candidate if candidate.is_dir() else None
+
+
+def endpoint(root):
+    """The declared endpoint path for one console state root (`RD-271`).
+
+    One root, one endpoint: the name is the first sixteen hex characters of the
+    resolved root's digest, so two checkouts never share a socket, and the
+    directory is the operator's own runtime directory rather than the workspace.
+    """
+
+    root = Path(root)
+    runtime = runtime_root()
+    if runtime is None:
+        return root / ENDPOINT_NAME
+    resolved = str(root.resolve())
+    digest = hashlib.sha256(resolved.encode("utf-8")).hexdigest()[:ENDPOINT_NAME_LENGTH]
+    return runtime / RUNTIME_DIRECTORY / f"{digest}{ENDPOINT_SUFFIX}"
+
+
+def endpoint_directory(root):
+    """The directory the endpoint lives in."""
+
+    return endpoint(root).parent
+
+
+def prepare_endpoint_directory(root):
+    """Create the runtime directory owner-only, or answer its refusal.
+
+    ``None`` means the directory is usable. On a host with no runtime root the
+    endpoint sits beside the console root, whose mode the store already keeps, so
+    this answers ``None`` and measures nothing it cannot see (`RS-262`).
+    """
+
+    if runtime_root() is None:
+        return None
+    directory = endpoint_directory(root)
+    try:
+        directory.mkdir(mode=RUNTIME_DIRECTORY_MODE, parents=True, exist_ok=True)
+        os.chmod(directory, RUNTIME_DIRECTORY_MODE)
+        mode = stat.S_IMODE(directory.stat().st_mode)
+    except OSError:
+        return REFUSAL_UNREACHABLE
+    if mode & 0o077:
+        return REFUSAL_RUNTIME_DIRECTORY
+    return None
+
+
+def endpoint_is_live(path):
+    """``True`` when a service answers at ``path`` (`RD-271`: liveness by connect)."""
+
+    path = Path(path)
+    if not path.exists():
+        return False
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        probe.settimeout(PROBE_TIMEOUT_SECONDS)
+        probe.connect(str(path))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+def peer_refusal(connected):
+    """The refusal for a connection from another user, or ``None``.
+
+    ``SO_PEERCRED`` is Linux's own answer and ``getpeereid`` the BSD one; a host
+    that exposes neither - `nt`, and every ``socket.socketpair()`` - answers
+    ``None`` and the row records the skip with its named reason (`RS-267`). A
+    skipped comparison is never claimed as an enforced one.
+    """
+
+    uid = None
+    try:
+        if hasattr(socket, "SO_PEERCRED") and hasattr(socket, "SOL_SOCKET"):
+            raw = connected.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+            )
+            uid = struct.unpack("3i", raw)[1]
+        elif hasattr(connected, "getpeereid"):
+            _pid, uid = connected.getpeereid()
+    except (AttributeError, OSError):
+        return None
+    if uid is None or not hasattr(os, "getuid"):
+        return None
+    return None if uid == os.getuid() else REFUSAL_PEER
 
 
 def family_available():
@@ -324,6 +548,12 @@ def handle(root, request, workspace=None, spawn=None):
             return run_control(root, request)
         if action == "rotate":
             return rotate(root, request)
+        if action == "usage":
+            return probe_usage(root, request, spawn=spawn)
+        if action == "provider":
+            return provider_action(root, request, spawn=spawn)
+        if action == "model":
+            return model_action(root, request)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -519,6 +749,13 @@ def launch(root, request, workspace, spawn=None):
     phase = request.get("phase", "dev")
     if phase not in ("dev", "prod"):
         return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
+    try:
+        # `R-OG-20.2`/`R-OG-20.3`: the five pickers' choices are validated here,
+        # before a spawn, by the same predicate the store applies to a stored pair
+        # (`R-A-60`). A refused literal creates no child and no run.
+        choices = resolve_choices(request.get("choices"), LAUNCH_STEPS)
+    except WorkflowError as exc:
+        return {"code": BAD_REQUEST, "reason": str(exc)}
     outcome = _contained_spec(workspace, request.get("spec"))
     if isinstance(outcome, dict):
         return outcome
@@ -527,9 +764,10 @@ def launch(root, request, workspace, spawn=None):
         sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome),
         "--phase", phase, LAUNCH_NO_DELIVER,
     ]
-    environment = {
-        name: os.environ[name] for name in LAUNCH_ENV_KEYS if name in os.environ
-    }
+    for step, (agent, model) in choices.items():
+        if agent or model:
+            argv.extend(["--choice", f"{step}:{agent or ''}:{model or ''}"])
+    environment = _environment()
     try:
         child = spawn(
             argv,
@@ -596,40 +834,485 @@ def _drain(child):
         return
 
 
-def serve(root, workspace=None):
-    """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
+def _utc_now():
+    """The reading's own timestamp, in the one form a card renders (`R-OG-12.4`)."""
+
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _environment():
+    """The minimal environment a probe or a launch receives (`R-OG-11.3`, `L13`)."""
+
+    return {name: os.environ[name] for name in LAUNCH_ENV_KEYS if name in os.environ}
+
+
+def parse_status(text):
+    """Every window a status report states, in the report's own order (`R-OG-17.1`).
+
+    One line per window; an unparsable line is not a window, and a percentage
+    outside ``0..100`` is dropped rather than clamped, so a report that says
+    something else renders no gauge instead of a fabricated one (`R-OG-17.3`).
+    """
+
+    windows = []
+    for line in str(text).splitlines():
+        line = line.strip()
+        match = STATUS_PERCENT.match(line)
+        if match:
+            percent = int(match.group(2))
+            if percent > 100:
+                continue
+            windows.append({
+                "name": match.group(1),
+                "percent": percent,
+                "reset": match.group(3) or "",
+                "exhausted": False,
+                "refused": "",
+            })
+            continue
+        match = STATUS_EXHAUSTED.match(line)
+        if match:
+            windows.append({
+                "name": match.group(1),
+                "percent": None,
+                "reset": "",
+                "exhausted": True,
+                "refused": match.group(2) or "",
+            })
+    return windows
+
+
+def _windows_from_disk(payload):
+    """The windows an on-disk data file states, in :data:`USAGE_WINDOWS` order."""
+
+    windows = []
+    if not isinstance(payload, dict):
+        return windows
+    for name in USAGE_WINDOWS:
+        value = payload.get(name)
+        if isinstance(value, dict):
+            percent = value.get("percent")
+            reset = value.get("reset") or ""
+            refused = value.get("refused") or ""
+        elif isinstance(value, int) and not isinstance(value, bool):
+            percent, reset, refused = value, "", ""
+        else:
+            continue
+        if percent is None and not refused:
+            continue
+        if percent is not None and (
+            not isinstance(percent, int) or not 0 <= percent <= 100
+        ):
+            continue
+        windows.append({
+            "name": name,
+            "percent": percent,
+            "reset": str(reset),
+            "exhausted": percent is None,
+            "refused": str(refused),
+        })
+    return windows
+
+
+def disk_reading(slug, home=None):
+    """Source 2: the data the provider's CLI keeps on this machine (`R-OG-17.1`).
+
+    The path is one table (:data:`PROVIDER_DATA_FILES`) under the operator's home
+    directory, read as JSON; an absent or unparsable file states no window. The
+    home directory is the ``HOME`` :data:`LAUNCH_ENV_KEYS` already admits, so the
+    closed set of environment names stays closed (`R-OG-9.1`).
+    """
+
+    if home is None:
+        home = os.environ.get("HOME")
+    if not home:
+        return []
+    path = Path(home) / PROVIDER_DATA_FILES[slug]
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return _windows_from_disk(payload)
+
+
+def loopback_refusal(host):
+    """The refusal sentence for an egress target, or ``None`` (`R-A-59`, `RS-259`)."""
+
+    return None if host in LOOPBACK_NAMES else REFUSAL_EGRESS
+
+
+def loopback_json(port, path, host=OLLAMA_HOST, method="GET", payload=None,
+                  timeout=SOCKET_TIMEOUT_SECONDS):
+    """One loopback request, answered as parsed JSON, or ``None``.
+
+    No proxy variable is consulted (`http.client` reads none), no redirect is
+    followed (the status is compared, never chased), no TLS context is built, so
+    no ``CERT_NONE`` exists to weaken, and the host comes from this module rather
+    than from a request (`R-A-59`).
+    """
+
+    if loopback_refusal(host) is not None:
+        return None
+    body = None if payload is None else json.dumps(payload, ensure_ascii=True)
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
+    try:
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        if response.status != 200:
+            return None
+        raw = response.read(1_048_576)
+    except (OSError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def interface_reading(slug, port, path="/usage", host=OLLAMA_HOST,
+                      timeout=STATUS_TIMEOUT_SECONDS):
+    """Source 3: the provider's documented interface, on loopback only (`RS-259`).
+
+    Nothing reaches a non-loopback address: :func:`loopback_json` refuses it, and
+    the reading states no window rather than pretending the source was tried.
+    """
+
+    payload = loopback_json(port, path, host=host, timeout=timeout)
+    return _windows_from_disk(payload)
+
+
+def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
+    """Source 1: what the provider's own CLI reports (`R-OG-17.1`).
+
+    The child receives the minimal environment, no stdin and a bounded wait: a CLI
+    that never answers is killed and the source states no window, so a probe never
+    holds the service (`R-OG-17.3`).
+    """
+
+    spawn = subprocess.Popen if spawn is None else spawn
+    argv = list(PROVIDER_STATUS_COMMANDS[slug])
+    try:
+        child = spawn(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=_environment(),
+        )
+    except OSError:
+        return []
+    try:
+        output, _error = child.communicate(timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        try:
+            child.kill()
+            child.communicate(timeout=timeout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return []
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", "replace")
+    return parse_status(output or "")
+
+
+def usage_reading(slug, spawn=None, home=None, interface=None,
+                  timeout=STATUS_TIMEOUT_SECONDS):
+    """One reading for one provider, sources in the clause's own order (`R-OG-17.1`).
+
+    The status command first, the data the CLI keeps here next, the documented
+    interface last - and the interface is only reached when a caller names one on
+    loopback, which the service never does (`RS-259`). A reading names the source
+    that answered and the time it was read; with no value it names
+    :data:`NO_SOURCE` and states why, so the card can say so and draw no gauge
+    (`R-OG-17.3`).
+    """
+
+    sources = (
+        (SOURCE_CLI, cli_reading(slug, spawn=spawn, timeout=timeout)),
+        (SOURCE_DISK, disk_reading(slug, home=home)),
+        (
+            SOURCE_INTERFACE,
+            [] if interface is None else interface_reading(
+                slug, interface[1], host=interface[0], timeout=timeout
+            ),
+        ),
+    )
+    for source, windows in sources:
+        if windows:
+            return {
+                "version": READING_VERSION,
+                "provider": slug,
+                "source": source,
+                "read_at": _utc_now(),
+                "windows": windows,
+                "reason": "",
+            }
+    return {
+        "version": READING_VERSION,
+        "provider": slug,
+        "source": NO_SOURCE,
+        "read_at": _utc_now(),
+        "windows": [],
+        "reason": REFUSAL_NO_READING,
+    }
+
+
+def reading_path(root, slug):
+    """Where one provider's reading lives (`RD-273`)."""
+
+    return Path(root) / USAGE_DIRECTORY / f"{slug}.json"
+
+
+def write_json_owner_only(path, payload):
+    """Write one JSON file atomically, owner-only (`RD-273`, `R-OG-12.3`)."""
+
+    path = Path(path)
+    path.parent.mkdir(mode=USAGE_DIRECTORY_MODE, parents=True, exist_ok=True)
+    try:
+        os.chmod(path.parent, USAGE_DIRECTORY_MODE)
+    except OSError:
+        pass
+    temp = path.with_name(path.name + ".tmp")
+    data = json.dumps(payload, ensure_ascii=True, sort_keys=True).encode("utf-8")
+    handle = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, USAGE_MODE)
+    try:
+        os.write(handle, data)
+        os.fsync(handle)
+    finally:
+        os.close(handle)
+    os.replace(temp, path)
+    try:
+        os.chmod(path, USAGE_MODE)
+    except OSError:
+        pass
+    return path
+
+
+def probe_usage(root, request, spawn=None, home=None, interface=None,
+                timeout=STATUS_TIMEOUT_SECONDS):
+    """`usage`: read one provider's usage and persist it (`R-OG-17.1`, `RD-273`).
+
+    A reading with no value is answered and **not** persisted: the card says the
+    reason from the response, and a sidecar that stated nothing would be a byte a
+    later reader could mistake for a measurement.
+    """
+
+    slug = request.get("provider")
+    if slug not in PROVIDERS:
+        return {"code": BAD_REQUEST, "reason": "Unknown provider."}
+    reading = usage_reading(
+        slug, spawn=spawn, home=home, interface=interface, timeout=timeout
+    )
+    if reading["windows"]:
+        write_json_owner_only(reading_path(root, slug), reading)
+        return {"code": OK, "provider": slug, "reading": reading}
+    return {
+        "code": NO_VALUE,
+        "provider": slug,
+        "reading": reading,
+        "reason": reading["reason"],
+    }
+
+
+def count_models(text):
+    """The number of model names a listing report carries (`R-OG-12.6`)."""
+
+    return len([line for line in str(text).splitlines() if line.strip()])
+
+
+def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS):
+    """"Test": the number of models the provider's CLI detects (`R-OG-12.6`).
+
+    A CLI that cannot be run answers :data:`NO_VALUE` with one sentence; the card
+    renders its state and one sanitized `Error: ` line rather than a count it did
+    not measure.
+    """
+
+    slug = request.get("provider")
+    if slug not in PROVIDERS:
+        return {"code": BAD_REQUEST, "reason": "Unknown provider."}
+    if request.get("verb") != "test":
+        return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
+    spawn = subprocess.Popen if spawn is None else spawn
+    try:
+        child = spawn(
+            list(PROVIDER_MODEL_COMMANDS[slug]),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=_environment(),
+        )
+    except OSError:
+        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
+    try:
+        output, _error = child.communicate(timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        try:
+            child.kill()
+            child.communicate(timeout=timeout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", "replace")
+    return {"code": OK, "provider": slug, "count": count_models(output or "")}
+
+
+def measurements_path(root):
+    """Where the local model's measured state lives (`RD-273`'s reading sidecar)."""
+
+    return Path(root) / OLLAMA_MEASUREMENTS / "models.json"
+
+
+def read_measurements(root):
+    """The measured models under ``root``, or ``{}`` when none was measured."""
+
+    try:
+        payload = json.loads(measurements_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    models = payload.get("models") if isinstance(payload, dict) else None
+    return models if isinstance(models, dict) else {}
+
+
+def model_action(root, request, endpoint=None, timeout=SOCKET_TIMEOUT_SECONDS):
+    """Measure, download or uninstall one local model (`R-OG-13.3`, `R-OG-13.4`).
+
+    The three verbs are the clause's own, each acts once, and each needs the
+    confirmation the protocol already requires. Measure sends one tool-carrying
+    chat request to the loopback interface and records the verdict it got: a
+    native tool call may serve agent runs through OpenCode, a text answer is
+    limited to Discussions. Download's progress limb is deferred (`RS-266`) and
+    the measurement says so rather than inventing a percentage.
+    """
+
+    name = request.get("model")
+    verb = request.get("verb")
+    if not isinstance(name, str) or not name.strip():
+        return {"code": BAD_REQUEST, "reason": "A model name is required."}
+    if verb not in OLLAMA_MODEL_VERBS:
+        return {"code": BAD_REQUEST, "reason": "Unknown model action."}
+    host, port = OLLAMA_HOST, OLLAMA_PORT
+    if endpoint is not None:
+        host, port = endpoint
+    if loopback_refusal(host) is not None:
+        return {"code": BAD_REQUEST, "reason": REFUSAL_EGRESS}
+    if verb == "measure":
+        answer = loopback_json(
+            port, "/api/chat", host=host, method="POST", timeout=timeout,
+            payload={
+                "model": name,
+                "stream": False,
+                "messages": [{"role": "user", "content": "list the time"}],
+                "tools": [{
+                    "type": "function",
+                    "function": {
+                        "name": "clock",
+                        "description": "the current time",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }],
+            },
+        )
+        if answer is None:
+            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
+        tool_calls = ((answer or {}).get("message") or {}).get("tool_calls")
+        native = bool(tool_calls)
+        record = {
+            "native_tools": native,
+            "verdict": OLLAMA_AGENT_VERDICT if native else OLLAMA_DISCUSSION_VERDICT,
+            "state": "present",
+            "progress": "",
+        }
+    elif verb == "download":
+        answer = loopback_json(
+            port, "/api/pull", host=host, method="POST", timeout=timeout,
+            payload={"model": name, "stream": False},
+        )
+        if answer is None:
+            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
+        record = {"state": "downloaded", "progress": "unmeasured"}
+    else:
+        answer = loopback_json(
+            port, "/api/delete", host=host, method="DELETE", timeout=timeout,
+            payload={"model": name},
+        )
+        if answer is None:
+            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
+        record = {"state": "uninstalled"}
+    models = read_measurements(root)
+    models[name] = dict(models.get(name, {})) | record
+    write_json_owner_only(measurements_path(root), {"models": models})
+    return {
+        "code": OK,
+        "model": name,
+        "verb": verb,
+        "record": models[name],
+    }
+
+
+def bind_listener(root):
+    """Bind the declared endpoint and return the listening socket (`RD-271`).
+
+    The order is the one the refusals need: the state precondition first, so a
+    mistyped ``--root`` creates nothing (`RS-127`), the family next, the runtime
+    directory third, and the endpoint last. An **existing** endpoint is probed
+    with a connection rather than trusted from ``exists()``: a live one is the
+    named refusal, a stale one is unlinked and replaced (`RS-270`).
+    """
 
     root = Path(root)
     refusal = state_refusal(root)
     if refusal is not None:
-        # A root with no console store is refused **before** the bind, so starting
-        # the service on a mistyped path leaves no `service.sock` behind
-        # (`RS-127`). The state precondition is read ahead of the family one so it
-        # holds on every host.
-        print(f"Error: {refusal}", file=sys.stderr, flush=True)
-        return 1
+        raise BridgeUnavailable(refusal)
     if not family_available():
-        print(f"Error: {REFUSAL_FAMILY}", file=sys.stderr, flush=True)
-        return 1
+        raise BridgeUnavailable(REFUSAL_FAMILY)
+    refusal = prepare_endpoint_directory(root)
+    if refusal is not None:
+        raise BridgeUnavailable(refusal)
     path = endpoint(root)
     if path.exists():
-        print(f"Error: The host-side write service already holds {ENDPOINT_NAME}.",
-              file=sys.stderr, flush=True)
-        return 1
+        if endpoint_is_live(path):
+            raise BridgeUnavailable(REFUSAL_ENDPOINT_HELD)
+        try:
+            path.unlink()
+        except OSError:
+            raise BridgeUnavailable(REFUSAL_UNREACHABLE)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         listener.bind(str(path))
-        os.chmod(path, 0o600)
+        try:
+            os.chmod(path, ENDPOINT_MODE)
+        except OSError:
+            pass
         listener.listen(8)
     except OSError:
         listener.close()
-        print(f"Error: {REFUSAL_UNREACHABLE}", file=sys.stderr, flush=True)
+        raise BridgeUnavailable(REFUSAL_UNREACHABLE)
+    return listener
+
+
+def serve(root, workspace=None):
+    """Bind the declared endpoint and serve it until interrupted (`R-OG-14.1`)."""
+
+    try:
+        listener = bind_listener(root)
+    except BridgeUnavailable as exc:
+        print(f"Error: {exc}", file=sys.stderr, flush=True)
         return 1
-    print(f"the host-side write service listens on {ENDPOINT_NAME}", flush=True)
+    print("the host-side write service listens on its endpoint", flush=True)
+    path = endpoint(root)
     try:
         while True:
             connected, _address = listener.accept()
             with connected:
+                if peer_refusal(connected) is not None:
+                    continue
                 serve_connected(connected, root, workspace=workspace)
     except KeyboardInterrupt:
         pass
@@ -640,6 +1323,117 @@ def serve(root, workspace=None):
         except OSError:
             pass
     return 0
+
+
+class ServiceThread:
+    """The write service, as one daemon thread of the page's own process (`RD-270`).
+
+    ``R-OG-16.1`` wants one command, so the page starts the service itself. The
+    thread prints nothing on success (`RD-288`): the page's two banner lines stay
+    the only output. A failed bind records :attr:`error` and leaves no listener, so
+    the caller can stop, join and answer one ``Error: `` line instead of serving a
+    page whose actions cannot act.
+
+    **The bind outcome is settled before :meth:`start` returns** (`RF-3`). The
+    thread sets :attr:`ready` as its last act of binding, so a caller that reads
+    :attr:`error` reads a fact instead of a race: the earlier form started the
+    thread and tested the attribute on the next line, which a bind that had not
+    run yet always answered ``None`` to.
+
+    **Only the thread that bound the endpoint removes it** (`RF-2`). A console
+    refused at the bind holds no listener and leaves :attr:`bound` ``False``, so
+    :meth:`stop` touches no byte - the incumbent's endpoint survives a rival's
+    refusal, which is what keeps one root at one writer.
+    """
+
+    def __init__(self, root, workspace=None):
+        self.root = Path(root)
+        self.workspace = workspace
+        self.stopped = threading.Event()
+        self.ready = threading.Event()
+        self.listener = None
+        self.bound = False
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._serve, name="acpgen-write-service", daemon=True
+        )
+
+    def start(self):
+        """Start the thread and wait until the bind outcome is known (`RF-3`)."""
+
+        self.thread.start()
+        self.ready.wait(SERVICE_START_SECONDS)
+        return self
+
+    def _serve(self):
+        try:
+            self.listener = bind_listener(self.root)
+            self.bound = True
+        except BridgeUnavailable as exc:
+            self.error = str(exc)
+        except OSError:  # a listener that failed after the family answered
+            self.error = REFUSAL_UNREACHABLE
+        finally:
+            self.ready.set()
+        if not self.bound:
+            self.stopped.set()
+            return
+        try:
+            self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
+            while not self.stopped.is_set():
+                try:
+                    connected, _address = self.listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                with connected:
+                    if peer_refusal(connected) is not None:
+                        continue
+                    serve_connected(connected, self.root, workspace=self.workspace)
+        finally:
+            try:
+                self.listener.close()
+            except OSError:
+                pass
+            self.listener = None
+
+    def stop(self):
+        """Stop the loop, join it, and remove the endpoint **this thread** bound.
+
+        A service that never bound owns no endpoint byte (`RF-2`): the earlier
+        form unlinked whatever sat at the declared path, so a console refused at
+        the bind deleted the incumbent's socket and a third console then bound a
+        second writer on one root. The unlink is now gated on :attr:`bound`, and
+        the whole method is safe to call twice.
+        """
+
+        self.stopped.set()
+        listener = self.listener
+        if listener is not None:
+            try:
+                listener.close()
+            except OSError:
+                pass
+        if self.thread.is_alive() and self.thread is not threading.current_thread():
+            self.thread.join(SERVICE_STOP_SECONDS)
+        if not self.bound:
+            return
+        try:
+            endpoint(self.root).unlink()
+        except OSError:
+            pass
+
+
+def serve_in_thread(root, workspace=None):
+    """``(thread, stop)`` for the page's own service (`RD-288`).
+
+    The returned object is started by the caller, so a caller that does not want a
+    service in this process - a test that measures the served tier alone - never
+    starts one.
+    """
+
+    return ServiceThread(root, workspace=workspace)
 
 
 def main(argv=None):

@@ -218,7 +218,6 @@ a colour change or a spinner would need:
 
 ```text
 $ grep -rlP '\x1b' acpgen/presentation.py acpgen/selection.py \
-      acpgen/generate.py docs/monitoring.md
 $ echo $?
 1
 ```
@@ -238,7 +237,11 @@ easing curve, and the ESC grep stops being the evidence.
 
 - Checked by machine: every template of section 3.3 is present verbatim, so an
   emitted refusal that the guide does not quote reddens
-  `tests/test_design_checklist.py`; the `surface:` and `Derived from:` checks of
+  `tests/test_design_checklist.py`; the five sentences of section 6.1 are read
+  back out of `orchestration/web/assets/app.js` and compared with this guide in
+  both directions, so a wording that drifts in the script and a quotation that
+  drops out of the guide each redden the same check; the `surface:` and
+  `Derived from:` checks of
   this page; and the equality between section 1's key set and the key set of
   Part B section 7, which that module evaluates in both directions.
 - Not checked by machine: whether the tone is good. T1 to T8 are review
@@ -260,7 +263,26 @@ stylesheet and the script, and `tests/test_web_pages.py` from the documents.
 **Refresh timing.** The poll is one second (`R-OG-5.2`), it runs **only** while
 the `Auto-refresh` toggle reads `aria-pressed="true"`, and switching the toggle
 off stops the interval. A page without the toggle polls nothing: `/profiles`,
-`/profiles/{id}`, `/providers` and `/ollama` carry no button at all.
+`/profiles/{id}`, `/providers` and `/ollama` carry no auto-refresh control. Since
+`I2b` of v2.5.0 the two provider documents carry their own delivered action
+buttons (`R-OG-12.6`, `R-OG-13.3`), which act once, on a confirmed click, and
+never poll.
+
+**The usage half of a provider card (`I2b`, v2.5.0).** One line states the source
+and the time of the reading - `Read from <source> at <time>.` - and one line per
+recorded window states its name, a native `<meter>` carrying the same value, the
+percentage as text and, when the provider gave one, the reset date. An exhausted
+window states `exhausted, refused <date>` and draws no meter. A provider with no
+reading states its reason in text and draws no gauge (`R-OG-17.3`), and a
+provider that publishes no percentage states the hub's own measure with the word
+`estimate` (`R-OG-12.5`).
+
+**A control that cannot act (`R-OG-13.5`).** It renders as a `<button disabled>`
+immediately followed by `Disabled: <reason>` in text. It is never an inert span
+that still looks pressable, and never a `not in this build` row: `S1-46` retired
+those five rows, and the check that proved their order now proves their absence.
+The model actions' confirmation names the model and, for a download, its size in
+gigabytes - `Confirm download for model <name> (<size>)?` (`R-OG-13.3`).
 
 **The live region.** `aria-live="polite"`, `aria-atomic="true"`, empty in the
 served markup, and written **only** when a state changes - a step moved, a run
@@ -303,3 +325,50 @@ served page never invents wording:
 | `The host-side write service is unavailable: no endpoint at the declared path.` | `bridge.REFUSAL_ABSENT`, nothing listening |
 | `The host-side write service is unavailable: the endpoint refused the connection.` | `bridge.REFUSAL_UNREACHABLE`, the endpoint refused, or a peer that timed out |
 | `The request line is too long for the service.` | `bridge.REFUSAL_TOO_LARGE`, one line over `MAX_REQUEST_BYTES` |
+
+### 6.1 The error tone of a web action
+
+Five sentences carry an action's outcome on the console, and every one of them is
+composed by the script rather than by the page: `orchestration/web/assets/app.js`
+builds them from the reply, so the wording is code copy and this guide quotes it
+rather than deciding it. The tone rules of section 3.2 hold here as they hold for
+a console refusal: the actor is the action and never the operator (T2), the value
+is quoted exactly as the service sent it (T7), and the sentence ends on one full
+stop (T6).
+
+Two destinations exist and they are not interchangeable. The three `answered`
+sentences go to the one live region, `#live`, which is the console's single
+announcement path (`R-OG-4.5`, `4.1.3`). The two `could not act` sentences go to
+the node that owns the action's own result - `#model-result` for a model,
+`#launch-result` for a launch - because the operator's next move differs: one is
+a card to retry, the other is a run that was never created.
+
+| Sentence, verbatim as the script writes it | Where it appears, and the placeholder it carries |
+| --- | --- |
+| `The provider action answered ` | the live region, from `reportProvider` (`app.js` line 191), when a `Test` reply carries no count. The placeholder is `reply.code`, followed by a full stop - the service's own code, never a paraphrase of it |
+| `The model action answered ` | the live region, from `reportModel` (line 206), on every model reply that carries no applied record, after the `#model-result` paragraph has said the action could not act. The placeholder is `reply.code`, followed by a full stop |
+| `The launch answered ` | the live region, from `reportLaunch` (line 263), when a launch reply carries no run, after `#launch-result` has said the launch could not act. The placeholder is `reply.code`, followed by a full stop |
+| `The action could not act: ` | the `#model-result` paragraph, from `reportModel` (line 204), on a model reply this build cannot apply. The placeholder is `reply.error` when the reply carries one and `reply.code` otherwise, followed by a full stop: the service's reason first, its code second |
+| `The launch could not act: ` | the `#launch-result` paragraph, from `reportLaunch` (line 261), on a launch reply that creates no run. The placeholder is `reply.error` when the reply carries one and `reply.code` otherwise, followed by a full stop |
+
+Three consequences worth stating, all read from the script:
+
+- **The launch page composes the third sentence and drops it.** `announce()`
+  returns early when `#live` is absent, and the served `/launch` document carries
+  no live region - `REFRESH_ROUTES` is `("/", "/runs/{id}", "/questions")` - so
+  the third row above reaches no announcement there. The visible half, the
+  sentence in `#launch-result` that names the service's reason or code, is what
+  the operator reads on that page. The gap is recorded with its evidence on
+  [`as-built/launch-surface.md`](as-built/launch-surface.md) §5 and belongs to the
+  owner of `orchestration/web/`.
+- **A success has its own sentence and never borrows an error one.** The script
+  writes `Test found ` with the count of models, `Launched run ` with the run id,
+  and one `<verb> on <name>: ` line per applied model action, each ending on the
+  reply's code. No success path reaches the two `could not act` sentences, and no
+  failure path writes a success sentence: the operator can tell the two apart
+  from the words alone, without a colour.
+- **The sentence interpolates the reply and nothing else.** The three `answered`
+  sentences carry `reply.code`; the two `could not act` sentences carry
+  `reply.error` when the reply has one and `reply.code` otherwise. No key, no
+  request body, no header and no host path is built into any of the five, so an
+  error line cannot become the place a masked field leaks out.

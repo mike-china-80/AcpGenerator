@@ -146,10 +146,23 @@
     pending = {
       run: button.getAttribute("data-run"),
       verb: button.getAttribute("data-action"),
-      step: button.getAttribute("data-step")
+      step: button.getAttribute("data-step"),
+      scope: button.getAttribute("data-scope"),
+      name: button.getAttribute("data-name"),
+      size: button.getAttribute("data-size")
     };
     var copy = document.getElementById("confirm-copy");
-    text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    if (pending.scope === "launch") {
+      text(copy, "Confirm the launch of one run?");
+    } else if (pending.scope && pending.name) {
+      /* The confirmation names the model and, for a download, its gigabytes
+       * (`R-OG-13.3`). Nothing acts without it. */
+      text(copy, "Confirm " + pending.verb + " for " +
+        (pending.scope === "model" ? "model " : "provider ") + pending.name +
+        (pending.size ? " (" + pending.size + ")" : "") + "?");
+    } else {
+      text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    }
     dialog.showModal();
     var cancel = document.getElementById("confirm-cancel");
     if (cancel) {
@@ -166,8 +179,147 @@
     }
   }
 
+  function reportProvider(reply) {
+    var slot = document.querySelector('[data-count-for="' + pending.name + '"]');
+    if (reply.code === "ok" && typeof reply.count === "number") {
+      if (slot) {
+        text(slot, String(reply.count));
+      }
+      announce(["Test found " + reply.count + " models."]);
+      return;
+    }
+    announce(["The provider action answered " + reply.code + "."]);
+  }
+
+  function reportModel(reply) {
+    var slot = document.getElementById("model-result");
+    if (reply.code === "ok" && reply.record) {
+      if (slot) {
+        text(slot, pending.verb + " applied to " + pending.name + ".");
+      }
+      announce([pending.verb + " on " + pending.name + ": " + reply.code + "."]);
+      return;
+    }
+    if (slot) {
+      text(slot, "The action could not act: " + (reply.error || reply.code) + ".");
+    }
+    announce(["The model action answered " + reply.code + "."]);
+  }
+
+  /* `R-OG-20.2`: the five step pickers, and one "apply to all" that writes them
+   * all. The agent and model of a step are read from that step's own control -
+   * there is no second store of the choice in the page - and an empty value is
+   * "not recorded", which the console accepts. */
+  function stepChoices() {
+    var selectors = document.querySelectorAll("[data-choice][data-step]");
+    var choices = {};
+    Array.prototype.forEach.call(selectors, function (control) {
+      var step = control.getAttribute("data-step");
+      var kind = control.getAttribute("data-choice");
+      if (!choices[step]) {
+        choices[step] = {};
+      }
+      choices[step][kind] = control.value;
+    });
+    return choices;
+  }
+
+  function applyToAll() {
+    var box = document.getElementById("apply-to-all");
+    if (!box || !box.checked) {
+      return;
+    }
+    var agent = document.getElementById("agent-plan");
+    var model = document.getElementById("model-plan");
+    var pairs = [
+      [agent, document.querySelectorAll('[data-choice="agent"]')],
+      [model, document.querySelectorAll('[data-choice="model"]')]
+    ];
+    pairs.forEach(function (pair) {
+      if (!pair[0]) {
+        return;
+      }
+      Array.prototype.forEach.call(pair[1], function (control) {
+        if (!control.disabled) {
+          control.value = pair[0].value;
+        }
+      });
+    });
+  }
+
+  function reportLaunch(reply) {
+    var slot = document.getElementById("launch-result");
+    if (reply.code === "ok" && reply.run) {
+      if (slot) {
+        text(slot, "Launched run " + reply.run + ".");
+      }
+      /* `R-OG-20.1`: the window that launched the run follows it. */
+      window.location.assign("/runs/" + encodeURIComponent(reply.run));
+      return;
+    }
+    if (slot) {
+      text(slot, "The launch could not act: " + (reply.error || reply.code) + ".");
+    }
+    announce(["The launch answered " + reply.code + "."]);
+  }
+
+  function launchFlow() {
+    var spec = document.getElementById("launch-spec");
+    var phase = document.getElementById("launch-phase");
+    applyToAll();
+    window.fetch("/api/flows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        spec: spec ? spec.value : "",
+        phase: phase ? phase.value : "dev",
+        choices: stepChoices(),
+        confirm: true
+      })
+    })
+      .then(function (response) { return response.json(); })
+      .then(reportLaunch)
+      .catch(function () {
+        announce(["The launch could not be sent."]);
+      });
+  }
+
   function applyAction() {
     if (!pending) {
+      return;
+    }
+    if (pending.scope === "launch") {
+      launchFlow();
+      return;
+    }
+    if (pending.scope === "model") {
+      window.fetch("/api/ollama/models/" + encodeURIComponent(pending.name) + "/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verb: pending.verb, confirm: true })
+      })
+        .then(function (response) { return response.json(); })
+        .then(reportModel)
+        .catch(function () {
+          announce(["The action could not be sent."]);
+        });
+      return;
+    }
+    if (pending.scope === "provider") {
+      var suffix = pending.verb === "usage" ? "/usage" : "/action";
+      var body = pending.verb === "usage"
+        ? { confirm: true }
+        : { verb: pending.verb, confirm: true };
+      window.fetch("/api/providers/" + encodeURIComponent(pending.name) + suffix, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      })
+        .then(function (response) { return response.json(); })
+        .then(reportProvider)
+        .catch(function () {
+          announce(["The action could not be sent."]);
+        });
       return;
     }
     var body = { verb: pending.verb, confirm: true };
@@ -208,6 +360,107 @@
   var cancelButton = document.getElementById("confirm-cancel");
   if (cancelButton) {
     cancelButton.addEventListener("click", closeConfirm);
+  }
+
+  /* A transcript page follows its own step (`R-OG-19.3`): the same projection
+   * the console prints is polled, and only the records that arrived are added.
+   * Text is written with textContent through `speechNode`, so a mask in the
+   * record stays a mask and a planted tag stays text. */
+  var transcript = document.getElementById("transcript");
+
+  function speechNode(text, stamp) {
+    var line = document.createElement("p");
+    line.className = "rt-speech";
+    if (stamp) {
+      var when = document.createElement("span");
+      when.className = "rt-time";
+      when.textContent = stamp;
+      line.appendChild(when);
+      line.appendChild(document.createTextNode(" "));
+    }
+    var speaker = document.createElement("span");
+    speaker.className = "rt-speaker";
+    speaker.textContent = "Transcript";
+    line.appendChild(speaker);
+    line.appendChild(document.createTextNode(" " + text));
+    return line;
+  }
+
+  function followTranscript() {
+    var target = transcript.getAttribute("data-transcript-for") || "";
+    var parts = target.split("/");
+    if (parts.length !== 2) {
+      return;
+    }
+    var count = parseInt(transcript.getAttribute("data-transcript-count") || "0", 10);
+    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?step=" +
+      encodeURIComponent(parts[1]);
+    window.fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (payload) {
+        if (!payload || typeof payload.text !== "string") {
+          return;
+        }
+        var lines = payload.text.split("\n").filter(function (line) {
+          return line.trim() !== "" && line.indexOf("/") !== -1;
+        });
+        /* The console's rendering is the source: one appended record is one new
+         * tail line, and the header is never a record. */
+        var tail = lines.slice(1);
+        if (tail.length <= count) {
+          return;
+        }
+        var added = tail.slice(count);
+        added.forEach(function (line) { transcript.appendChild(speechNode(line, "")); });
+        transcript.setAttribute("data-transcript-count", String(tail.length));
+        announce(["The transcript has " + tail.length + " records."]);
+      })
+      .catch(function () {
+        /* A failed poll is left to the next tick. */
+      });
+  }
+
+  if (transcript) {
+    window.setInterval(followTranscript, POLL_MS);
+  }
+
+  /* `R-OG-18.1`/`18.2`: eleven choices, the choice remembered, and a cleared
+   * storage following the system again. The value is written to `dataset` and
+   * nowhere else - no inline style, no inline script (`R-OG-18.3`). */
+  var THEME_KEY = "acpgen-theme";
+  var theme = document.getElementById("theme");
+
+  function storedTheme() {
+    try {
+      return window.localStorage.getItem(THEME_KEY) || "system";
+    } catch (error) {
+      return "system";
+    }
+  }
+
+  function applyTheme(value) {
+    if (value === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = value;
+    }
+  }
+
+  if (theme) {
+    theme.value = storedTheme();
+    applyTheme(theme.value);
+    theme.addEventListener("change", function () {
+      applyTheme(theme.value);
+      try {
+        if (theme.value === "system") {
+          window.localStorage.removeItem(THEME_KEY);
+        } else {
+          window.localStorage.setItem(THEME_KEY, theme.value);
+        }
+      } catch (error) {
+        /* Private mode: the choice holds for this page and is not remembered. */
+      }
+    });
   }
 
   if (toggle) {

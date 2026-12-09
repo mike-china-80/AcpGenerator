@@ -175,5 +175,3 @@ writing.
 
 For an agreed version, the Documentalist will curate this note into
 `docs/releases/vX.Y.Z.md`.
-
-[Orchestration console](../orchestration.md) — [command-line monitoring](../monitoring.md)

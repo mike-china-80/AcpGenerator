@@ -35,9 +35,9 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, views
+from .. import bridge, pins, transcripts, views
 from ..state import WorkflowError
-from . import client, gate, views_json
+from . import client, document, gate, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -76,9 +76,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
+    ("/runs/{id}/steps/{step}", ("HEAD", "GET"), "page:transcript", HTML_TYPE),
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
+    ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),
     ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
     ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
@@ -100,6 +102,9 @@ ROUTE_TABLE = (
     ("/api/runs/{id}/control", ("POST",), "mutate:control", JSON_TYPE),
     ("/api/transcripts/rotate", ("POST",), "mutate:rotate", JSON_TYPE),
     ("/api/flows", ("POST",), "mutate:launch", JSON_TYPE),
+    ("/api/providers/{id}/usage", ("POST",), "mutate:usage", JSON_TYPE),
+    ("/api/providers/{id}/action", ("POST",), "mutate:provider", JSON_TYPE),
+    ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -347,6 +352,7 @@ def _escape(value):
 # `aria-current="page"` on the document that is open.
 NAV_ITEMS = (
     ("/", "Runs"),
+    ("/launch", "Launch"),
     ("/questions", "Questions"),
     ("/profiles", "Profiles"),
     ("/providers", "Providers"),
@@ -357,12 +363,14 @@ NAV_ITEMS = (
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")
 
 # A detail page marks its own section in the navigation.
-NAV_CURRENT = {"/runs/{id}": "/", "/profiles/{id}": "/profiles"}
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
     "/": "Orchestrator console",
     "/runs/{id}": "Run detail",
+    "/runs/{id}/steps/{step}": "Step transcript",
+    "/launch": "Launch a run",
     "/questions": "Open questions",
     "/profiles": "Role profiles",
     "/profiles/{id}": "Role profile",
@@ -371,6 +379,40 @@ PAGE_TITLES = {
 }
 
 REFRESH_LABEL = "Auto-refresh"
+
+#: The eleven choices of `R-OG-18.1`: the system's own light or dark setting
+#: (`R-OG-18.2`) and the ten themes. One `<select>`, on every page, and the
+#: script applies the value to the document element (`dataset` only - no inline
+#: style, no inline script, `R-OG-18.3`).
+THEME_OPTIONS = (
+    ("system", "Follow the system"),
+    ("light", "Light"),
+    ("dark", "Dark"),
+    ("light-high-contrast", "Light high contrast"),
+    ("dark-high-contrast", "Dark high contrast"),
+    ("sand", "Sand"),
+    ("slate", "Slate"),
+    ("forest", "Forest"),
+    ("ocean", "Ocean"),
+    ("plum", "Plum"),
+    ("ember", "Ember"),
+)
+
+
+def theme_block():
+    """The one theme picker every page carries (`R-OG-18.1`)."""
+
+    options = "".join(
+        f'<option value="{_escape(value)}">{_escape(label)}</option>'
+        for value, label in THEME_OPTIONS
+    )
+    return (
+        '<p class="theme-picker">'
+        '<label for="theme">Theme</label> '
+        f'<select id="theme">{options}</select>'
+        '<noscript><span class="noscript">The theme needs JavaScript; the page '
+        "follows the system setting.</span></noscript></p>"
+    )
 
 
 def nav_block(current):
@@ -420,6 +462,7 @@ def render_document(template, current, main, aside=""):
     return (
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
         .replace("{{NAV}}", nav_block(current))
+        .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
         .replace("{{ASIDE}}", aside)
@@ -441,37 +484,150 @@ def refusal_row(clause, heading, note):
     )
 
 
-def render_run_page(store, run_id, authority, verdict):
-    """One run: its state, its steps and its open questions (`R-OG-5.2`, `6.1`)."""
+def duration_text(seconds):
+    """A step's duration as text, or `not finished` - never a fabricated `0`."""
 
-    detail = views_json.run_detail(store, run_id)
-    run = detail["run"]
+    if seconds is None:
+        return "not finished"
+    return f"{seconds} s"
+
+
+def step_rows(run_id, steps):
+    """The six step rows of `R-OG-19.1`: state, attempts, duration, current marker.
+
+    The order is :data:`views_json.AGENT_STEP_ORDER`'s, the current step is marked
+    in **text** (`(current)`) rather than by colour alone, and each name links to
+    that step's transcript page so a step - and one of its attempts - opens the
+    transcript of that action only (`R-OG-19.2`).
+    """
+
     rows = []
-    for step in detail["steps"]:
+    for step in steps:
+        marker = ' <span class="current">(current)</span>' if step.get("current") else ""
         attempt = step["current_attempt"] if step["current_attempt"] is not None else "-"
         rows.append(
             "<tr>"
-            f"<td>{_escape(step['name'])}</td>"
+            f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
+            f'{_escape(step["name"])}</a>{marker}</td>'
             f'<td data-state-for="{_escape(run_id)}/{_escape(step["name"])}">'
             f"{_escape(step['status'])}</td>"
-            f"<td>{_escape(attempt)}</td>"
+            f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
+            f"<td>{_escape(duration_text(step.get('duration')))}</td>"
             f"<td>{_escape(step['started'] or '-')}</td>"
+            f"<td data-choice-for=\"{_escape(run_id)}/{_escape(step['name'])}\">"
+            f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
         )
+    return rows
+
+
+def plan_block(workspace, run_id):
+    """The run's plan as a document, or the sentence that says there is none (`19.4`).
+
+    The file is the console's own (`R-A-54`); the text is masked before it reaches
+    the renderer, and the renderer emits no link and executes no tag, so a planted
+    `<script>` or `</table><script>` arrives as text.
+    """
+
+    text = views_json.plan_text(workspace, run_id)
+    if not text.strip():
+        return "<h2>Plan</h2>\n<p>No plan recorded for this run yet.</p>"
+    return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
+
+
+def render_run_page(store, run_id, authority, verdict, workspace=None):
+    """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
+
+    detail = views_json.run_detail(store, run_id)
+    run = detail["run"]
+    rows = step_rows(run_id, detail["steps"])
     body = (
         f"<h2>Run {_escape(run['id'])}</h2>"
         f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
         f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
         "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Step</th><th scope="col">Status</th>'
-        '<th scope="col">Attempt</th><th scope="col">Started</th>'
+        '<th scope="col">Attempts</th><th scope="col">Duration</th>'
+        '<th scope="col">Started</th><th scope="col">Agent and model</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="4">No steps recorded.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)
         + render_control_block(run_id, detail["steps"])
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def render_transcript_page(store, run_id, step, authority, verdict):
+    """One step's transcript, readable, with the raw view one click away (`19.2`).
+
+    The records come from the read-only opener's resolved path and are masked with
+    the console's own `redact()` before the renderer sees them (`R-OG-5.4`,
+    `R-OG-19.3`); the page appends nothing itself - the script polls the same
+    projection and appends what arrived, so a running step is followed live. A
+    step the run does not carry is a `404`; a step that has no attempt or no
+    transcript yet is a `200` saying so, because the step exists and the operator
+    asked for it.
+    """
+
+    if step not in {row["name"] for row in store.steps(run_id)}:
+        raise views.WorkflowError(f"Run {run_id} has no step {step}.")
+    entries = []
+    attempt_id = None
+    try:
+        attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
+        path = store.transcript_path(run_id, step, attempt_id)
+        details = transcripts.read_transcript_details(path)
+    except views.WorkflowError:
+        details = {"present": False}
+    if details["present"]:
+        entries = [
+            {"record": transcripts.redact(entry["record"])} if "record" in entry
+            else {"raw": transcripts.redact_text(entry["raw"])}
+            for entry in details["entries"]
+        ]
+    markup = document.render_transcript(entries)
+    if markup:
+        absent = ""
+    elif attempt_id is None:
+        absent = "<p>This step has no attempt yet, so there is no transcript.</p>"
+    elif not details["present"]:
+        absent = "<p>No transcript was captured for this attempt yet.</p>"
+    else:
+        absent = "<p>No record in this transcript yet.</p>"
+    raw_link = (
+        f'<p><a href="/api/runs/{_escape(run_id)}/transcript?step={_escape(step)}&raw=1">'
+        "Raw view</a>: the console's own stored lines.</p>"
+        if details["present"] else
+        "<p>The raw view appears once this attempt has a transcript.</p>"
+    )
+    produced = views_json.NOT_RECORDED
+    if attempt_id is not None:
+        try:
+            attempt = store.attempt(attempt_id)
+        except views.WorkflowError:
+            attempt = None
+        if attempt is not None:
+            produced = views_json.choice_text(
+                attempt["agent"] if "agent" in attempt.keys() else None,
+                attempt["model"] if "model" in attempt.keys() else None,
+            )
+    body = (
+        f"<h2>Transcript of {_escape(run_id)}, {_escape(step)}"
+        + (f", attempt {_escape(attempt_id)}" if attempt_id is not None else "")
+        + "</h2>"
+        f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
+        f"Produced by: {_escape(produced)}</p>"
+        f'<div class="transcript" id="transcript" data-transcript-for="'
+        f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
+        f"{markup}{absent}</div>"
+        f"{raw_link}"
+        f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
+    )
+    return render_document(
+        _template(), "/runs/{id}/steps/{step}", body, footer(aside_verdict(authority, verdict))
+    )
 
 
 def render_control_block(run_id, steps):
@@ -508,6 +664,124 @@ def render_control_block(run_id, steps):
         '<button type="button" id="confirm-cancel">Cancel</button>'
         '<button type="button" id="confirm-accept">Confirm</button>'
         "</dialog>"
+    )
+
+
+def render_launch_page(authority, verdict, service=None):
+    """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
+
+    `R-OG-20.1` asks for "a separate browser window with the launch form"; the
+    delivery is the link the run list carries (`new_run_link`), which opens this
+    page in a browsing context of the browser's choosing (`RD-282`, `RS-272`).
+    After a confirmed launch the script moves *this* context to the new run, so
+    the window that launched the run is the window that follows it.
+
+    Two limbs of `R-OG-20.4` are visible here: an agent this machine cannot drive
+    is a `disabled` option carrying its reason, and a model picker whose catalogue
+    is unmeasured renders disabled with the sentence that says so - never a list
+    this build would be inventing. The typed request is disabled with its reason
+    (`RD-281`, `RS-268`): the console's off-line creation through the file form is
+    the supported path.
+
+    No `<form>`: the CSP pins `form-action 'none'`, so a form would fail at its
+    own submission. The gesture is the run page's confirmation dialog, reused
+    rather than re-invented, and the POST is the script's (`RD-276`).
+    """
+
+    agents = views_json.launch_agents()
+    agent_options = "".join(
+        f'<option value="{_escape(name)}"'
+        + ("" if available else " disabled")
+        + f'>{_escape(name)}'
+        + ("" if available else f" - disabled: {_escape(reason)}")
+        + "</option>"
+        for name, available, reason in agents
+    )
+    measured = any(available for _name, available, _reason in agents)
+    rows = []
+    for step in views_json.launch_steps():
+        listing, reason = views_json.launch_models(agents[0][0]) if agents else ([], "")
+        model_note = reason or ""
+        model_disabled = " disabled" if listing is None else ""
+        rows.append(
+            f'<fieldset class="one-step" id="step-{_escape(step)}">'
+            f"<legend>{_escape(step)}</legend>"
+            f'<p><label for="agent-{_escape(step)}">Agent</label> '
+            f'<select id="agent-{_escape(step)}" data-step="{_escape(step)}"'
+            f' data-choice="agent">{agent_options}</select></p>'
+            f'<p><label for="model-{_escape(step)}">Model</label> '
+            f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
+            f' data-choice="model"{model_disabled} value=""></p>'
+            + (
+                f'<p class="reason">Disabled: {_escape(model_note)}</p>'
+                if model_note else ""
+            )
+            + "</fieldset>"
+        )
+    steps_field = (
+        '<fieldset class="step-picker" id="step-picker">'
+        "<legend>Agent and model per step</legend>"
+        '<p><label for="apply-to-all">Apply to all five steps</label> '
+        '<input type="checkbox" id="apply-to-all"></p>'
+        + "".join(rows)
+        + "</fieldset>"
+    )
+    service_note = ""
+    if service is not None and service[0] != SERVICE_AVAILABLE:
+        service_note = (
+            f'<p class="reason">Disabled: {_escape(service[1])} - the launch needs '
+            "the host-side write service.</p>"
+        )
+    body = (
+        "<h2>Launch a run</h2>"
+        "<p>One confirmed launch creates one run, and this window then follows it: "
+        "its steps, its transcripts and its plan.</p>"
+        f'<fieldset class="launch-form" id="launch-form">'
+        "<legend>Flow</legend>"
+        '<p><label for="launch-spec">Spec file under spec/</label> '
+        '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'
+        '<p><label for="launch-phase">Phase</label> '
+        '<select id="launch-phase"><option value="dev">dev</option>'
+        '<option value="prod">prod</option></select></p>'
+        '<p><label for="launch-request">Typed request</label> '
+        '<textarea id="launch-request" disabled></textarea></p>'
+        '<p class="reason">Disabled: a typed request is not proven off-line through '
+        "the service yet; launch a spec file (RS-268).</p>"
+        "</fieldset>"
+        + steps_field
+        + service_note
+        + f'<p><button type="button" class="action" data-action="launch" '
+        'data-scope="launch">Launch</button></p>'
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<dialog id="confirm" aria-labelledby="confirm-title">'
+        '<h2 id="confirm-title">Confirm this action</h2>'
+        '<p id="confirm-copy">Confirm this action?</p>'
+        '<button type="button" id="confirm-cancel">Cancel</button>'
+        '<button type="button" id="confirm-accept">Confirm</button>'
+        "</dialog>"
+        '<p id="launch-result"></p>'
+    )
+    return render_document(
+        _template(), "/launch", body, footer(aside_verdict(authority, verdict))
+    )
+
+
+def new_run_link():
+    """The one link that opens the launch surface (`R-OG-20.1`, `RD-276`).
+
+    One `<a>` with `target` and `rel`: no `window.open(`, no popup blocker, and no
+    script in the gesture. Which of a window or a tab the browser gives it is the
+    browser's decision (`RD-282`), recorded as `RS-272`.
+    """
+
+    return (
+        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'
+        "New run</a></p>"
     )
 
 
@@ -573,27 +847,125 @@ def render_profile_page(directory, profile_id, authority, verdict, authority_fil
     )
 
 
-#: The five refusal rows `R-OG-13.5` fixes on `/providers`, in this order, each
-#: naming its own clause. A row is static text: no interactive descendant, no
-#: disabled control, and the literal once.
-PROVIDER_REFUSALS = (
-    ("R-OG-12.4", "Usage percentages",
-     "No usage probe leaves this machine this cycle."),
-    ("R-OG-12.5", "The hub's own measure",
-     "The tokens-used estimate needs the usage probe above."),
-    ("R-OG-12.6", "The Test button",
-     "Counting models needs a live provider call."),
-    ("R-OG-13.3", "Measure, Download and Uninstall",
-     "Each is an egress or a process spawn."),
-    ("R-OG-13.4", "The native tool-call probe",
-     "The selection rule is delivered; the probe is refused."),
-)
+#: The two service states a card renders from (`R-OG-13.5`): with the service
+#: reachable a control acts, and with it unreachable the same control renders
+#: disabled with the reason in text. Measured once per page, never per control.
+SERVICE_AVAILABLE = "available"
+SERVICE_UNAVAILABLE = "unavailable"
+REFUSAL_NO_SERVICE = "The page started no write service, so this control cannot act."
+REFUSAL_SERVICE_STOPPED = "The host-side write service is not running."
+SERVICE_DISABLED = (SERVICE_UNAVAILABLE, REFUSAL_NO_SERVICE)
 
 
-def render_providers_page(snapshot, authority, verdict):
-    """Seven cards, no key character, five refusal rows (`R-OG-12`, `13.5`)."""
+def service_state(service):
+    """``SERVICE_AVAILABLE`` when the page's own service answers, else the reason.
 
-    report = views_json.providers(snapshot)
+    Read from the service object this process started rather than from a
+    connection: a page load opens no socket (`R-OG-17.1`'s Check), and a thread
+    that died, or a host whose interpreter has no ``AF_UNIX``, is answered
+    honestly - the controls render disabled with this sentence instead of looking
+    usable (`R-OG-13.5`, `RS-276`).
+    """
+
+    if service is None:
+        return SERVICE_DISABLED
+    error = getattr(service, "error", None)
+    if error is not None:
+        return SERVICE_UNAVAILABLE, error
+    thread = getattr(service, "thread", None)
+    if thread is not None and thread.is_alive():
+        return SERVICE_AVAILABLE, ""
+    return SERVICE_UNAVAILABLE, REFUSAL_SERVICE_STOPPED
+
+
+def action_control(kind, name, label, service, size="", scope="provider"):
+    """One provider or model control: a button that acts, or a disabled one.
+
+    A control that cannot act is a disabled `<button>` followed by its reason in
+    text (`R-OG-13.5`): not an inert span that still looks pressable, and never a
+    `not in this build` row. The confirmation is the script's, and it names the
+    model and, for a download, its size in gigabytes (`R-OG-13.3`).
+    """
+
+    state, reason = service
+    size_attr = f' data-size="{_escape(size)}"' if size else ""
+    attributes = (
+        f' class="action" data-action="{_escape(kind)}"'
+        f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
+    )
+    if state == SERVICE_AVAILABLE:
+        return f'<button type="button"{attributes}>{_escape(label)}</button>'
+    return (
+        f'<button type="button"{attributes} disabled>{_escape(label)}</button>'
+        f'<span class="reason">Disabled: {_escape(reason)}</span>'
+    )
+
+
+def usage_block(card, service):
+    """One card's usage half: a gauge per window, or the reason there is none.
+
+    `R-OG-12.4` wants the percentage, its reset, the source and the time; a
+    `<meter>` carries the value natively (no inline style, `R-OG-18.3`). An
+    exhausted window prints its refusal date instead of a gauge, and a provider
+    with no reading prints the reason and draws nothing (`R-OG-17.3`).
+    """
+
+    usage = card["usage"]
+    lines = []
+    if usage["windows"]:
+        lines.append(
+            f'<p class="usage-source">Read from {_escape(usage["source"])} '
+            f'at {_escape(usage["read_at"])}.</p>'
+        )
+    for window in usage["windows"]:
+        name = _escape(window["name"])
+        if window["exhausted"]:
+            lines.append(
+                f'<p class="usage exhausted" data-window="{name}">'
+                f"{name} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
+            )
+            continue
+        lines.append(
+            f'<p class="usage" data-window="{name}">{name} '
+            f'<meter min="0" max="100" value="{_escape(window["percent"])}">'
+            f'{_escape(window["percent"])}%</meter> '
+            f'{_escape(window["percent"])}% used'
+            + (f', resets {_escape(window["reset"])}' if window["reset"] else "")
+            + ".</p>"
+        )
+    if not usage["windows"]:
+        lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
+    estimate = card["estimate"]
+    if estimate is not None:
+        lines.append(
+            '<p class="estimate">'
+            f'{_escape(estimate["tokens_used"])} tokens used in the current window, '
+            f'estimate {_escape(estimate["estimate"])} drawn from exhausted windows, '
+            f'{_escape(estimate["runs"])} runs behind it '
+            f'({_escape(estimate["label"])}; {_escape(estimate["source"])}).</p>'
+        )
+    lines.append(
+        '<p class="test">'
+        + action_control("usage", card["id"], "Read usage", service)
+        + action_control("test", card["id"], "Test", service)
+        + '<span class="test-count" data-count-for="'
+        + _escape(card["id"])
+        + '"></span></p>'
+    )
+    return "\n".join(lines)
+
+
+def render_providers_page(snapshot, readings, authority, verdict, service=None):
+    """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
+
+    The five `not in this build` rows v2.4.0 carried are retired (`S1-46`): each of
+    those clauses now renders a value it measured or a control disabled with its
+    reason. The service state is measured once, so every control on the page
+    agrees with every other.
+    """
+
+    service = SERVICE_DISABLED if service is None else service
+    report = views_json.providers(snapshot, readings)
     cards = []
     for card in report["providers"]:
         key_area = ""
@@ -615,33 +987,48 @@ def render_providers_page(snapshot, authority, verdict):
             f'<p>Authentication {_escape(card["auth"])}.</p>'
             f'<span class="inert-control">Use this provider</span>'
             f"{key_area}{sign_in}"
+            f"{usage_block(card, service)}"
             "</article>"
         )
     body = (
         f"<h2>Providers ({report['count']})</h2>"
         "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
         + "\n".join(cards)
-        + "\n<h2>Refused controls</h2>\n"
-        + "\n".join(
-            refusal_row(clause, heading, note) for clause, heading, note in PROVIDER_REFUSALS
-        )
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
 
 
-def render_ollama_page(snapshot, authority, verdict):
-    """The local model card: state, address, models and the selection rule (`13`)."""
+def render_ollama_page(snapshot, measured, authority, verdict, service=None):
+    """The local model card: state, address, models and their actions (`13`).
 
-    card = views_json.ollama(snapshot)
-    rows = [
-        "<tr>"
-        f"<td>{_escape(model['name'])}</td>"
-        f"<td>{_escape(model['size'])}</td>"
-        f"<td>{_escape(model['quantization'])}</td>"
-        f"<td>{_escape(model['scope'])}</td>"
-        "</tr>"
-        for model in card["models"]
-    ]
+    Each model carries its size and quantization, the verdict a Measure got (or
+    the seeded one), and its own Measure, Download and Uninstall control
+    (`R-OG-13.3`, `13.4`). Every control is disabled with its reason when the
+    write service cannot act (`R-OG-13.5`); none is a `not in this build` row.
+    """
+
+    service = SERVICE_DISABLED if service is None else service
+    card = views_json.ollama(snapshot, measured)
+    rows = []
+    for model in card["models"]:
+        controls = " ".join((
+            action_control("measure", model["name"], "Measure", service, scope="model"),
+            action_control(
+                "download", model["name"], "Download", service, model["size"],
+                scope="model",
+            ),
+            action_control("uninstall", model["name"], "Uninstall", service, scope="model"),
+        ))
+        rows.append(
+            "<tr>"
+            f"<td>{_escape(model['name'])}</td>"
+            f"<td>{_escape(model['size'])}</td>"
+            f"<td>{_escape(model['quantization'])}</td>"
+            f"<td>{_escape(model['scope'])}</td>"
+            f"<td>{_escape(model['state'])}</td>"
+            f'<td class="model-actions">{controls}</td>'
+            "</tr>"
+        )
     enabled = "Enabled" if card["enabled"] else "Disabled"
     body = (
         f"<h2>Ollama ({_escape(enabled)})</h2>"
@@ -654,9 +1041,11 @@ def render_ollama_page(snapshot, authority, verdict):
         "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Model</th><th scope="col">Size</th>'
         '<th scope="col">Quantization</th><th scope="col">Scope</th>'
+        '<th scope="col">State</th><th scope="col">Actions</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="4">No model measured.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="6">No model measured.</td></tr>')
         + "\n</tbody>\n</table>"
+        '<p class="model-result" id="model-result" aria-live="polite"></p>'
         "<h2>Selection rule</h2>"
         "<p>A model that answers with a native tool call can serve agent runs through "
         "OpenCode. A model that answers in text is limited to Discussions and cannot be "
@@ -735,7 +1124,8 @@ def render_page(store, authority, verdict):
             (run["id"], entry) for entry in store.questions(run["id"])
         )
     body = (
-        "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        new_run_link()
+        + "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
         '<th scope="col">State</th><th scope="col">Created</th>'
         "</tr>\n</thead>\n<tbody>\n"
@@ -1130,16 +1520,26 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 return
             self._send(200, body)
             return
+        if target == "launch":
+            self._send(200, render_launch_page(
+                self.server.authority, self.server.verdict,
+                service=service_state(self.server.service),
+            ))
+            return
         if target == "providers":
             snapshot = views_json.host_snapshot(self.server.root)
             self._send(200, render_providers_page(
-                snapshot, self.server.authority, self.server.verdict
+                snapshot, views_json.usage_readings(self.server.root),
+                self.server.authority, self.server.verdict,
+                service=service_state(self.server.service),
             ))
             return
         if target == "ollama":
             snapshot = views_json.host_snapshot(self.server.root)
             self._send(200, render_ollama_page(
-                snapshot, self.server.authority, self.server.verdict
+                snapshot, views_json.measurements(self.server.root),
+                self.server.authority, self.server.verdict,
+                service=service_state(self.server.service),
             ))
             return
         try:
@@ -1157,7 +1557,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     body = render_page(store, self.server.authority, self.server.verdict)
                 elif target == "run":
                     body = render_run_page(
-                        store, params["id"], self.server.authority, self.server.verdict
+                        store, params["id"], self.server.authority, self.server.verdict,
+                        workspace=self.server.workspace,
+                    )
+                elif target == "transcript":
+                    body = render_transcript_page(
+                        store, params["id"], params["step"],
+                        self.server.authority, self.server.verdict,
                     )
                 else:
                     body = render_questions_page(
@@ -1243,9 +1649,19 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 request["acknowledge_uncertain"] = payload.get("acknowledge_uncertain")
         elif target == "rotate":
             request.update(rotation_request(payload, query))
+        elif target in ("usage", "provider"):
+            request["provider"] = params["id"]
+            request["verb"] = payload.get("verb")
+        elif target == "model":
+            request["model"] = params["name"]
+            request["verb"] = payload.get("verb")
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")
+            # `R-OG-20.2`/`20.3`: the five pickers' choices travel with the launch
+            # and are validated by the service before any spawn.
+            if payload.get("choices") is not None:
+                request["choices"] = payload.get("choices")
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:
@@ -1359,6 +1775,10 @@ STATUS_FOR_CODE = {
     bridge.PATH_OUTSIDE_SPEC: 400,
     bridge.TOO_LARGE: 413,
     bridge.INTERNAL: 500,
+    # The probe answered and had nothing to report (`R-OG-17.3`, `12.6`): the
+    # source is unreachable rather than the request malformed, so it is a `502`
+    # and the card renders the sentence instead of a value.
+    bridge.NO_VALUE: 502,
 }
 
 REFUSAL_SERVICE = "Error: the host-side write service is unavailable."
@@ -1380,11 +1800,40 @@ class ConsoleServer(HTTPServer):
         print(f"warning {masked(sys.exc_info()[1])}", file=sys.stderr, flush=True)
 
 
-def build_server(root, port, allow_degraded=False, verbose=False):
-    """Measure the store, then bind. A refusal happens before the socket exists."""
+def build_server(root, port, allow_degraded=False, verbose=False, start_service=True):
+    """Measure the store, start the write service, then bind the page.
+
+    `R-OG-16.1` wants one command to serve the page **and** its actions, so the
+    service is started here, between the store gate and the bind (`RD-270`):
+    `main()` keeps its one call, no file gains a second writer, and the daemon
+    thread prints nothing on success (`RD-288`).
+
+    The service is optional in the two ways a caller needs. ``start_service=False``
+    starts none, which is what a test that measures the served tier alone asks for.
+    A host without the socket family leaves :attr:`ConsoleServer.service` set with
+    its :attr:`~orchestration.bridge.ServiceThread.error` recorded and no listener,
+    so the page still serves and every mutating row answers the pinned `503`
+    (`R-OG-8.6`, `RD-301`). Any other bind failure stops and joins the thread,
+    leaving no second listener, and raises one sentence the caller prints as one
+    `Error: ` line (`R-OG-9.2`).
+
+    ``start_service=True`` reads the bind outcome the thread settled **before**
+    :meth:`~orchestration.bridge.ServiceThread.start` returned (`RF-3`), so the
+    sentence above is decided on a fact and a page is never returned while the
+    refusal is still being recorded.
+    """
 
     verdict = gate.measure(root)
     gate.admit(verdict, allow_degraded)
+    service = None
+    if start_service:
+        service = bridge.serve_in_thread(root)
+        service.start()
+        if service.error is not None and bridge.family_available():
+            # The family is here and the bind still failed: serving a page whose
+            # actions cannot act is worse than one line and exit 1.
+            service.stop()
+            raise WorkflowError(service.error)
     server = ConsoleServer((gate.HOST_ADDRESS, port), ConsoleHandler)
     server.root = Path(root)
     server.authority = f"{gate.HOST_ADDRESS}:{server.server_address[1]}"
@@ -1394,8 +1843,22 @@ def build_server(root, port, allow_degraded=False, verbose=False):
     server.authority_file = REPO_ROOT / pins.AUTHORITY_PATH
     # The eleven role profiles this surface serves read-only (`R-OG-7`).
     server.profiles_dir = REPO_ROOT / "agents"
+    # The write service this page started, or ``None`` when the caller asked for
+    # none (`RD-270`). `serve()` stops and joins it.
+    server.service = service
+    # The tree the run plan is read from (`R-A-54`): this checkout's own root, so
+    # `docs/plans/run-<RUN_ID>-plan.md` resolves against the tree the tier was
+    # installed in rather than against the process's working directory.
+    server.workspace = REPO_ROOT
     return server
 
+
+def stop_service(server):
+    """Stop and join the service this page started, if it started one."""
+
+    service = getattr(server, "service", None)
+    if service is not None:
+        service.stop()
 
 def serve(server):
     """Print the two banner lines and serve until interrupted; exit status 0."""
@@ -1413,6 +1876,9 @@ def serve(server):
     except KeyboardInterrupt:
         pass
     finally:
+        # The service is one thread of this process (`RD-288`): it is stopped and
+        # joined before the page's socket closes, and it leaves no endpoint byte.
+        stop_service(server)
         server.server_close()
     return 0
 
@@ -1436,4 +1902,11 @@ def main(args, workspace):
     # `authority` is the module literal the socket was bound to; a refusal above
     # is the only way an environment value can change it, and it changes nothing.
     assert server.authority.startswith(f"{authority}:")
-    return serve(server)
+    try:
+        return serve(server)
+    finally:
+        # Every exit from the serving step joins the service (`RF-1`): a caller that
+        # replaced `serve` - a test that measures the start-up path, an embedder -
+        # would otherwise leave a live thread holding the root's store open, which
+        # is what made the full gate fail at random on this host.
+        stop_service(server)

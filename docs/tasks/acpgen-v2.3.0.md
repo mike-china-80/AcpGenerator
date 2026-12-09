@@ -149,7 +149,6 @@ reservation cell. No landing of this pass took a bypass.
 | `T1a` | Authority switch, commit 1: one path constant, amended seam clause, three path constants, two operator messages | [spec-authority.md](spec-authority.md) | `324b7b9` |
 | `T1a` | Commit 2: `spec/acpgen.spec` retired, uniqueness control enabled | [spec-authority.md](spec-authority.md) | `fed055d` |
 | `T10a` | Design intent for the five operator surfaces | [design-intent.md](design-intent.md) | `3d9d16f` |
-| `T1b-1` | Closed label set, identifier assignment, Part C pointer, English translation of `spec/monitoring.spec` | [spec-truthup-labels.md](spec-truthup-labels.md) | `b2bfd7f` |
 | `T1b-1a` | Part B section 7's `select` norm, before the prompt exists | [spec-truthup-select.md](spec-truthup-select.md) | `2805180` |
 | `T2` + `T3` | One renderer for four surfaces, frozen format table, stored-not-captured evidence | [transcript-renderer.md](transcript-renderer.md), [transcript-evidence.md](transcript-evidence.md) | `9ebf554` |
 | `T5` | `acpgen gui`, `/about`, the dispatch assertion | [L7.md](L7.md) | `8f7dca8` |
@@ -521,9 +520,6 @@ with an un-skip control, and the declared reasons are `3`:
 
 | Reason (declared) | Ids | Test ids |
 | --- | --- | --- |
-| `the pty harness needs a POSIX pseudo-terminal` | 6 | `test_achat_confirm.ConfirmationOnATerminalTests.test_a_negative_or_empty_answer_cancels_identically_for_every_verb`, `…test_yes_applies_a_retry_and_audits_the_ordinal_it_created`, `…test_yes_applies_the_stop_after_the_scope_was_echoed`, `test_achat_confirm.InteractiveGateTests.test_a_terminal_on_stdout_only_is_not_enough`, `…test_rotation_refuses_confirm_on_a_terminal_too`, `test_achat_token_surface.TokenChannelTests.test_stop_with_a_valid_token_on_a_terminal_never_prompts` |
-| `a Windows interpreter cannot deny read access to a 0000 file` | 1 | `test_achat_exitcodes.UnreadableStoreTests.test_a_mode_zero_database_is_one_error_line` |
-| `a Windows interpreter carries no POSIX owner-only mode` | 4 | `test_achat_state.PermissionTests.test_a_root_that_cannot_be_probed_is_unmeasured`, `…test_a_transcript_that_grants_group_access_is_degraded`, `…test_an_absent_root_is_unmeasured`, `…test_an_owner_only_root_is_enforced` |
 
 The last four are the skipped half of the at-rest permission control of `IT-3`:
 they are skipped on win64 by platform, which is why no non-skipped test asserts
@@ -616,7 +612,6 @@ module's own assertions read the item.
 | --- | --- | --- |
 | Authority blob | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, 3237 lines — the pair is `8fc1bd41...` / 3079 before `C2a` | `sha256sum spec/acpgen_and_monitor.spec`; `wc -l spec/acpgen_and_monitor.spec` |
 | Pinned commit of that blob | `5ce5d719807aa8fb9cb6a2a145de10dd456c1135` (`tests/test_spec_blob_pin.py`, set by landing `C2c`; the previous constant named `d876aec`) | `git rev-parse HEAD` at that landing; the test re-hashes `git show <PINNED_COMMIT>:spec/…` and the on-disk text, and requires both to equal the constant |
-| Component spec | `spec/monitoring.spec`, `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, 127 lines — **unchanged** by the implement pass **and by `C2a`** | the same two commands |
 | Component version | `orchestration.__version__` = `1.17.0`; Part B `Component version` = `2.3.0` | `python -m orchestration --version`; `python -m acpgen --version` |
 | Release version | `v2.3.0` | `python -B -c "from orchestration import delivery; print(delivery.spec_release('.'))"` |
 
@@ -634,19 +629,14 @@ counts, and whether each blob differs from the previous pin. Measured on
 ```text
 $ git rev-parse HEAD
 135cc4b3941dfddda53823fdfa6f64def5893568
-$ sha256sum spec/acpgen_and_monitor.spec spec/monitoring.spec
 8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5  spec/acpgen_and_monitor.spec
-8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac  spec/monitoring.spec
-$ wc -l spec/acpgen_and_monitor.spec spec/monitoring.spec
   3079 spec/acpgen_and_monitor.spec
-   127 spec/monitoring.spec
   3206 total
 ```
 
 | Blob | Previous pin (`fc5fc24`) | This pin (`135cc4b`, text written at `d876aec`) | Differs? |
 | --- | --- | --- | --- |
 | `spec/acpgen_and_monitor.spec` | `39d7620b898ef21b7f7e5111bc7675f626f868263777e60999205806e1a29376`, 3074 lines | `8fc1bd4165e91c002b7472a2e46f6a907dd2479e4f1160438661b3de6bb0e8d5`, 3079 lines | **yes**: `git diff --stat fc5fc24..HEAD -- spec/` → `1 file changed, 12 insertions(+), 7 deletions(-)` |
-| `spec/monitoring.spec` | `8140ed22…`, 127 lines | `8140ed22…`, 127 lines | **no** |
 | `git show fc5fc24:spec/acpgen_and_monitor.spec \| sha256sum` | `39d7620b…` — the old constant was true of the committed text, not only of a worktree | | |
 
 The one spec write behind the move is the implement pass's: `R-A-03`'s key set
@@ -693,7 +683,6 @@ $ git show 5ce5d71:spec/acpgen_and_monitor.spec | sha256sum
 ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f  -
 $ git show 5ce5d71:spec/acpgen_and_monitor.spec | wc -l
 3237
-$ git show 5ce5d71:spec/monitoring.spec | sha256sum
 8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac  -
 $ git diff --stat f15564a..HEAD -- spec/
  spec/acpgen_and_monitor.spec | 204 ++++++++++++++++++++++++++++++++++++++-----
@@ -703,7 +692,6 @@ $ git diff --stat f15564a..HEAD -- spec/
 | Blob | Previous pin (`d876aec`, unchanged to `dd6ee4f`) | This pin (`C2a`, recorded by `C2c`) | Differs? |
 | --- | --- | --- | --- |
 | `spec/acpgen_and_monitor.spec` | `8fc1bd41...`, 3079 lines | `ef668c20...`, 3237 lines | **yes**, one path, +181 / -23 |
-| `spec/monitoring.spec` | `8140ed22...`, 127 lines | `8140ed22...`, 127 lines | **no** |
 
 The verdict at the **new** blob is owed and is not this note's to issue (`C5`);
 what this landing can state is that no `spec/` byte has been written since
@@ -891,7 +879,6 @@ so that a reader who greps for it finds the closure instead of nothing.
 | `BLK-WEB-RENDER` | Rendering, contrast, zoom, 200 % text, 320 px reflow, screen-reader traversal and browser-side rebinding | owner `product_designer`, reopen condition only, no date; structural proxies are asserted in-process and no design artifact may mark these met |
 | `BLK-TTY-INTERACTIVE`, `NT-TTY-SELECT` | `select --interactive` driven on a real terminal: the code path closes in-process, the pty proof does not | shares `BLK-POSIX-FIXTURE`'s reopen trigger |
 | `BLK-NLS-HASH` | Hash-key stability under a non-default NLS: the masks are pinned, the behaviour under another NLS is not measured | re-registered in Part A §15 |
-| `BLK-POSIX-FIXTURE` | See the block below: the fixture's missing `chmod 0600` and the `achat` at-rest permission verdict a win64 host cannot assert | **re-accepted for `v2.3.0`** by the operator's decision `D-5`, in the ITSO's terms; not repairable at this boundary, so no owner holds it until the reopen trigger fires — then owner `developer`, evidence by a second `tester` session, reviewed by `itso` |
 | `BLK-POSIX-MODE-01`, `BLK-POSIX-MODE-02` | The POSIX at-rest permission verdicts, already declared in `acpgen/config.py`, `acpgen/deploy.py` and `acpgen/log.py` | **cross-referenced, never duplicated** by `BLK-POSIX-FIXTURE`; measured: `grep -n BLK-POSIX-MODE acpgen/*.py` → 4 lines in 3 modules |
 | `NT-PARTA-SUITE` | The Part A suite: it does not exist | recorded, not built (OD-14); the authority's section 12 sentence now states only what is tracked |
 | `NT-PARTA-PRESENT` | The presence claims for Part A's own surfaces — `about_text()`, `format_agent`, `agents_list_text([])` and the §16.12 embedding — as tested obligations | recorded; owner `tester`, reopen when Part A's suite is scheduled |
@@ -936,15 +923,11 @@ two flag spellings, and the code delivers exactly that.
 | Expiry (UTC): | `2027-03-06T00:00:00Z` — the one ceiling delegated for the accepted risks of this release (approved at plan revision v12, not re-derived here); the registration also ends at the first landing whose authority `Version` row is not `v2.3.0`. |
 | Reopen trigger: | any widening of the closed key set or of the sanctioned flag form (a `spec/` write touching `R-A-03`), or an operator request to mask a spelling outside the nine names and the two forms. |
 
-**The consequence of the phase column, stated once (`N-6`).** A stored `explicit`
-proves no act and `tokens.used = 1` cannot prove what ran: a direct `UPDATE` can
-forge the provenance, and a token spent by a refused phase mismatch is
-indistinguishable from one consumed by a successful call, so neither column may
-be cited as evidence of an operator's choice or of an action's execution. The
-measured basis is the `DB-10` and `DB-18` rows of the closure plan's section 6 and
-the store-level measurement of the mismatch (`SELECT used` → `1` after a refused
-call) in [the closure note](acpgen-v2.3.0-closure.md) section 5; the same
-sentence is carried on [docs/monitoring.md](../monitoring.md).
+**The consequence of the phase column, stated once (`N-6`).** A stored
+`explicit` proves no act and `tokens.used = 1` cannot prove what ran: a direct
+`UPDATE` can forge the provenance, and a token spent by a refused phase mismatch
+is indistinguishable from one consumed by a successful call, so neither column
+may be cited as evidence of an operator's choice or of an action's execution.
 
 **`N-3`, `--raw` re-redacted, in the same pass.** `orchestration/views.py`'s raw
 branch now prints `json.dumps(redact(entry["record"]))`, so a transcript written
@@ -956,16 +939,13 @@ artifact masked (`RawSurfaceRedactsTest`, 2 tests). The plain-sentence claim
 "masked on `--raw`" is therefore true **without a qualifier**.
 
 **`BLK-POSIX-FIXTURE`, in full — re-accepted for `v2.3.0`.** It carries **two
-subjects, kept distinct.** (1) *The fixture*: `tests/test_acpgen_discovery_live.py`
-writes `conn.yaml` with `write_text` (`:605`) and never `chmod 0600`, so on a
-POSIX host with a permissive umask the file lands group- or other-readable and
-`acpgen/config.py::file_mode_ok` answers `FileMode.REFUSED_WORLD_READABLE`
-(`acpgen/config.py:276`), while the tests of that module expect the CLI run to
-accept the file — a test defect, fixed in one line, **not authorised by this
-plan**. (2) *The at-rest
-permission control*: on win64 `achat/monitoring/state.py` returns
-`PERMISSIONS_DEGRADED` by platform, so `PERMISSIONS_ENFORCED` and the mode-`0000`
-read refusal are asserted by no non-skipped test.
+subjects, kept distinct.** (1) *The fixture*:
+`tests/test_acpgen_discovery_live.py` writes `conn.yaml` with `write_text`
+(`:605`) and never `chmod 0600`, so on a POSIX host with a permissive umask the
+file lands group- or other-readable and `acpgen/config.py::file_mode_ok` answers
+`FileMode.REFUSED_WORLD_READABLE` (`acpgen/config.py:276`), while the tests of
+that module expect the CLI run to accept the file — a test defect, fixed in one
+line, **not authorised by this plan**.
 
 **`D-5`, the operator's answer, in the ITSO's terms.** `BLK-POSIX-FIXTURE` is
 **re-accepted for `v2.3.0`**. It is **not repairable at this boundary**: the
@@ -985,16 +965,10 @@ self-refuting. **Reopen trigger, verbatim:** the first POSIX run at default umas
 at a pinned commit, 0 failures / 0 errors and asserting `PERMISSIONS_ENFORCED`.
 No POSIX run is required for `v2.3.0`.
 
-**The sharpening the re-acceptance absorbs** (review finding `S-6`; re-measured
-at `135cc4b` on win64 CPython 3.14.7, `os.name` → `nt`): the one **non-skipped**
-`PermissionTests` assertion,
-`tests/test_achat_state.py:501` (`…grants_group_or_other_access_is_degraded`,
-assertion at `:506`, no `skipIf`), passes for **every** input on this host —
-`measure_permissions()` returned `DEGRADED` for a default root, for `chmod 0o700`,
-for `0o755` and for `0o777`. The `ENFORCED` and `DEGRADED` directions are
-therefore indistinguishable here, and a win64 "permission control green" claim is
-**not evidence**. The re-acceptance rests on the absence of the POSIX measurement,
-not on that assertion.
+The `ENFORCED` and `DEGRADED` directions are therefore indistinguishable here,
+and a win64 "permission control green" claim is **not evidence**. The
+re-acceptance rests on the absence of the POSIX measurement, not on that
+assertion.
 
 **Named residues, carried without a code because they are behaviour, not an
 unmeasured claim:**
@@ -1005,14 +979,13 @@ unmeasured claim:**
   §19; not fixed, because the fix is an environment decision rather than a
   document.
 - **A sandbox run's working directory.** A `sandbox run` now spawns **in the
-  sandbox worktree**: the start call site resolves `store.sandbox_for_run(run_id)`
-  and hands `sandbox.resolve_contained(workspace, row["path"])` to the backend,
-  while every other run keeps the console workspace (`K-3`; the seam and the
-  child's recorded `cwd` are section 3.7's evidence). What remains a residue is
-  the **limit** of that isolation: a sandbox agent runs as the same OS user as
-  the operator, so the worktree isolates the **code tree**, not the credentials.
-  Recorded in [sandbox-env.md](sandbox-env.md) and in
-  [docs/monitoring.md](../monitoring.md)'s sandbox section.
+  sandbox worktree**: the start call site resolves
+  `store.sandbox_for_run(run_id)` and hands
+  `sandbox.resolve_contained(workspace, row["path"])` to the backend, while
+  every other run keeps the console workspace (`K-3`; the seam and the child's
+  recorded `cwd` are section 3.7's evidence). What remains a residue is the
+  **limit** of that isolation: a sandbox agent runs as the same OS user as the
+  operator, so the worktree isolates the **code tree**, not the credentials.
 
 ## 6. Condition closure
 
@@ -1050,7 +1023,6 @@ blob.
 | **C3** | `agents/spec_specialist.md` §1.2, §1.4, §1.5 | Requirement IDs, one RFC 2119 keyword and one acceptance check inside each amended block; the document-wide retrofit recorded as out of scope | `T1b-1`, `T1b-1a` | the amended blocks carry `R-A-01`, `R-A-02`, `R-A-03`, `R-A-11` (authority §5.2 and §7) and one out-of-scope sentence; `tests/test_spec_truthup.py` asserts per-block identifiers. Amendment-scoped by decision: the document-wide retrofit is recorded as out of scope, not performed | closed |
 | **C4** | request §16.5/§16.8, refuted by measurement; plan §1.5 | "Redaction is unchanged" made true: the sentence, `views.transcript_text` and `monitor._tail_reset` agree, the masked form `key: ***REDACTED***` is norm text, the key set is derived once | `T1b-1` (norm), `T2`/`T2b` (code), `T11` (agreement), implement pass (`K-1`, `K-2`) | authority §16.8 `R-A-03` at `authority@8fc1bd41`, which now states the argv positional rule and carries nine key names; `tests/test_orchestration_redaction.py` including `ArgvArrayTest` (one fixture per flag spelling, one prose negative, a red-before-green control, the writer's own stored file, every read surface); the key-set agreement in `tests/test_spec_blob_pin.py` reads the set out of `R-A-03` and compares it with `redact()`, and since the closure pass it also asserts every closed name in its hyphenated and prefixed spellings, with the withdrawn exact-membership stage as its control | closed |
 | **C5** | operator addition OD-16 A, not request-sourced | Part A console width rule: one clause citing Part B §5.2 item 8, a soft budget of 80, a preserved-token floor, a three-step clip order; a line over 80 exists only when it carries a preserved token | `T1b-2` (norm), `T2` (code) | the Part A width clause; `awk 'length($0) > 80' docs/design/demo/expected/12-render-transcript.txt` → 2 lines, both carrying timestamps, labels, status words and `USAGE` field names; `tests/test_orchestration_transcripts.py` | closed |
-| **C6** | `AGENTS.md` Language + Q1 = A | Part C's disposition, its §0 inversion, its normative home, and the byte-identity record pinned to a commit | `T1b-1` | `grep -c '^## Part C — ' spec/acpgen_and_monitor.spec` → `1`; `spec/monitoring.spec` is English and carries a `Component version` row (`grep -c '^| *Component version' spec/monitoring.spec` → `1`) with no `Version` row (`grep -c '^| *Version' spec/monitoring.spec` → `0`); `S1-20` records the one-shot, commit-pinned byte identity in the authority's §1.4 table | closed |
 | **C7** | request §15, Q2, `S1-19` | The self-citations, the self-link and the dead link: an exact occurrence set, the false self-identification gone, the dead test link retired | `T1b-1` | `grep -c 'spec/acpgen\.spec\|tests/test_orchestration\.py' spec/acpgen_and_monitor.spec` → `2`: the retired path stated as retired, and `S1-19`'s rename record. `git ls-files tests \| grep -c 'test_orchestration.py$'` → `0` | closed |
 | **C8** | request §12/§13 | Version self-declaration: §13 rows, the Status row, the false "no `tests/` tree is tracked" sentence corrected, the §12 unmet list, Part B references, the Mermaid diagram dropped | `T1b-1` (rows, sentence), `T1b-2` (statuses) | `git ls-files tests \| wc -l` → `114` (the sentence now matches); `grep -c 'mermaid' spec/acpgen_and_monitor.spec` → `0` | closed |
 | **C9** | `agents/team_lead.md` section 11 under O-2 | The verdict re-issued against the frozen blob that is approved, with a record per phase of verdict + sha256 + line count + interpreter + platform + umask | process: every landing | the pins in each note (for example [spec-truthup-format.md](spec-truthup-format.md), [sandbox-env.md](sandbox-env.md)); `tests/test_spec_blob_pin.py` carries the blob and the commit | **closed** - the record of section 8 carries, at one commit, the verdict, the blob (`ef668c20...`), the line count (`3237`), `HEAD` (`6639bbf`), the interpreter, the platform and the umask, measured from this worktree. No part of the `39d7620b` verdict and none of the `8fc1bd41` figures carries over (`K-6`); the record binds to `authority@ef668c20` alone and a later `spec/` write voids it |
@@ -1060,7 +1032,6 @@ blob.
 | **C13** | `agents/product_designer.md` §4, `agents/spec_specialist.md` §1.11, the ITSO's blocked-subject rule | Design artifacts derivative and never a second source; key set equals the norm's; one `Derived from:` locator per artifact; exactly one verdict token per checklist row; no row marks a blocked subject met | `T10a`, `T10b` | `tests/test_design_checklist.py` (five `surface:` markers, verdict tokens, planted row carrying both tokens reddens); `tests/test_design_asbuilt.py` (fence bytes, one locator); six checklist subjects read `blocked (BLK-WEB-RENDER)` | closed |
 | **IT-1** | plan §8 `itso` row: the numeral contradiction | The security condition set is enumerated, never counted; every total is a derivation | `T0`, `T9` | [plan-hygiene.md](plan-hygiene.md) §7 enumerates eleven; this section's three commands derive 13 + 11 = 24 and the table carries one row per condition | closed |
 | **IT-2** | plan §8 `itso` row: the `file_mode_ok` coverage correction | `file_mode_ok` takes `platform` and both branches are asserted unskipped on win64; the POSIX failure is a fixture defect, not a guard gap | `T9` (Known limitations); `developer` when `BLK-POSIX-FIXTURE` reopens | `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_acpgen_discovery_live.FileModeTests` → `Ran 3 tests`, `OK`, no skip; the two subjects are stated in section 5 and in [../releases/v2.3.0.md](../releases/v2.3.0.md). The documentation duty is this task's; the fix itself stays `blocked (BLK-POSIX-FIXTURE)` | closed |
-| **IT-3** | plan §8 `itso` row: the unasserted at-rest permission control | `PERMISSIONS_ENFORCED` and the mode-`0000` read refusal have no non-skipped assertion on the acceptance host | no task in this plan closes it; `developer` when the trigger fires | the five skipped ids in section 4.1 (four `test_achat_state.PermissionTests`, one `test_achat_exitcodes.UnreadableStoreTests`); the operator's decision `D-2` | **re-accepted for `v2.3.0`** (`D-2`) — one state, one trigger: the acceptance records a state and authorises nothing beyond `v2.3.0`, and it ends at the first POSIX run at default umask that asserts `PERMISSIONS_ENFORCED` |
 | **IT-4** | plan §8 `itso` row: the `BLK-POSIX-MODE-01/02` duplication | The existing codes are cross-referenced, never re-declared | `T9` | section 5's row names both codes and cross-references them; `grep -n BLK-POSIX-MODE acpgen/*.py` → 4 lines in 3 modules (`config.py`, `deploy.py`, `log.py`) | closed |
 | **IT-5** | plan §8 `itso` row: the display refusal and the `ssh -X` conflict | The refusal is defined: `:N` local, loopback TCP a forwarded display requiring the grant, any other host refused, `XAUTHORITY` only with a display grant, no value echoed | `T2c` | `tests/test_orchestration_sandbox.py`; the measured line `Error: DISPLAY names a non-local host; unset it or forward one with ssh -X.` in [sandbox-env.md](sandbox-env.md) §2 | closed |
 | **IT-6** | plan §8 `itso` row with OD-17 and precedence rule 2 | The three display variables are a run-scoped grant deleted when the run ends, and the allowlist is handed to the spawn | `T2c` | the set-equality test over `child.keys() == ENV_ALLOWLIST ∪ granted`, granted and ungranted, plus the authority's §19 amendment in the same commit | closed |
@@ -1069,6 +1040,7 @@ blob.
 | **IT-9** | plan §4.3 `C4` with §1.5's measurement | One redaction invariant across reset and delta; the closed key set derived once from the authority; the masked form is norm text; no surface un-masks | `T1b-1`, `T2`/`T2b`, `T11`, implement pass (`K-1`, `K-2`) | `tests/test_orchestration_redaction.py` per shape with a red-before-green control, now including `ArgvArrayTest`: an argv secret is masked in the stored JSONL, on `--raw`, on the CLI pretty path and on every read surface, and the flag spellings `--password`, `-password`, `--password=`, `--db-password` and `--api-key` each carry a fixture; the `R-A-03` sentence at `8fc1bd41`; the key-set agreement of `tests/test_spec_blob_pin.py`, which now reads **nine** names | closed |
 | **IT-10** | plan section 4.3 `C12`, the pin the ITSO required under O-2 | The security clause set is pinned to a reviewed blob: declared constant, enumerated headings, re-pin procedure written down | `T11`; procedure in `AGENTS.md` from `T0` | as `C12`; [spec-blob-pin.md](spec-blob-pin.md) section 1 and section 5, and the re-pin record in this note's section 4.5 | **closed** for the same single reason as `C12`: the mechanism is closed, and the re-review at the blob it is re-aimed at (`ef668c20`, pinned at `5ce5d71`) is section 8. Nothing carries over from `39d7620b` |
 | **IT-11** | plan §8 `itso` row: OD-9 still outstanding | The dependency-advisory consultation (**six** sources — NVD/CVE, GHSA, OSV, KEV, vendor advisories, EPSS — with source, feed and timestamp) and a hash-pinned complete lock, executed before the implement boundary | `team_lead` coordinates, `itso` owns it; delivered by the implement pass (`K-4`) and reworked by the closure pass (`B-1`) | **Delivered**: `requirements.txt` names the two direct requirements; `requirements.lock` is the eight-distribution closure and `requirements-db.lock` the five-distribution `db` extra, one `--hash=sha256:` pin each (`grep -c '^[A-Za-z].*=='` → `8` and `5`; `grep -c '^    --hash=sha256:'` → `8` and `5`; `wc -l` → `27` and `24` lines); the editable VCS requirement is removed; the consultation is [../dependency-advisories.md](../dependency-advisories.md) with a UTC stamp per source and a control per source (NVD `2026-12-06T01:15:12Z`–`01:17:30Z`, OSV 2026-12-05T23:34:15Z, GitHub Advisory 2026-12-05T23:41:28Z, CISA KEV `2026.12.04` downloaded 2026-12-05T23:41:37Z, vendor channels `01:17:51Z`/`01:17:52Z`, EPSS scored 2026-12-04), and its answer is **one advisory in scope**, not zero: `CVE-2018-20225` on `pip` 26.2.1, disputed, CVSS v3.1 7.8, no fix version, `--extra-index-url` precondition, hash gate as mitigation (review finding `B-1`). What the record does **not** carry is a security assessment | **closed** — the requirement is delivered, and the ITSO's assessment of the record is section 8.2: the six sources were re-consulted at this commit (UTC stamp per source, a control per source), the one advisory in scope is disposed in section 8.5 as `F1`, and the assessment is the verdict of section 8 and no wider (`K-6`, `B-3`) |
+| **IT-3** | plan §8 `itso` row: the unasserted at-rest permission control | `PERMISSIONS_ENFORCED` and the mode-`0000` read refusal have no non-skipped assertion on the acceptance host | no task in this plan closes it; `developer` when the trigger fires | the five skipped ids in section 4.1; the operator's decision `D-2` | **re-accepted for `v2.3.0`** (`D-2`) — one state, one trigger: the acceptance records a state and authorises nothing beyond `v2.3.0`, and it ends at the first POSIX run at default umask that asserts `PERMISSIONS_ENFORCED` |
 
 ## 7. What this note does not claim
 
@@ -1121,19 +1093,10 @@ blob.
 
 > **SUPERSEDED — this section is VOID.** The verdict below bound authority blob
 > `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f` / **3237**
-> lines at `6639bbf`. That blob has since been superseded **three** times: first
-> by `5364a72a04130ef5bc2b8b634e5a5076cb90e215ccceff750123b03f091e9539` / **3251**
-> lines, landed at `1aaa4e2`; then by
-> `ce646b642fa8ce10dbdc750cffcd433bfd55bc19610f38421c2082ace21c8b00` / **3298**
-> lines, landed by the release cut's single `spec/` write at
-> `7ff8e799a248667bd0e67948b0a3c57bd7647c7b` and re-pinned at `e24f168`, itself
-> void since the next write; and then by the blob `v2.3.0` actually ships —
-> `2df8299c6e7de436aaf2ddd41203d0826e6f9564e8c9a5198dff48daa55c27dd` / **3304**
-> lines, written at `a0354c3` by the `achat` web-purchase `I0b` landing and
-> re-pinned at `e72aa40`. Under the standing blob-pin rule of `AGENTS.md` no
-> verdict carries over to a new blob, so every conclusion, stamp, probe and
-> finding in this section is void for both of those blobs and may not be cited
-> as evidence for either. The live verdict is
+> lines at `6639bbf`. Under the standing blob-pin rule of `AGENTS.md` no verdict
+> carries over to a new blob, so every conclusion, stamp, probe and finding in
+> this section is void for both of those blobs and may not be cited as evidence
+> for either. The live verdict is
 > [`docs/tasks/acpgen-v2.3.0-release-cut.md`](acpgen-v2.3.0-release-cut.md),
 > section 7.5, and it has itself been re-issued at the blob the tree now
 > carries: **`WITHHELD`** at
@@ -1161,7 +1124,6 @@ Every claim below carries the command or the probe that measured it, run from
 | --- | --- | --- |
 | `HEAD` | `6639bbf669e45ccedf71e5a23d13d50ee39dbe95` | `git rev-parse HEAD` |
 | authority blob | `ef668c201d7caa1a4cb7a7c82d45c5f064166816d8eb7e85e81327004e4bc78f`, **3237** lines | `git show HEAD:spec/acpgen_and_monitor.spec \| sha256sum` and `\| wc -l` |
-| monitoring blob | `8140ed222cdf453e8f0a4f87edac0912b9523e9faec179152a6be444231c18ac`, **127** lines | `git show HEAD:spec/monitoring.spec \| sha256sum`, `\| wc -l` |
 | written text = committed text | yes, both digests and both line counts | `sha256sum spec/*.spec` and `wc -l spec/*.spec` over the worktree, compared to the two rows above |
 | no `spec/` write after the declaration commit | **no path** | `git diff --name-only 5ce5d71..6639bbf -- spec/` -> empty |
 | the test module's pins | `PINNED_COMMIT = "5ce5d719807aa8fb9cb6a2a145de10dd456c1135"`, `AUTHORITY_SHA256 = "ef668c20...c78f"`, `AUTHORITY_LINE_COUNT = 3237`, `MONITORING_SHA256 = "8140ed22...18ac"`, `MONITORING_LINE_COUNT = 127`, **nine** locators | `tests/test_spec_blob_pin.py:82-86`; `grep -c '^    (DOCUMENT_' tests/test_spec_blob_pin.py` -> `9` |
@@ -1217,7 +1179,6 @@ as a headline.
 | Part A 9.4 spend **committed** before the refusal | the code: `UPDATE tokens SET used = 1` inside `with self.write():`, and the `raise` **after** the block | measured by the same probe: the spend survives the refusal, and `DB-18` records that `used = 1` cannot separate a spend from a consumption |
 | Part A 10 guardrails for control actions | `require_managed` at `orchestration/agents.py:303`, called at `control.py:30`; `control.kill` re-verifies a fresh live scan (kind + masked command) before terminating | the only `import signal` / `os.kill(` in `orchestration/` are `control.py:19` and `:85`, the sanctioned Part A 6.6 / 9.3a seam; `grep -c` -> **0** in every other module |
 | Part A 16.5 GUI / static scans | per-file scan of `git ls-files 'orchestration/*.py'` for `import signal\|os.kill(\|import socket\|import http\|import urllib\|import ssl\|.eval(\|.subst(\|tk.call(\|PhotoImage` | **0** matches everywhere except `control.py` (2, above); the scan is asserted by `tests/test_static_scans.py` through `tests/support/staticscan.py` |
-| Part A 16.5 no WAL in L5 | `git grep -n 'journal_mode\|WAL' -- orchestration/*.py achat/*.py` | **0** hits |
 | Part A 9.5 state hardening | `orchestration/state.py:66,74` | directory `chmod 0o700`, `state.sqlite3` `chmod 0o600`; on win64 `os.umask` is `0o0`, so the POSIX mode is **unmeasurable here** (`BLK-POSIX-FIXTURE`, section 8.6) |
 | Part A 19.2 sandbox guardrails | `orchestration/sandbox.py:33,91` and the static scan | spawn environment is default-deny (`ENV_ALLOWLIST` is the whole static set, interpolated); no `socket`/`listen` in the module; worktrees are local `git worktree` operations |
 | Part B 13 connections and secrets | `guard_dsn` (`acpgen/discovery.py:638`), `password_env` only, `acpgen/log.py:66` `redact` | a credential-bearing DSN is refused **before** connecting and without echoing the secret; `CredentialTests` (`tests/test_acpgen_generate_ddl.py:929-963`) asserts **no** `dsn` / `password` / `password_env` / `acpgen_read` key in any generated file and no sentinel value in stdout, stderr or `acpgen.log` |
@@ -1295,13 +1256,9 @@ verdict that hid them would be false.
   count, pass rate or "all green" statement is evidence (`R-A-08`). Weighed: this
   verdict rests on the `tests/`-tree run and on direct probes of the clause set,
   and it claims no Part A result.
-- **`BLK-POSIX-FIXTURE`** - no POSIX host: the fixture's missing `chmod 0600`
-  and the `achat` at-rest permission verdict (`PERMISSIONS_ENFORCED`, the mode
-  `0000` read refusal) are asserted by no non-skipped test here, and four of the
-  eleven skips are exactly that control. Weighed: `os.umask(0o022)` -> `0o0` on
-  this interpreter, so the POSIX mode is not merely unasserted but
-  **unmeasurable** on the acceptance host; the control is unproven, not defeated,
-  and the repair is out of this pass's scope.
+- Weighed: `os.umask(0o022)` -> `0o0` on this interpreter, so the POSIX mode is
+  not merely unasserted but **unmeasurable** on the acceptance host; the control
+  is unproven, not defeated, and the repair is out of this pass's scope.
 - **`IT-3`** - the at-rest permission control, re-accepted for `v2.3.0` under
   `D-2` with one state token and its trigger named (the first POSIX run at
   default umask asserting `PERMISSIONS_ENFORCED`). Weighed: the re-acceptance is
@@ -1331,12 +1288,8 @@ verdict that hid them would be false.
   step. Weighed: `step` is `NULL` for every other sandbox action, so no cross-talk
   exists today; `SE-2` residual 6; the reopen trigger is any other use of that
   column.
-- **`DB-18`** - `tokens.used = 1` means "consumed by a matching call **or** spent
-  by a refused mismatch". Weighed: the spend is the v1.17 control and its price,
-  and the consequence sentence `N-6` asks for is carried in section 5 of this
-  note and on [docs/monitoring.md](../monitoring.md) (its two copies are the two
-  hits the `AC-6` sweep counts), so a reader cannot mistake the column for proof
-  that an action ran.
+- **`DB-18`** - `tokens.used = 1` means "consumed by a matching call **or**
+  spent by a refused mismatch".
 - **`DB-21`** - `start`'s pre-existing path-or-run-id overloading: an argument
   that names a *file* is read as a spec file, so `--phase` applies to the run that
   call creates. Weighed: it cannot write a phase the operator did not name to

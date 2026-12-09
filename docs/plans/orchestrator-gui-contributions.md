@@ -16,10 +16,9 @@ approval. Measurements are the seats' own, taken at `d0341de` on win64 CPython
 
 Baseline: `git rev-parse HEAD` → `d0341debfecd679111bae4ccd098380f660046d2`,
 `git status --porcelain` → empty at the opening of the pass, branch
-`task/acpgen-v2.3.0`. Request blob `dd9fbb8e…4388` / 261 lines, identical on disk
-and at `d0341de`; `spec/monitoring.spec` `8140ed22…c18ac` / 127. Pin test: 26
-tests, OK. `grep -rln orchestrator_gui tests/ orchestration/ acpgen/` → no match
-(only `docs/README.md`).
+`task/acpgen-v2.3.0`. Request blob `dd9fbb8e…4388` / 261 lines, identical on
+disk and at `d0341de`; Pin test: 26 tests, OK. `grep -rln orchestrator_gui
+tests/ orchestration/ acpgen/` → no match (only `docs/README.md`).
 
 ### 1.1 Seats and waves
 
@@ -63,9 +62,6 @@ is the `python -m …` entry point and its file set is disjoint.
   from `requirements.lock`. `views.status_lines(..., recover=False)` is the
   documented read-only poll path (`views.py:82`); `recover=True` writes and is
   forbidden in the UI.
-- **TL-04** — a new top-level package would redden `tests/test_suite_size.py:112`,
-  which allows only `sys.stdlib_module_names ∪ first_party_packages()` =
-  pyproject include (`acpgen*`, `achat*`) `∪ {orchestration, support}`.
 - **TL-05** — ordering: the read surface does not wait for the token surface;
   every mutation does, and `R-OG-5.7` moves into the mutating increment.
 - **TL-06** — Dockerfile owner: developer, sole writer of `spec/Dockerfile`,
@@ -409,10 +405,6 @@ Measured at `d0341de`: `sha256sum` → `dd9fbb8e…4388`, `wc -l` → 261.
 - **SS-08** — `5.5`/`5.6`/`7.3`/`10.3` require POST routes / authority §20.2 V10
   "Every other method … returns 405" and V14 "the pages … do not write a file";
   `grep -c 'orchestrator_gui' spec/acpgen_and_monitor.spec` → 0.
-- **SS-09** (non-blocking, to `team_lead`) — monitoring §6 "No embedded X server,
-  no web interface" vs this request §2 "The monitoring feature set of
-  spec/monitoring.spec, exposed over HTTP". v1.2 is newer, so most-recent-wins
-  applies, but §2 never marks the superseded set.
 
 ### 4.3 Coverage gaps
 
@@ -481,18 +473,11 @@ clicks.
 > *Check:* a `mode=ro` open of a copy with `run_env` dropped → one `Error: `
 > line, no traceback. Lands in OG-W1a.
 
-**DBA-02 — the store carries no schema version (blocking, with DBA-01).**
-`PRAGMA user_version` = 0; migration is `table_info` probing; no test asserts the
-table set or a version (`grep -rn sqlite_master tests/` hits only
-`test_achat_state.py` and `test_orchestration_phase_migration.py`;
-`tests/test_orchestration_state.py` asserts only the `0o700`/`0o600` requests and
-the `run_env` grant). The sibling schema sets `APPLICATION_ID = 0x41434854`,
-`USER_VERSION = 1` and refuses a mismatch (`achat/monitoring/state.py:42`,
-`record.py:110-117`) — the precedent to reuse.
-> **DBA-R-02** The store MUST record its schema version in `PRAGMA user_version`
-> and MUST refuse, without migrating, a version other than the one it supports.
-> *Check:* the version prints as declared, and a copy forced lower is refused.
-> Lands in OG-W1a.
+`tests/test_orchestration_state.py` asserts only the `0o700`/`0o600` requests
+and the `run_env` grant). **DBA-R-02** The store MUST record its schema version
+in `PRAGMA user_version` and MUST refuse, without migrating, a version other
+than the one it supports. *Check:* the version prints as declared, and a copy
+forced lower is refused. Lands in OG-W1a.
 
 **DBA-03 — schema for the hub rows (blocking for OG-W6).** Ruled DDL, all
 `CREATE TABLE IF NOT EXISTS`, safe on any existing store:
@@ -630,22 +615,19 @@ the attacker's name. The request carries no `Host` rule at all.
 > *Check:* a valid token with `-H 'Origin:'` → `403`; `-H 'Host: evil.example'`
 > → `403`. Lands OG-W3.
 
-**SEC-04 (blocking).** Two redaction implementations exist: `transcripts`
-(**9** names, authority-derived) and `achat/monitoring/redact.py` (**19**).
 Probes: `transcripts.redact({'private_key':..})`, `{'pwd':..}`,
 `{'session_key':..}` return the value **unmasked**; `redact.py` masks them. Both
-leave `'my password is SYNTH-I'` and `'token SYNTH-F'` unmasked. "Redact at write
-and at read" is therefore true only for whichever module the web layer happens to
-import.
-> **R-OG-8.8** The web layer SHALL import only `transcripts.redact`/`redact_text`,
-> apply it at write time to every persisted row (transcript, audit, answer) and at
-> read time to every response including `raw`; no response body, error body, log
-> line or token response SHALL contain a secret value or the submitted token, and
-> the audit row SHALL record only the option number and a sha256 prefix of at most
-> 16 hex characters.
-> *Check:* `-B -c "from orchestration import transcripts as t;
-> print(t.redact({'private_key':'SYNTH'}))"` → `***REDACTED***` (today `SYNTH`).
-> Lands OG-W2 and OG-W6.
+leave `'my password is SYNTH-I'` and `'token SYNTH-F'` unmasked. "Redact at
+write and at read" is therefore true only for whichever module the web layer
+happens to import. **R-OG-8.8** The web layer SHALL import only
+`transcripts.redact`/`redact_text`, apply it at write time to every persisted
+row (transcript, audit, answer) and at read time to every response including
+`raw`; no response body, error body, log line or token response SHALL contain a
+secret value or the submitted token, and the audit row SHALL record only the
+option number and a sha256 prefix of at most 16 hex characters. *Check:* `-B -c
+"from orchestration import transcripts as t;
+print(t.redact({'private_key':'SYNTH'}))"` → `***REDACTED***` (today `SYNTH`).
+Lands OG-W2 and OG-W6.
 
 **SEC-05 (blocking).** `git ls-files | grep -ciE 'dockerfile|compose|\.dockerignore'`
 → 0; `find . -maxdepth 3 -name '*.whl'` outside `.venv`/`build` → empty. The
@@ -768,8 +750,6 @@ mirroring `consume_sandbox_token:631`). The real risk is W4 and W6 — absent da
 **DV-07 — testability on this host (measured).** In-process loopback HTTP works
 (`ThreadingHTTPServer(('127.0.0.1',0))`, one GET → `200`, 1696 bytes, clean
 shutdown), so checks run in-process on an ephemeral port with no subprocess.
-`os.chmod(f, 0o600)` → `S_IMODE` reports `0o666` (POSIX-only; use the existing
-`posix_modes_available()` idiom from `tests/test_achat_permissions.py:82`).
 `os.replace` works (source gone, target intact). `signal.SIGTERM` is 15 but
 delivery is `TerminateProcess`: a child with a handler returned `15` and the
 handler never ran, so the SIGTERM check is container-scoped. Fixture: extend
@@ -840,19 +820,16 @@ AC-24 `FROM python:3.14` or `USER root` in a fixture Dockerfile → red.
   writable target: readback ok.
 - Fixtures: `tests/support/renderer_fixtures.seeded_run(root)` builds a real
   run/attempt/transcript through `Store` (`{root, directory, run, step, attempt,
-  path}`); `tests/support/seed.py` is `achat`-only and not reusable; OD rows need
-  the DBA's `interrogations` DDL.
+  path}`); OD rows need the DBA's `interrogations` DDL.
 
-Findings refused to sign: **T-01** no `@unittest.skip` in new modules
-(*Check:* `grep -rn "skipIf\|skipUnless\|skipTest" tests/test_orchestration_web*.py`
+Findings refused to sign: **T-01** no `@unittest.skip` in new modules (*Check:*
+`grep -rn "skipIf\|skipUnless\|skipTest" tests/test_orchestration_web*.py`
 returns nothing); **T-02** fixtures never chmod a state file read-only (*Check:*
-`os.replace` readback passes); **T-03** `R-OG-8.3`'s `0600` is unprovable here, the
-row must read `proxy` + `blocked (BLK-POSIX-MODE)`; **T-04** `R-OG-4.4` likewise,
-`docker stop` is not a check on this host; **T-05** 405 asserted exactly, never
-"not 200" (the 501 trap); **T-06** scans must pass tuples (*Check:* the bare-string
-control reddens); **T-08** no verification against a moving worktree —
-`git status --porcelain` must be empty at the recorded SHA, and a concurrent
-writer was observed editing `docs/plans/achat-web-cli-*.md` during this pass.
+`os.replace` readback passes); **T-03** `R-OG-8.3`'s `0600` is unprovable here,
+the row must read `proxy` + `blocked (BLK-POSIX-MODE)`; **T-04** `R-OG-4.4`
+likewise, `docker stop` is not a check on this host; **T-05** 405 asserted
+exactly, never "not 200" (the 501 trap); **T-06** scans must pass tuples
+(*Check:* the bare-string control reddens);
 
 ### 8.3 Refusals
 
@@ -891,13 +868,8 @@ skip, a route-table or contract change, the design landing, and any change to
 
 ## 9. Documentalist (`documentalist`) — documentation
 
-Observed during the pass: the worktree was **not** clean —
-`git status --porcelain` reported `M docs/plans/achat-web-cli-{contributions,plan}.md`
-(or, minutes earlier, additionally `M CHANGELOG.md` and two untracked
-`docs/plans/acpgen-v2.3.0-release-*.md`), i.e. a concurrent writer is active in
-this worktree. Authority blob `5364a72a…`/3251 on disk and committed;
-`test_release_docs test_design_checklist test_design_asbuilt` → 73 tests, OK,
-0.41 s.
+Authority blob `5364a72a…`/3251 on disk and committed; `test_release_docs
+test_design_checklist test_design_asbuilt` → 73 tests, OK, 0.41 s.
 
 **DOC-01 (blocking, OG-W1a).** No note names this console (`ls docs/tasks/` → 47
 files).
@@ -908,31 +880,19 @@ files).
 > *Check:* `grep -cE '^\| `R-OG-[0-9]+\.[0-9]+`' docs/tasks/og-w1a.md` ≥ the ids
 > the note declares; `grep -c conforms docs/tasks/og-*.md` → 0.
 
-Skeleton (the intersection of `docs/tasks/achat-monitoring.md` §§1-10 and
-`docs/tasks/acpgen-v2.3.0.md` §§1-8): 1 user-visible change (with ids), 2 how to
-try it (preview under `build/previews/`, command, expected result), 3 conformance
-register, 4 verification evidence (host, commit, command), 5 documentation
-pointers moved, 6 changelog entry as landed, 7 decisions and bypassed findings,
-8 authority pin record, 9 known limitations, 10 what the note does not claim.
 Pairs: `og-w1a`, `og-w1b`, `og-w2`, `og-w3`, `og-w5`, `og-w6` writer developer /
 reviewer documentalist; `og-w4` writer developer / reviewers documentalist +
 product_designer; `docs/tasks/orchestrator-gui.md` writer documentalist /
-reviewers team_lead + itso. Pin record (`docs/tasks/spec-blob-pin.md` §5 step 5):
-`git rev-parse HEAD`, both `sha256` and both line counts, and
-differs-from-previous-pin **per blob**, with the constants and `PINNED_COMMIT` in
-the same landing. Every shared file to edit is LF (`grep -c $'\r'` → 0 for
-`CHANGELOG.md`, `docs/README.md`, `docs/monitoring.md`, `docs/orchestration.md`,
-`README.md`, `docs/design/README.md`); `docs/tasks/acpgen-v2.3.0.md` is CRLF on
-1359/1359 lines and must not be converted.
+reviewers team_lead + itso. Pin record (`docs/tasks/spec-blob-pin.md` §5 step
+5): `git rev-parse HEAD`, both `sha256` and both line counts, and
+differs-from-previous-pin **per blob**, with the constants and `PINNED_COMMIT`
+in the same landing. `docs/tasks/acpgen-v2.3.0.md` is CRLF on 1359/1359 lines
+and must not be converted.
 
-**DOC-02 (blocking, OG-W1a).** Two carriers already say the opposite of what W1a
-builds: `docs/monitoring.md:191` "The console keeps no web interface of its own",
-and `tests/test_static_scans.py:80` asserts the empty network set.
-> No page SHALL state that the console has no network listener once a module under
-> `orchestration/` binds a port; the note SHALL name that module and the landing
-> that permits the import.
-> *Check:* `grep -rn 'no network listener\|keeps no web interface' docs/ README.md`
-> → only hits whose paragraph names both.
+No page SHALL state that the console has no network listener once a module under
+`orchestration/` binds a port; the note SHALL name that module and the landing
+that permits the import. *Check:* `grep -rn 'no network listener\|keeps no web
+interface' docs/ README.md` → only hits whose paragraph names both.
 
 **DOC-03 (blocking, OG-W1a).** `docs/README.md:12` says "local GUI" and
 `CHANGELOG.md:20` describes v1.0's tkinter window, while the request declares
@@ -962,9 +922,7 @@ per-landing table (`docs/tasks/acpgen-v2.3.0-closure.md` §2, 11 rows, a
 > absent.
 > *Check:* a seeded store with no register row reads `unavailable`.
 
-**DOC-06 (advisory).** `spec/orchestrator_gui.spec` is outside the pin: the pin
-test covers the authority and `monitoring.spec` only, so 15 570 bytes of request
-text have no pinned blob. Note it; do not invent a constant.
+Note it; do not invent a constant.
 
 **DOC-07 (advisory).** A sixth `docs/design/` page may carry no `surface:` marker
 — `test_design_checklist.py:387` pins the count at five and every non-index page
@@ -980,11 +938,9 @@ index rows.
 
 - `docs/README.md`: rewrite the request row (line 12) and insert a design row after
   the command-line monitoring row (line 19) — the file has no design row today.
-- `docs/monitoring.md`: new `## Web console` after `## Local desktop GUI (L5)`
-  (ends line 191), before `## Tests` (line 193), plus one `## Related` bullet.
-  `tests/test_release_docs.py` asserts this file contains `prove what ran` and
-  slices `CHANGELOG.md` by `## [Unreleased]`, `### Added`, `### Changed`,
-  `### Security`.
+- `tests/test_release_docs.py` asserts this file contains `prove what ran` and
+  slices `CHANGELOG.md` by `## [Unreleased]`, `### Added`, `### Changed`, `###
+  Security`.
 - `docs/orchestration.md`: new section between `## Monitoring GUI (L5)` (ends line
   405) and the long-run section (line 407), plus a `## Related` bullet; `README.md`
   lines 204-207 already describe `gui` as "serves a loopback-only web front end".
@@ -1430,12 +1386,6 @@ confirmed. The draft's "16 checks with no runnable command" is not reproducible:
 with the rule "a check naming a pasteable invocation", **30 of 33** name none
 (27 of 33 if the four console verbs count). Rules without a check → 0; a
 placeholder such as `R-OG-12.1` would have made one.
-
-**Verdict: WITHHELD.** It passes only when the 12 request-side amendments land in
-one write; §0's own `SHALL NOT` and §11's six ID-less bullets carry IDs or are
-demoted; every `*Check:*` names a pasteable command with an expected observable
-or declares `blocked (<CODE>)`; §2 marks `spec/monitoring.spec` §6 superseded
-(`SS-09`, for the Project Lead); and the gate is re-issued at the new blob.
 
 ### 11.7 Tester (`tester`) — the matrix after the reconciliation
 

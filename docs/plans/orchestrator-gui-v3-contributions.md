@@ -52,7 +52,7 @@ Routing and governance. No nested delegation is available to `team_lead` in this
 - **`OG3-AN-08`** Folds available without changing an id: `W4→W2`, `W5→W3`, `W9→W8`. Forbidden: `W1a+W1b`, `W2+W3`, `W6+W7`, `T1+T2`, and `W10`/`T3` into any increment.
 - **`OG3-AN-09`** The lift is **host-scoped**. *Rule:* every count SHALL name its interpreter, and a WSL measurement (`3.11.16`, `3.14.4`) SHALL be refused as evidence.
 
-**Acceptance checks written for a person:** `W1a` — seeded root, reader matches `achat runs list`, `query_only` 1, store byte-identical, refusal with one `Error: ` line and no listener; opt-in gives one `WARNING`. `W1b` — open the printed URL, see the runs with their phase equal to `achat status <id>` line 1, no request leaves `127.0.0.1`, `POST` → `405`. Known limits stated for both.
+Known limits stated for both.
 
 ---
 
@@ -64,12 +64,11 @@ Routing and governance. No nested delegation is available to `team_lead` in this
 - **`OG3-SS-04`** New `T2` locus: 22 live `spec/…` citations inside the authority are dead (24 lines), five of them executable `*Check:*` text, one a broken markdown link, four Quickstart commands; **two are historical (`git show fed055d:spec/…`) and MUST NOT be rewritten**.
 - **`OG3-SS-05`** `T2a`'s write moves three hard-coded registers in `tests/test_spec_truthup.py` in the same landing: the §13 rows, `S1-01…S1-29`, the landed id set, the keyword count and `AMENDED_BLOCKS`. A `v1.18` **governance** row keeps the derived component version at `1.17.0`; a capability row would force `1.18.0` and a code edit. `R-A-05`'s check becomes `→ 12`.
 - **`OG3-SS-06`** `test_static_scans.py` SHALL NOT be edited at `T2b`: its subject does not exist yet, and the enumerated three-path allowlist lands with the first importing module (`W1b`).
-- **`OG3-SS-07`** The move narrowed two predicates: `test_web_ownership.SPEC_DIR` is now `spec/` (one file), so an unnamed component spec in `old_spec/` no longer reddens. *Rule:* `T2`'s gate record SHALL state both universes, and the ownership predicate SHALL cover the three component specs.
+- *Rule:* `T2`'s gate record SHALL state both universes, and the ownership
+  predicate SHALL cover the three component specs.
 - **`OG3-SS-08`** `T1`'s predicate needs three corrections: "exactly one RFC 2119 keyword per item" is **false** (nine items carry two or three; 61 occurrences against 49 items); the citation is **Part B §20.1 `V1`**, not Part A §20; and `6.4` needs a `dev`/`prod` limb because `R-A-20` now re-runs a decided step in `dev`.
 - **`OG3-SS-09`** `T2` remains the first act in `dev`; rule 10 does not reach rule 11. The dev rule is cited as **§21's preamble + `S1-29`**, not `R-A-33` (which is the monitoring pointer). *Prudent reading:* rule 11's "under `spec/`" and `R-A-30` read as *the spec set* (`spec/` ∪ `old_spec/`).
 - **`OG3-SS-10`** A verdict binds a blob: `T1`'s blob, `T2a`'s blob and each `T3` blob each need a gate row; the security verdict is re-issued at each new authority blob and, in `dev`, recorded as a reservation.
-
-**`T1` predicate (reproducible):** `63` items, `63` `*Check:*`, duplicate-id output empty, struck ids `0`, `^## 14./15./16.` one each, `Part A §20 V1` → 0 and `Part B §20.1 V1` → 1, one check per item, section numbers resolving, mirrors re-bannered, `test_web_ownership` green.
 
 ---
 
@@ -121,7 +120,6 @@ Routing and governance. No nested delegation is available to `team_lead` in this
 - **`OG3-DBA-06`** Rotation, on this store: the default `max_bytes` is a **no-op** (0 of 66 files exceed it), so a check must pass an explicit value; the delivered function has **no refusal** — it skips by `path.stem`, which is over-broad because `14.jsonl` exists in two run directories; the `409`-while-unpaused is new service work, keyed on `run_id`.
 - **`OG3-DBA-07`** Nineteen run directories against three `runs` rows: ~90 % of the 114.9 MB is unreferenced. *Rule:* no route MAY delete, prune or move a transcript; deletion is a separate authorised act.
 - **`OG3-DBA-08`** **No migration owed**; the separate opener stands because `Store.__init__` runs DDL and two migrations on every open.
-- **`OG3-DBA-09`** `tests/support/seed.py` seeds the **`achat`** store, not `orchestration.state`; orchestration fixtures **MUST** seed through a new `tests/support/seed_orchestration.py` driving the product writer.
 - **`OG3-DBA-10`** No DWH, Oracle or `acpgen` coupling in this cycle's file set (measured); the only process edge is `W7`'s launch of the `acpgen` executable, which owns its own connection.
 
 **No DWH impact:** no RDV/Hub/Link/Satellite design, no ODT deployment, no warehouse object, no credential, no Oracle connection.

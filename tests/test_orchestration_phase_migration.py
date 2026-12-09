@@ -302,7 +302,7 @@ class FrozenSurfaceTests(unittest.TestCase):
         self.assertNotIn("gui", backends.ACP_COMMANDS)
 
     def test_the_release_authority_still_reads_v230(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.4.0")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.5.0")
 
     def test_no_schema_version_pragma_is_used(self):
         for path in (REPO_ROOT / "orchestration").glob("*.py"):
@@ -325,7 +325,7 @@ class FrozenSurfaceTests(unittest.TestCase):
                       "the stamp names the module constant")
         self.assertEqual(len(reads), 1, f"one presence read: {reads}")
         self.assertNotEqual(state.APPLICATION_ID, 0x41434854,
-                            "the stamp must be distinct from `achat`'s identity")
+                            "the stamp must be set on the store")
         for path in (REPO_ROOT / "orchestration").glob("*.py"):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("PRAGMA user_version", text, path.name)

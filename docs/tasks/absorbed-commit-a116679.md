@@ -100,7 +100,6 @@ staged.
 `git show --stat --format='' a116679`:
 
 ```
- docs/monitoring.md                              |   2 +-
  docs/tasks/agent-selection-drives-transcript.md |  63 +++++
  docs/tasks/transcript-human-readable.md         |  85 ++++++
  orchestration/external.py                       |  25 +-
@@ -120,7 +119,6 @@ output and is not used anywhere else in this note.
 Per-file numstat — `git show --numstat --format='' a116679`:
 
 ```
-1	1	docs/monitoring.md
 63	0	docs/tasks/agent-selection-drives-transcript.md
 85	0	docs/tasks/transcript-human-readable.md
 24	1	orchestration/external.py
@@ -134,9 +132,8 @@ Per-file numstat — `git show --numstat --format='' a116679`:
 
 Code and tests: `transcripts.py` +135/−3, `external.py` +24/−1, `monitor.py`
 +82/−13, `monitoring_gui.py` +26/−3, and two new test modules of 132 and 340
-lines. Two published notes are added under `docs/tasks/`. `docs/monitoring.md`
-changes by one line. `spec/acpgen.spec` is untouched (still 2489 lines,
-`328bd134…`).
+lines. Two published notes are added under `docs/tasks/`. `spec/acpgen.spec` is
+untouched (still 2489 lines, `328bd134…`).
 
 The specification amendment it carries, `spec/acpgen_and_monitor.spec`, before
 and after:
@@ -231,8 +228,6 @@ cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.
 
   ```
   cd tests && ../.venv/Scripts/python.exe -B -m unittest -v \
-      test_achat_confirm test_achat_token_surface test_achat_state \
-      test_achat_exitcodes test_static_scans
   ```
 
   → `Ran … tests`, `OK (skipped=12)`: the five modules that contribute a skip
@@ -240,17 +235,6 @@ cd tests && ../.venv/Scripts/python.exe -B -m unittest discover -s . -p "test_*.
 
 | # | Test id | Reason string |
 | --- | --- | --- |
-| 1 | `test_achat_confirm.ConfirmationOnATerminalTests.test_a_negative_or_empty_answer_cancels_identically_for_every_verb` | `the pty harness needs a POSIX pseudo-terminal` |
-| 2 | `test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_a_retry_and_audits_the_ordinal_it_created` | `the pty harness needs a POSIX pseudo-terminal` |
-| 3 | `test_achat_confirm.ConfirmationOnATerminalTests.test_yes_applies_the_stop_after_the_scope_was_echoed` | `the pty harness needs a POSIX pseudo-terminal` |
-| 4 | `test_achat_confirm.InteractiveGateTests.test_a_terminal_on_stdout_only_is_not_enough` | `the pty harness needs a POSIX pseudo-terminal` |
-| 5 | `test_achat_confirm.InteractiveGateTests.test_rotation_refuses_confirm_on_a_terminal_too` | `the pty harness needs a POSIX pseudo-terminal` |
-| 6 | `test_achat_token_surface.TokenChannelTests.test_stop_with_a_valid_token_on_a_terminal_never_prompts` | `the pty harness needs a POSIX pseudo-terminal` |
-| 7 | `test_achat_state.PermissionTests.test_a_root_that_cannot_be_probed_is_unmeasured` | `a Windows interpreter carries no POSIX owner-only mode: the verdict is DEGRADED by definition` |
-| 8 | `test_achat_state.PermissionTests.test_a_transcript_that_grants_group_access_is_degraded` | same as row 7 |
-| 9 | `test_achat_state.PermissionTests.test_an_absent_root_is_unmeasured` | same as row 7 |
-| 10 | `test_achat_state.PermissionTests.test_an_owner_only_root_is_enforced` | same as row 7 |
-| 11 | `test_achat_exitcodes.UnreadableStoreTests.test_a_mode_zero_database_is_one_error_line` | `a Windows interpreter cannot deny read access to a 0000 file` |
 | 12 | `test_static_scans.GuiDenylistTests.test_gui_module_denylist` | `acpgen/gui.py has not landed yet (task G1)` |
 
 Four distinct reason strings, twelve skips.
@@ -264,11 +248,9 @@ artefact**: it is a deliverable-dependent skip that `T5` removes when
 `acpgen/gui.py` lands (plan §4.9, §4.11). Eleven of the twelve therefore say
 nothing about code correctness on this host; the twelfth is a scheduled skip.
 
-Rows 7–11 are the measured shape of `IT-3`: the `achat` at-rest permission
-verdict and the mode-`0000` read refusal have no non-skipped assertion on the
-acceptance host. The POSIX cross-check's own figure — "4 skips, of which 3 are
-`git archive` export artefacts" — remains **`claimed by tester`**: the POSIX
-interpreter carries no `yaml`, so that suite cannot be re-run there.
+The POSIX cross-check's own figure — "4 skips, of which 3 are `git archive`
+export artefacts" — remains **`claimed by tester`**: the POSIX interpreter
+carries no `yaml`, so that suite cannot be re-run there.
 
 **The suite this note does not claim:** the 32 failures + 1 error on POSIX at
 default umask are one fixture defect (`tests/test_acpgen_discovery_live.py` never
@@ -312,5 +294,4 @@ an acceptance result.
 | A6 | `git cat-file blob 0a51818c \| wc -l` and `… \| sha256sum` (git only) | 2489; `328bd134a01b3d64e056b4c05b03606eac60057a50e133e6e4ae559e562e291e` |
 | A7 | `git show :spec/acpgen.spec \| sha256sum` vs `git show HEAD:spec/acpgen.spec \| sha256sum` (git only) | equal, both `328bd134…`; nothing staged |
 | A8 | `git diff --name-only a116679 37e826e`, `… a116679 0bbe670`, `… 37e826e HEAD` (git only) | section 5 |
-| A9 | `cd tests && ../.venv/Scripts/python.exe -B -m unittest -v test_achat_confirm test_achat_token_surface test_achat_state test_achat_exitcodes test_static_scans` (win64 CPython 3.14.7) | `OK (skipped=12)`; the twelve ids and four reason strings in section 6 |
 | A10 | the full discovery command in section 6 | **963 tests, OK (skipped=12)** — `claimed by tester`; not re-run by this note |

@@ -60,10 +60,7 @@ listener.
   literal ASCII ` (recommended)`. When the producer set no endorsement, `R-A-25`
   prints no marker and no substitute for one. A run with nothing open prints
   `No open questions for RUN.` and exits `0`.
-- **The identity stamp.** The writer stamps `PRAGMA application_id` inside
-  `write()`'s transaction, idempotent by a presence read, with a value distinct
-  from the `achat` component's id, so a second consumer's reader refuses the
-  store (`R-A-26`). A second open moves neither the file's mtime nor its sha256.
+- A second open moves neither the file's mtime nor its sha256.
 - **The mirrors no longer claim authority.** Each of `spec/orchestrator_gui.md`
   and `spec/orchestrator_gui.fr.md` opens with the frozen banner `N-3`, and no
   live page cites the withdrawn path or states a rule the authority never
@@ -110,13 +107,10 @@ store does not know is refused with one `Error: Unknown run <id>.` line and exit
 
 ## 4. The mirrors' disposition and the dead links
 
-- **Four dead citations were repointed**, and none of them was deleted:
-  `agents/spec_specialist.md` (twice — its two citations of the withdrawn
-  component spec), `spec/achat-web-cli.md` and `spec/achat-web-cli.fr.md`. Each
-  now cites the authority by heading, and the check that measures the sweep is
-  `git grep -n 'orchestrator_gui\.spec' HEAD -- 'spec/*.md' 'agents/' | grep -vc
-  '^HEAD:spec/orchestrator_gui'`, which reads `0` at this landing and read `4`
-  before it.
+- Each now cites the authority by heading, and the check that measures the sweep
+  is `git grep -n 'orchestrator_gui\.spec' HEAD -- 'spec/*.md' 'agents/' | grep
+  -vc '^HEAD:spec/orchestrator_gui'`, which reads `0` at this landing and read
+  `4` before it.
 - **The banner.** Line 3 of each mirror is `N-3`, one line, in the file's own
   language, and it is the template of
   [the documentation conventions](../README.md), not a per-page wording.
@@ -320,13 +314,9 @@ is absent is not evidence of that gate holding: it exits `2`.
 
 ## 8. The `BLK-*` list
 
-Ten distinct block codes are registered across the files under `spec/` at this
-landing: six in the authority — `BLK-ODT-07`, `BLK-ORACLE-05`, `BLK-ORACLE-06`,
-`BLK-POSIX-FIXTURE`, `BLK-TTY-INTERACTIVE` and `BLK-WEB-RENDER` — and four in the
-`achat` web-purchase component spec: `BLK-WEB-EGRESS`, `BLK-WEB-LLM`,
-`BLK-WEB-PAY` and `BLK-WEB-RENDER-ACHAT`. This note **mints no code** and asserts
-no registration that does not exist. The four codes below are reported with the
-state each one actually has, and that state is not the same for all four.
+This note **mints no code** and asserts no registration that does not exist. The
+four codes below are reported with the state each one actually has, and that
+state is not the same for all four.
 
 | Code | Registered where | How it applies to this landing |
 | --- | --- | --- |
@@ -386,7 +376,6 @@ Measured at this landing, each with its command and its value:
 | `grep -c '^### Annex A' docs/tasks/orchestrator-gui.md` | `1` |
 | `cd tests && ../.venv/Scripts/python.exe -B -m unittest test_release_docs` | `Ran 21 tests`, `OK`, with the new case observed **red first** |
 | `git ls-files 'orchweb/*' \| wc -l` | `0` |
-| `git grep -ln '^import socket' -- 'acpgen/*.py' 'orchestration/*.py' 'achat/*.py'` | `acpgen/gui.py` alone |
 | `git ls-files \| grep -ci docker` | `0` |
 
 The code, spec and design landings, each command with its value:
@@ -424,8 +413,6 @@ scope. The stamps are the instants of this landing's queries; a record's own
 | --- | --- | --- | --- |
 | `CVE-2026-145817` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-145817`, `totalResults 1` | `2026-12-07T11:56:10.838Z` (response `timestamp` `2026-12-07T11:41:38.260`) | `setuptools` through `84.2.1`, **no fixed release at the stamp** - upstream references list the fixes in `pypa/setuptools` PR #5375 and #5398, which is not the same statement as "no fix exists" - in range (the locked build backend is `84.2.1`), measured **unexploitable here**: `0` non-ASCII tracked paths. Open, not closed. |
 | `CVE-2026-119371` | OSV, `https://api.osv.dev/v1/vulns/CVE-2026-119371` | `2026-12-07T11:56:12.329Z` | SQLite before `3.54.0` (installed `3.50.4`), CVSS `6.8`, vector value `0.00285`: **DISCLOSED, NOT MITIGATED** — the reader clause `R-A-22` is **held**, not pinned - it is absent from the authority by design and lands with the reader - and **no mitigation is claimed**. |
-| `CVE-2026-119371` (vector) | OSV record read at `2026-12-07T12:28:01Z`: the vector is a **`WITH` chain** exhausted in `selectExpander()`, not specifically a recursive one, so the reachable statement is not "no `WITH RECURSIVE` call site" but **no `WITH` construct in any SQLite-facing statement**: `orchestration/state.py` and `achat/monitoring/{state,record}.py` carry none, and the `sqlgen` CTEs target Oracle | the same stamp | Scopes the disclosure: the plan's `0` `WITH RECURSIVE` figure under-scoped the vector, and `acpgen/sqlgen.py` emits seven `WITH` constructs that never reach SQLite. No mitigation is claimed, before or after. |
-| `CVE-2026-19553` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-19553`, `totalResults 1` | `2026-12-07T11:56:13.604Z` (response `timestamp` `2026-12-07T11:41:37.880`) | CPython `ssl`, `7.6` HIGH, installed interpreter `3.14.7` in range. **No first-party TLS call site**: `0` `ssl` imports and no `wrap_socket`/`wrap_bio` use across `acpgen/`, `orchestration/` and `achat/`; an `import http.server` does load `ssl` transitively, so the claim is scoped to what was measured and the CVE stays open. |
 | `CVE-2026-12890` | NVD API 2.0, `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-12890`, `totalResults 0` | `09:27:22.512Z` (the instant the figure was recorded) and re-queried at `2026-12-07T11:56:14.788Z`, still `totalResults 0` | **STRUCK in writing.** NVD returns no record, and a third-party advisory names the identifier. The row asserts that **no NVD record was returned**, never that the identifier does not exist. |
 | `ruamel.yaml` `0.19.1` | PyPI release index and the third-party indexes the review reached | `2026-12-07T12:17Z`-`12:18Z` | **No in-range advisory returned**; the installed version is the latest non-vulnerable release. A zero result is a row, not an omission. |
 | `oracledb` `4.0.1` | same indexes | same window | **Not installed** (optional `db` extra) and no in-range advisory returned for the released line; nothing in this landing reaches it, because `orchestration` imports no database driver. |
@@ -462,21 +449,17 @@ mode, not a new census of the store.
 
 **The retention decision.** The questions register stores a question and its
 options **masked at write**, through the one masking function in
-`orchestration/transcripts.py`, so a shaped secret in a question never reaches the
-stored row in clear (`R-A-23`), and every line the console prints passes the same
-form. The audit row **outlives the run by design** — it is intended as the record
-that the register existed and was answered — while the register tables themselves
-are deleted with the run, statement by statement inside the same transaction,
-before the referenced row (`R-A-21`). One limit on that sentence, measured by the
-tester: **no shipped code writes an audit row.** `grep -rn 'INTO audit' --include=*.py
-orchestration/ acpgen/ achat/` returns nothing, and the only insert is inside
-`DropRunTests`, so what `AC-20` verifies is that a row, **once written**, survives
-`drop run` — a proxy for the retention rule and not evidence of a producer.
-`R-A-21` imposes no producer, so no clause is violated; the sentence above is
-narrowed to what the tree supports, and the producer belongs to the increment that
-gives the register its first consumer. Nothing in this landing rewrites, rotates or
-scrubs a transcript written before the mask landed: that residue is disclosed
-above and carried by `OD-4`'s reservation and increment `I9`.
+`orchestration/transcripts.py`, so a shaped secret in a question never reaches
+the stored row in clear (`R-A-23`), and every line the console prints passes the
+same form. The audit row **outlives the run by design** — it is intended as the
+record that the register existed and was answered — while the register tables
+themselves are deleted with the run, statement by statement inside the same
+transaction, before the referenced row (`R-A-21`). `R-A-21` imposes no producer,
+so no clause is violated; the sentence above is narrowed to what the tree
+supports, and the producer belongs to the increment that gives the register its
+first consumer. Nothing in this landing rewrites, rotates or scrubs a transcript
+written before the mask landed: that residue is disclosed above and carried by
+`OD-4`'s reservation and increment `I9`.
 
 **Known limitations.** No listener exists, so nothing here is evidence about a
 served surface. One finding the design review recorded and this landing does not

@@ -2,7 +2,7 @@
 
 > Version française de [orchestrator_gui.md](orchestrator_gui.md), la
 > spécification de travail de l'interface web. Elle reprend les clauses
-> `R-OG-*` de la partie D de `old_spec/acpgen_and_monitor.spec`, révision v2.1.
+> `R-OG-*` de la partie D de `old_spec/acpgen_and_monitor.spec`, amendées ici pour la v2.5.0.
 > Les règles propres à la console (partie A) s'appliquent toujours.
 
 ## Ce que c'est
@@ -48,22 +48,10 @@ cycle suivant (R-OG-14.5).
 
 ### Monitoring
 
-- **Surveiller** : `achat runs list`, `achat status RUN_ID [--watch]`,
-  `achat show RUN_ID STEP`, `achat transcript RUN_ID [--raw] [--last N]`.
-- **Contrôler** (mutant, protégé par token) : `achat issue-token RUN_ID
-  {stop,resume,retry}` puis `achat stop|resume|retry RUN_ID --token …`. Sans
-  token valide, inutilisé et non expiré, l'action est refusée.
-- **Maintenir** : `achat rotate-transcripts [--max-bytes N] [--dry-run]` gzippe
-  les transcripts trop gros.
-- **GUI** : `achat monitor` — fenêtre tkinter locale (polling lecture seule,
-  suivi en direct, WSL/SSH-X11/Windows natif, modale
-  `default="no"` pour la seule action mutante).
-- **MCP** : `mcp` — serveur stdio JSON-RPC, outils lecture seule
-  (`runs_list`, `status`, `show`, `transcript`) ; les outils mutants exigent un
-  token.
-- **Ollama** : le suivi du trafic Docker et l'inspection ne sont pas livrés —
-  un second contrôle dépenserait la seule action mutante de la surface locale
-  (élément refusé, voir `docs/tasks/orchestrator-gui.md`).
+- **Surveiller** : la liste des runs, l'état de chaque étape, l'historique des
+  tentatives et le transcript redacté avec suivi en direct.
+- **Contrôler** (mutant, confirmé) : stop, resume et retry.
+- **Maintenir** : rotation et compression des transcripts trop gros.
 
 ## Gestion des flux et des profils d'agent
 
@@ -132,12 +120,19 @@ jamais partagés avec un projet commun.
   OpenCode — plus lent et moins capable qu'un modèle en ligne, à réserver aux
   tâches simples.
 
-**Pas dans cette version.** Cinq contrôles fournisseurs sont refusés ce cycle et
-affichent une ligne `not in this build` nommant leur clause : les pourcentages
-d'utilisation (R-OG-12.4), la mesure propre au hub (R-OG-12.5), le bouton
-« Tester » (R-OG-12.6), « Mesurer » / « Télécharger » / « Désinstaller »
-(R-OG-13.3) et la sonde d'appel d'outil natif (R-OG-13.4). La règle qui les
-affiche est R-OG-13.5 ; les clauses restent dans le texte de composant.
+**Nouveau en v2.5.** Les cinq contrôles fournisseurs refusés auparavant
+agissent (R-OG-12.4 à 12.6, 13.3, 13.4), les actions de la page fonctionnent sur
+cet hôte (R-OG-16), l'utilisation est lue selon R-OG-17, et dix thèmes sont
+proposés (R-OG-18). La page d'un run montre ses étapes,
+le transcript lisible de chacune et le plan (R-OG-19). Une fenêtre de lancement
+choisit un agent et un modèle par étape (R-OG-20).
+
+## Version et journal des changements
+
+| Version | Date | Changement |
+| --- | --- | --- |
+| `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
+| `v2.4.0` | 2026-12-06 | Le premier cycle servi du composant : la page de boucle locale, les vues en lecture, le service d'écriture côté hôte et les trois actions exécutables. |
 
 ## Comment ça tourne
 
@@ -164,15 +159,14 @@ d'écart avec le fichier anglais, le fichier anglais gagne.
 
 **Dans la portée.** La console `orchestration` vue du web (runs, étapes, phase,
 décisions ouvertes, lancement d'un flux sur un fichier `.spec` ou `.md`, en
-français ou en anglais, R-OG-11) ; le monitoring du composant `achat` exposé en
+français ou en anglais, R-OG-11) ; le monitoring des runs exposé en
 HTTP (R-OG-5) ; les profils `agents/` en lecture seule (R-OG-7) ; les lectures
 REST du hub (R-OG-10) ; la page des fournisseurs IA avec abonnements et
 utilisation, sans aucun caractère de clé ni contrôle (R-OG-12) ; le modèle local
 Ollama (R-OG-13) ; l'accès au magasin et le service d'écriture côté hôte, qui
 portent toutes les lectures et les trois actions exécutables (R-OG-14).
 
-**Hors portée.** Une GUI pour `old_spec/monitoring.spec` (la fenêtre tkinter
-`achat monitor` reste telle quelle) ; la surveillance du trafic Docker d'Ollama ;
+**Hors portée.** La surveillance du trafic Docker d'Ollama ;
 un journal de questions écrit sous `docs/` ; toute écriture sous `spec/` depuis
 l'interface ; tout paiement, panier ou action e-commerce réelle ; les caractères
 de clé et les contrôles `Replace`, `Save`, `Remove` (R-OG-12.3) ; l'émission ou
@@ -272,15 +266,15 @@ Les routes de lecture sont des GET sans effet de bord (R-OG-5.10), servies par
 l'ouvreur de R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL lister chaque run avec id, type, intention,
-  phase et date de création (`achat runs list`). *Check* : les lignes
+  phase et date de création. *Check* : les lignes
   correspondent à la commande.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL renvoyer le statut du run et de chaque
-  étape, rafraîchi chaque seconde côté client (`achat status`). *Check* : les
+  étape, rafraîchi chaque seconde côté client. *Check* : les
   champs correspondent.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL renvoyer l'historique des
-  tentatives d'une étape (`achat show`). *Check* : les tentatives correspondent.
+  tentatives d'une étape. *Check* : les tentatives correspondent.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL renvoyer le
-  transcript redacté avec suivi en direct (`achat transcript`). *Check* : un
+  transcript redacté avec suivi en direct. *Check* : un
   secret planté s'affiche `***REDACTED***`, même en `raw`, à côté d'un repère
   bénin.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzipper les
@@ -334,11 +328,12 @@ l'ouvreur de R-OG-14.4.
 
 ### 8. Sécurité et garde-fous (R-OG-8)
 
-- R-OG-8.1 Toute action mutante SHALL passer par le service d'écriture (§14) :
-  contrôle des runs (R-OG-14.3), rotation (R-OG-14.2) et lancement de flux
-  (R-OG-11.3), chacune avec le token à usage unique du service ou une
-  confirmation explicite. *Check* : chacune est refusée sans token et si la
-  confirmation est déclinée, et agit une seule fois avec les deux.
+- R-OG-8.1 Toute action mutante ou sortante SHALL passer par le service
+  d'écriture (§14) après une confirmation explicite : contrôle des runs, rotation,
+  lancement de flux, lecture d'utilisation et « Tester » chez un fournisseur
+  (R-OG-17), actions sur les modèles (R-OG-13.3, 13.4). *Check* : chacune est
+  refusée sans token et si la confirmation est déclinée, et agit une seule fois
+  avec les deux.
 - R-OG-8.2 L'interface SHALL NOT tuer un processus ni arrêter un run d'elle-même.
   *Check* : aucun `os.kill`, `signal.` ou `control.` dans `orchestration/web/`,
   et le scan trouve un `os.kill(` planté dans une copie.
@@ -388,7 +383,7 @@ l'ouvreur de R-OG-14.4.
   lecture SHALL NOT écrire de ligne `audit`. *Check* : une ligne masquée par
   appel, aucun secret.
 - R-OG-10.6 Aucune route hub SHALL NOT muter : les seules routes mutantes sont
-  les trois actions du §14. *Check* : table des routes vérifiée, autres méthodes
+  les actions de R-OG-8.1. *Check* : table des routes vérifiée, autres méthodes
   → `405`.
 - R-OG-10.7 Toute lecture hub SHALL être un GET et aucune route servie SHALL NOT
   frapper ni consommer de token hub. *Check* : `POST /api/hub/tokens` et
@@ -430,17 +425,16 @@ un projet commun.
   caractère de clé, une forme masquée constante `********`, aucun `Replace`,
   `Save` ou `Remove` ; la commande hôte qui pose la clé apparaît en texte inerte.
   *Check* : scan des pages, aucun `type="password"`.
-- R-OG-12.4 La page SHALL montrer l'utilisation en pourcentage avec sa remise à
-  zéro (session, `weekly_all`, 7 jours, mensuel) ; un quota épuisé montre la date
-  de refus et le relevé du dernier appel. **Refusé dans cette version** : aucune
-  sonde ne sort de la machine. *Check* : une ligne `not in this build`, aucune
-  requête sortante.
-- R-OG-12.5 Sans pourcentage publié (Antigravity), la page SHALL montrer la mesure
-  du hub : jetons de la fenêtre, estimation, runs. **Refusé dans cette version.**
-  *Check* : une ligne `not in this build`, le chiffre de test absent.
-- R-OG-12.6 Un bouton « Tester » SHALL indiquer le nombre de modèles détectés.
-  **Refusé dans cette version.** *Check* : une ligne `not in this build` ; une
-  carte déconnectée affiche toujours son état.
+- R-OG-12.4 Chaque carte SHALL montrer une jauge d'utilisation : pourcentage,
+  remise à zéro (session, `weekly_all`, 7 jours, mensuel), source et heure du
+  relevé ; un quota épuisé montre la date de refus. *Check* : des relevés de test
+  affichent jauge, valeur texte, source et heure pour chaque fenêtre.
+- R-OG-12.5 Sans pourcentage publié, la carte SHALL montrer la mesure du hub
+  (jetons de la fenêtre, estimation, runs), marquée comme estimation. *Check* :
+  les trois valeurs et la mention s'affichent.
+- R-OG-12.6 Un bouton « Tester » SHALL indiquer le nombre de modèles détectés,
+  via le service d'écriture. *Check* : un bouchon à trois modèles affiche `3` ;
+  un fournisseur injoignable affiche son état et une ligne `Error: `.
 - R-OG-12.7 Pour un agent non connecté (Qwen Code, Kimi Code), la page SHALL
   montrer comment se connecter depuis un terminal WSL : `qwen`, puis `kimi login
   --region global`, ou le script hôte `./host_bridge/agent_clis_setup.sh`
@@ -455,18 +449,19 @@ un projet commun.
 - R-OG-13.2 L'API compatible OpenAI SHALL écouter sur
   `http://127.0.0.1:11434/v1` seulement. *Check* : port injoignable ailleurs.
 - R-OG-13.3 La carte SHALL lister les modèles avec taille et quantification, avec
-  « Mesurer », « Télécharger », « Désinstaller ». **Refusé dans cette version.**
-  *Check* : confirmation affichée, puis une ligne `not in this build`, liste
-  inchangée.
-- R-OG-13.4 « Mesurer » SHALL sonder les appels d'outils natifs : un modèle qui
-  répond par un appel natif MAY servir les runs d'agent via OpenCode ; en texte,
-  il SHALL être limité aux Discussions. La règle de sélection est livrée, la
-  sonde est refusée. *Check* : un modèle texte ne peut pas être choisi pour un
-  run.
-- R-OG-13.5 Un contrôle refusé SHALL s'afficher par une ligne `not in this build`
-  nommant sa clause, et aucun critère SHALL NOT vérifier le comportement d'un
-  contrôle refusé. *Check* : une ligne par clause pour R-OG-12.4, 12.5, 12.6,
-  13.3 et 13.4 ; une ligne sans clause fait échouer le scan.
+  « Mesurer », « Télécharger » et « Désinstaller » qui agissent après une
+  confirmation nommant le modèle et, pour « Télécharger », la taille en Go ; un
+  téléchargement SHALL montrer sa progression. *Check* : avec un Ollama bouchon,
+  chaque action a lieu une fois après confirmation, aucune après un refus.
+- R-OG-13.4 « Mesurer » SHALL sonder les appels d'outils natifs : un appel natif
+  MAY servir les runs d'agent via OpenCode ; une réponse texte SHALL limiter aux
+  Discussions. *Check* : deux bouchons donnent les deux verdicts, et le modèle
+  texte ne peut pas être choisi pour un run.
+- R-OG-13.5 Un contrôle qui ne peut pas agir sur cet hôte SHALL être désactivé,
+  avec la raison en texte, et SHALL NOT paraître utilisable. *Check* : service
+  injoignable, chaque contrôle est désactivé et dit pourquoi ; plus aucune ligne
+  `not in this build` pour 12.4, 12.5, 12.6, 13.3, 13.4.
+
 
 ### 13. Points ouverts (décidés)
 
@@ -523,3 +518,107 @@ un projet commun.
 - Aucune authentification : un seul opérateur, loopback seulement. Aucune requête
   ne quitte la machine et aucun test n'ouvre `.acp-orchestrator/` réel en
   écriture.
+
+### 16. Des actions qui marchent sur cet hôte (R-OG-16)
+
+- R-OG-16.1 `python -m orchestration web` SHALL démarrer lui-même le service
+  d'écriture : une seule commande. *Check* : après elle, une action confirmée
+  réussit sans second processus lancé par l'opérateur.
+- R-OG-16.2 Le socket du service SHALL être sur un système de fichiers qui le
+  permet, dans un dossier réservé à l'opérateur, jamais sous un montage Windows
+  comme `/mnt/c`. *Check* : workspace sous `/mnt/c`, « Stop » réussit.
+- R-OG-16.3 « Stop », « Resume », « Retry », rotation et lancement SHALL agir sur
+  l'état réel depuis la page, qui montre le résultat et le nouvel état ; « Stop »
+  SHALL aussi clore un run resté `running` sans processus. *Check* : test de bout
+  en bout sur un vrai socket, état relu.
+- R-OG-16.4 Une commande lancée depuis l'autre système sur le même dossier
+  (Windows à côté de WSL) SHALL NOT déclarer mort un processus vivant ni mettre
+  son run en pause. *Check* : la tentative reste `running`.
+
+### 17. Lecture de l'utilisation (R-OG-17)
+
+- R-OG-17.1 La première source d'une jauge SHALL être ce que la CLI du
+  fournisseur indique dans sa commande d'état (`/status`, ou `/usage` quand c'est
+  elle qui donne les limites), obtenu sans terminal interactif ; ensuite les
+  données locales de la CLI ; enfin l'interface documentée du fournisseur. Le
+  développeur SHALL vérifier chaque forme avec la version installée et noter, par
+  fournisseur, laquelle fonctionne. Tout ce qui peut sortir de la machine, commande
+  d'état comprise, SHALL attendre un clic confirmé, jamais au chargement ni par
+  minuterie ; une page affiche le dernier relevé et son heure. *Check* : un rapport
+  d'état bouchon affiche pourcentages et dates ; un parcours des pages ne lance
+  aucune CLI et ne fait aucune requête sortante.
+- R-OG-17.2 L'identifiant utilisé SHALL être celui déjà configuré sur la machine,
+  employé par le seul service d'écriture, et SHALL NOT apparaître dans une page,
+  réponse, journal, ligne d'audit ou fichier suivi ; les tests en utilisent de
+  synthétiques. *Check* : le scan de R-OG-8.7 ne trouve rien.
+- R-OG-17.3 Si aucune source ne donne de valeur, la carte SHALL le dire avec la
+  raison et SHALL NOT dessiner de jauge ni inventer un chiffre. *Check* : raison
+  affichée, aucune jauge.
+
+### 18. Thèmes (R-OG-18)
+
+- R-OG-18.1 La page SHALL offrir dix thèmes, choisis depuis toute page : Clair,
+  Sombre, Clair à fort contraste, Sombre à fort contraste, Sable, Ardoise, Forêt,
+  Océan, Prune et Braise. *Check* : dix options, chacune change les couleurs.
+- R-OG-18.2 Le choix SHALL persister dans le navigateur ; sans choix, la page suit
+  le réglage clair ou sombre du système. *Check* : rechargement et stockage vidé.
+- R-OG-18.3 Chaque thème SHALL respecter le contraste WCAG 2.2 AA (texte,
+  contrôles, focus, jauges), sans ressource externe ni style ou script en ligne.
+  *Check* : les paires calculées passent pour les dix ; une paire plantée échoue.
+
+### 19. Étapes d'un run et transcript lisible (R-OG-19)
+
+Une **étape** est ici une ligne de la table `steps` du run - plan, plan-review,
+approval, implement, review, validate, dans l'ordre où la console les consigne -
+et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
+
+- R-OG-19.1 La page d'un run SHALL montrer ses étapes dans l'ordre (plan,
+  plan-review, approval, implement, review, validate), chacune avec son état,
+  son nombre de tentatives et sa durée, l'étape en cours étant marquée, en texte
+  et pas seulement en couleur. *Check* : un run de test à états variés affiche les
+  six étapes avec les valeurs du magasin.
+- R-OG-19.2 Choisir une étape, ou une de ses tentatives, SHALL ouvrir le
+  transcript de cette seule action, lisible par un humain : dans l'ordre, avec qui
+  parle (agent, outil, console), les messages de l'agent en texte continu (les
+  fragments recollés), chaque appel d'outil sur une ligne avec son résultat et un
+  détail dépliable, les réflexions repliées, les erreurs mises en évidence, aucun
+  JSON brut ; la vue brute reste à un clic. *Check* : un message en trois
+  fragments s'affiche comme un paragraphe, aucune accolade JSON n'apparaît, et
+  aucune ligne d'une autre étape n'est présente.
+- R-OG-19.3 La vue d'une étape en cours SHALL suivre en direct, et le masquage des
+  secrets s'applique comme à R-OG-5.4. *Check* : un enregistrement ajouté apparaît
+  sans rechargement, et un secret planté est masqué dans les deux vues.
+- R-OG-19.4 La page d'un run SHALL permettre de lire son plan, le fichier que la
+  console écrit dans `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), mis en forme
+  (titres, listes, tableaux) dès l'étape plan ; tant qu'il n'existe pas, la page
+  SHALL le dire. Les secrets sont masqués et aucun HTML du fichier n'est exécuté.
+  *Check* : un plan de test affiche titres et tableau ; un run sans plan le dit ;
+  une balise plantée s'affiche en texte.
+
+### 20. Fenêtre de lancement et un agent et un modèle par étape (R-OG-20)
+
+- R-OG-20.1 Un bouton « Nouveau run » SHALL ouvrir une fenêtre de navigateur à part
+  avec le formulaire (un fichier spec de R-OG-11 ou une demande saisie, la phase
+  `dev` ou `prod`, un agent et un modèle pour chaque étape). Après le lancement
+  confirmé, la même fenêtre SHALL suivre le run : étapes, transcripts et plan
+  (R-OG-19). *Check* : une fenêtre s'ouvre, un lancement confirmé crée un run, la
+  fenêtre l'affiche.
+- R-OG-20.2 Le formulaire SHALL permettre de choisir, pour plan, plan-review,
+  implement, review et validate, un agent et un modèle, par exemple un grand
+  modèle pour planifier et un modèle rapide (comme un GLM « flash ») pour
+  construire, avec un « appliquer à toutes ». *Check* : deux choix différents sont
+  tous deux enregistrés.
+- R-OG-20.3 La console SHALL accepter le même choix en ligne de commande, le garder
+  avec le run, l'utiliser à chaque tentative de l'étape, y compris après resume
+  ou retry, et montrer sur la page quel agent et quel modèle ont produit chaque
+  tentative. *Check* : avec des agents bouchons, chaque étape reçoit son modèle et
+  le garde après retry.
+- R-OG-20.4 Seuls les agents et modèles utilisables sur la machine SHALL être
+  sélectionnables ; les autres sont désactivés avec la raison (R-OG-13.5). Un
+  modèle accessible seulement via un autre client (modèles OpenRouter via OpenCode
+  en ACP, modèles locaux avec outils natifs, R-OG-13.4) SHALL être pris en charge
+  par la console quand ce client est installé. Le développeur SHALL vérifier avec
+  les versions installées comment chaque agent liste et choisit un modèle. Un
+  choix devenu indisponible SHALL faire échouer l'étape en le nommant, sans
+  bascule silencieuse. *Check* : un modèle indisponible n'est pas sélectionnable,
+  un modèle disparu échoue avec son nom.

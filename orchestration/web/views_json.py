@@ -59,11 +59,14 @@ RUN_FIELDS = ("id", "kind", "request", "phase", "phase_source", "created", "paus
 #: The field names of one step in a run's status (`R-OG-5.2`).
 STEP_FIELDS = (
     "name", "ordinal", "status", "current_attempt", "started", "thread_id",
-    "turn_id", "finished", "result",
+    "turn_id", "finished", "result", "agent", "model",
 )
 
 #: The field names of one attempt row (`R-OG-5.3`).
-ATTEMPT_FIELDS = ("id", "step", "status", "started", "finished", "thread_id", "turn_id", "result")
+ATTEMPT_FIELDS = (
+    "id", "step", "status", "started", "finished", "thread_id", "turn_id",
+    "result", "agent", "model",
+)
 
 #: The seven provider cards of `R-OG-12.1`, in the order the page renders them.
 PROVIDER_SLUGS = (
@@ -121,14 +124,32 @@ OLLAMA_API_TEXT = "127.0.0.1:11434/v1"
 OLLAMA_AGENT_SCOPE = "agent runs through OpenCode"
 OLLAMA_DISCUSSION_SCOPE = "Discussions only"
 
+#: The reading sidecars (`RD-273`): one directory, one file per provider, and the
+#: version a file must carry to be a reading of this build rather than a forgery.
+USAGE_DIRECTORY = "usage"
+READING_VERSION = 1
+USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
+OLLAMA_MEASUREMENTS = "ollama"
+MEASUREMENTS_FILE = "models.json"
+
+#: What a card says when no reading was recorded (`R-OG-17.3`), and the label the
+#: hub's own measure carries (`R-OG-12.5`).
+NO_READING = "No usage reading recorded for this provider."
+ESTIMATE_LABEL = "estimate"
+ESTIMATE_SOURCE = "the hub's own measure"
+ESTIMATE_FIELDS = ("tokens_used", "estimate", "runs")
+
 #: The seeded host snapshot's file name under the console state root (`RD-73`).
 HOST_STATE_FILE = "host_state.json"
 
 #: The pinned Ollama image literal of `R-OG-13.1`, rendered as text.
 OLLAMA_IMAGE = "ollama/ollama:0.40.21"
 
-#: The five refusal rows of `R-OG-13.5`, in the order `/providers` carries them.
-REFUSAL_CLAUSES = ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4")
+#: The five refusal rows of `R-OG-13.5` that v2.4.0 carried, retired by `S1-46`:
+#: each clause now renders a measured value or a disabled control with its reason,
+#: so no row names it any more. The tuple stays, empty, because the scan that
+#: proves a planted row reddens compares against it (`R-OG-13.5`'s Check).
+REFUSAL_CLAUSES = ()
 
 REFUSAL_LITERAL = "not in this build"
 
@@ -199,20 +220,145 @@ def runs(store):
 
 
 def run_detail(store, run_id):
-    """`GET /api/runs/{id}`: the state word plus every step, decision included."""
+    """`GET /api/runs/{id}`: the state word plus every step, decision included.
+
+    Each step carries its attempt count, its derived duration and whether it is
+    the current one (`R-OG-19.1`), and the rows are ordered by
+    :data:`AGENT_STEP_ORDER` - the console's own six steps - rather than by the
+    order a listing happens to return. A duration with no finished timestamp is
+    `None`, never `0`.
+    """
 
     state, current = views.run_state(store, run_id)
     run = store.run(run_id)
     steps = []
     for step in store.steps(run_id):
         row = {name: step[name] for name in STEP_FIELDS if name in step.keys()}
+        row["attempt_count"] = len(store.history(run_id, step["name"]))
+        row["duration"] = step_duration(row)
+        row["current"] = current is not None and current["name"] == step["name"]
         steps.append(row)
+    for row in steps:
+        row["choice_text"] = choice_text(row.get("agent"), row.get("model"))
+    steps.sort(key=lambda row: (
+        AGENT_STEP_ORDER.index(row["name"]) if row["name"] in AGENT_STEP_ORDER
+        else len(AGENT_STEP_ORDER),
+        row.get("ordinal") if isinstance(row.get("ordinal"), int) else 0,
+    ))
     return {
         "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
         "state": state,
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
     }
+
+
+#: What a step or an attempt that recorded no agent and model says. `R-OG-20.3`
+#: asks the page to show who produced each attempt; a run created before the pair
+#: existed answers `not recorded` rather than showing a choice it never had.
+NOT_RECORDED = "not recorded"
+
+
+def choice_text(agent, model):
+    """The one phrase a page shows for a stored pair (`R-OG-20.3`).
+
+    Both parts are named, in that order, because they answer two different
+    questions - which agent, and which model - and an absent part is `not
+    recorded`. A pair with no part recorded is `not recorded` once, not twice.
+    """
+
+    parts = [
+        f"agent {agent}" if agent else "",
+        f"model {model}" if model else "",
+    ]
+    text = ", ".join(part for part in parts if part)
+    return text or NOT_RECORDED
+
+
+def launch_steps():
+    """The five steps the launch form picks for (`R-OG-20.2`), from one home."""
+
+    from ..backends import LAUNCH_STEPS
+
+    return LAUNCH_STEPS
+
+
+def launch_agents():
+    """``[(name, available, reason)]`` for the launch form's agent pickers.
+
+    `R-OG-20.4`: only an agent this machine can drive is selectable, and the rest
+    render disabled **with the reason**. Availability is measured, not assumed:
+    :func:`orchestration.backends.agent_server_command` is what a spawn would use.
+    """
+
+    from .. import backends
+
+    rows = []
+    for kind in backends.AGENT_KINDS:
+        command = backends.agent_server_command(kind)
+        rows.append((
+            kind,
+            command is not None,
+            "" if command is not None else f"the {kind} executable is not on PATH",
+        ))
+    return rows
+
+
+def launch_models(kind):
+    """``(models, reason)`` for one agent's model picker.
+
+    ``models`` is ``None`` when this build cannot ask the agent for its catalogue
+    (`RS-265`), and the picker then renders one disabled option with ``reason``
+    instead of a list it would be inventing. An empty list is a measured "this
+    agent lists nothing", which is a different answer from "not measured".
+    """
+
+    from .. import backends
+
+    listing = backends.available_models(kind)
+    if listing is None:
+        return None, (
+            f"the {kind} agent's model catalogue is not measured on this machine"
+        )
+    return list(listing), ""
+
+
+def step_duration(step):
+    """A step's elapsed seconds, or ``None`` when it has not finished (`19.1`).
+
+    The subtraction is :func:`elapsed_seconds`' own, so the run page and the hub's
+    job list cannot disagree about what a duration is.
+    """
+
+    finished = step.get("finished")
+    if not finished:
+        return None
+    return elapsed_seconds(step.get("started"), [finished])
+
+
+def plan_text(workspace, run_id):
+    """The run's plan, masked, or ``""`` when no file exists (`R-OG-19.4`, `R-A-54`).
+
+    The path is the console's own: ``docs/plans/run-<RUN_ID>-plan.md`` under the
+    workspace. A run id that is not one segment cannot name a file - the check is
+    :func:`_safe_component`'s - so a served run id never escapes that directory.
+    """
+
+    root = _as_path(workspace)
+    if root is None or not _safe_component(str(run_id)):
+        return ""
+    try:
+        text = (root / PLAN_DIRECTORY / f"run-{run_id}-plan.md").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return mask(text)
+
+
+#: The console's six steps, in the order `R-OG-19.1` names them.
+AGENT_STEP_ORDER = ("plan", "plan-review", "approval", "implement", "review", "validate")
+
+#: Where the console writes each run's plan (`R-A-54`).
+PLAN_DIRECTORY = "docs/plans"
 
 
 def step_history(store, run_id, step):
@@ -546,15 +692,117 @@ def _provider_entry(snapshot, slug):
     return entry if isinstance(entry, dict) else {}
 
 
-def providers(snapshot):
+def _reading_file(root, slug):
+    """One recorded reading under ``root``, or ``None`` (`RD-273`).
+
+    A file that is absent, unparsable, carries another version, or states no
+    window is no reading: the card then says so instead of drawing a gauge from
+    something this build did not write (`R-OG-17.3`).
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return None
+    try:
+        text = (root / USAGE_DIRECTORY / f"{slug}.json").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
+        return None
+    windows = payload.get("windows")
+    return payload if isinstance(windows, list) and windows else None
+
+
+def usage_readings(root):
+    """Every recorded reading under ``root``, by provider slug (`RD-273`)."""
+
+    readings = {}
+    for slug in PROVIDER_SLUGS:
+        reading = _reading_file(root, slug)
+        if reading is not None:
+            readings[slug] = reading
+    return readings
+
+
+def reading_summary(reading, slug):
+    """One card's usage block: windows, source, time - or the reason there is none.
+
+    The percentages are integers or ``None`` (an exhausted window), so no value
+    here is free text; `source` and `read_at` are the probe's own words and the
+    reading's own timestamp, masked like every other projected string.
+    """
+
+    if reading is None:
+        return {
+            "provider": slug,
+            "windows": [],
+            "source": "",
+            "read_at": "",
+            "reason": NO_READING,
+        }
+    windows = []
+    for window in reading.get("windows") or []:
+        if not isinstance(window, dict) or window.get("name") not in USAGE_WINDOWS:
+            continue
+        percent = window.get("percent")
+        if percent is not None and not isinstance(percent, int):
+            continue
+        windows.append({
+            "name": window["name"],
+            "percent": percent,
+            "reset": mask(window.get("reset") or ""),
+            "exhausted": bool(window.get("exhausted")),
+            "refused": mask(window.get("refused") or ""),
+        })
+    return {
+        "provider": slug,
+        "windows": windows,
+        "source": mask(reading.get("source") or ""),
+        "read_at": mask(reading.get("read_at") or ""),
+        "reason": "" if windows else NO_READING,
+    }
+
+
+def estimate(snapshot, slug):
+    """`R-OG-12.5`'s three values, or ``None`` when the host publishes none.
+
+    A provider that publishes no percentage gets the hub's own measure instead:
+    the tokens used in the current window, an estimate drawn from exhausted
+    windows, and the number of runs behind it - always labelled as an estimate,
+    never presented as a reading the provider gave.
+    """
+
+    entry = _provider_entry(snapshot, slug)
+    value = entry.get("estimate")
+    if not isinstance(value, dict):
+        return None
+    fields = {}
+    for name in ESTIMATE_FIELDS:
+        item = value.get(name)
+        if not isinstance(item, int) or isinstance(item, bool):
+            return None
+        fields[name] = item
+    return fields | {"label": ESTIMATE_LABEL, "source": ESTIMATE_SOURCE}
+
+
+def providers(snapshot, readings=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
     mode, the **constant** masked form and, when the mode is `api_key`, the host
     command as inert text. The key area's masked form is :data:`KEY_MASK` for
     every seeded key state: it is a literal, never a function of a value.
+
+    Every card also carries what the page may say about usage (`R-OG-12.4`,
+    `12.5`): the recorded reading with its source and time, or the reason there is
+    none, and the hub's own estimate where the provider publishes no percentage.
     """
 
+    readings = readings or {}
     cards = []
     for slug in PROVIDER_SLUGS:
         entry = _provider_entry(snapshot, slug)
@@ -575,35 +823,71 @@ def providers(snapshot):
                 PROVIDER_KEY_COMMANDS.get(slug, "") if mode == AUTH_KEY else ""
             ),
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
+            "usage": reading_summary(readings.get(slug), slug),
+            "estimate": estimate(snapshot, slug),
         }
         cards.append(card)
     return {"count": len(cards), "providers": cards}
 
 
-def ollama(snapshot):
+def measurements(root):
+    """The measured models under ``root``, or ``{}`` (`R-OG-13.3`, `13.4`).
+
+    The write service records what a Measure, Download or Uninstall actually did;
+    this reads that record and never invents one, so a card that has been measured
+    states the verdict it got and a card that has not states the seeded value.
+    """
+
+    root = _as_path(root)
+    if root is None:
+        return {}
+    try:
+        text = (root / OLLAMA_MEASUREMENTS / MEASUREMENTS_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return {}
+    models = payload.get("models") if isinstance(payload, dict) else None
+    return models if isinstance(models, dict) else {}
+
+
+def ollama(snapshot, measured=None):
     """`GET /api/ollama`: the local model card and the delivered selection rule.
 
     The API address renders without a scheme, as text (`R-OG-13.2`), and each
     model carries whether it may serve a run: a model whose measured native tool
     calls are absent is `Discussions only` and is **not selectable**
-    (`R-OG-13.4`). No probe runs here - the measurement is seeded host state, and
-    the clause's probe limb is refused (`RS-86`).
+    (`R-OG-13.4`). The measurement is the service's recorded one when there is
+    one (`RD-273`), and the seeded host state otherwise - a page load never probes.
     """
 
+    measured = measured or {}
     entry = snapshot.get("ollama")
     entry = entry if isinstance(entry, dict) else {}
     models = []
     for model in entry.get("models") or []:
         if not isinstance(model, dict):
             continue
-        native = bool(model.get("native_tools"))
+        name = mask(model.get("name") or "")
+        record = measured.get(model.get("name")) if isinstance(measured, dict) else None
+        record = record if isinstance(record, dict) else {}
+        native = (
+            bool(record["native_tools"])
+            if "native_tools" in record
+            else bool(model.get("native_tools"))
+        )
         models.append({
-            "name": mask(model.get("name") or ""),
+            "name": name,
             "size": mask(model.get("size") or "") or PROVIDER_NO_VERSION,
             "quantization": mask(model.get("quantization") or "") or PROVIDER_NO_VERSION,
             "native_tools": native,
             "selectable": native,
             "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
+            "state": mask(record.get("state") or "") or "present",
+            "verdict": mask(record.get("verdict") or ""),
+            "progress": mask(record.get("progress") or ""),
         })
     return {
         "enabled": bool(entry.get("enabled")),
@@ -617,7 +901,7 @@ def ollama(snapshot):
     }
 
 
-def selectable_for_run(snapshot, model_name):
+def selectable_for_run(snapshot, model_name, measured=None):
     """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
 
     A model the snapshot does not name, and a model whose native tool calls are
@@ -626,7 +910,7 @@ def selectable_for_run(snapshot, model_name):
     rendering so the rule is one decision and not a formatting detail.
     """
 
-    for model in ollama(snapshot)["models"]:
+    for model in ollama(snapshot, measured)["models"]:
         if model["name"] == model_name:
             return model["selectable"]
     return False

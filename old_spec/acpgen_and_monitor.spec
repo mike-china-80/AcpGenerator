@@ -2,7 +2,7 @@
 
 | Key         | Value                                              |
 |-------------|----------------------------------------------------|
-| Version     | v2.4.0            |
+| Version     | v2.5.0            |
 | Date        | 2026-12-04                                         |
 | Deliverable | Extensions to the `orchestration` console package (Part A) and the `acpgen` mapping generator (Part B) |
 | Environment   | DEV                                                |
@@ -25,7 +25,7 @@ functionalities stay separated: each part keeps its own section numbering
 (Part A §1-§19, Part B §1-§20), so a bare "§N" reference is relative to the part
 it appears in; from outside, qualify as "Part A §6.6" or "Part B §5".
 
-The release version is `v2.4.0`; each part declares its own **component**
+The release version is `v2.5.0`; each part declares its own **component**
 version, which is not the release version (§20 V1-V6).
 
 ---
@@ -269,6 +269,10 @@ machine:
 - Read-only reading of on-disk agent transcripts (L3).
 - Dev sandboxes: console-created git worktrees under `build/worktrees/` running
   one managed ACP agent each (§19, v1.7).
+- The console's web surface and its host-side write service (§22): one loopback
+  HTTP listener serving the console's read views, one `AF_UNIX` socket serving
+  the enumerated mutations, and the one command `python -m orchestration web`
+  that starts both.
 
 ### Out of scope
 
@@ -378,8 +382,9 @@ orchestration/views.py
 Any deviation between a generated file and this list is a defect: the run must
 fail loudly rather than silently skip a file.
 
-The web surface of §22 adds **eight** modules to this list, so the list carries
-**23** files:
+The web surface of §22 adds **seven** modules to this list, so the list carries
+**24** files (`grep -c '^orchestration/web/'` reads seven, `orchestration/` as a
+whole reads twenty-four; `S1-48` corrects the figure `S1-47` stated):
 
 ```
 orchestration/pins.py
@@ -390,6 +395,7 @@ orchestration/web/reader.py
 orchestration/web/server.py
 orchestration/web/views_json.py
 orchestration/web/client.py
+orchestration/web/document.py
 ```
 
 Three loopback assets belong to that surface - `index.html`, `app.css` and
@@ -923,10 +929,13 @@ python -m orchestration rotate-transcripts [--max-bytes N] [--dry-run]
    operator gesture, in one of these accepted forms: a separate CLI invocation
    (as `approve` and `retry --acknowledge-uncertain` do today; in L2 mutating
    MCP tools are refused outright, §7), a one-time token issued by a separate
-   CLI invocation (§9.4), or — for the single state-changing GUI action — the
+   CLI invocation (§9.4), — for the single state-changing GUI action — the
    modal confirmation dialog of the L5 GUI (§16.3), which must default to "No",
    name the exact action and target, and be reachable only from a control
-   enabled for `managed` rows.
+   enabled for `managed` rows, or, fourth, one confirmed gesture on a mutating
+   route of the console's web surface, which names its action and its target in
+   the request the served tier hands to the host-side write service, whose
+   connection carries the operator's own user id as its peer (`R-A-58`).
 3. **Approval gate unchanged.** The `approval` step still blocks `implement`;
    transcript capture and detection never bypass it.
 4. **Read-only detection.** `agents detect` writes only to the local registry
@@ -961,6 +970,7 @@ python -m orchestration sandbox run NAME "REQUEST" [--phase {dev,prod}] [--displ
 python -m orchestration sandbox stop NAME                                                 # v1.7, §19 (= agents interrupt)
 python -m orchestration sandbox remove NAME [--force]                                     # v1.7, §19
 python -m orchestration deliver [--release vX.Y.Z] [--no-push]                            # §11.1
+python -m orchestration web [--root PATH] [--port N]                                      # v2.5.0, §22
 ```
 
 ### 11.1 Delivery — `deliver` and auto-delivery on run completion (normative)
@@ -1117,8 +1127,7 @@ The acceptance `SE-2` records expired before act A of the orchestrator-GUI
 remediation, and the re-issue that act proposed is withdrawn rather than made:
 no operator decision names a new instant, approving act A does not authorise the
 re-issue being made without one, and a delegate signs no formal acceptance, so
-the `Expiry (UTC)` cell keeps the instant a recorded decision set (`a0354c3`,
-the `achat` web-purchase `I0b` landing, which wrote it and is consumed by its own
+the `Expiry (UTC)` cell keeps the instant a recorded decision set (`a0354c3`, the landing which wrote it and is consumed by its own
 write). Under the content reading the earlier event (b) fired at `24ccdaf`, the
 first authority write after the landing that wrote the cell, and the write that
 widens this file's security clause set: `### 11.5` and its seven clauses enter
@@ -1172,12 +1181,6 @@ carries exactly one `| Acceptance check |` row and one row per field, so
 | Expiry (UTC) | The calendar instant after which an unclosed recommendation is re-decided rather than carried. |
 | Reopen trigger | The event that reopens a closed recommendation; a re-opened row keeps its identifier and gains a new expiry. |
 | Evidence | The path of the review note or test that records the closing observation, never a credential and never a transcript excerpt. |
-
-### 11.4 Component specification of the purchase component
-
-The `achat` web-purchase component is specified in exactly one live text,
-`spec/achat-web.spec`, reached from this heading; no clause of its behaviour is
-stated here.
 
 ### 11.5 Console questions, masking and writer identity (normative)
 
@@ -1300,13 +1303,9 @@ occurrences of ` (recommended)` and the plain text of every option.
 
 **R-A-26 (the writer's identity, and nothing else).** The writer SHALL stamp
 `PRAGMA application_id` inside `write()`'s transaction, idempotent by a presence
-read so a second open moves neither the mtime nor the digest of the file, and to
-a value distinct from `achat`'s `0x41434854`; the stamp carries identity and
-nothing else, and it makes this store refused by `achat`'s reader with that
-reader's own sentence rather than read as one of its own.
-*Check:* a probe over a temporary root reads a non-zero pair with
-`application_id != 0x41434854`, a second open changes no byte, and
-`tests/test_achat_state.py` reports the refusal.
+read so a second open moves neither the mtime nor the digest of the file, and to a non-zero value; the stamp carries identity and
+nothing else.
+*Check:* a probe over a temporary root reads a non-zero identity and a second open changes no byte.
 
 **R-A-27 (the register's creation contract).** The migration SHALL add the
 register's tables statement by statement inside one `write()` transaction,
@@ -1413,6 +1412,17 @@ refusal accepted in `dev` and refused in `prod`, finds a result with remaining
 increments untouched, finds the count restarting after a pass, and reads the
 findings in the decisions file.
 
+### 11.9 Earlier findings at planning (normative)
+
+**R-A-57 (planning starts from what was refused before).** The `plan` and
+`plan-review` prompts SHALL carry what `review` and `validate` refused in the
+other runs of the local state, newest first and bounded in size, and ask for a
+plan section that names each class of error that applies and the check that
+prevents it.
+*Check:* `tests/test_orchestration_lessons.py` finds another run's refusal in
+both prompts and not in the `implement` prompt, finds neither a passed result nor
+a remaining-increments result, and finds the size bound honoured.
+
 ## 12. Tests (offline, synthetic fixtures only)
 
 **This suite does not exist (`NT-PARTA-SUITE`), and Part A is not untested.**
@@ -1421,7 +1431,7 @@ Both halves of that sentence are measured. The `tests/` tree **is** tracked:
 commit, and the count grows with each landing (`git ls-tree -r --name-only
 64effed -- tests | wc -l` → 112 at the commit this revision was written
 against). What does not exist is a module that runs the case list below - the
-tree carries the Part B, `achat`, `design`, `spec` and `orchestration` modules,
+tree carries the Part B, `design`, `spec` and `orchestration` modules,
 and the presence of a file under `tests/` is never evidence that a §12 case is
 covered. The case list below is the contract a future Part A suite must satisfy:
 it is normative for that suite and evidence for nothing today. No Part A test
@@ -1577,8 +1587,7 @@ eleven `v1.x` rows, the set `tests/test_spec_truthup.py` extracts, and
   (`NT-PARTA-SUITE`), and a reference never points at a file this repository
   does not carry.
 - [spec/acpgen_and_monitor.spec](acpgen_and_monitor.spec) — this file; its Part B
-  is the `acpgen` application specification, and its Part C is the pointer to
-  `spec/monitoring.spec`.
+  is the `acpgen` application specification.
 
 **R-A-09 (references).** Every reference in this section SHALL name a path that
 exists in this repository, and a retired path is stated as retired rather than
@@ -1879,7 +1888,7 @@ MCP tool, the GUI live tail) masks the same forms, and no surface un-masks. The
 masked form is `key: ***REDACTED***`. The key set is closed, nine names, the
 value of `transcripts.SECRET_KEYS`: `password`, `passwd`, `secret`, `token`,
 `api_key`, `apikey`, `authorization`, `auth`, `cookie`. The shape set is closed,
-eight shapes, taken from `achat/monitoring/redact.py`:
+eight shapes:
 
 1. a `digest` authorization header, masked to the end of its line;
 2. a `digest` credential set, with or without an `authorization` keyword;
@@ -2257,8 +2266,7 @@ python -m orchestration sandbox remove NAME [--force]       # interrupt first if
   `WAYLAND_DISPLAY`, `XAUTHORITY` — are absent from the allowlist on purpose:
   the console environment can carry a display this run did not ask for, and a
   static entry would hand every sandboxed agent synthetic input, clipboard and
-  screen capture, while a GUI client (monitoring GUI §16, or the achat
-  monitoring client of Part C §6) only needs one when the operator wants it to
+  screen capture, while a GUI client (monitoring GUI §16) only needs one when the operator wants it to
   render under **WSL/WSLg** or **SSH X11 forwarding**. A run asks for the grant
   with `sandbox run NAME "REQUEST" --display`, or with `"display": true` on
   `orchestration_sandbox_run` of §7; the console then records the grant against
@@ -2368,8 +2376,7 @@ Part A describes a control plane; this section states, once, what a run of that
 plane is for and who carries it - the flow from the operator's request to a
 landed change, the eleven role profiles of `agents/` and the quality dimension
 each one gates, and the console surface that shows a run's state. It restates no
-behaviour clause: where a mechanism is specified elsewhere in this part or in
-Part C, this section names it by identifier.
+behaviour clause: where a mechanism is specified elsewhere in this part, this section names it by identifier.
 
 **R-A-30 (the flow is one sequence).** A run SHALL follow the flow below, in this
 order: **intake**, where the operator's request is read whole - a path under
@@ -2426,11 +2433,9 @@ this clause forbids, and the clause names that vocabulary without writing the
 literal the section itself is asserted to lack; the window it reads is stated
 here rather than implied.
 
-**R-A-33 (the monitoring pointer).** The monitoring of a run SHALL be reached
-through Part C and its own text, `spec/monitoring.spec`, which this section
-names once and whose behaviour it does not restate.
-*Check:* the file's own name appears once in this section, the section carries no
-`achat` verb, and the Part C pointer of `R-A-07` remains the second carrier.
+**R-A-33 (retired).** This identifier SHALL NOT be reused for another
+requirement.
+*Check:* one requirement item of this file carries it.
 
 ---
 
@@ -2540,7 +2545,9 @@ deletes one row reddens the test that reads the table; the remediation plan's
 ## 22. The console's web surface and its two declared listeners (normative)
 
 Part A admitted no listener of its own: §2 closed every interface but the L5
-desktop view in one bullet, and §4 closed the module list at fifteen files. This
+desktop view in one bullet, and §4's module list is the list of the modules that
+existed when it was written - the manifest test counts the modules on disk, so
+this section counts none of them. This
 section states, once, the surface the console adds, the two listeners that
 surface is made of, the rule each listener obeys, and the container this part
 does not admit. It restates no clause it cites - the redaction invariant stays
@@ -2569,19 +2576,27 @@ present, equals the page's own origin - an absent `Origin` being admissible on
 `GET` and `HEAD` alone - and it refuses a non-loopback bind before binding. The
 `AF_UNIX` socket carries no TCP port, no address a remote process can reach and
 no second copy, and every mutation it serves is refused without the single-use
-authorisation `R-A-44` describes.
+authorisation `R-A-44` describes. Both listeners start from the one command
+`python -m orchestration web`: the service runs as a thread of that process, its
+endpoint sits on a file system that supports `AF_UNIX`, outside the workspace, in
+a directory only the operator can open and keyed by the resolved console root,
+and the user id of each accepted connection's peer is compared with the
+service's own before a request is read (`R-A-58`).
 *Check:* a request carrying a foreign `Host`, a foreign `Origin`, or no `Origin`
 on a non-safe method is refused with the generic body before routing, and the
 paired positive control - the same request with the bound `Host` and no `Origin`
 on `GET` - is served, so a refusal that refuses everything becomes visible; the
-service endpoint is one path carrying no colon, and the tier holds one connector
-that reaches it.
+service endpoint is one path carrying no colon, it lives outside the workspace,
+and the tier holds one connector that reaches it; a planted `start_service=False`
+answers `503` with one `Error: ` line, and a runtime directory carrying the group
+and other bits is refused before any bind.
 
 **R-A-44 (token custody stays with the console).** The console SHALL keep token
 custody: the served tier mints no token, holds no digest and compares none, and
-it reaches a mutation only by handing the host-side service a gesture the console
-itself authorises, spending the token inside the same transaction as the mutation
-it pays for and never rendering it in a body, a log line or an audit row.
+it reaches a mutation only by handing the host-side service one confirmed gesture
+naming the action and its target (`R-A-58`), which the service authorises and
+spends inside the same transaction as the mutation it pays for, never rendering
+the token in a body, a log line or an audit row.
 *Check:* the grep set over `orchestration/web/` reads `0` for the minting call,
 for the constant-time comparison and for the digest constructor, the same
 patterns read at least one hit in the console's own token module, so the absence
@@ -2622,14 +2637,17 @@ later cannot pass by naming nothing.
 named last).** The tier SHALL confine the network family to two socket modules
 and one connector: `orchestration/web/server.py` holds the loopback listener,
 `orchestration/web/client.py` only connects, and, named second and last,
-`orchestration/bridge.py` holds the single `AF_UNIX` endpoint. No other module
-of the package imports `socket`, `socketserver`, `http.server`, `ssl` or
-`urllib`.
+`orchestration/bridge.py` holds the single `AF_UNIX` endpoint. The one egress of
+`R-A-59` is held by that same module through `http.client`, so no other module of
+the package imports `socket`, `socketserver`, `http.server`, `ssl` or `urllib`,
+and `urllib` stays at `0` across the package.
 *Check:* the import scan's allowlist equals exactly those three paths, its path
-set is asserted non-empty, `urllib` reads `0` across the package, and the clause
-names the holder of the `AF_UNIX` endpoint after the holder of the loopback one,
-so a reader counts two listeners and finds no third; a plant that adds a fourth
-path to a temporary copy of the allowlist reddens it.
+set is asserted non-empty, `urllib` reads `0` across the package, the one
+`http.client` import sits in the module that holds the `AF_UNIX` endpoint, and
+the clause names the holder of the `AF_UNIX` endpoint after the holder of the
+loopback one, so a reader counts two listeners and finds no third; a plant that
+adds a fourth path to a temporary copy of the allowlist reddens it, and a plant
+that adds `urllib` to a temporary copy of the egress holder reddens the zero.
 
 **R-A-49 (redaction is `R-A-03`, and there is no second invariant).** The served
 tier SHALL reach redaction by citing `R-A-03`: it defines no second key set,
@@ -2688,6 +2706,48 @@ lists, both read from that part rather than restated here; the window is asserte
 non-empty first, and a plant that appends one route path to a temporary copy
 reddens it.
 
+**R-A-58 (one confirmed gesture, and the peer's own user id).** The served tier
+SHALL act only on one confirmed gesture: a mutating route accepts a request only
+with `confirm: true`, forwards the action and its target, and the service
+compares each accepted connection's peer user id with its own before it reads a
+request. A gesture is not a credential - a scripted request can carry one - so
+what the gesture proves is that a person asked for this action on this page, and
+the peer comparison is what confines the request to the operator's own account.
+*Check:* a `POST` without `confirm: true` answers `declined` and opens no service
+connection, a peer that carries no user id (`socket.socketpair()` on this host)
+skips the comparison with its named reason in the evidence row, a request from
+another user id is refused before it is read where a real `AF_UNIX` peer exposes
+one, and a planted row that renders an authorisation in a served body reddens the
+response-body predicate of `R-A-45`.
+
+**R-A-59 (one egress, on a confirmed click, and its custody).** The one outbound
+call this surface makes SHALL be the usage probe of `R-OG-17`, made by the module
+that holds the `AF_UNIX` endpoint through `http.client`, on an explicit confirmed
+gesture and never on a page load or a timer: the request goes to a host that
+module names literally, follows no redirect, reads no proxy variable of this
+machine, verifies the peer, and carries the credential already configured here
+rather than one a page, a request body or a new environment name supplies.
+*Check:* a recorded probe reaches loopback only, with redirect following
+disabled, no proxy variable read and the host equal to the module literal; a
+planted `CERT_NONE`, a planted proxy read and a planted `follow_redirects` in a
+temporary copy of that module each redden; and a planted key's four-character
+suffix is absent from the response body, the response stderr, the process log,
+the audit rows, the reading sidecar and `git ls-files`, while the paired control
+finds it in the fixture that holds it.
+
+**R-A-60 (one agent and one model per step, named and validated).** A run SHALL
+carry the agent and the model chosen for each of its steps, store them with the
+run, record them on every attempt, keep them across a resume or a retry, and use
+them for that step's attempts; a value carrying a shell metacharacter, a
+whitespace, a leading `-` or a path separator is rejected before any process
+starts, and a chosen model that is no longer available fails that attempt with a
+message naming it instead of falling back to another.
+*Check:* two different pairs are both stored, a retried step keeps its pair, a
+vanished model fails the attempt naming it with one `Error: ` line, each of
+`a;b`, `$(id)`, `a b`, `-x` and `../m` is rejected before any child starts, and
+the read tier migrates nothing - the store's digest is identical on a v2.4.0
+shaped root after a full read walk.
+
 ---
 
 ## Part B — acpgen: CDC_view → Raw Data Vault 2.1 mapping generator (former Part B specification, v2.1)
@@ -2695,7 +2755,7 @@ reddens it.
 
 | Key               | Value                                    |
 |-------------------|------------------------------------------|
-| Component version | 2.4.0 (Part B; derived from the release version, §20 V1) |
+| Component version | 2.5.0 (Part B; derived from the release version, §20 V1) |
 | Date              | 2026-12-04                               |
 | Status            | To be validated; v1.1 hardens §5/§12/§13/§14 per the ITSO read-only review (approve-with-changes, findings F1–F7, no blocking finding); the v2.3.0 amendments (S1) are recorded at the end of this part, and `S1-21` freezes §7's console-prompt norm (the key map, the three status words, the header row and the two empty sentences) before the code that implements it, under `R-A-11` and with no version token, because this part's increments carry no status column |
 | Deliverable       | Python console application `acpgen`      |
@@ -3765,27 +3825,9 @@ in prose and the naive count does not reproduce.
     every other former-file path in this document (the merge note, both part
     headings, Part A §14's changelog citation and the §18 example command), so no
     path to a file that does not exist survives in the spec. (OD-8a)
-20. **S1-20 - identifier assignment, and the Part C extraction.** One landing
-    assigned two identifiers, and one item records both because they are one
-    decision. (1) The renderer takes `v1.15`: its earlier token named two
-    claimants, so §16.12 keeps that token and the renderer moves (§5.2
-    `R-A-01`, §16.8 `R-A-02`, §16.12 `R-A-04`, and the `v1.15` row of §13).
-    (2) The Part C text left this file for its own normative home and carries
-    the identifier `v1.16`; it has no §13 row, because a structural extraction
-    is not a capability (`R-A-05`), and the Part C pointer (`R-A-07`) names the
-    file that holds it. **Answers:** Q1 = A in plan revision v7 section 5.1 -
-    Part C leaves this file, `spec/monitoring.spec` is its normative home, and
-    that file's §0 says a proposal does not override the text but amends it
-    through the approval gate. **Byte identity:** the extraction is lossless -
-    `git show fed055d:spec/acpgen_and_monitor.spec` lines 2607-2675 and
-    `git show fed055d:spec/monitoring.spec` lines 3-71 are 69 lines each and are
-    **byte-identical at `fed055d`**, both sha256
-    `7cd2307b998067815fc87375fbfa96252416363891ff12151d0360f933cfe576`.
-    **Commit:** measured at `fed055d`, the parent of the commit carrying this
-    record, because a commit cannot state its own SHA. **Expiry:** the claim
-    dies with this landing, since the English translation writes the second
-    slice; from then on it is a historical statement about `fed055d` and never a
-    live assertion. (Q1 = A, OD-1 b)
+20. **S1-20 - identifier assignment.** The renderer takes `v1.15`: its earlier
+    token named two claimants, so §16.12 keeps that token and the renderer moves
+    (§5.2 `R-A-01`, §16.8 `R-A-02`, §16.12 `R-A-04`, and the `v1.15` row of §13).
 21. **S1-21 - Part B §7's select text, as its own landing before the code.** §7
     now carries the console prompt's norm: the closed key map of seven keys
     (`text`, `Backspace`, `Up`, `Down`, `Tab`, `Enter`, `Esc`), the header row as a
@@ -3893,7 +3935,7 @@ in prose and the naive count does not reproduce.
     dimension each gates, `operator_delegate` among them with no gated
     dimension; `R-A-32` reaches the console's presentation by citing `R-A-24`
     and `R-A-25` and states no width, no cadence and no conformance; `R-A-33`
-    keeps the monitoring pointer to `spec/monitoring.spec`. The two declared
+    is since retired. The two declared
     ranges move again: the `S1` markers run to 26 and the requirement ids to
     `R-A-33`. `R-A-22`, `R-A-28` and `R-A-29` stay held for the landing that
     implements the reader, so the id set carries the same gap it carried at
@@ -3986,9 +4028,7 @@ in prose and the naive count does not reproduce.
     11.7 and `R-A-55`. The `S1` markers run to 34 and the requirement ids to
     `R-A-55`.
 
-35. **S1-35 - the Part C pointer names the component's path.** The pointer and
-    `R-A-07` still gave the path `monitoring.spec` had before it moved to
-    `old_spec/`; its dead link is removed. No requirement id is minted and no rule
+35. **S1-35 - a dead link is removed.** No requirement id is minted and no rule
     changes; the `S1` markers run to 35.
 
 36. **S1-36 - release `v2.3.2`.** `v2.3.1` is tagged, so the next delivery
@@ -4005,6 +4045,91 @@ in prose and the naive count does not reproduce.
     and `R-A-56`. The `S1` markers run to 38 and the requirement ids to
     `R-A-56`.
 
+39. **S1-39 - planning starts from earlier findings.** A run met in `review`,
+    pass after pass, defects of classes earlier runs had already been refused
+    for. New section 11.9 and `R-A-57`. The `S1` markers run to 39 and the
+    requirement ids to `R-A-57`.
+
+40. **S1-40 - release `v2.5.0`.** The release version moves to `v2.5.0`; the web
+    component's working text asks for working actions, usage readings and ten
+    themes. No requirement id is minted; the `S1` markers run to 40.
+
+41. **S1-41 - one component is withdrawn.** Part C and §11.4 leave this file;
+    `R-A-07` and `R-A-33` are retired. No requirement id is minted; the `S1`
+    markers run to 41.
+
+42. **S1-42 - a fourth accepted confirmation form, and the egress holder by
+    name.** §10 item 2 accepts, fourth, one confirmed gesture on a mutating route
+    of the console's web surface. `R-A-48` names the module that holds the one
+    egress - `orchestration/bridge.py`, reached through `http.client` - so
+    `urllib` keeps reading `0` across the package. No requirement id is minted;
+    the `S1` markers run to 42.
+
+43. **S1-43 - the console serves its own actions.** §2's in-scope list admits the
+    console's web surface and its host-side write service, §11's CLI block gains
+    `python -m orchestration web [--root PATH] [--port N]`, and §22 mints three
+    ids: `R-A-58` (one confirmed gesture and the peer's own user id), `R-A-59`
+    (the one egress, its custody and its credential) and `R-A-60` (one agent and
+    one model per step, validated before use). The `S1` markers run to 43 and the
+    requirement ids to `R-A-60`.
+
+44. **S1-44 - §22 stops counting modules.** The sentence that closed the module
+    list at fifteen files is replaced by the manifest's own count, because the
+    list moved on and the sentence could not follow it.
+
+45. **S1-45 - two listeners in one process, and one gesture.** `R-A-43` states
+    where the endpoint lives, that both listeners start from the one command and
+    that the peer's user id is compared before a request is read; `R-A-44` states
+    the confirmed gesture the served tier hands over; and R-OG-10.6's closed set
+    of three mutating routes becomes the set the route table declares, because
+    the request asks for five actions from the page and the reading probe beside
+    them.
+
+46. **S1-46 - the five refused behaviours are required.** Part D's R-OG-12.4,
+    R-OG-12.5, R-OG-12.6, R-OG-13.3 and R-OG-13.4 no longer read "Refused in this
+    build (`RS-06`)": each states the behaviour the request asks for and keeps
+    its supersession marker in place, R-OG-13.5 restates a control that cannot
+    act as disabled-with-reason, and `RS-06` is retired. No requirement id is
+    minted; the `S1` markers run to 46.
+
+47. **S1-47 - the run page renders its transcript and its plan.** §4's normative
+    file list gains `orchestration/web/document.py`, the one renderer of a stored
+    transcript and of a run's plan into markup (headings from `<h3>`, lists,
+    tables, prose), which imports `html` and nothing else, emits no link and no
+    inline style, and executes no tag of the text it renders. The list carries
+    **24** files and the web surface adds **seven** modules (`S1-48` corrects this
+    sentence: seven `orchestration/web/` modules plus seventeen outside make the
+    twenty-four, and the earlier wording counted the two assets as modules). `R-OG-19.2`'s
+    readable transcript, `R-OG-19.3`'s live follow and `R-OG-19.4`'s plan are
+    rendered by this module; the run page gains the step rows of `R-OG-19.1`, and
+    a step's transcript is its own page row. No requirement id is minted; the
+    `S1` markers run to 47 and the requirement ids to `R-A-60`.
+
+48. **S1-48 - the end-of-run record, and the figure `S1-47` mis-stated.** This
+    release's last write records what `AGENTS.md`'s "End-of-run authority
+    documentation" requires, and corrects one measured figure:
+
+    - The ACP flow Part A states is unchanged this run: intake, the clarification
+      loop of the primary thread, and the phase sequence `plan` → `plan-review` →
+      `approval` → `implement` → `review` → `validate`, each step one row of the
+      run's `steps` and `dev`/`prod` the run's own `runs.phase` (`R-A-56`,
+      `R-OG-19.1`, `RD-277`).
+    - The eleven role profiles of `agents/` are the ones §11.5 and the
+      gatekeeping table already list, `operator_delegate` among them with no
+      gated dimension; `docs/team-workflow.md` reconciles the same eleven.
+    - The orchestrator console is described by Part D, which follows
+      `spec/orchestrator_gui.md`: the page's routes, its five headers and one CSP
+      literal, the write service, the ten themes of `R-OG-18`, the launch surface
+      and the per-step agent and model of `R-OG-20`, and the run page's steps,
+      transcript and plan of `R-OG-19`.
+    - **The corrected figure.** `S1-47` said the web surface "adds **nine**
+      modules"; it adds **seven**, and the list's twenty-four is seventeen
+      outside `orchestration/web/` plus those seven. The regeneration is
+      `grep -c '^orchestration/web/*.py'` beside `grep -c '^orchestration/'`, both
+      run against the committed list, and `tests/test_carrier_figures.py` re-reads
+      the pair. No requirement id is minted; the `S1` markers run to 48 and the
+      requirement ids to `R-A-60`.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
@@ -4017,30 +4142,11 @@ Two consequences worth stating once, because they are easy to lose:
 
 ---
 
-## Part C — Programme monitoring
+## Part C — Withdrawn
 
-Read the `achat` monitoring component in
-`old_spec/monitoring.spec` and amend it there. That file is
-the component's single live text from this landing on: it holds the eleven
-`achat` verbs, the two-phase control tokens, the `0600` transcript permission,
-the log and exit-code rules, the local GUI, the MCP server, and the refusal that
-guards every mutating action. Keep this section as the pointer and the ownership
-record, and carry no clause of that component's behaviour here.
-
-**R-A-07 (Part C pointer).** The `achat` monitoring component SHALL be specified
-in exactly one live text, `old_spec/monitoring.spec`, reached from this section,
-which carries no behaviour clause of its own and no second copy of that text; an
-amendment to the component's behaviour lands in that file through its §0 gate.
-*Check:* `tests/test_spec_truthup.py` requires exactly one level-2 heading for
-this part, requires no `achat` verb of the component inside this section,
-requires the pointer to open the section, and requires the four words this
-pointer must not use to be absent from the section;
-`grep -c 'Component version' old_spec/monitoring.spec` → 1.
-
-The component has one accountable owner, the **developer**, and the **ITSO** is
-the redaction reviewer for its security clauses; neither settles a clause of the
-other's dimension without the other's review (`AGENTS.md`, "Specification
-custodianship and the blob pin").
+**R-A-07 (retired).** This identifier SHALL NOT be reused for another
+requirement.
+*Check:* one requirement item of this file carries it.
 
 ---
 
@@ -4083,7 +4189,7 @@ file and the lifecycle limbs are deferred to the next cycle (R-OG-14.5).
 - The `orchestration` console seen from the web: runs, steps, phase, open
   decisions, and the launch of a flow on a `.spec` or `.md` file written in
   French or English (R-OG-11).
-- The monitoring features of the `achat` component exposed over HTTP (R-OG-5).
+- The run monitoring features exposed over HTTP (R-OG-5).
 - The agent profiles of `agents/`, read-only (R-OG-7).
 - The hub REST reads (R-OG-10).
 - The AI providers page with subscriptions and usage; the key area holds no key
@@ -4094,8 +4200,6 @@ file and the lifecycle limbs are deferred to the next cycle (R-OG-14.5).
 
 **Out of scope.**
 
-- Building a GUI for [monitoring.spec](monitoring.spec): the local `achat
-  monitor` tkinter window stays what that component defines.
 - Docker traffic monitoring and inspection for Ollama: refused, because a second
   control would spend the single mutating action of the local surface
   (`docs/tasks/orchestrator-gui.md`).
@@ -4250,18 +4354,17 @@ Read routes are GET and have no side effect (R-OG-5.10). Every read route is
 served through the read-only opener of R-OG-14.4.
 
 - R-OG-5.1 `GET /api/runs` SHALL list every run with id, kind, intention, phase
-  and creation date (`achat runs list`). *Check:* rows match the verb.
+  and creation date. *Check:* rows match the console state.
 - R-OG-5.2 `GET /api/runs/{id}` SHALL return the status of the run and of each
-  step, refreshed client-side every second (`achat status`). *Check:* fields
-  match the verb.
+  step, refreshed client-side every second. *Check:* fields match the console state.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL return the attempt history of
-  one step (`achat show`). *Check:* attempts match the verb.
+  one step. *Check:* attempts match the console state.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL return the redacted
-  transcript with a live tail (`achat transcript`). *Check:* a planted secret
+  transcript with a live tail. *Check:* a planted secret
   renders `***REDACTED***`, also under `raw`, and the same body carries a benign
   marker so the absence cannot pass on an empty response.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzip
-  oversized transcripts (`achat rotate-transcripts`), under the discipline of
+  oversized transcripts, under the discipline of
   R-OG-14.2. *Check:* a dry run at `max_bytes` `1` leaves every transcript
   byte-identical, and the paired live rotation gzips the oversized file.
 - R-OG-5.8 `GET /api/mcp/{runs_list|status|show|transcript}` SHALL mirror the
@@ -4383,11 +4486,13 @@ served through the read-only opener of R-OG-14.4.
   masked; a hub read SHALL write no `audit` row (R-OG-14.1). *Check:* a crawl of
   the hub reads writes one masked line per call to the process log, and no line,
   body or audit row holds a planted secret.
-- R-OG-10.6 No hub route SHALL mutate: the only mutating routes of the served
-  surface are the three actions of §D.14. *Check:* every hub route in the route
-  table is a read, the route table's mutating entries are exactly the three
-  actions of §D.14, and every other method on a hub path answers `405` with its
-  `Allow` set.
+- R-OG-10.6 No hub route SHALL mutate: the served surface's mutating rows are
+  exactly the rows its route table declares mutating, each one a `POST` behind
+  one confirmed gesture (`R-A-58`) naming its action and target. *Check:* every
+  hub route in the route table is a read, the route table's mutating entries
+  equal the constant the tier enumerates, a per-row foreign `Origin` answers
+  `403` with the same request's positive control served, and every other method
+  on a hub path answers `405` with its `Allow` set.
 - R-OG-10.7 Every hub read SHALL be a GET, and no served route SHALL mint or
   consume a hub token. *Check:* the route table's hub entries are `GET` only, a
   scan of `orchestration/web/` finds no token mint and no token spend while the
@@ -4442,20 +4547,24 @@ NOT be shared with a common project.
   `type="password"` field, and the host command present as text inside no form.
 - R-OG-12.4 The page SHALL show usage as a percentage with its reset (session,
   `weekly_all`, 7-day window, monthly subscription); an exhausted quota SHALL
-  show the refusal date and the reading taken at the CLI's last call. Refused in
-  this build (`RS-06`): no usage probe leaves the machine. *Check:* the
-  R-OG-12.4 row renders one `not in this build` row naming this clause
-  (R-OG-13.5), and the crawl records no outbound request.
+  show the refusal date and the reading taken at the CLI's last call, and every
+  reading SHALL carry the source it came from and the time it was taken. *Check:*
+  a stub CLI status report renders its percentage, its window and its reset date,
+  a page load shows the last reading with its source and its time, and the crawl
+  records no outbound request. *(Superseded: `S1-46` withdraws `RS-06`'s refusal
+  of this clause; the withdrawn sentence is quoted once in that item.)*
 - R-OG-12.5 Where a provider publishes no percentage (Antigravity), the page
   SHALL show the hub's own measure: tokens used in the current window, an
-  estimate drawn from exhausted windows, and the runs behind it. Refused in this
-  build (`RS-06`). *Check:* the R-OG-12.5 row renders one `not in this build` row
-  naming this clause, and the seeded tokens-used figure is absent from every
-  served body.
-- R-OG-12.6 A "Test" button SHALL report the number of models detected. Refused
-  in this build (`RS-06`): the probe needs a live provider call. *Check:* the
-  R-OG-12.6 row renders one `not in this build` row naming this clause, and a
-  disconnected card still renders its state.
+  estimate drawn from exhausted windows and the runs behind it, labelled as an
+  estimate. *Check:* a provider with no percentage renders the three values and
+  the estimate label, and a provider that publishes one renders no estimate.
+  *(Superseded: `S1-46` withdraws `RS-06`'s refusal of this clause.)*
+- R-OG-12.6 A "Test" button SHALL report the number of models detected, on one
+  confirmed click and through the service, and SHALL answer with the card's state
+  and one sanitized `Error: ` line when the provider cannot be reached. *Check:*
+  a stub provider answers with the number of its models, an unreachable one
+  renders its state and one `Error: ` line, and no test leaves the machine.
+  *(Superseded: `S1-46` withdraws `RS-06`'s refusal of this clause.)*
 - R-OG-12.7 For an agent not yet connected (Qwen Code, Kimi Code), the page SHALL
   show how to sign in from a WSL terminal: `qwen`, then `kimi login --region
   global`, or the optional host script `./host_bridge/agent_clis_setup.sh`, which
@@ -4471,23 +4580,28 @@ NOT be shared with a common project.
   `http://127.0.0.1:11434/v1` only, because Ollama has no authentication.
   *Check:* the port is not reachable on another address.
 - R-OG-13.3 The card SHALL list models with size and quantization, with
-  "Measure", "Download" and "Uninstall". Refused in this build (`RS-06`): each is
-  an egress or a process spawn. *Check:* the three controls each render their
-  confirmation, and confirming one renders one `not in this build` row naming
-  R-OG-13.3 with the model list unchanged.
+  "Measure", "Download" and "Uninstall", each acting once after a confirmation
+  that names the model and its size in GB, and the list SHALL reflect the result
+  of the action. *Check:* the three controls each render their confirmation, a
+  confirmed download and a confirmed uninstall each change the list once, and a
+  declined confirmation changes nothing. *(Superseded: `S1-46` withdraws
+  `RS-06`'s refusal of this clause.)*
 - R-OG-13.4 "Measure" SHALL probe native tool calls: a model that answers with a
   native tool call MAY serve agent runs through OpenCode; one that answers in
-  text SHALL be limited to Discussions. The selection rule is delivered, the
-  probe is refused in this build (`RS-06`). *Check:* a text-only model cannot be
-  selected for a run on seeded model state, and confirming a "Measure" renders
-  one `not in this build` row naming R-OG-13.4.
-- R-OG-13.5 A control refused in this build SHALL render as one `not in this
-  build` row naming the clause that refuses it, and no acceptance check SHALL
-  assert the behaviour of a refused control: a refused clause is verified by its
-  refusal rendering, never by the action it describes. *Check:* each of
-  R-OG-12.4, R-OG-12.5, R-OG-12.6, R-OG-13.3 and R-OG-13.4 renders exactly one
-  `not in this build` row naming its own clause, and a planted refusal row that
-  names no clause makes the scan redden.
+  text SHALL be limited to Discussions, and the card SHALL show both verdicts.
+  *Check:* a text-only model cannot be selected for a run on seeded model state,
+  a confirmed "Measure" renders both verdicts, and a probe that cannot answer
+  leaves the model's verdict unset with its reason. *(Superseded: `S1-46`
+  withdraws `RS-06`'s refusal of this clause.)*
+- R-OG-13.5 A control that cannot act SHALL render disabled with its reason, a
+  sentence naming the clause it cannot meet, and no acceptance check SHALL assert
+  the behaviour of a disabled control: a disabled clause is verified by its
+  disabled rendering and its reason, never by the action it describes. *Check:*
+  each control whose clause names a precondition renders disabled with one reason
+  sentence naming that clause, the enabled control answers its action once
+  confirmed, and a planted control that renders enabled with no reason reddens
+  the scan. *(Superseded: `S1-46` restates this clause; `RS-06`'s "refused in
+  this build" wording is withdrawn.)*
 
 ### D.13 Open points (decided at v2.1)
 
@@ -4566,7 +4680,7 @@ R-OG-14.5 the limb this cycle does not carry.
   `tests/support/seed_orchestration.py` drives `orchestration.state.Store`,
   stamps `application_id`, seeds one `running` attempt and writes a stub
   `AGENTS.md` where a console verb is compared. No browser, no image, no network
-  call and no `achat` verb as evidence.
+  call.
 - Every assertion that could pass vacuously carries a paired control: the
   `recover=True` read creates one `.lock` on a copy, a planted external
   `<script src>` reddens the crawl, a planted symlink answers `404`, a withheld
@@ -4585,5 +4699,4 @@ R-OG-14.5 the limb this cycle does not carry.
 
 - [orchestrator_gui.fr.md](../spec/orchestrator_gui.fr.md): the text this component follows.
 - [orchestrator_gui.md](../spec/orchestrator_gui.md): the English mirror of this part.
-- [monitoring.spec](monitoring.spec): the `achat` verbs mirrored in §D.5.
 - [AGENTS.md](../AGENTS.md): team workflow and the blob pin.

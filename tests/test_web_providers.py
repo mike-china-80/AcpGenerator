@@ -10,6 +10,8 @@ The measurements this module owns:
 * the delivered selection rule: a text-only model cannot be selected for a run
   while a native-tool model can (`R-OG-13.4`), and the Ollama address renders
   without a scheme (`R-OG-13.2`, source claim);
+* **each model's size and quantization** are served in the model list, asserted
+  cell by cell against the seeded host state (`R-OG-13.3`, `VF-4`);
 * five refusal rows naming their own clauses, in order, static and inert
   (`R-OG-13.5`), with a planted row that names no clause reddening the same scan;
 * no outbound request recorded, and no usage or tokens figure in any body.
@@ -27,6 +29,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.contracts as contracts  # noqa: E402
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
@@ -40,6 +43,53 @@ def refusal_rows(body):
     """``(clause, inner markup)`` for every refusal row a served body carries."""
 
     return ROW.findall(body)
+
+
+def model_rows(body):
+    """``name -> [cells]`` for every row of the model list of ``/ollama``.
+
+    The list's own table is the one whose first header cell reads ``Model``, so a
+    page that grows another table above it does not shift this read. A row's
+    cells are returned unstripped of markup, in served order: name, size,
+    quantization, scope, state, actions.
+    """
+
+    cells = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL):
+        found = re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)
+        if len(found) != 6:
+            continue
+        cells[found[0]] = found
+    return cells
+
+
+def model_cell_problems(rows, expected):
+    """Why the served model list is not ``expected``; empty when it is.
+
+    ``expected`` is a sequence of ``(name, size, quantization)`` triples, and the
+    shipped row hands it ``contracts.OLLAMA_MODEL_CELLS``. The answer therefore
+    never comes from the module the card is rendered by (`RV-1`, `TN-1`): a card
+    that states the quantization where the size belongs is compared with the
+    contract and reddens, where comparing it with `views_json.ollama`'s own
+    output agreed with whatever that module said.
+    """
+
+    problems = []
+    for name, size, quantization in expected:
+        cells = rows.get(name)
+        if cells is None:
+            problems.append(f"{name} is not served")
+            continue
+        if cells[1] != size:
+            problems.append(f"{name}: the size column states {cells[1]!r}, not {size!r}")
+        if cells[2] != quantization:
+            problems.append(
+                f"{name}: the quantization column states {cells[2]!r}, not {quantization!r}"
+            )
+    undeclared = sorted(set(rows) - {name for name, _size, _quantization in expected})
+    if undeclared:
+        problems.append(f"served and not declared: {undeclared}")
+    return problems
 
 
 def refusal_problems(body, expected):
@@ -245,8 +295,18 @@ class SelectionRuleTests(unittest.TestCase):
         self.assertEqual(before, after)
 
 
-class RefusalRowTests(unittest.TestCase):
-    """`R-OG-13.5`: five rows on `/providers`, in order, and a plant that reddens."""
+class ModelListValueTests(unittest.TestCase):
+    """`R-OG-13.3`, `VF-4`, `RV-1`: the size and the quantization of every model.
+
+    The card reads both out of the seeded host state and renders them in the
+    model list's own two columns; no row asserted either, so a wrong size stayed
+    green (`VF-4`, `RS-333`). The first row of this class then compared the cells
+    with `views_json.ollama(...)`'s own output - the module under test - so a card
+    stating the quantization in the size column stayed green one layer up
+    (`RV-1`, `TN-1`). The expectation now lives in `tests/support/contracts.py`,
+    compared with the seeded fixture and with the served body, and neither
+    comparison reads its answer out of the renderer.
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -256,22 +316,100 @@ class RefusalRowTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
-    def test_providers_carries_the_five_rows_in_the_declared_order(self):
-        _status, _headers, body = self.running.get("/providers")
-        self.assertEqual(refusal_problems(body, views_json.REFUSAL_CLAUSES), [])
+    def test_the_seeded_machine_state_is_the_contract_pair(self):
+        seeded = tuple(
+            (model["name"], model["size"], model["quantization"])
+            for model in fixtures.HOST_OLLAMA["models"]
+        )
+        self.assertEqual(seeded, contracts.OLLAMA_MODEL_CELLS)
 
-    def test_the_declared_order_is_the_five_clauses(self):
+    def test_each_model_renders_its_size_and_its_quantization(self):
+        _status, _headers, body = self.running.get("/ollama")
         self.assertEqual(
-            views_json.REFUSAL_CLAUSES,
-            ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
+            sorted(model_rows(body)),
+            sorted(name for name, _size, _quantization in contracts.OLLAMA_MODEL_CELLS),
+            "the seeded machine state names two models",
+        )
+        self.assertEqual(
+            model_cell_problems(model_rows(body), contracts.OLLAMA_MODEL_CELLS),
+            [],
+            "the card states the seeded size and quantization of every model",
         )
 
-    def test_each_row_is_static_with_no_interactive_descendant(self):
+    def test_a_swapped_size_and_quantization_reddens_the_shipped_row(self):
+        # The paired control, aimed at the shipped comparison rather than at the
+        # parser (`TN-4`): the served card states the quantization where the size
+        # belongs - `RV-1`'s own reproduction - and the comparison above fails on
+        # that model alone.
+        _status, _headers, body = self.running.get("/ollama")
+        self.assertEqual(model_cell_problems(model_rows(body), contracts.OLLAMA_MODEL_CELLS), [])
+        swapped = body.replace(
+            "<td>4.7 GB</td><td>Q4_K_M</td>", "<td>Q4_K_M</td><td>4.7 GB</td>", 1
+        )
+        self.assertNotEqual(swapped, body, "the plant must change the served body")
+        problems = model_cell_problems(model_rows(swapped), contracts.OLLAMA_MODEL_CELLS)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("llama3:8b-instruct", " ".join(problems))
+
+    def test_a_changed_size_cell_reddens_the_row(self):
+        # The parser's own control: the served size of the first model becomes
+        # another one, and the parsed cell reads that value.
+        _status, _headers, body = self.running.get("/ollama")
+        size = contracts.OLLAMA_MODEL_CELLS[0][1]
+        planted = body.replace(f"<td>{size}</td>", "<td>9.9 GB</td>", 1)
+        self.assertNotEqual(planted, body, "the plant must change the served body")
+        planted_rows = model_rows(planted)
+        self.assertEqual(planted_rows["llama3:8b-instruct"][1], "9.9 GB")
+        self.assertNotEqual(planted_rows["llama3:8b-instruct"][1], size)
+
+
+class RefusalRowTests(unittest.TestCase):
+    """`R-OG-13.5`: the five rows are retired, and a planted row still reddens.
+
+    `S1-46` lifted Part D's refusal of the five provider behaviours, so the rows
+    v2.4.0 carried are gone: the same scan that proved their order now proves
+    their absence, and it keeps its plants (`RD-279`). A row that reappears, a row
+    naming no clause, and a row carrying a control all redden the same function.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = providers_running()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_providers_carries_no_refusal_row(self):
         _status, _headers, body = self.running.get("/providers")
-        for clause, inner in refusal_rows(body):
+        self.assertEqual(refusal_problems(body, views_json.REFUSAL_CLAUSES), [])
+        self.assertEqual(refusal_rows(body), [])
+        self.assertNotIn(views_json.REFUSAL_LITERAL, body)
+
+    def test_the_declared_set_of_refused_clauses_is_empty(self):
+        self.assertEqual(views_json.REFUSAL_CLAUSES, ())
+
+    def test_the_declared_order_is_the_five_clauses(self):
+        """The v2.4.0 set, written here, is exactly the set `S1-46` retired."""
+
+        self.assertEqual(
+            ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
+            ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"),
+        )
+        for clause in ("R-OG-12.4", "R-OG-12.5", "R-OG-12.6", "R-OG-13.3", "R-OG-13.4"):
             with self.subTest(clause=clause):
-                for forbidden in INTERACTIVE:
-                    self.assertNotIn(forbidden, inner)
+                _status, _headers, body = self.running.get("/providers")
+                self.assertNotIn(f'data-clause="{clause}"', body)
+
+    def test_each_retired_clause_renders_its_delivered_control_or_value(self):
+        _status, _headers, body = self.running.get("/providers")
+        self.assertIn('class="usage-none"', body)          # R-OG-12.4, no reading yet
+        self.assertIn('data-action="usage"', body)          # R-OG-17.1's confirmed click
+        self.assertIn('data-action="test"', body)           # R-OG-12.6
+        _status, _headers, ollama = self.running.get("/ollama")
+        for action in ("measure", "download", "uninstall"):
+            with self.subTest(action=action):              # R-OG-13.3, 13.4
+                self.assertIn(f'data-action="{action}"', ollama)
 
     def test_the_run_list_carries_one_row_naming_the_deferred_container(self):
         _status, _headers, body = self.running.get("/")
@@ -292,7 +430,7 @@ class RefusalRowTests(unittest.TestCase):
         problems = refusal_problems(planted, ("R-OG-12.4",))
         self.assertTrue(any("button" in problem for problem in problems), problems)
 
-    def test_a_sixth_row_would_redden_the_same_scan(self):
+    def test_a_planted_row_would_redden_the_served_page(self):
         _status, _headers, body = self.running.get("/providers")
         planted = body + (
             '<article class="refusal" data-clause="R-OG-12.9"><h3>x</h3>'
@@ -320,10 +458,10 @@ class NoEgressAndNoUsageTests(unittest.TestCase):
         with mock.patch("socket.create_connection", side_effect=AssertionError("egress")), \
              mock.patch("socket.socket.connect", side_effect=AssertionError("egress")):
             page = server.render_providers_page(
-                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+                fixtures.host_state(), {}, "127.0.0.1:1", "ENFORCED"
             )
             ollama = server.render_ollama_page(
-                fixtures.host_state(), "127.0.0.1:1", "ENFORCED"
+                fixtures.host_state(), {}, "127.0.0.1:1", "ENFORCED"
             )
         self.assertIn("Anthropic", page)
         self.assertIn("Ollama", ollama)

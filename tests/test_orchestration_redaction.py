@@ -27,8 +27,6 @@ it is written so that drift reddens it:
   copy of the package with the `redact_argv` call removed leaves the same pair
   readable, so the gate reddens on a **production** regression rather than on a
   test-local copy of the detector.
-- the differential against ``achat/monitoring/redact.py`` is one class of bonus
-  evidence, never the proof: every property above is asserted without it.
 - the two residues of the previous pass are **closed** here, each with the
   primitive that closes it: ``BLK-REDACT-OPEN-KEYS`` by the name-family test
   ``transcripts.is_secret_key``, which full-matches the same derived alternation
@@ -65,7 +63,6 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support.renderer_fixtures as fixtures  # noqa: E402
-from achat.monitoring import redact as achat_redact  # noqa: E402
 from orchestration import agents, mcp, monitor, transcripts, views  # noqa: E402
 from orchestration.state import Store  # noqa: E402
 
@@ -891,7 +888,7 @@ MASKED_FORM_NAMES = ("REDACTED", "SHAPE_PATTERNS")
 # The three files that define the masked form. `AC-21a` reads the same three with
 # a grep; this tuple is the mechanism its "a planted alias reddens" limb needs, so
 # a fourth definition cannot land without reddening a test.
-MASKED_FORM_DEFINERS = ("acpgen/log.py", "achat/monitoring/redact.py",
+MASKED_FORM_DEFINERS = ("acpgen/log.py",
                         "orchestration/transcripts.py")
 
 
@@ -929,7 +926,7 @@ def masked_form_definers(root):
     """
 
     found = []
-    for tree in ("acpgen", "orchestration", "achat"):
+    for tree in ("acpgen", "orchestration"):
         for path in sorted((Path(root) / tree).rglob("*.py")):
             text = path.read_text(encoding="utf-8", errors="replace")
             if any(MASKED_FORM_DEFINITION.match(line) for line in text.splitlines()):
@@ -1025,68 +1022,6 @@ def load_module(root, name):
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
-
-
-class DifferentialAgainstAchatRedactionTest(unittest.TestCase):
-    """Bonus evidence: the same corpus through `achat/monitoring/redact.py`.
-
-    The authority calls the shape set "taken from `achat/monitoring/redact.py`", so
-    the two implementations are compared. This class is a bonus, never the proof:
-    every property is asserted above without it, and no assertion here is what
-    makes `T2b` satisfied. Nothing in this module changes `achat`'s behaviour - it
-    is read, never patched.
-    """
-
-    def test_the_closed_key_set_is_a_subset_of_the_achats(self):
-        self.assertEqual(set(transcripts.SECRET_KEYS) - set(achat_redact.SECRET_KEYS), set())
-        # Control: the closed set is genuinely narrower, so the subset relation is
-        # information rather than a tautology over two equal sets.
-        self.assertNotEqual(set(achat_redact.SECRET_KEYS) - set(transcripts.SECRET_KEYS), set())
-
-    def test_both_implementations_mask_every_closed_key_name(self):
-        record = {name: opaque(name) for name in KEY_NAMES}
-        for module in (transcripts, achat_redact):
-            masked = str(module.redact(record))
-            for name in KEY_NAMES:
-                with self.subTest(module=module.__name__, name=name):
-                    self.assertNotIn(opaque(name), masked)
-
-    def test_the_two_implementations_agree_where_the_authority_takes_the_shape(self):
-        for text in ACHAT_AGREEMENTS:
-            with self.subTest(text=text):
-                self.assertEqual(achat_redact.redact_text(text), transcripts.redact_text(text))
-                self.assertIn(MASKED, transcripts.redact_text(text))
-
-    def test_the_recorded_divergences_stay_divergent(self):
-        # Recorded, not hidden: these are the rows where the transcripts detector
-        # masks what `achat`'s patterns leave (its key set has no `client_secret`
-        # family and its header rule stops at the scheme word). If one starts to
-        # agree, this test reddens and the record in the note is re-measured.
-        for text in ACHAT_DIVERGENCES:
-            with self.subTest(text=text):
-                self.assertNotEqual(achat_redact.redact_text(text), transcripts.redact_text(text))
-                self.assertIn(MASKED, transcripts.redact_text(text))
-
-
-ACHAT_AGREEMENTS = (
-    "x-api-key: opaque-value",
-    "challenge Basic dXNlcjpwYXNzMQ==",
-    "digest username=\"bob\", response=\"opaque-value\"",
-    "results: Bearer abc12345xyz",
-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln",
-    "clone https://bob:hunter2@example.test/repo.git",
-    "key sk-live-9f8c7d6e5b4a here",
-    "ghp_16CharsLongToken123",
-    "github_pat_11ABCDEFG_abcdefghij",
-)
-
-ACHAT_DIVERGENCES = (
-    "client_secret=opaque-value",
-    "my_client_secret=opaque-value",
-    "--password opaque-value",
-    "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln",
-    "Proxy-Authorization: Digest username=\"bob\", response=\"opaque-value\"",
-)
 
 
 class ClosedResidueTest(unittest.TestCase):

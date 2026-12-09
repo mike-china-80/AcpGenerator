@@ -181,7 +181,6 @@ predictions.
 | full discover, project driver, five runs | `Ran 1957 tests`; `OK (skipped=11)` ×3, **`FAILED (errors=1, skipped=11)` ×2** — floor 1860 met, the green identity met on three of five |
 | twelve-module guard set | `Ran 197 tests`, `OK`, `skipped=0` |
 | the eight verification modules | 24 / 44 / 28 / 37 / 24 / 29 / 65 / 41 = 292 |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*` |
 | blobs | authority `1f721272…5420`/4572, working spec `efceb487…c49ea`/626 — unchanged |
 | page contract over the wire | seven pages, one `<h1>` = `<title>` each, one nav, one `aria-current`, zero `<form>`, empty live region, the toggle on exactly three routes, five refusal rows on `/providers` in the plan's order, one `14.5` row on `/` |
 | `RG-01`…`RG-06` | all six closed; `RG-01` and `RG-03` re-proved by patching the behaviour away on a copy |

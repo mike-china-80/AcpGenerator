@@ -13,8 +13,6 @@
   `.acp-orchestrator/transcripts/<run_id>/` (run id validated against
   `SAFE_COMPONENT` first).
 - `orchestration/state.py`: `Store.drop_run()` with the running-attempt guard.
-- Docs: `docs/orchestration.md`, `README.md`, `docs/monitoring.md` examples now
-  use `create vibe` and document `drop`.
 - `tests/test_agent_control_plane_vibe_kind.py` (new, 7 tests): parser accepts
   `create vibe` / `drop`; `create vibe` + `start` drives the fake vibe-acp
   subprocess end to end; `create codex` unchanged; drop cascade, unknown-run

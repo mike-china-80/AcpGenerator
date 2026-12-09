@@ -1,0 +1,629 @@
+"""Every carrier figure has one home, one command, one revision (`R-A-53`, `L1`).
+
+A release document that states a number its own artefact contradicts is the most
+repeated defect of the earlier runs: four runs over five timings, "three" where
+the same page says five, `172/167` against `169/164`. The rule that prevents it
+is mechanical - a figure is a **row here**, the row names the command that
+regenerates it, and a changed digit reddens this module.
+
+The rows this landing can already regenerate are written at `P0`; one row per
+increment joins as that increment lands (`RD-287`). A row that cannot regenerate
+its figure is not written as a figure: it carries its `BLK-` identifier instead.
+
+`S1-48`'s own paragraph promises that this module re-reads the authority's
+module-list pair, the twenty-four beside the seven (`VF-2`): :class:`ModuleListFigureTests`
+is that row, and it compares the committed list with an independent pair of
+literals in `tests/support/contracts.py` (`RD-279`).
+"""
+
+import hashlib
+import ast
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+for _entry in (REPO_ROOT, TESTS_DIR):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import support.contracts as contracts  # noqa: E402
+from orchestration import delivery, pins  # noqa: E402
+
+AUTHORITY = REPO_ROOT / delivery.AUTHORITY_SPEC_PATH
+WORKING_SPEC = REPO_ROOT / "spec" / "orchestrator_gui.md"
+MIRROR = REPO_ROOT / "spec" / "orchestrator_gui.fr.md"
+RELEASE_DOCUMENT = REPO_ROOT / "docs" / "releases" / "v2.5.0.md"
+NOTE_DOCUMENT = REPO_ROOT / "docs" / "tasks" / "orchestrator-gui-v2.5.0.md"
+REGISTER = REPO_ROOT / "docs" / "tasks" / "run-0f551bf6afd1-decisions.md"
+CHANGELOG = REPO_ROOT / "CHANGELOG.md"
+FLOOR_MODULE = TESTS_DIR / "test_v250_floor.py"
+
+#: One finding identifier of the review register (`RF-1` … `RF-21`).
+FINDING_RE = re.compile(r"\bRF-\d+\b")
+
+
+def finding_number(identifier):
+    """The ordinal of a finding id, so ``RF-2`` sorts before ``RF-10``."""
+
+    return int(identifier.split("-")[1])
+
+
+def read(path):
+    """The text of ``path``, decoded as UTF-8."""
+
+    return Path(path).read_text(encoding="utf-8")
+
+
+#: The clauses the v2.5.0 request adds, and how many of each the two files carry:
+#: 16 has four, 17 has three, 18 has three, 19 has four and 20 has four.
+REQUEST_CLAUSES = 18
+CLAUSE_RE = re.compile(r"^- R-OG-(1[6-9]|20)\.\d+ ", re.MULTILINE)
+S1_RE = re.compile(r"^\d+\. \*\*(S1-\d\d) ", re.MULTILINE)
+REQUIREMENT_RE = re.compile(r"^\*\*(R-A-\d\d) \(", re.MULTILINE)
+
+#: One module path per line, and the web surface's subset of them: the pair
+#: `S1-48` regenerates with `grep -c '^orchestration/'` beside
+#: `grep -c '^orchestration/web/*.py'` (`VF-2`).
+MODULE_LINE_RE = re.compile(r"^orchestration/[\w/]+\.py$", re.MULTILINE)
+WEB_MODULE_LINE_RE = re.compile(r"^orchestration/web/[\w/]+\.py$", re.MULTILINE)
+
+#: The release document's own verification table, and the figure pairs in it:
+#: `` `test_spec_truthup` 44 `` is one row of it, and `RF-12` is what a table
+#: states that no command regenerates.
+VERIFICATION = re.compile(r"^## Verification results\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL)
+FIGURE_PAIR = re.compile(r"`(test_[a-z0-9_]+)` (\d+)")
+
+#: The note's 3.11.16 census section, and one row of its table:
+#: ``| `test_carrier_figures` | 27 OK | collects and passes | n/a |`` (`RV-5`).
+CENSUS_SECTION = re.compile(
+    r"^### The 3\.11\.16 census\n(.*?)(?=^## )", re.MULTILINE | re.DOTALL
+)
+CENSUS_ROW = re.compile(r"^\| `(test_[a-z0-9_]+)` \| (\d+) OK \|", re.MULTILINE)
+
+
+def release_figures(text=None):
+    """The module counts the release document states, as `{module: count}`."""
+
+    text = RELEASE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+    section = VERIFICATION.search(text)
+    if section is None:
+        return {}
+    figures = {}
+    for row in section.group(1).splitlines():
+        if not row.startswith("|"):
+            continue
+        for name, count in FIGURE_PAIR.findall(row):
+            figures[name] = int(count)
+    return figures
+
+
+def census_figures(text=None):
+    """The module counts the note's 3.11.16 census table states, as `{module: count}`."""
+
+    text = NOTE_DOCUMENT.read_text(encoding="utf-8") if text is None else text
+    section = CENSUS_SECTION.search(text)
+    if section is None:
+        return {}
+    return {name: int(count) for name, count in CENSUS_ROW.findall(section.group(1))}
+
+
+def census_of(module):
+    """The `def test_` definitions `tests/<module>.py` carries, counted without importing it."""
+
+    tree = ast.parse((TESTS_DIR / f"{module}.py").read_text(encoding="utf-8"))
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    )
+
+
+def collected(module):
+    """The tests the runner collects from `module`, counted without running them."""
+
+    return unittest.TestLoader().loadTestsFromNames([f"tests.{module}"]).countTestCases()
+
+
+class AuthorityFigureTests(unittest.TestCase):
+    """The authority's own pair, and the two ranges the amendment moved."""
+
+    def setUp(self):
+        self.text = AUTHORITY.read_text(encoding="utf-8")
+
+    def test_the_byte_count_and_line_count_are_the_pin(self):
+        data = AUTHORITY.read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), pins.AUTHORITY_SHA256)
+        self.assertEqual(len(data.decode("utf-8").splitlines()), pins.AUTHORITY_LINE_COUNT)
+
+    def test_the_amendment_record_ends_at_the_declared_marker(self):
+        markers = S1_RE.findall(self.text)
+        self.assertTrue(markers, "the record must carry markers, or the check is vacuous")
+        self.assertEqual(markers[-1], f"S1-{contracts.LAST_S1_ITEM:02d}")
+        self.assertEqual(len(markers), len(set(markers)), "an item marker is stated once")
+        self.assertEqual(markers, [f"S1-{number:02d}" for number in range(1, contracts.LAST_S1_ITEM + 1)])
+
+    def test_the_last_requirement_identifier_is_the_declared_one(self):
+        found = sorted(set(REQUIREMENT_RE.findall(self.text)))
+        self.assertTrue(found, "the authority must carry requirement items")
+        self.assertEqual(found[-1], contracts.LAST_REQUIREMENT)
+
+    def test_a_changed_digit_reddens_the_pair(self):
+        # The paired control: the same comparison against a blob one byte longer
+        # is a different blob, so the equality above is not a tautology.
+        data = AUTHORITY.read_bytes() + b"\n"
+        self.assertNotEqual(hashlib.sha256(data).hexdigest(), pins.AUTHORITY_SHA256)
+        self.assertNotEqual(
+            len(data.decode("utf-8").splitlines()), pins.AUTHORITY_LINE_COUNT
+        )
+
+
+class UsageSurfaceFigureTests(unittest.TestCase):
+    """The usage surface's two closed sets, read from the modules and compared.
+
+    `RD-279`: the expected value is the literal in `tests/support/contracts.py`,
+    never a value read out of the module under test. A card, a window or a verb
+    widened in one place and not the other reddens here.
+    """
+
+    def test_the_provider_and_window_sets_are_the_contract_s(self):
+        from orchestration import bridge
+        from orchestration.web import views_json
+
+        self.assertEqual(tuple(contracts.PROVIDERS), bridge.PROVIDERS)
+        self.assertEqual(tuple(contracts.PROVIDERS), views_json.PROVIDER_SLUGS)
+        self.assertEqual(tuple(contracts.USAGE_WINDOWS), bridge.USAGE_WINDOWS)
+        self.assertEqual(tuple(contracts.USAGE_WINDOWS), views_json.USAGE_WINDOWS)
+
+    def test_the_model_verbs_and_the_loopback_address_are_the_contract_s(self):
+        from orchestration import bridge
+
+        self.assertEqual(tuple(contracts.OLLAMA_MODEL_VERBS), bridge.OLLAMA_MODEL_VERBS)
+        self.assertEqual(
+            tuple(contracts.OLLAMA_ADDRESS), (bridge.OLLAMA_HOST, bridge.OLLAMA_PORT)
+        )
+
+    def test_the_mutating_set_is_the_bridge_s_actions_and_the_route_rows(self):
+        from orchestration import bridge
+        from orchestration.web import server
+
+        self.assertEqual(tuple(contracts.MUTATING_ACTIONS), bridge.ACTIONS)
+        self.assertEqual(
+            len([row for row in server.ROUTE_TABLE if "POST" in row[1]]),
+            len(contracts.MUTATING_ACTIONS),
+        )
+
+    def test_a_widened_set_reddens_the_comparison(self):
+        self.assertNotEqual(
+            tuple(contracts.PROVIDERS) + ("oracle",), tuple(contracts.PROVIDERS)
+        )
+
+
+class ModuleListFigureTests(unittest.TestCase):
+    """`S1-48`, `VF-2`, `RS-331`: the authority's own module-list pair, 24 beside 7.
+
+    The amendment states that this module "re-reads the pair" - the twenty-four
+    module lines of the list in Part A section 4 and the seven of them that live
+    under `orchestration/web/` - and no row of it read either figure, so the
+    sentence promised a control that did not exist. Both are re-derived here from
+    the committed list, compared with the contract's own literals, and proved
+    fail-able against a copy of the text.
+    """
+
+    def setUp(self):
+        self.text = AUTHORITY.read_text(encoding="utf-8")
+        self.lines = MODULE_LINE_RE.findall(self.text)
+        self.web = WEB_MODULE_LINE_RE.findall(self.text)
+
+    def test_the_list_carries_the_declared_number_of_modules(self):
+        self.assertEqual(len(self.lines), contracts.AUTHORITY_MODULE_COUNT, self.lines)
+        self.assertEqual(len(set(self.lines)), len(self.lines), "a module is listed once")
+
+    def test_seven_of_them_are_the_web_surface(self):
+        self.assertEqual(len(self.web), contracts.AUTHORITY_WEB_MODULE_COUNT, self.web)
+        self.assertEqual(
+            len(self.lines) - len(self.web),
+            contracts.AUTHORITY_OUTSIDE_MODULE_COUNT,
+            "seventeen outside the web surface plus those seven make the twenty-four",
+        )
+
+    def test_the_web_seven_are_the_modules_the_surface_carries(self):
+        on_disk = sorted(
+            path.relative_to(REPO_ROOT).as_posix()
+            for path in (REPO_ROOT / "orchestration" / "web").glob("*.py")
+        )
+        self.assertTrue(on_disk, "the web surface must carry files before this compares")
+        self.assertEqual(sorted(self.web), on_disk)
+
+    def test_a_changed_figure_reddens_the_pair(self):
+        # The paired control: one module line removed from a copy of the text
+        # lowers both figures, so neither equality is a tautology.
+        planted = self.text.replace("orchestration/web/document.py\n", "", 1)
+        self.assertNotEqual(planted, self.text, "the plant must change the text")
+        self.assertEqual(
+            len(MODULE_LINE_RE.findall(planted)), contracts.AUTHORITY_MODULE_COUNT - 1
+        )
+        self.assertEqual(
+            len(WEB_MODULE_LINE_RE.findall(planted)),
+            contracts.AUTHORITY_WEB_MODULE_COUNT - 1,
+        )
+
+
+class FindingIdSetTests(unittest.TestCase):
+    """`VF-3`, `RS-332`: the register, the note and the release hold one id set.
+
+    `I7`'s own criterion asks the three documents to carry the register's finding
+    ids in each direction. The register held `RF-1`…`RF-21`, the note
+    `RF-1`…`RF-19` and the release six of them, so the two findings that decided
+    `I2a`'s and `I7`'s own status had no row in the documents they block. One
+    command now reads all three.
+    """
+
+    def readings(self):
+        """``document -> {RF-n}``, the register first."""
+        return {
+            path.name: set(FINDING_RE.findall(path.read_text(encoding="utf-8")))
+            for path in (REGISTER, NOTE_DOCUMENT, RELEASE_DOCUMENT)
+        }
+
+    def test_the_register_carries_every_finding_of_the_review(self):
+        register = self.readings()[REGISTER.name]
+        self.assertEqual(
+            sorted(register, key=finding_number),
+            [f"RF-{number}" for number in range(1, contracts.REVIEW_FINDINGS + 1)],
+            "the register carries RF-1 to RF-21, once each",
+        )
+
+    def test_every_document_states_the_register_s_id_set(self):
+        register = self.readings()[REGISTER.name]
+        for name, found in self.readings().items():
+            with self.subTest(document=name):
+                self.assertEqual(
+                    sorted(found, key=finding_number),
+                    sorted(register, key=finding_number),
+                    f"{name} states the register's finding ids, both ways",
+                )
+
+    def test_a_dropped_row_reddens_the_equality(self):
+        # The paired control: the note without its `RF-20` row is one id short,
+        # which is exactly the state this class was written for.
+        register = self.readings()[REGISTER.name]
+        planted = set(FINDING_RE.findall(NOTE_DOCUMENT.read_text(encoding="utf-8")))
+        planted.discard("RF-20")
+        self.assertNotEqual(
+            sorted(planted, key=finding_number), sorted(register, key=finding_number)
+        )
+        self.assertNotIn("RF-20", planted)
+
+
+class GateFigureTests(unittest.TestCase):
+    """`RV-3`, `TN-3`: the two documents' own discover figure regenerates here.
+
+    `I7`'s cell asks every figure row to be regenerated by its named command, and
+    :class:`ReleaseDocumentFigureTests` could only read backticked
+    ``test_<module> <n>`` pairs: the `Ran 1941` of the note and of the release
+    record - the figure the whole release is judged by - was regenerated by no
+    row, so lowering it in both documents left the suite green. A document may
+    state this release's ladder, the floor and the census; the highest figure it
+    states must be the floor the tree carries.
+    """
+
+    #: The gate's report, as a document states it: `Ran 1941`.
+    DISCOVER_FIGURE = re.compile(r"\bRan (\d{4})\b")
+
+    def readings(self):
+        """``document name -> the sorted four-figure readings it states``."""
+
+        return {
+            path.name: sorted(
+                {int(count) for count in self.DISCOVER_FIGURE.findall(read(path))}
+            )
+            for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT)
+        }
+
+    def test_both_documents_state_the_gate_figure(self):
+        for name, found in self.readings().items():
+            with self.subTest(document=name):
+                self.assertTrue(found, f"{name} must state the figure the gate printed")
+
+    def test_every_figure_a_document_states_is_one_this_release_recorded(self):
+        allowed = set(contracts.SUITE_HISTORY) | {contracts.SUITE_FLOOR, contracts.SUITE_CENSUS}
+        for name, found in self.readings().items():
+            with self.subTest(document=name):
+                self.assertEqual(
+                    [reading for reading in found if reading not in allowed],
+                    [],
+                    f"{name} states a reading no landing of this release records",
+                )
+
+    def test_the_current_figure_of_both_documents_is_the_floor(self):
+        for name, found in self.readings().items():
+            with self.subTest(document=name):
+                self.assertEqual(
+                    max(found),
+                    contracts.SUITE_FLOOR,
+                    f"{name}'s highest reading is the floor the tree asserts",
+                )
+
+    def test_a_lowered_gate_figure_reddens_both_rows(self):
+        # The paired control: the review's own plant - `Ran 1941` becomes
+        # `Ran 1930` in the note and in the release record - lowers each
+        # document's highest reading below the floor.
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT):
+            with self.subTest(document=path.name):
+                text = read(path)
+                self.assertIn(f"Ran {contracts.SUITE_FLOOR}", text)
+                planted = text.replace(f"Ran {contracts.SUITE_FLOOR}", "Ran 1930")
+                self.assertNotEqual(planted, text, "the plant must change the document")
+                found = {int(count) for count in self.DISCOVER_FIGURE.findall(planted)}
+                self.assertNotEqual(max(found), contracts.SUITE_FLOOR)
+
+
+def floor_declarations():
+    """``(assignment, assertion)``: the floor's two declarations, read from the module."""
+
+    lines = read(FLOOR_MODULE).splitlines()
+    assignment = next(line.strip() for line in lines if line.strip().startswith("FLOOR = "))
+    assertion = next(
+        line.strip() for line in lines if line.strip().startswith("self.assertEqual(FLOOR, ")
+    )
+    return assignment, assertion
+
+
+class FloorCitationTests(unittest.TestCase):
+    """`RV-9`: the floor is cited by its declarations, not by a line number.
+
+    Both documents cited the floor as `:54` and `:84`, and the same landing's two
+    rewritten docstring paragraphs moved those declarations to `:57` and `:87`:
+    `:54` had become `GATE_INTERPRETER = "3.14"`. A citation is a figure like any
+    other, so it is regenerated here from the module that carries it, and the
+    expected text is that module's own declaration - never the document's.
+    """
+
+    def test_both_documents_quote_the_floor_s_declarations(self):
+        assignment, assertion = floor_declarations()
+        number = f"self.assertEqual(FLOOR, {contracts.SUITE_FLOOR},"
+        self.assertIn(number, assertion, "the module states the floor in that assertion")
+        for path in (NOTE_DOCUMENT, RELEASE_DOCUMENT):
+            body = read(path)
+            with self.subTest(document=path.name):
+                self.assertIn(assignment, body, f"{path.name} must quote the assignment")
+                self.assertIn(number, body, f"{path.name} must quote the assertion")
+
+    def test_a_stale_floor_quote_reddens_the_row(self):
+        # The paired control: `RV-6`'s own stale quote, `FLOOR = 1953`, and a floor
+        # the tree no longer asserts. Both fail the comparison above on that
+        # document alone.
+        assignment, _ = floor_declarations()
+        text = read(NOTE_DOCUMENT)
+        self.assertIn(assignment, text, "the shipped row must be the one planted")
+        planted = text.replace(assignment, "FLOOR = 1953")
+        self.assertNotEqual(planted, text, "the plant must change the document")
+        self.assertNotIn(assignment, planted)
+        number = f"self.assertEqual(FLOOR, {contracts.SUITE_FLOOR},"
+        stale = text.replace(number, "self.assertEqual(FLOOR, 1953,")
+        self.assertNotEqual(stale, text, "the plant must change the document")
+        self.assertNotIn(number, stale, "the comparison above reddens on the planted floor")
+
+
+class CitationAnchorTests(unittest.TestCase):
+    """`RS-361`: every line anchor a document cites resolves in the module it names.
+
+    `RV-7`, `RV-8` and `RV-9` are one class - a document stating a figure, a commit
+    or a line that its own artefact contradicts - returned in four consecutive
+    rounds. This row reads the other half of that class: a `tests/x.py:1108`
+    anchor that a later landing moves out of the module it names. What it reads is
+    the anchor's existence, not its meaning: `:54` existed and held the wrong
+    declaration, which is why the floor's own two sites are held to their
+    declarations by :class:`FloorCitationTests` as well.
+    """
+
+    #: A line anchor a document states for a named module: `server.py:767`,
+    #: `tests/test_web_service.py:1108-1111`.
+    ANCHOR = re.compile(r"\b([\w/]+\.py):(\d+)(?:-(\d+))?")
+
+    #: The documents whose anchors this row resolves.
+    DOCUMENTS = (NOTE_DOCUMENT, RELEASE_DOCUMENT, REGISTER, CHANGELOG)
+
+    #: Where a bare module name is looked up, in this order, so a name carried by
+    #: two directories resolves the same way on every run.
+    BASES = (REPO_ROOT, TESTS_DIR, TESTS_DIR / "support", REPO_ROOT / "orchestration",
+             REPO_ROOT / "orchestration" / "web", REPO_ROOT / "spec")
+
+    def resolve(self, name):
+        """The file a document's anchor names, or ``None``."""
+
+        for base in self.BASES:
+            candidate = base / name
+            if candidate.is_file():
+                return candidate
+        found = sorted(REPO_ROOT.rglob(name))
+        return found[0] if found else None
+
+    def anchors(self):
+        """``[(document, name, first, last)]`` over the four documents."""
+
+        found = []
+        for path in self.DOCUMENTS:
+            for match in self.ANCHOR.finditer(read(path)):
+                name, first, last = match.group(1), int(match.group(2)), match.group(3)
+                found.append((path.name, name, first, int(last) if last else first))
+        return found
+
+    def test_every_anchor_a_document_cites_is_a_line_its_module_carries(self):
+        anchors = self.anchors()
+        self.assertGreaterEqual(len(anchors), 40, "the documents must be read first")
+        for document, name, first, last in anchors:
+            with self.subTest(document=document, anchor=f"{name}:{first}"):
+                path = self.resolve(name)
+                self.assertIsNotNone(path, f"{document} cites {name}, which this tree lacks")
+                lines = len(read(path).splitlines())
+                self.assertLessEqual(first, lines, f"{document} cites {name}:{first}, past its end")
+                self.assertLessEqual(last, lines, f"{document} cites {name}:{last}, past its end")
+                self.assertLessEqual(first, last, f"{document} cites {name}:{first}-{last} backwards")
+
+    def test_a_stale_anchor_reddens_the_row(self):
+        # The paired control: the note's live anchor in `tests/test_web_service.py`
+        # moved past the end of that module reddens this row, and so does a module
+        # name the tree does not carry.
+        text = read(NOTE_DOCUMENT)
+        self.assertIn("tests/test_web_service.py:1108-1111", text)
+        planted = text.replace(
+            "tests/test_web_service.py:1108-1111", "tests/test_web_service.py:11088", 1
+        )
+        self.assertNotEqual(planted, text, "the plant must change the document")
+        lines = len(read(TESTS_DIR / "test_web_service.py").splitlines())
+        moved = [
+            int(one.group(2))
+            for one in self.ANCHOR.finditer(planted)
+            if one.group(1).endswith("web_service.py")
+        ]
+        self.assertIn(11088, moved)
+        self.assertEqual([anchor for anchor in moved if anchor > lines], [11088])
+        self.assertIsNone(self.resolve("test_web_service_gone.py"))
+
+
+class WorkingSpecFigureTests(unittest.TestCase):
+    """The request's clause set, and the mirror that must carry the same one."""
+
+    def setUp(self):
+        self.english = WORKING_SPEC.read_text(encoding="utf-8")
+        self.french = MIRROR.read_text(encoding="utf-8")
+
+    def test_the_request_clauses_are_all_present(self):
+        self.assertEqual(len(CLAUSE_RE.findall(self.english)), REQUEST_CLAUSES)
+        self.assertEqual(len(CLAUSE_RE.findall(self.french)), REQUEST_CLAUSES)
+
+    def test_the_mirror_carries_the_same_identifier_set(self):
+        english = sorted(set(re.findall(r"R-OG-\d+\.\d+", self.english)))
+        french = sorted(set(re.findall(r"R-OG-\d+\.\d+", self.french)))
+        self.assertTrue(english, "the identifier set must be non-empty first")
+        self.assertEqual(english, french, "the two files carry one identifier set")
+
+    def test_a_dropped_clause_reddens_the_count(self):
+        # The paired control: drop one clause from a copy and both the count and
+        # the identifier-set equality against the mirror redden.
+        dropped = self.english.replace("- R-OG-20.4 ", "- ", 1)
+        self.assertNotEqual(dropped, self.english, "the plant must change the text")
+        self.assertNotEqual(len(CLAUSE_RE.findall(dropped)), REQUEST_CLAUSES)
+        self.assertNotEqual(
+            sorted(set(re.findall(r"R-OG-\d+\.\d+", dropped))),
+            sorted(set(re.findall(r"R-OG-\d+\.\d+", self.french))),
+        )
+
+    def test_both_version_rows_name_the_run_s_last_amendment(self):
+        """`RF-16`, `RS-312`: the request names the last write, not a superseded set.
+
+        The v2.5.0 row said `S1-42` to `S1-46` in both languages after the run had
+        written `S1-47` and `S1-48`, so the document that defines the scope named
+        an amendment set the tree had outgrown.
+        """
+
+        last = f"S1-{contracts.LAST_S1_ITEM:02d}"
+        for name, text in (
+            ("spec/orchestrator_gui.md", self.english),
+            ("spec/orchestrator_gui.fr.md", self.french),
+        ):
+            with self.subTest(file=name):
+                row = [line for line in text.splitlines() if line.startswith("| `v2.5.0`")]
+                self.assertEqual(len(row), 1, "one version row per file")
+                self.assertIn("`S1-42`", row[0])
+                self.assertIn(f"`{last}`", row[0])
+
+    def test_a_row_naming_a_superseded_set_reddens_the_same_check(self):
+        # The paired control: the pre-`RF-16` sentence is the red row, rebuilt by
+        # cutting the three-writes clause out of the shipped one.
+        row = [line for line in self.english.splitlines() if line.startswith("| `v2.5.0`")][0]
+        stale = re.sub(r"`S1-42` to `S1-48`[^;]*;", "`S1-42` to `S1-46`;", row, count=1)
+        self.assertNotEqual(stale, row, "the plant must change the row")
+        self.assertNotIn(f"`S1-{contracts.LAST_S1_ITEM:02d}`", stale)
+
+
+class ReleaseDocumentFigureTests(unittest.TestCase):
+    """`RF-12`, `RS-309`: every figure of the release document regenerates here.
+
+    The release record claimed `test_spec_truthup` **45** and
+    `test_carrier_figures` **12** where the tree ran 44 and 11, and no row of this
+    module regenerated either, so the record could not redden on its own table.
+    The expected value is never read from the document in order to be compared
+    with the document: the runner collects the module and the document must agree.
+    """
+
+    def test_every_module_the_release_document_names_is_collected_at_that_count(self):
+        figures = release_figures()
+        self.assertGreaterEqual(
+            len(figures), 13, "the table must be read before its figures are compared"
+        )
+        for module, stated in sorted(figures.items()):
+            with self.subTest(module=module):
+                self.assertGreater(stated, 0)
+                self.assertEqual(
+                    collected(module), stated, f"docs/releases/v2.5.0.md states {stated}"
+                )
+
+    def test_a_changed_digit_in_the_release_document_reddens_the_row(self):
+        # The paired control: the shipped 44 becomes the review's 45 and the
+        # comparison above fails on that one module alone.
+        text = RELEASE_DOCUMENT.read_text(encoding="utf-8")
+        self.assertIn("`test_spec_truthup` 44", text)
+        planted = text.replace("`test_spec_truthup` 44", "`test_spec_truthup` 45", 1)
+        self.assertNotEqual(planted, text, "the plant must change the text")
+        figures = release_figures(planted)
+        self.assertEqual(figures["test_spec_truthup"], 45)
+        self.assertNotEqual(collected("test_spec_truthup"), figures["test_spec_truthup"])
+
+    def test_the_document_states_no_module_this_tree_does_not_collect(self):
+        for module in sorted(release_figures()):
+            with self.subTest(module=module):
+                self.assertTrue(
+                    (TESTS_DIR / f"{module}.py").is_file(), "a figure for a module that is gone"
+                )
+
+
+class CensusTableFigureTests(unittest.TestCase):
+    """`RV-5`, `RS-354`: every count of the note's census table is its module's own.
+
+    The note stated four 3.11.16 readings the landing below it had already
+    invalidated - `test_carrier_figures` 23 where the module carries 27,
+    `test_design_asbuilt` 28 where it carries 31, `test_design_checklist` 49 where
+    it carries 52, `test_web_providers` 32 where it carries 34 - and no row read
+    that table at all: :class:`ReleaseDocumentFigureTests` reads the release
+    record, and its `FIGURE_PAIR` needs a space after the backticked module name,
+    so `` | `test_x` | 23 OK | `` could not match. The expected value here is the
+    module's own `def test_` census, never the table it is compared with.
+    """
+
+    def test_every_count_the_census_table_states_is_its_module_s_census(self):
+        figures = census_figures()
+        self.assertGreaterEqual(
+            len(figures), 40, "the table must be read before its counts are compared"
+        )
+        for module, stated in sorted(figures.items()):
+            with self.subTest(module=module):
+                self.assertTrue(
+                    (TESTS_DIR / f"{module}.py").is_file(),
+                    "a count for a module this tree does not carry",
+                )
+                self.assertGreater(stated, 0)
+                self.assertEqual(
+                    census_of(module), stated, f"the census table states {stated}"
+                )
+
+    def test_a_changed_census_digit_reddens_the_row(self):
+        # The paired control: the tester's `999 OK` plant on the two rows it
+        # named (`RV-5`), rebuilt on the shipped text, reddens exactly those rows.
+        text = NOTE_DOCUMENT.read_text(encoding="utf-8")
+        planted = text
+        for module in ("test_carrier_figures", "test_web_providers"):
+            with self.subTest(module=module):
+                stated = census_figures(text)[module]
+                old = f"| `{module}` | {stated} OK |"
+                self.assertIn(old, planted, "the shipped row must be the one planted")
+                planted = planted.replace(old, f"| `{module}` | 999 OK |", 1)
+        figures = census_figures(planted)
+        for module in ("test_carrier_figures", "test_web_providers"):
+            with self.subTest(module=module):
+                self.assertEqual(figures[module], 999)
+                self.assertNotEqual(census_of(module), figures[module])

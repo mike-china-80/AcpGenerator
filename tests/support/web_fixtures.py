@@ -60,7 +60,7 @@ KEY_NAMES = (
 #: Where the served tier's fixture roots live: one tree this process owns
 #: (`RG-51`, `RG-55`). The system temporary directory is **not** that tree - three
 #: sessions watched whole ``console-fixture-*`` populations vanish from it (38 → 0,
-#: the ``achat-*`` population 60 → 0) while roots created and watched by hand
+#: the temporary-root population 60 → 0) while roots created and watched by hand
 #: survived (3 of 3, 9 of 9 over 100 s) - so the fixtures stopped leaving their
 #: roots in the directory an OS reaper owns. ``build/`` is untracked and is where
 #: `AGENTS.md` already keeps every local artefact.

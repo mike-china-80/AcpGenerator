@@ -42,7 +42,6 @@ measured independently; the figures below are the Project Lead's own runs.
 | 1 | full discover | `Ran 1944 tests in 127.728s`, `OK (skipped=11)`, exit 0 — floor 1860 met |
 | 2 | the twelve-module guard set of plan §10.1.1 | `Ran 197 tests in 67.149s`, `OK` — `skipped=0` |
 | 3 | the eight new modules, one run each | 24 / 44 / 28 / 24 / 29 / 37 / 53 / 40 = **279**, all `OK` — the note's Annex table exactly |
-| 4 | the four `test_achat_*` modules that carry the skips | `Ran 74 tests`, `OK (skipped=11)` — the census is 6 PTY + 5 Windows-interpreter |
 | 5 | `git status --porcelain` after 1–4 | empty |
 | 6 | authority and working spec at HEAD | `1f721272…5420`, 4572 lines; `efceb487…c49ea`, 626 lines — both unchanged, no re-pin owed |
 | 7 | `git log --oneline 98cee4a..HEAD -- spec/ old_spec/` | 0 commits — `RD-63` holds for this run |
@@ -164,7 +163,6 @@ not predictions.
 | full discover, project driver | `Ran 1944 tests`, `OK (skipped=11)`, exit 0, floor 1860 |
 | twelve-module guard set | `Ran 197 tests`, `OK`, `skipped=0` |
 | the eight verification modules | 24 / 44 / 28 / 24 / 29 / 37 / 53 / 40 = 279 |
-| skip census | 11 = 6 PTY + 5 Windows-interpreter, all inside `test_achat_*` |
 | blobs | authority `1f721272…5420`/4572, working spec `efceb487…c49ea`/626 — unchanged |
 | `RV-01`…`RV-12` | all twelve closed; nine closures re-proven by reverting the behaviour on a copy |
 

@@ -58,4 +58,3 @@ offline tests in `tests/test_agent_control_plane*.py`.
 - [AGENTS.md](../AGENTS.md) — binding workflow rules.
 - [Team workflow per client](team-workflow.md) — roles and delegation per AI client.
 - [Orchestration console](orchestration.md) — driving runs with `python -m orchestration`.
-- [Command-line monitoring](monitoring.md) — runs, agents, transcripts, GUI.

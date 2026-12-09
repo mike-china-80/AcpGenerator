@@ -51,10 +51,33 @@ MIN_NON_TEXT_RATIO = 3.0
 MIN_TARGET_PX = 24
 
 
-def tokens(text=CSS):
-    """The declared colour tokens of the stylesheet, by name."""
+#: One `[data-theme]` block, or the `:root` block, with its body captured.
+BLOCK_PATTERN = re.compile(r'(\[data-theme="([a-z-]+)"\]|:root)\s*\{([^}]*)\}', re.MULTILINE)
 
-    return {name: value for name, value in TOKEN_PATTERN.findall(text)}
+
+def tokens(text=CSS):
+    """The **`:root`** tokens of the stylesheet, by name.
+
+    `I6` put ten theme blocks after `:root`, so a flat scan would return whichever
+    block came last: this reads the root's own block, and
+    :func:`blocks` returns one palette per theme for the rows that need them.
+    """
+
+    root = BLOCK_PATTERN.search(text)
+    body = root.group(3) if root is not None else text
+    return {name: value for name, value in TOKEN_PATTERN.findall(body)}
+
+
+def blocks(text=CSS):
+    """``{theme: palette}`` for the ten `[data-theme]` blocks, parsed one each."""
+
+    found = {}
+    for match in BLOCK_PATTERN.finditer(text):
+        name = match.group(2)
+        if name is None:
+            continue
+        found[name] = {token: value for token, value in TOKEN_PATTERN.findall(match.group(3))}
+    return found
 
 
 def relative_luminance(colour):
@@ -96,14 +119,27 @@ class ContrastTests(unittest.TestCase):
         self.assertGreaterEqual(len(pairs), 3, "a declared set of two proves nothing")
 
     def test_every_declared_pair_reaches_its_ratio(self):
-        palette = tokens()
-        for foreground, background, kind in PAIR_PATTERN.findall(CSS):
-            with self.subTest(pair=f"{foreground} on {background}", kind=kind):
-                self.assertIn(foreground, palette)
-                self.assertIn(background, palette)
-                ratio = contrast(palette[foreground], palette[background])
-                floor = MIN_TEXT_RATIO if kind == "text" else MIN_NON_TEXT_RATIO
-                self.assertGreaterEqual(round(ratio, 2), floor, f"{ratio:.2f} < {floor}")
+        """Per block, not per file (`I6`): ten themes, ten palettes.
+
+        v2.4.0 had one palette, so a flat scan was sound. With ten blocks a flat
+        scan compares a pair declared in Sand with Ember's values and calls it a
+        measurement, which is the defect `RS-262`'s class names. Each block is
+        parsed on its own here, and `tests/test_web_themes.py` carries the same
+        reading in full.
+        """
+
+        palettes = blocks()
+        self.assertEqual(len(palettes), 10, sorted(palettes))
+        for name, palette in palettes.items():
+            for foreground, background, kind in PAIR_PATTERN.findall(
+                BLOCK_PATTERN.search(CSS, CSS.index(f'[data-theme="{name}"]')).group(3)
+            ):
+                with self.subTest(theme=name, pair=f"{foreground} on {background}"):
+                    self.assertIn(foreground, palette)
+                    self.assertIn(background, palette)
+                    ratio = contrast(palette[foreground], palette[background])
+                    floor = MIN_TEXT_RATIO if kind == "text" else MIN_NON_TEXT_RATIO
+                    self.assertGreaterEqual(round(ratio, 2), floor, f"{ratio:.2f} < {floor}")
 
     def test_a_demoted_pair_reddens_the_same_check(self):
         """The control: the check reads values, so a bad value must fail it."""
@@ -118,20 +154,39 @@ class ContrastTests(unittest.TestCase):
 
 
 class ThemeTests(unittest.TestCase):
-    """A dark scheme is declared once, in one of the two admitted forms."""
+    """`R-OG-18`: ten themes, and the system's setting as the default.
 
-    def test_exactly_one_theme_declaration_is_present(self):
-        has_scheme = "color-scheme:" in CSS
-        has_dark_block = "prefers-color-scheme" in CSS
-        self.assertEqual(
-            [has_scheme, has_dark_block].count(True), 1,
-            "either a color-scheme declaration or a dark token block, never both",
-        )
+    v2.4.0 declared one scheme and this row asserted "either a `color-scheme`
+    declaration or a dark token block, never both". `I6` lands ten themes, so the
+    row is **inverted** rather than deleted: both forms are now required, the ten
+    explicit blocks must sit after the system block, and every scheme value must
+    be one the browser accepts. `tests/test_web_themes.py` measures each block's
+    tokens and pairs; this row keeps the file's shape.
+    """
 
-    def test_the_declared_scheme_is_a_known_value(self):
-        found = re.search(r"color-scheme:\s*([a-z ]+);", CSS)
-        self.assertIsNotNone(found)
-        self.assertIn(found.group(1).strip(), ("light", "dark", "light dark"))
+    def test_the_scheme_and_the_system_block_are_both_present(self):
+        self.assertIn("color-scheme:", CSS)
+        self.assertIn("prefers-color-scheme", CSS)
+        self.assertEqual(CSS.count("@media (prefers-color-scheme: dark)"), 1)
+
+    def test_ten_theme_blocks_sit_after_the_system_block(self):
+        blocks = re.findall(r'\[data-theme="([a-z-]+)"\]', CSS)
+        self.assertEqual(len(blocks), 10, blocks)
+        self.assertEqual(len(set(blocks)), 10, "one block per theme")
+        self.assertGreater(CSS.find('[data-theme="light"]'),
+                           CSS.find("prefers-color-scheme"))
+
+    def test_every_declared_scheme_is_a_known_value(self):
+        found = re.findall(r"color-scheme:\s*([a-z ]+);", CSS)
+        self.assertGreaterEqual(len(found), 11, "the root, the system block and ten")
+        for value in found:
+            self.assertIn(value.strip(), ("light", "dark", "light dark"))
+
+    def test_a_planted_scheme_reddens_the_same_scan(self):
+        planted = CSS.replace("color-scheme: dark;", "color-scheme: sepia;", 1)
+        values = [value.strip() for value in
+                  re.findall(r"color-scheme:\s*([a-z ]+);", planted)]
+        self.assertIn("sepia", values)
 
 
 class FocusTests(unittest.TestCase):
@@ -462,9 +517,11 @@ class RefusalRowOwnershipTests(unittest.TestCase):
         planted = '<p>Payment is not in this build.</p>'
         self.assertIn(self.LITERAL, self.ARTICLE.sub("", planted).lower())
 
-    def test_the_providers_page_carries_five_rows_and_the_run_list_one(self):
+    def test_the_providers_page_carries_no_rows_and_the_run_list_one(self):
+        """`S1-46` retires the five provider rows; the container row stays."""
+
         providers = self.body("/providers")
-        self.assertEqual(len(self.ARTICLE.findall(providers)), 5)
+        self.assertEqual(len(self.ARTICLE.findall(providers)), 0)
         self.assertEqual(len(self.ARTICLE.findall(self.body("/"))), 1)
 
     def test_no_other_page_carries_a_refusal_article(self):
