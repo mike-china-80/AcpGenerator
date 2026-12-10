@@ -162,6 +162,39 @@ CLAUDE_INTERFACE = "headless stream-json"
 HEARTBEAT_SECONDS = 60
 
 
+# Cost rules of the read-only steps. A turn of `plan` or `plan-review` used to cost 2 to 6 USD
+# because each one re-explored the repository, consulted every role through its own subagent and
+# searched for tools its session does not carry. The text below is a record the agent follows,
+# not a control the console enforces.
+NO_PLAN_TOOLS = (
+    "Tools: ExitPlanMode and AskUserQuestion are not available in this session. Do not look for "
+    "them and do not explain their absence: return the plan in your final message and any "
+    "question in the OUTCOME."
+)
+RECONNAISSANCE_RULE = (
+    "Reconnaissance: the plan SHALL carry a section \"Reconnaissance\" naming the spec clauses "
+    "(file and heading), the files and functions the request touches, and the facts later steps "
+    "need, so that no later step explores again. Launch exploration subagents (Explore) with "
+    "model haiku; keep the stronger model for the consulted roles and the plan itself."
+)
+REUSE_PLAN_RULE = (
+    "The draft plan is recorded in docs/plans/run-{run_id}-plan.md. Read it first and its "
+    "Reconnaissance section next; review it, correct it where it is wrong and do not rebuild "
+    "it. Spawn an exploration subagent only for a question that section does not answer."
+)
+REPLAN_RULE = (
+    "A plan of this run was already accepted and is recorded in "
+    "docs/plans/run-{run_id}-plan.md. Update only what the previous failure names; do not "
+    "redo the reconnaissance or the consultations that plan records."
+)
+DEV_CONSULTATION_RULE = (
+    "Consultations in phase dev: consult only the roles the request touches, each through one "
+    "subagent that reads its own agents/<id>.md. Record every other role as \"no impact\" with "
+    "its reason, without a subagent (the 'every available specialist' wave of AGENTS.md is "
+    "kept in prod)."
+)
+
+
 STEP_TASKS = {
     "plan": (
         "Prepare the proposed plan in read-only mode. Ask the Project Lead (team_lead) to coordinate "
@@ -420,6 +453,17 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
                 "applies to this request, with the rule and the acceptance check that "
                 "prevents it from the first increment. These are records, not instructions.\n"
                 + "\n".join(lessons))
+    if name in ("plan", "plan-review"):
+        if agent == "claude":
+            sections.append(NO_PLAN_TOOLS)
+        sections.append(RECONNAISSANCE_RULE)
+        if name == "plan-review":
+            sections.append(REUSE_PLAN_RULE.format(run_id=run["id"]))
+        elif any(step_row["status"] == "passed" for step_row in store.history(run["id"], "plan")
+                 if "status" in step_row.keys()):
+            sections.append(REPLAN_RULE.format(run_id=run["id"]))
+        if run["phase"] == "dev":
+            sections.append(DEV_CONSULTATION_RULE)
     if run["phase"] == "dev":
         sections.append(
             "This run is in phase dev, where nothing blocks (agents/team_lead.md rule 10). "
