@@ -13,13 +13,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Release `v2.7.1`, from `spec/orchestrator_gui.md` §34 to §36 (`R-OG-34` to `R-OG-36`), specified and not yet implemented:
-  - Theme revision (`R-OG-34`): the ten themes are measured and repaired, tokens defined once, a favicon on every page,
-    and candidate themes (3 in `dev`, 6 in `prod`, one third drawn from the project's context) offered, not adopted.
-  - A usable Ollama card (`R-OG-35`): the card reads the version and the models Ollama itself reports on loopback, and
-    its actions are enabled while Ollama answers.
-  - Usage gauges that read (`R-OG-36`): the Providers page parses the wording the CLI prints for `/usage`, draws one
-    meter per window with its reset time in the viewer's zone, shows the sign-in warning, and reads the CLI version.
+- Release `v2.7.1`, from `spec/orchestrator_gui.md` §34 to §36 (`R-OG-34` to `R-OG-36`):
+  - Candidate themes (`R-OG-34.4`): `console`, `graphite` and `rose`, offered in
+    `build/previews/themes/` with a specimen at five widths and a favicon each. They are
+    not adopted; the picker keeps its ten themes until the operator names one.
+  - Favicon on every page (`R-OG-34.5`): one `rel="icon"` SVG, a 16/32 px `favicon.ico`
+    fallback and a 180 px touch icon, served from `/favicon/<name>` (a closed list of three).
+  - Ollama card reads Ollama on loopback (`R-OG-35.1`): the version and the models
+    `/api/version` and `/api/tags` report, with a bounded wait and no other address.
+    While it answers, Measure, Download and Uninstall are enabled; while it does not,
+    they are disabled with the reason in text. The GPU reads `not reported`.
+  - Usage gauges read the CLI's own wording (`R-OG-36.1`): `Current session: 7% used ·
+    resets Dec 10, 6:20am (Europe/Brussels)` and any `Current week (...)` line, the reset
+    placed by its named zone and shown in the viewer's zone, and a line that is not a
+    window shown as a notice (the sign-in warning, `R-OG-36.3`).
+  - The CLI version is read with `--version` and shown on the card, `not reported` when
+    the CLI answers nothing (`R-OG-36.4`).
+  - The launch window shows, beside each agent, the most consumed window of its stored
+    reading (`R-OG-36.6`): `claude - Current week (all models): 27% used`, a warning in
+    text at 80 percent or more, and `usage not reported` where there is no reading.
+- Offline tests for `v2.7.1`: a stub Ollama on loopback, a synthetic `/usage` report and
+  the planted checks of `R-OG-34.7`, `R-OG-35.5` and `R-OG-36.7` (`tests/test_web_themes.py`,
+  `tests/test_web_ollama.py`, `tests/test_web_gauges.py`).
 
 - Release `v2.7.0`, from `spec/orchestrator_gui.md` §23 to §33 (`R-OG-23` to `R-OG-33`):
   - Parallel implementation (`R-OG-23`): declared tasks (`acp-tasks`) run in their own
@@ -130,6 +145,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Theme tokens (`R-OG-34.3`): seven tokens (`--ink`, `--paper`, `--rule`, `--accent`,
+  `--focus`, `--meter-fill`, `--meter-track`), defined once in each theme block; the
+  `:root` and light blocks are one block. Measured on the ten themes, every pair already
+  reached WCAG 2.2 AA, so no colour changed.
+- The Providers card's version is the CLI's own `--version`, not a seeded value
+  (`R-OG-36.4`); the usage sidecar is `READING_VERSION` 2 (a v2.7.0 reading is not read).
+- The model list of the Ollama card is the one Ollama reports; while it does not answer,
+  the recorded rows stay visible, disabled, and say so (`R-OG-35.3`).
+
 - The release version comes from the first row of the version table of
   `spec/orchestrator_gui.md` and its French mirror, no longer from
   `old_spec/acpgen_and_monitor.spec` (`R-OG-25`); the blob pin binds the pair.
@@ -154,6 +178,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the Oracle generator is out of scope.
 
 ### Fixed
+
+- The usage parser read a wording the Claude CLI does not print, so no gauge was drawn on
+  this host (`R-OG-36.1`). A percentage over 100 is now shown as text instead of being
+  dropped (`R-OG-36.2`).
+- A selectable model requires a live answer from Ollama; a recorded model cannot be
+  selected for a run while Ollama is closed (`R-OG-13.4`).
 
 - The eleven defects the `v2.6.0` review returned are closed (`F1`…`F11`), each
   with the row that reproduces it: the served launch refuses a posted model

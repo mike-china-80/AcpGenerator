@@ -278,10 +278,9 @@
   function reportModel(reply) {
     var slot = document.getElementById("model-result");
     if (reply.code === "ok" && reply.record) {
-      if (slot) {
-        text(slot, pending.verb + " applied to " + pending.name + ".");
-      }
-      announce([pending.verb + " on " + pending.name + ": " + reply.code + "."]);
+      /* `R-OG-35.3`: the list is read again after each action. The page is loaded
+       * again from the console, so the table shows what the action left. */
+      window.location.reload();
       return;
     }
     if (slot) {

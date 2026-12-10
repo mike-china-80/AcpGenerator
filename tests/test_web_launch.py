@@ -451,7 +451,7 @@ class FocusTests(unittest.TestCase):
         self.assertTrue(outlines)
         for width, colour in outlines:
             self.assertGreaterEqual(float(width), 2.0)
-            self.assertEqual(colour, "var(--accent)")
+            self.assertEqual(colour, "var(--focus)")
         self.assertIn("#0b4f8a", stylesheet, "the accent the ring resolves to")
 
     def test_every_new_control_is_named_in_the_focus_rule(self):

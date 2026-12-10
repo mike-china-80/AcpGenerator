@@ -160,9 +160,17 @@ CENSUS_ROW = re.compile(
 # v2.7.0 deleted the Oracle generator and its tests on purpose. The shipped v2.5.0 records keep
 # what they published (`ShippedRecordTests` holds them byte for byte), so the readings below
 # skip the modules that were removed and compare the two modules whose count changed with the
-# figure the record published.
+# figure the record published. v2.7.1 changed three web modules on purpose (themes, the Ollama
+# card and the usage gauges, `R-OG-34` to `R-OG-36`), so the v2.6.0 record keeps the figures it
+# published for them and no census row is re-stated.
 REMOVED_BY_V270_PREFIX = "test_acpgen_"
-PUBLISHED_BEFORE_V270 = {"test_design_checklist": 52, "test_static_scans": 16}
+PUBLISHED_BEFORE_V270 = {
+    "test_design_checklist": 52,
+    "test_static_scans": 16,
+    "test_web_providers": 34,
+    "test_web_themes": 12,
+    "test_web_usage": 63,
+}
 
 
 def removed_on_purpose(module):
@@ -724,7 +732,7 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 self.assertEqual(len(row), 1, "one version row per file")
                 self.assertIn("`S1-42`", row[0])
                 self.assertIn("`S1-48`", row[0])
-                current = [line for line in text.splitlines() if line.startswith("| `v2.7.0`")]
+                current = [line for line in text.splitlines() if line.startswith("| `v2.7.1`")]
                 self.assertEqual(len(current), 1, "one row for the current release")
                 self.assertIn(f"`{last}`", current[0])
 

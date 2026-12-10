@@ -268,7 +268,7 @@ REFUSAL_NO_MODE = "Unknown authentication mode."
 USAGE_DIRECTORY = "usage"
 USAGE_DIRECTORY_MODE = 0o700
 USAGE_MODE = 0o600
-READING_VERSION = 1
+READING_VERSION = 2
 
 #: The two forms a page load may run (`S1-50`, `R-OG-17.1`): the CLI's status
 #: command and the data it keeps on this machine. The third form - the provider's
@@ -325,17 +325,36 @@ AGENT_MODEL_FILES = {
 #: says so (`R-OG-17.3`), never a probe that holds the service.
 STATUS_TIMEOUT_SECONDS = 10.0
 
-#: The two parsers of a status report (`R-OG-17.1`). One line per window:
-#: `session: 42% used; resets 2026-12-08T10:00:00Z`, or
-#: `monthly: exhausted; refused 2026-12-01T00:00:00Z`.
-STATUS_PERCENT = re.compile(
-    r"^(session|weekly_all|seven_day|monthly)\s*:\s*(\d{1,3})\s*%\s+used"
-    r"(?:\s*;\s*resets\s+(\S+))?\s*$"
+#: The wording a provider's CLI prints for its usage report (`R-OG-36.1`, measured
+#: on Claude Code 2.1.341): one window per line, `<label>: <N>% used`, a separator
+#: (`·` or `;`) and `resets <date and time> (<zone name>)`. The label is the CLI's own
+#: and may be any `Current ...` line; a reset carries no year and no offset.
+STATUS_WINDOW = re.compile(
+    r"^(?P<label>[^:%]+?)\s*:\s*(?P<percent>\d{1,3})\s*%\s+used"
+    r"(?:\s*[\u00b7;]\s*resets\s+(?P<reset>.+?))?\s*$"
 )
 STATUS_EXHAUSTED = re.compile(
-    r"^(session|weekly_all|seven_day|monthly)\s*:\s*exhausted"
-    r"(?:\s*;\s*refused\s+(\S+))?\s*$"
+    r"^(?P<label>[^:%]+?)\s*:\s*exhausted"
+    r"(?:\s*[\u00b7;]\s*refused\s+(?P<refused>.+?))?\s*$"
 )
+#: A reset as the CLI writes it: `Dec 10, 6:20am (Europe/Brussels)`, `Dec 14, 2am
+#: (Europe/Brussels)`. The year is not written, so :func:`resolve_reset` supplies it.
+STATUS_RESET = re.compile(
+    r"^(?P<month>[A-Za-z]{3,9})\s+(?P<day>\d{1,2})"
+    r"(?:,?\s*(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<meridiem>[AaPp][Mm]))?"
+    r"\s*(?:\((?P<zone>[^()]+)\))?\s*$"
+)
+STATUS_VERSION = re.compile(r"\b(\d+(?:\.\d+)+)\b")
+MONTHS = {
+    name: number for number, name in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"),
+        start=1,
+    )
+}
+#: Lines a report may carry beyond its windows (`R-OG-36.3`): every one is shown as text,
+#: and a report longer than this is cut with a line that says how many were left out.
+STATUS_NOTICE_LINES = 50
+STATUS_NOTICE_CHARS = 300
 
 #: The estimate of `R-OG-12.5`, in one place: tokens used in the current window,
 #: the estimate drawn from exhausted windows, and the runs behind it.
@@ -1027,44 +1046,121 @@ def _environment():
     return {name: os.environ[name] for name in LAUNCH_ENV_KEYS if name in os.environ}
 
 
-def parse_status(text):
-    """Every window a status report states, in the report's own order (`R-OG-17.1`).
+def resolve_reset(text, now=None):
+    """The UTC instant of one CLI reset text, or ``""`` when it cannot be placed (`R-OG-36.1`).
 
-    One line per window; an unparsable line is not a window, and a percentage
-    outside ``0..100`` is dropped rather than clamped, so a report that says
-    something else renders no gauge instead of a fabricated one (`R-OG-17.3`).
+    The reset carries no year, so the year is the current UTC year, rolled forward
+    one year when that instant is at or before ``now`` (the December-to-January
+    wraparound). The text is placed by its named zone through :mod:`zoneinfo`; a
+    text with no zone, a zone the platform does not carry, or an impossible date is
+    not placed, and the caller shows the CLI's words as they were written.
     """
 
-    windows = []
-    for line in str(text).splitlines():
-        line = line.strip()
-        match = STATUS_PERCENT.match(line)
+    import datetime
+    import zoneinfo
+
+    match = STATUS_RESET.match(str(text or "").strip())
+    if match is None or not match.group("zone"):
+        return ""
+    month = MONTHS.get(match.group("month")[:3].lower())
+    if month is None:
+        return ""
+    try:
+        zone = zoneinfo.ZoneInfo(match.group("zone").strip())
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError, OSError):
+        return ""
+    hour, minute = 0, 0
+    if match.group("hour") is not None:
+        hour = int(match.group("hour")) % 12
+        hour += 12 if match.group("meridiem").lower() == "pm" else 0
+        minute = int(match.group("minute") or 0)
+        if hour > 23 or minute > 59:
+            return ""
+    clock = (
+        datetime.datetime.now(datetime.timezone.utc) if now is None
+        else now.astimezone(datetime.timezone.utc)
+    )
+    year = clock.year
+    for _attempt in range(2):
+        try:
+            local = datetime.datetime(
+                year, month, int(match.group("day")), hour, minute, tzinfo=zone
+            )
+        except ValueError:
+            return ""
+        instant = local.astimezone(datetime.timezone.utc)
+        if instant > clock:
+            return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
+        year += 1
+    return ""
+
+
+def parse_status(text, now=None):
+    """What a usage report states: its windows, and its other lines as notices (`R-OG-36`).
+
+    Every window line becomes a window with its label as the CLI states it, its
+    percentage and its reset, placed by :func:`resolve_reset` when it can be. A
+    percentage over 100 is kept, not dropped: the page shows its sentence and draws
+    no gauge (`R-OG-36.2`). Every other non-blank line - the warning about the end of
+    the sign-in, a note that figures are approximate - is a notice and is never
+    dropped (`R-OG-36.3`); a report longer than :data:`STATUS_NOTICE_LINES` ends with
+    a notice that counts the lines left out.
+    """
+
+    windows, notices, left_out = [], [], 0
+    for raw in str(text).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        match = STATUS_WINDOW.match(line)
         if match:
-            percent = int(match.group(2))
-            if percent > 100:
-                continue
+            reset = (match.group("reset") or "").strip()
             windows.append({
-                "name": match.group(1),
-                "percent": percent,
-                "reset": match.group(3) or "",
+                "name": match.group("label").strip(),
+                "percent": int(match.group("percent")),
+                "reset": reset,
+                "reset_at": resolve_reset(reset, now) if reset else "",
                 "exhausted": False,
                 "refused": "",
             })
             continue
         match = STATUS_EXHAUSTED.match(line)
         if match:
+            refused = (match.group("refused") or "").strip()
             windows.append({
-                "name": match.group(1),
+                "name": match.group("label").strip(),
                 "percent": None,
                 "reset": "",
+                "reset_at": "",
                 "exhausted": True,
-                "refused": match.group(2) or "",
+                "refused": refused,
             })
-    return windows
+            continue
+        if len(notices) < STATUS_NOTICE_LINES:
+            notices.append(line[:STATUS_NOTICE_CHARS])
+        else:
+            left_out += 1
+    if left_out:
+        notices.append(f"{left_out} more line(s) of the report not shown.")
+    return {"windows": windows, "notices": notices}
+
+
+def parse_version(text):
+    """The first version number a `--version` answer states, or ``""`` (`R-OG-36.4`)."""
+
+    for line in str(text or "").splitlines():
+        match = STATUS_VERSION.search(line)
+        if match:
+            return match.group(1)[:32]
+    return ""
 
 
 def _windows_from_disk(payload):
-    """The windows an on-disk data file states, in :data:`USAGE_WINDOWS` order."""
+    """The windows an on-disk data file states, in :data:`USAGE_WINDOWS` order.
+
+    A percentage outside ``0..100`` is kept as the file wrote it, so the page can
+    show the sentence without a gauge (`R-OG-36.2`).
+    """
 
     windows = []
     if not isinstance(payload, dict):
@@ -1082,13 +1178,14 @@ def _windows_from_disk(payload):
         if percent is None and not refused:
             continue
         if percent is not None and (
-            not isinstance(percent, int) or not 0 <= percent <= 100
+            isinstance(percent, bool) or not isinstance(percent, int)
         ):
             continue
         windows.append({
             "name": name,
             "percent": percent,
             "reset": str(reset),
+            "reset_at": "",
             "exhausted": percent is None,
             "refused": str(refused),
         })
@@ -1120,6 +1217,69 @@ def loopback_refusal(host):
     """The refusal sentence for an egress target, or ``None`` (`R-A-59`, `RS-259`)."""
 
     return None if host in LOOPBACK_NAMES else REFUSAL_EGRESS
+
+
+#: The bounded wait of the Ollama card's own probe (`R-OG-35.1`), per request.
+OLLAMA_PROBE_TIMEOUT_SECONDS = 2.0
+#: The least gap between two probes of one endpoint (the reload throttle of
+#: `probe_usage`, applied to the card): a load inside it answers from memory.
+OLLAMA_PROBE_INTERVAL_SECONDS = 1.0
+_PROBE_MEMORY = {}
+
+
+def _size_text(value):
+    """A model's size in bytes as the gigabytes the card shows, or ``None``."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return None
+    return f"{value / 1_000_000_000:.1f} GB"
+
+
+def _probe_models(reply):
+    """The ``(name, size, quantization)`` rows of one ``/api/tags`` reply, as Ollama wrote them."""
+
+    rows = []
+    entries = reply.get("models") if isinstance(reply, dict) else None
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            continue
+        details = entry.get("details") if isinstance(entry.get("details"), dict) else {}
+        quantization = details.get("quantization_level")
+        rows.append({
+            "name": entry["name"],
+            "size": _size_text(entry.get("size")),
+            "quantization": quantization if isinstance(quantization, str) else None,
+        })
+    return rows[:200]
+
+
+def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, interval=None):
+    """What the Ollama on loopback reports, or ``None`` when it does not answer (`R-OG-35.1`).
+
+    Two bounded requests on loopback, `/api/version` and `/api/tags`, and no other
+    address: the host is this module's constant, never a request's. An answer
+    without a version string is no answer. A probe inside ``interval`` seconds of
+    the last one for the same endpoint answers from memory, so a burst of loads
+    does not become a burst of connections. The result is
+    ``{"version": str, "models": [{"name", "size", "quantization"}]}``.
+    """
+
+    if loopback_refusal(host) is not None:
+        return None
+    wait = OLLAMA_PROBE_TIMEOUT_SECONDS if timeout is None else timeout
+    gap = OLLAMA_PROBE_INTERVAL_SECONDS if interval is None else interval
+    key = (host, port)
+    clock = time.monotonic() if now is None else float(now)
+    remembered = _PROBE_MEMORY.get(key)
+    if remembered is not None and clock - remembered[0] < gap:
+        return remembered[1]
+    version = loopback_json(port, "/api/version", host=host, timeout=wait)
+    result = None
+    if isinstance(version, dict) and isinstance(version.get("version"), str):
+        tags = loopback_json(port, "/api/tags", host=host, timeout=wait)
+        result = {"version": version["version"][:64], "models": _probe_models(tags)}
+    _PROBE_MEMORY[key] = (clock, result)
+    return result
 
 
 def loopback_json(port, path, host=OLLAMA_HOST, method="GET", payload=None,
@@ -1167,33 +1327,30 @@ def interface_reading(slug, port, path="/usage", host=OLLAMA_HOST,
     return _windows_from_disk(payload)
 
 
-def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
-    """Source 1: what the provider's own CLI reports (`R-OG-17.1`).
+def _cli_child(slug, arguments, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
+    """The text one bounded child of the provider's CLI prints, or ``None`` (`R-OG-17.3`).
 
     The child receives the minimal environment, no stdin and a bounded wait: a CLI
-    that never answers is killed and the source states no window, so a probe never
-    holds the service (`R-OG-17.3`). `R-A-62`/`F16`: the command is resolved to an
-    absolute executable before the spawn - this runs on every `/providers` load, so
-    a bare name would execute whatever `PATH` or the working directory happens to
-    hold - and an unresolvable command spawns nothing.
+    that never answers is killed and the answer is ``None``, so a probe never holds
+    the service. `R-A-62`/`F16`: the command is resolved to an absolute executable
+    before the spawn, and an unresolvable command spawns nothing.
     """
 
-    argv = list(PROVIDER_STATUS_COMMANDS[slug])
     resolver = resolve or spawnable_executable
-    executable = resolver(argv[0])
+    executable = resolver(PROVIDER_STATUS_COMMANDS[slug][0])
     if not executable:
-        return []
+        return None
     spawn = subprocess.Popen if spawn is None else spawn
     try:
         child = spawn(
-            [executable] + argv[1:],
+            [executable] + list(arguments),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=_environment(),
         )
     except OSError:
-        return []
+        return None
     try:
         output, _error = child.communicate(timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
@@ -1202,14 +1359,41 @@ def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
             child.communicate(timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             pass
-        return []
+        return None
     if isinstance(output, bytes):
         output = output.decode("utf-8", "replace")
-    return parse_status(output or "")
+    return output or ""
+
+
+def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None, now=None):
+    """Source 1: what the provider's own CLI reports, its windows and notices (`R-OG-17.1`).
+
+    The status command is the one in :data:`PROVIDER_STATUS_COMMANDS`. A child that
+    never answers, or a command that is not on this machine, states nothing.
+    """
+
+    output = _cli_child(
+        slug, PROVIDER_STATUS_COMMANDS[slug][1:], spawn=spawn, timeout=timeout,
+        resolve=resolve,
+    )
+    if output is None:
+        return {"windows": [], "notices": []}
+    return parse_status(output, now=now)
+
+
+def cli_version(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
+    """The version the provider's CLI reports with `--version`, or ``""`` (`R-OG-36.4`).
+
+    The same bounded child as the status (`_cli_child`): a silent CLI states no
+    version, and the card says `not reported`.
+    """
+
+    output = _cli_child(slug, ("--version",), spawn=spawn, timeout=timeout, resolve=resolve)
+    return parse_version(output) if output else ""
 
 
 def usage_reading(slug, spawn=None, home=None, interface=None,
-                  timeout=STATUS_TIMEOUT_SECONDS, resolve=None):
+                  timeout=STATUS_TIMEOUT_SECONDS, resolve=None, clock=None):
     """One reading for one provider, sources in the clause's own order (`R-OG-17.1`).
 
     The status command first, the data the CLI keeps here next, the documented
@@ -1220,8 +1404,15 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
     (`R-OG-17.3`).
     """
 
+    import datetime
+
+    when = None if clock is None else datetime.datetime.fromtimestamp(
+        float(clock), datetime.timezone.utc
+    )
+    status = cli_reading(slug, spawn=spawn, timeout=timeout, resolve=resolve, now=when)
+    version = cli_version(slug, spawn=spawn, timeout=timeout, resolve=resolve)
     sources = (
-        (SOURCE_CLI, cli_reading(slug, spawn=spawn, timeout=timeout, resolve=resolve)),
+        (SOURCE_CLI, status["windows"]),
         (SOURCE_DISK, disk_reading(slug, home=home)),
         (
             SOURCE_INTERFACE,
@@ -1238,6 +1429,8 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
                 "source": source,
                 "read_at": _utc_now(),
                 "windows": windows,
+                "notices": status["notices"] if source == SOURCE_CLI else [],
+                "cli_version": version,
                 "reason": "",
             }
     return {
@@ -1246,6 +1439,8 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
         "source": NO_SOURCE,
         "read_at": _utc_now(),
         "windows": [],
+        "notices": status["notices"],
+        "cli_version": version,
         "reason": REFUSAL_NO_READING,
     }
 
@@ -1354,11 +1549,14 @@ def probe_usage(root, request, spawn=None, home=None, interface=None,
         interface = None
     reading = usage_reading(
         slug, spawn=spawn, home=home, interface=interface, timeout=timeout,
-        resolve=resolve,
+        resolve=resolve, clock=clock,
     )
     _stamp(root, slug, clock)
-    if reading["windows"]:
+    # A reading is kept when it states anything: a window, a notice of the report or
+    # the CLI's version. A reading with none of the three is not kept (`R-OG-17.3`).
+    if reading["windows"] or reading["notices"] or reading["cli_version"]:
         write_json_owner_only(reading_path(root, slug), reading)
+    if reading["windows"]:
         return {"code": OK, "provider": slug, "reading": reading, "spawned": True}
     return {
         "code": NO_VALUE,
