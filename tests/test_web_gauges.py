@@ -185,6 +185,13 @@ class LaunchTests(unittest.TestCase):
         }), encoding="utf-8")
 
     def page(self):
+        # Availability is measured on the host; the rows assume every agent is installed.
+        with mock.patch(
+            "orchestration.backends.agent_server_command", lambda kind: f"/usr/bin/{kind}"
+        ):
+            return self._page()
+
+    def _page(self):
         return server.render_launch_page(
             "127.0.0.1:1", "ENFORCED", root=self.root,
             roles=(), step_agents=None,
