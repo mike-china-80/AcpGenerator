@@ -1449,3 +1449,37 @@ the next review had to rebuild a plan that already existed.
   include a plant that makes the console retry on a usage-limit notice and one that
   lets the notice overwrite the plan, each reddening a check. *Check:* both plants fail
   the suite.
+
+### 38. A visual refresh the operator can judge (R-OG-38)
+
+The pages of the console render with the browser's own defaults: the launch form is a
+column of unstyled fields with its button below the fold, a run is a line of text, and
+two reviewers signed the design without anyone having looked at a rendered page. The
+request of v2.7.1 forbade any change beyond the contrast of the themes, so the roles could
+not do better. This section lets a request ask for a refresh and says how it is judged.
+
+- R-OG-38.1 A request MAY ask for a visual refresh of named pages; the "nothing else
+  changes" of an earlier release does not bind it. A refresh SHALL define one visual
+  language in tokens (a 4/8 px spacing scale, one radius scale, at most three elevation
+  levels, status chips that carry a word) and apply it to every page it names. *Check:*
+  the stylesheet defines each token once and the named pages use them, with no page left
+  in the browser's default look.
+- R-OG-38.2 Design work SHALL start from `docs/design/brief.md`, and each decision SHALL
+  name the reference or the line of the brief it follows. A role that departs from the
+  brief SHALL say so and wait for the operator. *Check:* the design note cites the brief
+  for each decision.
+- R-OG-38.3 A design SHALL be signed only with the PNG of each changed page at 320, 768,
+  1024, 1440 and 2560 CSS px produced by `python tools/shoot.py`, opened and looked at by
+  the signing role, with at least two recorded rounds of render, critique and fix. *Check:*
+  the images exist for every changed page and width, and the note records the two rounds.
+- R-OG-38.4 Each top task SHALL have a budget in `docs/design/journeys.json`: the
+  controls met before its primary action, `current` and `target`. The count SHALL NOT
+  rise above `current`, and a refresh SHALL lower it towards `target`. *Check:*
+  `tests/test_web_journeys.py` passes, and a page planted with twenty more controls
+  before the primary action fails it.
+- R-OG-38.5 A refresh SHALL keep WCAG 2.2 AA in all ten themes (R-OG-18.3, R-OG-34) and
+  the five widths with no horizontal scrollbar. *Check:* the contrast pairs of every theme
+  pass and the 320 px render has no horizontal overflow.
+- R-OG-38.6 The behaviour SHALL be covered offline. The suite SHALL include a plant that
+  raises a task's control count above its budget and one that removes a page's image,
+  each reddening a check. *Check:* both plants fail the suite.

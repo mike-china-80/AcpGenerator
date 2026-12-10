@@ -1411,3 +1411,42 @@ reconstruire un plan qui existait déjà.
   comporter un plant qui fait relancer la console sur un avis de limite d'usage et un qui
   laisse l'avis écraser le plan, chacun faisant rougir un contrôle. *Check* : les deux
   plants font échouer la suite.
+
+### 38. Une refonte visuelle que l'opérateur peut juger (R-OG-38)
+
+Les pages de la console s'affichent avec les styles par défaut du navigateur : le
+formulaire de lancement est une colonne de champs sans style dont le bouton est sous la
+ligne de flottaison, un run est une ligne de texte, et deux relecteurs ont signé le design
+sans que personne ait regardé une page rendue. La demande de la v2.7.1 interdisait tout
+changement au-delà du contraste des thèmes, si bien que les rôles ne pouvaient pas faire
+mieux. Cette section permet à une demande de réclamer une refonte et dit comment elle est jugée.
+
+- R-OG-38.1 Une demande PEUT réclamer une refonte visuelle de pages nommées ; le « rien
+  d'autre ne change » d'une version antérieure ne la lie pas. Une refonte SHALL définir un
+  langage visuel unique en jetons (une échelle d'espacement 4/8 px, une échelle de rayons,
+  trois niveaux d'élévation au plus, des pastilles d'état portant un mot) et l'appliquer à
+  chaque page qu'elle nomme. *Check* : la feuille de style définit chaque jeton une fois
+  et les pages nommées les utilisent, sans page restée dans l'aspect par défaut du
+  navigateur.
+- R-OG-38.2 Le travail de design SHALL partir de `docs/design/brief.md`, et chaque
+  décision SHALL nommer la référence ou la ligne du brief qu'elle suit. Un rôle qui
+  s'écarte du brief SHALL le dire et attendre l'opérateur. *Check* : la note de design cite
+  le brief pour chaque décision.
+- R-OG-38.3 Un design SHALL n'être signé qu'avec le PNG de chaque page modifiée à 320,
+  768, 1024, 1440 et 2560 px CSS produit par `python tools/shoot.py`, ouvert et regardé par
+  le rôle qui signe, avec au moins deux tours enregistrés de rendu, critique et correction.
+  *Check* : les images existent pour chaque page modifiée et chaque largeur, et la note
+  consigne les deux tours.
+- R-OG-38.4 Chaque tâche principale SHALL avoir un budget dans
+  `docs/design/journeys.json` : les contrôles rencontrés avant son action principale,
+  `current` et `target`. Le compte SHALL NOT dépasser `current`, et une refonte SHALL le
+  faire descendre vers `target`. *Check* : `tests/test_web_journeys.py` passe, et une page
+  où vingt contrôles de plus précèdent l'action principale le fait échouer.
+- R-OG-38.5 Une refonte SHALL garder WCAG 2.2 AA dans les dix thèmes (R-OG-18.3,
+  R-OG-34) et les cinq largeurs sans barre de défilement horizontale. *Check* : les paires
+  de contraste de chaque thème passent et le rendu à 320 px n'a aucun débordement
+  horizontal.
+- R-OG-38.6 Le comportement SHALL être couvert hors ligne. La suite SHALL comporter un
+  plant qui fait dépasser son budget au compte de contrôles d'une tâche et un qui retire
+  l'image d'une page, chacun faisant rougir un contrôle. *Check* : les deux plants font
+  échouer la suite.
