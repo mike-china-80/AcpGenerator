@@ -193,7 +193,7 @@ Differences from the command line:
 - The worker runs in the page's service: restart the service after a delivery
   (`tmux kill-session -t acpweb`, then the command above), because it reads the checkout as it is.
 
-## Launch v2.7.1 (theme revision and the Ollama card) from the orchestrator GUI
+## Launch v2.7.1 (themes, the Ollama card, the usage gauges) from the orchestrator GUI
 
 Prerequisites: the v2.7.1 specification is on `main` (`git push origin main`), no other run is
 `running`, the checkout is clean, and the page's service was restarted after the v2.7.0 delivery.
@@ -207,14 +207,17 @@ In **New run**, fill the form:
 
 ```
 release v2.7.1
-Implement spec/orchestrator_gui.md sections 34 and 35 (R-OG-34.1 to R-OG-34.7 and R-OG-35.1 to R-OG-35.5) and nothing else.
+Implement spec/orchestrator_gui.md sections 34, 35 and 36 (R-OG-34.1 to R-OG-34.7, R-OG-35.1 to R-OG-35.5 and R-OG-36.1 to R-OG-36.6) and nothing else.
 Build on the delivered v2.7.0 code: fix and extend it, do not rewrite it.
 The ux_analyst and the ui_designer do the theme work: measure the ten themes first, repair every pair under WCAG 2.2 AA,
 define each token once, add a favicon to every page, and propose the candidate themes (3 in dev, one drawn from the
 project's context, each with its specimen at the five sizes and its favicon). The candidates are offered, not adopted.
 Make the Ollama card read Ollama itself on loopback (version and models), enable Measure, Download and Uninstall while it
 answers, and say not reported where nothing is measured.
-Cover it offline with a stub Ollama and the two plants of R-OG-34.7 and the two of R-OG-35.5.
+Make the usage gauges of the Providers page read the wording the CLI prints for /usage (current session and current
+week lines, reset times placed by their named zone), show the sign-in warning and the CLI version.
+Cover it offline with a stub Ollama, a synthetic usage report, the two plants of R-OG-34.7, the two of R-OG-35.5
+and the two of R-OG-36.6.
 Raise the version to v2.7.1 in the authority with an S1 item, re-pin, and re-run the spec gate.
 Work on the task branch the console creates and leave the worktree committed.
 ```
