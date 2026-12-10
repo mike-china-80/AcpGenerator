@@ -1386,3 +1386,29 @@ Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fen�
   sans fournisseur. La suite SHALL comporter un plant qui fait perdre une fenêtre au
   parseur et un qui dessine une jauge pour une valeur que le rapport n'a pas donnée,
   chacun faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.
+
+### 37. Limites d'usage et fichier de plan (R-OG-37)
+
+Un run de la version v2.7.1 a épuisé son quota de cinq heures et a continué : la réponse
+de l'agent « You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels) » comptait
+comme un échec ordinaire, si bien que la boucle de reprises relançait l'étape environ
+toutes les deux secondes jusqu'à épuisement de son budget, et chaque échec écrivait cette
+phrase par-dessus le fichier de plan du run, de sorte que la revue suivante devait
+reconstruire un plan qui existait déjà.
+
+- R-OG-37.1 Une étape dont le résultat indique que la limite d'usage de l'agent est
+  atteinte (une ligne `You've hit your <fenêtre> limit` avec l'heure de réinitialisation
+  donnée par l'agent) SHALL arrêter le run avec le statut de sortie 1, SHALL nommer cette
+  ligne et inviter l'opérateur à reprendre après la réinitialisation, et SHALL NOT
+  consommer une reprise de `--max-retries`. *Check* : une étape factice qui répond cette
+  ligne termine le run aussitôt, son compte de reprises inchangé, et une étape en échec
+  avec tout autre message est toujours relancée.
+- R-OG-37.2 Un avis de limite d'usage SHALL NOT être écrit comme plan du run
+  (`docs/plans/run-<id>-plan.md`) et SHALL NOT créer de commit : le plan déjà enregistré
+  reste octet pour octet tel qu'il était. *Check* : après qu'une étape `plan` a rendu un
+  plan, une étape ultérieure qui rend l'avis de limite laisse le fichier inchangé et la
+  branche sans nouveau commit.
+- R-OG-37.3 Le comportement SHALL être couvert hors ligne, sans agent. La suite SHALL
+  comporter un plant qui fait relancer la console sur un avis de limite d'usage et un qui
+  laisse l'avis écraser le plan, chacun faisant rougir un contrôle. *Check* : les deux
+  plants font échouer la suite.
