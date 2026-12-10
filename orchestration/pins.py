@@ -34,17 +34,17 @@ MIRROR_PATH = Path("spec") / "orchestrator_gui.fr.md"
 # The formal text the security and key-set checks still read (`S1-57`).
 LEGACY_AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
-# The commit that carries the pinned pair (the v2.7.0 spec write, S1-57 and S1-58).
-PINNED_COMMIT = "bba767afa70ab848cfbc2977526c77d44723a66c"
+# The commit that carries the pinned pair (the v2.7.1 spec write, S1-59).
+PINNED_COMMIT = "6efab8e7667e7d4ecde009d090d2fd843b09e760"
 #: The pins of the pair, keyed by the file name: ``(sha256, line count)``.
 PINS = {
     "orchestrator_gui.md": (
-        "ce9f912f9160877d7b21eca23b1675e77701bd8f5fe0f721213933e8a92034ec",
+        "e363bcd5f9ef7f8ed02ec50a05f07bc216581f190da611b98eeeaed00cda645d",
         1427,
     ),
     "orchestrator_gui.fr.md": (
-        "2aeb43ff64299c6b58ff7b6e9575d79b1e9c5ccdae96659ad80e406f5dcf0460",
-        1388,
+        "ff68be12005b1ac6a11a7cf1a230be7731b755cc4a1bf9f0838d730e9a3c53ec",
+        1387,
     ),
 }
 PINNED = "pinned"

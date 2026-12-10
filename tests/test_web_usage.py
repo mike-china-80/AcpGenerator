@@ -33,6 +33,7 @@ Every check runs offline: the CLIs are stubs this module writes, and the local
 model interface is a loopback HTTP server this module starts.
 """
 
+import datetime
 import http.server
 import json
 import os
@@ -60,13 +61,22 @@ from orchestration.web import server, views_json  # noqa: E402
 #: The served assets, read by the rows that prove a page load schedules nothing.
 ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 
+# The synthetic report of `R-OG-36.1` in the CLI's own wording: a warning line on the
+# end of the sign-in, then the two windows the CLI prints for `/usage`.
 STATUS_REPORT = "\n".join([
-    "session: 42% used; resets 2026-12-08T10:00:00Z",
-    "weekly_all: 88% used; resets 2026-12-12T00:00:00Z",
-    "seven_day: 7% used; resets 2026-12-09T00:00:00Z",
-    "monthly: exhausted; refused 2026-12-01T00:00:00Z",
+    "Your sign-in ends in 3 days; run claude login to keep usage reporting.",
+    "Current session: 7% used \u00b7 resets Dec 10, 6:20am (Europe/Brussels)",
+    "Current week (all models): 27% used \u00b7 resets Dec 14, 2am (Europe/Brussels)",
     "",
 ])
+#: The instant the sample's two resets are placed against (`resolve_reset`'s clock).
+REPORT_NOW = datetime.datetime(2026, 12, 9, 12, 0, tzinfo=datetime.timezone.utc)
+
+
+def status_calls(spawn):
+    """The status child's spawns only: a read also runs `--version` (`R-OG-36.4`)."""
+
+    return [call for call in spawn.calls if "--version" not in call[0]]
 
 
 def resolved(name="", **_kwargs):
@@ -138,26 +148,62 @@ class StubSpawn:
 
 
 class ParserTests(unittest.TestCase):
-    """`R-OG-17.1`: what a status report states, and what it does not."""
+    """`R-OG-36.1`..`36.3`: the CLI's own wording, placed by its zone, nothing dropped."""
 
-    def test_every_window_with_its_percentage_and_reset_date(self):
-        windows = bridge.parse_status(STATUS_REPORT)
+    def test_the_sample_gives_two_windows_with_their_reset_instants_and_one_notice(self):
+        report = bridge.parse_status(STATUS_REPORT, now=REPORT_NOW)
+        windows = report["windows"]
         self.assertEqual(
-            [window["name"] for window in windows],
-            ["session", "weekly_all", "seven_day", "monthly"],
+            [(window["name"], window["percent"]) for window in windows],
+            [("Current session", 7), ("Current week (all models)", 27)],
         )
-        self.assertEqual([window["percent"] for window in windows], [42, 88, 7, None])
-        self.assertEqual(windows[0]["reset"], "2026-12-08T10:00:00Z")
-        self.assertTrue(windows[3]["exhausted"])
-        self.assertEqual(windows[3]["refused"], "2026-12-01T00:00:00Z")
+        self.assertEqual(windows[0]["reset_at"], "2026-12-10T05:20:00Z")
+        self.assertEqual(windows[1]["reset_at"], "2026-12-14T01:00:00Z")
+        self.assertEqual(windows[0]["reset"], "Dec 10, 6:20am (Europe/Brussels)")
+        self.assertEqual(
+            report["notices"],
+            ["Your sign-in ends in 3 days; run claude login to keep usage reporting."],
+        )
 
-    def test_a_percentage_outside_the_scale_is_dropped_not_clamped(self):
-        self.assertEqual(bridge.parse_status("session: 140% used"), [])
-        self.assertEqual(bridge.parse_status("session: 100% used")[0]["percent"], 100)
+    def test_a_third_current_week_line_gives_a_third_window(self):
+        extra = STATUS_REPORT + "Current week (Opus only): 3% used \u00b7 resets Dec 14, 2am (Europe/Brussels)\n"
+        windows = bridge.parse_status(extra, now=REPORT_NOW)["windows"]
+        self.assertEqual(len(windows), 3)
+        self.assertEqual(windows[2]["name"], "Current week (Opus only)")
 
-    def test_a_report_that_says_something_else_states_no_window(self):
-        self.assertEqual(bridge.parse_status("all good, nothing to report"), [])
-        self.assertEqual(bridge.parse_status(""), [])
+    def test_a_percentage_over_the_scale_is_kept_for_the_sentence_not_clamped(self):
+        windows = bridge.parse_status("Current session: 140% used", now=REPORT_NOW)["windows"]
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["percent"], 140)
+
+    def test_an_unreadable_line_is_a_notice_and_never_dropped(self):
+        report = bridge.parse_status("Something the CLI now says\n", now=REPORT_NOW)
+        self.assertEqual(report["windows"], [])
+        self.assertEqual(report["notices"], ["Something the CLI now says"])
+
+    def test_a_report_says_nothing_yields_no_window_and_no_notice(self):
+        self.assertEqual(bridge.parse_status("", now=REPORT_NOW), {"windows": [], "notices": []})
+
+    def test_a_reset_in_december_placed_in_january_takes_the_next_year(self):
+        at = datetime.datetime(2026, 12, 30, tzinfo=datetime.timezone.utc)
+        self.assertEqual(
+            bridge.resolve_reset("Jan 3, 2am (Europe/Brussels)", now=at),
+            "2027-01-03T01:00:00Z",
+        )
+
+    def test_a_reset_no_zone_or_unknown_zone_is_shown_as_written(self):
+        self.assertEqual(bridge.resolve_reset("Dec 14, 2am", now=REPORT_NOW), "")
+        self.assertEqual(bridge.resolve_reset("Dec 14, 2am (Nowhere/Zone)", now=REPORT_NOW), "")
+        report = bridge.parse_status(
+            "Current week (all models): 27% used \u00b7 resets Dec 14, 2am (Nowhere/Zone)",
+            now=REPORT_NOW,
+        )
+        self.assertEqual(report["windows"][0]["reset"], "Dec 14, 2am (Nowhere/Zone)")
+        self.assertEqual(report["windows"][0]["reset_at"], "")
+
+    def test_the_cli_version_is_the_first_version_number_it_states(self):
+        self.assertEqual(bridge.parse_version("2.1.341 (Claude Code)\n"), "2.1.341")
+        self.assertEqual(bridge.parse_version(""), "")
 
 
 class SourceOrderTests(unittest.TestCase):
@@ -172,7 +218,7 @@ class SourceOrderTests(unittest.TestCase):
                 "anthropic", spawn=StubSpawn(STATUS_REPORT.encode()), home=home
             )
         self.assertEqual(reading["source"], bridge.SOURCE_CLI)
-        self.assertEqual(len(reading["windows"]), 4)
+        self.assertEqual(len(reading["windows"]), 2)
 
     def test_the_on_disk_data_answers_when_the_cli_cannot_run(self):
         with tempfile.TemporaryDirectory() as home:
@@ -189,7 +235,7 @@ class SourceOrderTests(unittest.TestCase):
         self.assertEqual(reading["windows"][0]["percent"], 12)
 
     def test_the_documented_interface_is_the_last_source(self):
-        stub = LoopbackOllama({"/usage": {"monthly": {"percent": 33}}})
+        stub = fixtures.LoopbackOllama({"/usage": {"monthly": {"percent": 33}}})
         try:
             reading = bridge.usage_reading(
                 "kimi", spawn=StubSpawn(error=OSError("no cli")), home="",
@@ -243,7 +289,7 @@ class ProbeEnvironmentTests(unittest.TestCase):
         """`F16`: an executable this machine does not carry runs no child."""
 
         spawn = StubSpawn(STATUS_REPORT.encode())
-        windows = bridge.cli_reading("anthropic", spawn=spawn, resolve=lambda name: "")
+        windows = bridge.cli_reading("anthropic", spawn=spawn, resolve=lambda name: "")["windows"]
         self.assertEqual(windows, [])
         self.assertEqual(spawn.calls, [], "no child, so source 2 answers instead")
 
@@ -279,7 +325,7 @@ class DeadlineBandTests(unittest.TestCase):
             windows = bridge.cli_reading(
                 "anthropic", spawn=StubSpawn(STATUS_REPORT.encode(), delay=5.0),
                 timeout=timeout,
-            )
+            )["windows"]
             samples.append(time.monotonic() - started)
             self.assertEqual(windows, [])
         self.assertLess(max(samples), 2.0, samples)
@@ -308,7 +354,7 @@ class SidecarTests(unittest.TestCase):
         payload = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(payload["version"], bridge.READING_VERSION)
         self.assertEqual(payload["provider"], "anthropic")
-        self.assertEqual(len(payload["windows"]), 4)
+        self.assertEqual(len(payload["windows"]), 2)
         self.assertFalse(list(path.parent.glob("*.tmp")), "the write is atomic")
 
     def test_the_reading_is_owner_only(self):
@@ -366,62 +412,11 @@ class EgressTests(unittest.TestCase):
                 self.assertIsNone(bridge.loopback_refusal(host))
 
     def test_a_redirect_is_never_followed(self):
-        stub = LoopbackOllama({}, status=302)
+        stub = fixtures.LoopbackOllama({}, status=302)
         try:
             self.assertIsNone(bridge.loopback_json(stub.port, "/usage", timeout=5.0))
         finally:
             stub.close()
-
-
-class LoopbackOllama:
-    """A stub of the local model's interface, on a free loopback port."""
-
-    def __init__(self, answers=None, status=200):
-        self.answers = answers or {}
-        self.status = status
-        self.requests = []
-        outer = self
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):  # noqa: N802 - the library's own name
-                outer._record_and_answer(self, "GET")
-
-            def do_POST(self):  # noqa: N802
-                outer._record_and_answer(self, "POST")
-
-            def do_DELETE(self):  # noqa: N802
-                outer._record_and_answer(self, "DELETE")
-
-            def log_message(self, fmt, *args):
-                return
-
-        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-        self.port = self.httpd.server_address[1]
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-        self.thread.start()
-
-    def _record_and_answer(self, handler, method):
-        length = int(handler.headers.get("Content-Length") or 0)
-        body = handler.rfile.read(length) if length else b""
-        self.requests.append((method, handler.path, body))
-        if self.status != 200:
-            handler.send_response(self.status)
-            handler.send_header("Location", "http://example.com/")
-            handler.send_header("Content-Length", "0")
-            handler.end_headers()
-            return
-        answer = self.answers.get(handler.path, {})
-        payload = json.dumps(answer).encode("utf-8")
-        handler.send_response(200)
-        handler.send_header("Content-Type", "application/json")
-        handler.send_header("Content-Length", str(len(payload)))
-        handler.end_headers()
-        handler.wfile.write(payload)
-
-    def close(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        self.thread.join(timeout=5)
 
 
 class ProviderActionTests(unittest.TestCase):
@@ -489,7 +484,7 @@ class LocalModelActionTests(unittest.TestCase):
         self.directory.cleanup()
 
     def test_measure_records_the_native_tool_verdict(self):
-        stub = LoopbackOllama({"/api/chat": {"message": {"tool_calls": [{"id": "1"}]}}})
+        stub = fixtures.LoopbackOllama({"/api/chat": {"message": {"tool_calls": [{"id": "1"}]}}})
         try:
             reply = bridge.model_action(
                 self.root, {"model": "llama3:8b", "verb": "measure"},
@@ -504,7 +499,7 @@ class LocalModelActionTests(unittest.TestCase):
         self.assertEqual(stub.requests[0][0], "POST")
 
     def test_measure_records_the_text_only_verdict(self):
-        stub = LoopbackOllama({"/api/chat": {"message": {"content": "noon"}}})
+        stub = fixtures.LoopbackOllama({"/api/chat": {"message": {"content": "noon"}}})
         try:
             reply = bridge.model_action(
                 self.root, {"model": "mistral:7b", "verb": "measure"},
@@ -516,7 +511,7 @@ class LocalModelActionTests(unittest.TestCase):
         self.assertEqual(reply["record"]["verdict"], bridge.OLLAMA_DISCUSSION_VERDICT)
 
     def test_download_and_uninstall_act_once_and_are_recorded(self):
-        stub = LoopbackOllama({"/api/pull": {"status": "success"},
+        stub = fixtures.LoopbackOllama({"/api/pull": {"status": "success"},
                                "/api/delete": {"status": "success"}})
         try:
             pulled = bridge.model_action(
@@ -577,7 +572,7 @@ class ProtocolTests(unittest.TestCase):
             self.root, {"action": "usage", "provider": "anthropic"}, spawn=spawn
         )
         self.assertEqual(reply["code"], bridge.OK, reply)
-        self.assertEqual(len(spawn.calls), 1)
+        self.assertEqual(len(status_calls(spawn)), 1)
         self.assertTrue(reply["spawned"])
         self.assertTrue((self.root / bridge.USAGE_DIRECTORY / "anthropic.json").is_file())
         stamp = self.root / bridge.USAGE_DIRECTORY / "anthropic.read.json"
@@ -626,7 +621,7 @@ class AutomaticReadTests(unittest.TestCase):
             now=1000.0 + bridge.USAGE_INTERVAL_SECONDS / 2,
         )
         self.assertEqual(first["code"], bridge.OK)
-        self.assertEqual(len(spawn.calls), 1, "the second load re-read inside the window")
+        self.assertEqual(len(status_calls(spawn)), 1, "the second load re-read inside the window")
         self.assertEqual(second["code"], bridge.OK)
         self.assertFalse(second["spawned"], "the second load reports the stored read")
         self.assertEqual(second["reading"]["source"], first["reading"]["source"])
@@ -638,7 +633,7 @@ class AutomaticReadTests(unittest.TestCase):
                       spawn=spawn, now=2000.0)
         bridge.handle(self.root, {"action": "usage", "provider": "kimi"},
                       spawn=spawn, now=2000.0 + bridge.USAGE_INTERVAL_SECONDS + 1)
-        self.assertEqual(len(spawn.calls), 2)
+        self.assertEqual(len(status_calls(spawn)), 2)
 
     def test_a_failing_cli_is_throttled_too(self):
         """A provider with no CLI must not spawn a child on every single load."""
@@ -650,7 +645,7 @@ class AutomaticReadTests(unittest.TestCase):
                                spawn=spawn, now=3000.0 + 1.0)
         self.assertEqual(first["code"], bridge.NO_VALUE)
         self.assertEqual(second["code"], bridge.NO_VALUE)
-        self.assertEqual(len(spawn.calls), 1)
+        self.assertEqual(len(status_calls(spawn)), 1)
         self.assertFalse(
             (self.root / bridge.USAGE_DIRECTORY / "qwen.json").is_file(),
             "a reading with no value is never persisted",
@@ -682,7 +677,7 @@ class AutomaticReadTests(unittest.TestCase):
             spawn=spawn, now=5000.0 + 1.0,
         )
         self.assertEqual(reply["code"], bridge.OK)
-        self.assertEqual(len(spawn.calls), 2, "a click reads what it asked for")
+        self.assertEqual(len(status_calls(spawn)), 2, "a click reads what it asked for")
 
     def test_the_two_automatic_sources_are_the_two_the_clause_names(self):
         self.assertEqual(bridge.AUTO_SOURCES, (bridge.SOURCE_CLI, bridge.SOURCE_DISK))
@@ -766,20 +761,19 @@ class JoinedRenderTests(unittest.TestCase):
         spawn = StubSpawn(STATUS_REPORT.encode())
         reply = bridge.handle(
             self.root, {"action": "usage", "provider": "anthropic"},
-            spawn=spawn, now=6000.0,
+            spawn=spawn, now=REPORT_NOW.timestamp(),
         )
         self.assertEqual(reply["code"], bridge.OK)
         self.assertTrue(reply["spawned"], "the load itself started the read")
-        self.assertEqual(len(spawn.calls), 1)
+        self.assertEqual(len(status_calls(spawn)), 1)
         body = self.page()
-        for window in ("session", "weekly_all", "seven_day"):
-            with self.subTest(window=window):
-                self.assertIn(f'data-window="{window}"', body)
-        for percent in (42, 88, 7):
-            with self.subTest(percent=percent):
-                self.assertIn(f"{percent}% used", body)
-        self.assertIn("resets 2026-12-08T10:00:00Z", body)
-        self.assertIn("resets 2026-12-12T00:00:00Z", body)
+        for label, percent in (("Current session", 7), ("Current week (all models)", 27)):
+            with self.subTest(window=label):
+                self.assertIn(f'data-window="{label}"', body)
+                self.assertIn(f"{label}: {percent}% used", body)
+        self.assertIn('<time data-utc="2026-12-10T05:20:00Z">', body)
+        self.assertIn('<time data-utc="2026-12-14T01:00:00Z">', body)
+        self.assertIn("Your sign-in ends in 3 days", body)
         self.assertIn("Read from", body)
         self.assertIn(reply["reading"]["read_at"], body,
                       "the page states the time of the read this load made")
@@ -879,12 +873,15 @@ def seeded_reading(root, slug="anthropic", payload=None):
 
     path = Path(root) / bridge.USAGE_DIRECTORY / f"{slug}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
+    report = bridge.parse_status(STATUS_REPORT, now=REPORT_NOW)
     path.write_text(json.dumps(payload or {
         "version": bridge.READING_VERSION,
         "provider": slug,
         "source": bridge.SOURCE_CLI,
         "read_at": "2026-12-08T09:00:00Z",
-        "windows": bridge.parse_status(STATUS_REPORT),
+        "windows": report["windows"],
+        "notices": report["notices"],
+        "cli_version": "2.1.341",
         "reason": "",
     }), encoding="utf-8")
     return path
@@ -916,18 +913,47 @@ class ServedUsageTests(unittest.TestCase):
     def test_a_seeded_reading_renders_a_gauge_value_source_and_time_per_window(self):
         seeded_reading(self.root)
         body = self.page(views_json.usage_readings(self.root))
-        for window, percent in (("session", 42), ("weekly_all", 88), ("seven_day", 7)):
-            with self.subTest(window=window):
-                self.assertIn(f'data-window="{window}"', body)
+        for label, percent in (("Current session", 7), ("Current week (all models)", 27)):
+            with self.subTest(window=label):
+                self.assertIn(f'data-window="{label}"', body)
                 self.assertIn(f'value="{percent}"', body)
-                self.assertIn(f"{percent}% used", body)
-        self.assertIn("Read from cli status at 2026-12-08T09:00:00Z.", body)
-        self.assertIn("resets 2026-12-08T10:00:00Z", body)
+                self.assertIn(f"{label}: {percent}% used", body)
+        self.assertIn('role="meter"', body)
+        self.assertIn("Read from cli status at", body)
+        self.assertIn('<time data-utc="2026-12-08T09:00:00Z">', body)
+        self.assertIn('<time data-utc="2026-12-10T05:20:00Z">', body)
+        self.assertIn("CLI version 2.1.341.", body)
 
-    def test_an_exhausted_window_shows_its_refusal_date_and_no_gauge(self):
+    def test_the_sign_in_warning_renders_as_a_notice_and_draws_no_gauge(self):
         seeded_reading(self.root)
         body = self.page(views_json.usage_readings(self.root))
-        self.assertIn("monthly exhausted, refused 2026-12-01T00:00:00Z.", body)
+        self.assertIn('<p class="usage-notice">Your sign-in ends in 3 days', body)
+        self.assertEqual(body.count('role="meter"'), 2, "two windows, two gauges, no more")
+
+    def test_an_exhausted_window_shows_its_refusal_date_and_no_gauge(self):
+        seeded_reading(self.root, payload={
+            "version": bridge.READING_VERSION, "provider": "anthropic",
+            "source": bridge.SOURCE_CLI, "read_at": "2026-12-08T09:00:00Z",
+            "windows": [{"name": "Current week (all models)", "percent": None, "reset": "",
+                         "reset_at": "", "exhausted": True,
+                         "refused": "2026-12-01T00:00:00Z"}],
+            "notices": [], "cli_version": "", "reason": "",
+        })
+        body = self.page(views_json.usage_readings(self.root))
+        self.assertIn("Current week (all models) exhausted, refused 2026-12-01T00:00:00Z.", body)
+        self.assertNotIn('role="meter"', body)
+
+    def test_a_percentage_over_the_scale_is_text_and_no_meter(self):
+        seeded_reading(self.root, payload={
+            "version": bridge.READING_VERSION, "provider": "anthropic",
+            "source": bridge.SOURCE_CLI, "read_at": "2026-12-08T09:00:00Z",
+            "windows": [{"name": "Current session", "percent": 140, "reset": "",
+                         "reset_at": "", "exhausted": False, "refused": ""}],
+            "notices": [], "cli_version": "", "reason": "",
+        })
+        body = self.page(views_json.usage_readings(self.root))
+        self.assertIn("Current session: 140% used. Outside 0 to 100", body)
+        self.assertNotIn('role="meter"', body)
 
     def test_a_provider_with_no_percentage_renders_the_three_values_and_the_label(self):
         fixtures.write_host_state(self.root, providers={
@@ -951,7 +977,7 @@ class ServedUsageTests(unittest.TestCase):
     def test_a_sidecar_of_another_version_is_not_a_reading(self):
         path = seeded_reading(self.root)
         payload = json.loads(path.read_text(encoding="utf-8"))
-        payload["version"] = 2
+        payload["version"] = 1  # the v2.7.0 sidecar: another version, not a reading
         path.write_text(json.dumps(payload), encoding="utf-8")
         self.assertEqual(views_json.usage_readings(self.root), {})
         self.assertNotIn("<meter", self.page())
@@ -1003,7 +1029,8 @@ class DisabledControlTests(unittest.TestCase):
 
     def test_the_model_controls_are_disabled_with_the_reason_too(self):
         body = server.render_ollama_page(
-            views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
+            views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED",
+            probe=fixtures.contract_probe(),
         )
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
         # Three per seeded model, two models; the card's own "Stop" is a fourth
@@ -1029,7 +1056,8 @@ class DisabledControlTests(unittest.TestCase):
                                             "state": "present"}}},
         )
         card = views_json.ollama(
-            views_json.host_snapshot(self.root), views_json.measurements(self.root)
+            views_json.host_snapshot(self.root), views_json.measurements(self.root),
+            probe=fixtures.contract_probe(),
         )
         measured = [model for model in card["models"] if model["name"] == "mistral:7b-text"]
         self.assertEqual(len(measured), 1)

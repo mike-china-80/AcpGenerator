@@ -130,14 +130,21 @@ def refusal_problems(body, expected):
     return problems
 
 
-def providers_running(host_state=True):
+def providers_running(host_state=True, ollama=True):
+    """A seeded console whose Ollama card reads a stub that answers the contract.
+
+    The card probes loopback on each load (`R-OG-35.1`); the stub keeps the suite
+    off the host's own Ollama, and ``ollama=False`` leaves the port closed.
+    """
+
     def build(root):
         run_ids = seeder.seed(root, runs=1, running=True, questions=False)
         if host_state:
             fixtures.write_host_state(root)
         return run_ids
 
-    return fixtures.RunningServer(build=build)
+    stub = fixtures.LoopbackOllama(fixtures.ollama_stub_answers()) if ollama else None
+    return fixtures.RunningServer(build=build, ollama=stub)
 
 
 class ProviderCardTests(unittest.TestCase):
@@ -297,18 +304,25 @@ class SelectionRuleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.snapshot = fixtures.host_state()
+        cls.probe = fixtures.contract_probe()
 
     def test_a_text_only_model_cannot_be_selected_for_a_run(self):
-        self.assertFalse(views_json.selectable_for_run(self.snapshot, "mistral:7b-text"))
+        self.assertFalse(views_json.selectable_for_run(
+            self.snapshot, "mistral:7b-text", probe=self.probe))
 
     def test_a_native_tool_model_can_be_selected_for_a_run(self):
-        self.assertTrue(views_json.selectable_for_run(self.snapshot, "llama3:8b-instruct"))
+        self.assertTrue(views_json.selectable_for_run(
+            self.snapshot, "llama3:8b-instruct", probe=self.probe))
 
     def test_an_unknown_model_is_not_selectable(self):
-        self.assertFalse(views_json.selectable_for_run(self.snapshot, "no-such-model"))
+        self.assertFalse(views_json.selectable_for_run(
+            self.snapshot, "no-such-model", probe=self.probe))
+
+    def test_a_model_is_not_selectable_while_ollama_does_not_answer(self):
+        self.assertFalse(views_json.selectable_for_run(self.snapshot, "llama3:8b-instruct"))
 
     def test_the_two_scopes_render_as_the_clause_words_them(self):
-        card = views_json.ollama(self.snapshot)
+        card = views_json.ollama(self.snapshot, probe=self.probe)
         scopes = {model["name"]: model["scope"] for model in card["models"]}
         self.assertEqual(scopes["llama3:8b-instruct"], views_json.OLLAMA_AGENT_SCOPE)
         self.assertEqual(scopes["mistral:7b-text"], views_json.OLLAMA_DISCUSSION_SCOPE)
