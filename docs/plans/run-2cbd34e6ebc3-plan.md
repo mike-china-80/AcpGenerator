@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-All three exploration agents are running in the background — gathering the spec text for sections 34-36, the current Ollama/usage-gauge/theme code state, and the project's review conventions (plant tests, role profiles). I'll report back once they land.
+Exploration of the spec requirements, existing v2.7.0 implementation, and workflow conventions is running in the background. I'll report back once those come in.
