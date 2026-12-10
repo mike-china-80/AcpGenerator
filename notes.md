@@ -192,3 +192,31 @@ Differences from the command line:
 - Stop is the **Stop** button; it closes a run no worker holds (R-OG-16.5).
 - The worker runs in the page's service: restart the service after a delivery
   (`tmux kill-session -t acpweb`, then the command above), because it reads the checkout as it is.
+
+## Launch v2.7.1 (theme revision and the Ollama card) from the orchestrator GUI
+
+Prerequisites: the v2.7.1 specification is on `main` (`git push origin main`), no other run is
+`running`, the checkout is clean, and the page's service was restarted after the v2.7.0 delivery.
+
+In **New run**, fill the form:
+
+- Branch: `task/v2.7.1` (leave it empty and the console derives the same name from the request).
+- Phase: `dev`. Agent: `claude`, model of your choice (ask for `sonnet` explicitly: `haiku` is served as
+  Sonnet 5.5 today, see `docs/claude-agent.md`).
+- Typed request:
+
+```
+release v2.7.1
+Implement spec/orchestrator_gui.md sections 34 and 35 (R-OG-34.1 to R-OG-34.7 and R-OG-35.1 to R-OG-35.5) and nothing else.
+Build on the delivered v2.7.0 code: fix and extend it, do not rewrite it.
+The ux_analyst and the ui_designer do the theme work: measure the ten themes first, repair every pair under WCAG 2.2 AA,
+define each token once, add a favicon to every page, and propose the candidate themes (3 in dev, one drawn from the
+project's context, each with its specimen at the five sizes and its favicon). The candidates are offered, not adopted.
+Make the Ollama card read Ollama itself on loopback (version and models), enable Measure, Download and Uninstall while it
+answers, and say not reported where nothing is measured.
+Cover it offline with a stub Ollama and the two plants of R-OG-34.7 and the two of R-OG-35.5.
+Raise the version to v2.7.1 in the authority with an S1 item, re-pin, and re-run the spec gate.
+Work on the task branch the console creates and leave the worktree committed.
+```
+
+Leave **Deliver at the end** checked to merge, push and cut the release when the last step passes.

@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.7.1`, from `spec/orchestrator_gui.md` §34 and §35 (`R-OG-34`, `R-OG-35`), specified and not yet implemented:
+  - Theme revision (`R-OG-34`): the ten themes are measured and repaired, tokens defined once, a favicon on every page,
+    and candidate themes (3 in `dev`, 6 in `prod`, one third drawn from the project's context) offered, not adopted.
+  - A usable Ollama card (`R-OG-35`): the card reads the version and the models Ollama itself reports on loopback, and
+    its actions are enabled while Ollama answers.
+
 - Release `v2.7.0`, from `spec/orchestrator_gui.md` §23 to §33 (`R-OG-23` to `R-OG-33`):
   - Parallel implementation (`R-OG-23`): declared tasks (`acp-tasks`) run in their own
     worktrees and sub-branches, up to `--max-parallel` (default 20), merged one at a
