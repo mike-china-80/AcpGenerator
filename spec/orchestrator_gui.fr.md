@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes (R-OG-34) et une carte Ollama utilisable (R-OG-35). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Rien d'autre ne change : aucune route, et aucun contrôle autre que le sélecteur de thème et ceux de la carte Ollama. |
+| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes (R-OG-34), une carte Ollama utilisable (R-OG-35) et des jauges d'usage qui lisent (R-OG-36). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Rien d'autre ne change : aucune route, et aucun contrôle autre que le sélecteur de thème et ceux de la carte Ollama. |
 | `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), Claude peut exécuter des étapes comme agent (R-OG-32), et deux spécialistes du design, un analyste UX et un designer UI, remplacent le product designer (R-OG-33). L'autorité de version passe à ce fichier avec l'amendement `S1-57` de `old_spec/acpgen_and_monitor.spec`, et la norme UTF-8 sans repli ASCII est inscrite avec `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
@@ -1238,14 +1238,14 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 
 ### 34. Révision des thèmes (R-OG-34)
 
-Cette version modifie les thèmes de l'interface web et la carte Ollama de la
-section 35, et rien d'autre.
+Cette version modifie les thèmes de l'interface web, la carte Ollama de la
+section 35 et les jauges d'usage de la section 36, et rien d'autre.
 
-- R-OG-34.1 La version SHALL se limiter aux thèmes et à la carte Ollama : les
-  jetons de couleur de `orchestration/web/assets/app.css`, le sélecteur de thème, le
-  favicon, les documents de design et R-OG-35. Aucune route, aucun comportement,
+- R-OG-34.1 La version SHALL se limiter aux thèmes, à la carte Ollama et aux jauges
+  d'usage : les jetons de couleur de `orchestration/web/assets/app.css`, le sélecteur
+  de thème, le favicon, les documents de design, R-OG-35 et R-OG-36. Aucune route, aucun comportement,
   aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
-  exigence hors R-OG-13, R-OG-18, cette section et R-OG-35 ne change.
+  exigence hors R-OG-13, R-OG-17, R-OG-18, cette section, R-OG-35 et R-OG-36 ne change.
   *Check* : le recensement des contrôles (R-OG-22.4) de chaque page est inchangé
   sauf les options du sélecteur et celles de la carte Ollama, et aucun module hors de
   `orchestration/web/`, `orchestration/bridge.py` et de leurs tests n'est modifié.
@@ -1328,3 +1328,50 @@ Cette section fait lire Ollama lui-même à la carte.
   réseau. La suite SHALL comporter un plant qui fait ignorer à la carte les modèles
   qu'Ollama rapporte et un qui active une action alors qu'Ollama ne répond pas, chacun
   faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.
+
+### 36. Des jauges d'usage qui lisent ce que dit le CLI (R-OG-36)
+
+La page Providers de R-OG-17 ne dessine aucune jauge sur cette machine : la carte
+Anthropic dit « No usage reading recorded » et chaque carte montre `version -`, alors
+que le CLI Claude Code installé répond à `claude -p "/usage"` par son propre rapport
+(mesuré sur 2.1.341) : `Current session: 7% used · resets Dec 10, 6:20am
+(Europe/Brussels)` et `Current week (all models): 27% used · resets Dec 14, 2am
+(Europe/Brussels)`, précédés d'une ligne d'avertissement sur la fin de la connexion.
+Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fenêtre.
+
+- R-OG-36.1 La lecture d'usage d'un fournisseur SHALL analyser la formulation que son
+  propre CLI imprime, pas celle que la console préférerait. Pour Claude Code, c'est une
+  fenêtre par ligne `<libellé> : <N>% used`, suivie d'un séparateur (`·` ou `;`) et de
+  `resets <date et heure> (<nom de fuseau>)` ; le libellé est montré tel que le CLI
+  l'énonce (`Current session`, `Current week (all models)` et toute autre ligne
+  `Current week (...)`). Une heure de réinitialisation ne porte ni année ni décalage :
+  elle SHALL être placée par le fuseau nommé et montrée dans le fuseau du système du
+  lecteur (R-OG-27) ; celle qui ne peut pas être placée SHALL être montrée comme le CLI
+  l'a écrite. *Check* : le rapport synthétique ci-dessus rend deux jauges de 7 et 27 pour
+  cent avec leurs deux heures, une troisième ligne `Current week (...)` rend une
+  troisième jauge, et une ligne que le parseur ne sait pas lire est montrée en texte et
+  jamais supprimée.
+- R-OG-36.2 Une jauge SHALL montrer son pourcentage et son libellé en texte à côté
+  de la barre, exposer la barre avec `role="meter"` et sa valeur, et ne jamais porter la
+  valeur par la seule couleur. Une valeur au-dessus de 100 ou en dessous de 0 SHALL ne
+  dessiner aucune barre et montrer la phrase en texte. La barre SHALL tenir dès 320 px
+  CSS sans défilement horizontal, dans chaque thème avec le contraste de R-OG-18.3.
+  *Check* : la carte servie porte un « meter » par fenêtre avec sa valeur, un `140%`
+  planté ne dessine aucune barre, et les paires de contraste de la jauge passent pour
+  chaque thème.
+- R-OG-36.3 Une ligne du rapport qui n'est pas une fenêtre (un avertissement sur la fin
+  de la connexion, une note disant que les chiffres sont approximatifs) SHALL être
+  montrée sur la carte comme un avis en texte, pour que l'opérateur voie que la
+  connexion se termine dans quelques jours. *Check* : la ligne d'avertissement
+  synthétique s'affiche sur la carte et aucune jauge n'en est tirée.
+- R-OG-36.4 La carte SHALL montrer la version que son CLI rapporte avec `--version`,
+  lue avec le même enfant borné que l'état, et `not reported` quand le CLI ne répond rien,
+  jamais un simple tiret. *Check* : un CLI factice répondant `2.1.341` l'affiche, et un
+  CLI muet affiche `not reported`.
+- R-OG-36.5 Un fournisseur dont le CLI n'a pas de commande d'usage SHALL garder la
+  phrase de R-OG-17.3 avec sa raison et aucune jauge, et aucun nombre SHALL être
+  inventé. *Check* : un factice sans commande d'usage rend la raison et aucun meter.
+- R-OG-36.6 Le comportement SHALL être couvert hors ligne avec un rapport synthétique et
+  sans fournisseur. La suite SHALL comporter un plant qui fait perdre une fenêtre au
+  parseur et un qui dessine une jauge pour une valeur que le rapport n'a pas donnée,
+  chacun faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.

@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes (R-OG-34) and a usable Ollama card (R-OG-35). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. Nothing else changes: no route, and no control other than the theme picker and the Ollama card's. |
+| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes (R-OG-34), a usable Ollama card (R-OG-35) and usage gauges that read (R-OG-36). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. Nothing else changes: no route, and no control other than the theme picker and the Ollama card's. |
 | `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), Claude can run steps as an agent (R-OG-32), and two design specialists, a UX analyst and a UI designer, replace the product designer (R-OG-33). The release authority moves to this file with the amendment `S1-57` of `old_spec/acpgen_and_monitor.spec`, and the UTF-8 standard without any ASCII fold is written with `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
@@ -1285,14 +1285,14 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 
 ### 34. Theme revision (R-OG-34)
 
-This release changes the themes of the web interface and the Ollama card of
-section 35, and nothing else.
+This release changes the themes of the web interface, the Ollama card of
+section 35 and the usage gauges of section 36, and nothing else.
 
-- R-OG-34.1 The release SHALL be limited to the themes and the Ollama card: the
-  colour tokens of `orchestration/web/assets/app.css`, the theme picker, the
-  favicon, the design documents and R-OG-35. No route, no behaviour, no control
+- R-OG-34.1 The release SHALL be limited to the themes, the Ollama card and the
+  usage gauges: the colour tokens of `orchestration/web/assets/app.css`, the theme
+  picker, the favicon, the design documents, R-OG-35 and R-OG-36. No route, no behaviour, no control
   other than the picker and the Ollama card's, and no requirement outside R-OG-13,
-  R-OG-18, this section and R-OG-35 changes. *Check:* the control census
+  R-OG-17, R-OG-18, this section, R-OG-35 and R-OG-36 changes. *Check:* the control census
   (R-OG-22.4) of every page is unchanged but for the picker's options and the Ollama card's, and no
   module outside `orchestration/web/`, `orchestration/bridge.py` and their tests is
   modified.
@@ -1370,3 +1370,48 @@ makes the card read Ollama itself.
   network. The suite SHALL include a plant that makes the card ignore the models
   Ollama reports and one that enables an action while Ollama does not answer, each
   reddening a check. *Check:* both plants fail the suite.
+
+### 36. Usage gauges that read what the CLI reports (R-OG-36)
+
+The Providers page of R-OG-17 draws no gauge on this host: the Anthropic card says
+"No usage reading recorded" and every card shows `version -`, although the
+installed Claude Code CLI answers `claude -p "/usage"` with its own report (measured
+on 2.1.341): `Current session: 7% used · resets Dec 10, 6:20am (Europe/Brussels)`
+and `Current week (all models): 27% used · resets Dec 14, 2am (Europe/Brussels)`,
+preceded by a warning line on the end of the sign-in. The parser of R-OG-17.1 reads
+another wording, so it finds no window.
+
+- R-OG-36.1 The usage reading of a provider SHALL parse the wording its own CLI
+  prints, not a wording the console would prefer. For Claude Code that is one window
+  per line `<label>: <N>% used` followed by a separator (`·` or `;`) and
+  `resets <date and time> (<zone name>)`; the label is shown as the CLI states it
+  (`Current session`, `Current week (all models)` and any other `Current week (...)`
+  line). A reset time carries no year and no offset, so it SHALL be placed by the
+  named zone and shown in the viewer's system time zone (R-OG-27); one that cannot
+  be placed SHALL be shown as the CLI wrote it. *Check:* the synthetic report above
+  renders two gauges with 7 and 27 percent and their two reset times, a third
+  `Current week (...)` line renders a third gauge, and a line the parser cannot read
+  is shown as text and never dropped.
+- R-OG-36.2 A gauge SHALL show its percentage and its label in text beside the bar,
+  expose the bar with `role="meter"` and its value, and never carry the value by
+  colour alone. A value over 100 or under 0 SHALL draw no bar and show the
+  sentence as text. The bar SHALL fit from 320 CSS px with no horizontal
+  scrollbar, in every theme with the contrast of R-OG-18.3. *Check:* the served card
+  carries one meter per window with its value, a planted `140%` draws no bar, and
+  the contrast pairs of the gauge pass for every theme.
+- R-OG-36.3 A line of the report that is not a window (a warning on the end of the
+  sign-in, a note that the figures are approximate) SHALL be shown on the card as a
+  notice in text, so the operator sees that the sign-in ends in a few days.
+  *Check:* the synthetic warning line renders on the card and no gauge is drawn
+  from it.
+- R-OG-36.4 The card SHALL show the version its CLI reports with `--version`, read
+  with the same bounded child as the status, and `not reported` where the CLI
+  answers nothing, never a bare dash. *Check:* a stub CLI answering `2.1.341`
+  renders it, and a silent one renders `not reported`.
+- R-OG-36.5 A provider whose CLI carries no usage command SHALL keep the sentence
+  of R-OG-17.3 with its reason and no gauge, and no number SHALL be invented.
+  *Check:* a stub with no usage command renders the reason and no meter.
+- R-OG-36.6 The behaviour SHALL be covered offline with a synthetic report and no
+  provider. The suite SHALL include a plant that makes the parser drop one window
+  and one that draws a gauge for a value the report did not give, each reddening a
+  check. *Check:* both plants fail the suite.
