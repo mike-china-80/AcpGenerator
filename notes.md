@@ -226,8 +226,8 @@ Leave **Deliver at the end** checked to merge, push and cut the release when the
 
 ## Launch a visual refresh (R-OG-38) from the orchestrator GUI
 
-Prerequisites: `main` carries `R-OG-38`, `docs/design/brief.md` (fill the reference table `R4` first: the
-roles cannot judge "good" without a reference), `tools/shoot.py` and `docs/design/journeys.json`.
+Prerequisites: `main` carries `R-OG-38`, `docs/design/brief.md` (the references R1 to R4 are chosen; save the four screenshots under
+`docs/design/references/`, see its README), `tools/shoot.py` and `docs/design/journeys.json`.
 Check the renderer once: `python tools/shoot.py --pages /launch --themes system --widths 1024`
 (it uses the Chrome or Edge of the host; set `CHROME` to its path otherwise).
 
@@ -240,6 +240,7 @@ Typed request:
 release v2.8.0
 Implement spec/orchestrator_gui.md section 38 (R-OG-38.1 to R-OG-38.6): a visual refresh of the Launch, Runs and Providers pages, and nothing else.
 Read docs/design/brief.md first; name the reference or the brief line each decision follows.
+The ui_designer follows R1 (AgentOS, dark green) for the look; the ux_analyst studies R2 to R4 for how a run of agents is shown and read, and proposes the run page as a graph of its steps (one node per step with its agent, model and state, the selected node's details in a side panel).
 The ux_analyst fixes the target of the three tasks (launch a typed request, see which run needs me, read a provider's usage) in docs/design/journeys.json and the ui_designer designs from that contract.
 Define the tokens once, apply one visual language to the three pages (cards, status chips, one primary action per card, the Launch button visible without scrolling at 1024 px), keep the ten themes at WCAG 2.2 AA.
 Every design is rendered with python tools/shoot.py at the five widths, the PNGs are opened and looked at by the signing role, and two render-critique-fix rounds are recorded in docs/design/visual-refresh.md.
