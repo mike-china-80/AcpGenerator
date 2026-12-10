@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from orchestration import __main__ as cli
 from orchestration import implementation, projects
@@ -108,7 +109,10 @@ class AllowListTests(Fixture):
     def test_a_symbolic_link_leaving_its_location_is_refused(self):
         projects.add(self.console, str(self.target))
         link = self.directory / "link-to-target"
-        os.symlink(self.target, link)
+        try:
+            os.symlink(self.target, link)
+        except OSError as exc:  # Windows without the symlink privilege
+            self.skipTest(f"cannot create a symbolic link here: {exc}")
         with self.assertRaisesRegex(WorkflowError, "symbolic link"):
             projects.resolve(self.console, str(link))
         with self.assertRaisesRegex(WorkflowError, "symbolic link"):
@@ -133,7 +137,8 @@ class CommandRefusalTests(Fixture):
 
     def test_an_unlisted_project_creates_no_store_and_no_branch(self):
         before = self.target_status(self.target)
-        status, err = self.run_cli(["create", "vibe", "x", "--project", str(self.target)])
+        with mock.patch.object(cli, "agent_server_command", lambda kind: "/usr/bin/vibe-acp"):
+            status, err = self.run_cli(["create", "vibe", "x", "--project", str(self.target)])
         self.assertEqual(status, 1)
         self.assertIn("not on the allow-list", err)
         self.assertFalse((self.console / ".acp-orchestrator").exists())

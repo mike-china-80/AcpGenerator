@@ -738,7 +738,10 @@ HOST_TOKENS_FIGURE = "1234567"
 HOST_PROVIDERS = {
     "anthropic": {"version": "2.4.1", "connected": True, "auth": "api_key",
                   "key_present": True},
-    "google": {"version": "", "connected": False, "auth": "api_key", "key_present": False},
+    # Installed but not signed in: the one card that reads "Ready for agents" whatever the
+    # host's PATH holds, because the snapshot states the fact instead of the detection.
+    "google": {"version": "", "connected": False, "auth": "api_key", "key_present": False,
+               "installed": True},
     "openai": {"version": "0.51.0", "connected": True, "auth": "subscription"},
     "mistral": {"version": "3.1.0", "connected": True, "auth": "api_key",
                 "key_present": True},

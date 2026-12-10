@@ -1425,3 +1425,27 @@ another wording, so it finds no window.
   provider. The suite SHALL include a plant that makes the parser drop one window
   and one that draws a gauge for a value the report did not give, each reddening a
   check. *Check:* both plants fail the suite.
+
+### 37. Usage limits and the plan record (R-OG-37)
+
+A run of release v2.7.1 spent its five-hour allowance and kept going: the agent's
+answer "You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels)" counted as an
+ordinary failure, so the retry loop relaunched the step about every two seconds until
+its budget was gone, and each failure wrote that sentence over the run's plan file, so
+the next review had to rebuild a plan that already existed.
+
+- R-OG-37.1 A step whose result states that the agent's usage limit is reached (a
+  line `You've hit your <window> limit` with the reset time the agent gives) SHALL
+  stop the run with exit status 1, SHALL name that line and tell the operator to resume
+  after the reset, and SHALL NOT spend a retry of `--max-retries`. *Check:* a stub
+  step answering that line ends the run at once with its retry count unchanged, and a
+  failing step with any other message still retries.
+- R-OG-37.2 A usage-limit notice SHALL NOT be written as the run's plan
+  (`docs/plans/run-<id>-plan.md`) and SHALL NOT create a commit: the plan already
+  recorded is left byte for byte as it was. *Check:* after a `plan` step returned a
+  plan, a later step returning the limit notice leaves the file unchanged and the
+  branch with no new commit.
+- R-OG-37.3 The behaviour SHALL be covered offline, with no agent. The suite SHALL
+  include a plant that makes the console retry on a usage-limit notice and one that
+  lets the notice overwrite the plan, each reddening a check. *Check:* both plants fail
+  the suite.

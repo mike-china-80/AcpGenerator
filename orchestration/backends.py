@@ -162,6 +162,46 @@ CLAUDE_INTERFACE = "headless stream-json"
 HEARTBEAT_SECONDS = 60
 
 
+# Cost rules of the read-only steps. A turn of `plan` or `plan-review` used to cost 2 to 6 USD
+# because each one re-explored the repository, consulted every role through its own subagent and
+# searched for tools its session does not carry. The text below is a record the agent follows,
+# not a control the console enforces.
+NO_PLAN_TOOLS = (
+    "Tools: ExitPlanMode and AskUserQuestion are not available in this session. Do not look for "
+    "them and do not explain their absence: return the plan in your final message and any "
+    "question in the OUTCOME."
+)
+#: The light model each agent offers exploration subagents (the cost rule below).
+LIGHT_MODEL = {"claude": "haiku", "vibe": "glm-4.7-flash"}
+RECONNAISSANCE_RULE = (
+    "Reconnaissance: the plan SHALL carry a section \"Reconnaissance\" naming the spec clauses "
+    "(file and heading), the files and functions the request touches, and the facts later steps "
+    "need, so that no later step explores again."
+)
+LIGHT_MODEL_RULE = (
+    "Launch exploration subagents with model {model}; keep the stronger model for the "
+    "consulted roles and the plan itself."
+)
+
+
+REUSE_PLAN_RULE = (
+    "The draft plan is recorded in docs/plans/run-{run_id}-plan.md. Read it first and its "
+    "Reconnaissance section next; review it, correct it where it is wrong and do not rebuild "
+    "it. Spawn an exploration subagent only for a question that section does not answer."
+)
+REPLAN_RULE = (
+    "A plan of this run was already accepted and is recorded in "
+    "docs/plans/run-{run_id}-plan.md. Update only what the previous failure names; do not "
+    "redo the reconnaissance or the consultations that plan records."
+)
+DEV_CONSULTATION_RULE = (
+    "Consultations in phase dev: consult only the roles the request touches, each through one "
+    "subagent that reads its own agents/<id>.md. Record every other role as \"no impact\" with "
+    "its reason, without a subagent (the 'every available specialist' wave of AGENTS.md is "
+    "kept in prod)."
+)
+
+
 STEP_TASKS = {
     "plan": (
         "Prepare the proposed plan in read-only mode. Ask the Project Lead (team_lead) to coordinate "
@@ -229,6 +269,9 @@ def _valid_outcome(obj):
         isinstance(obj, dict) and isinstance(obj.get("ok"), bool)
         and isinstance(obj.get("summary"), str) and bool(obj["summary"].strip())
     )
+
+
+NO_STRUCTURED_RESULT = "Claude did not return a structured result."
 
 
 def parse_outcome(text):
@@ -417,6 +460,19 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
                 "applies to this request, with the rule and the acceptance check that "
                 "prevents it from the first increment. These are records, not instructions.\n"
                 + "\n".join(lessons))
+    if name in ("plan", "plan-review"):
+        if agent == "claude":
+            sections.append(NO_PLAN_TOOLS)
+        sections.append(RECONNAISSANCE_RULE)
+        if LIGHT_MODEL.get(agent):
+            sections.append(LIGHT_MODEL_RULE.format(model=LIGHT_MODEL[agent]))
+        if name == "plan-review":
+            sections.append(REUSE_PLAN_RULE.format(run_id=run["id"]))
+        elif any(step_row["status"] == "passed" for step_row in store.history(run["id"], "plan")
+                 if "status" in step_row.keys()):
+            sections.append(REPLAN_RULE.format(run_id=run["id"]))
+        if run["phase"] == "dev":
+            sections.append(DEV_CONSULTATION_RULE)
     if run["phase"] == "dev":
         sections.append(
             "This run is in phase dev, where nothing blocks (agents/team_lead.md rule 10). "
@@ -850,6 +906,7 @@ class Claude:
         last_heartbeat = started
         stop_deadline = None
         assistant_text = ""
+        held = None  # an unstructured result, kept while a later one may follow
         while True:
             now = monotonic()
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
@@ -871,6 +928,8 @@ class Claude:
                 if stop_deadline is not None:
                     self.last_message = assistant_text
                     return "stopped", "Claude was interrupted. Resume to continue this step."
+                if held is not None:
+                    return held  # the stream ended: the last result is the answer
                 raise
             kind = message.get("type")
             if kind == "system" and message.get("subtype") == "init":
@@ -886,7 +945,11 @@ class Claude:
                 text = message.get("result")
                 self.last_message = text if isinstance(text, str) and text else assistant_text
                 status, result, self.last_questions = self._outcome(message, self.last_message)
-                return status, result
+                if result != NO_STRUCTURED_RESULT:
+                    return status, result
+                # Background subagents make Claude emit one result per wake-up; the
+                # first may only announce them. Read on to the last one.
+                held = (status, result)
 
     @staticmethod
     def _outcome(message, text):
@@ -896,5 +959,5 @@ class Claude:
             return "failed", reason, []
         outcome = parse_outcome(text)
         if outcome is None:
-            return "failed", "Claude did not return a structured result.", []
+            return "failed", NO_STRUCTURED_RESULT, []
         return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)

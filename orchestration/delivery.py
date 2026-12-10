@@ -407,6 +407,16 @@ def current_task_branch(workspace, git_fn=None):
     return branch if branch.startswith("task/") else None
 
 
+USAGE_LIMIT_PATTERN = re.compile(r"You've hit your [^\r\n]*?limit[^\r\n]*", re.IGNORECASE)
+
+
+def usage_limit_message(result):
+    """The usage-limit line an agent printed (for example "You've hit your 5-hour limit
+    ... resets 5:40pm"), or None when the result is not a usage-limit failure."""
+    match = USAGE_LIMIT_PATTERN.search(result if isinstance(result, str) else str(result or ""))
+    return match.group(0).strip() if match else None
+
+
 def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
     """Write the plan an agent returned to `docs/plans/` (spec Part A section 11.6).
 
@@ -419,7 +429,8 @@ def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
         line for line in (message or "").splitlines()
         if not line.lstrip().upper().startswith("OUTCOME:")
     ).strip()
-    if not body:
+    if not body or usage_limit_message(body):
+        # A usage-limit notice is not a plan: it must not overwrite the plan already recorded.
         return None
     relative = Path("docs") / "plans" / f"run-{run['id']}-plan.md"
     name = relative.as_posix()

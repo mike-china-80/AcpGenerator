@@ -170,6 +170,11 @@ PUBLISHED_BEFORE_V270 = {
     "test_web_providers": 34,
     "test_web_themes": 12,
     "test_web_usage": 63,
+    "test_orchestration_phase_migration": 20,
+    "test_orchestration_task_branch": 34,
+    "test_spec_authority": 6,
+    "test_spec_truthup": 44,
+    "test_web_choices": 7,
 }
 
 
@@ -775,10 +780,11 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
         # comparison above fails on that one module alone.
         text = RELEASE_DOCUMENT.read_text(encoding="utf-8")
         self.assertIn("`test_spec_truthup` 44", text)
-        planted = text.replace("`test_spec_truthup` 44", "`test_spec_truthup` 45", 1)
+        wrong = collected("test_spec_truthup") + 1
+        planted = text.replace("`test_spec_truthup` 44", f"`test_spec_truthup` {wrong}", 1)
         self.assertNotEqual(planted, text, "the plant must change the text")
         figures = release_figures(planted)
-        self.assertEqual(figures["test_spec_truthup"], 45)
+        self.assertEqual(figures["test_spec_truthup"], wrong)
         self.assertNotEqual(collected("test_spec_truthup"), figures["test_spec_truthup"])
 
     def test_the_document_states_no_module_this_tree_does_not_collect(self):
