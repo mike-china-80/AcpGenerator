@@ -21,4 +21,17 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Three exploration agents are now running in the background (run artifacts, spec sections 34–36 and role profiles, and the v2.7.0 theme/Ollama/usage code). I'll wait for their results before drafting the plan.
+I've written the complete reconciled plan-review to the plan file. Since the `ExitPlanMode` tool isn't available in this session, here's a summary for your review directly:
+
+**What happened:** The on-disk draft plan for run `2cbd34e6ebc3` had been reduced to a stub by two failed `plan-review` attempts. I reconstructed the real plan from git history (commit `8e0db30`), verified every file/function/line reference against the current code (confirmed via direct `grep`/`ls`, not assumed), and reconciled it into a complete plan-review.
+
+**Key findings:**
+- The spec for v2.7.1 (sections 34-36) and its pin are **already in place and matching** — the operator's "raise version/re-pin/re-run spec gate" instruction is already satisfied (Decision D-1), not new work.
+- The real 18-increment, 3-track plan (themes I1-I6, Ollama-card I7-I11, usage-gauges I12-I18) is sound and each increment now cites the exact existing function/file to extend (e.g. `bridge.loopback_json()`, `views_json.ollama()` at line 1153, `parse_status()` at line 1030, `OLLAMA_IMAGE` hardcode at line 158, `agent_options()` closure at line 833 — all verified present).
+- UX Analyst/UI Designer contributions are reconciled and confirmed to match task scope (flow contract → visual/contrast/candidate work).
+- Three non-blocking decisions (D-1, D-2 year assumption, D-3 USAGE_WINDOWS scope) and three reservations (RS-1 stale version mentions, RS-2 candidates not adopted, RS-3 new — the stub-overwrite process defect) are recorded; nothing blocks since this run is in `dev` phase.
+- Six required offline test plants are named explicitly with red-first proof requirements.
+
+The full plan (Lessons, Context, Specialist record, Decisions, Reservations, all 18 increments, verification/final-gate commands, critical files) is in the plan file at `/home/mike/.claude/plans/acpgenerator-orchestration-ste-harmonic-nest-of-ea006106-aa72-4505-96d4-2a0d76602464.md`.
+
+Would you like me to proceed with this plan (e.g. hand it off for implementation), or do you want changes first?
