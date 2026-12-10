@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Exploration agents are running in the background on the spec sections, current code structure, and role-profile/re-pin conventions. I'll wait for their results before drafting the plan.
+Exploration is underway across three parallel agents: spec sections 34-36 and pin machinery, the theme/Ollama/usage code, and prior role profiles/task docs. I'll wait for their results before drafting the plan.
