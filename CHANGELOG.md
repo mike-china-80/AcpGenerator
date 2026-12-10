@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The console stops, without spending a retry, when an agent reports a usage limit ("You've hit your 5-hour limit"), and names the reset time. It used to retry about every two seconds until the retry budget was gone.
 - A `claude` step that spawns background subagents no longer fails with "did not return a structured result": the console takes the last result of the stream when an earlier one carries no verdict.
 - The launch window no longer reports "The launch could not act: ok": the server now forwards the `run` and `phase` of the launch reply. The approval step reads "decision, no agent" instead of "not recorded".
 
