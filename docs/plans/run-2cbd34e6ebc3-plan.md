@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-You've hit your 5-hour limit · resets 12:40pm (Europe/Brussels)
+Three exploration agents are now running in the background (run artifacts, spec sections 34–36 and role profiles, and the v2.7.0 theme/Ollama/usage code). I'll wait for their results before drafting the plan.
