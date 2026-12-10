@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-All three exploration agents are running in the background — I'll wait for their results before proceeding to the design phase.
+Exploring spec sections 34-36 and the current v2.7.0 implementation areas (themes, Ollama card, usage gauges, launch window) in parallel background agents — will report back once they land.
