@@ -4316,6 +4316,17 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     `orchestration/web/`, `orchestration/bridge.py` and their tests changes. The
     pair is re-pinned in its own commit after this write (`R-OG-25.2`).
 
+60. **S1-60 - release `v2.7.2`.** The release version moves to `v2.7.2`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    release corrects v2.7.1 after its delivery: a step that reports a usage limit
+    stops the run without spending a retry and never overwrites the run's plan file
+    (`R-OG-37`, `orchestration/__main__.py` and `orchestration/delivery.py`), the
+    planning prompts carry the cost rules (`orchestration/backends.py`, `AGENTS.md`),
+    and section 38 specifies a visual refresh the operator can judge (the brief, the
+    render tool `tools/shoot.py` and the task budgets of `R-OG-38`). No route,
+    control or module of the served console changes. The pair is re-pinned in its own
+    commit after this write (`R-OG-25.2`).
+
 
 Two consequences worth stating once, because they are easy to lose:
 

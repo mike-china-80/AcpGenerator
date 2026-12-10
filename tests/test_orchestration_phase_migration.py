@@ -295,7 +295,7 @@ class FrozenSurfaceTests(unittest.TestCase):
         self.assertNotIn('"phase"', source)
 
     def test_the_release_authority_still_reads_v230(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.1")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.2")
 
     def test_no_schema_version_pragma_is_used(self):
         for path in (REPO_ROOT / "orchestration").glob("*.py"):

@@ -139,7 +139,7 @@ class RiskCarrierTests(unittest.TestCase):
     def test_the_release_version_did_not_move(self):
         """The release of this run is the first row of the authority's version table."""
 
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.1")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.2")
 
 
 class ReleaseClaimTests(unittest.TestCase):

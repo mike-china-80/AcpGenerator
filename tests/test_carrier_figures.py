@@ -737,7 +737,7 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 self.assertEqual(len(row), 1, "one version row per file")
                 self.assertIn("`S1-42`", row[0])
                 self.assertIn("`S1-48`", row[0])
-                current = [line for line in text.splitlines() if line.startswith("| `v2.7.1`")]
+                current = [line for line in text.splitlines() if line.startswith("| `v2.7.2`")]
                 self.assertEqual(len(current), 1, "one row for the current release")
                 self.assertIn(f"`{last}`", current[0])
 
