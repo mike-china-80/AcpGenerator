@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes and nothing else (R-OG-34). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. No route, no control other than the theme picker, and no behaviour changes. |
+| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes (R-OG-34) and a usable Ollama card (R-OG-35). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. Nothing else changes: no route, and no control other than the theme picker and the Ollama card's. |
 | `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), Claude can run steps as an agent (R-OG-32), and two design specialists, a UX analyst and a UI designer, replace the product designer (R-OG-33). The release authority moves to this file with the amendment `S1-57` of `old_spec/acpgen_and_monitor.spec`, and the UTF-8 standard without any ASCII fold is written with `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
@@ -1285,14 +1285,17 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
 
 ### 34. Theme revision (R-OG-34)
 
-This release changes the themes of the web interface and nothing else.
+This release changes the themes of the web interface and the Ollama card of
+section 35, and nothing else.
 
-- R-OG-34.1 The release SHALL be limited to the themes: the colour tokens of
-  `orchestration/web/assets/app.css`, the theme picker, the favicon and the design
-  documents. No route, no behaviour, no control other than the picker and no
-  requirement outside R-OG-18 and this section changes. *Check:* the control census
-  (R-OG-22.4) of every page is unchanged but for the picker's options, and no
-  module outside `orchestration/web/` and its tests is modified.
+- R-OG-34.1 The release SHALL be limited to the themes and the Ollama card: the
+  colour tokens of `orchestration/web/assets/app.css`, the theme picker, the
+  favicon, the design documents and R-OG-35. No route, no behaviour, no control
+  other than the picker and the Ollama card's, and no requirement outside R-OG-13,
+  R-OG-18, this section and R-OG-35 changes. *Check:* the control census
+  (R-OG-22.4) of every page is unchanged but for the picker's options and the Ollama card's, and no
+  module outside `orchestration/web/`, `orchestration/bridge.py` and their tests is
+  modified.
 - R-OG-34.2 The revision SHALL start with a measurement. For each of the ten themes
   of R-OG-18.1 the `ui_designer` SHALL record the computed contrast of every
   text, control, focus-ring and gauge pair, and render the launch page, the run
@@ -1329,3 +1332,41 @@ This release changes the themes of the web interface and nothing else.
   provider. The suite SHALL include a plant that lowers one contrast pair and one
   that removes one token from one theme, each reddening a check. *Check:* both
   plants fail the suite.
+
+### 35. A usable Ollama card (R-OG-35)
+
+The card of R-OG-13 assumes an Ollama started as a container: on a host where
+Ollama runs natively and answers on `127.0.0.1:11434` it renders "Disabled", no
+version and "No model measured", and none of its actions can be used. This section
+makes the card read Ollama itself.
+
+- R-OG-35.1 On each load of the Ollama page the console SHALL ask the Ollama that
+  answers on `127.0.0.1:11434` for its version (`/api/version`) and its models
+  (`/api/tags`), with a bounded timeout and no address other than loopback, whether
+  it was started as a container or natively. When it answers the card SHALL read
+  "Enabled" with the version Ollama reported. When it does not answer the card
+  SHALL read "Disabled" with the reason in text and SHALL send nothing elsewhere.
+  *Check:* a stub Ollama on a loopback port answering both routes gives an enabled
+  card with its version; a closed port gives a disabled card with its reason; no
+  request leaves loopback.
+- R-OG-35.2 The model list SHALL be the list Ollama reports: name, size and
+  quantization taken from its reply, each model shown even if never measured. The
+  verdict of R-OG-13.4 SHALL be shown beside a model once measured and "not
+  measured" before. *Check:* a stub reply of two models renders two rows with their
+  size and quantization and "not measured"; after "Measure" the verdict appears on
+  its row only.
+- R-OG-35.3 While Ollama answers, "Measure", "Download" and "Uninstall" SHALL be
+  enabled and SHALL act after the confirmation of R-OG-13.3, and the list SHALL be
+  read again after each action. They SHALL be disabled with their reason in text
+  only while Ollama does not answer (R-OG-13.5). "Stop" SHALL stay disabled, with
+  its reason, when the console does not manage a container. *Check:* against a
+  stub each action happens once after a confirmation and none after a refusal,
+  the list reflects the result, and with the stub closed every action is disabled
+  and states why.
+- R-OG-35.4 The image and the GPU lines SHALL show what is measured and
+  `not reported` otherwise, never a bare dash or an image the host does not run.
+  *Check:* with a native stub the image and the GPU lines read `not reported`.
+- R-OG-35.5 The behaviour SHALL be covered offline with a stub Ollama and no
+  network. The suite SHALL include a plant that makes the card ignore the models
+  Ollama reports and one that enables an action while Ollama does not answer, each
+  reddening a check. *Check:* both plants fail the suite.

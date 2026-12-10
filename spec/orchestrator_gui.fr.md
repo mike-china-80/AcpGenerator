@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes et rien d'autre (R-OG-34). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Aucune route, aucun contrôle autre que le sélecteur de thème, aucun comportement ne change. |
+| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes (R-OG-34) et une carte Ollama utilisable (R-OG-35). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Rien d'autre ne change : aucune route, et aucun contrôle autre que le sélecteur de thème et ceux de la carte Ollama. |
 | `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), Claude peut exécuter des étapes comme agent (R-OG-32), et deux spécialistes du design, un analyste UX et un designer UI, remplacent le product designer (R-OG-33). L'autorité de version passe à ce fichier avec l'amendement `S1-57` de `old_spec/acpgen_and_monitor.spec`, et la norme UTF-8 sans repli ASCII est inscrite avec `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
@@ -1238,15 +1238,17 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
 
 ### 34. Révision des thèmes (R-OG-34)
 
-Cette version modifie les thèmes de l'interface web et rien d'autre.
+Cette version modifie les thèmes de l'interface web et la carte Ollama de la
+section 35, et rien d'autre.
 
-- R-OG-34.1 La version SHALL se limiter aux thèmes : les jetons de couleur de
-  `orchestration/web/assets/app.css`, le sélecteur de thème, le favicon et les
-  documents de design. Aucune route, aucun comportement, aucun contrôle autre que
-  le sélecteur et aucune exigence hors R-OG-18 et cette section ne change.
+- R-OG-34.1 La version SHALL se limiter aux thèmes et à la carte Ollama : les
+  jetons de couleur de `orchestration/web/assets/app.css`, le sélecteur de thème, le
+  favicon, les documents de design et R-OG-35. Aucune route, aucun comportement,
+  aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
+  exigence hors R-OG-13, R-OG-18, cette section et R-OG-35 ne change.
   *Check* : le recensement des contrôles (R-OG-22.4) de chaque page est inchangé
-  sauf les options du sélecteur, et aucun module hors de `orchestration/web/` et de
-  ses tests n'est modifié.
+  sauf les options du sélecteur et celles de la carte Ollama, et aucun module hors de
+  `orchestration/web/`, `orchestration/bridge.py` et de leurs tests n'est modifié.
 - R-OG-34.2 La révision SHALL commencer par une mesure. Pour chacun des dix
   thèmes de R-OG-18.1, l'`ui_designer` SHALL consigner le contraste calculé de
   chaque paire texte, contrôle, anneau de focus et jauge, et rendre la page de
@@ -1287,3 +1289,42 @@ Cette version modifie les thèmes de l'interface web et rien d'autre.
   fournisseur. La suite SHALL comporter un plant qui abaisse une paire de contraste et
   un qui retire un jeton d'un thème, chacun faisant rougir un contrôle. *Check* : les
   deux plants font échouer la suite.
+
+### 35. Une carte Ollama utilisable (R-OG-35)
+
+La carte de R-OG-13 suppose un Ollama démarré comme conteneur : sur une machine où
+Ollama tourne nativement et répond sur `127.0.0.1:11434`, elle affiche « Disabled »,
+aucune version et « No model measured », et aucune de ses actions n'est utilisable.
+Cette section fait lire Ollama lui-même à la carte.
+
+- R-OG-35.1 À chaque chargement de la page Ollama, la console SHALL interroger
+  l'Ollama qui répond sur `127.0.0.1:11434` pour sa version (`/api/version`) et ses
+  modèles (`/api/tags`), avec un délai borné et aucune adresse autre que la boucle
+  locale, qu'il ait été démarré comme conteneur ou nativement. S'il répond, la carte SHALL
+  indiquer « Enabled » avec la version qu'Ollama a rapportée. S'il ne répond pas,
+  la carte SHALL indiquer « Disabled » avec la raison en texte et SHALL ne rien envoyer
+  ailleurs. *Check* : un Ollama factice sur un port local qui répond aux deux routes
+  donne une carte activée avec sa version ; un port fermé donne une carte désactivée
+  avec sa raison ; aucune requête ne quitte la boucle locale.
+- R-OG-35.2 La liste des modèles SHALL être celle qu'Ollama rapporte : nom, taille et
+  quantification pris de sa réponse, chaque modèle étant montré même jamais mesuré. Le
+  verdict de R-OG-13.4 SHALL apparaître à côté d'un modèle une fois mesuré et « not
+  measured » avant. *Check* : une réponse factice de deux modèles rend deux lignes avec
+  leur taille, leur quantification et « not measured » ; après « Measure » le verdict
+  apparaît sur sa seule ligne.
+- R-OG-35.3 Tant qu'Ollama répond, « Measure », « Download » et « Uninstall » SHALL être
+  activés et SHALL agir après la confirmation de R-OG-13.3, et la liste SHALL être relue
+  après chaque action. Ils SHALL être désactivés avec leur raison en texte seulement
+  quand Ollama ne répond pas (R-OG-13.5). « Stop » SHALL rester désactivé, avec sa
+  raison, quand la console ne gère pas de conteneur. *Check* : contre un Ollama factice
+  chaque action a lieu une fois après une confirmation et aucune après un refus, la liste
+  reflète le résultat, et avec le factice fermé chaque action est désactivée et dit
+  pourquoi.
+- R-OG-35.4 Les lignes de l'image et du GPU SHALL montrer ce qui est mesuré et
+  `not reported` sinon, jamais un simple tiret ni une image que la machine ne fait pas
+  tourner. *Check* : avec un factice natif, les lignes de l'image et du GPU disent
+  `not reported`.
+- R-OG-35.5 Le comportement SHALL être couvert hors ligne avec un Ollama factice et sans
+  réseau. La suite SHALL comporter un plant qui fait ignorer à la carte les modèles
+  qu'Ollama rapporte et un qui active une action alors qu'Ollama ne répond pas, chacun
+  faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.
