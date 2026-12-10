@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The launch window no longer reports "The launch could not act: ok": the server now forwards the `run` and `phase` of the launch reply. The approval step reads "decision, no agent" instead of "not recorded".
+
 > **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
 
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
