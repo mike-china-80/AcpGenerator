@@ -1,14 +1,14 @@
 """`R-OG-38.3`, `R-OG-38.6`: the images a design owes, and the plant that removes one."""
 
-import sys
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
-
-import shoot  # noqa: E402
+_SPEC = importlib.util.spec_from_file_location("shoot_tool", REPO_ROOT / "tools" / "shoot.py")
+shoot = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(shoot)
 
 
 class OwedImagesTests(unittest.TestCase):

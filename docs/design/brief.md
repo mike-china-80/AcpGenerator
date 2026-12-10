@@ -1,5 +1,7 @@
 # Visual brief of the console
 
+Derived from: ### D.22 The console's themes and its run page (R-OG-18, R-OG-19)
+
 The first file the `ux_analyst` and the `ui_designer` read before any design work (`R-OG-38.2`).
 Every design decision names the line of this brief it follows. The operator owns this file;
 a role that wants to depart from it says so in its deliverable and waits for the operator.
