@@ -171,12 +171,19 @@ NO_PLAN_TOOLS = (
     "them and do not explain their absence: return the plan in your final message and any "
     "question in the OUTCOME."
 )
+#: The light model each agent offers exploration subagents (the cost rule below).
+LIGHT_MODEL = {"claude": "haiku", "vibe": "glm-4.6-flash"}
 RECONNAISSANCE_RULE = (
     "Reconnaissance: the plan SHALL carry a section \"Reconnaissance\" naming the spec clauses "
     "(file and heading), the files and functions the request touches, and the facts later steps "
-    "need, so that no later step explores again. Launch exploration subagents (Explore) with "
-    "model haiku; keep the stronger model for the consulted roles and the plan itself."
+    "need, so that no later step explores again."
 )
+LIGHT_MODEL_RULE = (
+    "Launch exploration subagents with model {model}; keep the stronger model for the "
+    "consulted roles and the plan itself."
+)
+
+
 REUSE_PLAN_RULE = (
     "The draft plan is recorded in docs/plans/run-{run_id}-plan.md. Read it first and its "
     "Reconnaissance section next; review it, correct it where it is wrong and do not rebuild "
@@ -457,6 +464,8 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
         if agent == "claude":
             sections.append(NO_PLAN_TOOLS)
         sections.append(RECONNAISSANCE_RULE)
+        if LIGHT_MODEL.get(agent):
+            sections.append(LIGHT_MODEL_RULE.format(model=LIGHT_MODEL[agent]))
         if name == "plan-review":
             sections.append(REUSE_PLAN_RULE.format(run_id=run["id"]))
         elif any(step_row["status"] == "passed" for step_row in store.history(run["id"], "plan")
