@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Exploration is underway across three parallel agents: spec sections 34-36 and pin machinery, the theme/Ollama/usage code, and prior role profiles/task docs. I'll wait for their results before drafting the plan.
+All three exploration agents are running in the background — I'll wait for their results before proceeding to the design phase.
