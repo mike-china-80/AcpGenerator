@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-You've hit your 5-hour limit · resets 6:20am (Europe/Brussels)
+Exploration is running in the background across three areas: prior plan artifacts for this run, the normative text of spec sections 34–36, and the current v2.7.0 implementation of themes/Ollama card/usage gauges. I'll continue once those come back.
