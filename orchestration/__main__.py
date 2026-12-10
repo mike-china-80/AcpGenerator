@@ -844,6 +844,15 @@ def run_steps(store, workspace, args):
                         flush=True,
                     )
                     continue
+                if status == "failed" and delivery_module.usage_limit_message(result):
+                    # A usage limit is not a defect of the step: retrying only burns the
+                    # retry budget until the limit resets. Stop and say when to resume.
+                    print(
+                        f"{step['name']}: usage limit reached ({delivery_module.usage_limit_message(result)}); "
+                        "stopping without a retry. Resume the run after the reset.",
+                        flush=True,
+                    )
+                    return 1
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1

@@ -64,6 +64,13 @@ HTML_TYPE = "text/html; charset=utf-8"
 CSS_TYPE = "text/css; charset=utf-8"
 JSON_TYPE = "application/json; charset=utf-8"
 JS_TYPE = "text/javascript; charset=utf-8"
+#: The three favicon files a page may link, each with its own type (`R-OG-34.5`).
+#: Binary, so it is served without the text rule; nothing else is reachable here.
+FAVICON_FILES = {
+    "favicon.svg": "image/svg+xml; charset=utf-8",
+    "favicon.ico": "image/x-icon",
+    "apple-touch-icon.png": "image/png",
+}
 
 # The tree this tier was installed in: the authority the pin banner measures is
 # resolved against it, never against the process's working directory.
@@ -85,6 +92,7 @@ ROUTE_TABLE = (
     ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
     ("/app.js", ("HEAD", "GET"), "asset:app.js", JS_TYPE),
+    ("/favicon/{name}", ("HEAD", "GET"), "favicon", ""),
     ("/api/profiles", ("HEAD", "GET"), "json:profiles", JSON_TYPE),
     ("/api/profiles/{id}", ("HEAD", "GET"), "json:profile", JSON_TYPE),
     ("/api/providers", ("HEAD", "GET"), "json:providers", JSON_TYPE),
@@ -334,7 +342,10 @@ def projection(target, store, params, query, context):
     if target == "providers":
         return views_json.providers(views_json.host_snapshot(context.root))
     if target == "ollama":
-        return views_json.ollama(views_json.host_snapshot(context.root))
+        return views_json.ollama(
+            views_json.host_snapshot(context.root),
+            probe=bridge.ollama_probe(*context.ollama_endpoint),
+        )
     if target == "catalogue":
         return views_json.catalogue(context.root, params["id"])
     if target == "hub_status":
@@ -829,13 +840,16 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     """
 
     agents = views_json.launch_agents()
+    # The stored readings only (`R-OG-36.6`): a load of this page starts no child.
+    readings = views_json.usage_readings(root) if root else {}
+    usage_text = {name: agent_usage_text(name, readings) for name, _avail, _why in agents}
 
     def agent_options(selected):
         return "".join(
             f'<option value="{_escape(name)}"'
             + ("" if available else " disabled")
             + (" selected" if name == selected and available else "")
-            + ">" + _escape(name)
+            + ">" + _escape(name) + f" - {_escape(usage_text[name])}"
             + ("" if available else f" - disabled: {_escape(reason)}")
             + "</option>"
             for name, available, reason in agents
@@ -1169,39 +1183,94 @@ def action_control(kind, name, label, service, size="", scope="provider"):
     )
 
 
-def usage_block(card, service):
-    """One card's usage half: a gauge per window, or the reason there is none.
+def _reset_text(window):
+    """The reset of one window: its instant in the viewer's zone, or the CLI's own words.
 
-    `R-OG-12.4` wants the percentage, its reset, the source and the time; a
-    `<meter>` carries the value natively (no inline style, `R-OG-18.3`). An
-    exhausted window prints its refusal date instead of a gauge, and a provider
-    with no reading prints the reason and draws nothing (`R-OG-17.3`).
+    A reset the console could not place is shown as the CLI wrote it (`R-OG-36.1`).
+    """
+
+    if window["reset_at"]:
+        return f" Resets {time_cell(window['reset_at'])}."
+    if window["reset"]:
+        return f" Resets {_escape(window['reset'])}, as the CLI wrote it."
+    return ""
+
+
+def usage_window_line(window):
+    """One window of a card: its label and percentage in text, the bar, its reset (`R-OG-36.2`).
+
+    The bar is a `<meter role="meter">` carrying its value; a value outside 0..100
+    draws no bar and shows the sentence as text. The label goes through `_escape`
+    like every other reading text.
+    """
+
+    label = _escape(window["name"])
+    if window["exhausted"]:
+        return (
+            f'<p class="usage exhausted" data-window="{label}">'
+            f"{label} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
+        )
+    percent = _escape(window["percent"])
+    if not window["in_range"]:
+        return (
+            f'<p class="usage out-of-range" data-window="{label}">'
+            f"{label}: {percent}% used. Outside 0 to 100, so no gauge is drawn."
+            f"{_reset_text(window)}</p>"
+        )
+    return (
+        f'<p class="usage" data-window="{label}">{label}: {percent}% used '
+        f'<meter role="meter" min="0" max="100" value="{percent}">{percent}%</meter>'
+        f"{_reset_text(window)}</p>"
+    )
+
+
+def agent_usage_text(kind, readings):
+    """The usage an agent of the launch window shows, as one line of text (`R-OG-36.6`).
+
+    The most consumed window of the agent's stored reading, with its label and
+    percentage (an exhausted window is 100 percent). At or above 80 percent the line
+    carries a warning in text; the launch stays possible. An agent with no reading
+    shows `usage not reported` and no number. The reading is the one the Providers
+    page stored, so a load of the launch window starts no child.
+    """
+
+    slug = views_json.AGENT_PROVIDER.get(kind)
+    if slug is None:
+        return "usage not reported"
+    summary = views_json.reading_summary(readings.get(slug), slug)
+    best = views_json.most_consumed_window(summary)
+    if best is None:
+        return "usage not reported"
+    window, value = best
+    text = f"{window['name']}: " + (
+        "exhausted" if window["exhausted"] else f"{value}% used"
+    )
+    if value >= views_json.USAGE_WARNING_PERCENT:
+        text += " - warning: at or above 80 percent of this window"
+    return text
+
+
+def usage_block(card, service):
+    """One card's usage half: the CLI version, the notices, a gauge per window (`R-OG-36`).
+
+    `R-OG-12.4` wants the percentage, its reset, the source and the time. The
+    notices of the report (the sign-in warning, `R-OG-36.3`) are text. An exhausted
+    window prints its refusal date instead of a gauge, and a provider with no reading
+    prints the reason and draws nothing (`R-OG-17.3`).
     """
 
     usage = card["usage"]
-    lines = []
+    lines = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
     if usage["windows"]:
         lines.append(
             f'<p class="usage-source">Read from {_escape(usage["source"])} '
-            f'at {_escape(usage["read_at"])}.</p>'
+            f'at {time_cell(usage["read_at"])}.</p>'
         )
+    for notice in usage["notices"]:
+        lines.append(f'<p class="usage-notice">{_escape(notice)}</p>')
     for window in usage["windows"]:
-        name = _escape(window["name"])
-        if window["exhausted"]:
-            lines.append(
-                f'<p class="usage exhausted" data-window="{name}">'
-                f"{name} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
-            )
-            continue
-        lines.append(
-            f'<p class="usage" data-window="{name}">{name} '
-            f'<meter min="0" max="100" value="{_escape(window["percent"])}">'
-            f'{_escape(window["percent"])}%</meter> '
-            f'{_escape(window["percent"])}% used'
-            + (f', resets {_escape(window["reset"])}' if window["reset"] else "")
-            + ".</p>"
-        )
-    if not usage["windows"]:
+        lines.append(usage_window_line(window))
+    if not usage["windows"] and usage["reason"]:
         lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
     estimate = card["estimate"]
     if estimate is not None:
@@ -1332,26 +1401,46 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
 
 
-def render_ollama_page(snapshot, measured, authority, verdict, service=None):
-    """The local model card: state, address, models and their actions (`13`).
+def ollama_gate(service, card):
+    """The state the card's model controls render from (`R-OG-35.3`, `R-OG-13.5`).
 
-    Each model carries its size and quantization, the verdict a Measure got (or
-    the seeded one), and its own Measure, Download and Uninstall control
-    (`R-OG-13.3`, `13.4`). Every control is disabled with its reason when the
-    write service cannot act (`R-OG-13.5`); none is a `not in this build` row.
+    Two independent limbs: the write service (`service_state`) and the Ollama that
+    answers on loopback (the card's ``enabled``). Both must hold for a control to
+    act; when both fail the write service's reason is the one shown, so the
+    sentence of `R-OG-13.5` still holds.
+    """
+
+    state, reason = service
+    if state != SERVICE_AVAILABLE:
+        return service
+    if not card["enabled"]:
+        return (SERVICE_UNAVAILABLE, card["reason"])
+    return service
+
+
+def render_ollama_page(snapshot, measured, authority, verdict, service=None, probe=None):
+    """The local model card: state, address, models and their actions (`13`, `35`).
+
+    ``probe`` is the reply the console got from the Ollama on loopback for this
+    load (`R-OG-35.1`), ``None`` when it did not answer. Each model carries its
+    size and quantization as Ollama reported them, and the verdict a Measure got
+    (`not measured` before). Measure, Download and Uninstall are enabled while
+    Ollama answers and the write service acts; each is otherwise disabled with its
+    reason in text (`R-OG-35.3`). Stop stays disabled with its reason (`R-OG-14.5`).
     """
 
     service = SERVICE_DISABLED if service is None else service
-    card = views_json.ollama(snapshot, measured)
+    card = views_json.ollama(snapshot, measured, probe)
+    gate = ollama_gate(service, card)
     rows = []
     for model in card["models"]:
         controls = " ".join((
-            action_control("measure", model["name"], "Measure", service, scope="model"),
+            action_control("measure", model["name"], "Measure", gate, scope="model"),
             action_control(
-                "download", model["name"], "Download", service, model["size"],
+                "download", model["name"], "Download", gate, model["size"],
                 scope="model",
             ),
-            action_control("uninstall", model["name"], "Uninstall", service, scope="model"),
+            action_control("uninstall", model["name"], "Uninstall", gate, scope="model"),
         ))
         rows.append(
             "<tr>"
@@ -1359,15 +1448,22 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None):
             f"<td>{_escape(model['size'])}</td>"
             f"<td>{_escape(model['quantization'])}</td>"
             f"<td>{_escape(model['scope'])}</td>"
-            f"<td>{_escape(model['state'])}</td>"
+            f"<td>{_escape(model['verdict'])}</td>"
             f'<td class="model-actions">{controls}</td>'
             "</tr>"
         )
     enabled = "Enabled" if card["enabled"] else "Disabled"
+    reason = (
+        "" if card["enabled"]
+        else f'<p class="reason">Disabled: {_escape(card["reason"])}</p>'
+        + ('<p class="reason">The rows are the models recorded before; Ollama did not '
+           "report them on this load.</p>" if rows else "")
+    )
     body = (
         f"<h2>Ollama ({_escape(enabled)})</h2>"
-        f"<p>Image {_escape(card['image'])}, version {_escape(card['version'])}, "
-        f"GPU {_escape(card['gpu'])}.</p>"
+        + reason
+        + f"<p>Ollama version {_escape(card['version'])}.</p>"
+        f"<p>Image {_escape(card['image'])}, GPU {_escape(card['gpu'])}.</p>"
         f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
         "on loopback only: Ollama has no authentication.</p>"
         '<p><button type="button" data-action="stop" data-scope="model" '
@@ -1378,9 +1474,9 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None):
         "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Model</th><th scope="col">Size</th>'
         '<th scope="col">Quantization</th><th scope="col">Scope</th>'
-        '<th scope="col">State</th><th scope="col">Actions</th>'
+        '<th scope="col">Verdict</th><th scope="col">Actions</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="6">No model measured.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="6">No model reported.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
@@ -1803,10 +1899,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         return origin == f"http://{self.server.authority}"
 
     def _send(self, status, body, content_type=HTML_TYPE, extra=()):
-        self._restore_timeout()
         # Printable text only reaches the page (`R-OG-30.3`); the bytes are UTF-8 and
         # the `charset=utf-8` of every content type says so (`R-OG-30.1`).
-        payload = textsafe.printable(body).encode("utf-8")
+        self._write(status, textsafe.printable(body).encode("utf-8"), content_type, extra)
+
+    def _send_bytes(self, status, payload, content_type, extra=()):
+        """Binary payloads (the favicon files) are sent as they are: no text rule."""
+
+        self._write(status, payload, content_type, extra)
+
+    def _write(self, status, payload, content_type, extra):
+        self._restore_timeout()
         self.send_response(status)
         for name, value in HEADERS:
             self.send_header(name, value)
@@ -1838,6 +1941,22 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _body(self, row):
         name = row[2].split(":", 1)[1]
         return (ASSETS / name).read_text(encoding="utf-8")
+
+    def _serve_favicon(self, params):
+        """One of the three favicon files, or `404` for any other name (`R-OG-34.5`)."""
+
+        name = params.get("name", "")
+        content_type = FAVICON_FILES.get(name)
+        if content_type is None:
+            self._send(404, BODY_NOT_FOUND)
+            return
+        try:
+            payload = (ASSETS / name).read_bytes()
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            self._send(503, BODY_UNAVAILABLE)
+            return
+        self._send_bytes(200, payload, content_type)
 
     def _serve_page(self, row, params):
         """One document of the seven, from one opener, escaped field by field."""
@@ -1883,6 +2002,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 snapshot, views_json.measurements(self.server.root),
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
+                probe=bridge.ollama_probe(*self.server.ollama_endpoint),
             ))
             return
         try:
@@ -2116,6 +2236,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._drain_body()
             self._send(405, BODY_METHOD, extra=(("Allow", allow_header(row)),))
             return
+        if row[2] == "favicon":
+            self._serve_favicon(params)
+            return
         if row[2].startswith("json:"):
             self._serve_json(row, params, parse_query(self.path))
             return
@@ -2230,6 +2353,9 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     # `docs/plans/run-<RUN_ID>-plan.md` resolves against the tree the tier was
     # installed in rather than against the process's working directory.
     server.workspace = REPO_ROOT
+    # The loopback endpoint the Ollama card probes on each load (`R-OG-35.1`); a
+    # test names a stub or a closed port here, and nothing else reaches a probe.
+    server.ollama_endpoint = (bridge.OLLAMA_HOST, bridge.OLLAMA_PORT)
     return server
 
 

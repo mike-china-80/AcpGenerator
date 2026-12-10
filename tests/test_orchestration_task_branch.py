@@ -650,6 +650,16 @@ class LaunchFieldTests(unittest.TestCase):
         self.assertEqual(reply["reason"], bridge.REFUSAL_BRANCH)
 
 
+def count_runs(workspace):
+    """How many runs the store of `workspace` holds, with its connection closed again."""
+
+    store = Store(workspace / ".acp-orchestrator")
+    try:
+        return len(store.list_runs())
+    finally:
+        store.close()
+
+
 class ConsoleWiringTests(unittest.TestCase):
     """`R-OG-21.1`: **the console's own call** creates the branch before step one.
 
@@ -667,6 +677,7 @@ class ConsoleWiringTests(unittest.TestCase):
         self.workspace = Path(self.directory.name)
         (self.workspace / "AGENTS.md").write_text("# fixture\n", encoding="utf-8")
         self.store = Store(self.workspace / ".acp-orchestrator")
+        self.addCleanup(self.store.close)
 
     def launch(self, request="release v2.6.0", begin=None):
         """Run the console's `create` on this fixture and answer (code, row, stub)."""
@@ -685,7 +696,7 @@ class ConsoleWiringTests(unittest.TestCase):
                     "request": text,
                     "run_id": run_id,
                     "name": name,
-                    "runs_here": len(Store(workspace / ".acp-orchestrator").list_runs()),
+                    "runs_here": count_runs(workspace),
                 })
                 return {"branch": f"task/{run_id}", "branch_source": "derived"}
 

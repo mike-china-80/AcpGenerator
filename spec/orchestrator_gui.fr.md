@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes (R-OG-34), une carte Ollama utilisable (R-OG-35) et des jauges d'usage qui lisent (R-OG-36). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Rien d'autre ne change : aucune route, et aucun contrôle autre que le sélecteur de thème et ceux de la carte Ollama. |
+| `v2.7.1` | 2026-12-10 | La demande de la version v2.7.1 : une révision des thèmes (R-OG-34), une carte Ollama utilisable (R-OG-35) et des jauges d'usage qui lisent (R-OG-36). Les dix thèmes sont mesurés, chaque paire en échec est réparée, les jetons sont définis une seule fois, la page reçoit un favicon, et des thèmes candidats (certains tirés du contexte du projet) sont proposés à l'opérateur. Rien d'autre ne change : aucune route autre que la route de favicon de `R-OG-34.5`, et aucun contrôle autre que le sélecteur de thème et ceux de la carte Ollama. L'amendement de cette version est `S1-59` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.7.0` | 2026-12-09 | La demande de la version v2.7.0 : l'étape d'implémentation exécute les tâches indépendantes en parallèle, un agent développeur par tâche dans son propre worktree et sa sous-branche, jusqu'à une limite par run (20 par défaut), fusionnées une à une dans la branche de tâche, le Project Lead résolvant les conflits (R-OG-23), et un run peut cibler un autre projet git enregistré, avec les profils de la console surchargeables et la version lue dans le fichier `VERSION` du projet (R-OG-24), l'autorité de version passe à cette spécification (R-OG-25) et la vérification est plus rapide : contrôles par tâche, suite répartie par tranches et revues en parallèle (R-OG-26), et toute heure affichée par les pages est dans le fuseau du système du lecteur (R-OG-27) et la transcription lisible ne montre aucune ligne d'attente (R-OG-28), et la fenêtre de lancement peut livrer à la fin, par défaut (R-OG-29), l'UTF-8 est la norme partout (R-OG-30), et la page de lancement n'a rien de désactivé faute de preuve (R-OG-31), Claude peut exécuter des étapes comme agent (R-OG-32), et deux spécialistes du design, un analyste UX et un designer UI, remplacent le product designer (R-OG-33). L'autorité de version passe à ce fichier avec l'amendement `S1-57` de `old_spec/acpgen_and_monitor.spec`, et la norme UTF-8 sans repli ASCII est inscrite avec `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | La demande de la version v2.6.0 : chaque champ de modèle est une liste déroulante alimentée par le catalogue de l'agent (R-OG-20.5), une section repliée donne à chaque rôle son agent et son modèle (R-OG-20.6, R-OG-20.7), toute nouvelle demande commence par créer sa branche de tâche (R-OG-21), les contrôles marchent et les pages tiennent (R-OG-22, `S1-56`), la lecture d'utilisation se fait à chaque chargement de la page Fournisseurs (R-OG-17.1), Claude est toujours listé (R-OG-12.8) et une demande d'arrêt ferme toujours le run (R-OG-16.5). Le profil du product designer est réécrit sur autorisation de l'opérateur. |
 | `v2.5.0` | 2026-12-08 | La demande de la version v2.5.0 : les actions de la page marchent sur cet hôte (R-OG-16), l'utilisation est lue d'abord dans la CLI du fournisseur (R-OG-17), « Test » et les actions de modèle Ollama agissent (R-OG-12.4-12.6, R-OG-13.3-13.5), dix thèmes sont proposés (R-OG-18), la page d'un run montre ses étapes, un transcript lisible et son plan (R-OG-19), et une fenêtre de lancement choisit un agent et un modèle par étape (R-OG-20). Le jeu d'amendements de l'autorité est `S1-42` à `S1-48`, en trois écritures : `S1-42` à `S1-46` au premier incrément, `S1-47` quand `orchestration/web/document.py` est arrivé, et `S1-48` à la fin ; le texte de travail précise aussi qu'une étape est une ligne de la table `steps` et qu'une phase est le `dev` ou le `prod` du run. |
@@ -1243,8 +1243,8 @@ section 35 et les jauges d'usage de la section 36, et rien d'autre.
 
 - R-OG-34.1 La version SHALL se limiter aux thèmes, à la carte Ollama et aux jauges
   d'usage : les jetons de couleur de `orchestration/web/assets/app.css`, le sélecteur
-  de thème, le favicon, les documents de design, R-OG-35 et R-OG-36. Aucune route, aucun comportement,
-  aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
+  de thème, le favicon, les documents de design, R-OG-35 et R-OG-36. Aucune route autre que la route de favicon
+  `/favicon/<name>` de R-OG-34.5, aucun comportement, aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
   exigence hors R-OG-13, R-OG-17, R-OG-18, cette section, R-OG-35 et R-OG-36 ne change.
   *Check* : le recensement des contrôles (R-OG-22.4) de chaque page est inchangé
   sauf les options du sélecteur et celles de la carte Ollama, et aucun module hors de
@@ -1373,8 +1373,7 @@ Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fen�
   inventé. *Check* : un factice sans commande d'usage rend la raison et aucun meter.
 - R-OG-36.6 La fenêtre de lancement SHALL montrer, à côté de chaque agent qu'elle
   propose, le pourcentage d'usage de la fenêtre la plus consommée que la lecture de cet
-  agent contient (R-OG-36.1), en texte avec son libellé et son heure de
-  réinitialisation, par exemple `Current week (all models): 27% used`. À 80 pour cent ou
+  agent contient (R-OG-36.1), en texte avec son libellé, par exemple `Current week (all models): 27% used`. À 80 pour cent ou
   plus, la ligne SHALL porter un avertissement en texte et le lancement SHALL rester
   possible ; un agent sans lecture montre `usage not reported` et aucun nombre. La lecture
   est celle que la page Providers a stockée et un chargement de la fenêtre de lancement
@@ -1386,3 +1385,68 @@ Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fen�
   sans fournisseur. La suite SHALL comporter un plant qui fait perdre une fenêtre au
   parseur et un qui dessine une jauge pour une valeur que le rapport n'a pas donnée,
   chacun faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.
+
+### 37. Limites d'usage et fichier de plan (R-OG-37)
+
+Un run de la version v2.7.1 a épuisé son quota de cinq heures et a continué : la réponse
+de l'agent « You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels) » comptait
+comme un échec ordinaire, si bien que la boucle de reprises relançait l'étape environ
+toutes les deux secondes jusqu'à épuisement de son budget, et chaque échec écrivait cette
+phrase par-dessus le fichier de plan du run, de sorte que la revue suivante devait
+reconstruire un plan qui existait déjà.
+
+- R-OG-37.1 Une étape dont le résultat indique que la limite d'usage de l'agent est
+  atteinte (une ligne `You've hit your <fenêtre> limit` avec l'heure de réinitialisation
+  donnée par l'agent) SHALL arrêter le run avec le statut de sortie 1, SHALL nommer cette
+  ligne et inviter l'opérateur à reprendre après la réinitialisation, et SHALL NOT
+  consommer une reprise de `--max-retries`. *Check* : une étape factice qui répond cette
+  ligne termine le run aussitôt, son compte de reprises inchangé, et une étape en échec
+  avec tout autre message est toujours relancée.
+- R-OG-37.2 Un avis de limite d'usage SHALL NOT être écrit comme plan du run
+  (`docs/plans/run-<id>-plan.md`) et SHALL NOT créer de commit : le plan déjà enregistré
+  reste octet pour octet tel qu'il était. *Check* : après qu'une étape `plan` a rendu un
+  plan, une étape ultérieure qui rend l'avis de limite laisse le fichier inchangé et la
+  branche sans nouveau commit.
+- R-OG-37.3 Le comportement SHALL être couvert hors ligne, sans agent. La suite SHALL
+  comporter un plant qui fait relancer la console sur un avis de limite d'usage et un qui
+  laisse l'avis écraser le plan, chacun faisant rougir un contrôle. *Check* : les deux
+  plants font échouer la suite.
+
+### 38. Une refonte visuelle que l'opérateur peut juger (R-OG-38)
+
+Les pages de la console s'affichent avec les styles par défaut du navigateur : le
+formulaire de lancement est une colonne de champs sans style dont le bouton est sous la
+ligne de flottaison, un run est une ligne de texte, et deux relecteurs ont signé le design
+sans que personne ait regardé une page rendue. La demande de la v2.7.1 interdisait tout
+changement au-delà du contraste des thèmes, si bien que les rôles ne pouvaient pas faire
+mieux. Cette section permet à une demande de réclamer une refonte et dit comment elle est jugée.
+
+- R-OG-38.1 Une demande PEUT réclamer une refonte visuelle de pages nommées ; le « rien
+  d'autre ne change » d'une version antérieure ne la lie pas. Une refonte SHALL définir un
+  langage visuel unique en jetons (une échelle d'espacement 4/8 px, une échelle de rayons,
+  trois niveaux d'élévation au plus, des pastilles d'état portant un mot) et l'appliquer à
+  chaque page qu'elle nomme. *Check* : la feuille de style définit chaque jeton une fois
+  et les pages nommées les utilisent, sans page restée dans l'aspect par défaut du
+  navigateur.
+- R-OG-38.2 Le travail de design SHALL partir de `docs/design/brief.md`, et chaque
+  décision SHALL nommer la référence ou la ligne du brief qu'elle suit. Un rôle qui
+  s'écarte du brief SHALL le dire et attendre l'opérateur. *Check* : la note de design cite
+  le brief pour chaque décision.
+- R-OG-38.3 Un design SHALL n'être signé qu'avec le PNG de chaque page modifiée à 320,
+  768, 1024, 1440 et 2560 px CSS produit par `python tools/shoot.py`, ouvert et regardé par
+  le rôle qui signe, avec au moins deux tours enregistrés de rendu, critique et correction.
+  *Check* : les images existent pour chaque page modifiée et chaque largeur, et la note
+  consigne les deux tours.
+- R-OG-38.4 Chaque tâche principale SHALL avoir un budget dans
+  `docs/design/journeys.json` : les contrôles rencontrés avant son action principale,
+  `current` et `target`. Le compte SHALL NOT dépasser `current`, et une refonte SHALL le
+  faire descendre vers `target`. *Check* : `tests/test_web_journeys.py` passe, et une page
+  où vingt contrôles de plus précèdent l'action principale le fait échouer.
+- R-OG-38.5 Une refonte SHALL garder WCAG 2.2 AA dans les dix thèmes (R-OG-18.3,
+  R-OG-34) et les cinq largeurs sans barre de défilement horizontale. *Check* : les paires
+  de contraste de chaque thème passent et le rendu à 320 px n'a aucun débordement
+  horizontal.
+- R-OG-38.6 Le comportement SHALL être couvert hors ligne. La suite SHALL comporter un
+  plant qui fait dépasser son budget au compte de contrôles d'une tâche et un qui retire
+  l'image d'une page, chacun faisant rougir un contrôle. *Check* : les deux plants font
+  échouer la suite.

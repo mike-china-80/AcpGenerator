@@ -1,29 +1,28 @@
 /* The console's only stylesheet: one local file, no import, no web font.
  *
- * The declared token pairs of `R-OG-4.5` are written out below, in the comment
- * form the in-process accessibility check parses: a token name, the word `on`,
- * a second token name, then `text` or `non-text`. A pair that does not reach its
- * ratio is a defect of this file, not of the check: 4.5:1 for text and 3:1 for a
- * non-text boundary (WCAG 2.2 AA, 1.4.3 and 1.4.11).
+ * The declared token pairs of `R-OG-4.5` and `R-OG-34.2` are written out in the
+ * comment form the in-process accessibility check parses: a token name, the word
+ * `on`, a second token name, then `text` or `non-text`. A pair that does not reach
+ * its ratio is a defect of this file, not of the check: 4.5:1 for text and 3:1 for
+ * a non-text boundary (WCAG 2.2 AA, 1.4.3 and 1.4.11).
  *
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+ * Seven tokens, each defined once per theme (`R-OG-34.3`): `--ink` and `--paper`
+ * carry text, `--rule` a boundary, `--accent` a link and a heading rule, `--focus`
+ * the focus ring, `--meter-fill` the filled part of a usage gauge and `--meter-track`
+ * its unfilled part. `--focus` and `--meter-fill` repeat the `--accent` value and
+ * `--meter-track` the `--rule` value, as literals, so every block carries six
+ * hexadecimal values and the check reads them.
  */
 
-:root {
-  color-scheme: light;
-  --ink: #1b1b1b;
-  --paper: #ffffff;
-  --rule: #6b6b6b;
-  --accent: #0b4f8a;
-}
+/* The ten themes (`R-OG-18.1`, `R-OG-34`). The default with no choice follows the
+ * system (`R-OG-18.2`) and is emitted before the ten explicit blocks. Each explicit
+ * block redefines all seven tokens and declares its own `color-scheme`, so no theme
+ * inherits a colour from another and the browser paints its widgets to match.
+ *
+ * Source level only: painted pixels are `BLK-WEB-RENDER` (`RS-264`); the ratios are
+ * the declared ones, computed by `tests/test_web_themes.py`.
+ */
 
-/* No choice made: follow the system (`R-OG-18.2`). Emitted **before** the ten
- * explicit blocks so a stored choice wins by cascade order as well as by
- * attribute. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
@@ -31,33 +30,24 @@
     --paper: #101010;
     --rule: #8a8a8a;
     --accent: #7cc4ff;
+    --focus: #7cc4ff;
+    --meter-fill: #7cc4ff;
+    --meter-track: #8a8a8a;
   }
 }
 
-
-/* The ten themes (`R-OG-18.1`). `:root` carries Light, one `prefers-color-scheme`
- * block carries Dark for a reader who has made no choice (`R-OG-18.2`), and the
- * ten `[data-theme]` blocks below it carry the explicit choice - each redefines
- * every token, so no theme can inherit a colour from another, and each declares
- * its own `color-scheme`, so the browser paints scrollbars and widgets to match.
- *
- * Source level only: painted pixels are `BLK-WEB-RENDER` (`RS-264`), and the
- * ratios below are the declared ones, computed by `tests/test_web_themes.py`.
- */
-
-/* theme: light */
 /* theme: light (Light) */
+:root,
 [data-theme="light"] {
   color-scheme: light;
   --ink: #1b1b1b;
   --paper: #ffffff;
   --rule: #6b6b6b;
   --accent: #0b4f8a;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #0b4f8a;
+  --meter-fill: #0b4f8a;
+  --meter-track: #6b6b6b;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: dark (Dark) */
@@ -67,11 +57,10 @@
   --paper: #101010;
   --rule: #8a8a8a;
   --accent: #7cc4ff;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #7cc4ff;
+  --meter-fill: #7cc4ff;
+  --meter-track: #8a8a8a;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: light-high-contrast (Light high contrast) */
@@ -81,11 +70,10 @@
   --paper: #ffffff;
   --rule: #000000;
   --accent: #003a70;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #003a70;
+  --meter-fill: #003a70;
+  --meter-track: #000000;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: dark-high-contrast (Dark high contrast) */
@@ -95,11 +83,10 @@
   --paper: #000000;
   --rule: #ffffff;
   --accent: #9fd0ff;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #9fd0ff;
+  --meter-fill: #9fd0ff;
+  --meter-track: #ffffff;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: sand (Sand) */
@@ -109,11 +96,10 @@
   --paper: #f5ecd7;
   --rule: #8a7a5c;
   --accent: #7a4b12;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #7a4b12;
+  --meter-fill: #7a4b12;
+  --meter-track: #8a7a5c;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: slate (Slate) */
@@ -123,11 +109,10 @@
   --paper: #eceff3;
   --rule: #6f7b8a;
   --accent: #1f4e79;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #1f4e79;
+  --meter-fill: #1f4e79;
+  --meter-track: #6f7b8a;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: forest (Forest) */
@@ -137,11 +122,10 @@
   --paper: #eaf3e8;
   --rule: #5d7a5a;
   --accent: #1f5c2e;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #1f5c2e;
+  --meter-fill: #1f5c2e;
+  --meter-track: #5d7a5a;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: ocean (Ocean) */
@@ -151,11 +135,10 @@
   --paper: #e6f0f5;
   --rule: #56788a;
   --accent: #0b4f6c;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #0b4f6c;
+  --meter-fill: #0b4f6c;
+  --meter-track: #56788a;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: plum (Plum) */
@@ -165,11 +148,10 @@
   --paper: #f3eaf2;
   --rule: #7d5f80;
   --accent: #6a1b6d;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #6a1b6d;
+  --meter-fill: #6a1b6d;
+  --meter-track: #7d5f80;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: ember (Ember) */
@@ -179,13 +161,11 @@
   --paper: #f8ece4;
   --rule: #8d5a3c;
   --accent: #8a2b0b;
- * contrast pairs:
- *   --ink on --paper text
- *   --accent on --paper text
- *   --paper on --accent text
- *   --rule on --paper non-text
+  --focus: #8a2b0b;
+  --meter-fill: #8a2b0b;
+  --meter-track: #8d5a3c;
+  /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
-
 
 body {
   margin: 0 auto;
@@ -334,6 +314,24 @@ p.reason {
 
 meter {
   vertical-align: middle;
+  background: var(--meter-track);
+  accent-color: var(--meter-fill);
+  color: var(--meter-fill);
+}
+
+meter::-webkit-meter-bar {
+  background: var(--meter-track);
+  border: 0;
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  background: var(--meter-fill);
+}
+
+meter::-moz-meter-bar {
+  background: var(--meter-fill);
 }
 
 p.usage,
@@ -439,7 +437,7 @@ textarea:focus-visible,
 select:focus-visible,
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 

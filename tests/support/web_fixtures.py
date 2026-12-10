@@ -19,6 +19,8 @@ import atexit
 import gc
 import hashlib
 import http.client
+import http.server
+import json
 import os
 import socket
 import sqlite3
@@ -297,6 +299,45 @@ def read_run_ids(root):
         store.close()
 
 
+def ollama_stub_answers(cells=None, version="0.40.21"):
+    """What a stub Ollama answers on `/api/version` and `/api/tags` (`R-OG-35.1`).
+
+    ``cells`` are ``(name, size, quantization)`` rows, the size written as the
+    card shows it (``"4.7 GB"``) and sent as the bytes Ollama reports.
+    """
+
+    import support.contracts as contracts
+
+    rows = contracts.OLLAMA_MODEL_CELLS if cells is None else cells
+    models = []
+    for name, size, quantization in rows:
+        gigabytes = float(size.split()[0])
+        models.append({
+            "name": name,
+            "model": name,
+            "size": int(round(gigabytes * 1_000_000_000)),
+            "details": {"quantization_level": quantization},
+        })
+    return {"/api/version": {"version": version}, "/api/tags": {"models": models}}
+
+
+def contract_probe(cells=None, version="0.40.21"):
+    """The probe a card reads from the contract's models, in `bridge.ollama_probe`'s shape."""
+
+    answers = ollama_stub_answers(cells, version)
+    return {
+        "version": version,
+        "models": [
+            {
+                "name": model["name"],
+                "size": f"{model['size'] / 1_000_000_000:.1f} GB",
+                "quantization": model["details"]["quantization_level"],
+            }
+            for model in answers["/api/tags"]["models"]
+        ],
+    }
+
+
 class RunningServer:
     """One seeded root, one loopback server on a free port, one thread.
 
@@ -320,13 +361,22 @@ class RunningServer:
     """
 
     def __init__(self, runs=2, build=None, running=True, questions=True,
-                 seed_request="seed the console state", verbose=False):
+                 seed_request="seed the console state", verbose=False, ollama=None):
+        # ``ollama`` is a :class:`LoopbackOllama` (closed with this server), a
+        # ``(host, port)`` pair, or ``None`` for a port nothing listens on.
+        self._stub = ollama if isinstance(ollama, LoopbackOllama) else None
+        if self._stub is not None:
+            ollama = ("127.0.0.1", self._stub.port)
         self.root = new_root() / "state"
         self._seed = (runs, build, running, questions, seed_request)
         self._plant()
         self.server = web_server.build_server(
             self.root, 0, allow_degraded=True, verbose=verbose
         )
+        # The Ollama card probes this endpoint on each load (`R-OG-35.1`). A suite
+        # run is offline and never reads the host's own Ollama: the default is a
+        # port nothing listens on, and a test names its stub when it wants one.
+        self.server.ollama_endpoint = ollama or ("127.0.0.1", closed_loopback_port())
         self.port = self.server.server_address[1]
         self.authority = self.server.authority
         self.origin = f"http://{self.authority}"
@@ -362,7 +412,8 @@ class RunningServer:
             return (
                 response.status,
                 dict(response.getheaders()),
-                response.read().decode("utf-8"),
+                # The favicon files are binary: their status is what a crawl checks.
+                response.read().decode("utf-8", errors="replace"),
             )
         finally:
             connection.close()
@@ -409,6 +460,16 @@ class RunningServer:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=10)
+        if self._stub is not None:
+            self._stub.close()
+
+
+def closed_loopback_port():
+    """A loopback port nothing listens on: bound once, read, and released."""
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def write_transcript(root, run_id, step, attempt, entries=None, extra_lines=()):
@@ -677,7 +738,10 @@ HOST_TOKENS_FIGURE = "1234567"
 HOST_PROVIDERS = {
     "anthropic": {"version": "2.4.1", "connected": True, "auth": "api_key",
                   "key_present": True},
-    "google": {"version": "", "connected": False, "auth": "api_key", "key_present": False},
+    # Installed but not signed in: the one card that reads "Ready for agents" whatever the
+    # host's PATH holds, because the snapshot states the fact instead of the detection.
+    "google": {"version": "", "connected": False, "auth": "api_key", "key_present": False,
+               "installed": True},
     "openai": {"version": "0.51.0", "connected": True, "auth": "subscription"},
     "mistral": {"version": "3.1.0", "connected": True, "auth": "api_key",
                 "key_present": True},
@@ -747,3 +811,61 @@ def hostile_run(root):
         connection.commit()
     finally:
         connection.close()
+
+
+class LoopbackOllama:
+    """A stub of the local model's interface, on a free loopback port."""
+
+    def __init__(self, answers=None, status=200):
+        self.answers = answers or {}
+        self.status = status
+        self.requests = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802 - the library's own name
+                outer._record_and_answer(self, "GET")
+
+            def do_POST(self):  # noqa: N802
+                outer._record_and_answer(self, "POST")
+
+            def do_DELETE(self):  # noqa: N802
+                outer._record_and_answer(self, "DELETE")
+
+            def log_message(self, fmt, *args):
+                return
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        """Stop the stub's thread and release its port."""
+
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=10)
+
+    def _record_and_answer(self, handler, method):
+        length = int(handler.headers.get("Content-Length") or 0)
+        body = handler.rfile.read(length) if length else b""
+        self.requests.append((method, handler.path, body))
+        if self.status != 200:
+            handler.send_response(self.status)
+            handler.send_header("Location", "http://example.com/")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+            return
+        answer = self.answers.get(handler.path, {})
+        payload = json.dumps(answer).encode("utf-8")
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/json")
+        handler.send_header("Content-Length", str(len(payload)))
+        handler.end_headers()
+        handler.wfile.write(payload)
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)

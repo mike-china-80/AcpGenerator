@@ -46,6 +46,8 @@ OLLAMA_MODEL_CELLS = (
     ("llama3:8b-instruct", "4.7 GB", "Q4_K_M"),
     ("mistral:7b-text", "4.1 GB", "Q4_0"),
 )
+# The version a stub Ollama reports on loopback (`R-OG-35.1`), with the models above.
+OLLAMA_STUB_VERSION = "0.40.21"
 
 # The minimal environment a launched child receives (`R-OG-11.3`, `L13`): no key,
 # no console variable, nothing the process did not name.
@@ -117,8 +119,9 @@ THEMES = (
 )
 THEME_OPTIONS = ("system",) + THEMES
 
-# The four tokens every theme block redefines (`R-OG-18.3`'s contrast subjects).
-THEME_TOKENS = ("ink", "paper", "rule", "accent")
+# The seven tokens every theme block redefines (`R-OG-18.3`, `R-OG-34.3`): the four
+# of the text and boundary pairs, the focus ring and the two parts of a gauge.
+THEME_TOKENS = ("ink", "paper", "rule", "accent", "focus", "meter-fill", "meter-track")
 
 # The five steps the launch form picks for (`R-OG-20.2`) and the two agents this
 # console can drive itself (`R-OG-20.4`).
@@ -130,5 +133,5 @@ CONTROL_DOCUMENTS = ("/launch",)
 
 # The authority's own counts at the `v2.5.0` pin (`S1-48`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 58
+LAST_S1_ITEM = 59
 LAST_REQUIREMENT = "R-A-62"

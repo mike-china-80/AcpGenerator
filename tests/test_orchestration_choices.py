@@ -409,7 +409,9 @@ class RoleChoiceTests(unittest.TestCase):
                     f"# {role}\n", encoding="utf-8"
                 )
             stderr = io.StringIO()
-            with mock.patch.object(sys, "stderr", stderr):
+            with mock.patch.object(sys, "stderr", stderr), mock.patch.object(
+                main_module, "agent_server_command", lambda kind: "/usr/bin/vibe-acp"
+            ):
                 code = main_module.main(
                     ["start", "spec/orchestrator_gui.md",
                      "--role", "developer:qwen:sonnet"],
@@ -421,12 +423,12 @@ class RoleChoiceTests(unittest.TestCase):
             self.assertEqual(
                 lines[0], f"Error: {state.ROLE_PAIR_REFUSAL.format(kind='qwen')}"
             )
-            self.assertEqual(
-                sqlite3.connect(workspace / ".acp-orchestrator" / "state.sqlite3")
-                .execute("select count(*) from runs").fetchone()[0],
-                0,
-                "no run row exists beside the refusal",
-            )
+            connection = sqlite3.connect(workspace / ".acp-orchestrator" / "state.sqlite3")
+            try:
+                count = connection.execute("select count(*) from runs").fetchone()[0]
+            finally:
+                connection.close()
+            self.assertEqual(count, 0, "no run row exists beside the refusal")
 
     def test_the_delegated_prompt_carries_the_role_block(self):
         run_id = self.create({"architect": ("codex", "large-1")})

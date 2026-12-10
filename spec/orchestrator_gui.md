@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes (R-OG-34), a usable Ollama card (R-OG-35) and usage gauges that read (R-OG-36). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. Nothing else changes: no route, and no control other than the theme picker and the Ollama card's. |
+| `v2.7.1` | 2026-12-10 | The request of release v2.7.1: a revision of the themes (R-OG-34), a usable Ollama card (R-OG-35) and usage gauges that read (R-OG-36). The ten themes are measured, every failing pair is repaired, the tokens are defined once, the page gets a favicon, and candidate themes (some drawn from the project's context) are offered for the operator to adopt. Nothing else changes: no route other than the favicon route of `R-OG-34.5`, and no control other than the theme picker and the Ollama card's. The amendment of this release is `S1-59` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.7.0` | 2026-12-09 | The request of release v2.7.0: the implementation step runs independent tasks in parallel, one developer agent per task in its own worktree and sub-branch, up to a per-run limit (default 20), merged one at a time into the task branch with the Project Lead resolving conflicts (R-OG-23), and a run can target another registered git project, with the console's profiles overridable and the version read from the project's `VERSION` file (R-OG-24), the version authority moves to this specification (R-OG-25) and verification is faster: checks per task, a sharded suite and parallel reviews (R-OG-26), and every time the pages show is in the viewer's system time zone (R-OG-27) and the readable transcript shows no placeholder line (R-OG-28), and the launch window can deliver at the end, by default (R-OG-29), UTF-8 is the standard everywhere (R-OG-30), and the launch page has nothing disabled for lack of proof (R-OG-31), Claude can run steps as an agent (R-OG-32), and two design specialists, a UX analyst and a UI designer, replace the product designer (R-OG-33). The release authority moves to this file with the amendment `S1-57` of `old_spec/acpgen_and_monitor.spec`, and the UTF-8 standard without any ASCII fold is written with `S1-58` (`R-OG-25`, `R-OG-30`). |
 | `v2.6.0` | 2026-12-09 | The request of release v2.6.0: each model field is a combo box fed by the agent's own catalogue (R-OG-20.5), a collapsed section gives any role its own agent and model (R-OG-20.6, R-OG-20.7), every new request begins by creating its task branch (R-OG-21), controls that work and pages that fit (R-OG-22, `S1-56`), the usage read runs on each load of the Providers page (R-OG-17.1), Claude is always listed (R-OG-12.8) and a stop request always closes the run (R-OG-16.5). The product designer profile is rewritten by the operator's authorisation. |
 | `v2.5.0` | 2026-12-08 | The request of release v2.5.0: the page's actions work on this host (R-OG-16), usage is read from the provider CLI first (R-OG-17), "Test" and the Ollama model actions act (R-OG-12.4-12.6, R-OG-13.3-13.5), ten themes are offered (R-OG-18), a run page shows its steps, a readable transcript and its plan (R-OG-19), and a launch window picks an agent and a model per step (R-OG-20). The authority's amendment set is `S1-42` to `S1-48`, in three writes: `S1-42` to `S1-46` at the first increment, `S1-47` when `orchestration/web/document.py` landed, and `S1-48` at the end; the working text also states that a step is a row of the run's `steps` and a phase is the run's own `dev` or `prod`. |
@@ -1290,8 +1290,8 @@ section 35 and the usage gauges of section 36, and nothing else.
 
 - R-OG-34.1 The release SHALL be limited to the themes, the Ollama card and the
   usage gauges: the colour tokens of `orchestration/web/assets/app.css`, the theme
-  picker, the favicon, the design documents, R-OG-35 and R-OG-36. No route, no behaviour, no control
-  other than the picker and the Ollama card's, and no requirement outside R-OG-13,
+  picker, the favicon, the design documents, R-OG-35 and R-OG-36. No route other than the favicon route
+  `/favicon/<name>` of R-OG-34.5, no behaviour, no control other than the picker and the Ollama card's, and no requirement outside R-OG-13,
   R-OG-17, R-OG-18, this section, R-OG-35 and R-OG-36 changes. *Check:* the control census
   (R-OG-22.4) of every page is unchanged but for the picker's options and the Ollama card's, and no
   module outside `orchestration/web/`, `orchestration/bridge.py` and their tests is
@@ -1413,7 +1413,7 @@ another wording, so it finds no window.
   *Check:* a stub with no usage command renders the reason and no meter.
 - R-OG-36.6 The launch window SHALL show, beside each agent it offers, the usage
   percentage of the most consumed window that agent's reading carries (R-OG-36.1),
-  in text with its label and reset time, for example `Current week (all models):
+  in text with its label, for example `Current week (all models):
   27% used`. At or above 80 percent the line SHALL carry a warning in text and the
   launch SHALL stay possible; an agent with no reading shows `usage not reported`
   and no number. The reading is the one stored by the Providers page and a load of
@@ -1425,3 +1425,61 @@ another wording, so it finds no window.
   provider. The suite SHALL include a plant that makes the parser drop one window
   and one that draws a gauge for a value the report did not give, each reddening a
   check. *Check:* both plants fail the suite.
+
+### 37. Usage limits and the plan record (R-OG-37)
+
+A run of release v2.7.1 spent its five-hour allowance and kept going: the agent's
+answer "You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels)" counted as an
+ordinary failure, so the retry loop relaunched the step about every two seconds until
+its budget was gone, and each failure wrote that sentence over the run's plan file, so
+the next review had to rebuild a plan that already existed.
+
+- R-OG-37.1 A step whose result states that the agent's usage limit is reached (a
+  line `You've hit your <window> limit` with the reset time the agent gives) SHALL
+  stop the run with exit status 1, SHALL name that line and tell the operator to resume
+  after the reset, and SHALL NOT spend a retry of `--max-retries`. *Check:* a stub
+  step answering that line ends the run at once with its retry count unchanged, and a
+  failing step with any other message still retries.
+- R-OG-37.2 A usage-limit notice SHALL NOT be written as the run's plan
+  (`docs/plans/run-<id>-plan.md`) and SHALL NOT create a commit: the plan already
+  recorded is left byte for byte as it was. *Check:* after a `plan` step returned a
+  plan, a later step returning the limit notice leaves the file unchanged and the
+  branch with no new commit.
+- R-OG-37.3 The behaviour SHALL be covered offline, with no agent. The suite SHALL
+  include a plant that makes the console retry on a usage-limit notice and one that
+  lets the notice overwrite the plan, each reddening a check. *Check:* both plants fail
+  the suite.
+
+### 38. A visual refresh the operator can judge (R-OG-38)
+
+The pages of the console render with the browser's own defaults: the launch form is a
+column of unstyled fields with its button below the fold, a run is a line of text, and
+two reviewers signed the design without anyone having looked at a rendered page. The
+request of v2.7.1 forbade any change beyond the contrast of the themes, so the roles could
+not do better. This section lets a request ask for a refresh and says how it is judged.
+
+- R-OG-38.1 A request MAY ask for a visual refresh of named pages; the "nothing else
+  changes" of an earlier release does not bind it. A refresh SHALL define one visual
+  language in tokens (a 4/8 px spacing scale, one radius scale, at most three elevation
+  levels, status chips that carry a word) and apply it to every page it names. *Check:*
+  the stylesheet defines each token once and the named pages use them, with no page left
+  in the browser's default look.
+- R-OG-38.2 Design work SHALL start from `docs/design/brief.md`, and each decision SHALL
+  name the reference or the line of the brief it follows. A role that departs from the
+  brief SHALL say so and wait for the operator. *Check:* the design note cites the brief
+  for each decision.
+- R-OG-38.3 A design SHALL be signed only with the PNG of each changed page at 320, 768,
+  1024, 1440 and 2560 CSS px produced by `python tools/shoot.py`, opened and looked at by
+  the signing role, with at least two recorded rounds of render, critique and fix. *Check:*
+  the images exist for every changed page and width, and the note records the two rounds.
+- R-OG-38.4 Each top task SHALL have a budget in `docs/design/journeys.json`: the
+  controls met before its primary action, `current` and `target`. The count SHALL NOT
+  rise above `current`, and a refresh SHALL lower it towards `target`. *Check:*
+  `tests/test_web_journeys.py` passes, and a page planted with twenty more controls
+  before the primary action fails it.
+- R-OG-38.5 A refresh SHALL keep WCAG 2.2 AA in all ten themes (R-OG-18.3, R-OG-34) and
+  the five widths with no horizontal scrollbar. *Check:* the contrast pairs of every theme
+  pass and the 320 px render has no horizontal overflow.
+- R-OG-38.6 The behaviour SHALL be covered offline. The suite SHALL include a plant that
+  raises a task's control count above its budget and one that removes a page's image,
+  each reddening a check. *Check:* both plants fail the suite.

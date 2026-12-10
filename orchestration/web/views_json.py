@@ -109,8 +109,9 @@ PROVIDER_READY = "Ready for agents"
 #: The key area's masked form: one literal for every seeded key state (`12.3`).
 KEY_MASK = "********"
 
-#: What a card renders where the host publishes no version.
-PROVIDER_NO_VERSION = "-"
+#: What a card renders where nothing is measured (`R-OG-35.4`, `R-OG-36.4`): the
+#: words, never a bare dash and never an image the host does not run.
+NOT_REPORTED = "not reported"
 
 #: The host command a card shows as inert text - a placeholder, never a value.
 PROVIDER_KEY_COMMANDS = {
@@ -139,8 +140,13 @@ OLLAMA_DISCUSSION_SCOPE = "Discussions only"
 #: The reading sidecars (`RD-273`): one directory, one file per provider, and the
 #: version a file must carry to be a reading of this build rather than a forgery.
 USAGE_DIRECTORY = "usage"
-READING_VERSION = 1
+READING_VERSION = 2
+#: The closed window set of the on-disk data file (`R-OG-17.1`). A CLI-sourced reading
+#: carries any label the CLI states (`R-OG-36.1`), so this set gates the disk source only.
 USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
+#: The source word a CLI reading carries; the same text as `bridge.SOURCE_CLI`, which a
+#: test compares, because this module imports no path or process module (`R-OG-17.1`).
+CLI_SOURCE = "cli status"
 OLLAMA_MEASUREMENTS = "ollama"
 MEASUREMENTS_FILE = "models.json"
 
@@ -154,8 +160,9 @@ ESTIMATE_FIELDS = ("tokens_used", "estimate", "runs")
 #: The seeded host snapshot's file name under the console state root (`RD-73`).
 HOST_STATE_FILE = "host_state.json"
 
-#: The pinned Ollama image literal of `R-OG-13.1`, rendered as text.
-OLLAMA_IMAGE = "ollama/ollama:0.40.21"
+#: The card's reason while Ollama does not answer on loopback (`R-OG-35.1`); the
+#: probe in `bridge.py` carries the same sentence.
+OLLAMA_CLOSED_REASON = "Ollama does not answer on 127.0.0.1:11434 (loopback only)."
 
 #: The five refusal rows of `R-OG-13.5` that v2.4.0 carried, retired by `S1-46`:
 #: each clause now renders a measured value or a disabled control with its reason,
@@ -937,7 +944,13 @@ def _reading_file(root, slug):
     if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
         return None
     windows = payload.get("windows")
-    return payload if isinstance(windows, list) and windows else None
+    notices = payload.get("notices")
+    stated = (
+        (isinstance(windows, list) and windows)
+        or (isinstance(notices, list) and notices)
+        or payload.get("cli_version")
+    )
+    return payload if stated else None
 
 
 def usage_readings(root):
@@ -951,43 +964,91 @@ def usage_readings(root):
     return readings
 
 
-def reading_summary(reading, slug):
-    """One card's usage block: windows, source, time - or the reason there is none.
+def _percent_or_none(value):
+    """An integer percentage as stored (out of range included), or ``None``."""
 
-    The percentages are integers or ``None`` (an exhausted window), so no value
-    here is free text; `source` and `read_at` are the probe's own words and the
-    reading's own timestamp, masked like every other projected string.
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def reading_summary(reading, slug):
+    """One card's usage block: windows, notices, CLI version, source, time - or the reason.
+
+    A CLI-sourced reading carries the CLI's own labels (`R-OG-36.1`); the closed
+    :data:`USAGE_WINDOWS` set gates only the on-disk source. A percentage outside
+    ``0..100`` is kept with its sentence and no gauge (`R-OG-36.2`); a notice is text
+    (`R-OG-36.3`). Every free string is masked like every other projected string.
     """
 
     if reading is None:
         return {
             "provider": slug,
             "windows": [],
+            "notices": [],
+            "cli_version": NOT_REPORTED,
             "source": "",
             "read_at": "",
             "reason": NO_READING,
         }
+    from_cli = reading.get("source") == CLI_SOURCE
     windows = []
     for window in reading.get("windows") or []:
-        if not isinstance(window, dict) or window.get("name") not in USAGE_WINDOWS:
+        if not isinstance(window, dict) or not isinstance(window.get("name"), str):
             continue
-        percent = window.get("percent")
-        if percent is not None and not isinstance(percent, int):
+        if not from_cli and window.get("name") not in USAGE_WINDOWS:
+            continue
+        percent = _percent_or_none(window.get("percent"))
+        if window.get("percent") is not None and percent is None:
             continue
         windows.append({
-            "name": window["name"],
+            "name": mask(window["name"]),
             "percent": percent,
+            "in_range": percent is not None and 0 <= percent <= 100,
             "reset": mask(window.get("reset") or ""),
+            "reset_at": mask(window.get("reset_at") or ""),
             "exhausted": bool(window.get("exhausted")),
             "refused": mask(window.get("refused") or ""),
         })
+    notices = [
+        mask(line) for line in (reading.get("notices") or [])
+        if isinstance(line, str) and line.strip()
+    ]
+    version = reading.get("cli_version")
     return {
         "provider": slug,
         "windows": windows,
+        "notices": notices,
+        "cli_version": mask(version) if isinstance(version, str) and version else NOT_REPORTED,
         "source": mask(reading.get("source") or ""),
         "read_at": mask(reading.get("read_at") or ""),
-        "reason": "" if windows else NO_READING,
+        "reason": "" if (windows or notices) else NO_READING,
     }
+
+
+#: The provider whose stored usage an agent of the launch window shows (`R-OG-36.6`).
+#: The three clients this console drives itself; an agent outside the map shows
+#: `usage not reported`.
+AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai"}
+#: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
+USAGE_WARNING_PERCENT = 80
+
+
+def most_consumed_window(summary):
+    """``(window, value)`` of the most consumed window of a usage summary, or ``None``.
+
+    An exhausted window ranks as 100 percent; a window with no percentage is not
+    ranked. A percentage over 100 ranks by its own value and is drawn as text only.
+    """
+
+    best = None
+    for window in summary.get("windows") or []:
+        value = 100 if window.get("exhausted") else window.get("percent")
+        if not isinstance(value, int) or isinstance(value, bool):
+            continue
+        if best is None or value > best[1]:
+            best = (window, value)
+    return best
 
 
 def estimate(snapshot, slug):
@@ -1080,6 +1141,7 @@ def providers(snapshot, readings=None, choices=None):
     cards = []
     for slug in PROVIDER_SLUGS:
         entry = _provider_entry(snapshot, slug)
+        usage = reading_summary(readings.get(slug), slug)
         label = PROVIDER_LABELS[slug]
         mode = entry.get("auth") if entry.get("auth") in AUTH_MODES else AUTH_KEY
         if slug in SUBSCRIPTION_ONLY:
@@ -1103,7 +1165,9 @@ def providers(snapshot, readings=None, choices=None):
         card = {
             "id": slug,
             "label": label,
-            "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
+            # The version the CLI reports with `--version` (`R-OG-36.4`), never a
+            # seeded one: a card states what was measured, and `not reported` otherwise.
+            "version": usage["cli_version"],
             "connected": connected,
             "installed": installed,
             "state": state,
@@ -1122,7 +1186,7 @@ def providers(snapshot, readings=None, choices=None):
                 PROVIDER_KEY_COMMANDS.get(slug, "") if mode == AUTH_KEY else ""
             ),
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
-            "usage": reading_summary(readings.get(slug), slug),
+            "usage": usage,
             "estimate": estimate(snapshot, slug),
         }
         cards.append(card)
@@ -1152,47 +1216,69 @@ def measurements(root):
     return models if isinstance(models, dict) else {}
 
 
-def ollama(snapshot, measured=None):
+def ollama(snapshot, measured=None, probe=None):
     """`GET /api/ollama`: the local model card and the delivered selection rule.
 
-    The API address renders without a scheme, as text (`R-OG-13.2`), and each
-    model carries whether it may serve a run: a model whose measured native tool
-    calls are absent is `Discussions only` and is **not selectable**
-    (`R-OG-13.4`). The measurement is the service's recorded one when there is
-    one (`RD-273`), and the seeded host state otherwise - a page load never probes.
+    ``probe`` is what the Ollama on loopback reported on this load (`R-OG-35.1`,
+    :func:`orchestration.bridge.ollama_probe`), or ``None`` when it did not answer.
+    While it answers, the card reads "Enabled" with the version and the models
+    Ollama reported, and a model carries the size and quantization Ollama gave; a
+    closed port reads "Disabled" with its reason and no model. Nothing is read
+    from the seeded snapshot's models or version any more: a card states what is
+    measured, and says `not reported` for the rest (`R-OG-35.4`). The image comes
+    only from the console's own container record, and the GPU from nowhere the
+    console measures. A model is `Discussions only` unless its native tool calls
+    are measured (`R-OG-13.4`), and the verdict is shown when it is measured and
+    `not measured` before (`R-OG-35.2`).
     """
 
     measured = measured or {}
     entry = snapshot.get("ollama")
     entry = entry if isinstance(entry, dict) else {}
+    seeded = {
+        model["name"]: model
+        for model in entry.get("models") or []
+        if isinstance(model, dict) and isinstance(model.get("name"), str)
+    }
+    answering = isinstance(probe, dict)
+    # While Ollama answers the list is the one it reports; while it does not, the
+    # rows are the ones the console recorded before, kept and shown disabled (`R-OG-13.5`,
+    # `R-OG-35.3`), so no list is ever shown as live when it is not.
+    listed = probe.get("models") or [] if answering else list(seeded.values())
     models = []
-    for model in entry.get("models") or []:
-        if not isinstance(model, dict):
-            continue
+    for model in listed:
         name = mask(model.get("name") or "")
         record = measured.get(model.get("name")) if isinstance(measured, dict) else None
         record = record if isinstance(record, dict) else {}
+        # The tool-call verdict is a measurement: the service's record when there is
+        # one, the seeded host state's otherwise (`R-OG-13.4`, `RD-273`). The list
+        # itself is never read from the seeded state.
         native = (
             bool(record["native_tools"])
             if "native_tools" in record
-            else bool(model.get("native_tools"))
+            else bool((seeded.get(model.get("name")) or {}).get("native_tools"))
         )
         models.append({
             "name": name,
-            "size": mask(model.get("size") or "") or PROVIDER_NO_VERSION,
-            "quantization": mask(model.get("quantization") or "") or PROVIDER_NO_VERSION,
+            "size": mask(model.get("size") or "") or NOT_REPORTED,
+            "quantization": mask(model.get("quantization") or "") or NOT_REPORTED,
             "native_tools": native,
-            "selectable": native,
+            # A run can use a model only while Ollama answers (`R-OG-13.4`).
+            "selectable": native and answering,
             "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
             "state": mask(record.get("state") or "") or "present",
-            "verdict": mask(record.get("verdict") or ""),
+            "verdict": mask(record.get("verdict") or "") or "not measured",
             "progress": mask(record.get("progress") or ""),
         })
+    image = mask(entry.get("image") or "") if entry.get("container") else ""
     return {
-        "enabled": bool(entry.get("enabled")),
-        "image": OLLAMA_IMAGE,
-        "version": mask(entry.get("version") or "") or PROVIDER_NO_VERSION,
-        "gpu": mask(entry.get("gpu") or "") or PROVIDER_NO_VERSION,
+        "enabled": answering,
+        "listed": "reported" if answering else "recorded",
+        "reason": "" if answering else OLLAMA_CLOSED_REASON,
+        "image": image or NOT_REPORTED,
+        "version": mask(probe["version"]) if answering else NOT_REPORTED,
+        # No GPU is measured by this build: the line says so (`R-OG-35.4`).
+        "gpu": NOT_REPORTED,
         "api": OLLAMA_API_TEXT,
         "models": models,
         "selectable": [model["name"] for model in models if model["selectable"]],
@@ -1200,7 +1286,7 @@ def ollama(snapshot, measured=None):
     }
 
 
-def selectable_for_run(snapshot, model_name, measured=None):
+def selectable_for_run(snapshot, model_name, measured=None, probe=None):
     """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
 
     A model the snapshot does not name, and a model whose native tool calls are
@@ -1209,7 +1295,7 @@ def selectable_for_run(snapshot, model_name, measured=None):
     rendering so the rule is one decision and not a formatting detail.
     """
 
-    for model in ollama(snapshot, measured)["models"]:
+    for model in ollama(snapshot, measured, probe)["models"]:
         if model["name"] == model_name:
             return model["selectable"]
     return False

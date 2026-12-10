@@ -451,7 +451,7 @@ class FocusTests(unittest.TestCase):
         self.assertTrue(outlines)
         for width, colour in outlines:
             self.assertGreaterEqual(float(width), 2.0)
-            self.assertEqual(colour, "var(--accent)")
+            self.assertEqual(colour, "var(--focus)")
         self.assertIn("#0b4f8a", stylesheet, "the accent the ring resolves to")
 
     def test_every_new_control_is_named_in_the_focus_rule(self):
@@ -550,6 +550,15 @@ class CatalogueTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name) / "state"
         self.root.mkdir()
+        # Availability is measured on the host; the rows below assume every agent is
+        # installed, so the first one pickable is the first one listed on any machine.
+        from orchestration import backends
+
+        patch = mock.patch.object(
+            backends, "agent_server_command", lambda kind: f"/usr/bin/{kind}"
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def tearDown(self):
         self.directory.cleanup()

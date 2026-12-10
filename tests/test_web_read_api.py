@@ -299,7 +299,7 @@ class NoSideEffectTests(unittest.TestCase):
         bare_slug = next(
             slug for slug, parameters in views_json.MIRROR_SLUGS.items() if not parameters
         )
-        fills = {"id": cls.run_id, "step": "plan", "slug": bare_slug}
+        fills = {"id": cls.run_id, "step": "plan", "slug": bare_slug, "name": "favicon.svg"}
         return [
             server.PLACEHOLDER.sub(lambda slot: fills[slot.group(1)], pattern)
             for pattern, methods, _target, _content_type in table
@@ -309,8 +309,9 @@ class NoSideEffectTests(unittest.TestCase):
     def test_the_crawl_covers_every_read_row_of_the_route_table(self):
         rows = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         # `R-OG-5.10`: the read rows of the closed set, pinned once so a row
-        # added to `ROUTE_TABLE` reddens here instead of escaping the crawl.
-        self.assertEqual(len(rows), 26, [row[0] for row in rows])
+        # added to `ROUTE_TABLE` reddens here instead of escaping the crawl. The
+        # `v2.7.1` favicon row (`R-OG-34.5`) is the one read added since.
+        self.assertEqual(len(rows), 27, [row[0] for row in rows])
         self.assertEqual(len(self.read_routes()), len(rows), "one path per read row")
         # The control: the crawl is derived, so a planted read row joins it and a
         # hand-written list would answer 23 here.

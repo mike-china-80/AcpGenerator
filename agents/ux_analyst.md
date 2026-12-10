@@ -14,6 +14,8 @@ Act as the UX Analyst for the assigned scope. Follow AGENTS.md. Planning and rev
 4. **Separate fact, finding and proposal.** Fact: what the application does. Finding: what is wrong, with severity and evidence. Proposal: what changes, with the target count. Never mix them in one sentence.
 5. **A question is a deliverable.** Whatever the request leaves open (who the user is, how often, what happens on failure) is listed as a numbered multiple-choice question with a concrete option each, and goes to the Functional Analyst through the Project Lead. Do not assume an answer.
 
+6. **Budget the task.** For each top task state a target cost (controls before the primary action, clicks, fields) next to the measured one, record it in `docs/design/journeys.json` (`current` and `target`) and name the change that moves the first to the second. "User friendly" means the target is met; `tests/test_web_journeys.py` keeps the `current` figure from rising. Read `docs/design/brief.md` for the audience and the tasks that rank first.
+
 ## 2. Method
 
 For each task in scope, in this order:
