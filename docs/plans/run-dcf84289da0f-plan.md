@@ -1,6 +1,6 @@
 # Plan of run dcf84289da0f
 
-Written by the orchestration console from the `plan` step (passed), phase dev.
+Written by the orchestration console from the `plan-review` step (passed), phase dev.
 
 ## Request
 
@@ -21,111 +21,260 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-# Plan — release v2.7.1: theme revision (R-OG-34), a usable Ollama card (R-OG-35), usage gauges that read the CLI (R-OG-36)
+# Plan for run dcf84289da0f: release v2.7.1 (R-OG-34, R-OG-35, R-OG-36)
+
+I reviewed the draft plan against the spec. The spec carries the version row `v2.7.1` and sections 34 to 36, and no code under `orchestration/` or `tests/` implements any of it yet.
+
+I made no commit and wrote no `docs/tasks/run-dcf84289da0f-decisions.md`, because the session is in plan mode (read-only). The decisions below are the content that file should receive when implementation starts.
+
+## Review result
+
+I made three corrections to the draft:
+
+1. **Spec touch-up goes first.** Two spec edits are needed: Decisions 3 and 12 below. They must land and be re-pinned before any code increment, because the spec gate forces a `spec_specialist` pass on a changed spec (`agents/team_lead.md` rule 11). I added this as Increment 0.
+2. **The S1 item is to be added, not "verified".** A grep of `old_spec/acpgen_and_monitor.spec` finds no v2.7.1 item. The version-table row at `spec/orchestrator_gui.md:123` exists, but the authority needs an `S1-` item for the raise, following the v2.5.0 precedent (`S1-42` to `S1-48`).
+3. **Decision 3's spec tension is stated explicitly.** R-OG-34.1 says "No route … changes", while R-OG-34.5 requires favicon files "served from the console's own assets". The single allow-listed `/favicon/<name>` route needs one clarifying sentence in R-OG-34.1, or the spec contradicts itself. Everything else in the draft stands.
 
 ## Context
 
-Spec sections 34, 35 and 36 were already written, bilingually mirrored and pinned in earlier runs on this branch (`task/v2.7.1-dcf84289da0f`); the version row already reads `v2.7.1` in both `spec/orchestrator_gui.md` and its French mirror, and `orchestration/pins.py` has been re-pinned twice (latest at `de5fbf0`, after R-OG-36.6). CHANGELOG.md already records v2.7.1 as "specified and not yet implemented." **Nothing under `orchestration/` or `tests/` implements any of it yet.** This plan is the implementation plan: build the themes/favicon, the Ollama card and the usage gauges on top of the delivered v2.7.0 code, fix what's broken, and change nothing else — per R-OG-34.1's explicit scope limit (themes, Ollama card, usage gauges, and only `orchestration/web/`, `orchestration/bridge.py` and their tests, plus `docs/design/`/`build/previews/` as documentation output).
+Spec sections 34, 35 and 36 are written, mirrored in French and pinned (latest pin `de5fbf0`). This release implements them on the delivered v2.7.0 code, fixing and extending it. Its scope is limited by R-OG-34.1 to `orchestration/web/`, `orchestration/bridge.py` and their tests, plus design and preview documentation.
 
-The problem each section solves, in the operator's own words: themes have only 4 duplicated tokens and no favicon; the Ollama card was built assuming a containerized Ollama and renders "Disabled"/no version/no models on a host where Ollama runs natively on loopback; the usage-gauge parser expects a wording the real Claude CLI doesn't print, so it finds zero usage windows on this host today.
+Three problems drive it:
+- The themes have four duplicated tokens and no favicon.
+- The Ollama card assumes a containerised Ollama and shows "Disabled" with no version or models on a native loopback Ollama.
+- The usage parser expects wording the real Claude CLI does not print, so it finds no windows on this host.
 
 ## Reconnaissance
 
 **Spec clauses** (`spec/orchestrator_gui.md`, mirrored in `spec/orchestrator_gui.fr.md`):
-- `### 34. Theme revision (R-OG-34)` — R-OG-34.1 (strict scope limit) .. R-OG-34.7 (offline, two plants).
-- `### 35. A usable Ollama card (R-OG-35)` — R-OG-35.1 (live loopback probe) .. R-OG-35.5 (offline, two plants).
-- `### 36. Usage gauges that read what the CLI reports (R-OG-36)` — R-OG-36.1 (parse the CLI's own wording) .. R-OG-36.7 (offline, two plants).
-- Built on: R-OG-13 (Ollama card base), R-OG-17.1-17.3 (usage source order), R-OG-18.1-18.3 (ten themes, persistence, no-inline rule), R-OG-22.4 (control census), R-OG-27 (system time zone, one client-side formatter), R-OG-33.5 (candidate-theme process: 3 in `dev`, one third project-drawn, specimen at five sizes).
-- Version table: first row `v2.7.1` already matches in both files (R-OG-25).
+- `### 34. Theme revision (R-OG-34)`: R-OG-34.1 (scope limit) to R-OG-34.7 (offline, two plants).
+- `### 35. A usable Ollama card (R-OG-35)`: R-OG-35.1 (live loopback probe) to R-OG-35.5 (offline, two plants).
+- `### 36. Usage gauges that read what the CLI reports (R-OG-36)`: R-OG-36.1 (the CLI's own wording) to R-OG-36.7 (offline, two plants).
+- Built on:
+  - R-OG-13: the Ollama card.
+  - R-OG-17.1 to 17.3: usage source order.
+  - R-OG-18.1 to 18.3: ten themes, persistence, no inline style or script.
+  - R-OG-22.4: the control census.
+  - R-OG-27: system time zone, one client-side formatter.
+  - R-OG-33.5: candidate themes (3 in `dev`, one project-drawn, specimen at five sizes).
+- The version row `v2.7.1` is already first in both files (R-OG-25).
 
-**Files and functions this request touches** (nothing outside this list, per R-OG-34.1):
-- `orchestration/web/assets/app.css` — 10 `[data-theme]` blocks + `:root`/dark-media defaults, today 4 tokens (`--ink/--paper/--rule/--accent`), duplicated with `:root`/dark-media.
-- `orchestration/web/assets/index.html` — no `<link rel="icon">` today.
-- `orchestration/web/assets/app.js` — theme storage (`THEME_KEY`, `applyTheme()`), `primeUsage()`, model-action POSTs.
-- `orchestration/web/views_json.py` — `ollama()` (~L1153, reads seeded `host_state.json`, never Ollama live), `providers()` (~L1061), `reading_summary()` (~L968, filters windows through closed `USAGE_WINDOWS`), `usage_readings()` (~L941, starts no child — the read point for R-OG-36.6), `launch_agents()` (~L433), `PROVIDER_NO_VERSION = "-"` (L113), `PROVIDER_EXECUTABLES` (~L206).
-- `orchestration/web/server.py` — `render_ollama_page()` (~L1335), `action_control()`/`service_state()` (~L1105-1169, today gates Ollama actions by write-service liveness only), `usage_block()` (~L1172, plain `<p>`, no `role="meter"`), `agent_options()` (~L833, no usage text today), route table (~L76-110, no favicon routes, no binary-asset path — `_body()`/`_send()` are text-only), `time_cell()` (~L490, the existing R-OG-27 client-side time formatter to reuse).
-- `orchestration/bridge.py` — `loopback_json`/`loopback_refusal` (~L1119-1155, the reusable bounded loopback client), `STATUS_PERCENT`/`STATUS_EXHAUSTED`/`parse_status()` (~L329-1045, wrong wording, drops unmatched/out-of-range lines), `PROVIDER_STATUS_COMMANDS` (~L212), `cli_reading()` (~L1170, the bounded-subprocess pattern to reuse for `--version`), `_environment()` (~L1024, minimal child env), `USAGE_WINDOWS` (~L242), `OLLAMA_HOST`/`OLLAMA_PORT` (~L345).
-- Tests: `tests/test_web_themes.py`, `tests/test_web_providers.py`, `tests/test_web_usage.py` (has the only `LoopbackOllama` stub, module-local), `tests/test_web_controls.py`, `tests/test_web_launch.py`, `tests/support/web_fixtures.py`, `tests/support/contracts.py` (`THEME_TOKENS` 4 entries, `AGENT_KINDS` stale at 2 vs. real `backends.AGENT_KINDS` of 3).
+**Files and functions touched:**
+- `orchestration/web/assets/app.css`:
+  - Ten `[data-theme]` blocks plus `:root` and the dark-media defaults.
+  - Four tokens today, duplicated.
+- `orchestration/web/assets/index.html`: no `<link rel="icon">`.
+- `orchestration/web/assets/app.js`: `THEME_KEY`, `applyTheme()`, `primeUsage()`, model-action POSTs.
+- `orchestration/web/views_json.py`:
+  - `ollama()` (~L1153) reads a seeded `host_state.json`, never Ollama live.
+  - `providers()` (~L1061).
+  - `reading_summary()` (~L968) filters windows through the closed `USAGE_WINDOWS`.
+  - `usage_readings()` (~L941) starts no child.
+  - `launch_agents()` (~L433).
+  - `PROVIDER_NO_VERSION = "-"` (L113).
+  - `PROVIDER_EXECUTABLES` (~L206).
+- `orchestration/web/server.py`:
+  - `render_ollama_page()` (~L1335).
+  - `action_control()` and `service_state()` (~L1105-1169) gate on write-service liveness only.
+  - `usage_block()` (~L1172) is a plain `<p>`.
+  - `agent_options()` (~L833) has no usage text.
+  - Route table (~L76-110) has no favicon routes.
+  - `_body()` and `_send()` are text-only.
+  - `time_cell()` (~L490) is the R-OG-27 formatter to reuse.
+- `orchestration/bridge.py`:
+  - `loopback_json` and `loopback_refusal` (~L1119-1155).
+  - `parse_status()` with `STATUS_PERCENT` and `STATUS_EXHAUSTED`, which has the wrong wording and drops unmatched or out-of-range lines.
+  - `PROVIDER_STATUS_COMMANDS` (~L212).
+  - `cli_reading()` (~L1170).
+  - `_environment()` (~L1024).
+  - `USAGE_WINDOWS` (~L242).
+  - `OLLAMA_HOST` and `OLLAMA_PORT` (~L345).
+- Tests:
+  - `tests/test_web_themes.py`
+  - `tests/test_web_providers.py`
+  - `tests/test_web_usage.py` (holds the only `LoopbackOllama` stub, module-local)
+  - `tests/test_web_controls.py`
+  - `tests/test_web_launch.py`
+  - `tests/support/web_fixtures.py`
+  - `tests/support/contracts.py` (`THEME_TOKENS` has 4 entries; `AGENT_KINDS` is stale at 2 against `backends.AGENT_KINDS` at 3)
 
-**Facts later steps need (so no one re-explores):**
-- All ten themes' existing 4 pairs already pass WCAG 2.2 AA; the lowest margins are Sand/Slate/Forest/Ocean's rule-on-paper (3.56-4.20, floor 3.0).
-- `zoneinfo` is stdlib, not used anywhere yet in this codebase, and the project has zero runtime dependencies in `pyproject.toml` — a graceful fallback (treat unresolved zone as "cannot be placed") avoids adding a `tzdata` dependency for a native-Windows deployment.
-- `views_json.py` has a documented, AST-enforced "never opens an I/O channel" contract (`tests/test_web_read_api.py`); the live Ollama probe must live in `bridge.py`, not `views_json.py`.
-- `server.py`'s static-asset path (`_body()`/`_send()`) is text-only (`read_text`, `textsafe.printable()`); binary favicon formats need a new binary-serving branch.
-- No agent-kind→provider-slug mapping exists; `backends.AGENT_KINDS = ("vibe","codex","claude")` maps onto provider slugs `mistral/openai/anthropic` only implicitly through `PROVIDER_EXECUTABLES`.
-- `docs/tasks/run-dcf84289da0f-decisions.md` does not exist yet — this run's decision log.
+**Facts later steps need:**
+- All ten themes' existing four pairs pass WCAG 2.2 AA. The lowest margin is Sand, Slate, Forest and Ocean rule-on-paper at 3.56 to 4.20, against a floor of 3.0.
+- `zoneinfo` is stdlib and unused so far. The project has zero runtime dependencies, so an unresolved zone falls back to "as the CLI wrote it" and no `tzdata` is added.
+- `views_json.py` has an AST-enforced "never opens an I/O channel" contract (`tests/test_web_read_api.py`), so the live probe lives in `bridge.py`.
+- The static-asset path is text-only (`read_text`, `textsafe.printable()`), so favicon binaries need a binary branch.
+- The agent-to-provider-slug mapping is only implicit today. `backends.AGENT_KINDS = ("vibe","codex","claude")` maps to `mistral`, `openai` and `anthropic` through `PROVIDER_EXECUTABLES`.
+- `docs/tasks/run-dcf84289da0f-decisions.md` does not exist yet.
 
 ## Lessons from earlier reviews
 
-Recorded as records, not instructions; each names the rule and the first-increment check that prevents it here.
+| Class of error | Rule applied here | Acceptance check from the first increment |
+|---|---|---|
+| Carrier or narrative figures that do not match the tree (RD-552, RG-61..66, RV-15..17) | Every count, ratio and test name comes from a direct read of the current files, not from memory or an earlier run. | The task note's contrast table and test-name list come from one recorded read-only pass. A reviewer re-running the contrast formula on the committed hex reproduces the table. |
+| Claims that cannot redden when the fix is reverted (F23, F26, RG-57, RG-59, RV-14) | Each plant is an isolated local change (string copy or scoped `mock.patch`, never a shared module mutation). The check it reddens is named up front. | The task note records each plant's diff and a reviewer-run revert that restores green. |
+| Register, note and release figures disagreeing (F25, RG-56, RG-62, RG-63) | One set of figures (control census, token count, test count) is reused verbatim in the task note, the design note and CHANGELOG. | A diff of the three carriers shows the same numbers. |
+| A missing-evidence row presented as closed (RV-8..12) | The design note states "no repair needed, table below" instead of omitting the table or claiming a repair. | The measured table is present and the note says whether any pair changed. |
+| An old test asserting what the new requirement reverses | The existing "140% is dropped at parse time" assertion in `tests/test_web_usage.py` contradicts R-OG-36.2. It is flipped in the same commit that changes the parser. | `git show` of that commit contains both the behaviour change and the flipped test. |
+| A carrier stating a pin or blob that the spec touch-up has since moved | Pin figures are re-measured after Increment 0 and cited by heading, not by line. | `sha256sum` and `wc -l` of the pair match the task note. |
 
-- **Carrier/narrative figures not matching the delivered tree** (e.g. RD-552, RG-61..RG-66, RV-15..RV-17): every count or wording this plan states (token count, contrast ratios, test names) is drawn from a direct read of the current files, not from memory or from an earlier run's figures. *Check:* the task note's measured-contrast table and test-name list are generated from the same read-only pass recorded here, and a reviewer re-running the contrast formula against the committed hex values reproduces the table.
-- **Claims that cannot redden when the fix is reverted** (F23, F26, RG-57, RG-59, RV-14): each of the six required plants (two per section, below) is specified as an independent, isolated change (a local string copy or a scoped `mock.patch`, never a shared module-level mutation), with the exact check it reddens named up front — not discovered after the fact. *Check:* the task note records, for each plant, the diff and a reviewer-performed revert-and-recheck that restores a green suite.
-- **Register/tally contradicting the note or the release document** (F25, RG-56, RG-62, RG-63): the plan's own control-census, token-count and test-count claims are the ones used verbatim in the task note and in CHANGELOG — one set of figures, not independently retyped in three places.
-- **A missing-evidence row presented as closed** (RV-8..RV-12, several runs): R-OG-34.2's design note records the measured table even though this review found zero pairs actually need repair (the new tokens alias already-passing ones) — stated explicitly as "no repair needed, table below" rather than silently omitted or falsely claimed as "repaired."
-- **A test asserting behaviour the new requirement reverses, left unexamined** (new to this run, found by the tester consultation): `tests/test_web_usage.py`'s existing assertion that a 140% reading is dropped at parse time directly contradicts R-OG-36.2's check that it renders as text with no bar. *Check:* this plan resolves the ambiguity below (parser keeps it, renderer suppresses the bar) and the increment that touches the parser flips that one test in the same commit that changes the behaviour, not later.
+## Decisions (to be copied into `docs/tasks/run-dcf84289da0f-decisions.md`; nothing blocks in dev)
 
-## Decisions (dev run — nothing blocks; recorded here and to be copied into `docs/tasks/run-dcf84289da0f-decisions.md` at implementation start)
-
-1. **Token set is seven, defined once.** `--ink`, `--paper`, `--rule`, `--accent`, `--focus`, `--meter-fill`, `--meter-track`. `--focus`/`--meter-fill` carry the same literal hex as `--accent` in each theme block; `--meter-track` carries the same literal hex as `--rule`. They are literal hex duplicates per block, not `var()` references — the existing `TOKEN` regex in `tests/test_web_themes.py` only recognizes a literal `#rrggbb` value. *Why:* ui_designer's measurement found every one of these pairs already passes WCAG 2.2 AA at today's hex values (aliases of already-passing tokens), so no real repair is needed; reusing values keeps "one accent colour" and avoids a seventh literal to maintain. `:root` and `[data-theme="light"]` merge into one compound selector (pure duplication removal); `[data-theme="dark"]` and the dark-media default stay two literal copies (structurally required for the pre-JS, pre-paint fallback) with a new test asserting they stay byte-identical.
-2. **Gauge-internal pair (accent-on-rule) is explicitly not required.** Proven unsatisfiable in 7 of 10 themes and not clear in any of them (ratios 1.51-2.01, floor 3.0); the governing gauge pairs are meter-track-on-paper (component boundary, already passing) and the value's own text label on paper (already passing). Pin this into R-OG-36.2's acceptance text so no later reviewer plants an impossible pair expecting it to be required.
-3. **Favicon served via one new parametrized route**, `/favicon/<name>` with a closed allow-list (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`), to minimize the route-table delta against R-OG-34.1's "no route... other than the picker and the Ollama card's." The spec_specialist adds one clarifying sentence to R-OG-34.1 noting this release's own R-OG-34.5 is the named exception, during the spec touch-up in Decision 10. `server.py` gets a binary-serving branch (`read_bytes()` + a `_send_bytes()` that skips `textsafe.printable()`) since the current asset path is text-only.
-4. **Container vs. native provenance is never asked of Ollama.** R-OG-35.1's "whether it was started as a container or natively" is derived from whether the console's own container record (from R-OG-13.1's launch path) names this Ollama — never from `/api/version`/`/api/tags`, which report neither.
-5. **Ollama's live probe lives in `bridge.py`** (`ollama_probe(host, port, timeout)`, reusing `loopback_json`/`loopback_refusal`), called from `server.py`'s two existing Ollama call sites, never from `views_json.py` — preserves `views_json`'s AST-enforced "never opens an I/O channel" contract and avoids a circular import with `bridge.py` (which already imports `views_json`).
-6. **Action gating combines two independent gates.** Measure/Download/Uninstall are disabled when either the write service is down (today's `service_state()`, kept) or Ollama doesn't answer (new); the write-service reason takes priority when both fail, so R-OG-13.5's existing rule still holds. "Stop" is unaffected (still unconditionally disabled, its own reason).
-7. **`PROVIDER_NO_VERSION = "-"` is renamed/revalued to the literal `not reported`**, shared by R-OG-35.4 (Ollama version/GPU/image) and R-OG-36.4 (provider CLI version) — one constant, one wording, no test asserts the old `"-"` literal today.
-8. **The usage-window label becomes free text, not a closed slug.** `USAGE_WINDOWS`'s 4-tuple allow-list stops gating `views_json.reading_summary()` for CLI-sourced readings (it would otherwise silently drop every real-wording window — exactly the R-OG-36.7 regression its own plant targets); it stays the closed schema for the on-disk cache (`_windows_from_disk`), which is untouched by this release. An arbitrary number of `Current week (...)` lines is handled for free once the label travels as text.
-9. **Out-of-range percentages (>100 or <0) are kept by the parser, suppressed only at render time.** This reverses today's `parse_status`/`_windows_from_disk` behaviour (both currently discard such lines) and is required to satisfy R-OG-36.2's check ("a planted `140%` draws no bar") without losing the sentence as text. The existing test asserting the old drop-at-parse-time behaviour is flipped in the same commit.
-10. **`parse_status` returns `{"windows": [...], "notices": [...]}`**, threaded through `cli_reading` → `usage_reading` → the persisted sidecar JSON → `views_json.reading_summary` → `usage_block`. `READING_VERSION` is bumped (both `bridge.py` and `views_json.py`) to invalidate stale pre-release cached readings (a local cache, not a migration concern). A sibling `cli_version` field is added the same way (R-OG-36.4), and the "has windows" persistence guards are relaxed to `windows or notices or cli_version` so a version-only or notice-only reading isn't discarded.
-11. **Reset-time placement:** a dedicated regex (not `strptime`) parses `"<Mon> <day>[, <h>:<mm><am|pm>]"`; the year is the current UTC year unless the candidate instant (resolved via stdlib `zoneinfo.ZoneInfo(<named zone>)`) falls at or before "now," in which case it rolls forward one year (handles a December-to-January wraparound). A zone `zoneinfo` cannot resolve falls back to "shown as the CLI wrote it," per the spec's own fallback text — no new dependency added. The resolved instant renders through the **existing** `time_cell()`/R-OG-27 client-side formatter — no second time-rendering path.
-12. **Launch-window per-agent line is label + percentage only**, matching R-OG-36.6's own worked example and Check (neither carries a reset time, despite the surrounding prose saying "and reset time") — the spec_specialist corrects that one sentence in the same spec touch-up as Decision 3. A reading with an `exhausted` window ranks as 100% for "most consumed" purposes. The text is appended to the existing `<option>` label (no new control, per R-OG-34.1); a ≥80% reading carries a plain-text warning token, never colour alone, and never disables the option.
-13. **New agent→provider-slug map**, a 3-entry literal (`claude→anthropic`, `vibe→mistral`, `codex→openai`) beside `PROVIDER_EXECUTABLES`, plus a `most_consumed_window()` helper beside `reading_summary`. New tests use `backends.AGENT_KINDS` (3 entries), not the stale `contracts.AGENT_KINDS` (2 entries) — that staleness is noted, not fixed, as out of this release's scope.
-14. **Security pins (from ITSO):** the new gauge label and R-OG-36.3 notice text route through the existing `_escape()` helper, with a test proving a planted unescaped bypass reddens; the Ollama probe and the `--version` child each get the same reload-throttle discipline `probe_usage()` already applies to the CLI usage read (so rapid Ollama-page reloads don't amplify spawns); the `--version` child reuses `_environment()`'s minimal set, never the full process environment. All three are Low/Medium, non-blocking in `dev`, pinned as acceptance checks rather than withheld.
-15. **Exactly three candidate themes for this `dev` run** (not six): `console` (project-drawn, from this project's own CLI/terminal orchestration-console context), `graphite`, `rose` — each a 7-token ***REDACTED*** with a one-line rationale, offered via static specimen files under `build/previews/themes/` only, never through the live picker (which stays at ten options unless the operator names one to adopt in the decisions file).
-16. **Documentation:** one task note (`docs/tasks/orchestrator-gui-v2.7.1.md`) covering all three sections; one new design note (`docs/design/theme-revision.md`) holding the ten-theme measured-pair table (extended to also render the Providers page, where the new gauge/meter tokens are actually exercised, beyond R-OG-34.2's three named pages), the favicon's 16px render, and the three candidates' rationale; CHANGELOG's existing v2.7.1 entry is rewritten from "specified and not yet implemented" to the actual changes, bundled under one `Added` block per this repo's existing release-note precedent.
+1. **Seven tokens, each defined once.**
+   - The tokens are `--ink`, `--paper`, `--rule`, `--accent`, `--focus`, `--meter-fill` and `--meter-track`.
+   - `--focus` and `--meter-fill` carry `--accent`'s literal hex in each theme block. `--meter-track` carries `--rule`'s hex. They are literals, not `var()`, because the `TOKEN` regex in `tests/test_web_themes.py` only matches `#rrggbb`.
+   - `:root` and `[data-theme="light"]` merge into one selector.
+   - The `dark` block and the dark-media default stay as two copies, because the pre-JS fallback requires it. A new test asserts they are byte-identical.
+   - Reason: the measurement found every new pair already passes AA, so none needs repair.
+2. **The accent-on-rule pair inside a gauge is not required.** It is unsatisfiable in 7 of 10 themes, with ratios of 1.51 to 2.01 against a floor of 3.0. The governing pairs are meter-track on paper and the label text on paper. This is pinned in R-OG-36.2's acceptance text.
+3. **One favicon route.** `/favicon/<name>` with a closed allow-list (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`).
+   - `server.py` gets a binary branch (`read_bytes()` and `_send_bytes()`, no `textsafe.printable()`).
+   - The spec edit is one sentence in R-OG-34.1 naming R-OG-34.5 as the exception.
+4. **Container versus native provenance is never read from Ollama.** It comes from the console's own container record (R-OG-13.1), because `/api/version` and `/api/tags` report neither.
+5. **The Ollama probe lives in `bridge.py`.** `ollama_probe(host, port, timeout)` reuses `loopback_json` and `loopback_refusal`. It is called from `server.py`'s two Ollama call sites, never from `views_json.py`, which keeps its I/O-free contract and avoids a circular import.
+6. **Two independent action gates.**
+   - Measure, Download and Uninstall are disabled when the write service is down (today's `service_state()`) or when Ollama does not answer (new).
+   - The write-service reason wins when both fail, so R-OG-13.5 still holds.
+   - Stop is unchanged.
+7. **`PROVIDER_NO_VERSION` becomes `not reported`.** One constant serves R-OG-35.4 (Ollama version, GPU, image) and R-OG-36.4 (CLI version). No test asserts the old `"-"`.
+8. **The usage-window label is free text.**
+   - `USAGE_WINDOWS` stops gating CLI-sourced readings in `reading_summary()`. Otherwise every real-wording window would be dropped, which is exactly the regression the R-OG-36.7 plant targets.
+   - It stays the closed schema for the on-disk cache, which this release does not touch.
+   - Any number of `Current week (...)` lines then works.
+9. **Out-of-range percentages are kept by the parser and suppressed at render time.** This reverses the current drop in both `parse_status` and `_windows_from_disk`. R-OG-36.2's check ("a planted 140% draws no bar") needs the sentence to survive as text. The old test is flipped in the same commit.
+10. **`parse_status` returns `{"windows": [...], "notices": [...]}`.**
+    - It is threaded through `cli_reading`, `usage_reading`, the sidecar JSON, `reading_summary` and `usage_block`.
+    - `READING_VERSION` is bumped in both `bridge.py` and `views_json.py`, because the cache is local.
+    - A sibling `cli_version` field is added (R-OG-36.4).
+    - The persistence guards relax to `windows or notices or cli_version`.
+11. **Reset-time placement.**
+    - A dedicated regex parses `<Mon> <day>[, <h>:<mm><am|pm>]`.
+    - The year is the current UTC year, rolling forward one year if the instant, resolved through `zoneinfo.ZoneInfo(<named zone>)`, is at or before now. This handles the December-to-January wraparound.
+    - A zone `zoneinfo` cannot resolve is shown as the CLI wrote it, with no new dependency.
+    - The result renders through the existing `time_cell()` and R-OG-27 formatter.
+12. **The launch-window line is label plus percentage only.**
+    - This matches R-OG-36.6's worked example and Check. The prose "and reset time" is corrected in the Increment 0 spec edit.
+    - An `exhausted` window ranks as 100%.
+    - The text is appended to the existing `<option>` label, with no new control.
+    - At 80% or above it carries a plain-text warning, never colour alone, and the option stays enabled.
+13. **A 3-entry agent-to-provider map.** It is `claude→anthropic`, `vibe→mistral`, `codex→openai`, placed beside `PROVIDER_EXECUTABLES`, with a `most_consumed_window()` helper beside `reading_summary`. New tests use `backends.AGENT_KINDS`. The stale `contracts.AGENT_KINDS` is noted as out of scope.
+14. **Security pins from the ITSO (Low or Medium, non-blocking in dev).**
+    - The gauge label and notice text go through `_escape()`, with a test where a planted unescaped bypass reddens.
+    - The Ollama probe and the `--version` child get the reload throttle that `probe_usage()` already has.
+    - The `--version` child uses `_environment()`'s minimal environment only.
+15. **Three candidate themes** (the dev quota): `console` (drawn from the project's own terminal and orchestration-console context), `graphite` and `rose`.
+    - Each has seven tokens and a one-line rationale.
+    - Each ships static specimens under `build/previews/themes/` at 320, 768, 1024, 1440 and 2560 px, plus its favicon.
+    - They are offered only. The picker stays at ten options unless the operator names one in the decisions file.
+16. **Documentation.**
+    - One task note, `docs/tasks/orchestrator-gui-v2.7.1.md`.
+    - One design note, `docs/design/theme-revision.md`: the ten-theme measured table (extended to the Providers page), the favicon's 16 px render, and the candidates' rationale.
+    - The CHANGELOG v2.7.1 entry is rewritten from "specified and not yet implemented" to the actual changes.
 
 ## Specialist contributions
 
-| Role | Contribution |
+| Role | Contribution or reason for no impact |
 |---|---|
-| `analyst` | Resolved two spec-reading ambiguities (container/native provenance; reset-time-zone chain vs. R-OG-27.2) without escalating; named test-module ownership for every check; flagged the zone/year-inference path as the highest-risk "plant that might not actually redden" and recommended a third coverage plant beyond the two R-OG-36.7 requires (added to the test plan below). |
-| `architect` | Specified the `bridge.py`-side probe function, the parser/schema redesign, the timezone-resolution design (reusing the existing R-OG-27 client formatter), the launch-window wiring and agent/provider mapping; raised the favicon-route-vs-R-OG-34.1 boundary tension resolved in Decision 3. |
-| `itso` | No Critical/High findings; three Low/Medium reservations (escaping, reload-throttling, `--version` child env) pinned as Decision 14; confirmed no security dimension in the theme/favicon work (same-origin static assets, existing CSP). |
-| `developer` | Confirmed full feasibility with two corrections to the design: the probe must live in `bridge.py` (not `views_json.py`, I/O-free contract), and binary favicon formats need a new binary-asset path in `server.py` (today is text-only). Supplied the four-increment sequence used below and the authoritative existing-test-breakage list. |
-| `tester` | Supplied the per-requirement test-to-module mapping, the six independently-revertible plants' exact mechanics, corrected an earlier reconnaissance error (no reusable `LoopbackOllama` exists outside `tests/test_web_usage.py` yet — promote it), and surfaced the parse-time-vs-render-time 140% contradiction resolved in Decision 9. |
-| `documentalist` | Supplied the task-note/design-note/release-note/CHANGELOG structure used in Decision 16. |
-| `ux_analyst` | Delivered the flow contract (card states, gauge/notice layout, launch-window line placement, candidate-preview mechanics) consumed by `ui_designer` and by Decisions 4, 9, 12, 15; flagged the launch-window `<select>`-only visibility tradeoff as a recommended (not mandated) design choice. |
-| `ui_designer` | Delivered the measured ten-theme table (zero repairs needed), the token set, the favicon SVG/ICO/touch-icon design, and the three candidate themes used in Decisions 1, 2, 3, 15. |
-| `dba_dwh_specialist` | No impact: this release touches only web assets, in-process HTTP/CLI-spawn logic in `orchestration/bridge.py`, and their tests — no database schema, no data-warehouse pipeline, no persisted store structure change (the usage sidecar JSON's `READING_VERSION` bump is a local cache, not a DB/DWH artifact). |
+| `ux_analyst` | Flow contract for card states, gauge and notice layout, launch-window line placement and candidate previews. Consumed by Decisions 4, 9, 12 and 15. Flagged the `<select>`-only visibility trade-off. Matches the scope (a visual interface is touched). |
+| `ui_designer` | Measured the ten-theme table (zero repairs), the token set, the favicon design and the three candidates. Used in Decisions 1, 2, 3 and 15. Matches the scope. |
+| `analyst` | Resolved the provenance and time-zone ambiguities. Named test ownership. Flagged the zone and year path as the riskiest plant and recommended the seventh plant. |
+| `architect` | Designed the probe placement, parser and schema, time-zone design, launch-window wiring and mapping. Raised the favicon-route tension (Decision 3). |
+| `itso` | No Critical or High findings. Three Low or Medium reservations pinned as Decision 14. No security dimension in the theme or favicon work. |
+| `developer` | Confirmed feasibility. Corrected the probe placement and the binary-asset path. Supplied the increment sequence and the list of existing tests that break. |
+| `tester` | Test-to-module mapping and the six plants' mechanics. Found that `LoopbackOllama` needs promoting. Found the 140% contradiction (Decision 9). |
+| `documentalist` | Structure of the task note, design note, release note and CHANGELOG (Decision 16). |
+| `spec_specialist` | Owns Increment 0 (two spec sentences, re-pin, S1 item). Consulted once, read-only, in the framing step. |
+| `dba_dwh_specialist` | No impact. Only web assets, in-process HTTP and CLI-spawn logic, and their tests change. The sidecar `READING_VERSION` bump is a local cache, not a database artifact. |
+| `operator_delegate` | No impact. No operator decision is open. |
 
-## Scope and increment sequence
+## Increments (all delivered, one after another, on one task branch)
 
-Each increment is end-to-end testable and independently reviewable; **C must land before D** (D consumes C's label/notice shape); A, B and C/D are otherwise independent and can proceed in parallel ta***REDACTED*** if capacity allows, but ship as one task branch per R-OG-34.1's single-coherent-change framing.
+**Increment 0: spec touch-up and pin.** Owner: `spec_specialist`.
+- Add the clarifying sentence to R-OG-34.1 (Decision 3) in both files.
+- Correct R-OG-36.6's "and reset time" (Decision 12) in both files.
+- Add the `S1-` item for the v2.7.1 raise in `old_spec/acpgen_and_monitor.spec`.
+- Re-pin with `git rev-parse HEAD`, sha256 and line count of both files, before and after, in the task note.
+- Re-run the spec gate.
+- Acceptance: the pin commit is separate, the EN and FR first rows are equal (R-OG-25), and the gate is green.
 
-**Increment A — Themes, tokens and favicon (R-OG-34.1-34.7).**
-Owner: developer, with `ui_designer`-supplied values. Files: `orchestration/web/assets/app.css` (merge `:root`/light, add 3 tokens × 10 blocks + system/dark-media defaults, byte-identity test for the two dark copies), `orchestration/web/assets/index.html` (3 `<link rel="icon">`), `orchestration/web/server.py` (1 new parametrized route + binary-asset branch), `tests/test_web_themes.py`, `tests/support/contracts.py` (`THEME_TOKENS` 4→7), `build/previews/themes/{console,graphite,rose}.css` + specimens at 320/768/1024/1440/2560px for launch/run/questions/**Providers** pages, `docs/design/theme-revision.md`.
-Acceptance: `python -m unittest tests.test_web_themes` green; the two R-OG-34.7 plants (lower Sand's rule/meter-track pair to a measured 1.55 ratio; remove `--meter-track` from `ember` only) each redden exactly their own theme's row and nothing else, confirmed by reverting each independently.
-Preview: `python -m orchestration web`, load `/`, `/launch`, `/questions`, `/providers` at all five widths in all 11 picker options; confirm the tab-bar favicon renders and is legible at 16px.
+**Increment A: themes, tokens and favicon (R-OG-34.1 to 34.7).** Owner: developer, with the `ui_designer` values.
+- Files:
+  - `app.css`: merge `:root` and light, add 3 tokens × 10 blocks plus the defaults.
+  - `index.html`: three `<link rel="icon">`.
+  - `server.py`: favicon route and binary branch.
+  - `tests/test_web_themes.py`.
+  - `tests/support/contracts.py`: `THEME_TOKENS` goes from 4 to 7.
+  - `build/previews/themes/{console,graphite,rose}.css` and specimens.
+  - `docs/design/theme-revision.md`.
+- Acceptance:
+  - `python -m unittest tests.test_web_themes` is green.
+  - Plant 1 lowers Sand's rule or meter-track pair to a measured ratio of about 1.55 and reddens only Sand's row.
+  - Plant 2 removes `--meter-track` from `ember` only and reddens only `ember`'s row.
+  - Every served page carries one `<link rel="icon">` and the files are served with their types.
+  - The 16 px render is in the design note.
+- Preview: `python -m orchestration web`, then load `/`, `/launch`, `/questions` and `/providers` at five widths in all 11 picker options.
 
-**Increment B — Ollama card reads Ollama (R-OG-35.1-35.5).**
-Files: `orchestration/bridge.py` (`ollama_probe()`), `orchestration/web/server.py` (two call sites + combined gate), `orchestration/web/views_json.py` (`ollama()` takes a probe result, not a snapshot; `PROVIDER_NO_VERSION`→`not reported`), `tests/support/web_fixtures.py` (promote `LoopbackOllama` from `tests/test_web_usage.py`), `tests/test_web_usage.py`, `tests/test_web_providers.py` (rewire `providers_running()`/`ModelListValueTests`/`NoEgressAndNoUsageTests` to a live loopback stub instead of a seeded snapshot), `tests/test_web_controls.py` (`/ollama` fixture).
-Acceptance: against a `LoopbackOllama` stub answering `/api/version`+`/api/tags`, the card reads "Enabled" with its version and live model list, actions are enabled and act once per confirmation, the list re-reads after each action; with the stub closed, "Disabled" + reason, all three actions disabled with text, "No model reported." The two R-OG-35.5 plants (card ignores the live model list; an action enabled while the stub is closed) each redden independently.
-Preview: start a stub on `127.0.0.1:11434`, load `/ollama`, toggle the stub open/closed and reload.
+**Increment B: Ollama card (R-OG-35.1 to 35.5).**
+- Files:
+  - `bridge.py`: `ollama_probe()`.
+  - `server.py`: two call sites and the combined gate.
+  - `views_json.py`: `ollama()` takes a probe result, and `PROVIDER_NO_VERSION` changes.
+  - `tests/support/web_fixtures.py`: promote `LoopbackOllama`.
+  - `tests/test_web_usage.py`, `tests/test_web_providers.py` and `tests/test_web_controls.py`: rewire them to the live stub.
+- Acceptance:
+  - With the stub answering `/api/version` and `/api/tags`, the card reads Enabled with the live version and models. Actions are enabled and act once per confirmation. The list re-reads after each action.
+  - With the stub closed, the card reads Disabled with a reason, all three actions are disabled with text, and it says "No model reported".
+  - Where nothing is measured, it says `not reported`.
+  - Plant 1: the card ignores the live model list.
+  - Plant 2: an action is enabled while the stub is closed.
+  - Each plant reddens on its own.
+- Preview: start a stub on `127.0.0.1:11434`, load `/ollama`, and toggle the stub.
 
-**Increment C — Usage-gauge parser and schema (R-OG-36.1-36.5).**
-Files: `orchestration/bridge.py` (`parse_status` generalized label + `{windows, notices}` shape, relaxed range handling, `cli_version()`, `READING_VERSION` bump, zone/year resolution via stdlib `zoneinfo`), `orchestration/web/views_json.py` (`reading_summary()` label filter relaxed, `READING_VERSION` bump, notices/cli_version projected), `tests/test_web_usage.py` (flip the 140%-drop assertion, replace `STATUS_REPORT` with the spec's own worked example wording, add notice/label/zone-year cases).
-Acceptance: fed the spec's own three-line sample (`Current session: 7%...`, `Current week (all models): 27%...`, the sign-in warning), the parser returns two windows with correct reset instants and one notice, nothing dropped; a third `Current week (...)` line yields a third window. The two R-OG-36.7 plants (parser drops one window; renderer draws a gauge for an unreturned value) redden independently, **plus** a third coverage plant for the zone/year-inference path (analyst's recommendation) proving a December-to-January wraparound resolves to the correct next year.
-Preview: `python -c` snippet feeding `bridge.parse_status` the spec's sample text.
+**Increment C: usage parser and schema (R-OG-36.1 to 36.5).** This lands before D.
+- Files:
+  - `bridge.py`: `parse_status`, `{windows, notices}`, `cli_version()`, `READING_VERSION`, zone and year resolution.
+  - `views_json.py`: `reading_summary()` and `READING_VERSION`.
+  - `tests/test_web_usage.py`: flip the 140% test and add the spec's three-line sample.
+- Acceptance:
+  - The sample (session 7%, week 27%, sign-in warning) gives two windows with correct reset instants and one notice, with nothing dropped.
+  - A third `Current week (...)` line gives a third window.
+  - Plant 1 (R-OG-36.7): the parser drops one window.
+  - Plant 2 (R-OG-36.7): the renderer draws a gauge for an unreturned value.
+  - Extra plant: a December-to-January wraparound resolves to the correct next year.
+  - Each plant reddens on its own.
+- Preview: a `python -c` snippet feeds `bridge.parse_status` the sample.
 
-**Increment D — Card and launch-window rendering (R-OG-36.2, 36.3, 36.4, 36.6).**
-Files: `orchestration/web/server.py` (`usage_block()` gains `role="meter"`, out-of-range text-only branch, notice rendering, `--version` display; `agent_options()` gains the per-agent usage line), `orchestration/web/views_json.py` (`AGENT_PROVIDER_SLUGS`, `most_consumed_window()`).
-Acceptance: a stored 7%/27% reading renders two meters with correct labels/reset times and `role="meter"`; a stored 85% reading on the launch window shows the warning text beside its agent with Launch still enabled; an agent with no reading shows "usage not reported"; opening the launch window spawns zero children (asserted by a spawn-counting stub); a stub CLI's `--version` renders, a silent one renders "not reported"; a provider with no usage command keeps R-OG-17.3's sentence with no meter.
-Preview: seed a seeded sidecar reading, load `/providers` and `/launch`, resize to 320px to confirm no horizontal scrollbar.
+**Increment D: card and launch-window rendering (R-OG-36.2, 36.3, 36.4, 36.6).**
+- Files:
+  - `server.py`: `usage_block()` with `role="meter"`, the out-of-range text-only branch, notices and the version; `agent_options()` with the usage line.
+  - `views_json.py`: the agent-to-provider map and `most_consumed_window()`.
+- Acceptance:
+  - A stored 7% and 27% reading renders two meters with labels, reset times and `role="meter"`.
+  - A stored 85% reading shows the warning beside its agent, and Launch stays enabled.
+  - An agent with no reading shows `usage not reported`.
+  - A planted 140% draws text and no bar.
+  - A stub CLI's `--version` renders, and a silent one renders `not reported`.
+  - A provider with no usage command keeps R-OG-17.3's sentence with no meter.
+  - Loading the launch window spawns zero children, asserted by a spawn-counting stub.
+  - The unescaped-label plant reddens (Decision 14).
+- Preview: seed a sidecar reading, load `/providers` and `/launch`, and check 320 px for no horizontal scroll.
+
+**Increment E: documentation and close.**
+- Write the task note, design note and CHANGELOG (Decision 16).
+- Write the release document `docs/releases/v2.7.1.md`.
+- Re-pin, re-run the spec gate and run the full suite.
+- Record the reservations.
 
 ## Verification
 
-- Full suite: `python -m unittest discover tests` green at each increment's commit, plus the six-plus-one plants independently reverted and rechecked by a reviewer other than the implementer.
-- Control census (R-OG-22.4, `tests/test_web_controls.py`) diffed before/after: zero change outside the theme picker's option list and the Ollama card's own actions.
-- R-OG-34.1's "no module outside `orchestration/web/`, `orchestration/bridge.py` and their tests" is a `git diff --stat` review at the synchronized-commit integration step, not a fabricated unit test — recorded by the Project Lead at that review, per the tester's finding.
-- Tester and ITSO conduct their independent integration reviews on the synchronized task commit, as usual; in this `dev` run their findings are recorded as reservations in `docs/tasks/run-dcf84289da0f-decisions.md` and do not block, per `agents/team_lead.md` rule 10.
-- Spec touch-up (Decision 3's R-OG-34.1 clarifying sentence, Decision 12's R-OG-36.6 prose correction): `spec_specialist` makes both edits in one pass, re-runs the blob-pin re-pin procedure (sha256 + line count of both `spec/orchestrator_gui.md` and its French mirror, before and after, in the task note), and re-runs the spec gate before the next landing. Also verify/add the S1 item for the v2.7.1 version raise in the authority if not already present from the earlier spec-writing commits, as the operator requested.
+- `python -m unittest discover tests` is green at each increment's commit. The seven plants (six required plus the extra) are each reverted and rechecked independently by a reviewer other than the implementer.
+- The control census (R-OG-22.4) is diffed before and after. It may change only in the picker's options and the Ollama card's actions.
+- R-OG-34.1's "no module outside `orchestration/web/`, `orchestration/bridge.py` and their tests" is checked by a `git diff --stat` review at integration, not by a unit test. The only other paths allowed are:
+  - `spec/`, `old_spec/`, `orchestration/pins.py`
+  - `docs/`, `build/previews/`, `CHANGELOG.md`
+- Pin discipline: after any write under `spec/`, record the sha256 and line count of both files of the pair. The spec gate is re-run at the new blob and the ITSO verdict is re-issued. Citations are anchored by heading, not by line.
+- The tester and ITSO review the same synchronized task commit independently. In dev their findings are recorded as reservations, with owner and reopen condition, in the decisions file and do not block.
+- Delivery follows AGENTS.md: the console merges `--no-ff` into `main`, pushes and creates `v2.7.1`. The operator is asked "Commit and push / Commit only / Keep changes local" at the end.
+
+## Operator decisions
+
+None are required. The only item the operator may wish to answer is whether to adopt any of the three offered candidate themes. By default none is adopted.
