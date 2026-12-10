@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Exploration is running in the background across three areas: prior plan artifacts for this run, the normative text of spec sections 34–36, and the current v2.7.0 implementation of themes/Ollama card/usage gauges. I'll continue once those come back.
+All three exploration agents are running in the background — gathering the spec text for sections 34-36, the current Ollama/usage-gauge/theme code state, and the project's review conventions (plant tests, role profiles). I'll report back once they land.
