@@ -141,5 +141,10 @@ class RunPageChoiceTests(unittest.TestCase):
         self.assertIn("agent vibe, model large-model", body)
 
 
+    def test_the_approval_step_names_no_agent_instead_of_not_recorded(self):
+        self.assertEqual(views_json.NO_AGENT, "decision, no agent")
+        self.assertNotEqual(views_json.NO_AGENT, views_json.NOT_RECORDED)
+
+
 if __name__ == "__main__":
     unittest.main()

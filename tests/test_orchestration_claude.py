@@ -43,6 +43,16 @@ sys.stdin.read()
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "no verdict here"}), flush=True)
 """
 
+#: Background subagents: a first result only announces them, the last one carries the verdict.
+TWO_RESULTS_PROGRAM = r"""
+import json, sys
+sys.stdin.read()
+first = "Three agents are running in the background; I will report back."
+last = 'Review complete.\nOUTCOME: {"ok": true, "summary": "late verdict"}'
+for text in (first, last):
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": text}), flush=True)
+"""
+
 ERROR_PROGRAM = r"""
 import json, sys
 sys.stdin.read()
@@ -125,6 +135,10 @@ class TurnTests(unittest.TestCase):
         _agent, (status, result), _turns = drive(NO_OUTCOME_PROGRAM)
         self.assertEqual(status, "failed")
         self.assertIn("structured result", result)
+
+    def test_a_later_result_carries_the_verdict_when_the_first_only_announces_agents(self):
+        _agent, (status, result), _turns = drive(TWO_RESULTS_PROGRAM)
+        self.assertEqual((status, result), ("passed", "late verdict"))
 
     def test_an_error_result_fails_with_its_text(self):
         _agent, (status, result), _turns = drive(ERROR_PROGRAM)
