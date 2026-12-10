@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Exploration agents are running in the background on the spec sections, current implementation, and role profiles/test infra. I'll wait for their results before proceeding to the design phase.
+You've hit your 5-hour limit · resets 6:20am (Europe/Brussels)
