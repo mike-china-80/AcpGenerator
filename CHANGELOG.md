@@ -179,6 +179,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `tools/shoot.py` renders the console's pages to PNG at the five reference widths with the host's Chrome or Edge; `docs/design/brief.md`, `docs/design/journeys.json` and `tests/test_web_journeys.py` give the UX and UI roles a visual brief and a task budget (`R-OG-38`), and their profiles now require the brief to be read and the render to be looked at.
 - The usage parser read a wording the Claude CLI does not print, so no gauge was drawn on
   this host (`R-OG-36.1`). A percentage over 100 is now shown as text instead of being
   dropped (`R-OG-36.2`).

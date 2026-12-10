@@ -1,0 +1,12 @@
+{
+  "about": "Task budgets of the console (R-OG-38.4). `current` is what the served page costs today and may only go down; `target` is what the visual refresh aims for. The count is the focusable controls that come before the task's primary action in the served page, which is the keyboard cost and a floor for the pointer cost.",
+  "journeys": [
+    {
+      "id": "launch-a-typed-request",
+      "task": "I want to launch a run from a request I type, so that the team starts on it.",
+      "page": "/launch",
+      "primary_action": "data-action=launch",
+      "controls_before": {"current": 31, "target": 12}
+    }
+  ]
+}

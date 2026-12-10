@@ -223,3 +223,27 @@ Work on the task branch the console creates and leave the worktree committed.
 ```
 
 Leave **Deliver at the end** checked to merge, push and cut the release when the last step passes.
+
+## Launch a visual refresh (R-OG-38) from the orchestrator GUI
+
+Prerequisites: `main` carries `R-OG-38`, `docs/design/brief.md` (fill the reference table `R4` first: the
+roles cannot judge "good" without a reference), `tools/shoot.py` and `docs/design/journeys.json`.
+Check the renderer once: `python tools/shoot.py --pages /launch --themes system --widths 1024`
+(it uses the Chrome or Edge of the host; set `CHROME` to its path otherwise).
+
+In **New run**: Phase `dev`, agent `claude`. Do not leave the visual work to the smallest model: in the
+collapsed role section give `ux_analyst`, `ui_designer` and `developer` the strongest model you have
+(`sonnet` at least; the v2.7.1 implement step ran on `haiku`), and set the `implement` step's model the same.
+Typed request:
+
+```
+release v2.8.0
+Implement spec/orchestrator_gui.md section 38 (R-OG-38.1 to R-OG-38.6): a visual refresh of the Launch, Runs and Providers pages, and nothing else.
+Read docs/design/brief.md first; name the reference or the brief line each decision follows.
+The ux_analyst fixes the target of the three tasks (launch a typed request, see which run needs me, read a provider's usage) in docs/design/journeys.json and the ui_designer designs from that contract.
+Define the tokens once, apply one visual language to the three pages (cards, status chips, one primary action per card, the Launch button visible without scrolling at 1024 px), keep the ten themes at WCAG 2.2 AA.
+Every design is rendered with python tools/shoot.py at the five widths, the PNGs are opened and looked at by the signing role, and two render-critique-fix rounds are recorded in docs/design/visual-refresh.md.
+Lower the launch task's controls_before towards its target without raising any other task; tests/test_web_journeys.py must stay green.
+Cover it with the two plants of R-OG-38.6. Raise the version to v2.8.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
+Work on the task branch the console creates and leave the worktree committed.
+```
