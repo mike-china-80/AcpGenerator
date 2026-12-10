@@ -231,6 +231,9 @@ def _valid_outcome(obj):
     )
 
 
+NO_STRUCTURED_RESULT = "Claude did not return a structured result."
+
+
 def parse_outcome(text):
     """Extract the structured {"ok", "summary"} outcome from an agent message.
 
@@ -850,6 +853,7 @@ class Claude:
         last_heartbeat = started
         stop_deadline = None
         assistant_text = ""
+        held = None  # an unstructured result, kept while a later one may follow
         while True:
             now = monotonic()
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
@@ -871,6 +875,8 @@ class Claude:
                 if stop_deadline is not None:
                     self.last_message = assistant_text
                     return "stopped", "Claude was interrupted. Resume to continue this step."
+                if held is not None:
+                    return held  # the stream ended: the last result is the answer
                 raise
             kind = message.get("type")
             if kind == "system" and message.get("subtype") == "init":
@@ -886,7 +892,11 @@ class Claude:
                 text = message.get("result")
                 self.last_message = text if isinstance(text, str) and text else assistant_text
                 status, result, self.last_questions = self._outcome(message, self.last_message)
-                return status, result
+                if result != NO_STRUCTURED_RESULT:
+                    return status, result
+                # Background subagents make Claude emit one result per wake-up; the
+                # first may only announce them. Read on to the last one.
+                held = (status, result)
 
     @staticmethod
     def _outcome(message, text):
@@ -896,5 +906,5 @@ class Claude:
             return "failed", reason, []
         outcome = parse_outcome(text)
         if outcome is None:
-            return "failed", "Claude did not return a structured result.", []
+            return "failed", NO_STRUCTURED_RESULT, []
         return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)
