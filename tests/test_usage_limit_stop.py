@@ -62,7 +62,7 @@ class PlanCostRulesTest(unittest.TestCase):
         self.assertIn("model haiku", text)
         other, _ = self.prompt("plan-review", "vibe")
         self.assertNotIn("ExitPlanMode", other)
-        self.assertIn("model glm-4.6-flash", other)
+        self.assertIn("model glm-4.7-flash", other)
         self.assertNotIn("haiku", other)
         codex, _ = self.prompt("plan-review", "codex")
         self.assertNotIn("exploration subagents with model", codex)

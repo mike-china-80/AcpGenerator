@@ -172,7 +172,7 @@ NO_PLAN_TOOLS = (
     "question in the OUTCOME."
 )
 #: The light model each agent offers exploration subagents (the cost rule below).
-LIGHT_MODEL = {"claude": "haiku", "vibe": "glm-4.6-flash"}
+LIGHT_MODEL = {"claude": "haiku", "vibe": "glm-4.7-flash"}
 RECONNAISSANCE_RULE = (
     "Reconnaissance: the plan SHALL carry a section \"Reconnaissance\" naming the spec clauses "
     "(file and heading), the files and functions the request touches, and the facts later steps "
