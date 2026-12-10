@@ -368,7 +368,7 @@ def run_detail(store, run_id):
         row["current"] = current is not None and current["name"] == step["name"]
         steps.append(row)
     for row in steps:
-        row["choice_text"] = choice_text(row.get("agent"), row.get("model"))
+        row["choice_text"] = (NO_AGENT if row["name"] == "approval" and not row.get("agent") else choice_text(row.get("agent"), row.get("model")))
     steps.sort(key=lambda row: (
         AGENT_STEP_ORDER.index(row["name"]) if row["name"] in AGENT_STEP_ORDER
         else len(AGENT_STEP_ORDER),
@@ -387,6 +387,8 @@ def run_detail(store, run_id):
 #: asks the page to show who produced each attempt; a run created before the pair
 #: existed answers `not recorded` rather than showing a choice it never had.
 NOT_RECORDED = "not recorded"
+#: The approval step is a decision, not agent work, so it names no agent.
+NO_AGENT = "decision, no agent"
 
 
 def interface_text(interface, model_resolved):

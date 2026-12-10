@@ -2053,7 +2053,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # service did not answer is absent, so a page never reads a guessed
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
-                        "catalogue", "kind"):
+                        "catalogue", "kind", "run", "phase"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

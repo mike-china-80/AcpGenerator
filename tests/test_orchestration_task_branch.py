@@ -591,6 +591,27 @@ class LaunchFieldTests(unittest.TestCase):
         self.assertEqual(sent[0]["branch"], "task/release-v2.6.0-models")
         self.assertNotIn("branch", sent[1], "an empty field sends no operand")
 
+    def test_the_launch_reply_carries_the_run_and_the_phase(self):
+        """The window reads `reply.run`; a server that drops it reports a failed launch."""
+
+        server = fixtures.RunningServer(runs=1, running=False, questions=False)
+        try:
+            with mock.patch(
+                "orchestration.web.client.request",
+                return_value={"code": bridge.OK, "run": "0123456789ab", "phase": "dev"},
+            ):
+                status, _headers, body = server.request(
+                    "POST", "/api/flows",
+                    headers={"Origin": server.origin, "Content-Type": "application/json"},
+                    body=json.dumps({"spec": "spec/flow.md", "phase": "dev", "confirm": True}),
+                )
+        finally:
+            server.close()
+        self.assertEqual(status, 200)
+        reply = json.loads(body)
+        self.assertEqual(reply["run"], "0123456789ab")
+        self.assertEqual(reply["phase"], "dev")
+
     def test_the_window_shows_the_sentence_the_command_line_prints(self):
         """`R-OG-21.2`: one refusal, the same words on both tiers."""
 
