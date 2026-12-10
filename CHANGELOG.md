@@ -6,12 +6,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Fixed
-
-- The console stops, without spending a retry, when an agent reports a usage limit ("You've hit your 5-hour limit"), and names the reset time. It used to retry about every two seconds until the retry budget was gone.
-- A `claude` step that spawns background subagents no longer fails with "did not return a structured result": the console takes the last result of the stream when an earlier one carries no verdict.
-- The launch window no longer reports "The launch could not act: ok": the server now forwards the `run` and `phase` of the launch reply. The approval step reads "decision, no agent" instead of "not recorded".
-
 > **Not in force:** the component specification `spec/orchestrator_gui.spec` was withdrawn at `bf2a923`; the bullets below are retained as the record of what was decided then, and none of them is a current requirement.
 
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
@@ -161,6 +155,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The console stops, without spending a retry, when an agent reports a usage limit ("You've hit your 5-hour limit"), and names the reset time. It used to retry about every two seconds until the retry budget was gone. A usage-limit notice also no longer overwrites the run's plan file, which had forced later plan-review turns to rebuild the plan.
+- A `claude` step that spawns background subagents no longer fails with "did not return a structured result": the console takes the last result of the stream when an earlier one carries no verdict.
+- The launch window no longer reports "The launch could not act: ok": the server now forwards the `run` and `phase` of the launch reply. The approval step reads "decision, no agent" instead of "not recorded".
 - The eleven defects the `v2.6.0` review returned are closed (`F1`…`F11`), each
   with the row that reproduces it: the served launch refuses a posted model
   outside the agent's measured catalogue with `400` naming it (`R-OG-20.5`); the

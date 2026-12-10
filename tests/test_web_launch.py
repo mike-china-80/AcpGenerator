@@ -550,6 +550,15 @@ class CatalogueTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name) / "state"
         self.root.mkdir()
+        # Availability is measured on the host; the rows below assume every agent is
+        # installed, so the first one pickable is the first one listed on any machine.
+        from orchestration import backends
+
+        patch = mock.patch.object(
+            backends, "agent_server_command", lambda kind: f"/usr/bin/{kind}"
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def tearDown(self):
         self.directory.cleanup()

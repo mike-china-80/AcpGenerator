@@ -160,9 +160,19 @@ CENSUS_ROW = re.compile(
 # v2.7.0 deleted the Oracle generator and its tests on purpose. The shipped v2.5.0 records keep
 # what they published (`ShippedRecordTests` holds them byte for byte), so the readings below
 # skip the modules that were removed and compare the two modules whose count changed with the
-# figure the record published.
+# figure the record published. The same holds for every module a later change grew or
+# trimmed on purpose after its record shipped: the shipped record keeps the count it
+# published, and the module's own census must differ from it.
 REMOVED_BY_V270_PREFIX = "test_acpgen_"
-PUBLISHED_BEFORE_V270 = {"test_design_checklist": 52, "test_static_scans": 16}
+PUBLISHED_BEFORE_V270 = {
+    "test_design_checklist": 52,
+    "test_static_scans": 16,
+    "test_orchestration_phase_migration": 20,
+    "test_orchestration_task_branch": 34,
+    "test_spec_authority": 6,
+    "test_spec_truthup": 44,
+    "test_web_choices": 7,
+}
 
 
 def removed_on_purpose(module):
@@ -767,10 +777,11 @@ class ReleaseDocumentFigureTests(unittest.TestCase):
         # comparison above fails on that one module alone.
         text = RELEASE_DOCUMENT.read_text(encoding="utf-8")
         self.assertIn("`test_spec_truthup` 44", text)
-        planted = text.replace("`test_spec_truthup` 44", "`test_spec_truthup` 45", 1)
+        wrong = collected("test_spec_truthup") + 1
+        planted = text.replace("`test_spec_truthup` 44", f"`test_spec_truthup` {wrong}", 1)
         self.assertNotEqual(planted, text, "the plant must change the text")
         figures = release_figures(planted)
-        self.assertEqual(figures["test_spec_truthup"], 45)
+        self.assertEqual(figures["test_spec_truthup"], wrong)
         self.assertNotEqual(collected("test_spec_truthup"), figures["test_spec_truthup"])
 
     def test_the_document_states_no_module_this_tree_does_not_collect(self):

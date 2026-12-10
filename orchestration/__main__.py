@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import re
 from pathlib import Path
 import sqlite3
 import sys
@@ -41,16 +40,6 @@ FIX_LOOP_TARGET = {"review": "implement"}
 
 # §11.7: the first line of a `validate` result that leaves increments undelivered.
 REMAINING_PREFIX = "Increments still to deliver: "
-
-
-USAGE_LIMIT_PATTERN = re.compile(r"You've hit your [^\r\n]*?limit[^\r\n]*", re.IGNORECASE)
-
-
-def usage_limit_message(result):
-    """The usage-limit line an agent printed (for example "You've hit your 5-hour limit
-    ... resets 5:40pm"), or None when the result is not a usage-limit failure."""
-    match = USAGE_LIMIT_PATTERN.search(result if isinstance(result, str) else str(result or ""))
-    return match.group(0).strip() if match else None
 
 
 def remaining_increments(result):
@@ -855,11 +844,11 @@ def run_steps(store, workspace, args):
                         flush=True,
                     )
                     continue
-                if status == "failed" and usage_limit_message(result):
+                if status == "failed" and delivery_module.usage_limit_message(result):
                     # A usage limit is not a defect of the step: retrying only burns the
                     # retry budget until the limit resets. Stop and say when to resume.
                     print(
-                        f"{step['name']}: usage limit reached ({usage_limit_message(result)}); "
+                        f"{step['name']}: usage limit reached ({delivery_module.usage_limit_message(result)}); "
                         "stopping without a retry. Resume the run after the reset.",
                         flush=True,
                     )
