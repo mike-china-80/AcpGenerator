@@ -4303,6 +4303,19 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     and the sharded test command of `R-OG-26.2` (`orchestration/testrun.py`) join it, so the
     list carries **twenty-nine** files.
 
+59. **S1-59 - release `v2.7.1`.** The release version moves to `v2.7.1`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request adds sections 34 to 36 of that specification, the theme revision
+    (`R-OG-34`: ten themes measured and repaired under WCAG 2.2 AA, each token
+    defined once, a favicon on every page, candidate themes offered and not
+    adopted), a usable Ollama card (`R-OG-35`: the card reads Ollama on loopback for
+    its version and its models) and usage gauges that read the CLI's own wording
+    (`R-OG-36`: the `/usage` lines, the sign-in warning, the CLI version and the
+    usage percentage beside each agent in the launch window). The one route it adds
+    is the favicon route `R-OG-34.5` names; no other route, control or module outside
+    `orchestration/web/`, `orchestration/bridge.py` and their tests changes. The
+    pair is re-pinned in its own commit after this write (`R-OG-25.2`).
+
 
 Two consequences worth stating once, because they are easy to lose:
 

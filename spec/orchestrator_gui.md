@@ -1290,8 +1290,8 @@ section 35 and the usage gauges of section 36, and nothing else.
 
 - R-OG-34.1 The release SHALL be limited to the themes, the Ollama card and the
   usage gauges: the colour tokens of `orchestration/web/assets/app.css`, the theme
-  picker, the favicon, the design documents, R-OG-35 and R-OG-36. No route, no behaviour, no control
-  other than the picker and the Ollama card's, and no requirement outside R-OG-13,
+  picker, the favicon, the design documents, R-OG-35 and R-OG-36. No route other than the favicon route
+  `/favicon/<name>` of R-OG-34.5, no behaviour, no control other than the picker and the Ollama card's, and no requirement outside R-OG-13,
   R-OG-17, R-OG-18, this section, R-OG-35 and R-OG-36 changes. *Check:* the control census
   (R-OG-22.4) of every page is unchanged but for the picker's options and the Ollama card's, and no
   module outside `orchestration/web/`, `orchestration/bridge.py` and their tests is
@@ -1413,7 +1413,7 @@ another wording, so it finds no window.
   *Check:* a stub with no usage command renders the reason and no meter.
 - R-OG-36.6 The launch window SHALL show, beside each agent it offers, the usage
   percentage of the most consumed window that agent's reading carries (R-OG-36.1),
-  in text with its label and reset time, for example `Current week (all models):
+  in text with its label, for example `Current week (all models):
   27% used`. At or above 80 percent the line SHALL carry a warning in text and the
   launch SHALL stay possible; an agent with no reading shows `usage not reported`
   and no number. The reading is the one stored by the Providers page and a load of

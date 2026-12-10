@@ -1243,8 +1243,8 @@ section 35 et les jauges d'usage de la section 36, et rien d'autre.
 
 - R-OG-34.1 La version SHALL se limiter aux thèmes, à la carte Ollama et aux jauges
   d'usage : les jetons de couleur de `orchestration/web/assets/app.css`, le sélecteur
-  de thème, le favicon, les documents de design, R-OG-35 et R-OG-36. Aucune route, aucun comportement,
-  aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
+  de thème, le favicon, les documents de design, R-OG-35 et R-OG-36. Aucune route autre que la route de favicon
+  `/favicon/<name>` de R-OG-34.5, aucun comportement, aucun contrôle autre que le sélecteur et ceux de la carte Ollama, et aucune
   exigence hors R-OG-13, R-OG-17, R-OG-18, cette section, R-OG-35 et R-OG-36 ne change.
   *Check* : le recensement des contrôles (R-OG-22.4) de chaque page est inchangé
   sauf les options du sélecteur et celles de la carte Ollama, et aucun module hors de
@@ -1373,8 +1373,7 @@ Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fen�
   inventé. *Check* : un factice sans commande d'usage rend la raison et aucun meter.
 - R-OG-36.6 La fenêtre de lancement SHALL montrer, à côté de chaque agent qu'elle
   propose, le pourcentage d'usage de la fenêtre la plus consommée que la lecture de cet
-  agent contient (R-OG-36.1), en texte avec son libellé et son heure de
-  réinitialisation, par exemple `Current week (all models): 27% used`. À 80 pour cent ou
+  agent contient (R-OG-36.1), en texte avec son libellé, par exemple `Current week (all models): 27% used`. À 80 pour cent ou
   plus, la ligne SHALL porter un avertissement en texte et le lancement SHALL rester
   possible ; un agent sans lecture montre `usage not reported` et aucun nombre. La lecture
   est celle que la page Providers a stockée et un chargement de la fenêtre de lancement
