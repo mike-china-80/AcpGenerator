@@ -295,7 +295,7 @@ class FrozenSurfaceTests(unittest.TestCase):
         self.assertNotIn('"phase"', source)
 
     def test_the_release_authority_still_reads_v230(self):
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.6.0")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.0")
 
     def test_no_schema_version_pragma_is_used(self):
         for path in (REPO_ROOT / "orchestration").glob("*.py"):
@@ -324,9 +324,12 @@ class FrozenSurfaceTests(unittest.TestCase):
             self.assertNotIn("PRAGMA user_version", text, path.name)
 
     def test_the_check_list_is_derived_from_the_tuple(self):
-        store = Store(Path(tempfile.mkdtemp(prefix="phase-check-")))
+        # The store lives in its own directory: its parent is removed below, and it
+        # must never be the system temporary directory itself (a sharded run shares it).
+        root = Path(tempfile.mkdtemp(prefix="phase-check-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        store = Store(root / "state")
         self.addCleanup(store.close)
-        self.addCleanup(shutil.rmtree, store.directory.parent, True)
         sql = schema_sql(store)
         expected = ", ".join(repr(value) for value in PHASE_SOURCES)
         self.assertIn(f"CHECK (phase_source IN ({expected}))", sql)

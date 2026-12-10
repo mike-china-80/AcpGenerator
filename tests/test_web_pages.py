@@ -450,9 +450,10 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertIn('<select id="theme">', body, "the theme picker is not an answer")
                 if pattern in self.CONTROL_DOCUMENTS:
                     # The launch page carries fields by design, and its one
-                    # answer-shaped field is the typed request, disabled with its
-                    # reason (`RD-281`, `RS-268`).
-                    self.assertIn('<textarea id="launch-request" disabled', body)
+                    # answer-shaped field is the typed request, enabled since
+                    # `R-OG-31.1`: a request is launched, never answered here.
+                    self.assertIn('<textarea id="launch-request" rows="4"></textarea>', body)
+                    self.assertNotIn('<textarea id="launch-request" disabled', body)
                     self.assertEqual(body.count("<textarea"), 1)
                     continue
                 self.assertNotIn("<textarea", body)
@@ -478,8 +479,11 @@ class NoAnswerPathTests(unittest.TestCase):
         for step in ("plan", "plan-review", "implement", "review", "validate"):
             self.assertIn(f'<label for="agent-{step}">Agent</label>', body)
             self.assertIn(f'<label for="model-{step}">Model</label>', body)
-        self.assertIn('<textarea id="launch-request" disabled', body)
-        self.assertIn("Disabled: a typed request is not proven", body)
+        # `R-OG-31.1`: nothing disabled for lack of proof; the typed request works.
+        self.assertIn('<textarea id="launch-request" rows="4"></textarea>', body)
+        self.assertNotIn("Disabled: a typed request", body)
+        self.assertIn('<input type="checkbox" id="launch-deliver" checked>', body)
+        self.assertIn('<select id="launch-project">', body)
 
     def test_a_launch_field_that_loses_its_label_reddens_the_row(self):
         """The paired control: the same page with one label removed fails."""

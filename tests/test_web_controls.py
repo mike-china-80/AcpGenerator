@@ -87,7 +87,9 @@ EXPECTED = {
     "/profiles/{id}": 1,
     "/providers": 31,
     "/ollama": 4,
-    "/launch": 46,
+    # R-OG-31.5: the census of the launch page (the role section adds one selector
+    # and one model field for each of the twelve profiles, R-OG-33.1).
+    "/launch": 51,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

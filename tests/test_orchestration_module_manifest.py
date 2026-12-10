@@ -33,7 +33,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 from orchestration import pins  # noqa: E402
 
-AUTHORITY = REPO_ROOT / pins.AUTHORITY_PATH
+AUTHORITY = REPO_ROOT / pins.LEGACY_AUTHORITY_PATH
 ORCHESTRATION_ROOT = REPO_ROOT / "orchestration"
 
 # A module path on a line of its own, inside a fenced block of the authority.
@@ -42,7 +42,7 @@ MODULE_LINE_RE = re.compile(r"^orchestration/[\w/]+\.py$", re.MULTILINE)
 # The list the authority carries, measured: fifteen delivered modules and the
 # web surface's nine - the last one `web/document.py`, landed with `S1-47` - so
 # the count is asserted rather than implied.
-DECLARED_COUNT = 24
+DECLARED_COUNT = 29
 
 # Declared by Part A section 4 and not yet landed. The increment that lands one
 # removes it here in the same commit (`plan D-30`, `D-38`): `T2b-1` landed

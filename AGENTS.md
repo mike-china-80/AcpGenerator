@@ -31,7 +31,8 @@ delegated assignment.
 | Developer | [developer](agents/developer.md) |
 | Tester | [tester](agents/tester.md) |
 | Documentalist | [documentalist](agents/documentalist.md) |
-| Product Designer | [product_designer](agents/product_designer.md) |
+| UX Analyst | [ux_analyst](agents/ux_analyst.md) |
+| UI Designer | [ui_designer](agents/ui_designer.md) |
 | Operator Delegate | [operator_delegate](agents/operator_delegate.md) |
 
 Each role is the gatekeeper for one quality dimension (requirements,
@@ -106,10 +107,10 @@ with the Functional Analyst:
 
 - Read the applicable repository instructions, the full request, and any referenced specification in read-only mode.
 - For every plan that proposes project changes, the Project Lead coordinates a focused, read-only review by every available specialist: `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`, `developer`, `tester`, and `documentalist`. Prefer successive waves. Run independent reviews in parallel within a wave when capacity allows. Use findings from earlier waves to focus later assignments.
-- Consult `product_designer` when the task affects user interaction, a visual interface, terminal presentation, or a visual deliverable. Record no design impact for work that changes internal behavior only.
+- Consult `ux_analyst` and then `ui_designer` when the task affects user interaction, a visual interface, terminal presentation, or a visual deliverable: the `ux_analyst` first, in its own wave, and the `ui_designer` after it, consuming the flow contract. Record no design impact for work that changes internal behavior only.
 - Ask the analyst to prioritize small, end-to-end increments that people can run and test early. Plan several testable previews where the scope allows. Specify the user outcome, owner, dependencies, acceptance checks, preview location or artifact, test steps, and expected result for each increment.
 - The Project Lead reconciles the draft against the specialist findings and records each role's contribution, reason for no impact, or availability gap. Reuse completed consultations during review and follow up on material gaps. Present scope, task owners, dependencies, acceptance checks, and open decisions to the user.
-- **Pin findings into the requirements before review.** Every consulted specialist (analyst, architect, dba_dwh_specialist, itso, developer, tester, documentalist, product_designer) must deliver each blocking finding with its normative rule wording (RFC 2119 keyword, stable ID, acceptance check) to the `spec_specialist`, who folds it into the governing spec through the approval gate (most recent spec wins) **before** the reviewed plan is submitted. The spec gate (`agents/team_lead.md` rule 11) then forces a spec_specialist pass before any phase runs on the changed spec, so implementation reads the pinned rule as a requirement instead of rediscovering the error at review. This is the general rule; `agents/itso.md` §6 is its security instance.
+- **Pin findings into the requirements before review.** Every consulted specialist (analyst, architect, dba_dwh_specialist, itso, developer, tester, documentalist, ux_analyst, ui_designer) must deliver each blocking finding with its normative rule wording (RFC 2119 keyword, stable ID, acceptance check) to the `spec_specialist`, who folds it into the governing spec through the approval gate (most recent spec wins) **before** the reviewed plan is submitted. The spec gate (`agents/team_lead.md` rule 11) then forces a spec_specialist pass before any phase runs on the changed spec, so implementation reads the pinned rule as a requirement instead of rediscovering the error at review. This is the general rule; `agents/itso.md` §6 is its security instance.
 - Obtain the user's explicit approval of the reviewed plan before assigning implementation or changing state. For a material revision, review it and obtain approval before carrying out the affected work. Continue independent work already covered by the approved plan.
 
 ### Implementation and previews
@@ -124,26 +125,28 @@ with the Functional Analyst:
 - Every implementation task contributes `docs/tasks/<id>.md` on its task branch. Record the user-visible changes, how to try them, the available verification evidence, and known limitations. Use repository-relative links and synthetic or redacted examples.
 - The Project Lead assigns one writer per task note. Specialists supply their findings and test evidence. The Documentalist reviews the note and prepares it for integration with the task. Include the reviewed note in the synchronized commit submitted to the tester and ITSO. Continue independent approved work while documentation is reviewed.
 - For an agreed version, the Documentalist selects useful material from the task notes and writes `docs/releases/vX.Y.Z.md`. Include usage guidance, links to relevant work, verification results, and known limitations. Use fenced Mermaid diagrams where they clarify the documentation. Integrate the version document before final verification and creation of the version branch.
-- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `old_spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the eleven `agents/` role profiles with their descriptions (`operator_delegate` among them), and the orchestrator console — following the blob-pin procedure below: re-pin the constants in `tests/test_spec_blob_pin.py` to the new blob, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
+- **End-of-run authority documentation.** At the end of each run, the Documentalist documents in `old_spec/acpgen_and_monitor.spec` (Part A) the ACP flow (intake, clarification loop, phase sequence), the twelve `agents/` role profiles with their descriptions (`operator_delegate` among them), and the orchestrator console — following the blob-pin procedure below: re-pin `PINS` in `orchestration/pins.py` to the new blobs of the release pair, re-run the spec gate, and note that the ITSO verdict must be re-issued at the new blob before the next landing. See `agents/documentalist.md`, "End-of-run authority documentation".
 
 ### Specification custodianship and the blob pin
 
-- **One release authority.** The release version is read from one specification
-  file, named once by the module constant `AUTHORITY_SPEC_PATH` in
-  `orchestration/delivery.py`. Today that file is
-  `old_spec/acpgen_and_monitor.spec`. Every other file under `spec/` declares a
-  `Component version` row and never a `Version` row, so exactly one file in
-  `spec/` can answer the version question.
+- **One release authority.** The release version is the first row of the version
+  table of `spec/orchestrator_gui.md` (`vX.Y.Z`), named by the module constant
+  `AUTHORITY_SPEC_PATH` in `orchestration/delivery.py` (`orchestration/pins.py`
+  holds the path literal). Its French mirror `spec/orchestrator_gui.fr.md` carries
+  the same first row, and a difference stops the delivery before any merge, naming
+  both files (`R-OG-25`). The formal text `old_spec/acpgen_and_monitor.spec` is no
+  longer the version authority and carries no `Version` row.
 - **Standing blob-pin rule.** A specification verdict binds to a **blob**, not to
-  a commit, a branch or a worktree. A write that touches the security clause set
-  of the authority voids the ITSO verdict until the set is re-reviewed at the
-  **new** blob; no earlier verdict, review result or acceptance check carries
-  over to it.
+  a commit, a branch or a worktree. The pin binds the **pair**
+  `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`: a write to either
+  file voids the verdict until the pair is re-reviewed at the **new** blobs; no
+  earlier verdict, review result or acceptance check carries over to it.
 - **Re-pin procedure.** Before and after any write under `spec/`, the writer
   records in the task note: `git rev-parse HEAD`, the sha256 and the line count
-  of `old_spec/acpgen_and_monitor.spec` measured on the committed or on-disk text
-  (`sha256sum` over `git show <rev>:old_spec/acpgen_and_monitor.spec`, and
-  `wc -l`), and whether the blob differs from the previous pin. When it differs,
+  of each file of the pair measured on the committed or on-disk text (`sha256sum`
+  over `git show <rev>:spec/orchestrator_gui.md`, and `wc -l`; the same for
+  `spec/orchestrator_gui.fr.md`), and whether the blob differs from the previous pin.
+  The pin is written in its own commit, after the write it pins. When it differs,
   the specification gate is re-run and its verdict re-issued at the new blob
   before the next landing, and every citation in flight is re-anchored by
   heading rather than by line.
@@ -151,6 +154,7 @@ with the Functional Analyst:
 ## Language
 
 - All generated content must be in **English**: specs (`./spec/`), code, comments, messages, documentation, `CHANGELOG.md`, commit messages and generated artifacts.
+- **UTF-8 is the standard** (`R-OG-30`, `S1-58`). Every text the console produces or reads is UTF-8 with its encoding declared at each boundary (standard streams, text files, child pipes, the store, HTTP `charset=utf-8`), never left to the host locale. No output folds text to ASCII; control, format and bidirectional characters print as `?`, and widths are measured per code point.
 - The conversation with the user may stay in French.
 - Exception: the human-readable spec mirrors maintained by the `spec_specialist` (`spec/<name>.md` in English, `spec/<name>.fr.md` in French) are bilingual — the agent network accepts either language. The formal specs (`spec/*.spec`) remain English-only.
 

@@ -540,8 +540,8 @@ class MigrationTests(Fixture):
         self.assertEqual(self.store._tables(), set(state.STORE_TABLES))
         self.assertEqual(set(state.STORE_TABLES) - set(state.REGISTER_TABLES),
                          {"runs", "steps", "attempts", "agents", "tokens",
-                          "sandboxes", "run_env"},
-                         "the base schema keeps its seven tables")
+                          "sandboxes", "run_env", "tasks"},
+                         "the base schema keeps its eight tables")
 
     def test_the_register_is_never_created_by_executescript(self):
         text = (REPO_ROOT / "orchestration" / "state.py").read_text(encoding="utf-8")

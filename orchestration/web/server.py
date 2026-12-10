@@ -35,9 +35,9 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, transcripts, views
+from .. import bridge, pins, projects, textsafe, transcripts, views
 from ..state import WorkflowError, role_pair_refusal
-from . import client, document, gate, views_json
+from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -488,6 +488,20 @@ def refusal_row(clause, heading, note):
     )
 
 
+def time_cell(stored):
+    """A stored UTC instant as a `data-utc` time, or `not recorded` (`R-OG-27.1`).
+
+    The browser replaces the text with the viewer's own zone (`app.js`, `formatTime`).
+    The server does not guess the zone: without the script the stored instant reads
+    as stored, with a space for its `T`.
+    """
+
+    if not stored:
+        return _escape("not recorded")
+    text = str(stored)
+    return f'<time data-utc="{_escape(text)}">{_escape(text.replace("T", " ", 1))}</time>'
+
+
 def duration_text(seconds):
     """A step's duration as text, or `not finished` - never a fabricated `0`."""
 
@@ -517,7 +531,7 @@ def step_rows(run_id, steps):
             f"{_escape(step['status'])}</td>"
             f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
             f"<td>{_escape(duration_text(step.get('duration')))}</td>"
-            f"<td>{_escape(step['started'] or '-')}</td>"
+            f"<td>{time_cell(step['started'])}</td>"
             f"<td data-choice-for=\"{_escape(run_id)}/{_escape(step['name'])}\">"
             f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
@@ -539,6 +553,39 @@ def plan_block(workspace, run_id):
     return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
 
 
+def tasks_block(store, run_id):
+    """The run's declared tasks, read-only (`R-OG-23.7`): state, agent, worktree and the limit.
+
+    A run whose plan declares no tasks shows no section. The worktree is shown
+    relative to the console store, so no absolute path reaches the page.
+    """
+
+    rows = reader.declared_tasks(store, run_id)
+    if not rows:
+        return ""
+    run = store.run(run_id)
+    limit = run["max_parallel"] if "max_parallel" in run.keys() and run["max_parallel"] else 20
+    cells = []
+    for row in rows:
+        cells.append(
+            "<tr>"
+            f"<td>{_escape(row['task'])}</td>"
+            f"<td>{_escape(row['status'])}</td>"
+            f"<td>{_escape(row['agent'] or '')}</td>"
+            f"<td>{_escape(row['worktree'] or '')}</td>"
+            f"<td>{_escape(row['message'] or '')}</td>"
+            "</tr>"
+        )
+    return (
+        "<h2>Tasks</h2>\n"
+        f"<p>At most {int(limit)} developers at once. The list is read-only.</p>\n"
+        "<table>\n<thead>\n<tr>"
+        '<th scope="col">Task</th><th scope="col">Status</th><th scope="col">Agent</th>'
+        '<th scope="col">Worktree</th><th scope="col">Message</th>'
+        "</tr>\n</thead>\n<tbody>\n" + "\n".join(cells) + "\n</tbody>\n</table>"
+    )
+
+
 def render_run_page(store, run_id, authority, verdict, workspace=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
@@ -557,6 +604,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table>"
+        + tasks_block(store, run_id)
         + role_pairs_block(detail)
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + questions_block(store.questions(run_id), run_id)
@@ -741,6 +789,17 @@ def render_control_block(run_id, steps):
     )
 
 
+def _listed_projects(root):
+    """The allow-list of target projects the launch window offers (`R-OG-24.3`); none without a root."""
+
+    if not root:
+        return []
+    try:
+        return projects.load(root)
+    except WorkflowError:
+        return []
+
+
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
                        step_agents=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
@@ -907,6 +966,22 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        # `R-OG-24.1`: the target is one of the listed projects, never a free path.
+        + '<p><label for="launch-project">Project</label> '
+        '<select id="launch-project"><option value="">The console\'s own checkout</option>'
+        + "".join(
+            f'<option value="{_escape(path)}">{_escape(path)}</option>'
+            for path in (_listed_projects(root))
+        )
+        + "</select></p>"
+        # `R-OG-23.2`: the number of developers working at once; empty means the default.
+        '<p><label for="launch-max-parallel">Developers at once</label> '
+        '<input type="number" id="launch-max-parallel" min="1" value="20"></p>'
+        # `R-OG-29`: checked by default; an unchecked box adds `--no-deliver` to the launch.
+        '<p><input type="checkbox" id="launch-deliver" checked> '
+        '<label for="launch-deliver">Deliver at the end</label></p>'
+        '<p class="reason">When the run completes, its task branch is merged and pushed, '
+        "as the gates of the command line allow.</p>"
         # `R-OG-21.1`: the Branch field, fed by the same path as `--branch`. The
         # placeholder shows the shape the console derives, so leaving the field
         # empty asks for its own name rather than a promise this page invented.
@@ -915,10 +990,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p class="reason">A request begins on its own task branch, created before '
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
+        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
+        # place of the spec file.
         '<p><label for="launch-request">Typed request</label> '
-        '<textarea id="launch-request" disabled></textarea></p>'
-        '<p class="reason">Disabled: a typed request is not proven off-line through '
-        "the service yet; launch a spec file (RS-268).</p>"
+        '<textarea id="launch-request" rows="4"></textarea></p>'
+        '<p class="reason">A typed request is launched as its own run. An empty request '
+        "launches the spec file above.</p>"
         "</fieldset>"
         + steps_field
         + service_note
@@ -1727,7 +1804,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
     def _send(self, status, body, content_type=HTML_TYPE, extra=()):
         self._restore_timeout()
-        payload = body.encode("utf-8")
+        # Printable text only reaches the page (`R-OG-30.3`); the bytes are UTF-8 and
+        # the `charset=utf-8` of every content type says so (`R-OG-30.1`).
+        payload = textsafe.printable(body).encode("utf-8")
         self.send_response(status)
         for name, value in HEADERS:
             self.send_header(name, value)
@@ -1945,6 +2024,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # boundary and the field acts on nothing (`F12`).
             if payload.get("branch") is not None:
                 request["branch"] = payload.get("branch")
+            # `R-OG-29`, `R-OG-24.1`, `R-OG-23.2`, `R-OG-31.1`: the window's other fields
+            # travel with the launch, or they act on nothing at the tier boundary.
+            for key in ("request", "deliver", "project", "max_parallel"):
+                if payload.get(key) is not None:
+                    request[key] = payload.get(key)
         try:
             reply = client.request(self.server.root, request)
         except client.ClientUnavailable:

@@ -40,7 +40,6 @@ SPEAKER_TOOL = "Tool"
 SPEAKER_CONSOLE = "Console"
 
 #: What a record this grammar does not render states in its place.
-UNRENDERED_RECORD = "an update this page renders in the raw view only"
 
 #: The label a stored line that is not JSON carries (`R-A-01` (d)).
 RAW_LABEL = "RAW"
@@ -228,11 +227,25 @@ def render(text):
 
 
 def _stamp(record):
-    """The `HH:MM:SS` column of one record, or ``""`` when it carries none."""
+    """The stored UTC instant of one record, or ``""`` when it carries none (`R-OG-27`)."""
 
     raw = record.get("ts")
-    text = "" if raw is None else str(raw)
-    return text[11:19] if len(text) >= 19 else ""
+    return "" if raw is None else str(raw)
+
+
+def _time_cell(stored):
+    """One stored instant as a `data-utc` time: the browser shows it in the viewer's zone.
+
+    The text is the stored `HH:MM:SS` for a reader without the script; the script
+    replaces it with the viewer's `YYYY-MM-DD HH:MM:SS` and offset (`R-OG-27.1`).
+    """
+
+    if not stored:
+        return ""
+    text = str(stored)
+    clock = text[11:19] if len(text) >= 19 else text
+    return f'<time class="rt-time" data-utc="{escaped(text)}">{escaped(clock)}</time>'
+
 
 
 def _chunk_text(value):
@@ -254,109 +267,192 @@ def _chunk_text(value):
 def _speaker_line(speaker, text, stamp="", css=""):
     """One speech paragraph: who speaks, the time, and the text as running prose."""
 
-    when = f'<span class="rt-time">{escaped(stamp)}</span> ' if stamp else ""
+    when = f"{_time_cell(stamp)} " if stamp else ""
     label = f'<span class="rt-speaker">{escaped(speaker)}</span>'
     return f'<p class="rt-speech{css}">{when}{label} {_inline(text)}</p>'
 
 
-def _tool_markup(title, outcome, detail, stamp):
-    """One tool call: one line with its outcome, and an expandable detail."""
+#: The status word of a tool call that has not ended (`R-OG-28.2`).
+OPEN_STATUSES = ("pending", "in_progress", "inProgress")
+#: What a tool call reads when the attempt ended before its last update.
+NOT_FINISHED = "not finished"
+#: The closing line's words: `N` technical records are in the raw view (`R-OG-28.1`).
+TECHNICAL_NOTE = "technical records are in the raw view"
+#: The mark a repeated line carries, `x` and its count (`R-OG-28.3`).
+REPEAT_MARK = "x{count}"
+#: The plan item states the readable plan line prints.
+PLAN_KINDS = ("plan",)
+#: The updates that carry one fact for the reader, rendered as one short line.
+FACT_KINDS = {
+    "current_mode_update": "Mode",
+    "currentModeUpdate": "Mode",
+    "usage_update": "Usage",
+    "usageUpdate": "Usage",
+}
+#: The updates that are purely technical and stay in the raw view only.
+TECHNICAL_KINDS = (
+    "available_commands_update", "availableCommandsUpdate",
+    "config_option_update", "configOptionUpdate",
+)
 
-    when = f'<span class="rt-time">{escaped(stamp)}</span> ' if stamp else ""
-    line = (
-        f'<p class="rt-tool">{when}'
-        f'<span class="rt-speaker">{escaped(SPEAKER_TOOL)}</span> '
-        f"{_inline(title or UNRENDERED_RECORD)}"
-        + (f" - {_inline(outcome)}" if outcome else "")
-        + "</p>"
-    )
-    if detail:
-        line += (
-            f'<details class="rt-detail"><summary>{escaped(DETAIL_SUMMARY)}</summary>'
-            f"<pre><code>{escaped(detail)}</code></pre></details>"
-        )
-    return line
+
+def _tool_status(update):
+    return str(update.get("status") or "")
 
 
-def _record_markup(record):
-    """One stored record as a list of blocks: speech, tool, thought, console.
+def _plan_text(update):
+    """The items of a plan update, each with its status, joined in one line."""
 
-    A record whose shape the grammar does not know is one console line naming that
-    fact - never a JSON dump, which is the one thing `R-OG-19.2` forbids.
+    items = []
+    for entry in update.get("entries") or []:
+        if not isinstance(entry, dict):
+            continue
+        content = str(entry.get("content") or entry.get("title") or "").strip()
+        state = str(entry.get("status") or "").strip()
+        if content:
+            items.append(f"{content} ({state})" if state else content)
+    return "; ".join(items) if items else "no items"
+
+
+def _fact_text(label, update):
+    """A short readable line for a mode or usage update (`R-OG-28.1`)."""
+
+    if label == "Mode":
+        mode = update.get("currentModeId") or update.get("modeId") or update.get("mode")
+        return f"mode {mode}" if mode else ""
+    used = update.get("used")
+    size = update.get("size")
+    if used is not None and size is not None:
+        return f"usage {used} of {size} tokens"
+    return ""
+
+
+def _classify(record):
+    """One stored record as a block, or ``None`` for a technical record (`R-OG-28.1`).
+
+    The kinds are: ``speech`` and ``thought`` (agent prose), ``tool`` (one call,
+    merged by its identifier), ``line`` (one readable fact, error or result) and
+    ``None`` for what stays in the raw view only.
     """
 
     stamp = _stamp(record)
     if record.get("dir") == "stderr":
-        return [
-            f'<p class="rt-error">{escaped(stamp)} '
-            f'<span class="rt-speaker">{escaped(SPEAKER_CONSOLE)}</span> '
-            f"{_inline(_chunk_text(record) or record.get('text') or UNRENDERED_RECORD)}</p>"
-        ]
+        text = _chunk_text(record) or record.get("text") or ""
+        return {"kind": "line", "speaker": SPEAKER_CONSOLE, "css": "rt-error",
+                "text": str(text), "stamp": stamp}
     if "error" in record:
-        return [
-            f'<p class="rt-error">{escaped(stamp)} '
-            f'<span class="rt-speaker">{escaped(SPEAKER_CONSOLE)}</span> '
-            f"{_inline(UNRENDERED_RECORD)}</p>"
-        ]
+        error = record.get("error")
+        message = error.get("message") if isinstance(error, dict) else error
+        return {"kind": "line", "speaker": SPEAKER_CONSOLE, "css": "rt-error",
+                "text": str(message or "error"), "stamp": stamp}
     if "result" in record:
         result = record.get("result")
-        plain = result if isinstance(result, (str, int, float)) else UNRENDERED_RECORD
-        return [
-            f'<p class="rt-console">{escaped(stamp)} '
-            f'<span class="rt-speaker">{escaped(SPEAKER_CONSOLE)}</span> '
-            f"{_inline(str(plain)[:400])}</p>"
-        ]
+        if isinstance(result, (str, int, float)) and not isinstance(result, bool):
+            return {"kind": "line", "speaker": SPEAKER_CONSOLE, "css": "rt-console",
+                    "text": str(result)[:400], "stamp": stamp}
+        return None
     params = record.get("params") if isinstance(record.get("params"), dict) else {}
     update = params.get("update") if isinstance(params.get("update"), dict) else None
     if update is None:
         item = params.get("item") if isinstance(params.get("item"), dict) else None
-        if item is not None:
-            update = item
-        else:
-            return [f'<p class="rt-console">{_inline(UNRENDERED_RECORD)}</p>']
+        if item is None:
+            return None
+        update = item
     kind = str(update.get("sessionUpdate") or update.get("kind") or update.get("type") or "")
+    if kind in TECHNICAL_KINDS:
+        return None
+    if kind in PLAN_KINDS:
+        return {"kind": "line", "speaker": SPEAKER_AGENT, "css": "rt-console",
+                "text": f"plan: {_plan_text(update)}", "stamp": stamp}
+    if kind in FACT_KINDS:
+        text = _fact_text(FACT_KINDS[kind], update)
+        if not text:
+            return None
+        return {"kind": "line", "speaker": SPEAKER_CONSOLE, "css": "rt-console",
+                "text": text, "stamp": stamp}
     text = _chunk_text(update)
     if kind in THOUGHT_KINDS:
-        return [
-            f'<details class="rt-thought"><summary>{escaped(THOUGHT_SUMMARY)}</summary>'
-            f"<p>{_inline(text)}</p></details>"
-        ]
+        return {"kind": "thought", "text": text, "stamp": stamp}
     if kind in TOOL_KINDS:
-        title = update.get("title") or update.get("toolName") or ""
-        outcome = update.get("status") or ""
-        detail = _chunk_text(update.get("content"))
-        return [_tool_markup(str(title), str(outcome), str(detail), stamp)]
+        return {
+            "kind": "tool",
+            "id": str(update.get("toolCallId") or update.get("id") or ""),
+            "title": str(update.get("title") or update.get("toolName") or ""),
+            "status": _tool_status(update),
+            "detail": str(_chunk_text(update.get("content")) or ""),
+            "stamp": stamp,
+        }
     if kind in SPEECH_KINDS or text:
-        return [_speaker_line(SPEAKER_AGENT, text, stamp)]
-    return [f'<p class="rt-console">{escaped(stamp)} {_inline(UNRENDERED_RECORD)}</p>']
+        return {"kind": "speech", "text": text, "stamp": stamp}
+    return None
 
 
-def render_transcript(entries):
-    """One attempt's records as readable markup (`R-OG-19.2`, `R-OG-19.3`).
+def _tool_markup(block, ended):
+    """One tool call: one line carrying its last status, and an expandable detail."""
+
+    status = block["status"]
+    if ended and status in OPEN_STATUSES:
+        status = NOT_FINISHED
+    when = f"{_time_cell(block['stamp'])} " if block["stamp"] else ""
+    line = (
+        f'<p class="rt-tool">{when}'
+        f'<span class="rt-speaker">{escaped(SPEAKER_TOOL)}</span> '
+        f"{_inline(block['title'] or 'tool call')}"
+        + (f" - {_inline(status)}" if status else "")
+        + "</p>"
+    )
+    if block["detail"]:
+        line += (
+            f'<details class="rt-detail"><summary>{escaped(DETAIL_SUMMARY)}</summary>'
+            f"<pre><code>{escaped(block['detail'])}</code></pre></details>"
+        )
+    return line
+
+
+def _line_markup(block, count):
+    """One readable line, with its repeat count when it repeats (`R-OG-28.3`)."""
+
+    when = f"{_time_cell(block['stamp'])} " if block["stamp"] else ""
+    repeat = f' <span class="rt-repeat">{escaped(REPEAT_MARK.format(count=count))}</span>' if count > 1 else ""
+    return (
+        f'<p class="{block["css"]}">{when}'
+        f'<span class="rt-speaker">{escaped(block["speaker"])}</span> '
+        f"{_inline(block['text'])}{repeat}</p>"
+    )
+
+
+def render_transcript(entries, ended=True):
+    """One attempt's records as readable markup (`R-OG-19.2`, `R-OG-28`).
 
     ``entries`` is what ``transcripts.read_transcript_details`` returns -
-    ``{"record": ...}`` and ``{"raw": line}`` items, already masked by the
-    caller. Consecutive speech chunks of the agent are joined into **one**
-    paragraph, which is the clause's "chunks joined" limb; a thought is
-    collapsed; an error is highlighted; a stored line that is not JSON keeps its
-    place with the console's own `RAW` label.
+    ``{"record": ...}`` and ``{"raw": line}`` items, already masked by the caller.
+
+    * Consecutive speech chunks of the agent are one paragraph (`R-OG-19.2`).
+    * A thought is collapsed; an error is highlighted; a stored line that is not
+      JSON keeps its place with the console's `RAW` label.
+    * A tool call is one line: its identifier merges every later update into that
+      line, so the line carries the last status (`R-OG-28.2`). A call still open
+      when the attempt ended reads "not finished".
+    * Consecutive lines of the same speaker and text are one line with a repeat
+      count (`R-OG-28.3`).
+    * A purely technical record is left out of the readable view and counted in
+      one closing line (`R-OG-28.1`); the raw view still lists it.
     """
 
     blocks = []
+    tools = {}
     speech = []
+    technical = 0
 
     def flush_speech():
         if speech:
-            blocks.append(_speaker_line(SPEAKER_AGENT, "".join(speech)))
+            blocks.append({"kind": "speech", "text": "".join(speech), "stamp": ""})
             speech.clear()
 
     for entry in entries or []:
         if "raw" in entry:
             flush_speech()
-            blocks.append(
-                f'<p class="rt-raw">{escaped(RAW_LABEL)} '
-                f"<code>{_inline(entry.get('raw'))}</code></p>"
-            )
+            blocks.append({"kind": "raw", "raw": entry.get("raw")})
             continue
         record = entry.get("record")
         record = record if isinstance(record, dict) else {}
@@ -369,6 +465,55 @@ def render_transcript(entries):
             speech.append(_chunk_text(update))
             continue
         flush_speech()
-        blocks.extend(_record_markup(record))
+        block = _classify(record)
+        if block is None:
+            technical += 1
+            continue
+        if block["kind"] == "tool" and block["id"]:
+            known = tools.get(block["id"])
+            if known is not None:
+                known["status"] = block["status"] or known["status"]
+                known["title"] = block["title"] or known["title"]
+                known["detail"] = block["detail"] or known["detail"]
+                continue
+            tools[block["id"]] = block
+        blocks.append(block)
     flush_speech()
-    return "\n".join(blocks)
+
+    rendered = []
+    previous = None
+    count = 0
+    for block in blocks:
+        if block["kind"] == "line":
+            key = (block["speaker"], block["text"])
+            if key == previous:
+                count += 1
+                continue
+            if previous is not None:
+                rendered.append(_line_markup(previous_block, count))
+            previous, previous_block, count = key, block, 1
+            continue
+        if previous is not None:
+            rendered.append(_line_markup(previous_block, count))
+            previous, previous_block, count = None, None, 0
+        if block["kind"] == "raw":
+            rendered.append(
+                f'<p class="rt-raw">{escaped(RAW_LABEL)} '
+                f"<code>{_inline(block['raw'])}</code></p>"
+            )
+        elif block["kind"] == "speech":
+            rendered.append(_speaker_line(SPEAKER_AGENT, block["text"], block["stamp"]))
+        elif block["kind"] == "thought":
+            rendered.append(
+                f'<details class="rt-thought"><summary>{escaped(THOUGHT_SUMMARY)}</summary>'
+                f"<p>{_inline(block['text'])}</p></details>"
+            )
+        elif block["kind"] == "tool":
+            rendered.append(_tool_markup(block, ended))
+    if previous is not None:
+        rendered.append(_line_markup(previous_block, count))
+    if technical:
+        rendered.append(
+            f'<p class="rt-note">{escaped(str(technical))} {escaped(TECHNICAL_NOTE)}</p>'
+        )
+    return "\n".join(rendered)

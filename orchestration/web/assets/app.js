@@ -17,6 +17,61 @@
 (function () {
   "use strict";
 
+  /* The one time formatter of every page (`R-OG-27.2`). The server stores UTC and
+   * sends each time as `data-utc`; the browser shows it in the viewer's own zone,
+   * as `YYYY-MM-DD HH:MM:SS` with the zone's offset. A value that does not parse is
+   * shown as it is stored, never as a date-engine error marker. Durations are computed from the
+   * stored instants, so a change of zone or of daylight saving never moves them
+   * (`R-OG-27.3`). */
+  function pad(value) {
+    return (value < 10 ? "0" : "") + value;
+  }
+
+  function formatTime(value) {
+    var date = value instanceof Date ? value : new Date(String(value));
+    if (isNaN(date.getTime())) {
+      return String(value);
+    }
+    var minutes = -date.getTimezoneOffset();
+    var sign = minutes >= 0 ? "+" : "-";
+    minutes = Math.abs(minutes);
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+      " " + pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds()) +
+      " " + sign + pad(Math.floor(minutes / 60)) + ":" + pad(minutes % 60);
+  }
+
+  function formatDuration(start, end) {
+    var first = Date.parse(String(start));
+    var last = Date.parse(String(end));
+    if (isNaN(first) || isNaN(last)) {
+      return "not recorded";
+    }
+    var seconds = Math.max(0, Math.round((last - first) / 1000));
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    var rest = seconds % 60;
+    if (hours > 0) {
+      return hours + " h " + pad(minutes) + " min " + pad(rest) + " s";
+    }
+    if (minutes > 0) {
+      return minutes + " min " + pad(rest) + " s";
+    }
+    return rest + " s";
+  }
+
+  /* Every `[data-utc]` time of a page reads in the viewer's zone (`R-OG-27.1`). */
+  function renderTimes(root) {
+    var nodes = root.querySelectorAll ? root.querySelectorAll("[data-utc]") : [];
+    Array.prototype.forEach.call(nodes, function (node) {
+      var stored = node.getAttribute("data-utc");
+      text(node, formatTime(stored));
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    window.acpTime = { formatTime: formatTime, formatDuration: formatDuration };
+  }
+
   var POLL_MS = 1000;
   var toggle = document.getElementById("auto-refresh");
   var live = document.getElementById("live");
@@ -31,8 +86,7 @@
   }
 
   function clock() {
-    var stamp = new Date().toISOString().slice(11, 19);
-    text(updated, "Updated " + stamp + " UTC");
+    text(updated, "Updated " + formatTime(new Date()));
   }
 
   /* One sentence per change, and nothing per tick (`4.1.3`, `2.2.2`). */
@@ -111,6 +165,7 @@
           }
         }
         clock();
+        renderTimes(document);
         announce(changes);
       })
       .catch(function () {
@@ -351,12 +406,21 @@
     var spec = document.getElementById("launch-spec");
     var phase = document.getElementById("launch-phase");
     var branch = document.getElementById("launch-branch");
+    var typed = document.getElementById("launch-request");
+    var deliver = document.getElementById("launch-deliver");
+    var project = document.getElementById("launch-project");
+    var parallel = document.getElementById("launch-max-parallel");
     applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         spec: spec ? spec.value : "",
+        request: typed ? typed.value : "",
+        /* `R-OG-29`: unchecked is the only way to send `deliver: false`. */
+        deliver: deliver ? deliver.checked : true,
+        project: project ? project.value : "",
+        max_parallel: parallel ? parallel.value : "",
         phase: phase ? phase.value : "dev",
         /* `R-OG-21.1`: the Branch field and `--branch` are one path. */
         branch: branch ? branch.value : "",
@@ -710,6 +774,8 @@
       refresh();
     }
   }
+
+  renderTimes(document);
 
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) {

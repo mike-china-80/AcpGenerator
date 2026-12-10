@@ -360,13 +360,13 @@ class LaunchSpawnTests(unittest.TestCase):
 
         self.write_catalogue("codex", ["gpt-5"])
         (self.workspace / "agents").mkdir(exist_ok=True)
-        (self.workspace / "agents" / "product_designer.md").write_text(
-            "# Product Designer\n", encoding="utf-8"
+        (self.workspace / "agents" / "ui_designer.md").write_text(
+            "# UI Designer\n", encoding="utf-8"
         )
         fake, calls = self.spawn(None)
         reply = bridge.handle(self.root, {
             "action": "launch", "confirm": True, "spec": "spec/flow.md",
-            "roles": {"product_designer": {"agent": "codex", "model": "gpt-9"}},
+            "roles": {"ui_designer": {"agent": "codex", "model": "gpt-9"}},
         }, workspace=self.workspace, spawn=fake)
         self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
         self.assertIn("gpt-9", reply["reason"])
@@ -1186,7 +1186,8 @@ class RoleSectionTests(unittest.TestCase):
 
     def test_one_row_per_role_of_the_worktree(self):
         body = self.body()
-        self.assertEqual(len(self.PROFILES), 11)
+        # R-OG-33.1: twelve roles everywhere the eleven were counted.
+        self.assertEqual(len(self.PROFILES), 12)
         for role in self.PROFILES:
             with self.subTest(role=role):
                 self.assertIn(f'data-role="{role}" data-role-part="agent"', body)

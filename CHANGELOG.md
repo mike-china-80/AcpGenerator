@@ -13,6 +13,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.7.0`, from `spec/orchestrator_gui.md` §23 to §33 (`R-OG-23` to `R-OG-33`):
+  - Parallel implementation (`R-OG-23`): declared tasks (`acp-tasks`) run in their own
+    worktrees and sub-branches, up to `--max-parallel` (default 20), merged one at a
+    time with `--no-ff`; a conflict goes to the Project Lead; a failed task blocks only
+    its dependents; a resume runs only the unmerged tasks; the run page lists the tasks.
+  - Target projects (`R-OG-24`): `--project PATH` and `projects add|list|remove`, an
+    allow-list in the console store, per-role profile overrides, the target's `VERSION`
+    file, and a denylist of console paths checked before each merge and commit.
+  - Sharded tests (`R-OG-26`): `python -m orchestration test --jobs N`, one temporary
+    directory, store and port 0 per shard; one full-suite gate after the last merge,
+    blocking in `prod` and recorded in `dev`.
+  - Launch window (`R-OG-29`, `R-OG-31`): "Deliver at the end" checked by default, the
+    typed request enabled, a project selector and a developers-at-once field.
+  - Design deliverables (`R-OG-33`): flow analyses for "launch a run" and "follow a run
+    and act on it" under `docs/design/flows/`, and the launch page redline and copy deck.
 - Specification of Claude as an agent that runs steps (`R-OG-32`, `spec/orchestrator_gui.md` and its French
   mirror): a `claude` agent kind driven through a non-interactive interface, its models from its own catalogue.
 - Release `v2.6.0`, from [the working specification](spec/orchestrator_gui.md):
@@ -105,7 +120,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `views.run_state()`: the state word and the current step decided once, so the
   page and the console verb cannot disagree.
 
+### Changed
+
+- The release version comes from the first row of the version table of
+  `spec/orchestrator_gui.md` and its French mirror, no longer from
+  `old_spec/acpgen_and_monitor.spec` (`R-OG-25`); the blob pin binds the pair.
+- Text is UTF-8 at every boundary, and the ASCII fold of `R-A-24` is withdrawn
+  (`R-OG-30`, `S1-58`); unsafe characters show as `?`, widths are per code point.
+- Times on the pages are shown in the viewer's system zone through one formatter, and
+  stored values stay UTC (`R-OG-27`).
+- The readable transcript has no placeholder line; each tool call is one line that
+  follows its status, and repeated lines are counted (`R-OG-28`).
+- The launch window no longer suppresses delivery by default (`R-OG-11.3` amended by `R-OG-29`).
+- The roles of `agents/` are twelve: `ux_analyst` and `ui_designer` replace the
+  single `product_designer` (`R-OG-33`).
+
 ### Removed
+
+- `agents/product_designer.md`, replaced by `agents/ux_analyst.md` and `agents/ui_designer.md` (`R-OG-33.1`).
+- The ASCII fold of `R-A-24` (`S1-58`).
+- The `Version` row of `old_spec/acpgen_and_monitor.spec`; the authority moved to `spec/orchestrator_gui.md` (`S1-57`).
 
 - The rule that forbade agents to connect to Oracle, run live queries or handle
   database credentials (`AGENTS.md`, `README.md`, the tester and DBA profiles):

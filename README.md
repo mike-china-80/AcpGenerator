@@ -34,7 +34,7 @@ next time you run `acpgen`.
 
 Use this option to build an installable package. The wheel filename carries the
 version `acpgen.__version__` declares, which the packaging test ties to the
-first `Version` row of `spec/acpgen_and_monitor.spec` (`2.3.0` here), so the
+Part B `Component version` row of `old_spec/acpgen_and_monitor.spec`, so the
 commands below use a wildcard instead of a fixed filename. If your shell passes
 the pattern through unchanged, list `build\wheels\` and install the
 `acpgen-*.whl` file it contains.
@@ -158,11 +158,12 @@ impact, or availability gap. Plan review reuses those contributions and follows
 up on material gaps before the primary thread presents the plan for your explicit
 approval. Material changes to the plan require another review and approval.
 
-The Project Lead consults the Product Designer for user-facing interaction, terminal
-presentation, or visual deliverables. The Product Designer sets UX (logic and user
-paths) and UI (visual aspect and controls) criteria using the applicable platform
-guidance and existing design system.
-[Product Designer profile](agents/product_designer.md)
+The Project Lead consults the UX Analyst, then the UI Designer, for user-facing
+interaction, terminal presentation, or visual deliverables. The UX Analyst sets the
+flow contract (tasks, flows, states and wording, counted from the application as it
+is); the UI Designer sets the visual and interaction criteria (measured specimens,
+tokens, states and accessibility) from that contract.
+[UX Analyst profile](agents/ux_analyst.md) and [UI Designer profile](agents/ui_designer.md)
 
 The analyst plans early testable increments. The Project Lead shares each usable
 preview and its test steps. You can try the preview while the team continues

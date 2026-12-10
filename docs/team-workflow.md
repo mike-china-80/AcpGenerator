@@ -12,7 +12,7 @@ before: plan, plan-review, explicit user approval, implement, review, validate.
 
 - One shared profile per role in `agents/` at the repository root: `team_lead`,
   `analyst`, `architect`, `spec_specialist`, `dba_dwh_specialist`, `itso`,
-  `developer`, `tester`, `documentalist`, `product_designer`,
+  `developer`, `tester`, `documentalist`, `ux_analyst`, `ui_designer`,
   `operator_delegate`.
 - No per-client copies of the profiles are kept in the repository: `agents/`
   holds the only profiles, one `agents/<id>.md` per role, and no client
@@ -150,7 +150,8 @@ profile in `agents/` ("Governance and Escalation" section).
 | [Spec Specialist](../agents/spec_specialist.md) | Specification quality |
 | [ITSO](../agents/itso.md) | Security & compliance |
 | [Database & DWH Specialist](../agents/dba_dwh_specialist.md) | Data integrity & platform reliability |
-| [Product Designer](../agents/product_designer.md) | UX & UI (product design) |
+| [UX Analyst](../agents/ux_analyst.md) | UX (flows, states, wording) |
+| [UI Designer](../agents/ui_designer.md) | UI (visual, interaction, accessibility) |
 | [Developer](../agents/developer.md) | Implementation quality |
 | [Tester](../agents/tester.md) | Verification & release readiness |
 | [Documentalist](../agents/documentalist.md) | Documentation & knowledge management |
