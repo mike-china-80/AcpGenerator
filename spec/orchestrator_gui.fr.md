@@ -1371,7 +1371,18 @@ Le parseur de R-OG-17.1 lit une autre formulation, il ne trouve donc aucune fen�
 - R-OG-36.5 Un fournisseur dont le CLI n'a pas de commande d'usage SHALL garder la
   phrase de R-OG-17.3 avec sa raison et aucune jauge, et aucun nombre SHALL être
   inventé. *Check* : un factice sans commande d'usage rend la raison et aucun meter.
-- R-OG-36.6 Le comportement SHALL être couvert hors ligne avec un rapport synthétique et
+- R-OG-36.6 La fenêtre de lancement SHALL montrer, à côté de chaque agent qu'elle
+  propose, le pourcentage d'usage de la fenêtre la plus consommée que la lecture de cet
+  agent contient (R-OG-36.1), en texte avec son libellé et son heure de
+  réinitialisation, par exemple `Current week (all models): 27% used`. À 80 pour cent ou
+  plus, la ligne SHALL porter un avertissement en texte et le lancement SHALL rester
+  possible ; un agent sans lecture montre `usage not reported` et aucun nombre. La lecture
+  est celle que la page Providers a stockée et un chargement de la fenêtre de lancement
+  SHALL ne lancer aucun enfant. *Check* : une lecture stockée de 7 et 27 pour cent montre
+  27 à côté de son agent, une lecture de 85 montre l'avertissement et laisse
+  Lancer activé, un agent sans lecture montre `usage not reported`, et un chargement de
+  la fenêtre de lancement ne lance rien.
+- R-OG-36.7 Le comportement SHALL être couvert hors ligne avec un rapport synthétique et
   sans fournisseur. La suite SHALL comporter un plant qui fait perdre une fenêtre au
   parseur et un qui dessine une jauge pour une valeur que le rapport n'a pas donnée,
   chacun faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.

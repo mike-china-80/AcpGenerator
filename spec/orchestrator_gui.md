@@ -1411,7 +1411,17 @@ another wording, so it finds no window.
 - R-OG-36.5 A provider whose CLI carries no usage command SHALL keep the sentence
   of R-OG-17.3 with its reason and no gauge, and no number SHALL be invented.
   *Check:* a stub with no usage command renders the reason and no meter.
-- R-OG-36.6 The behaviour SHALL be covered offline with a synthetic report and no
+- R-OG-36.6 The launch window SHALL show, beside each agent it offers, the usage
+  percentage of the most consumed window that agent's reading carries (R-OG-36.1),
+  in text with its label and reset time, for example `Current week (all models):
+  27% used`. At or above 80 percent the line SHALL carry a warning in text and the
+  launch SHALL stay possible; an agent with no reading shows `usage not reported`
+  and no number. The reading is the one stored by the Providers page and a load of
+  the launch window SHALL NOT start a child of its own. *Check:* a stored reading of
+  7 and 27 percent shows 27 beside its agent, a stored 85 shows the warning and
+  leaves Launch enabled, an agent with no reading shows `usage not reported`, and a
+  load of the launch window spawns nothing.
+- R-OG-36.7 The behaviour SHALL be covered offline with a synthetic report and no
   provider. The suite SHALL include a plant that makes the parser drop one window
   and one that draws a gauge for a value the report did not give, each reddening a
   check. *Check:* both plants fail the suite.
