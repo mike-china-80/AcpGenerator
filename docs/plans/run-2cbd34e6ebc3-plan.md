@@ -21,4 +21,4 @@ Work on the task branch the console creates and leave the worktree committed.
 
 ## Plan
 
-Three read-only exploration agents are running in the background — gathering the run's draft plan and specialist records, spec sections 34–36, and the v2.7.0 code for themes/Ollama card/usage gauges. I'll report back once they complete.
+You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels)
