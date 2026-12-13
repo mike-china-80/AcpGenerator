@@ -4327,6 +4327,18 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     control or module of the served console changes. The pair is re-pinned in its own
     commit after this write (`R-OG-25.2`).
 
+61. **S1-61 - release `v2.8.0`.** The release version moves to `v2.8.0`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request implements sections 38 to 46 of that specification: a visual refresh of
+    the Launch, Runs and Providers pages with tokens defined once and a run page drawn
+    as a graph of its steps (`R-OG-38`), the usage of the Providers page read for the
+    whole page on each load and drawn as bars (`R-OG-39`), the agent and model of every
+    attempt (`R-OG-40`), pages that refresh by themselves (`R-OG-41`), the stricter UX
+    and UI test with three design rounds (`R-OG-42`), the interpreter advisory measured
+    again (`R-OG-43`), UTF-8 kept (`R-OG-44`), a shorter and host-independent test suite
+    (`R-OG-45`) and the idle-turn limit of the console (`R-OG-46`). The pair is
+    re-pinned in its own commit after this write (`R-OG-25.2`).
+
 
 Two consequences worth stating once, because they are easy to lose:
 
