@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Changed
+
+- `notes.md`: launch request for the v2.7.2 completion (`R-OG-37.3`) and corrected
+  v2.8.0 request (`R-OG-38`).
+
 ### Added
 
 - Release `v2.7.1`, from `spec/orchestrator_gui.md` §34 to §36 (`R-OG-34` to `R-OG-36`):

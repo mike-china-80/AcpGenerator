@@ -224,14 +224,48 @@ Work on the task branch the console creates and leave the worktree committed.
 
 Leave **Deliver at the end** checked to merge, push and cut the release when the last step passes.
 
+## Launch the v2.7.2 completion (R-OG-37.3) from the orchestrator GUI
+
+`v2.7.2` is already released (tag on `origin`). This run only writes what its task note leaves open,
+and keeps the version.
+
+Prerequisites: `main` is up to date, no other run is `running`, the checkout is clean.
+
+In **New run**:
+
+- Branch: `task/v2.7.2`. Phase: `dev`. Agent: `claude`.
+- **Uncheck "Deliver at the end"**: the tag `v2.7.2` exists, so the delivery would merge and push
+  `main`, then fail on the release.
+- Typed request:
+
+```
+complete release v2.7.2
+Implement what docs/tasks/usage-limit-stop.md lists as not done for spec/orchestrator_gui.md section 37, and nothing else.
+Cover R-OG-37.1 through the retry loop with a stub step: the run ends at once with exit status 1, names the limit line and keeps its retry count, and a step failing with any other message still retries.
+Cover R-OG-37.2 on a real branch: after a plan step returned a plan, a later step returning the limit notice leaves the plan file byte for byte and creates no commit.
+Write the two plants of R-OG-37.3: one makes the console retry on a usage-limit notice, one lets the notice overwrite the plan, and each reddens a check.
+Everything offline, with no agent. Change the console code only if one of these checks fails.
+Do not raise the version, do not write under spec/, do not tag or cut a release.
+Update docs/tasks/usage-limit-stop.md and CHANGELOG.md, work on the task branch and leave the worktree committed.
+```
+
+When the run completes, merge it yourself (no `resume`, it would try the release again):
+
+```bash
+git switch main && git pull
+git merge --no-ff task/v2.7.2
+git push origin main
+```
+
 ## Launch a visual refresh (R-OG-38) from the orchestrator GUI
 
-Prerequisites: `main` carries `R-OG-38`, `docs/design/brief.md` (the references R1 to R4 are chosen; save the four screenshots under
+Prerequisites: the v2.7.2 completion above is merged into `main` (both runs touch the tests), no other
+run is `running`, the checkout is clean, the page's service was restarted, `main` carries `R-OG-38`, `docs/design/brief.md` (the references R1 to R4 are chosen; save the four screenshots under
 `docs/design/references/`, see its README), `tools/shoot.py` and `docs/design/journeys.json`.
 Check the renderer once: `python tools/shoot.py --pages /launch --themes system --widths 1024`
 (it uses the Chrome or Edge of the host; set `CHROME` to its path otherwise).
 
-In **New run**: Phase `dev`, agent `claude`. Do not leave the visual work to the smallest model: in the
+In **New run**: Branch `task/v2.8.0`, phase `dev`, agent `claude`, **Deliver at the end** checked. Do not leave the visual work to the smallest model: in the
 collapsed role section give `ux_analyst`, `ui_designer` and `developer` the strongest model you have
 (`sonnet` at least; the v2.7.1 implement step ran on `haiku`), and set the `implement` step's model the same.
 Typed request:
@@ -241,10 +275,11 @@ release v2.8.0
 Implement spec/orchestrator_gui.md section 38 (R-OG-38.1 to R-OG-38.6): a visual refresh of the Launch, Runs and Providers pages, and nothing else.
 Read docs/design/brief.md first; name the reference or the brief line each decision follows.
 The ui_designer follows R1 (AgentOS, dark green) for the look; the ux_analyst studies R2 to R4 for how a run of agents is shown and read, and proposes the run page as a graph of its steps (one node per step with its agent, model and state, the selected node's details in a side panel).
-The ux_analyst fixes the target of the three tasks (launch a typed request, see which run needs me, read a provider's usage) in docs/design/journeys.json and the ui_designer designs from that contract.
+The ux_analyst adds to docs/design/journeys.json the budget of each daily task of the brief (see which run needs me; launch a run; read why a step failed; check my allowance and my agents), with current measured and a target, and the ui_designer designs from that contract.
 Define the tokens once, apply one visual language to the three pages (cards, status chips, one primary action per card, the Launch button visible without scrolling at 1024 px), keep the ten themes at WCAG 2.2 AA.
+Propose the dark-green theme agentos, the brief's first candidate, in build/previews/themes/: offered, not adopted, the picker keeps its ten themes.
 Every design is rendered with python tools/shoot.py at the five widths, the PNGs are opened and looked at by the signing role, and two render-critique-fix rounds are recorded in docs/design/visual-refresh.md.
 Lower the launch task's controls_before towards its target without raising any other task; tests/test_web_journeys.py must stay green.
-Cover it with the two plants of R-OG-38.6. Raise the version to v2.8.0 in the authority with an S1 item, re-pin, and re-run the spec gate.
+Cover it with the two plants of R-OG-38.6. Raise the version to v2.8.0 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the S1 item S1-61, re-pin, and re-run the spec gate.
 Work on the task branch the console creates and leave the worktree committed.
 ```
