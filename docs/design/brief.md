@@ -20,8 +20,7 @@ a role that wants to depart from it says so in its deliverable and waits for the
 The operator chose these on 2026-12-10. **R1 is the visual reference of the `ui_designer`**; R2 to R4
 are references of the `ux_analyst` for how a flow of agents is shown and read. A role names the
 reference behind each decision. Put the screenshots under `docs/design/references/` as
-`R1-agentos.png`, `R2-workflowbuilder.png`, `R3-ibm-acp.png`, `R4-aws-acp.png` (the roles read the
-images; until they are there, this description stands for them).
+`R1-agentos.jpg`, `R2-workflowbuilder.png`, `R3-ibm-acp.png`, `R4-aws-acp.png` (the roles open the images; the description below stands beside them).
 
 | # | Reference | For | What to take from it |
 | --- | --- | --- | --- |
