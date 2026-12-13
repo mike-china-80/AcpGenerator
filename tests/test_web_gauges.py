@@ -43,7 +43,8 @@ SAMPLE = "\n".join([
 ])
 #: The clock the sample's resets are placed against: 2026-12-09 12:00 UTC.
 CLOCK = datetime.datetime(2026, 12, 9, 12, 0, tzinfo=datetime.timezone.utc).timestamp()
-METER = re.compile(r'<meter role="meter" min="0" max="100" value="(\d+)">')
+METER = re.compile(
+    r'<meter class="usage-meter" role="meter" min="0" max="100" value="(\d+)">')
 #: A home with no CLI data in it, so the disk source never answers from the operator's own.
 EMPTY_HOME = tempfile.mkdtemp(prefix="gauges-home-")
 

@@ -1005,9 +1005,9 @@ class DisabledControlTests(unittest.TestCase):
             views_json.host_snapshot(self.root), {}, "127.0.0.1:1", "ENFORCED"
         )
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
-        # Three per card from v2.6.0: "Use this provider" (`R-OG-22.1`), "Read
-        # usage" (`R-OG-17.1`) and "Test" (`R-OG-12.6`), seven cards.
-        self.assertEqual(len(buttons), 21)
+        # Two per card: "Use this provider" (`R-OG-22.1`) and "Test" (`R-OG-12.6`),
+        # seven cards, and the page's one "Read usage" (`R-OG-39.1`).
+        self.assertEqual(len(buttons), 15)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
@@ -1020,11 +1020,11 @@ class DisabledControlTests(unittest.TestCase):
             service=(server.SERVICE_AVAILABLE, ""),
         )
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
-        self.assertEqual(len(buttons), 21)
+        self.assertEqual(len(buttons), 15)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertNotIn("disabled", button)
-                self.assertIn('data-scope="provider"', button)
+                self.assertRegex(button, r'data-scope="providers?"')
                 self.assertIn('data-route="/api/providers/', button)
 
     def test_the_model_controls_are_disabled_with_the_reason_too(self):

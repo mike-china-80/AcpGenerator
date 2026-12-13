@@ -115,6 +115,282 @@
     return changes;
   }
 
+  /* One element with a class and text. Text always enters through `textContent`,
+   * so a provider label, a question or an agent name stays text (`SEC-ESC`). */
+  function element(tag, className, value) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (value !== undefined) {
+      node.textContent = value;
+    }
+    return node;
+  }
+
+  /* A stored instant in a cell: a `<time data-utc>` the viewer's zone formats, or
+   * the words `not recorded` when the value is absent (`R-OG-27.1`). */
+  function patchTime(cell, stored) {
+    var existing = cell.querySelector("time");
+    if (!stored) {
+      if (existing || cell.textContent !== "not recorded") {
+        cell.textContent = "not recorded";
+      }
+      return;
+    }
+    if (!existing) {
+      existing = document.createElement("time");
+      cell.textContent = "";
+      cell.appendChild(existing);
+    }
+    if (existing.getAttribute("data-utc") !== String(stored)) {
+      existing.setAttribute("data-utc", String(stored));
+    }
+  }
+
+  /* Every cell of a row is a `[data-field]` and its value is one function of the
+   * row's JSON: the same words the server rendered, so a patch and a reload agree
+   * (`R-OG-41.3`). A field absent from these tables is a field the poll leaves
+   * stale, which `tests/test_web_refresh.py` forbids. */
+  var RUN_FIELDS = {
+    kind: function (run) { return run.kind; },
+    phase: function (run) { return run.phase; },
+    state: function (run) { return run.state; },
+    created: function (run) { return run.created; }
+  };
+  var STEP_FIELDS = {
+    current: function (step) { return step.current ? "(current)" : ""; },
+    status: function (step) { return step.status; },
+    attempts: function (step) {
+      return String(step.attempt_count || 0) + " (" +
+        (step.current_attempt !== null && step.current_attempt !== undefined
+          ? step.current_attempt : "-") + ")";
+    },
+    duration: function (step) {
+      return step.duration === null || step.duration === undefined
+        ? "not finished" : step.duration + " s";
+    },
+    started: function (step) { return { time: step.started }; },
+    choice: function (step) { return step.choice_text || "not recorded"; }
+  };
+  var TASK_FIELDS = {
+    task: function (task) { return task.task; },
+    status: function (task) { return task.status; },
+    agent: function (task) { return task.agent; },
+    worktree: function (task) { return task.worktree; },
+    message: function (task) { return task.message; }
+  };
+  var TASK_LABELS = {
+    task: "Task", status: "Status", agent: "Agent", worktree: "Worktree",
+    message: "Message"
+  };
+
+  /* Write each field of one row into its cell. Only `textContent` and the one
+   * `data-utc` attribute are written, so focus, selection and scroll stay. */
+  function patchRow(row, fields, data) {
+    Object.keys(fields).forEach(function (name) {
+      var cell = row.querySelector('[data-field="' + name + '"]');
+      if (!cell) {
+        return;
+      }
+      var value = fields[name](data);
+      if (typeof value === "object") {
+        patchTime(cell, value.time);
+      } else {
+        text(cell, value);
+      }
+    });
+  }
+
+  /* The child of ``parent`` whose attribute equals ``key``. Compared in script, so
+   * a key with a quote or a bracket can never break a selector. */
+  function keyed(parent, tag, attribute, key) {
+    var found = null;
+    Array.prototype.forEach.call(parent.children, function (child) {
+      if (found === null && child.tagName.toLowerCase() === tag &&
+          child.getAttribute(attribute) === key) {
+        found = child;
+      }
+    });
+    return found;
+  }
+
+  /* Keep the rows of a table body in the payload's order: a row that exists is
+   * patched, a new one is inserted at its place, and the placeholder row goes. */
+  function reconcileRows(body, keyName, items, keyOf, build, fields) {
+    var empty = body.querySelector("tr[data-empty]");
+    if (empty && items.length) {
+      body.removeChild(empty);
+    }
+    items.forEach(function (item, index) {
+      var key = keyOf(item);
+      var row = keyed(body, "tr", keyName, key);
+      if (!row) {
+        row = build(item, key);
+        row.setAttribute(keyName, key);
+      }
+      var rows = body.querySelectorAll("tr[" + keyName + "]");
+      if (rows[index] !== row) {
+        body.insertBefore(row, rows[index] || null);
+      }
+      patchRow(row, fields, item);
+    });
+  }
+
+  function fieldCells(row, names) {
+    names.forEach(function (name) {
+      var cell = document.createElement("td");
+      cell.setAttribute("data-field", name);
+      row.appendChild(cell);
+    });
+    return row;
+  }
+
+  function buildRunRow(run) {
+    var row = document.createElement("tr");
+    var first = document.createElement("td");
+    var link = element("a", "", run.id);
+    link.setAttribute("href", "/runs/" + encodeURIComponent(run.id));
+    first.appendChild(link);
+    row.appendChild(first);
+    fieldCells(row, ["kind", "phase", "state", "created"]);
+    row.querySelector('[data-field="state"]').setAttribute("data-state-for", run.id);
+    return row;
+  }
+
+  function buildStepRow(step, key) {
+    var row = document.createElement("tr");
+    var first = document.createElement("td");
+    var link = element("a", "", step.name);
+    link.setAttribute("href", "/runs/" + key.split("/")[0] + "/steps/" +
+      encodeURIComponent(step.name));
+    first.appendChild(link);
+    first.appendChild(document.createTextNode(" "));
+    var marker = element("span", "current");
+    marker.setAttribute("data-field", "current");
+    first.appendChild(marker);
+    row.appendChild(first);
+    fieldCells(row, ["status", "attempts", "duration", "started", "choice"]);
+    row.querySelector('[data-field="status"]').setAttribute("data-state-for", key);
+    row.querySelector('[data-field="choice"]').setAttribute("data-choice-for", key);
+    return row;
+  }
+
+  function buildTaskRow() {
+    return fieldCells(document.createElement("tr"), Object.keys(TASK_FIELDS));
+  }
+
+  /* The tasks of a run appear when the plan declares them: the container the page
+   * serves empty gets its heading and table the first time a task arrives. */
+  function patchTasks(tasks) {
+    var box = document.querySelector("[data-tasks]");
+    if (!box || !tasks) {
+      return;
+    }
+    var body = box.querySelector("tbody");
+    if (!body) {
+      if (!tasks.length) {
+        return;
+      }
+      box.appendChild(element("h2", "", "Tasks"));
+      var note = element("p", "", "The list is read-only.");
+      box.appendChild(note);
+      var table = document.createElement("table");
+      var head = document.createElement("tr");
+      Object.keys(TASK_LABELS).forEach(function (name) {
+        var th = element("th", "", TASK_LABELS[name]);
+        th.setAttribute("scope", "col");
+        head.appendChild(th);
+      });
+      var thead = document.createElement("thead");
+      thead.appendChild(head);
+      table.appendChild(thead);
+      body = document.createElement("tbody");
+      table.appendChild(body);
+      box.appendChild(table);
+    }
+    reconcileRows(body, "data-task-row", tasks,
+      function (task) { return task.task; }, buildTaskRow, TASK_FIELDS);
+  }
+
+  /* The words `views.RECOMMENDED_MARKER` puts after the recommended option; a test
+   * compares the two, so the script never writes another marker. */
+  var RECOMMENDED_MARKER = " (recommended)";
+
+  /* Open questions, as keyed sections: a new question is inserted, an answered one
+   * is removed, a changed one is redrawn on its own. The sentence of an empty list
+   * is the container's own `data-empty-text`. */
+  function questionSection(question, marker) {
+    var key = question.run_id + "/" + question.ordinal;
+    var section = element("section", "question");
+    section.setAttribute("data-question", key);
+    section.appendChild(element("h3", "", "Questions for " + question.run_id));
+    section.appendChild(element("h4", "", "Q" + question.ordinal + " " + question.text));
+    var list = document.createElement("ol");
+    (question.options || []).forEach(function (option) {
+      var item = element("li", "", option.label);
+      item.setAttribute("value", String(option.ordinal));
+      item.appendChild(element("span", "recommended", option.recommended ? marker : ""));
+      list.appendChild(item);
+    });
+    section.appendChild(list);
+    return section;
+  }
+
+  function patchQuestions(box, questions) {
+    if (!box || !questions) {
+      return;
+    }
+    var marker = RECOMMENDED_MARKER;
+    var empty = box.querySelector("[data-questions-empty]");
+    if (!questions.length && !empty) {
+      box.appendChild(element("p", "empty", box.getAttribute("data-empty-text") || ""));
+      box.lastChild.setAttribute("data-questions-empty", "");
+    }
+    if (questions.length && empty) {
+      box.removeChild(empty);
+    }
+    var wanted = {};
+    questions.forEach(function (question, index) {
+      var key = question.run_id + "/" + question.ordinal;
+      wanted[key] = true;
+      var fresh = questionSection(question, marker);
+      var signature = fresh.textContent;
+      var section = keyed(box, "section", "data-question", key);
+      if (section &&
+          (section.getAttribute("data-signature") || section.textContent) !== signature) {
+        box.insertBefore(fresh, section);
+        box.removeChild(section);
+        section = fresh;
+      } else if (!section) {
+        section = fresh;
+      }
+      section.setAttribute("data-signature", signature);
+      var sections = box.querySelectorAll("[data-question]");
+      if (sections[index] !== section) {
+        box.insertBefore(section, sections[index] || null);
+      }
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-question]"), function (section) {
+      if (!wanted[section.getAttribute("data-question")]) {
+        box.removeChild(section);
+      }
+    });
+  }
+
+  function patchQuestionCount(count) {
+    var slot = document.querySelector("[data-open-questions]");
+    var changes = [];
+    if (slot) {
+      var previous = slot.textContent;
+      text(slot, String(count));
+      if (previous !== slot.textContent) {
+        changes.push("Open questions: " + slot.textContent + ".");
+      }
+    }
+    return changes;
+  }
+
   function endpoint() {
     var path = window.location.pathname;
     if (path === "/") {
@@ -130,47 +406,101 @@
     return null;
   }
 
+  function getJson(url) {
+    return window.fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("status " + response.status);
+        }
+        return response.json();
+      });
+  }
+
+  /* A poll that fails keeps the last values and says so, with the time of the last
+   * one that worked (`R-OG-41.2`): the page never blanks a value it could not read. */
+  var lastGood = null;
+
+  function pad2(value) {
+    return (value < 10 ? "0" : "") + value;
+  }
+
+  function retrying() {
+    var when = lastGood
+      ? pad2(lastGood.getHours()) + ":" + pad2(lastGood.getMinutes()) : "none yet";
+    text(updated, "Last update " + when + ", retrying");
+  }
+
+  function succeeded() {
+    lastGood = new Date();
+    clock();
+    renderTimes(document);
+  }
+
+  function applyRuns(payload) {
+    var body = document.querySelector("tbody[data-runs]");
+    if (body) {
+      reconcileRows(body, "data-run-row", payload.runs,
+        function (run) { return run.id; }, buildRunRow, RUN_FIELDS);
+    }
+    return applyStates(payload.runs.map(function (run) {
+      return { key: run.id, state: run.state };
+    }), "run");
+  }
+
+  function applyRun(payload, run) {
+    var steps = document.querySelector("tbody[data-steps]");
+    if (steps) {
+      reconcileRows(steps, "data-step-row", payload.steps,
+        function (step) { return run + "/" + step.name; }, buildStepRow, STEP_FIELDS);
+    }
+    var phase = document.querySelector('p > [data-field="phase"]');
+    text(phase, payload.run.phase);
+    var branch = document.querySelector("[data-branch-for]");
+    if (branch && payload.run.branch) {
+      text(branch, payload.run.branch);
+    }
+    patchTasks(payload.tasks);
+    patchQuestions(document.querySelector("[data-questions]"),
+      (payload.questions || []).map(function (question) {
+        return Object.assign({ run_id: run }, question);
+      }));
+    var changes = applyStates(payload.steps.map(function (step) {
+      return { key: run + "/" + step.name, state: step.status };
+    }), "step");
+    return changes.concat(applyStates([{ key: run, state: payload.state }], "run"));
+  }
+
   function refresh() {
     var target = endpoint();
     if (!target) {
       return;
     }
-    window.fetch(target.url, { headers: { Accept: "application/json" }, cache: "no-store" })
-      .then(function (response) { return response.ok ? response.json() : null; })
+    getJson(target.url)
       .then(function (payload) {
-        if (!payload) {
-          return;
-        }
         var changes = [];
         if (target.shape === "runs") {
-          changes = applyStates(payload.runs.map(function (run) {
-            return { key: run.id, state: run.state };
-          }), "run");
-        } else if (target.shape === "run") {
-          var detail = payload;
-          changes = applyStates(detail.steps.map(function (step) {
-            return { key: target.run + "/" + step.name, state: step.status };
-          }), "step");
-          changes = changes.concat(applyStates(
-            [{ key: target.run, state: detail.state }], "run"
-          ));
-        } else {
-          var count = document.querySelector("[data-open-questions]");
-          if (count) {
-            var previous = count.textContent;
-            text(count, String(payload.count));
-            if (previous !== count.textContent) {
-              changes.push("Open questions: " + count.textContent + ".");
-            }
+          changes = applyRuns(payload);
+          /* The main page lists the open questions under the runs. */
+          if (document.querySelector("[data-questions]")) {
+            return getJson("/api/hub/questions").then(function (hub) {
+              patchQuestions(document.querySelector("[data-questions]"), hub.entries);
+              return changes.concat(patchQuestionCount(hub.count));
+            });
           }
+        } else if (target.shape === "run") {
+          changes = applyRun(payload, target.run);
+        } else {
+          patchQuestions(document.querySelector("[data-questions]"), payload.entries);
+          changes = patchQuestionCount(payload.count);
         }
-        clock();
-        renderTimes(document);
+        return changes;
+      })
+      .then(function (changes) {
+        succeeded();
         announce(changes);
       })
       .catch(function () {
-        /* A failed poll is left to the next tick: the page never claims a state
-         * it did not read, and an error here would be a second source of truth. */
+        retrying();
       });
   }
 
@@ -214,6 +544,8 @@
     var copy = document.getElementById("confirm-copy");
     if (pending.scope === "launch") {
       text(copy, "Confirm the launch of one run?");
+    } else if (pending.scope === "providers") {
+      text(copy, "Confirm reading the usage of every provider?");
     } else if (pending.verb === "mode") {
       text(copy, "Confirm the authentication mode " + pending.mode +
         " for provider " + pending.name + "?");
@@ -240,6 +572,99 @@
     if (trigger) {
       trigger.focus();
     }
+  }
+
+  /* `R-OG-39.3`: a usage window is a label, its percentage in text, a horizontal
+   * `<meter>` and its reset. `<meter>` carries its value as attributes, so the
+   * page needs no inline style (`SEC-39f`). A value outside 0..100 draws no bar. */
+  function windowNode(win) {
+    var line = element("p", "usage");
+    line.setAttribute("data-window", win.name);
+    var percent = win.percent;
+    var inRange = typeof percent === "number" && percent >= 0 && percent <= 100;
+    if (win.exhausted) {
+      line.className = "usage exhausted";
+      line.textContent = win.name + " exhausted, refused " + (win.refused || "-") + ".";
+      return line;
+    }
+    if (!inRange) {
+      line.className = "usage out-of-range";
+      line.textContent = win.name + ": " + percent +
+        "% used. Outside 0 to 100, so no gauge is drawn.";
+    } else {
+      line.appendChild(document.createTextNode(win.name + ": " + percent + "% used "));
+      var bar = element("meter", "usage-meter", percent + "%");
+      bar.setAttribute("role", "meter");
+      bar.setAttribute("min", "0");
+      bar.setAttribute("max", "100");
+      bar.setAttribute("value", String(percent));
+      line.appendChild(bar);
+    }
+    if (win.reset_at) {
+      line.appendChild(document.createTextNode(" Resets "));
+      var when = document.createElement("time");
+      when.setAttribute("data-utc", win.reset_at);
+      line.appendChild(when);
+      line.appendChild(document.createTextNode("."));
+    } else if (win.reset) {
+      line.appendChild(document.createTextNode(
+        " Resets " + win.reset + ", as the CLI wrote it."));
+    }
+    return line;
+  }
+
+  /* A reading that states a window redraws that one card's usage container. A read
+   * that states nothing leaves the card as it was: a failed read never blanks a
+   * measured value (`R-OG-20.5`'s rule, applied here). */
+  function renderUsage(slug, reading) {
+    var box = document.querySelector('[data-usage-windows="' + slug + '"]');
+    if (!box || !reading || !(reading.windows || []).length) {
+      return;
+    }
+    var nodes = [element("p", "cli-version",
+      "CLI version " + (reading.cli_version || "not reported") + ".")];
+    var source = element("p", "usage-source", "Read from " + reading.source + " at ");
+    var stamp = document.createElement("time");
+    stamp.setAttribute("data-utc", reading.read_at || "");
+    source.appendChild(stamp);
+    source.appendChild(document.createTextNode("."));
+    nodes.push(source);
+    (reading.notices || []).forEach(function (notice) {
+      nodes.push(element("p", "usage-notice", notice));
+    });
+    reading.windows.forEach(function (win) { nodes.push(windowNode(win)); });
+    while (box.firstChild) {
+      box.removeChild(box.firstChild);
+    }
+    nodes.forEach(function (node) { box.appendChild(node); });
+    renderTimes(box);
+  }
+
+  /* `R-OG-39.1`: the one "Read usage" of the page asks each provider once, with
+   * the confirmation the click carried (`R-OG-17.1`). */
+  function readAllUsage() {
+    var state = document.querySelector("[data-usage-all]");
+    var cards = document.querySelectorAll("article[data-provider]");
+    var done = 0;
+    text(state, " Reading " + cards.length + " providers.");
+    Array.prototype.forEach.call(cards, function (card) {
+      var slug = card.getAttribute("data-provider");
+      window.fetch("/api/providers/" + encodeURIComponent(slug) + "/usage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) { renderUsage(slug, reply.reading); })
+        .catch(function () { /* the card keeps its reading */ })
+        .then(function () {
+          done += 1;
+          text(state, done === cards.length
+            ? " Read " + cards.length + " providers."
+            : " Reading " + cards.length + " providers.");
+          announce(["Usage read for " + done + " of " + cards.length + " providers."]);
+        });
+    });
   }
 
   function reportProvider(reply) {
@@ -476,6 +901,10 @@
         });
       return;
     }
+    if (pending.scope === "providers") {
+      readAllUsage();
+      return;
+    }
     if (pending.scope === "provider") {
       var suffix = pending.verb === "usage" ? "/usage" : "/action";
       var body = pending.verb === "usage"
@@ -558,6 +987,7 @@
             return;
           }
           if (reply.code === "ok" && reply.reading && reply.reading.windows.length) {
+            renderUsage(slug, reply.reading);
             text(slot, "Read at " + reply.reading.read_at + " from " +
               reply.reading.source + (reply.spawned === false ? " (stored reading)." : "."));
             return;
@@ -740,8 +1170,21 @@
     }
   }
 
+  /* `?theme=<id>` is a one-shot override for a screenshot or a link: it applies
+   * for this load only, is never stored, and only an id the picker offers counts. */
+  function offeredTheme() {
+    var wanted = new URLSearchParams(window.location.search).get("theme");
+    if (!wanted || wanted === "system") {
+      return null;
+    }
+    var found = Array.prototype.some.call(theme.options, function (option) {
+      return option.value === wanted;
+    });
+    return found ? wanted : null;
+  }
+
   if (theme) {
-    theme.value = storedTheme();
+    theme.value = offeredTheme() || storedTheme();
     applyTheme(theme.value);
     theme.addEventListener("change", function () {
       applyTheme(theme.value);
