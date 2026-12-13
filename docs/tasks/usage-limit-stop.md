@@ -11,6 +11,30 @@
   fixtures, sqlite handles closed, a refused symbolic link skips) and its figure tables and
   as-built page were re-anchored.
 
+## Completion of v2.7.2 (run `4ef8aa6dd3b6`)
+
+Tests only, in `tests/test_usage_limit_stop.py`; no console code changed, because every
+check passed on the console as it was.
+
+- `R-OG-37.1` through the retry loop (`UsageLimitLoopTest`): `run_steps` drives a stub
+  step under `--max-retries 3`. A step answering "You've hit your 5-hour limit · resets
+  5:40pm (Europe/Brussels)" ends the run at once with exit status 1, runs once, records one
+  attempt, prints the limit line and "Resume the run after the reset", and prints no
+  `auto-retry`. A step failing with any other message runs three times under
+  `--max-retries 2` and prints `auto-retry 2/2`.
+- `R-OG-37.2` on a real `task/*` branch (`PlanOnBranchTest`), in a temporary git
+  repository: once through `record_plan`, once through the real `execute_step` with a
+  fake backend (a `plan` step returns a plan, then `plan-review` returns the limit notice).
+  The plan file is the same byte for byte, `HEAD` does not move, and the worktree is clean.
+- `R-OG-37.3`, the two plants (`PlantTest`), each one checking that its check fails with
+  `AssertionError`:
+  - P1 swaps the `delivery_module` that `run_steps` sees for a proxy whose
+    `usage_limit_message` finds nothing. The loop retries the notice and the check fails
+    with `4 != 1 : a usage-limit notice must not be retried`.
+  - P2 makes `delivery.usage_limit_message` find nothing, so `record_plan` writes the
+    notice over the plan. The check fails with "the plan must be left byte for byte".
+    The `execute_step` row turns red under the same plant as well.
+
 ## How to try it
 
 `python -m unittest tests.test_usage_limit_stop`, then the whole suite.
@@ -32,5 +56,10 @@ the next landing.
 
 ## Known limitations
 
-- `R-OG-37.1` is covered at the helper (`usage_limit_message`), not through the retry loop;
-  `R-OG-37.2` is covered through `record_plan`. The two plants of `R-OG-37.3` are not written yet.
+- The plants run inside the suite as `PlantTest` and each one checks that its check fails.
+  They do not edit `orchestration/`, so a plant that slips past the code it targets is
+  caught only while those seams (`main_module.delivery_module`,
+  `delivery.usage_limit_message`) remain the ones the console calls.
+- The full suite has five failures in `test_web_gauges` and `test_web_usage` (the
+  `R-OG-36` usage parser). They fail the same way without this change and are recorded in
+  [`run-4ef8aa6dd3b6-decisions.md`](run-4ef8aa6dd3b6-decisions.md).

@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Release `v2.7.2` completed, from `spec/orchestrator_gui.md` §37: offline tests now cover
+  `R-OG-37.1` through the retry loop of `run_steps` with a stub step, and `R-OG-37.2` on a
+  real `task/*` branch through `record_plan` and `execute_step`. The two plants of
+  `R-OG-37.3` (retry on a usage-limit notice, notice overwrites the plan) each turn a check
+  red (`tests/test_usage_limit_stop.py`). No console code changed.
 - `notes.md`: launch request for the v2.7.2 completion (`R-OG-37.3`) and corrected
   v2.8.0 request (`R-OG-38`).
 
