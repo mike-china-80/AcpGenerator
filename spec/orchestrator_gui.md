@@ -1484,3 +1484,169 @@ not do better. This section lets a request ask for a refresh and says how it is 
 - R-OG-38.6 The behaviour SHALL be covered offline. The suite SHALL include a plant that
   raises a task's control count above its budget and one that removes a page's image,
   each reddening a check. *Check:* both plants fail the suite.
+
+### 39. Usage on the Providers page (R-OG-39)
+
+The page reads the usage of Claude Code correctly and reads the other providers wrong. It
+offers one "Read usage" button per card, and the operator wants one for the page, a reading
+that happens by itself on each load, and a percentage bar for each usage window.
+
+- R-OG-39.1 The Providers page SHALL offer one "Read usage" control for the whole page and
+  none per provider card. It SHALL read every provider. A source that uses a credential keeps
+  the confirmed click of R-OG-17.1. *Check:* the served page carries exactly one such control,
+  and one activation reads each provider once.
+- R-OG-39.2 Every load or reload of the page SHALL read the usage of every provider with no
+  click, and the cards SHALL show the new reading when it arrives, without a second reload.
+  *Check:* with stub CLIs, one page load renders each provider's reading.
+- R-OG-39.3 Each usage window SHALL be drawn as a horizontal bar filled to its percentage,
+  with its label, the percentage and the reset in text (R-OG-36.2). *Check:* one bar per
+  window, and the rendered PNG of the page shows the fill at 320 and 1440 px.
+- R-OG-39.4 The builder SHALL run, for each provider installed on the host, the command or
+  read the source that reports its usage, record the real output form in the task note with
+  personal data removed, and make the reading match it. The operator is not asked for these
+  outputs. A provider with no readable usage keeps R-OG-36.5: its reason, no bar, no number.
+  *Check:* one synthetic fixture per provider, in the measured form, renders the values it
+  states and no other.
+- R-OG-39.5 The reading of Claude Code SHALL keep working, including a window line that
+  carries further segments between the percentage and the reset, such as
+  `Current session: 25% used · 32m of 5h · resets Dec 14, 1am (Europe/Brussels)`. *Check:*
+  that line renders a bar at 25 percent with its reset time.
+- R-OG-39.6 The behaviour SHALL be covered offline. The suite SHALL include a plant that adds
+  a second "Read usage" control and one that stops the reading on load, each reddening a
+  check. *Check:* both plants fail the suite.
+- R-OG-39.7 The five tests of the usage reading that fail on `main` (reservation R1 of
+  `docs/tasks/run-4ef8aa6dd3b6-decisions.md`, in `tests/test_web_gauges.py` and
+  `tests/test_web_usage.py`) SHALL pass again, their cause corrected in the parser or in the
+  test, and no result SHALL depend on the date or the time zone of the host. *Check:* the five
+  pass with the clock set before and after a change of year.
+
+### 40. The agent and model of every step (R-OG-40)
+
+A run created from the command line without `--agent` and `--model` shows `not recorded` in the
+"Agent and model" column of its steps (seen on run `4ef8aa6dd3b6`, a `claude` run), although the
+console knows which agent ran each step.
+
+- R-OG-40.1 Every attempt SHALL record and show the agent that ran it: the step's own choice,
+  else the agent of the run. A model chosen for the step SHALL be shown; with none chosen, the
+  model the agent reports serving SHALL be shown, and `model not reported` where it reports
+  none. `not recorded` remains only for attempts stored before this rule. *Check:* a stub run
+  created with no `--agent` and no `--model` shows its agent on every attempted step, running
+  and passed.
+- R-OG-40.2 The behaviour SHALL be covered offline, with a plant that drops the run's agent
+  from the attempt and reddens a check. *Check:* the plant fails the suite.
+
+### 41. Refresh of the pages (R-OG-41)
+
+The operator asks for the refresh of the pages to be checked, and corrected where it fails.
+
+- R-OG-41.1 The builder SHALL verify, on a running console, what each page updates by itself
+  and what it leaves stale, record the result per page in the task note, and correct every
+  stale value. *Check:* the note lists each page, each value shown and how it is refreshed.
+- R-OG-41.2 With `Auto-refresh` pressed, the run list, a run page and the questions page SHALL
+  show every change without a reload (R-OG-6.1): a new run, including one created from the
+  command line, and each step's status, attempts, duration, start, agent and model, tasks and
+  transcript. A refresh moves neither focus nor scroll position. *Check:* a store changed
+  under a loaded page is shown within two polls.
+- R-OG-41.3 A reload of any page SHALL show the current state of the store, never an earlier
+  one. *Check:* a change followed by a reload renders the new value.
+- R-OG-41.4 The behaviour SHALL be covered offline, with a plant that leaves one value of the
+  run page out of the refresh and reddens a check. *Check:* the plant fails the suite.
+
+### 42. A stricter test of UX and UI, and a better result (R-OG-42)
+
+The operator wants the tester to be more demanding on UX and UI, and both to be better than
+what a first pass produces.
+
+- R-OG-42.1 For a change to a page, the tester SHALL judge the running console itself, not
+  only the suite: open the PNG of each page at the five widths of R-OG-38.3 in a light and a
+  dark theme, activate every control and record what it did, walk each daily task of
+  `docs/design/brief.md` from its page, and check the empty, loading, error and long-text
+  states, keyboard use and visible focus. *Check:* the test report holds one line per page,
+  width, control, task and state, each with its result.
+- R-OG-42.2 The tester SHALL reject on any of these: a control that does nothing or gives no
+  visible answer, clipped or overlapping content, a horizontal scrollbar, a page or control
+  left in the browser's default look, a value shown stale or wrong, a task over its budget, or
+  a departure from the brief with no operator decision. In `dev` the defect goes back to the
+  developer for correction before the run ends; it is not only recorded. *Check:* a planted
+  dead control and a planted overflow are each rejected.
+- R-OG-42.3 The `ux_analyst` and the `ui_designer` SHALL go beyond the two rounds of
+  R-OG-38.3: at least three, the last one answering the tester's findings. Each records, per
+  page, what was weak, what changed and the before and after PNG. *Check:* the design note
+  holds the three rounds and both images for every changed page.
+- R-OG-42.4 These duties SHALL be written in `agents/tester.md`, `agents/ux_analyst.md` and
+  `agents/ui_designer.md`. *Check:* each profile states its own.
+
+### 43. The interpreter advisory (R-OG-43)
+
+An earlier plan recorded that CPython `3.14.7` carried `CVE-2026-19445` (9.2) and
+`CVE-2026-19553` (7.6), corrected in `3.14.8`, and that `R-A-36` blocked any landing. The
+operator's answer is to move to `3.14.8`, measure again and re-issue the verdicts. Both
+interpreters of this host (Windows `.venv` and WSL) measured `3.14.10` on 2026-12-13, so the
+version to install is already passed.
+
+- R-OG-43.1 The run SHALL use CPython `3.14.8` or later and SHALL record the version and the
+  `sqlite3` version of each interpreter it runs. *Check:* the task note states both.
+- R-OG-43.2 It SHALL measure again, on that interpreter, the full suite, the guard set and
+  `sqlite3`. *Check:* the note carries each command and its result.
+- R-OG-43.3 The `itso` SHALL re-issue its verdict and the advisory table of `R-A-36` for the
+  measured versions, at the new blob of the release pair, confirming from the published advisories that the two identifiers are
+  corrected in them. An identifier still in range stays blocking until the operator signs an
+  acceptance; the run signs none. *Check:* the table names both identifiers with their source
+  and date.
+- R-OG-43.4 Every interpreter that runs the console or its suite SHALL load SQLite `3.54.0` or
+  later, and the suite SHALL be measured again on it. Measured on 2026-12-13: WSL loads
+  `3.54.1`; the Windows `.venv` loads `3.50.4` and is the one to upgrade. *Check:* the note
+  gives `sqlite3.sqlite_version` for each interpreter, none below `3.54.0`.
+
+### 44. UTF-8 stays the standard (R-OG-44)
+
+- R-OG-44.1 UTF-8 is the standard (R-OG-30) and every change of this release SHALL keep it: the
+  usage readings, the reports and the pages declare their encoding at each boundary, on the
+  Windows host as in WSL, and `·`, accents and non-Latin text are shown unchanged. A place found
+  to rely on the host locale SHALL be corrected. *Check:* a usage report and a request holding
+  such characters render unchanged under a non-UTF-8 host locale.
+
+### 45. A shorter test suite (R-OG-45)
+
+The operator finds the tests too long: they carry duplicates and checks of behaviour that no
+longer exists.
+
+- R-OG-45.1 The builder SHALL review the whole suite and remove or merge duplicate tests, tests
+  of withdrawn or legacy behaviour, and fixtures nothing uses. It records each removal with its
+  reason and, for a duplicate, the test that still covers it. *Check:* the task note lists them.
+- R-OG-45.2 No requirement in force SHALL lose its check, and no plant required by this
+  specification SHALL be removed. *Check:* each removed test's requirement names a remaining
+  test, or is shown to be withdrawn.
+- R-OG-45.3 The full suite SHALL be measured before and after on the same host, with its number
+  of tests and its wall time, and the slowest tests named and shortened where no coverage is
+  lost. The time after SHALL be lower, and `--jobs N` (R-OG-26) SHALL still work. *Check:* the
+  note gives both measures.
+- R-OG-45.4 The implementation of the tests carries an error to correct: in run
+  `4ef8aa6dd3b6` the full suite run by the tester failed 30 checks on the old tree and 26 on
+  the new one, while the developer's run reported 5. The builder SHALL find why the result
+  differs from one run to another and correct it, in the tests or in the code, so that the
+  full suite passes with no failure and no error whoever runs it: developer, tester or
+  operator, in WSL and on Windows. A test SHALL NOT depend on the date, the time zone, the
+  environment variables of an agent session or the tools installed on the host. *Check:* the
+  note gives the cause and the same green result from each of these runs.
+
+### 46. A step that waits and does nothing (R-OG-46)
+
+In run `4ef8aa6dd3b6` the review agent waited more than 25 minutes for the report of a tester
+subagent that had been interrupted. No process worked, and the console printed `still running`
+every minute.
+
+- R-OG-46.1 The console SHALL tell work from waiting: a turn with no new record of the agent or
+  of its subagents and no running child command for 5 minutes (a limit the operator can
+  change) SHALL be ended and the step retried, with the reason recorded and fed to the next
+  attempt. A long command that is still running is work and is not ended. *Check:* a stub agent
+  that waits for ever is ended at the limit and retried; a stub running a long command is not.
+- R-OG-46.2 The heartbeat line and the run page SHALL say what the step is doing and the time
+  since its last activity, never only `still running`. *Check:* both show the age of the last
+  activity.
+- R-OG-46.3 A subagent that is interrupted or ends without a report SHALL be reported to the
+  agent that waits for it, which starts it again or concludes without it and says so. An agent
+  SHALL NOT sleep on a timer in place of that report. *Check:* a stub interrupted subagent
+  leads to a restart or a recorded gap, not to a wait.
+- R-OG-46.4 The behaviour SHALL be covered offline, with a plant that removes the limit and
+  reddens a check. *Check:* the plant fails the suite.

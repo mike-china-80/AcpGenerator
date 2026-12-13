@@ -13,6 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `spec/orchestrator_gui.md` and its French mirror: section 39 (`R-OG-39`), usage on the
+  Providers page, added to the v2.8.0 request of `notes.md`.
+- The same files: section 40 (`R-OG-40`), a step that shows `not recorded` for its agent and
+  model.
+- The same files: section 41 (`R-OG-41`), verification of the refresh of the pages.
+- The same files: section 42 (`R-OG-42`), a stricter UX and UI test and three design rounds.
+- The same files: section 43 (`R-OG-43`), the interpreter advisory measured again.
+- The same files: section 44 (`R-OG-44`), UTF-8 kept by every change of the release.
+- The same files: section 45 (`R-OG-45`), review of the suite for duplicates and legacy tests.
+- The same files: section 46 (`R-OG-46`), a step that waits without working is ended and
+  retried.
+
 - Release `v2.7.2` completed, from `spec/orchestrator_gui.md` §37: offline tests now cover
   `R-OG-37.1` through the retry loop of `run_steps` with a stub step, and `R-OG-37.2` on a
   real `task/*` branch through `record_plan` and `execute_step`. The two plants of
