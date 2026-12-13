@@ -1451,3 +1451,182 @@ mieux. Cette section permet à une demande de réclamer une refonte et dit comme
   plant qui fait dépasser son budget au compte de contrôles d'une tâche et un qui retire
   l'image d'une page, chacun faisant rougir un contrôle. *Check* : les deux plants font
   échouer la suite.
+
+### 39. L'usage sur la page Providers (R-OG-39)
+
+La page lit correctement l'usage de Claude Code et lit mal celui des autres fournisseurs.
+Elle offre un bouton « Read usage » par carte ; l'opérateur en veut un seul pour la page, une
+lecture qui se fait d'elle-même à chaque chargement, et une barre en pourcentage par fenêtre
+d'usage.
+
+- R-OG-39.1 La page Providers SHALL offrir une seule commande « Read usage » pour toute la
+  page et aucune par carte de fournisseur. Elle SHALL lire tous les fournisseurs. Une source
+  qui utilise un identifiant garde le clic confirmé de R-OG-17.1. *Check* : la page servie
+  porte exactement une telle commande, et une activation lit chaque fournisseur une fois.
+- R-OG-39.2 Chaque chargement ou rechargement de la page SHALL lire l'usage de tous les
+  fournisseurs sans clic, et les cartes SHALL afficher la nouvelle lecture à son arrivée,
+  sans second rechargement. *Check* : avec des CLI bouchons, un seul chargement affiche la
+  lecture de chaque fournisseur.
+- R-OG-39.3 Chaque fenêtre d'usage SHALL être dessinée comme une barre horizontale remplie à
+  son pourcentage, avec son libellé, le pourcentage et la réinitialisation en texte
+  (R-OG-36.2). *Check* : une barre par fenêtre, et le PNG rendu de la page montre le
+  remplissage à 320 et 1440 px.
+- R-OG-39.4 Le constructeur SHALL exécuter, pour chaque fournisseur installé sur l'hôte, la
+  commande ou lire la source qui rapporte son usage, consigner la forme réelle de la sortie
+  dans la note de tâche, sans donnée personnelle, et faire correspondre la lecture à cette
+  forme. L'opérateur n'est pas sollicité pour ces sorties. Un fournisseur sans usage lisible
+  garde R-OG-36.5 : sa raison, pas de barre, pas de nombre. *Check* : une fixture synthétique
+  par fournisseur, dans la forme mesurée, affiche les valeurs qu'elle énonce et aucune autre.
+- R-OG-39.5 La lecture de Claude Code SHALL continuer de fonctionner, y compris pour une
+  ligne de fenêtre qui porte d'autres segments entre le pourcentage et la réinitialisation,
+  comme `Current session: 25% used · 32m of 5h · resets Dec 14, 1am (Europe/Brussels)`.
+  *Check* : cette ligne affiche une barre à 25 pour cent avec son heure de réinitialisation.
+- R-OG-39.6 Le comportement SHALL être couvert hors ligne. La suite SHALL comporter un plant
+  qui ajoute une seconde commande « Read usage » et un qui supprime la lecture au chargement,
+  chacun faisant rougir un contrôle. *Check* : les deux plants font échouer la suite.
+- R-OG-39.7 Les cinq tests de lecture d'usage qui échouent sur `main` (réservation R1 de
+  `docs/tasks/run-4ef8aa6dd3b6-decisions.md`, dans `tests/test_web_gauges.py` et
+  `tests/test_web_usage.py`) SHALL repasser, leur cause corrigée dans le parseur ou dans le
+  test, et aucun résultat SHALL NOT dépendre de la date ni du fuseau de l'hôte. *Check* : les
+  cinq passent avec une horloge réglée avant et après un changement d'année.
+
+### 40. L'agent et le modèle de chaque étape (R-OG-40)
+
+Un run créé en ligne de commande sans `--agent` ni `--model` affiche `not recorded` dans la
+colonne « Agent and model » de ses étapes (constaté sur le run `4ef8aa6dd3b6`, un run `claude`),
+alors que la console sait quel agent a exécuté chaque étape.
+
+- R-OG-40.1 Chaque tentative SHALL enregistrer et afficher l'agent qui l'a exécutée : le choix
+  propre à l'étape, sinon l'agent du run. Un modèle choisi pour l'étape SHALL être affiché ;
+  sans choix, le modèle que l'agent déclare servir SHALL être affiché, et `model not reported`
+  quand il n'en déclare aucun. `not recorded` ne reste que pour les tentatives enregistrées
+  avant cette règle. *Check* : un run bouchon créé sans `--agent` ni `--model` affiche son agent
+  sur chaque étape tentée, en cours et passée.
+- R-OG-40.2 Le comportement SHALL être couvert hors ligne, avec un plant qui retire de la
+  tentative l'agent du run et fait rougir un contrôle. *Check* : le plant fait échouer la suite.
+
+### 41. Le rafraîchissement des pages (R-OG-41)
+
+L'opérateur demande de vérifier le rafraîchissement des pages, et de le corriger où il échoue.
+
+- R-OG-41.1 Le constructeur SHALL vérifier, sur une console en marche, ce que chaque page met à
+  jour d'elle-même et ce qu'elle laisse périmé, consigner le résultat page par page dans la note
+  de tâche, et corriger toute valeur périmée. *Check* : la note liste chaque page, chaque valeur
+  affichée et la façon dont elle est rafraîchie.
+- R-OG-41.2 Avec `Auto-refresh` enfoncé, la liste des runs, la page d'un run et la page des
+  questions SHALL montrer tout changement sans rechargement (R-OG-6.1) : un nouveau run, y
+  compris créé en ligne de commande, et le statut, les tentatives, la durée, le début, l'agent
+  et le modèle, les tâches et la transcription de chaque étape. Un rafraîchissement ne déplace
+  ni le focus ni la position de défilement. *Check* : un magasin modifié sous une page chargée
+  est affiché en deux interrogations au plus.
+- R-OG-41.3 Un rechargement de toute page SHALL montrer l'état courant du magasin, jamais un
+  état antérieur. *Check* : un changement suivi d'un rechargement affiche la nouvelle valeur.
+- R-OG-41.4 Le comportement SHALL être couvert hors ligne, avec un plant qui retire du
+  rafraîchissement une valeur de la page d'un run et fait rougir un contrôle. *Check* : le plant
+  fait échouer la suite.
+
+### 42. Un test plus rigoureux de l'UX et de l'UI, et un meilleur résultat (R-OG-42)
+
+L'opérateur veut un testeur plus exigeant sur l'UX et l'UI, et que les deux soient meilleures
+que ce que produit un premier passage.
+
+- R-OG-42.1 Pour une modification d'une page, le testeur SHALL juger la console en marche, pas
+  seulement la suite : ouvrir le PNG de chaque page aux cinq largeurs de R-OG-38.3 dans un thème
+  clair et un thème sombre, actionner chaque commande et noter son effet, parcourir depuis sa
+  page chaque tâche quotidienne de `docs/design/brief.md`, et contrôler les états vide, en
+  chargement, en erreur et avec un texte long, l'usage au clavier et le focus visible. *Check* :
+  le rapport de test porte une ligne par page, largeur, commande, tâche et état, chacune avec
+  son résultat.
+- R-OG-42.2 Le testeur SHALL rejeter sur l'un de ces constats : une commande sans effet ou sans
+  réponse visible, un contenu coupé ou superposé, une barre de défilement horizontale, une page
+  ou une commande laissée à l'apparence par défaut du navigateur, une valeur périmée ou fausse,
+  une tâche au-delà de son budget, ou un écart au brief sans décision de l'opérateur. En `dev`,
+  le défaut retourne au développeur pour correction avant la fin du run ; il n'est pas seulement
+  consigné. *Check* : une commande inerte plantée et un débordement planté sont chacun rejetés.
+- R-OG-42.3 Le `ux_analyst` et le `ui_designer` SHALL dépasser les deux tours de R-OG-38.3 : au
+  moins trois, le dernier répondant aux constats du testeur. Chacun consigne, page par page, ce
+  qui était faible, ce qui a changé et le PNG avant et après. *Check* : la note de design porte
+  les trois tours et les deux images de chaque page modifiée.
+- R-OG-42.4 Ces devoirs SHALL être écrits dans `agents/tester.md`, `agents/ux_analyst.md` et
+  `agents/ui_designer.md`. *Check* : chaque profil énonce le sien.
+
+### 43. L'avis sur l'interpréteur (R-OG-43)
+
+Un plan antérieur a consigné que CPython `3.14.7` portait `CVE-2026-19445` (9.2) et
+`CVE-2026-19553` (7.6), corrigées en `3.14.8`, et que `R-A-36` bloquait tout atterrissage. La
+réponse de l'opérateur est de passer à `3.14.8`, de mesurer à nouveau et de réémettre les
+verdicts. Les deux interpréteurs de cet hôte (`.venv` Windows et WSL) mesuraient `3.14.10` le
+2026-12-13 : la version à installer est donc déjà dépassée.
+
+- R-OG-43.1 Le run SHALL utiliser CPython `3.14.8` ou plus récent et SHALL consigner la version
+  et celle de `sqlite3` de chaque interpréteur qu'il exécute. *Check* : la note de tâche donne
+  les deux.
+- R-OG-43.2 Il SHALL mesurer à nouveau, sur cet interpréteur, la suite complète, le jeu de
+  garde et `sqlite3`. *Check* : la note porte chaque commande et son résultat.
+- R-OG-43.3 L'`itso` SHALL réémettre son verdict et la table d'inventaire de `R-A-36` pour les
+  versions mesurées, au nouveau blob de la paire de release, en confirmant d'après les avis publiés que les deux identifiants y sont
+  corrigés. Un identifiant encore en zone reste bloquant tant que l'opérateur n'a pas signé une
+  acceptation ; le run n'en signe aucune. *Check* : la table nomme les deux identifiants avec
+  leur source et leur date.
+- R-OG-43.4 Tout interpréteur qui exécute la console ou sa suite SHALL charger SQLite `3.54.0`
+  ou plus récent, et la suite SHALL y être mesurée à nouveau. Mesuré le 2026-12-13 : WSL charge
+  `3.54.1` ; le `.venv` Windows charge `3.50.4` et c'est lui qu'il faut mettre à niveau.
+  *Check* : la note donne `sqlite3.sqlite_version` pour chaque interpréteur, aucun sous
+  `3.54.0`.
+
+### 44. UTF-8 reste la norme (R-OG-44)
+
+- R-OG-44.1 UTF-8 est la norme (R-OG-30) et tout changement de cette version SHALL la respecter :
+  les lectures d'usage, les rapports et les pages déclarent leur encodage à chaque frontière, sur
+  l'hôte Windows comme sous WSL, et `·`, les accents et les textes non latins sont affichés
+  inchangés. Un endroit qui dépend de la locale de l'hôte SHALL être corrigé. *Check* : un
+  rapport d'usage et une demande contenant ces caractères s'affichent inchangés sous une locale
+  d'hôte non UTF-8.
+
+### 45. Une suite de tests plus courte (R-OG-45)
+
+L'opérateur trouve les tests trop longs : ils portent des doublons et des contrôles de
+comportements qui n'existent plus.
+
+- R-OG-45.1 Le constructeur SHALL revoir toute la suite et supprimer ou fusionner les tests en
+  double, les tests de comportements retirés ou hérités et les fixtures que rien n'utilise. Il
+  consigne chaque suppression avec sa raison et, pour un doublon, le test qui couvre encore le
+  cas. *Check* : la note de tâche les liste.
+- R-OG-45.2 Aucune exigence en vigueur SHALL NOT perdre son contrôle, et aucun plant exigé par
+  cette spécification SHALL NOT être supprimé. *Check* : l'exigence de chaque test supprimé
+  nomme un test restant, ou est montrée retirée.
+- R-OG-45.3 La suite complète SHALL être mesurée avant et après sur le même hôte, avec son
+  nombre de tests et sa durée réelle, et les tests les plus lents nommés et raccourcis là où
+  aucune couverture n'est perdue. La durée après SHALL être inférieure, et `--jobs N`
+  (R-OG-26) SHALL toujours fonctionner. *Check* : la note donne les deux mesures.
+- R-OG-45.4 L'implémentation des tests porte une erreur à corriger : dans le run
+  `4ef8aa6dd3b6`, la suite complète lancée par le testeur a échoué sur 30 contrôles avec
+  l'ancien code et 26 avec le nouveau, alors que le développeur en annonçait 5. Le
+  constructeur SHALL trouver pourquoi le résultat change d'un lancement à l'autre et le
+  corriger, dans les tests ou dans le code, pour que la suite complète passe sans échec ni
+  erreur quel que soit celui qui la lance : développeur, testeur ou opérateur, sous WSL et
+  sous Windows. Un test SHALL NOT dépendre de la date, du fuseau horaire, des variables
+  d'environnement d'une session d'agent ni des outils installés sur l'hôte. *Check* : la note
+  donne la cause et le même résultat vert pour chacun de ces lancements.
+
+### 46. Une étape qui attend sans rien faire (R-OG-46)
+
+Dans le run `4ef8aa6dd3b6`, l'agent de relecture a attendu plus de 25 minutes le rapport d'un
+sous-agent testeur qui avait été interrompu. Aucun processus ne travaillait, et la console
+affichait `still running` chaque minute.
+
+- R-OG-46.1 La console SHALL distinguer le travail de l'attente : un tour sans nouvel
+  enregistrement de l'agent ni de ses sous-agents et sans commande fille en cours pendant
+  5 minutes (limite que l'opérateur peut changer) SHALL être terminé et l'étape relancée, la
+  raison étant consignée et transmise à la tentative suivante. Une commande longue encore en
+  cours est du travail et n'est pas terminée. *Check* : un agent bouchon qui attend sans fin
+  est terminé à la limite et relancé ; un bouchon qui exécute une commande longue ne l'est pas.
+- R-OG-46.2 La ligne de battement et la page du run SHALL dire ce que fait l'étape et le temps
+  écoulé depuis sa dernière activité, jamais seulement `still running`. *Check* : les deux
+  affichent l'âge de la dernière activité.
+- R-OG-46.3 Un sous-agent interrompu ou terminé sans rapport SHALL être signalé à l'agent qui
+  l'attend, lequel le relance ou conclut sans lui en le disant. Un agent SHALL NOT dormir sur
+  une minuterie à la place de ce rapport. *Check* : un sous-agent bouchon interrompu conduit à
+  une relance ou à un manque consigné, pas à une attente.
+- R-OG-46.4 Le comportement SHALL être couvert hors ligne, avec un plant qui retire la limite
+  et fait rougir un contrôle. *Check* : le plant fait échouer la suite.

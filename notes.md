@@ -272,7 +272,8 @@ Typed request:
 
 ```
 release v2.8.0
-Implement spec/orchestrator_gui.md section 38 (R-OG-38.1 to R-OG-38.6): a visual refresh of the Launch, Runs and Providers pages, and nothing else.
+Implement spec/orchestrator_gui.md section 38 (R-OG-38.1 to R-OG-38.6): a visual refresh of the Launch, Runs and Providers pages; and section 39 (R-OG-39.1 to R-OG-39.7): the usage of the Providers page; and section 40 (R-OG-40.1 and R-OG-40.2): the agent and model of every step; and section 41 (R-OG-41.1 to R-OG-41.4): the refresh of the pages; and section 42 (R-OG-42.1 to R-OG-42.4): a stricter test of UX and UI and at least three design rounds; and section 43 (R-OG-43.1 to R-OG-43.4, SQLite 3.54.0 or later included): measure again on CPython 3.14.8 or later and re-issue the ITSO verdict; and section 44 (R-OG-44.1): UTF-8 stays the standard; and section 45 (R-OG-45.1 to R-OG-45.4): a shorter test suite that passes whoever runs it; and section 46 (R-OG-46.1 to R-OG-46.4): no step waits without working; and nothing else.
+For R-OG-39.4, measure the real usage output of each installed provider yourself; do not ask the operator for it.
 Read docs/design/brief.md first; name the reference or the brief line each decision follows.
 The ui_designer follows R1 (AgentOS, dark green) for the look; the ux_analyst studies R2 to R4 for how a run of agents is shown and read, and proposes the run page as a graph of its steps (one node per step with its agent, model and state, the selected node's details in a side panel).
 The ux_analyst adds to docs/design/journeys.json the budget of each daily task of the brief (see which run needs me; launch a run; read why a step failed; check my allowance and my agents), with current measured and a target, and the ui_designer designs from that contract.
@@ -280,6 +281,6 @@ Define the tokens once, apply one visual language to the three pages (cards, sta
 Propose the dark-green theme agentos, the brief's first candidate, in build/previews/themes/: offered, not adopted, the picker keeps its ten themes.
 Every design is rendered with python tools/shoot.py at the five widths, the PNGs are opened and looked at by the signing role, and two render-critique-fix rounds are recorded in docs/design/visual-refresh.md.
 Lower the launch task's controls_before towards its target without raising any other task; tests/test_web_journeys.py must stay green.
-Cover it with the two plants of R-OG-38.6. Raise the version to v2.8.0 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the S1 item S1-61, re-pin, and re-run the spec gate.
+Cover it with the two plants of R-OG-38.6 and the two of R-OG-39.6 and the one of R-OG-40.2 and the one of R-OG-41.4. Raise the version to v2.8.0 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the S1 item S1-61, re-pin, and re-run the spec gate.
 Work on the task branch the console creates and leave the worktree committed.
 ```
