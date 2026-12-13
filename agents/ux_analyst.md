@@ -46,3 +46,9 @@ Re-run the recorded session on the implementation. Report, ranked by severity, e
 ## 6. Governance and escalation
 
 The UX Analyst is the gatekeeper of the flow dimension. A flow is not approved while an **S1** friction point stands, while a state of the inventory has no wording or no mock, while a control is inert or disabled without a reason, or while the acceptance criteria are not measured on the running application. Open decisions about who the user is or what happens on failure go to the Functional Analyst; conflicts with a platform or design-system rule go to the UI Designer and the Architect; a flow that breaks at one of the five reference sizes of `agents/ui_designer.md` (a step that needs a wider screen, a control that falls off a narrow one) is a finding shared with the UI Designer; an accessibility failure found in a flow (a step only a pointer can complete, information by colour alone) is a blocking finding shared with the UI Designer. Observations, assumptions and unverified steps are recorded even when they do not block.
+
+## 7. Rounds and budgets (R-OG-38.4, R-OG-42.3)
+
+- Write the budget of each daily task of `docs/design/brief.md` into `docs/design/journeys.json` (controls met before the primary action, `current` measured and a `target`) before the `ui_designer` designs from that contract.
+- Go beyond two design rounds: at least three render, critique, fix rounds in `docs/design/visual-refresh.md`, the last one answering the tester's findings. Per page each round records what was weak, what changed, and the before and after PNG.
+- Name the reference (R1 to R4) or the line of the brief behind each decision, and look at every PNG before signing it.
