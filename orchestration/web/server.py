@@ -28,6 +28,7 @@ answered and not escaped, and :class:`ConsoleServer` replaces the library's
 traceback printer, so no exception reaches stderr as a traceback either.
 """
 
+import contextvars
 import html
 import re
 import sys
@@ -36,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, pins, projects, textsafe, transcripts, views
-from ..state import WorkflowError, role_pair_refusal
+from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
 
@@ -430,24 +431,111 @@ def theme_block():
     )
 
 
-def nav_block(current):
+#: The console's state as the persistent navigation shows it (`R-OG-47.3`): the project and
+#: phase, the questions that wait and the health of agents, providers and Ollama. The handler
+#: sets it for the one page it renders; a page rendered without it says `not recorded`, so the
+#: navigation never states a value nobody measured.
+SHELL = contextvars.ContextVar("console_shell", default=None)
+NOT_RECORDED = "not recorded"
+
+
+def shell_state(root, workspace, profiles_dir, store=None):
+    """The values of the navigation, read-only: counted from the store and the host snapshot.
+
+    Every value is optional. A store that cannot be read leaves the count and the phase out
+    (the page says `not recorded`); nothing is written and no probe leaves the machine, so the
+    Ollama figure is what the console recorded, not a live measurement.
+    """
+
+    shell = {"project": Path(workspace).name if workspace else None, "phase": None,
+             "questions": None, "agents": None, "providers": None, "ollama": None}
+    if store is not None:
+        try:
+            runs = store.list_runs()
+            shell["phase"] = views.phase_label(runs[-1]["phase"]) if runs else views.phase_label(DEFAULT_PHASE)
+            shell["questions"] = views_json.hub_status(store)["open_questions"]
+        except READ_FAILURES + (views.WorkflowError,):
+            pass
+    roles = views_json.role_ids(profiles_dir)
+    shell["agents"] = len(roles) if roles else None
+    snapshot = views_json.host_snapshot(root)
+    cards = views_json.providers(snapshot)["providers"]
+    shell["providers"] = (sum(1 for card in cards if card["installed"]), len(cards))
+    entry = snapshot.get("ollama") if isinstance(snapshot.get("ollama"), dict) else {}
+    models = [m for m in entry.get("models") or [] if isinstance(m, dict)]
+    shell["ollama"] = len(models) if entry else None
+    return shell
+
+
+def environment_block(shell):
+    shell = shell or {}
+    project = shell.get("project") or NOT_RECORDED
+    phase = shell.get("phase") or NOT_RECORDED
+    return ('<p class="env" aria-label="Environment">project <b>'
+            f'{_escape(project)}</b> · phase <b>{_escape(phase)}</b></p>')
+
+
+def health_block(shell):
+    """Agents, providers and Ollama, each a word and a shape beside its figure (`R-OG-47.3`)."""
+
+    shell = shell or {}
+    agents = shell.get("agents")
+    providers = shell.get("providers")
+    ollama_models = shell.get("ollama")
+    items = (
+        ("Agents", "idle" if agents is None else "passed",
+         NOT_RECORDED if agents is None else f"{agents} profiles"),
+        ("Providers", "idle" if not providers or not providers[0] else "passed",
+         NOT_RECORDED if not providers else f"{providers[0]} of {providers[1]} installed"),
+        # Not probed on every page: a ring, and the figure the console recorded.
+        ("Ollama", "idle",
+         NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded"),
+    )
+    rows = "".join(
+        f'<li><span class="chip-shape" data-status="{status}"></span>'
+        f'{_escape(label)} {_escape(text)}</li>'
+        for label, status, text in items
+    )
+    return f'<ul class="health" aria-label="Health">{rows}</ul>'
+
+
+def finder_block():
+    """A search over what the console holds: the runs, their requests, agents and models.
+
+    No `<form>` (no document carries one): the script sends the search to the Runs page,
+    which filters its executions and its map by it.
+    """
+
+    return ('<div class="finder" role="search">'
+            '<label class="sr" for="find">Search runs, requests, agents and models</label>'
+            '<input type="search" id="find" placeholder="Search runs, agents, models"'
+            ' autocomplete="off"></div>')
+
+
+def nav_block(current, shell=None):
     """The one `<nav>`: one labelled list, one `aria-current`, no client routing.
 
     A nav entry is rendered only when its document is a row of the route table,
     so the served navigation never links to a page this build does not answer -
     the increment that lands a page adds its entry, and the crawl that resolves
     every served reference keeps passing. A detail page marks its own section:
-    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`.
+    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`. The
+    Questions entry carries the count of the questions that wait (`R-OG-47.3`).
     """
 
     section = NAV_CURRENT.get(current, current)
     available = {row[0] for row in ROUTE_TABLE if row[2].startswith("page")}
+    waiting = (shell or {}).get("questions")
     items = []
     for path, label in NAV_ITEMS:
         if path not in available:
             continue
         marker = ' aria-current="page"' if path == section else ""
-        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}</a></li>')
+        badge = ""
+        if path == "/questions" and waiting:
+            badge = (f' <span class="badge" data-open-questions-badge>{int(waiting)}'
+                     '<span class="sr"> waiting</span></span>')
+        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}{badge}</a></li>')
     return '<nav aria-label="Main">\n<ul>\n' + "\n".join(items) + "\n</ul>\n</nav>"
 
 
@@ -476,7 +564,10 @@ def render_document(template, current, main, aside=""):
 
     return (
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
-        .replace("{{NAV}}", nav_block(current))
+        .replace("{{ENV}}", environment_block(SHELL.get()))
+        .replace("{{HEALTH}}", health_block(SHELL.get()))
+        .replace("{{FINDER}}", finder_block())
+        .replace("{{NAV}}", nav_block(current, SHELL.get()))
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
@@ -2070,7 +2161,32 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return
         self._send_bytes(200, payload, content_type)
 
+    def _shell(self):
+        """The values of the persistent navigation for this one page, read-only (`R-OG-47.3`)."""
+
+        store = None
+        try:
+            store = ReadOnlyStore(self.server.root)
+            return shell_state(self.server.root, self.server.workspace,
+                               self.server.profiles_dir, store)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            return shell_state(self.server.root, self.server.workspace,
+                               self.server.profiles_dir)
+        finally:
+            if store is not None:
+                store.close()
+
     def _serve_page(self, row, params):
+        """One document of the seven, with the navigation's state set for this request."""
+
+        token = SHELL.set(self._shell())
+        try:
+            self._serve_page_body(row, params)
+        finally:
+            SHELL.reset(token)
+
+    def _serve_page_body(self, row, params):
         """One document of the seven, from one opener, escaped field by field."""
 
         target = row[2].split(":", 1)[1] if ":" in row[2] else ""

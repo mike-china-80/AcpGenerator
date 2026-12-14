@@ -457,7 +457,10 @@ class NoAnswerPathTests(unittest.TestCase):
                     self.assertEqual(body.count("<textarea"), 1)
                     continue
                 self.assertNotIn("<textarea", body)
-                self.assertNotIn("<input", body)
+                # v2.9.0 (R-OG-47.3): the navigation's one search field is the only input;
+                # it asks nothing of the operator and answers nothing.
+                self.assertEqual(body.count('<input type="search" id="find"'), 1)
+                self.assertEqual(body.count("<input"), 1, "the search field and no other input")
                 # One theme picker, plus the seven mode choices of `R-OG-22.1` on
                 # `/providers` - a mode is a provider choice, never an answer.
                 expected = 8 if pattern == "/providers" else 1
@@ -542,8 +545,9 @@ class RendererUnitTests(unittest.TestCase):
         slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
         self.assertEqual(
             sorted(set(slots)),
-            ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
-            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0",
+            ["ASIDE", "ENV", "FINDER", "HEALTH", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
+            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0; the persistent "
+            "navigation of R-OG-47.3 adds the environment, the health and the search",
         )
 
     def test_a_rendered_document_leaves_no_unfilled_slot(self):

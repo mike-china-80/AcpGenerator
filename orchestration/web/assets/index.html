@@ -13,22 +13,29 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-<div class="masthead">
-<p class="brand"><span class="brand-mark" aria-hidden="true"></span>ACP Orchestrator</p>
+<div class="bar">
+<p class="brand"><span class="brand-mark" aria-hidden="true"></span>ACP Orchestrator <small>Mission control</small></p>
+{{ENV}}
+{{HEALTH}}
+{{FINDER}}
+</div>
+<div class="bar">
+{{NAV}}
+</div>
+</header>
+<div class="pagebar">
 <h1>{{PAGE}}</h1>
-<div class="topctl">
-{{THEME}}
+<div class="pagectl">
 {{REFRESH}}
 </div>
 </div>
-{{NAV}}
-<p class="readonly">Reads only. Run control, transcript rotation and flow launch go through the host-side write service.</p>
-</header>
 <main id="main">
 {{MAIN}}
 </main>
 <footer>
 {{ASIDE}}
+{{THEME}}
+<p class="readonly">Reads only. Run control, transcript rotation and flow launch go through the host-side write service.</p>
 </footer>
 </body>
 </html>
