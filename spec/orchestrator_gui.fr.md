@@ -1748,3 +1748,72 @@ Cette section amende R-OG-37.1.
 - R-OG-50.5 Le comportement SHALL être couvert hors ligne, avec un plant qui relance avant la
   remise à zéro et un qui ne reprend jamais, chacun faisant rougir un contrôle. *Check* : les
   deux plants font échouer la suite.
+
+### 51. Le choix du thème en haut (R-OG-51)
+
+L'opérateur, devant la v2.9.0, trouve le choix du thème au pied de chaque page.
+
+- R-OG-51.1 Le choix du thème SHALL être dans l'en-tête de chaque page, visible sans défiler à
+  320, 768, 1024, 1440 et 2560 px CSS, et plus dans le pied. *Check* : sur chaque page le choix
+  précède le contenu principal, et un plant qui le remet au pied fait rougir un contrôle.
+- R-OG-51.2 Les budgets de R-OG-38.4 MAY monter du seul contrôle que ce déplacement ajoute avant
+  chaque action principale, pas plus, la raison consignée. *Check* :
+  `tests/test_web_journeys.py` passe avec les nouveaux chiffres.
+
+### 52. Des barres d'usage pour chaque fournisseur, rafraîchies (R-OG-52)
+
+Mesuré le 2026-12-14 sur la console servie depuis WSL : seul Claude Code dessine des barres.
+`agy` imprime `Gemini Models<TAB>Weekly Limit Remaining<TAB>100%<TAB>2026-12-21T15:25:09Z`,
+montré en texte brut. `codex` n'est jamais lu alors que `codex app-server` répond à
+`account/rateLimits/read` (`usedPercent`, `windowDurationMins`, `resetsAt`) sans appel de modèle.
+Vibe donne une allocation mensuelle (`usage_percentage`, `reset_at`) par `account/read` de
+`vibe-app-server`, qui demande d'abord une session. La page Providers n'a pas d'Auto-refresh.
+Cette section amende R-OG-39.
+
+- R-OG-52.1 Antigravity SHALL être lu par `agy -p "/usage"` : chaque ligne devient une fenêtre
+  avec `100 - restant` comme pourcentage utilisé, son libellé et sa remise à zéro. *Check* : la
+  ligne mesurée dessine une barre à 0 pour cent avec sa remise à zéro, et une ligne à 25 pour
+  cent restants en dessine 75.
+- R-OG-52.2 Codex SHALL être lu par `account/rateLimits/read` de `codex app-server`, une fenêtre
+  par limite donnée, libellée par sa durée. *Check* : un bouchon répondant `usedPercent` 100 et
+  `windowDurationMins` 43200 dessine une barre pleine libellée pour le mois, avec sa remise à
+  zéro.
+- R-OG-52.3 Vibe SHALL être lu depuis l'allocation que rapporte son propre CLI ou serveur
+  d'application. Aucune lecture d'aucun fournisseur n'appelle un modèle ni ne dépense
+  d'allocation : là où Vibe ne peut pas être lu ainsi, sa carte dit pourquoi. Le run consigne la
+  forme mesurée. *Check* : une fixture synthétique dans la forme mesurée.
+- R-OG-52.4 Partout où la console montre un pourcentage d'usage (Providers et Launch), elle SHALL
+  dessiner une barre avec le pourcentage et la remise à zéro en texte. Un fournisseur sans usage
+  lisible garde R-OG-36.5 : sa raison, pas de barre. *Check* : aucun pourcentage d'usage n'est
+  servi sans sa barre.
+- R-OG-52.5 La page Providers SHALL porter le contrôle Auto-refresh de R-OG-6.1. Pressé, il
+  relit, depuis les sources qu'un chargement peut utiliser (R-OG-17.1) et pas plus souvent que
+  toutes les 30 secondes, et met à jour barres, remise à zéro et heure de lecture sans
+  rechargement. *Check* : un bouchon dont le pourcentage change est montré sous une page chargée,
+  et relâché il ne l'est pas.
+- R-OG-52.6 Une carte SHALL montrer ses barres d'abord. Les autres lignes qu'imprime un CLI sont
+  repliées, et les heures sont écrites comme les autres heures de la console, jamais en ISO brut.
+  *Check* : la carte servie porte les avis dans un bloc replié après ses barres.
+
+### 53. Une seule console par port, et une page qui correspond à son serveur (R-OG-53)
+
+Le 2026-12-14, une console lancée la veille depuis Windows écoutait toujours sur
+`127.0.0.1:8765` à côté de celle que l'opérateur avait lancée depuis WSL. Le navigateur
+atteignait l'ancienne : « Read usage » désactivé (`this host has no AF_UNIX`), une lecture
+enregistrée vieille d'un jour, et `{{ENV}} {{HEALTH}} {{FINDER}}` dans l'en-tête, l'ancien code
+remplissant le nouveau gabarit lu sur disque.
+
+- R-OG-53.1 `web` SHALL refuser de démarrer quand quelque chose répond déjà sur son port, y
+  compris une console atteinte par la redirection de boucle locale de WSL, et SHALL nommer le
+  port et dire d'arrêter l'autre ou d'en choisir un autre. *Check* : avec un écouteur sur le
+  port, la commande sort avec un code non nul et cette phrase.
+- R-OG-53.2 Une console en marche SHALL NOT mêler son code à un gabarit ou une ressource plus
+  récents : elle sert ceux avec lesquels elle a démarré, ou dit qu'il faut la redémarrer. Aucune
+  page servie ne contient d'emplacement non remplacé. *Check* : un gabarit modifié sous un
+  serveur en marche ne sert aucun `{{`.
+- R-OG-53.3 Sur un hôte sans AF_UNIX, la raison de désactivation SHALL dire quoi faire : lancer la
+  console depuis WSL. *Check* : la phrase servie nomme WSL.
+- R-OG-53.4 Le comportement des sections 51 à 53 SHALL être couvert hors ligne. Les tests qui
+  figent le balisage ou le comportement antérieur MAY être modifiés, chacun avec sa raison dans
+  la note de tâche ; une correction n'est pas abandonnée parce qu'un test fige le défaut.
+  *Check* : la suite complète passe.

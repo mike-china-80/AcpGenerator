@@ -1754,3 +1754,63 @@ stopped as R-OG-37.1 asks, and nobody resumed it at 1am. This section amends R-O
   *Check:* both show the time, and a stop during the wait returns without running the step.
 - R-OG-50.5 The behaviour SHALL be covered offline, with a plant that retries before the reset
   and one that never resumes, each reddening a check. *Check:* both plants fail the suite.
+
+### 51. The theme picker at the top (R-OG-51)
+
+The operator, looking at v2.9.0, finds the theme picker at the foot of every page.
+
+- R-OG-51.1 The theme picker SHALL be in the header of every page, visible without scrolling at
+  320, 768, 1024, 1440 and 2560 CSS px, and no longer in the footer. *Check:* on every page the
+  picker comes before the main content, and a plant that moves it to the footer reddens a check.
+- R-OG-51.2 The budgets of R-OG-38.4 MAY rise by the one control this move adds before each
+  primary action, and no more, with the reason recorded. *Check:* `tests/test_web_journeys.py`
+  passes with the new figures.
+
+### 52. Usage bars for every provider, refreshed (R-OG-52)
+
+Measured on 2026-12-14 on the console served from WSL: only Claude Code draws bars. `agy` prints
+`Gemini Models<TAB>Weekly Limit Remaining<TAB>100%<TAB>2026-12-21T15:25:09Z`, shown as raw text.
+`codex` is never read although `codex app-server` answers `account/rateLimits/read`
+(`usedPercent`, `windowDurationMins`, `resetsAt`) with no model call. Vibe reports a monthly
+allowance (`usage_percentage`, `reset_at`) through `account/read` of `vibe-app-server`, which
+asks for a session first. The Providers page has no Auto-refresh. This section amends R-OG-39.
+
+- R-OG-52.1 Antigravity SHALL be read from `agy -p "/usage"`: each line becomes a window with
+  `100 - remaining` as its percentage used, its label and its reset. *Check:* the measured line
+  draws a bar at 0 percent with its reset, and a line at 25 percent remaining draws 75.
+- R-OG-52.2 Codex SHALL be read from `account/rateLimits/read` of `codex app-server`, one window
+  per limit given, labelled by its duration. *Check:* a stub answering `usedPercent` 100 and
+  `windowDurationMins` 43200 draws a full bar labelled for the month, with its reset.
+- R-OG-52.3 Vibe SHALL be read from the allowance its own CLI or app server reports. No read of
+  any provider calls a model or spends allowance: where Vibe cannot be read so, its card says
+  why. The run records the measured form. *Check:* one synthetic fixture in the measured form.
+- R-OG-52.4 Wherever the console shows a usage percentage (Providers and Launch) it SHALL draw a
+  bar with the percentage and the reset in text. A provider with no readable usage keeps
+  R-OG-36.5: its reason, no bar. *Check:* no percentage of usage is served without its bar.
+- R-OG-52.5 The Providers page SHALL carry the Auto-refresh control of R-OG-6.1. While pressed it
+  reads again, from the sources a load may use (R-OG-17.1) and no more often than every 30
+  seconds, and updates bars, reset and time of reading without a reload. *Check:* a stub whose
+  percentage changes is shown under a loaded page, and released it is not.
+- R-OG-52.6 A card SHALL show its bars first. The other lines a CLI prints are collapsed, and
+  times are written as the other times of the console are, never raw ISO text. *Check:* the
+  served card holds the notices in a collapsed block after its bars.
+
+### 53. One console on a port, and a page that matches its server (R-OG-53)
+
+On 2026-12-14 a console started the day before from Windows still listened on `127.0.0.1:8765`
+beside the one the operator started from WSL. The browser reached the old one: "Read usage"
+disabled (`this host has no AF_UNIX`), a stored reading a day old, and `{{ENV}} {{HEALTH}}
+{{FINDER}}` in the header, the old code filling the new template read from disk.
+
+- R-OG-53.1 `web` SHALL refuse to start when something already answers on its port, including a
+  console reached through the WSL loopback forwarding, and SHALL name the port and say to stop
+  the other or choose another. *Check:* with a listener on the port the command exits non-zero
+  with that sentence.
+- R-OG-53.2 A running console SHALL NOT mix its code with a newer template or asset: it serves
+  the ones it started with, or says it must be restarted. No served page holds an unreplaced
+  placeholder. *Check:* a template changed under a running server serves no `{{`.
+- R-OG-53.3 On a host with no AF_UNIX the disabled reason SHALL say what to do: start the console
+  from WSL. *Check:* the served sentence names WSL.
+- R-OG-53.4 The behaviour of sections 51 to 53 SHALL be covered offline. Tests that pin the
+  earlier markup or behaviour MAY be changed, each with its reason in the task note; a correction
+  is not dropped because a test pins the defect. *Check:* the full suite passes.
