@@ -486,6 +486,30 @@
     slot.hidden = false;
   }
 
+  /* `R-OG-50.4`: the waiting line shows the time the run resumes, and hides when it does not wait. */
+  function patchResume(when) {
+    var slot = document.querySelector("[data-resume-line]");
+    if (!slot) {
+      return;
+    }
+    if (!when) {
+      slot.hidden = true;
+      return;
+    }
+    var stamp = slot.querySelector("time");
+    if (!stamp) {
+      slot.textContent = "Waiting for the usage limit to reset; the run resumes by itself at ";
+      stamp = document.createElement("time");
+      slot.appendChild(stamp);
+      slot.appendChild(document.createTextNode(". A stop request ends the wait."));
+    }
+    if (stamp.getAttribute("data-utc") !== String(when)) {
+      stamp.setAttribute("data-utc", String(when));
+      text(stamp, formatTime(when));
+    }
+    slot.hidden = false;
+  }
+
   function applyRun(payload, run) {
     var steps = document.querySelector("tbody[data-steps]");
     if (steps) {
@@ -499,6 +523,7 @@
     if (branch && payload.run.branch) {
       text(branch, payload.run.branch);
     }
+    patchResume(payload.resume_at);
     patchTasks(payload.tasks);
     patchQuestions(document.querySelector("[data-questions]"),
       (payload.questions || []).map(function (question) {

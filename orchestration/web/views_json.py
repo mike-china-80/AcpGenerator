@@ -26,6 +26,7 @@ the same redaction. The ten tools this surface does not mirror are not route
 rows at all - `/api/mcp/<other>` answers `404`.
 """
 
+import datetime
 import html
 import json
 import os
@@ -388,6 +389,10 @@ def run_detail(store, run_id):
     return {
         "run": _row(run, RUN_FIELDS) | {"phase": views.phase_label(run["phase"])},
         "state": state,
+        # `R-OG-50.4`: when a run waiting on a usage limit resumes, else `None`.
+        "resume_at": (views.waiting_until(run).astimezone(datetime.timezone.utc)
+                      .isoformat(timespec="seconds")
+                      if state == views.WAITING_STATE else None),
         "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,

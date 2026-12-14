@@ -646,6 +646,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         f"{_escape(detail['state'])}</span>, phase "
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
         + branch_line(run)
+        + resume_line(detail)
         + "</section>"
         '<section class="card card-steps" aria-labelledby="steps-title">'
         '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
@@ -681,6 +682,17 @@ def failed_step_slot(run_id, step):
         f'<a data-journey="open-failed" href="/runs/{_escape(run_id)}/steps/'
         f'{_escape(step["name"])}">Step {_escape(step["name"])} failed: read why</a></p>'
     )
+
+
+def resume_line(detail):
+    """`R-OG-50.4`: the waiting state and the time the run resumes, or the empty slot the poll fills."""
+
+    when = detail.get("resume_at")
+    if not when:
+        return '<p class="attention" data-resume-line hidden></p>'
+    return ('<p class="attention" data-resume-line>Waiting for the usage limit to reset; '
+            f'the run resumes by itself at <time data-utc="{_escape(when)}">'
+            f'{_escape(when.replace("T", " ", 1))}</time>. A stop request ends the wait.</p>')
 
 
 def branch_line(run):

@@ -97,7 +97,7 @@ LIMIT_LINE = "You've hit your 5-hour limit · resets 5:40pm (Europe/Brussels)"
 LIMIT_RESULT = f"plan failed: {LIMIT_LINE}"
 
 
-def retry_loop(test, result, *, max_retries=3):
+def retry_loop(test, result, *, max_retries=3, max_limit_wait=0):
     """Drive `run_steps` with a stub step that always fails with `result`.
 
     Returns (exit status, console output, stub calls, attempts recorded for the step).
@@ -111,6 +111,9 @@ def retry_loop(test, result, *, max_retries=3):
     args = types.SimpleNamespace(
         run=run_id, action="start", max_retries=max_retries,
         acknowledge_uncertain=False, no_deliver=True, stdin=False,
+        # R-OG-50: these checks are R-OG-37.1's stop, so the console is told never to
+        # wait (`--max-limit-wait 0`); the waiting is covered by `UsageLimitResumeTest`.
+        max_limit_wait=max_limit_wait,
     )
     calls = []
 
@@ -187,6 +190,263 @@ class UsageLimitLoopTest(unittest.TestCase):
         self.assertEqual(attempts, 3)
         self.assertIn("auto-retry 2/2", out)
         self.assertNotIn("usage limit reached", out)
+
+
+# --- R-OG-50: the run resumes by itself after a usage limit --------------------------
+
+import datetime  # noqa: E402
+
+from orchestration import state as state_module  # noqa: E402
+from orchestration import views  # noqa: E402
+
+UTC = datetime.timezone.utc
+BRUSSELS_LIMIT = "You've hit your 5-hour limit \u00b7 resets 1am (Europe/Brussels)"
+DATED_LIMIT = "You've hit your 5-hour limit \u00b7 resets Dec 14, 1am (Europe/Brussels)"
+STRUCTURED_LIMIT = (
+    '{"type": "error", "error": {"type": "usage_limit", "message": "You are out of extra '
+    'usage allowance", "resetAt": "2026-12-14T00:00:00Z"}}'
+)
+
+
+class FakeClock:
+    """A clock and a sleeper that never touch the real time (`R-OG-50.5`)."""
+
+    def __init__(self, now):
+        self.now = now
+        self.slept = []
+        self.on_sleep = None
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += datetime.timedelta(seconds=seconds)
+        if self.on_sleep:
+            self.on_sleep(self)
+
+
+def resume_loop(test, notice, *, now, max_limit_wait=24 * 3600, max_retries=0, on_sleep=None):
+    """Drive `run_steps`: the step reports `notice` once, then passes.
+
+    Returns (exit status, output, the clock reading at each call of the step, store, run id,
+    the clock).
+    """
+    root = Path(tempfile.mkdtemp(prefix="usage-limit-resume-"))
+    test.addCleanup(shutil.rmtree, root, True)
+    (root / "AGENTS.md").write_text("# agents\n", encoding="utf-8")
+    store = Store(root / ".acp-orchestrator")
+    test.addCleanup(store.close)
+    run_id = store.create("vibe", "a request", [("plan", [])], phase="dev")
+    clock = FakeClock(now)
+    clock.on_sleep = on_sleep and (lambda c: on_sleep(c, store, run_id))
+    args = types.SimpleNamespace(
+        run=run_id, action="start", max_retries=max_retries,
+        acknowledge_uncertain=False, no_deliver=True, stdin=False,
+        max_limit_wait=max_limit_wait, limit_clock=clock, limit_sleeper=clock.sleep,
+    )
+    calls = []
+
+    def stub_step(store, workspace, run, step, attempt_id, operator_answers=None):
+        calls.append(clock.now)
+        if len(calls) == 1:
+            return "failed", f"plan failed: {notice}", []
+        return "passed", "Plan ready", []
+
+    out = io.StringIO()
+    with mock.patch.object(main_module, "execute_step", stub_step), \
+            contextlib.redirect_stdout(out):
+        code = main_module.run_steps(store, root, args)
+    return code, out.getvalue(), calls, store, run_id, clock
+
+
+EVENING = datetime.datetime(2026, 12, 13, 22, 30, tzinfo=UTC)  # 23:30 in Brussels
+RESET = datetime.datetime(2026, 12, 14, 0, 0, tzinfo=UTC)  # 1am in Brussels
+
+
+def check_resumes_after_the_reset(test):
+    """R-OG-50.1: the step runs again after the reset and not before; the run completes."""
+    code, out, calls, store, run_id, clock = resume_loop(test, BRUSSELS_LIMIT, now=EVENING)
+    test.assertEqual(len(calls), 2, "the step runs again by itself")
+    test.assertLess(calls[0], RESET)
+    test.assertGreaterEqual(calls[1], RESET, "not before the reset")
+    test.assertEqual(code, 0)
+    test.assertIsNone(store.current(run_id), "the run completes")
+    test.assertEqual(len(store.history(run_id, "plan")), 2)
+    test.assertIn("waiting until 2026-12-14T01:00:00+01:00", out)
+    test.assertIn("no retry is spent", out)
+    test.assertNotIn("auto-retry", out)
+    return out
+
+
+class UsageLimitResetParserTest(unittest.TestCase):
+    """R-OG-50.2: one synthetic fixture per form, across midnight and a change of year."""
+
+    def reset(self, notice, now):
+        return delivery.usage_limit_reset(notice, now)
+
+    def test_a_clock_time_is_the_next_occurrence_across_midnight(self):
+        moment, note = self.reset(BRUSSELS_LIMIT, EVENING)
+        self.assertEqual(moment, RESET)
+        self.assertIsNone(note)
+        # Already past 1am in Brussels: the next 1am is tomorrow's.
+        later = datetime.datetime(2026, 12, 14, 1, 0, 1, tzinfo=BRUSSELS_TZ)
+        self.assertEqual(self.reset(BRUSSELS_LIMIT, later)[0],
+                         datetime.datetime(2026, 12, 15, 0, 0, tzinfo=UTC))
+
+    def test_a_dated_reset_reads_its_own_day_and_crosses_the_year(self):
+        self.assertEqual(self.reset(DATED_LIMIT, EVENING)[0], RESET)
+        new_year = datetime.datetime(2026, 12, 31, 22, 30, tzinfo=UTC)
+        moment, _ = self.reset(DATED_LIMIT.replace("Dec 14", "Jan 1"), new_year)
+        self.assertEqual(moment, datetime.datetime(2027, 1, 1, 0, 0, tzinfo=UTC))
+        self.assertEqual(self.reset(BRUSSELS_LIMIT, new_year)[0],
+                         datetime.datetime(2027, 1, 1, 0, 0, tzinfo=UTC))
+
+    def test_the_structured_error_carries_its_reset_in_iso_8601(self):
+        self.assertTrue(delivery.usage_limit_message(STRUCTURED_LIMIT))
+        self.assertEqual(self.reset(STRUCTURED_LIMIT, EVENING), (RESET, None))
+        offset = STRUCTURED_LIMIT.replace("2026-12-14T00:00:00Z", "2026-12-14T01:00:00+01:00")
+        self.assertEqual(self.reset(offset, EVENING)[0], RESET)
+
+    def test_minutes_and_noon_and_midnight_read(self):
+        now = datetime.datetime(2026, 6, 1, 9, 0, tzinfo=UTC)
+        for notice, hour, minute in (
+            ("You've hit your limit \u00b7 resets 5:40pm (UTC)", 17, 40),
+            ("You've hit your limit \u00b7 resets 12am (UTC)", 0, 0),
+            ("You've hit your limit \u00b7 resets 12pm (UTC)", 12, 0),
+        ):
+            moment, _ = self.reset(notice, now)
+            self.assertEqual((moment.hour, moment.minute), (hour, minute), notice)
+
+    def test_a_zone_the_host_cannot_resolve_falls_back_to_local_time_and_says_so(self):
+        moment, note = self.reset(BRUSSELS_LIMIT.replace("Europe/Brussels", "Mars/Olympus"), EVENING)
+        self.assertIsNotNone(moment)
+        self.assertEqual(moment.hour, 1)
+        self.assertIn("Mars/Olympus", note)
+        self.assertIn("local time", note)
+
+    def test_a_limit_with_no_readable_time_has_no_reset(self):
+        self.assertEqual(self.reset("You've hit your 5-hour limit", EVENING), (None, None))
+        self.assertEqual(self.reset("Plan ready", EVENING), (None, None))
+
+    def test_a_plan_that_only_talks_about_the_form_is_not_a_notice(self):
+        talk = "A `usage_limit` error carries `resetAt` in ISO 8601 (`out of ... allowance`)."
+        self.assertIsNone(delivery.usage_limit_message(talk))
+
+
+try:
+    import zoneinfo
+    BRUSSELS_TZ = zoneinfo.ZoneInfo("Europe/Brussels")
+except Exception:  # pragma: no cover - a host with no tz database
+    BRUSSELS_TZ = datetime.timezone(datetime.timedelta(hours=1))
+
+
+class UsageLimitResumeTest(unittest.TestCase):
+    """R-OG-50.1, R-OG-50.3 and R-OG-50.4 through the loop of `run_steps`."""
+
+    def test_the_step_runs_again_after_the_reset_and_not_before(self):
+        out = check_resumes_after_the_reset(self)
+        self.assertIn("waiting for the usage limit to reset", out, "a beat while it waits")
+
+    def test_it_keeps_a_heartbeat_in_slices_of_at_most_a_minute(self):
+        *_, clock = resume_loop(self, BRUSSELS_LIMIT, now=EVENING)
+        self.assertGreater(len(clock.slept), 1)
+        self.assertLessEqual(max(clock.slept), state_module.LIMIT_WAIT_SLICE_SECONDS)
+        self.assertAlmostEqual(sum(clock.slept), (RESET - EVENING).total_seconds(), delta=1)
+
+    def test_it_resumes_whatever_the_retry_budget(self):
+        code, out, calls, store, run_id, _ = resume_loop(
+            self, BRUSSELS_LIMIT, now=EVENING, max_retries=0)
+        self.assertEqual((code, len(calls)), (0, 2))
+
+    def test_the_structured_error_waits_too(self):
+        code, _, calls, _, _, _ = resume_loop(self, STRUCTURED_LIMIT, now=EVENING)
+        self.assertEqual((code, len(calls)), (0, 2))
+        self.assertGreaterEqual(calls[1], RESET)
+
+    def test_a_reset_in_three_weeks_stops_the_run_at_once(self):
+        notice = "You've hit your limit \u00b7 resets Jan 3, 1am (Europe/Brussels)"
+        code, out, calls, store, run_id, clock = resume_loop(self, notice, now=EVENING)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(clock.slept, [], "it does not wait")
+        self.assertIn("2027-01-03T01:00:00+01:00", out)
+        self.assertIn("--max-limit-wait 86400", out)
+        self.assertIsNone(store.run(run_id)["resume_at"])
+
+    def test_the_bound_is_inclusive_at_24_hours(self):
+        now = RESET - datetime.timedelta(hours=24)
+        code, *_ = resume_loop(self, DATED_LIMIT, now=now)
+        self.assertEqual(code, 0, "exactly 24 hours is waited for")
+        code, out, calls, *_ = resume_loop(self, DATED_LIMIT, now=now - datetime.timedelta(seconds=1))
+        self.assertEqual((code, len(calls)), (1, 1), "24 hours and one second is not")
+
+    def test_a_bound_of_zero_never_waits(self):
+        code, out, calls, _, _, clock = resume_loop(
+            self, BRUSSELS_LIMIT, now=EVENING, max_limit_wait=0)
+        self.assertEqual((code, len(calls), clock.slept), (1, 1, []))
+        self.assertIn("Resume the run after the reset", out)
+
+    def test_a_limit_with_no_readable_time_stops_as_before(self):
+        code, out, calls, *_ = resume_loop(self, "You've hit your 5-hour limit", now=EVENING)
+        self.assertEqual((code, len(calls)), (1, 1))
+        self.assertIn("no time of reset could be read", out)
+
+    def test_status_and_the_run_detail_show_the_waiting_state_and_the_time(self):
+        seen = {}
+
+        def look(clock, store, run_id):
+            if seen:
+                return
+            seen["state"] = views.run_state(store, run_id)[0]
+            seen["status"] = "\n".join(views.status_lines(store, run_id, recover=False))
+            from orchestration.web import views_json
+            seen["detail"] = views_json.run_detail(store, run_id)
+
+        # The stored time is compared with the real clock for staleness, so the check runs
+        # with a reset near the real now.
+        real = datetime.datetime.now(UTC)
+        notice = f'usage_limit out of extra usage allowance "resetAt": "{(real + datetime.timedelta(seconds=90)).strftime("%Y-%m-%dT%H:%M:%SZ")}"'
+        resume_loop(self, notice, now=real, on_sleep=look)
+        self.assertEqual(seen["state"], views.WAITING_STATE)
+        self.assertIn("resumes at", seen["status"])
+        self.assertEqual(seen["detail"]["state"], views.WAITING_STATE)
+        self.assertTrue(seen["detail"]["resume_at"].endswith("+00:00"))
+
+    def test_a_stop_during_the_wait_returns_without_running_the_step(self):
+        def stop(clock, store, run_id):
+            store.stop(run_id)
+
+        code, out, calls, store, run_id, _ = resume_loop(
+            self, BRUSSELS_LIMIT, now=EVENING, on_sleep=stop)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1, "the step is not run again")
+        self.assertIn("stop requested while waiting", out)
+        self.assertTrue(store.run(run_id)["paused"])
+        self.assertIsNone(store.run(run_id)["resume_at"])
+
+    def test_the_plan_is_not_overwritten_by_the_notice(self):
+        check_plan_survives_on_a_branch(self)
+
+
+class PlantResumeTest(unittest.TestCase):
+    """R-OG-50.5: a plant that retries before the reset and one that never resumes."""
+
+    def test_the_check_passes_unplanted(self):
+        check_resumes_after_the_reset(self)
+
+    def test_plant_retry_before_the_reset_reddens_the_check(self):
+        # The reset is read as "now": the step runs again at once.
+        with mock.patch.object(delivery, "usage_limit_reset",
+                               lambda _result, now, tz_resolver=None: (now, None)), \
+                self.assertRaises(AssertionError):
+            check_resumes_after_the_reset(self)
+
+    def test_plant_never_resume_reddens_the_check(self):
+        with mock.patch.object(main_module, "wait_out_usage_limit",
+                               lambda *_a, **_k: "refused"), \
+                self.assertRaises(AssertionError):
+            check_resumes_after_the_reset(self)
 
 
 class PlanOnBranchTest(unittest.TestCase):
