@@ -1631,3 +1631,119 @@ affichait `still running` chaque minute.
   une relance ou à un manque consigné, pas à une attente.
 - R-OG-46.4 Le comportement SHALL être couvert hors ligne, avec un plant qui retire la limite
   et fait rougir un contrôle. *Check* : le plant fait échouer la suite.
+
+### 47. Centre de contrôle : une seule identité pour toute la console (R-OG-47)
+
+L'opérateur demande en v2.9.0 un produit à l'identité reconnaissable, un centre de contrôle
+croisé avec une instrumentation industrielle. La demande complète est
+`docs/design/v2.9.0-master-prompt.md` ; cette section et les sections 48 à 50 sont ce que le run
+implémente. L'interface SHALL être nettement plus cohérente que la tentative précédente de
+v2.9.0, qui ajoutait une seconde couche de règles sur les règles existantes et n'est pas reprise.
+
+- R-OG-47.1 Pour cette version, la direction de la demande remplace l'apparence de la référence
+  R1 de `docs/design/brief.md` : fond graphite, surfaces ardoise sombre, un accent bleu
+  électrique retenu, un ambre sourd pour ce qui demande attention, vert pour le succès, rouge
+  pour l'échec, une linéale technique et une chasse fixe pour les identifiants, journaux et
+  charges utiles, avec les polices de l'hôte. Le brief SHALL être mis à jour en ce sens. Avant
+  le choix, le designer SHALL comparer trois directions (centre de contrôle, intelligence
+  industrielle, réseau d'agents vivant) et les consigner dans la note de design. *Check* : la
+  note porte les trois et le choix, et le brief nomme la nouvelle direction.
+- R-OG-47.2 Il SHALL y avoir un seul système de design : les jetons et composants de `app.css`
+  sont révisés sur place, chacun défini une fois, et aucune page ni couche ne les redéfinit. Les
+  dix thèmes, les cinq largeurs et WCAG 2.2 AA restent (R-OG-18, R-OG-34, R-OG-38.5) ; la
+  nouvelle identité est l'apparence par défaut, sombre et claire. *Check* : aucune propriété
+  personnalisée n'est définie deux fois pour un thème, et les paires de contraste de chaque
+  thème passent.
+- R-OG-47.3 Une navigation persistante SHALL offrir Runs, Launch, Questions, Profiles,
+  Providers et Ollama avec le nom du produit, l'environnement (projet et phase), une recherche
+  sur ce que la console détient, la santé des agents, des fournisseurs et d'Ollama, et le nombre
+  de questions en attente ; la page courante est sans ambiguïté. *Check* : chaque page la porte
+  et s'y signale.
+- R-OG-47.4 La refonte SHALL conserver les routes, données, contrôles, confirmations, la
+  politique de sécurité du contenu et le poll existants, sans ressource, police ou script
+  externe et sans framework JavaScript. Elle MAY ajouter des valeurs en lecture seule calculées
+  depuis le store. Une capacité de la demande que la console n'a pas SHALL NOT être simulée :
+  elle est montrée comme indisponible ou laissée de côté, et listée avec sa raison dans la note
+  de tâche. Aucune valeur factice n'est présentée comme réelle. *Check* : le recensement des
+  contrôles passe toujours et la note classe chaque capacité demandée comme présente, ajoutée ou
+  absente.
+- R-OG-47.5 Cartes, bordures et ombres SHALL ne servir qu'à séparer des idées ; aucun dégradé,
+  halo, effet de verre ou animation sans signification, et le mouvement respecte
+  `prefers-reduced-motion`. *Check* : le rapport du critique de R-OG-49 ne nomme aucun élément
+  décoratif.
+
+### 48. Les pages du centre de contrôle (R-OG-48)
+
+- R-OG-48.1 La page Runs SHALL s'ouvrir sur l'état de tout l'environnement : runs actifs,
+  terminés, en échec et en attente, la durée moyenne, et d'abord le run qui a besoin de
+  l'opérateur ; puis les exécutions avec identifiant, demande, agent, modèle, état et durée,
+  avec recherche et filtre par état. *Check* : sur un store semé, chaque chiffre égale celui du
+  store.
+- R-OG-48.2 La page Runs SHALL offrir une carte d'activité des agents que l'opérateur peut
+  afficher ou masquer : un nœud par agent, modèle et fournisseur utilisé, des liens seulement
+  pour les relations que le store consigne, l'état dit par un mot et une forme autant que par
+  une couleur, les échecs visibles. Activer un nœud ouvre un panneau d'inspection avec ses runs,
+  étapes, erreurs et le lien vers le transcript. La carte SHALL suivre le poll de R-OG-41, être
+  utilisable au clavier et donner le même contenu en liste à 320 px. *Check* : un store modifié
+  sous une page chargée modifie la carte en deux polls, et un plant qui trace un lien que le
+  store ne consigne pas fait rougir un contrôle.
+- R-OG-48.3 La page d'un run SHALL permettre d'inspecter sa chronologie, l'activité et les
+  messages de l'agent, les erreurs, les identifiants et, là où le store ou le transcript les
+  consigne, les nombres de tokens. Une valeur non consignée le dit. *Check* : chaque valeur du
+  panneau est rattachée à sa source dans la note de tâche.
+- R-OG-48.4 Launch SHALL se lire comme la configuration d'une mission : les quelques éléments
+  qu'un premier run demande, les réglages avancés que la console prend en charge repliés, et un
+  résumé de ce qui va s'exécuter avant le contrôle de lancement, qui reste visible à 1024 px.
+  *Check* : le budget de parcours de R-OG-38.4 n'augmente pas.
+- R-OG-48.5 Questions, Profiles, Providers et Ollama SHALL être redessinées dans le même langage
+  sur ce qu'elles font aujourd'hui : les questions avec leur run, leur étape et leur agent à
+  côté ; les profils avec recherche, filtre et une vue en sections ; les fournisseurs avec état,
+  modèles et dernier contrôle, clés masquées ; Ollama avec l'état du serveur, les modèles, les
+  tailles et les actions qu'il a, l'inférence locale distincte du nuage. *Check* : toute valeur
+  montrée avant cette version l'est encore.
+
+### 49. Critique de design indépendante et assurance qualité (R-OG-49)
+
+- R-OG-49.1 Trois rôles distincts SHALL porter le travail : le designer et le développeur qui
+  construisent, un critique de design dans un contexte neuf qui ne voit que les PNG rendus et la
+  direction visée, jamais le code ni les échanges antérieurs, et le testeur comme assurance
+  qualité (R-OG-42.1). Aucun rôle n'approuve son propre travail. *Check* : la note de design
+  nomme les trois et cite le brief du critique.
+- R-OG-49.2 Il SHALL y avoir au moins deux tours : capture, critique (note sur 10 sur
+  l'identité, la composition, la typographie, la hiérarchie, l'espacement, la clarté, la
+  cohérence, l'utilisabilité, la crédibilité technique et les signes d'un design généré
+  générique ; les cinq pires faiblesses et leurs corrections), correction, nouvelle capture,
+  comparaison. La cible est 9 sur 10 ; après trois tours le run consigne la note et ce qui reste
+  et poursuit. *Check* : la note porte chaque tour avec ses PNG, sa note et ses cinq faiblesses.
+- R-OG-49.3 La refonte SHALL être couverte hors ligne : les tests existants de pages, contrôles,
+  parcours, hygiène et contraste restent verts ou sont modifiés avec la raison consignée, et de
+  nouveaux tests couvrent la carte, le filtre et le panneau d'inspection. *Check* : la suite
+  complète passe.
+
+### 50. Reprise automatique après une limite d'usage (R-OG-50)
+
+Le 2026-12-13, un run de v2.8.0 a rencontré « You've hit your 5-hour limit · resets 1am
+(Europe/Brussels) », s'est arrêté comme le demande R-OG-37.1, et personne ne l'a repris à 1 h.
+Cette section amende R-OG-37.1.
+
+- R-OG-50.1 Quand une étape signale une limite d'usage avec une heure de remise à zéro, la
+  console SHALL attendre cette heure et relancer l'étape d'elle-même, sans dépenser de retry de
+  `--max-retries`. Elle SHALL afficher l'heure de reprise et garder son heartbeat pendant
+  l'attente. *Check* : avec une horloge factice et un agent bouchon, l'étape repart après la
+  remise à zéro et pas avant, et le run se termine.
+- R-OG-50.2 Elle SHALL lire les formes de remise à zéro que donnent les agents :
+  `resets 1am (Europe/Brussels)`, `resets Dec 14, 1am (Europe/Brussels)` et une erreur
+  `usage_limit` portant `resetAt` en ISO 8601 (`out of ... allowance`). Un fuseau nommé que
+  l'hôte ne sait pas résoudre retombe sur l'heure locale de l'hôte, et la console le dit. Une
+  limite sans heure lisible arrête le run comme le décrit R-OG-37.1. *Check* : une fixture
+  synthétique par forme, à travers minuit et un changement d'année.
+- R-OG-50.3 Une remise à zéro au-delà d'une borne SHALL arrêter le run et nommer l'heure au lieu
+  d'attendre. La borne est de 24 heures par défaut, réglée par `--max-limit-wait` (secondes ; 0
+  n'attend jamais). *Check* : une remise à zéro dans trois semaines arrête le run aussitôt.
+- R-OG-50.4 L'état d'attente et l'heure de reprise SHALL être montrés par `status` et sur la
+  page du run, et une demande d'arrêt met fin à l'attente. R-OG-37.2 reste : l'avis n'écrase
+  jamais le plan. *Check* : les deux montrent l'heure, et un arrêt pendant l'attente rend la main
+  sans relancer l'étape.
+- R-OG-50.5 Le comportement SHALL être couvert hors ligne, avec un plant qui relance avant la
+  remise à zéro et un qui ne reprend jamais, chacun faisant rougir un contrôle. *Check* : les
+  deux plants font échouer la suite.
