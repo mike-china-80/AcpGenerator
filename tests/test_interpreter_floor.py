@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
+sys.path[:0] = [str(REPO_ROOT), str(REPO_ROOT / "tests")]
 
-from orchestration import interpreter  # noqa: E402
+from support import interpreter  # noqa: E402
 
 
 class FloorTests(unittest.TestCase):

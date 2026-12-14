@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `tests/test_web_visual.py` with its plants (`R-OG-38`, `R-OG-42`).
   - One page-wide "Read usage", measured provider forms, bars per window (`R-OG-39`); the agent and
     model of every attempt (`R-OG-40`); refresh of every page value (`R-OG-41`).
-  - `orchestration/interpreter.py`, the floor of `R-OG-43` as a pure function, tested with faked versions.
+  - `tests/support/interpreter.py`, the floor of `R-OG-43` as a pure function, tested with faked versions.
   - An idle watchdog for agent turns (`R-OG-46`).
   - The offered theme `agentos` in `build/previews/themes/` (not adopted).
 
