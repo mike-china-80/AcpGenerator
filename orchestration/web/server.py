@@ -33,7 +33,6 @@ import html
 import re
 import sys
 import time
-import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -235,6 +234,21 @@ def allow_header(row):
     """The row's own method set, in declaration order, never the server's whole set."""
 
     return ", ".join(name for name in METHOD_ORDER if name in row[1])
+
+
+def unescape_search(raw):
+    """The search text of a `?q=` value: `+` is a space, `%XX` is a UTF-8 byte.
+
+    A local reading (the parameter parser above never decodes), so the console-wide
+    search can carry a space and a non-ASCII letter; a bad escape stays as written.
+    """
+
+    data = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)),
+                  str(raw or "").replace("+", " "))
+    try:
+        return data.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return data
 
 
 def parse_query(path):
@@ -2008,7 +2022,7 @@ def render_page(store, authority, verdict, provider=None, query=""):
     """
 
     facts, payload = views_json.runs_data(store, provider)
-    query = urllib.parse.unquote_plus(str(query or ""))[:200]
+    query = unescape_search(query)[:200]
     needle = " ".join(query.lower().split())
     rows = []
     for fact in facts:

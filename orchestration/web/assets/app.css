@@ -1428,12 +1428,19 @@ button:focus-visible {
 
 /* Round 1 of the design critique (docs/design/mission-control.md): the executions table
  * drops its two lowest-value columns before it has to split a header or a time. */
-@media (max-width: 75rem) and (min-width: 40.01rem) {
+@media (max-width: 75rem) {
   .card-runs [data-field="kind"],
   .card-runs [data-field="phase"],
   .card-runs th:nth-child(7),
   .card-runs th:nth-child(8) {
     display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .card-runs [data-field="kind"],
+  .card-runs [data-field="phase"] {
+    display: block;
   }
 }
 
