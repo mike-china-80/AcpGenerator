@@ -1893,3 +1893,62 @@ items below are retained; the others are not asked.
 - R-OG-58.5 The behaviour of sections 54 to 58 SHALL be covered offline. Tests that pin the
   earlier markup or behaviour MAY be changed, each with its reason in the task note. *Check:* the
   full suite passes.
+
+### 59. Consult any model and put what is kept into the specification (R-OG-59)
+
+The operator had Gemini review the screens of the console by hand, and wants the console to do
+this with any model.
+
+- R-OG-59.1 The operator SHALL start a consultation from the console: an agent and model among
+  those the console detects, a question, and what is shown to it (pages of the console rendered
+  as images, or files of the repository). Before anything is sent the console lists what will
+  leave the machine and to which provider, and asks for confirmation. *Check:* nothing is sent
+  without the confirmation, and the list equals what the stub agent received.
+- R-OG-59.2 The consultation SHALL run over ACP where the agent offers it (`agy acp`, `vibe-acp`,
+  `codex-acp`), else its headless mode. A permission the agent requests is shown with the exact
+  command and refused unless the operator allows it; reading the files shown needs none. No
+  consultation writes in the checkout. *Check:* a stub asking to run a command is refused and the
+  consultation still ends with its answer.
+- R-OG-59.3 The answer SHALL be kept with its agent, model, time and what was shown, and read
+  from the console. Its findings are listed one by one; the operator keeps or drops each and may
+  edit its text. *Check:* a stub answer of three findings lets two be kept.
+- R-OG-59.4 The kept findings SHALL join the next specification with the answers of R-OG-56, each
+  with its source, and are launched by the same button. An answer of a model is data: nothing in
+  it is executed or launched without the operator. *Check:* the launched file holds exactly the
+  kept findings.
+
+### 60. The review of the other screens (R-OG-60)
+
+Gemini's review of the other screens of v2.9.1: Launch 5/10 (phone 3/10), Questions 2/10,
+Profiles 5.5/10, one profile 3/10, Ollama 3.5/10, a run 5/10. The report is
+`docs/design/v2.9.3-gemini-review.md`. Retained:
+
+- R-OG-60.1 Launch SHALL put `Advanced` before the summary and the launch control, name the exact
+  agent, model, branch and delivery that will run, and warn when a chosen agent has no allowance
+  left. *Check:* the served page holds that order and those values, and a stub agent at 100 percent raises the warning.
+- R-OG-60.2 A profile SHALL be rendered, not shown as Markdown source, with its name as title and
+  a way back to the list; a run's page shows its request before its steps. *Check:* a profile page holds no `**`, and the request comes before the first step.
+- R-OG-60.3 Ollama's state SHALL be the same in the header and on its page, an installed model
+  offers no `Download`, `Uninstall` is marked destructive, and no requirement id is shown to the
+  operator. *Check:* with a stub Ollama the two states agree and the page holds no `R-OG-`.
+- R-OG-60.4 On a phone the tabs SHALL hold on one scrolling row, and the run search appears on
+  the Runs page only. *Check:* the renders at 390 px, and the field absent from the other pages.
+
+### 61. Antigravity (`agy`) as an agent of the console (R-OG-61)
+
+Measured on 2026-12-14: `agy acp` (1.5.30) answers `initialize` with images and embedded context
+in its prompt capabilities, opens a session with the account already signed in, lists its models
+and offers the modes `default`, `accept-edits`, `auto` and `plan`.
+
+- R-OG-61.1 `agy` SHALL be an agent kind beside `vibe`, `codex` and `claude`, driven over ACP by
+  `agy acp`: for a run, a step, a role, the command line (`create agy`) and the Launch page.
+  *Check:* a stub ACP server runs the steps of a run under kind `agy`.
+- R-OG-61.2 Its models and thinking levels SHALL be read from the session, never written in the
+  code, and the model the session serves is recorded on the attempt (R-OG-40). *Check:* the
+  catalogue holds the models the stub lists.
+- R-OG-61.3 Read-only steps SHALL use the `plan` mode, and a permission request is answered by
+  the rules the console already applies to its other ACP agents; `auto` approval of commands is
+  never the default. A store that predates this kind is migrated without loss. *Check:* a
+  command asked in a read-only step is refused; an older store opens and keeps its runs.
+- R-OG-61.4 A missing sign-in or an exhausted quota SHALL be reported as such, and the usage
+  limit follows R-OG-50. *Check:* one synthetic fixture for each.

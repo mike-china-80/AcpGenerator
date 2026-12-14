@@ -1906,3 +1906,69 @@ points ci-dessous sont retenus ; les autres ne sont pas demandés.
 - R-OG-58.5 Le comportement des sections 54 à 58 SHALL être couvert hors ligne. Les tests qui
   figent le balisage ou le comportement antérieur MAY être modifiés, chacun avec sa raison dans
   la note de tâche. *Check* : la suite complète passe.
+
+### 59. Consulter n'importe quel modèle et verser ce qui est retenu dans la spécification (R-OG-59)
+
+L'opérateur a fait relire à la main les écrans de la console par Gemini, et veut que la console
+le fasse avec n'importe quel modèle.
+
+- R-OG-59.1 L'opérateur SHALL lancer une consultation depuis la console : un agent et un modèle
+  parmi ceux que la console détecte, une question, et ce qui lui est montré (des pages de la
+  console rendues en images, ou des fichiers du dépôt). Avant tout envoi la console liste ce qui
+  va quitter la machine et vers quel fournisseur, et demande confirmation. *Check* : rien n'est
+  envoyé sans la confirmation, et la liste égale ce que l'agent bouchon a reçu.
+- R-OG-59.2 La consultation SHALL passer par ACP là où l'agent le propose (`agy acp`,
+  `vibe-acp`, `codex-acp`), sinon par son mode sans interface. Une permission demandée par
+  l'agent est montrée avec la commande exacte et refusée sauf si l'opérateur l'accorde ; lire les
+  fichiers montrés n'en demande aucune. Aucune consultation n'écrit dans le checkout. *Check* :
+  un bouchon qui demande à exécuter une commande est refusé et la consultation se termine quand
+  même avec sa réponse.
+- R-OG-59.3 La réponse SHALL être conservée avec son agent, son modèle, son heure et ce qui a été
+  montré, et se lire depuis la console. Ses remarques sont listées une par une ; l'opérateur
+  garde ou écarte chacune et peut en modifier le texte. *Check* : sur une réponse bouchon de
+  trois remarques, deux peuvent être gardées.
+- R-OG-59.4 Les remarques gardées SHALL rejoindre la prochaine spécification avec les réponses de
+  R-OG-56, chacune avec sa source, et sont lancées par le même bouton. La réponse d'un modèle est
+  une donnée : rien n'y est exécuté ni lancé sans l'opérateur. *Check* : le fichier lancé
+  contient exactement les remarques gardées.
+
+### 60. La revue des autres écrans (R-OG-60)
+
+La revue de Gemini sur les autres écrans de la v2.9.1 : Launch 5/10 (téléphone 3/10), Questions
+2/10, Profiles 5,5/10, un profil 3/10, Ollama 3,5/10, un run 5/10. Le rapport est
+`docs/design/v2.9.3-gemini-review.md`. Retenu :
+
+- R-OG-60.1 Launch SHALL placer `Advanced` avant le résumé et le contrôle de lancement, nommer
+  exactement l'agent, le modèle, la branche et la livraison qui vont s'exécuter, et avertir quand
+  un agent choisi n'a plus d'allocation. *Check* : la page servie porte cet ordre et ces valeurs,
+  et un agent bouchon à 100 pour cent provoque l'avertissement.
+- R-OG-60.2 Un profil SHALL être rendu, non montré en source Markdown, avec son nom en titre et
+  un retour à la liste ; la page d'un run montre sa demande avant ses étapes. *Check* : la page
+  d'un profil ne contient aucun `**`, et la demande précède la première étape.
+- R-OG-60.3 L'état d'Ollama SHALL être le même dans l'en-tête et sur sa page, un modèle installé
+  n'offre pas `Download`, `Uninstall` est marqué destructif, et aucun identifiant d'exigence
+  n'est montré à l'opérateur. *Check* : sur un Ollama bouchon les deux états concordent et la
+  page ne contient aucun `R-OG-`.
+- R-OG-60.4 Sur téléphone les onglets SHALL tenir sur une seule ligne défilante, et la recherche
+  de runs n'apparaît que sur la page Runs. *Check* : rendus à 390 px, et le champ absent des
+  autres pages.
+
+### 61. Antigravity (`agy`) comme agent de la console (R-OG-61)
+
+Mesuré le 2026-12-14 : `agy acp` (1.5.30) répond à `initialize` avec les images et le contexte
+embarqué dans ses capacités de prompt, ouvre une session avec le compte déjà connecté, liste ses
+modèles et offre les modes `default`, `accept-edits`, `auto` et `plan`.
+
+- R-OG-61.1 `agy` SHALL être un type d'agent à côté de `vibe`, `codex` et `claude`, piloté en ACP
+  par `agy acp` : pour un run, une étape, un rôle, la ligne de commande (`create agy`) et la page
+  Launch. *Check* : un serveur ACP bouchon exécute les étapes d'un run de type `agy`.
+- R-OG-61.2 Ses modèles et niveaux de réflexion SHALL être lus depuis la session, jamais écrits
+  dans le code, et le modèle servi par la session est consigné sur la tentative (R-OG-40).
+  *Check* : le catalogue contient les modèles que le bouchon liste.
+- R-OG-61.3 Les étapes en lecture seule SHALL utiliser le mode `plan`, et une demande de
+  permission reçoit la réponse selon les règles que la console applique déjà à ses autres agents
+  ACP ; l'approbation `auto` des commandes n'est jamais le défaut. Un store antérieur à ce type
+  est migré sans perte. *Check* : une commande demandée dans une étape en lecture seule est
+  refusée ; un ancien store s'ouvre et garde ses runs.
+- R-OG-61.4 Une connexion absente ou un quota épuisé SHALL être signalés comme tels, et la limite
+  d'usage suit R-OG-50. *Check* : une fixture synthétique pour chacun.

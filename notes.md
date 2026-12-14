@@ -299,3 +299,16 @@ python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch
 ```
 
 After the delivery, restart the web console: `python -m orchestration web --port 8765`.
+
+## Launch v2.9.3 (from WSL)
+
+Prerequisites: v2.9.2 delivered, the v2.9.3 spec merged into `main` and re-pinned, checkout clean,
+no other run `running`.
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+source ~/.venvs/acpgen/bin/activate
+export PATH="$HOME/.local/bin:$PATH"
+RUN_ID=$(python -m orchestration create claude "$(cat docs/design/v2.9.3-request.txt)" --phase dev --branch task/v2.9.3 --model sonnet | tail -1)
+python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch/run-v2.9.3.log
+```

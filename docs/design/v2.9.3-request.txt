@@ -1,0 +1,8 @@
+release v2.9.3
+Implement spec/orchestrator_gui.md section 59 (R-OG-59.1 to R-OG-59.4): consult any model from the console and put what is kept into the next specification; section 60 (R-OG-60.1 to R-OG-60.4): the retained points of docs/design/v2.9.3-gemini-review.md; section 61 (R-OG-61.1 to R-OG-61.4): agy as an agent of the console over ACP; and nothing else.
+Split the work in increments that can each be tried, section 61 first, then 59, then 60.
+Test offline with stub agents. Send nothing to a model to test the consultation; the handshake of agy acp (initialize, session/new) may be measured, with no prompt.
+Change the tests that pin the earlier behaviour where a correction needs it, with the reason recorded.
+Check each changed page on a console served from WSL from a copy of the repository on a free port (never 8765, which the operator's console holds) and open the PNGs.
+Raise the version to v2.9.3 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the next S1 item, re-pin, and re-run the spec gate. Write docs/releases/v2.9.3.md and update CHANGELOG.md.
+Work on the task branch the console creates and leave the worktree committed.
