@@ -24,8 +24,20 @@ Nothing blocks in `dev` (`agents/team_lead.md` rule 10). Each row: choice, reaso
 | ID | Finding | Owner | Reopens when |
 | --- | --- | --- | --- |
 | RS-W1 | The Windows `.venv` loads SQLite 3.50.4 (R-OG-43.4 asks 3.54.0 or later). | operator | A CPython build with SQLite 3.54 or later is installed on Windows. |
-| RS-CVE | Fix status of `CVE-2026-19445` and `CVE-2026-19553` in CPython 3.14.8 or later. | itso | The advisory source is re-read at the next blob. |
+| RS-CVE | Closed by D19: both identifiers are corrected in 3.14.8 (sources in `docs/tasks/v2.8.0-suite-interpreters.md`). | itso | Closed |
 
 ## Run log
 
 - I0: version row `v2.8.0` and `S1-61` written in commit `c84e8da`; pair re-pinned in its own commit (see `docs/tasks/spec-v2.8.0.md`, "Re-pin at v2.8.0").
+
+## Later decisions of the implement step
+
+| ID | Choice | Reason | Question for the operator |
+| --- | --- | --- | --- |
+| D15 | The run page shows the steps as numbered nodes carrying every detail inline; the selected-node side panel is not built. | Step rows are keyed table rows patched by the poll (R-OG-41); a panel needs a second keyed view and a selection state, with no JavaScript runtime to test it (D12). | Build the side panel next? |
+| D16 | Journey markers are `data-journey=...`, not `data-action`. | `data-action` is the census's verb-and-route contract (`test_web_controls`); a link is not a verb. The launch budget went 31 to 11 (target 12 beaten, set to 11). | None |
+| D17 | Uncommitted `app.css`, `app.js` and `index.html` edits labelled "v2.9.0 mission control" were found in the worktree at the start of this step. They are not part of v2.8.0, so they were set aside with `git stash` (stash message names this run) and a copy of the patch is outside the repository. | Out of scope ("and nothing else"); they would have contradicted the plan's token rule (hex literals, color-mix). Nothing was deleted. | Keep, apply or drop that stash? |
+| D18 | R-OG-45: the only duplicate found was a repeated execution of every test in `test_suite_size`; it now runs one item per module. | AST hash found no duplicate body; this halved the wall time. | None |
+| D19 | CVE fix status read from published sources (python.org release page, stack.watch, OSV): both identifiers are corrected in 3.14.8. RS-CVE is closed. | R-OG-43.3. | None |
+
+Reservation RS-PNG (owner tester): not every PNG of the three rounds was opened by the signing role; reopens when each is opened.

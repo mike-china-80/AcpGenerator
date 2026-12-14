@@ -11,6 +11,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Added
+
+- Release `v2.8.0`, from `spec/orchestrator_gui.md` §38 to §46 (`R-OG-38` to `R-OG-46`), recorded as S1-61 of `spec/acpgen_and_monitor.spec`, run in phase `dev`:
+  - One visual language for Launch, Runs and Providers (tokens, cards, status chips, numbered step
+    nodes, "Waiting for you", failed-step link), the journey budgets of four daily tasks, and
+    `tests/test_web_visual.py` with its plants (`R-OG-38`, `R-OG-42`).
+  - One page-wide "Read usage", measured provider forms, bars per window (`R-OG-39`); the agent and
+    model of every attempt (`R-OG-40`); refresh of every page value (`R-OG-41`).
+  - `orchestration/interpreter.py`, the floor of `R-OG-43` as a pure function, tested with faked versions.
+  - An idle watchdog for agent turns (`R-OG-46`).
+  - The offered theme `agentos` in `build/previews/themes/` (not adopted).
+
+### Changed
+
+- Child text pipes decode as UTF-8 (`R-OG-44.1`); the suite runs one item per module for the
+  "executes at least one item" check instead of every test twice, halving its wall time (`R-OG-45`).
+- `tzdata` is a Windows dependency so reset zones resolve (`R-OG-39.7`).
+
 ### Changed
 
 - `spec/orchestrator_gui.md` and its French mirror: section 39 (`R-OG-39`), usage on the

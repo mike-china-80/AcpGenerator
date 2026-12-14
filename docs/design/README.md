@@ -137,3 +137,8 @@ locator, never a line number.
 - The key bindings of the `select` prompt are **not** decided here. Part B
   section 7 is their norm home: `R-A-11` froze the seven keys at `T1b-1a`
   (`2805180`) and `T6` implements them.
+
+## Visual refresh (v2.8.0)
+
+The brief, the budgets and the record of the refresh: [brief.md](brief.md), [journeys.json](journeys.json) and
+[visual-refresh.md](visual-refresh.md) (three rounds, the references each decision follows).
