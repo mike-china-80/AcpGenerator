@@ -1889,9 +1889,10 @@ items below are retained; the others are not asked.
   row: brand, search, theme, views. From 1440 px two rows: brand, environment, health, search and
   theme, then the views. At 390 px the views wrap under the fields. At no width is a word split, a
   text cut or an element drawn over another, and the environment stays one line
-  `project X · phase Y`. No link is added to the header. *Check:* renders at 390, 1024, 1280, 1440,
+  `project X · phase Y`. The only link added is `Map` (R-OG-63.3), last on the line of the views; to keep one row from 1024 px
+  the spacing between items may shrink, never the words. *Check:* renders at 390, 1024, 1280, 1440,
   1707 and 2560 px look as before the release, and an automated test fails when the environment
-  line becomes a flex container or a header link is added.
+  line becomes a flex container or a header link other than `Map` is added.
 - R-OG-58.2 A usage window at 95 percent or more SHALL be drawn in the failure colour and say
   `exhausted` or `almost exhausted` in words, one at 80 percent or more in the attention colour.
   *Check:* bars at 50, 80 and 100 percent differ by word and colour.
@@ -2006,7 +2007,8 @@ of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the pro
   a row added to the table appears on the map.
 - R-OG-63.3 A 2D map SHALL show the phases left to right and the roles top to bottom, the kind of
   each link by a word or a shape as well as a colour, and filter by phase and by role. It is a
-  page reached from the Runs page and from a run's page, not a header link (R-OG-58.6): each row of the Runs table carries a `Map` link to the map of that run, and on a run's page the current phase of that run is marked. The same
+  page of the navigation, with a `Map` link on the line of `Runs`, `Launch`, `Questions`, `Profiles`,
+  `Providers` and `Ollama` (R-OG-58.6), and on a run's page the current phase of that run is marked. The same
   content SHALL be given as a list, used at 390 px and by keyboard. *Check:* the list holds one
   line per row of the table.
 - R-OG-63.4 A 3D view of the same data SHALL then be offered beside the 2D one, which stays the
