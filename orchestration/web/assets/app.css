@@ -429,6 +429,7 @@ footer {
 }
 
 .env {
+  flex: none;
   margin: 0;
   padding: 0 var(--sp-2);
   border: 1px solid var(--hairline);
@@ -454,6 +455,7 @@ footer {
 }
 
 .health li {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
@@ -1622,7 +1624,10 @@ button:focus-visible {
 }
 
 @media (min-width: 90rem) {
-  .topbar .env,
+  .topbar .env {
+    display: block;
+  }
+
   .topbar .health {
     display: flex;
   }
@@ -1647,7 +1652,7 @@ button:focus-visible {
   }
 
   .topbar .theme-picker select {
-    inline-size: 9rem;
+    inline-size: 12rem;
   }
 
   .topbar .finder input {
@@ -1712,11 +1717,60 @@ meter[data-level="critical"]::-moz-meter-bar {
   }
 
   .topbar .finder input {
-    inline-size: 5.5rem;
+    inline-size: 8.5rem;
   }
 
   .topbar .theme-picker select {
-    inline-size: 6.5rem;
+    inline-size: 12rem;
+  }
+}
+
+/* Between 64 and 80rem the links and the two fields give up side padding, so every word shows. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .topbar nav a {
+    padding-inline: var(--sp-1);
+  }
+
+  .topbar .finder input {
+    inline-size: 8rem;
+    padding-inline: var(--sp-2);
+  }
+
+  .topbar .theme-picker select {
+    inline-size: 11.25rem;
+    padding-inline: var(--sp-1);
+  }
+}
+
+@media (min-width: 80rem) {
+  .topbar .finder input {
+    inline-size: 9rem;
+  }
+
+  .topbar .theme-picker select {
+    inline-size: 12rem;
+  }
+}
+
+/* From 90rem the environment and the health are shown, which one row cannot hold without
+ * breaking their words: the navigation takes a second row. */
+@media (min-width: 90rem) {
+  .topbar {
+    flex-wrap: wrap;
+    max-inline-size: none;
+  }
+
+  .topbar > .bar:first-child,
+  .topbar > .bar:last-child {
+    flex: 0 0 100%;
+    max-inline-size: var(--measure);
+    margin-inline: auto;
+  }
+
+  .topbar .brand small,
+  .topbar .theme-picker label {
+    position: absolute;
+    left: -9999px;
   }
 }
 
