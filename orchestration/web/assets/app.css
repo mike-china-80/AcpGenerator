@@ -461,3 +461,582 @@ button:focus-visible {
 .usage-all {
   margin: 0.5rem 0;
 }
+
+/* ==========================================================================
+ * The visual language of v2.8.0 (`R-OG-38.1`), defined once.
+ *
+ * Source: docs/design/brief.md "Visual language" and "R1 in detail". Scale: a 4/8 px
+ * spacing grid, three radii (4, 8, 12 px), three elevations, a type scale of ratio
+ * 1.25 from 16 px. The seven colour tokens of the ten themes are not touched: every
+ * surface and status tint below is derived from them with `color-mix`, so a theme
+ * keeps its measured pairs and `tests/test_web_visual.py` recomputes the derived ones.
+ * No web font, no remote reference, no inline style (the CSP forbids it).
+ * ========================================================================== */
+
+:root {
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --radius-1: 4px;
+  --radius-2: 8px;
+  --radius-3: 12px;
+  --text-sm: 0.8rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.12);
+  --elev-2: 0 2px 8px rgb(0 0 0 / 0.16);
+  --elev-3: 0 8px 24px rgb(0 0 0 / 0.22);
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  --surface: color-mix(in srgb, var(--paper) 95%, var(--ink));
+  --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  --hairline: color-mix(in srgb, var(--rule) 55%, var(--paper));
+  --ok: #2e9e5b;
+  --err: #d6453d;
+  --warn: #d98a1f;
+  --info: var(--accent);
+  --tint-ok: color-mix(in srgb, var(--ok) 16%, var(--paper));
+  --tint-err: color-mix(in srgb, var(--err) 16%, var(--paper));
+  --tint-warn: color-mix(in srgb, var(--warn) 16%, var(--paper));
+  --tint-info: color-mix(in srgb, var(--accent) 14%, var(--paper));
+  max-width: 76rem;
+  padding: 0 0 var(--sp-8);
+  font-family: var(--font-ui);
+}
+
+/* --- top bar (R1 "Layout": product name, title, controls on one band) -------- */
+.topbar {
+  border: 0;
+  border-top: 3px solid var(--accent);
+  border-bottom: 1px solid var(--hairline);
+  padding: var(--sp-3) var(--sp-6) 0;
+  background: var(--surface);
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.brand-mark {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: var(--radius-1);
+  background: var(--accent);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+
+.topctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  margin-left: auto;
+}
+
+.topctl p,
+.topctl div {
+  margin: 0;
+}
+
+.topctl .updated {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.readonly {
+  margin: var(--sp-2) 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* --- navigation (R1 "tabs with an underline for the current one") ------------ */
+nav ul {
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
+}
+
+nav a {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+  color: var(--muted);
+}
+
+nav a:hover {
+  color: var(--ink);
+}
+
+nav a[aria-current="page"] {
+  border-bottom: 3px solid var(--accent);
+  color: var(--ink);
+}
+
+main {
+  padding: var(--sp-4) var(--sp-6) 0;
+}
+
+h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-md);
+}
+
+.lede {
+  margin: 0 0 var(--sp-3);
+  color: var(--muted);
+}
+
+/* --- cards (brief "Structure": one idea, a title, a body, one primary action) -- */
+.card,
+section.card,
+details.card {
+  display: block;
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-4) var(--sp-6);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-3);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--sp-4);
+}
+
+.card-grid > .card {
+  margin: 0;
+}
+
+.card-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
+}
+
+/* --- buttons: one filled primary per card, the rest outlined ------------------ */
+button,
+.button {
+  min-height: 2.25rem;
+  padding: var(--sp-1) var(--sp-4);
+  border-radius: var(--radius-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.action,
+button[aria-pressed],
+.button {
+  border: 2px solid var(--accent);
+  background: var(--paper);
+  color: var(--accent);
+}
+
+button.action.primary,
+button[data-action="launch"],
+button[data-action="usage"][data-scope="providers"],
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+button:disabled,
+button.action:disabled {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* --- status chips: a word and a dot, never a colour alone (brief "Status") --- */
+.chip,
+[data-state-for] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--tint-info);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.chip::before,
+[data-state-for]::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+[data-status="completed"],
+[data-status="passed"] {
+  background: var(--tint-ok);
+}
+
+[data-status="completed"]::before,
+[data-status="passed"]::before {
+  background: var(--ok);
+}
+
+[data-status="failed"],
+[data-status="needs inspection"] {
+  background: var(--tint-err);
+}
+
+[data-status="failed"]::before,
+[data-status="needs inspection"]::before {
+  background: var(--err);
+}
+
+[data-status="running"] {
+  background: var(--tint-info);
+}
+
+[data-status="running"]::before {
+  background: var(--accent);
+}
+
+[data-status="pending"],
+[data-status="waiting for you"],
+[data-status="waiting"] {
+  background: var(--tint-warn);
+}
+
+td[data-state-for] {
+  display: table-cell;
+  border-radius: 0;
+  background: none;
+}
+
+/* --- the failed-step link and the needs-me card (brief "daily tasks") --------- */
+.attention {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--err);
+  border-radius: var(--radius-2);
+  background: var(--tint-err);
+}
+
+.attention[hidden] {
+  display: none;
+}
+
+.attention a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.card-needs-me {
+  border-left: 4px solid var(--warn);
+}
+
+section.question {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+  background: var(--paper);
+}
+
+section.question h4 {
+  margin: 0 0 var(--sp-2);
+}
+
+/* --- forms (R1 "Cards": label above value; radius 8 on controls) -------------- */
+fieldset {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+}
+
+label {
+  display: block;
+  margin: 0 0 var(--sp-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+input[type="text"],
+input[type="number"],
+textarea,
+select {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-2);
+  background: var(--paper);
+}
+
+input[type="checkbox"] + label {
+  display: inline;
+}
+
+#launch-request {
+  min-height: 7rem;
+}
+
+.card-advanced > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.result:empty {
+  display: none;
+}
+
+/* --- the steps of a run as nodes of a graph (R2 "one node per step", R4 numbers) - */
+.card-steps table,
+.card-steps table tbody {
+  display: block;
+}
+
+.card-steps table thead {
+  position: absolute;
+  left: -9999px;
+}
+
+.card-steps table tbody {
+  counter-reset: node;
+}
+
+.card-steps table tr[data-step-row] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0 0 var(--sp-4) var(--sp-8);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+  background: var(--paper);
+  counter-increment: node;
+}
+
+.card-steps table tr[data-step-row]::before {
+  content: counter(node);
+  position: absolute;
+  left: calc(-1 * var(--sp-8));
+  top: var(--sp-3);
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+
+.card-steps table tr[data-step-row]:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--sp-8) + 0.7rem);
+  top: calc(var(--sp-3) + 1.5rem);
+  height: calc(100% - 1.5rem + var(--sp-4) - var(--sp-3));
+  border-left: 2px dotted var(--accent);
+}
+
+.card-steps table td {
+  padding: 0;
+  border: 0;
+}
+
+.card-steps table td:first-child {
+  font-weight: 600;
+}
+
+.card-steps table td[data-field="status"] {
+  display: inline-flex;
+  width: fit-content;
+  height: fit-content;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 0 var(--sp-3);
+  background: var(--tint-info);
+}
+
+.card-steps table td[data-field="status"][data-status="failed"] {
+  background: var(--tint-err);
+}
+
+.card-steps table td[data-field="status"][data-status="completed"],
+.card-steps table td[data-field="status"][data-status="passed"] {
+  background: var(--tint-ok);
+}
+
+.card-steps table td[data-field="attempts"]::before { content: "Attempts "; color: var(--muted); }
+.card-steps table td[data-field="duration"]::before { content: "Duration "; color: var(--muted); }
+.card-steps table td[data-field="started"]::before { content: "Started "; color: var(--muted); }
+.card-steps table td[data-field="choice"]::before { content: "Agent and model "; color: var(--muted); }
+
+.card-steps table tr[data-step-row]:has(.current:not(:empty)) {
+  border-color: var(--accent);
+  box-shadow: var(--elev-2);
+}
+
+/* --- usage bars (R1 "Numbers": a large figure and a bar) ---------------------- */
+.usage-meter {
+  width: 100%;
+  height: 0.75rem;
+  border-radius: var(--radius-1);
+}
+
+p.usage {
+  margin: var(--sp-2) 0;
+}
+
+.card-grid .card h3 {
+  font-size: var(--text-lg);
+}
+
+.theme-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.theme-picker label {
+  display: inline;
+  margin: 0;
+}
+
+footer {
+  margin: var(--sp-6) var(--sp-6) 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 40rem) {
+  .topbar,
+  main {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+
+  .card,
+  section.card,
+  details.card {
+    padding: var(--sp-3);
+  }
+
+  .topctl {
+    margin-left: 0;
+  }
+}
+
+/* Round 2 (docs/design/visual-refresh.md): controls never exceed their card, the
+ * agent and model of a node take a full row (R2 "node": agent and state on the node),
+ * the plan, the questions and the run control sit in cards (brief "Structure"). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.card-steps td[data-field="choice"] {
+  grid-column: 1 / -1;
+}
+
+.card-steps td:first-child .current {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+[data-questions] > section.question {
+  border-left: 4px solid var(--warn);
+}
+
+.card-control button {
+  margin-right: var(--sp-2);
+}
+
+.card-plan h2:first-child,
+.card-control h2:first-child {
+  margin-top: 0;
+}
+
+/* Round 3 (answering the tester's findings, docs/design/visual-refresh.md): a reason
+ * sits under its control instead of squeezing beside it, and at narrow widths a run is
+ * a stacked card, not a table of one-letter columns (R4 "numbered, labelled": the
+ * words stay whole). */
+.reason,
+span.reason {
+  display: block;
+  margin: var(--sp-1) 0 var(--sp-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+td[data-state-for]::before {
+  display: inline-block;
+  margin-right: var(--sp-2);
+}
+
+@media (max-width: 40rem) {
+  .card-runs thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .card-runs table,
+  .card-runs tbody,
+  .card-runs tr,
+  .card-runs td {
+    display: block;
+  }
+
+  .card-runs tr {
+    padding: var(--sp-2) 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .card-runs td {
+    padding: 0;
+    border: 0;
+  }
+
+  .card-runs td[data-field="kind"]::before { content: "Kind "; color: var(--muted); }
+  .card-runs td[data-field="phase"]::before { content: "Phase "; color: var(--muted); }
+  .card-runs td[data-field="created"]::before { content: "Created "; color: var(--muted); }
+}

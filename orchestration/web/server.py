@@ -540,7 +540,7 @@ def step_rows(run_id, steps):
             f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
             f'{_escape(step["name"])}</a> '
             f'<span class="current" data-field="current">{marker}</span></td>'
-            f'<td data-state-for="{key}" data-field="status">'
+            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step['status'])}">'
             f"{_escape(step['status'])}</td>"
             f'<td data-field="attempts">{_escape(step.get("attempt_count", 0))} ({_escape(attempt)})</td>'
             f'<td data-field="duration">{_escape(duration_text(step.get("duration")))}</td>'
@@ -633,29 +633,54 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
     detail = run_payload(store, run_id)
     run = detail["run"]
     rows = step_rows(run_id, detail["steps"])
+    # Brief "daily tasks": reading why a step failed is one link, first in `main`
+    # (R2 "selected node": the failed node is the one to open). The slot is always
+    # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
+    failed = next((step for step in detail["steps"] if step["status"] == "failed"), None)
     body = (
-        f"<h2>Run {_escape(run['id'])}</h2>"
-        f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
+        failed_step_slot(run_id, failed)
+        + '<section class="card card-run" aria-labelledby="run-title">'
+        f'<h2 id="run-title">Run {_escape(run["id"])}</h2>'
+        f"<p>State <span class=\"chip\" data-state-for=\"{_escape(run_id)}\" "
+        f"data-status=\"{_escape(detail['state'])}\">"
         f"{_escape(detail['state'])}</span>, phase "
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
         + branch_line(run)
-        + "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        + "</section>"
+        '<section class="card card-steps" aria-labelledby="steps-title">'
+        '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
         '<th scope="col">Started</th><th scope="col">Agent and model</th>'
         "</tr>\n</thead>\n<tbody data-steps>\n"
         + ("\n".join(rows) or '<tr data-empty><td colspan="6">No steps recorded.</td></tr>')
-        + "\n</tbody>\n</table>"
+        + "\n</tbody>\n</table></section>"
         + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
+        + '<section class="card card-plan">'
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
+        + "</section>"
         + questions_block(
             [dict(question, run_id=run_id) for question in detail["questions"]],
             "No open question for this run.",
         )
+        + '<section class="card card-control">'
         + render_control_block(run_id, detail["steps"])
+        + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def failed_step_slot(run_id, step):
+    """The one link to the first failed step, or the empty slot the poll fills."""
+
+    if step is None:
+        return '<p class="attention" data-failed-step hidden></p>'
+    return (
+        '<p class="attention" data-failed-step>'
+        f'<a data-action="open-failed" href="/runs/{_escape(run_id)}/steps/'
+        f'{_escape(step["name"])}">Step {_escape(step["name"])} failed: read why</a></p>'
+    )
 
 
 def branch_line(run):
@@ -1003,19 +1028,52 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f'<p class="reason">Disabled: {_escape(service[1])} - the launch needs '
             "the host-side write service.</p>"
         )
+    # Brief "Structure": a card holds one idea with at most one primary action, and a
+    # form is split into what a first run needs and a collapsed "advanced" part. The
+    # first card is the request, the phase, the flow and the one filled button, so the
+    # button is the thirteenth control at most (`R-OG-38.4`) and visible without
+    # scrolling at 1024 px; every other choice sits in the closed `<details>` after it.
+    launch_button = (
+        f'<p class="card-action"><button type="button" class="action primary" '
+        f'data-action="launch" data-scope="launch" '
+        f'data-route="{_escape(action_route("launch", "launch", "launch"))}">'
+        "Launch</button></p>"
+    )
     body = (
-        "<h2>Launch a run</h2>"
-        "<p>One confirmed launch creates one run, and this window then follows it: "
-        "its steps, its transcripts and its plan.</p>"
-        f'<fieldset class="launch-form" id="launch-form">'
+        '<section class="card card-launch" aria-labelledby="launch-title">'
+        '<h2 id="launch-title">Launch a run</h2>'
+        '<p class="lede">One confirmed launch creates one run, and this window then '
+        "follows it: its steps, its transcripts and its plan.</p>"
+        '<fieldset class="launch-form" id="launch-form">'
         "<legend>Flow</legend>"
+        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
+        # place of the spec file.
+        '<p><label for="launch-request">Typed request</label> '
+        '<textarea id="launch-request" rows="4"></textarea></p>'
+        '<p class="reason">A typed request is launched as its own run. An empty request '
+        "launches the spec file below.</p>"
         '<p><label for="launch-spec">Spec file under spec/</label> '
         '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        "</fieldset>"
+        + service_note
+        + launch_button
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<p id="launch-result" class="result" role="status"></p>'
+        + "</section>"
+        '<details class="card card-advanced" id="launch-advanced">'
+        "<summary>Advanced: project, branch, delivery, agent and model per step</summary>"
+        '<div class="launch-options" id="launch-options">'
+        "<h3>Options</h3>"
         # `R-OG-24.1`: the target is one of the listed projects, never a free path.
-        + '<p><label for="launch-project">Project</label> '
+        '<p><label for="launch-project">Project</label> '
         '<select id="launch-project"><option value="">The console\'s own checkout</option>'
         + "".join(
             f'<option value="{_escape(path)}">{_escape(path)}</option>'
@@ -1038,26 +1096,10 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p class="reason">A request begins on its own task branch, created before '
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
-        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
-        # place of the spec file.
-        '<p><label for="launch-request">Typed request</label> '
-        '<textarea id="launch-request" rows="4"></textarea></p>'
-        '<p class="reason">A typed request is launched as its own run. An empty request '
-        "launches the spec file above.</p>"
-        "</fieldset>"
+        "</div>"
         + steps_field
-        + service_note
-        + f'<p><button type="button" class="action" data-action="launch" '
-        f'data-scope="launch" data-route="{_escape(action_route("launch", "launch", "launch"))}">'
-        "Launch</button></p>"
-        + (
-            ""
-            if measured else
-            '<p class="reason">Disabled: no agent executable was found on this '
-            "machine, so no agent can be chosen.</p>"
-        )
+        + "</details>"
         + dialog_block()
-        + '<p id="launch-result"></p>'
     )
     return render_document(
         _template(), "/launch", body, footer(aside_verdict(authority, verdict))
@@ -1073,8 +1115,8 @@ def new_run_link():
     """
 
     return (
-        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'
-        "New run</a></p>"
+        '<p class="card-action"><a id="new-run" class="button primary" target="_blank" '
+        'rel="noopener" href="/launch">New run</a></p>'
     )
 
 
@@ -1428,12 +1470,16 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             "</article>"
         )
     body = (
-        f"<h2>Providers ({report['count']})</h2>"
-        "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
-        '<p class="usage-all">'
+        '<section class="card card-usage-all" aria-labelledby="providers-title">'
+        f'<h2 id="providers-title">Providers ({report["count"]})</h2>'
+        '<p class="lede">Local to this machine: subscriptions and keys are never shared '
+        "with a project.</p>"
+        '<p class="usage-all card-action">'
         + action_control("usage", "all", "Read usage", service, scope="providers")
-        + '<span class="usage-all-state" data-usage-all></span></p>'
+        + '<span class="usage-all-state" data-usage-all></span></p></section>'
+        '<div class="card-grid">'
         + "\n".join(cards)
+        + "</div>"
         + dialog_block()
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
@@ -1548,7 +1594,7 @@ def question_section(question):
     run_id = _escape(question["run_id"])
     lines = [
         f'<section class="question" data-question="{run_id}/{_escape(question["ordinal"])}">',
-        f"<h3>Questions for {run_id}</h3>",
+        f'<h3>Questions for <a data-action="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
         f"<h4>Q{_escape(question['ordinal'])} {_escape(question['text'])}</h4>",
         "<ol>",
     ]
@@ -1604,24 +1650,31 @@ def render_page(store, authority, verdict):
             f'<td><a href="/runs/{_escape(run["id"])}">{_escape(run["id"])}</a></td>'
             f'<td data-field="kind">{_escape(run["kind"])}</td>'
             f'<td data-field="phase">{_escape(views.phase_label(run["phase"]))}</td>'
-            f'<td data-state-for="{_escape(run["id"])}" data-field="state">'
+            f'<td data-state-for="{_escape(run["id"])}" data-field="state" data-status="{_escape(state)}">'
             f"{_escape(state)}</td>"
             f'<td data-field="created">{_escape(run["created"])}</td>'
             "</tr>"
         )
     open_questions = views_json.od_report(store)["entries"]
+    # Brief "daily tasks, in order": the first thing the operator needs is which run
+    # waits for them, so the open questions are the first card of the page and the run
+    # list the second (R2 "properties panel": what needs a decision is read first).
     body = (
-        new_run_link()
-        + "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        '<section class="card card-needs-me" aria-labelledby="needs-me">'
+        f'<h2 id="needs-me">Waiting for you (<span data-open-questions>{len(open_questions)}</span>)</h2>'
+        '<p class="lede">Answers go through the operator_delegate in the primary thread; '
+        "nothing is answered from this page.</p>"
+        + questions_block(open_questions, "No open questions.")
+        + "</section>"
+        '<section class="card card-runs" aria-labelledby="runs-title">'
+        '<h2 id="runs-title">Runs</h2>'
+        + new_run_link()
+        + "<table>\n<thead>\n<tr>"
         '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
         '<th scope="col">State</th><th scope="col">Created</th>'
         "</tr>\n</thead>\n<tbody data-runs>\n"
         + ("\n".join(rows) or '<tr data-empty><td colspan="5">No runs recorded.</td></tr>')
-        + "\n</tbody>\n</table>"
-        f'<h2>Open questions (<span data-open-questions>{len(open_questions)}</span>)</h2>'
-        '<p>Answers go through the operator_delegate in the primary thread; nothing is '
-        "answered from this page.</p>"
-        + questions_block(open_questions, "No open questions.")
+        + "\n</tbody>\n</table></section>"
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"

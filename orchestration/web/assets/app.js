@@ -106,6 +106,7 @@
       var cell = document.querySelector('[data-state-for="' + row.key + '"]');
       if (cell) {
         text(cell, row.state);
+        cell.setAttribute("data-status", row.state);
       }
       if (states[key] !== undefined && states[key] !== row.state) {
         changes.push(label + " " + row.key + " is now " + row.state + ".");
@@ -198,6 +199,9 @@
         patchTime(cell, value.time);
       } else {
         text(cell, value);
+        if (name === "status" || name === "state") {
+          cell.setAttribute("data-status", value);
+        }
       }
     });
   }
@@ -324,7 +328,12 @@
     var key = question.run_id + "/" + question.ordinal;
     var section = element("section", "question");
     section.setAttribute("data-question", key);
-    section.appendChild(element("h3", "", "Questions for " + question.run_id));
+    var heading = element("h3", "", "Questions for ");
+    var runLink = element("a", "", question.run_id);
+    runLink.setAttribute("data-action", "open-run");
+    runLink.setAttribute("href", "/runs/" + encodeURIComponent(question.run_id));
+    heading.appendChild(runLink);
+    section.appendChild(heading);
     section.appendChild(element("h4", "", "Q" + question.ordinal + " " + question.text));
     var list = document.createElement("ol");
     (question.options || []).forEach(function (option) {
@@ -447,12 +456,43 @@
     }), "run");
   }
 
+  /* The slot of the first failed step: the link is rebuilt only when the failed step
+   * changes, and the slot is hidden when no step failed. Text enters as text. */
+  function patchFailedStep(steps, run) {
+    var slot = document.querySelector("[data-failed-step]");
+    if (!slot) {
+      return;
+    }
+    var failed = null;
+    steps.forEach(function (step) {
+      if (failed === null && step.status === "failed") {
+        failed = step;
+      }
+    });
+    if (failed === null) {
+      slot.hidden = true;
+      slot.textContent = "";
+      return;
+    }
+    var href = "/runs/" + encodeURIComponent(run) + "/steps/" + encodeURIComponent(failed.name);
+    var link = slot.querySelector("a");
+    if (!link || link.getAttribute("href") !== href) {
+      slot.textContent = "";
+      link = element("a", "", "Step " + failed.name + " failed: read why");
+      link.setAttribute("data-action", "open-failed");
+      link.setAttribute("href", href);
+      slot.appendChild(link);
+    }
+    slot.hidden = false;
+  }
+
   function applyRun(payload, run) {
     var steps = document.querySelector("tbody[data-steps]");
     if (steps) {
       reconcileRows(steps, "data-step-row", payload.steps,
         function (step) { return run + "/" + step.name; }, buildStepRow, STEP_FIELDS);
     }
+    patchFailedStep(payload.steps, run);
     var phase = document.querySelector('p > [data-field="phase"]');
     text(phase, payload.run.phase);
     var branch = document.querySelector("[data-branch-for]");

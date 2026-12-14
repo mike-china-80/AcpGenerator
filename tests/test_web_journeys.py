@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO_ROOT), str(REPO_ROOT / "tests")]
 
 import support.seed_orchestration as seeder  # noqa: E402
+from orchestration import state  # noqa: E402
 from orchestration.web import server  # noqa: E402
 
 BUDGETS = REPO_ROOT / "docs" / "design" / "journeys.json"
@@ -52,12 +53,27 @@ class JourneyBudgetTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name) / "state"
         self.root.mkdir()
-        seeder.seed(self.root, runs=1, running=False, questions=False)
+        seeder.seed(self.root, runs=1, running=True, questions=True)
         self.budgets = json.loads(BUDGETS.read_text(encoding="utf-8"))["journeys"]
 
     def body(self, page):
-        self.assertEqual(page, "/launch", "add the renderer of a new page here")
-        return server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
+        """The served page of one budgeted task: one renderer per page of the budget file."""
+
+        if page == "/launch":
+            return server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
+        if page == "/providers":
+            return server.render_providers_page(
+                {}, {}, "127.0.0.1:1", "OK", service=(server.SERVICE_AVAILABLE, ""))
+        store = state.Store(self.root)
+        try:
+            if page == "/":
+                return server.render_page(store, "127.0.0.1:1", "OK")
+            self.assertEqual(page, "/runs/{id}", "add the renderer of a new page here")
+            run_id = store.list_runs()[0]["id"]
+            store.finish(run_id, store.current(run_id)["current_attempt"], "failed", "planted")
+            return server.render_run_page(store, run_id, "127.0.0.1:1", "OK")
+        finally:
+            store.close()
 
     def test_every_task_stays_within_its_current_budget(self):
         self.assertTrue(self.budgets, "the budget file must name at least one task")
@@ -77,13 +93,14 @@ class JourneyBudgetTests(unittest.TestCase):
     def test_a_page_with_a_longer_path_reddens_the_check(self):
         """The plant: twenty extra controls before the button push the count over."""
 
-        body = self.body("/launch")
-        planted = body.replace("<main", "<main>" + "<input>" * 20 + "<span", 1)
-        budget = self.budgets[0]
-        self.assertGreater(
-            controls_before(planted, budget["primary_action"]),
-            budget["controls_before"]["current"],
-        )
+        for budget in self.budgets:
+            with self.subTest(task=budget["id"]):
+                body = self.body(budget["page"])
+                planted = body.replace("<main", "<main>" + "<input>" * 20 + "<span", 1)
+                self.assertGreater(
+                    controls_before(planted, budget["primary_action"]),
+                    budget["controls_before"]["current"],
+                )
 
 
 if __name__ == "__main__":
