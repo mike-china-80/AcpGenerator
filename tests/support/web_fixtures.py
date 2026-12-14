@@ -370,8 +370,12 @@ class RunningServer:
         self.root = new_root() / "state"
         self._seed = (runs, build, running, questions, seed_request)
         self._plant()
+        # No write service: a host with `AF_UNIX` would start a live one under its own
+        # runtime directory, and the three mutating rows would answer `200` there and
+        # `503` on Windows. The fixture states the absent-service posture, so the
+        # same answers come on every host (`R-OG-45.4`).
         self.server = web_server.build_server(
-            self.root, 0, allow_degraded=True, verbose=verbose
+            self.root, 0, allow_degraded=True, verbose=verbose, start_service=False
         )
         # The Ollama card probes this endpoint on each load (`R-OG-35.1`). A suite
         # run is offline and never reads the host's own Ollama: the default is a

@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration import backends  # noqa: E402
 from orchestration.state import WorkflowError  # noqa: E402
 

@@ -98,7 +98,9 @@ def executed_count(module):
     try:
         runner = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0)
         result = runner.run(_suite_items(module))
-        count = result.testsRun
+        # A skipped class (an optional tool this host does not carry) is an item
+        # that ran and said why: the suite stays green on a host without it.
+        count = result.testsRun or len(result.skipped)
     finally:
         _RUNNING.discard(name)
     _EXECUTED[name] = count

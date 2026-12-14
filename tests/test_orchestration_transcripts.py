@@ -774,10 +774,16 @@ def _skip_reason(case):
     return None
 
 
+#: A skip that says an optional tool is not on this host's path is a fact about the
+#: host, not about the suite: it must not change the declared set (`R-OG-45.4`).
+HOST_TOOL_SKIP = "is not on the path"
+
+
 def _measured_skips(cases):
     """The measured skip set: `(test id, reason)` for every skipped case."""
     return frozenset((case.id(), _skip_reason(case)) for case in cases
-                     if _skip_reason(case) is not None)
+                     if _skip_reason(case) is not None
+                     and HOST_TOOL_SKIP not in _skip_reason(case))
 
 
 class SkipSetTest(unittest.TestCase):

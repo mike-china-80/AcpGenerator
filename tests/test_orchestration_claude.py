@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration import backends
 from orchestration.backends import Claude, AGENT_KINDS, MODEL_ARGUMENT
 from orchestration.transcripts import TranscriptWriter

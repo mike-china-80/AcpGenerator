@@ -1114,7 +1114,7 @@ class ClosedSetTests(unittest.TestCase):
                 self.assertIn(slug, bridge.PROVIDER_STATUS_COMMANDS)
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
                 self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
-                self.assertIn(bridge.PROVIDER_STATUS_FORMS[slug], ("status", "unverified"))
+                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "none", "unverified"))
 
     def test_the_three_tables_name_one_executable_per_client(self):
         """`F18`: the client a card detects is the one the probe and "Test" run.

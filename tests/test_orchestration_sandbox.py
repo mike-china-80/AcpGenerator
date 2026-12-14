@@ -51,6 +51,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration import __main__ as main_module  # noqa: E402
 from orchestration import mcp, sandbox  # noqa: E402
 from orchestration.backends import AGENT_STEPS, Codex  # noqa: E402
@@ -114,9 +115,14 @@ def child_environment(env):
     try:
         with Codex(Path.cwd(), command=command, env=env) as agent:
             agent.process.wait(timeout=60)
-        return json.loads(recorded.read_text(encoding="utf-8"))
+        reported = json.loads(recorded.read_text(encoding="utf-8"))
     finally:
         shutil.rmtree(directory, ignore_errors=True)
+    # The interpreter itself adds `LC_CTYPE` to a child started in the C locale
+    # (PEP 538), a host-locale fact the console did not hand it (`R-OG-45.4`).
+    if "LC_CTYPE" not in (env or {}):
+        reported.pop("LC_CTYPE", None)
+    return reported
 
 
 def sandbox_section(text):

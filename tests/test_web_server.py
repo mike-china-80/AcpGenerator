@@ -446,7 +446,10 @@ class FixtureStoreOpenTests(unittest.TestCase):
         seeder.seed(root, runs=1, running=False, questions=False)
         handle = fixtures.connect(root)
         try:
-            self.assertFalse(fixtures.sweep_tree(tree), "a held store is not removed")
+            # The refusal is planted: Windows refuses to unlink a held database, a
+            # POSIX host unlinks it, and the sweep's answer must not depend on which.
+            with mock.patch("shutil.rmtree"):
+                self.assertFalse(fixtures.sweep_tree(tree), "a held store is not removed")
             self.assertTrue(tree.exists(), tree)
             survivors = [
                 entry for entry in fixtures.SWEEP_SURVIVORS if entry[0] == tree
