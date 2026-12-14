@@ -1952,6 +1952,9 @@ and offers the modes `default`, `accept-edits`, `auto` and `plan`.
   command asked in a read-only step is refused; an older store opens and keeps its runs.
 - R-OG-61.4 A missing sign-in or an exhausted quota SHALL be reported as such, and the usage
   limit follows R-OG-50. *Check:* one synthetic fixture for each.
+- R-OG-61.5 `agy` SHALL appear in `Usage of the agents` on the Launch page beside the other
+  agents, with a bar per window of its reading (R-OG-52.1), its reset and the warnings of
+  R-OG-58.2. *Check:* with a stub reading, the served Launch page shows the bar of `agy`.
 
 ### 62. Launch shows what will run by default (R-OG-62)
 

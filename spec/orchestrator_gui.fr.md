@@ -1972,6 +1972,10 @@ modèles et offre les modes `default`, `accept-edits`, `auto` et `plan`.
   refusée ; un ancien store s'ouvre et garde ses runs.
 - R-OG-61.4 Une connexion absente ou un quota épuisé SHALL être signalés comme tels, et la limite
   d'usage suit R-OG-50. *Check* : une fixture synthétique pour chacun.
+- R-OG-61.5 `agy` SHALL apparaître dans `Usage of the agents` sur la page Launch à côté des
+  autres agents, avec une barre par fenêtre de sa lecture (R-OG-52.1), sa remise à zéro et les
+  avertissements de R-OG-58.2. *Check* : avec une lecture bouchon, la page Launch servie montre la
+  barre de `agy`.
 
 ### 62. Launch montre ce qui va s'exécuter par défaut (R-OG-62)
 
