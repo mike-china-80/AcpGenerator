@@ -235,11 +235,30 @@ def run_state(store, run_id):
         if not worker_is_live(store, run_id, current):
             return "stopped", current
         return "stop requested", current
-    if current["name"] == "approval":
+    if current["name"] == "approval" and current["status"] != "failed":
         return "awaiting approval", current
     if current["status"] == "failed" and waiting_until(run) is not None:
         return WAITING_STATE, current
     return current["status"], current
+
+
+def duration_words(seconds):
+    """A duration in hours, minutes and seconds, never a bare number (`R-OG-54.3`).
+
+    ``16959`` reads ``4 h 42 min``; under an hour the seconds stay (``3 min 20 s``),
+    under a minute it is ``45 s``; ``None`` is ``not finished`` and is never a ``0``.
+    """
+
+    if seconds is None:
+        return "not finished"
+    seconds = max(0, int(seconds))
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    if minutes:
+        return f"{minutes} min {secs} s"
+    return f"{secs} s"
 
 
 #: `R-OG-50.4`: the run's state word while it waits for a usage limit to reset.

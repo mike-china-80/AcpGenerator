@@ -44,7 +44,7 @@ SAMPLE = "\n".join([
 #: The clock the sample's resets are placed against: 2026-12-09 12:00 UTC.
 CLOCK = datetime.datetime(2026, 12, 9, 12, 0, tzinfo=datetime.timezone.utc).timestamp()
 METER = re.compile(
-    r'<meter class="usage-meter" role="meter" min="0" max="100" value="(\d+)">')
+    r'<meter class="usage-meter" role="meter" min="0" max="100" value="(\d+)"[^>]*>')  # R-OG-58.2: data-level follows
 #: A home with no CLI data in it, so the disk source never answers from the operator's own.
 EMPTY_HOME = tempfile.mkdtemp(prefix="gauges-home-")
 
@@ -109,10 +109,14 @@ class GaugeTests(unittest.TestCase):
     """`R-OG-36.2`, `36.4`, `36.5`: the card's own words and bars."""
 
     def card(self, readings):
-        return server.render_providers_page(
-            {},
-            readings, "127.0.0.1:1", "ENFORCED",
-        )
+        # R-OG-58.4 (v2.9.2): a not-installed card draws no usage, so the machine is
+        # faked as having every CLI; the test read the real PATH before.
+        with mock.patch.object(views_json, "detect_cli",
+                               lambda slug, environ=None, home=None: f"/usr/bin/{slug}"):
+            return server.render_providers_page(
+                {},
+                readings, "127.0.0.1:1", "ENFORCED",
+            )
 
     def test_the_card_draws_one_meter_per_window_with_its_value_and_label(self):
         reading = {"source": bridge.SOURCE_CLI, "read_at": "2026-12-09T12:00:00Z",

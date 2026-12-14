@@ -199,8 +199,11 @@ class ProviderCardTests(unittest.TestCase):
     def test_a_disconnected_card_still_renders_its_state_and_its_sign_in(self):
         _status, _headers, body = self.running.get("/providers")
         self.assertIn("Ready for agents", body)
-        self.assertIn("kimi login --region global", body)
-        self.assertIn("Run qwen in a WSL terminal", body)
+        # R-OG-58.4 (v2.9.2): a provider whose CLI is not installed offers no sign-in
+        # command, only how to install it. The test pinned the v2.9.1 sign-in text.
+        for card in re.findall(r'<article class="card not-installed".*?</article>', body, re.DOTALL):
+            self.assertNotIn("login", card)
+            self.assertNotIn("<button", card)
 
 
 class KeyAreaTests(unittest.TestCase):
@@ -286,9 +289,14 @@ class KeyAreaTests(unittest.TestCase):
         """
 
         _status, _headers, body = self.running.get("/providers")
-        self.assertEqual(body.count(">Use this provider</button>"), 7)
-        self.assertEqual(body.count('data-action="use"'), 7)
-        self.assertEqual(body.count('data-action="mode"'), 7)
+        # R-OG-58.4 (v2.9.2): only an installed provider carries the controls; the
+        # count follows the machine, so it is the number of cards that are not marked
+        # "not-installed" (it was a flat seven in v2.9.1).
+        installed = body.count('<article class="card" ')
+        self.assertGreater(installed, 0)
+        self.assertEqual(body.count(">Use this provider</button>"), installed)
+        self.assertEqual(body.count('data-action="use"'), installed)
+        self.assertEqual(body.count('data-action="mode"'), installed)
         self.assertEqual(body.count('id="confirm"'), 1)
         self.assertNotIn("inert-control", body)
         planted = body.replace(

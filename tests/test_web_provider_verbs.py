@@ -162,8 +162,9 @@ class UseVerbTests(ProviderVerbFixture):
         self.assertEqual(self.card("anthropic")["selected"], True)
         self.assertEqual(self.card("openai")["selected"], False)
         page = self.body()
-        self.assertEqual(page.count("data-selected-for="), 7, "one slot per card")
-        self.assertEqual(page.count("data-mode-for="), 7,
+        installed = page.count('<article class="card" ')  # R-OG-58.4: not-installed cards have no slot
+        self.assertEqual(page.count("data-selected-for="), installed, "one slot per card")
+        self.assertEqual(page.count("data-mode-for="), installed,
                          "the mode slot is the script's own datum")
 
     def test_a_second_choice_replaces_the_first_and_adds_one_row_per_choice(self):
@@ -271,9 +272,13 @@ class TestVerbTests(ProviderVerbFixture):
 
     def test_the_page_carries_the_count_slot_the_script_fills(self):
         page = server.render_providers_page({"providers": {}}, {}, "127.0.0.1:1", "ENFORCED")
+        # R-OG-58.4 (v2.9.2): a not-installed card carries no slot (it has no Test).
         for slug in bridge.PROVIDERS:
             with self.subTest(slug=slug):
-                self.assertIn(f'data-count-for="{slug}"', page)
+                if f'<article class="card not-installed" data-provider="{slug}"' in page:
+                    self.assertNotIn(f'data-count-for="{slug}"', page)
+                else:
+                    self.assertIn(f'data-count-for="{slug}"', page)
 
 
 class RefusalTests(ProviderVerbFixture):

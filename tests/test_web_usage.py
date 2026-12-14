@@ -1013,7 +1013,8 @@ class DisabledControlTests(unittest.TestCase):
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
         # Two per card: "Use this provider" (`R-OG-22.1`) and "Test" (`R-OG-12.6`),
         # seven cards, and the page's one "Read usage" (`R-OG-39.1`).
-        self.assertEqual(len(buttons), 15)
+        # R-OG-58.4 (v2.9.2): installed cards only, plus the one "Read usage".
+        self.assertEqual(len(buttons), 2 * body.count('<article class="card" ') + 1)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)
@@ -1026,7 +1027,7 @@ class DisabledControlTests(unittest.TestCase):
             service=(server.SERVICE_AVAILABLE, ""),
         )
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
-        self.assertEqual(len(buttons), 15)
+        self.assertEqual(len(buttons), 2 * body.count('<article class="card" ') + 1)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertNotIn("disabled", button)

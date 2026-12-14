@@ -1053,6 +1053,88 @@ p.estimate {
   border-left: 3px solid var(--warn);
 }
 
+/* `R-OG-54.3`: each state figure is a button that filters the list. */
+.strip .figure-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.strip .figure-filter[aria-pressed="true"] .figure {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* `R-OG-56`: the Questions page groups its forms by run, and lists the next bug-fix run. */
+.question-group {
+  margin: var(--sp-4) 0 0;
+}
+
+.question-group h3 {
+  margin: 0 0 var(--sp-2);
+}
+
+section.question fieldset {
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  border: 0;
+}
+
+section.question .choices {
+  margin: 0 0 var(--sp-2);
+  padding-inline-start: var(--sp-5);
+}
+
+section.question textarea {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.card-bugfix ol {
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  list-style: none;
+}
+
+.card-bugfix li.answer {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+}
+
+.card-bugfix dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+}
+
+.card-bugfix dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-bugfix .note {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+}
+
+td.act {
+  vertical-align: top;
+}
+
 /* The Agent Activity Map: one node per agent, model and provider in use, a link only
  * where the store records the relation. A node is a word and a shape as well as a colour. */
 .card-map > summary {
@@ -1463,4 +1545,204 @@ button:focus-visible {
   .brand small {
     display: none;
   }
+}
+
+/* `R-OG-54.2`, `R-OG-58.1`: a run row keeps its id, its duration and its button whole. */
+.card-runs td.id,
+.card-runs td.num,
+.card-runs td.act {
+  min-inline-size: max-content;
+}
+
+.card-runs td.act button {
+  min-inline-size: max-content;
+}
+
+.card-runs td[data-field="created"] {
+  min-inline-size: 0;
+}
+
+/* `R-OG-58.1`: from 1024 px the whole header is one row - brand, search, theme and
+ * navigation - with the theme picker compact; the environment and the health, which the
+ * Providers page repeats, leave the bar until there is room for them. */
+@media (min-width: 64rem) {
+  .topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    max-inline-size: var(--measure);
+    margin-inline: auto;
+    padding-inline: var(--sp-4);
+  }
+
+  .topbar > .bar {
+    inline-size: auto;
+    max-inline-size: none;
+    padding-block: var(--sp-2);
+    padding-inline: var(--sp-2);
+    flex-wrap: nowrap;
+  }
+
+  .topbar > .bar:first-child {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .topbar > .bar:last-child {
+    flex: 0 0 auto;
+  }
+
+  .topbar nav ul {
+    margin: 0;
+    flex-wrap: nowrap;
+  }
+
+  .topbar .brand small,
+  .topbar .env,
+  .topbar .health {
+    display: none;
+  }
+
+  .topbar .finder {
+    margin-left: auto;
+  }
+
+  .topbar .finder input {
+    inline-size: 9rem;
+  }
+
+  .topbar .theme-picker label {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .topbar .theme-picker select {
+    inline-size: 8.5rem;
+  }
+}
+
+@media (min-width: 90rem) {
+  .topbar .env,
+  .topbar .health {
+    display: flex;
+  }
+}
+
+/* `R-OG-58.1`: at 390 px the header is at most a third of the first screen: the brand and the
+ * compact theme picker share a row, the search follows, and the environment and the health
+ * (repeated on the Providers page) leave the bar. */
+@media (max-width: 40rem) {
+  .topbar .env,
+  .topbar .health {
+    display: none;
+  }
+
+  .topbar .brand {
+    flex: 1 1 auto;
+  }
+
+  .topbar .theme-picker label {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .topbar .theme-picker select {
+    inline-size: 9rem;
+  }
+
+  .topbar .finder input {
+    block-size: 2.5rem;
+  }
+}
+
+/* `R-OG-58.2`: a window at 80 percent or more is drawn in the attention colour, at 95 or more
+ * in the failure colour, and says so in words; the colour is never the only signal. */
+.usage[data-level="high"] .usage-level {
+  color: var(--warn);
+}
+
+.usage[data-level="critical"] .usage-level,
+.usage.exhausted {
+  color: var(--err);
+}
+
+meter[data-level="high"] {
+  color: var(--warn);
+  accent-color: var(--warn);
+}
+
+meter[data-level="critical"] {
+  color: var(--err);
+  accent-color: var(--err);
+}
+
+meter[data-level="high"]::-webkit-meter-optimum-value,
+meter[data-level="high"]::-webkit-meter-suboptimum-value,
+meter[data-level="high"]::-webkit-meter-even-less-good-value,
+meter[data-level="high"]::-moz-meter-bar {
+  background: var(--warn);
+}
+
+meter[data-level="critical"]::-webkit-meter-optimum-value,
+meter[data-level="critical"]::-webkit-meter-suboptimum-value,
+meter[data-level="critical"]::-webkit-meter-even-less-good-value,
+meter[data-level="critical"]::-moz-meter-bar {
+  background: var(--err);
+}
+
+.usage-level {
+  font-weight: 600;
+}
+
+.card-runs td.id,
+.card-runs td.num,
+.card-runs td.act,
+.card-runs td[data-field="state"] {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+.card-runs td.id a {
+  display: inline-block;
+}
+
+@media (min-width: 64rem) {
+  .topbar .brand {
+    min-inline-size: max-content;
+  }
+
+  .topbar .finder input {
+    inline-size: 5.5rem;
+  }
+
+  .topbar .theme-picker select {
+    inline-size: 6.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .card-runs table {
+    inline-size: 100%;
+  }
+
+  .card-runs th,
+  .card-runs td {
+    padding-inline: var(--sp-2);
+  }
+
+  .card-runs td[data-field="created"] time,
+  .card-runs td[data-field="created"] {
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .card-runs td.act button {
+    padding-inline: var(--sp-2);
+  }
+}
+
+.card-runs td[data-field="step"],
+.card-runs td[data-field="agent"] {
+  overflow-wrap: normal;
+  word-break: keep-all;
 }

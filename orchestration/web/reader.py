@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 
 from .. import views
-from ..state import WorkflowError
+from ..state import WorkflowError, pending_answer_rows
 from ..transcripts import check_transcript_path, transcript_path as build_transcript_path
 from . import gate
 from .gate import is_locked
@@ -58,6 +58,7 @@ READ_NAMES = (
     "history",
     "list_agents",
     "list_runs",
+    "pending_answers",
     "questions",
     "run",
     "steps",
@@ -245,6 +246,11 @@ class ReadOnlyStore:
             ).fetchall()
             questions.append({"question": dict(row), "options": [dict(option) for option in options]})
         return questions
+
+    def pending_answers(self):
+        """The answers not launched yet (`R-OG-56.2`): the writer's own reader on this connection."""
+
+        return pending_answer_rows(self._db)
 
     def list_agents(self):
         return self._db.execute(

@@ -136,9 +136,9 @@ class EveryPercentageHasItsBarTests(unittest.TestCase):
         self.reading("google", [self.window("Gemini Models Weekly Limit", 0)])
         self.reading("openai", [self.window("Monthly", 100, "2026-12-28T09:41:39Z")])
         body = self.providers_page()
-        self.assertRegex(body, r'data-window="Gemini Models Weekly Limit">[^<]*0% used '
+        self.assertRegex(body, r'data-window="Gemini Models Weekly Limit"[^>]*>[^<]*0% used '
                                r'<meter[^>]*value="0"')
-        self.assertRegex(body, r'data-window="Monthly">[^<]*100% used <meter[^>]*value="100"')
+        self.assertRegex(body, r'data-window="Monthly"[^>]*>[^<]*100% used <meter[^>]*value="100"')
         self.assertIn('<time data-utc="2026-12-28T09:41:39Z"', body)
 
     def test_a_reset_is_a_time_element_and_never_raw_iso_text(self):
