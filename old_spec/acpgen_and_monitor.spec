@@ -4351,6 +4351,23 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     `R-OG-37.1`). The pair is re-pinned in its own commit after this write
     (`R-OG-25.2`).
 
+    End-of-run record (`AGENTS.md`, "End-of-run authority documentation"):
+
+    - The ACP flow is unchanged (§20 states it); what changes is that a step that fails on a usage limit
+      with a stated reset leaves the run waiting (`runs.resume_at`, the state word
+      "waiting for usage limit") and resumes at the reset without spending
+      `--max-retries` (`R-OG-50`).
+    - The twelve role profiles of `agents/` are those §11.5 and the gatekeeping table
+      list, `operator_delegate` among them with no gated dimension.
+    - The orchestrator console is Part D as before; the web page is now one
+      mission-control design system (`R-OG-47`), whose Runs page carries the overview,
+      the executions and the Agent Activity Map (`R-OG-48`). `--max-limit-wait` joins
+      `start`, `resume` and `retry`.
+    - The release pair `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md` is
+      not written by this record, so its blob pin is unchanged and the verdict of the
+      pin commit `9cfeb7d` still binds; the ITSO verdict is re-issued at those blobs
+      before the next landing.
+
 
 Two consequences worth stating once, because they are easy to lose:
 
