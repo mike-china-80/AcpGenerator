@@ -82,7 +82,12 @@ def item_count_of(module):
 
 
 def executed_count(module):
-    """Run ``module``'s items through ``unittest`` and return how many ran.
+    """Run **one** of ``module``'s items through ``unittest`` and return how many ran.
+
+    The question is whether the module's items execute at all, not whether they pass:
+    the full run answers that, and running every item here a second time was half of the
+    suite's wall time (`R-OG-45.2`, a duplicate). The first collected item stands for the
+    module; a module with no item runs nothing and reddens the caller.
 
     Runs once per module per process (memoised). A module re-entered while it is
     already running (``test_suite_size`` asking about itself) returns its item
@@ -97,7 +102,8 @@ def executed_count(module):
     _RUNNING.add(name)
     try:
         runner = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0)
-        result = runner.run(_suite_items(module))
+        items = list(iter_items(_suite_items(module)))
+        result = runner.run(unittest.TestSuite(items[:1]))
         # A skipped class (an optional tool this host does not carry) is an item
         # that ran and said why: the suite stays green on a host without it.
         count = result.testsRun or len(result.skipped)
