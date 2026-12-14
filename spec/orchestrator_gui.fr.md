@@ -2030,3 +2030,27 @@ carte est dessinée à partir de cette description, non des transcripts.
   sans bibliothèque externe (R-OG-47.4), reste immobile avec `prefers-reduced-motion`, et n'est
   livrée qu'après que la carte 2D passe ses contrôles. *Check* : la 2D et la 3D portent les mêmes
   nœuds et liens.
+
+### 64. Qui a réellement parlé à qui pendant un run (R-OG-64)
+
+L'opérateur veut le flux déclaré de la section 63 et aussi ce qui s'est passé. Mesuré le
+2026-12-14 sur les 60 derniers transcripts capturés : 36 appels de délégation, chacun nommant le
+rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section amende R-OG-63.2.
+
+- R-OG-64.1 Pendant qu'une étape tourne, la console SHALL enregistrer chaque délégation que
+  l'agent rapporte : le run, la phase, qui a délégué, le rôle visé, l'heure et s'il a répondu,
+  échoué ou n'a jamais répondu. Ce qui a été dit n'y est pas enregistré. Un rôle que la console
+  ne sait pas reconnaître est enregistré `unidentified`. *Check* : un flux bouchon avec deux
+  délégations donne deux enregistrements et aucun de leurs textes.
+- R-OG-64.2 Les cartes 2D et 3D SHALL montrer, pour un run choisi et sur la page de ce run, les
+  liens relevés par-dessus les liens déclarés, en distinguant par un mot et une forme : déclaré
+  et utilisé, déclaré et non utilisé, utilisé et non déclaré. Sans run choisi la carte est le flux
+  déclaré et le dit. *Check* : un run semé portant un lien de chaque sorte montre les trois.
+- R-OG-64.3 Un run antérieur à cette section SHALL être rempli depuis ses transcripts là où ils
+  sont encore présents, marqué `read from the transcript`. Là où ils ne le sont pas, ou quand un
+  agent ne rapporte aucune délégation, la carte dit lequel des deux ; une carte vide ne vaut
+  jamais `personne n'a été consulté`. *Check* : les trois cas montrent trois phrases
+  différentes.
+- R-OG-64.4 Le comportement SHALL être couvert hors ligne, avec un plant qui trace un lien
+  qu'aucun enregistrement ni aucune déclaration ne porte, et fait rougir un contrôle. *Check* :
+  le plant fait échouer la suite.

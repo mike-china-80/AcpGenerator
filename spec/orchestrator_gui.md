@@ -2005,3 +2005,25 @@ of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the pro
   front view, and a node opens what the 2D map says of it. It is drawn with no external library
   (R-OG-47.4), stands still with `prefers-reduced-motion`, and is delivered only after the 2D map
   passes its checks. *Check:* 2D and 3D hold the same nodes and links.
+
+### 64. Who really talked to whom in a run (R-OG-64)
+
+The operator wants the declared flow of section 63 and also what happened. Measured on
+2026-12-14 on the last 60 captured transcripts: 36 delegation calls, each naming the role it
+went to (developer, tester, itso, ux_analyst and others). This section amends R-OG-63.2.
+
+- R-OG-64.1 While a step runs, the console SHALL record each delegation the agent reports: the
+  run, the phase, who delegated, the role it went to, the time and whether it answered, failed or
+  never answered. What was said is not recorded in it. A role the console cannot tell is recorded
+  as `unidentified`. *Check:* a stub stream with two delegations gives two records and none of
+  their text.
+- R-OG-64.2 The 2D and 3D maps SHALL show, for a chosen run and on that run's page, the recorded
+  links over the declared ones, telling apart by a word and a shape: declared and used, declared
+  and not used, used and not declared. With no run chosen the map is the declared flow and says
+  so. *Check:* a seeded run holding one link of each kind shows the three.
+- R-OG-64.3 A run that predates this section SHALL be filled from its transcripts where they are
+  still present, marked `read from the transcript`. Where they are not, or where an agent reports
+  no delegation, the map says which; an empty map never stands for `nobody was consulted`.
+  *Check:* the three cases show three different sentences.
+- R-OG-64.4 The behaviour SHALL be covered offline, with a plant that draws a link no record and
+  no declaration holds, and reddens a check. *Check:* the plant fails the suite.
