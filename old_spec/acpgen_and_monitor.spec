@@ -4339,6 +4339,18 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     (`R-OG-45`) and the idle-turn limit of the console (`R-OG-46`). The pair is
     re-pinned in its own commit after this write (`R-OG-25.2`).
 
+62. **S1-62 - release `v2.9.0`.** The release version moves to `v2.9.0`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request implements sections 47 to 50 of that specification: one mission-control
+    identity and one design system revised in place, with a persistent navigation
+    (`R-OG-47`), a Runs page that opens on the state of the environment with an Agent
+    Activity Map, and the run, Launch, Questions, Profiles, Providers and Ollama pages
+    in the same language (`R-OG-48`), an independent design critic and quality
+    assurance (`R-OG-49`), and a run that waits for the reset of a usage limit and
+    resumes by itself, within a bound set by `--max-limit-wait` (`R-OG-50`, amending
+    `R-OG-37.1`). The pair is re-pinned in its own commit after this write
+    (`R-OG-25.2`).
+
 
 Two consequences worth stating once, because they are easy to lose:
 
