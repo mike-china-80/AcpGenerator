@@ -1053,6 +1053,88 @@ p.estimate {
   border-left: 3px solid var(--warn);
 }
 
+/* `R-OG-54.3`: each state figure is a button that filters the list. */
+.strip .figure-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.strip .figure-filter[aria-pressed="true"] .figure {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* `R-OG-56`: the Questions page groups its forms by run, and lists the next bug-fix run. */
+.question-group {
+  margin: var(--sp-4) 0 0;
+}
+
+.question-group h3 {
+  margin: 0 0 var(--sp-2);
+}
+
+section.question fieldset {
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  border: 0;
+}
+
+section.question .choices {
+  margin: 0 0 var(--sp-2);
+  padding-inline-start: var(--sp-5);
+}
+
+section.question textarea {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.card-bugfix ol {
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  list-style: none;
+}
+
+.card-bugfix li.answer {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+}
+
+.card-bugfix dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+}
+
+.card-bugfix dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-bugfix .note {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+}
+
+td.act {
+  vertical-align: top;
+}
+
 /* The Agent Activity Map: one node per agent, model and provider in use, a link only
  * where the store records the relation. A node is a word and a shape as well as a colour. */
 .card-map > summary {

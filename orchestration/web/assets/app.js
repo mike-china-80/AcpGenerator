@@ -156,19 +156,20 @@
   var RUN_FIELDS = {
     request: function (run) { return run.request; },
     agent: function (run) { return run.agent; },
-    model: function (run) { return run.model; },
     kind: function (run) { return run.kind; },
-    phase: function (run) { return run.phase; },
     state: function (run) { return run.state; },
-    duration: function (run) {
-      return run.duration === null || run.duration === undefined
-        ? "not finished" : run.duration + " s";
-    },
+    step: function (run) { return run.step; },
+    /* `blocker` is plain text unless the run has open questions, whose link `patchRunExtras`
+     * writes; `action` is the `Mark failed` button, also written by `patchRunExtras`. */
+    blocker: function (run) { return run.questions ? null : run.blocker; },
+    action: function () { return null; },
+    /* `R-OG-54.3`: the server writes the duration in hours, minutes and seconds. */
+    duration: function (run) { return run.duration_text; },
     created: function (run) { return run.created; }
   };
   var RUN_LABELS = {
-    request: "Request", agent: "Agent", model: "Model", duration: "Duration",
-    kind: "Kind", phase: "Phase", created: "Created"
+    state: "State", request: "Request", step: "Step", agent: "Agent", blocker: "Blocked by",
+    created: "Created", duration: "Duration"
   };
   var STEP_FIELDS = {
     current: function (step) { return step.current ? "(current)" : ""; },
@@ -178,10 +179,7 @@
         (step.current_attempt !== null && step.current_attempt !== undefined
           ? step.current_attempt : "-") + ")";
     },
-    duration: function (step) {
-      return step.duration === null || step.duration === undefined
-        ? "not finished" : step.duration + " s";
-    },
+    duration: function (step) { return step.duration_text; },
     started: function (step) { return { time: step.started }; },
     finished: function (step) { return { time: step.finished }; },
     choice: function (step) { return step.choice_text || "not recorded"; }
@@ -207,6 +205,9 @@
         return;
       }
       var value = fields[name](data);
+      if (value === null) {
+        return;
+      }
       if (typeof value === "object") {
         patchTime(cell, value.time);
       } else {
@@ -264,14 +265,19 @@
 
   function buildRunRow(run) {
     var row = document.createElement("tr");
+    fieldCells(row, ["state"]);
     var first = document.createElement("td");
     first.className = "id";
     first.setAttribute("data-label", "Run");
     var link = element("a", "", run.id);
     link.setAttribute("href", "/runs/" + encodeURIComponent(run.id));
     first.appendChild(link);
+    first.appendChild(document.createTextNode(" "));
+    var kind = element("span", "unit");
+    kind.setAttribute("data-field", "kind");
+    first.appendChild(kind);
     row.appendChild(first);
-    fieldCells(row, ["request", "agent", "model", "state", "duration", "kind", "phase", "created"]);
+    fieldCells(row, ["request", "step", "agent", "blocker", "created", "duration", "action"]);
     Object.keys(RUN_LABELS).forEach(function (name) {
       var cell = row.querySelector('[data-field="' + name + '"]');
       cell.setAttribute("data-label", RUN_LABELS[name]);
@@ -279,8 +285,50 @@
         cell.className = "num";
       }
     });
+    row.querySelector('[data-field="action"]').className = "act";
     row.querySelector('[data-field="state"]').setAttribute("data-state-for", run.id);
     return row;
+  }
+
+  /* `R-OG-54.1`: a run that waits shows the number of its open questions as a link to
+   * them on the Questions page, and never a question. `R-OG-57.1`: a run that is not
+   * finished carries `Mark failed`, built here as the server builds it. */
+  function patchRunExtras(row, run) {
+    var cell = row.querySelector('[data-field="blocker"]');
+    if (cell) {
+      if (run.questions) {
+        var link = cell.querySelector("a");
+        if (!link) {
+          cell.textContent = "";
+          link = element("a", "", run.blocker);
+          link.setAttribute("data-journey", "open-questions");
+          cell.appendChild(link);
+        }
+        link.setAttribute("href", "/questions#run-" + encodeURIComponent(run.id));
+        text(link, run.blocker);
+      } else {
+        text(cell, run.blocker);
+      }
+    }
+    if (run.waiting) {
+      row.setAttribute("data-waiting", "");
+    } else {
+      row.removeAttribute("data-waiting");
+    }
+    var action = row.querySelector('[data-field="action"]');
+    if (action) {
+      var button = action.querySelector("button");
+      var markable = run.state !== "completed" && run.state !== "failed";
+      if (markable && !button) {
+        button = element("button", "action", "Mark failed");
+        button.setAttribute("type", "button");
+        button.setAttribute("data-action", "fail");
+        button.setAttribute("data-run", run.id);
+        action.appendChild(button);
+      } else if (!markable && button) {
+        action.removeChild(button);
+      }
+    }
   }
 
   function buildStepRow(step, key) {
@@ -338,76 +386,55 @@
       function (task) { return task.task; }, buildTaskRow, TASK_FIELDS);
   }
 
-  /* The words `views.RECOMMENDED_MARKER` puts after the recommended option; a test
-   * compares the two, so the script never writes another marker. */
-  var RECOMMENDED_MARKER = " (recommended)";
-
-  /* Open questions, as keyed sections: a new question is inserted, an answered one
-   * is removed, a changed one is redrawn on its own. The sentence of an empty list
-   * is the container's own `data-empty-text`. */
-  function questionSection(question, marker) {
-    var key = question.run_id + "/" + question.ordinal;
-    var section = element("section", "question");
-    section.setAttribute("data-question", key);
-    var heading = element("h3", "", "Questions for ");
-    var runLink = element("a", "", question.run_id);
-    runLink.setAttribute("data-journey", "open-run");
-    runLink.setAttribute("href", "/runs/" + encodeURIComponent(question.run_id));
-    heading.appendChild(runLink);
-    section.appendChild(heading);
-    section.appendChild(element("p", "who", "run " + question.run_id + " \u00b7 step " +
-      (question.step || "not recorded") + " \u00b7 agent " + (question.agent || "not recorded")));
-    section.appendChild(element("h4", "", "Q" + question.ordinal + " " + question.text));
-    var list = document.createElement("ol");
-    (question.options || []).forEach(function (option) {
-      var item = element("li", "", option.label);
-      item.setAttribute("value", String(option.ordinal));
-      item.appendChild(element("span", "recommended", option.recommended ? marker : ""));
-      list.appendChild(item);
-    });
-    section.appendChild(list);
-    return section;
+  /* `R-OG-55`, `R-OG-56`: the Questions page holds forms the person may be typing in, so
+   * the poll never rebuilds one. It compares the page's own signature (the open questions
+   * and the pending answers, as the server wrote them) with the register's and, when the
+   * two differ, shows the notice the server served hidden, with a link to reload. */
+  function questionsSignature(payload) {
+    var open = (payload.entries || []).map(function (entry) {
+      return entry.run_id + "/" + entry.attempt_id + "/" + entry.ordinal;
+    }).join(",");
+    var pending = (payload.pending || []).map(function (item) { return item.ref; }).join(",");
+    return open + "|" + pending;
   }
 
-  function patchQuestions(box, questions) {
-    if (!box || !questions) {
+  function patchQuestions(box, payload) {
+    if (!box || !payload) {
+      return [];
+    }
+    if (questionsSignature(payload) === (box.getAttribute("data-signature") || "")) {
+      return [];
+    }
+    /* No reload here: a poll moves neither focus nor scroll. The page says it changed and
+     * offers the reload to the person (`R-OG-41.2`). */
+    var notice = document.querySelector("[data-questions-changed]");
+    if (notice) {
+      notice.hidden = false;
+    }
+    return ["The questions changed; reload the page to see them."];
+  }
+
+  /* `R-OG-54.1`: a run's page shows one line with the number of its open questions. */
+  function patchQuestionsLine(count, run) {
+    var slot = document.querySelector("[data-questions-line]");
+    if (!slot) {
       return;
     }
-    var marker = RECOMMENDED_MARKER;
-    var empty = box.querySelector("[data-questions-empty]");
-    if (!questions.length && !empty) {
-      box.appendChild(element("p", "empty", box.getAttribute("data-empty-text") || ""));
-      box.lastChild.setAttribute("data-questions-empty", "");
+    if (!count) {
+      slot.hidden = true;
+      slot.textContent = "";
+      return;
     }
-    if (questions.length && empty) {
-      box.removeChild(empty);
+    var words = count + " open question" + (count === 1 ? "" : "s");
+    var link = slot.querySelector("a");
+    if (!link) {
+      link = element("a", "", words);
+      link.setAttribute("data-journey", "open-questions");
+      slot.appendChild(link);
     }
-    var wanted = {};
-    questions.forEach(function (question, index) {
-      var key = question.run_id + "/" + question.ordinal;
-      wanted[key] = true;
-      var fresh = questionSection(question, marker);
-      var signature = fresh.textContent;
-      var section = keyed(box, "section", "data-question", key);
-      if (section &&
-          (section.getAttribute("data-signature") || section.textContent) !== signature) {
-        box.insertBefore(fresh, section);
-        box.removeChild(section);
-        section = fresh;
-      } else if (!section) {
-        section = fresh;
-      }
-      section.setAttribute("data-signature", signature);
-      var sections = box.querySelectorAll("[data-question]");
-      if (sections[index] !== section) {
-        box.insertBefore(section, sections[index] || null);
-      }
-    });
-    Array.prototype.forEach.call(box.querySelectorAll("[data-question]"), function (section) {
-      if (!wanted[section.getAttribute("data-question")]) {
-        box.removeChild(section);
-      }
-    });
+    link.setAttribute("href", "/questions#run-" + encodeURIComponent(run));
+    text(link, words);
+    slot.hidden = false;
   }
 
   /* The count beside "Questions" in the navigation follows the register (`R-OG-47.3`). */
@@ -505,6 +532,12 @@
     if (body) {
       reconcileRows(body, "data-run-row", payload.runs,
         function (run) { return run.id; }, buildRunRow, RUN_FIELDS);
+      payload.runs.forEach(function (run) {
+        var row = keyed(body, "tr", "data-run-row", run.id);
+        if (row) {
+          patchRunExtras(row, run);
+        }
+      });
       applyFilter();
     }
     return applyStates(payload.runs.map(function (run) {
@@ -581,10 +614,7 @@
     }
     patchResume(payload.resume_at);
     patchTasks(payload.tasks);
-    patchQuestions(document.querySelector("[data-questions]"),
-      (payload.questions || []).map(function (question) {
-        return Object.assign({ run_id: run }, question);
-      }));
+    patchQuestionsLine(payload.open_questions || 0, run);
     var changes = applyStates(payload.steps.map(function (step) {
       return { key: run + "/" + step.name, state: step.status };
     }), "step");
@@ -610,18 +640,15 @@
         var changes = [];
         if (target.shape === "runs") {
           changes = applyRuns(payload);
-          /* The main page lists the open questions under the runs. */
-          if (document.querySelector("[data-questions]")) {
-            return getJson("/api/hub/questions").then(function (hub) {
-              patchQuestions(document.querySelector("[data-questions]"), hub.entries);
-              return changes.concat(patchQuestionCount(hub.count));
-            });
-          }
+          /* The navigation badge follows the register; no question is listed here. */
+          return getJson("/api/hub/questions").then(function (hub) {
+            return changes.concat(patchQuestionCount(hub.count));
+          });
         } else if (target.shape === "run") {
           changes = applyRun(payload, target.run);
         } else {
-          patchQuestions(document.querySelector("[data-questions]"), payload.entries);
-          changes = patchQuestionCount(payload.count);
+          changes = patchQuestions(document.querySelector("[data-questions]"), payload)
+            .concat(patchQuestionCount(payload.count));
         }
         return changes;
       })
@@ -656,7 +683,7 @@
     active: ["running", "stop requested"],
     completed: ["completed"],
     failed: ["failed", "needs inspection"],
-    waiting: ["awaiting approval", "waiting for usage limit", "waiting for you"]
+    waiting: "attribute"
   };
 
   /* The figures of the strip are the store's own counts; the poll writes them as text. */
@@ -668,8 +695,8 @@
       text(document.querySelector('[data-overview="' + name + '"]'), String(overview[name]));
     });
     text(document.querySelector('[data-overview="average"]'),
-      overview.average_duration === null || overview.average_duration === undefined
-        ? "none completed" : overview.average_duration + " s");
+      overview.average_text === null || overview.average_text === undefined
+        ? "none completed" : overview.average_text);
     var cell = document.querySelector("[data-overview-first]");
     if (!cell) {
       return;
@@ -713,8 +740,12 @@
     Array.prototype.forEach.call(rows, function (row) {
       var cell = row.querySelector('[data-field="state"]');
       var haystack = row.textContent.toLowerCase().split(/\s+/).join(" ");
-      var keep = (!needle || haystack.indexOf(needle) !== -1) &&
-        (!group || (cell && group.indexOf(cell.getAttribute("data-status")) !== -1));
+      /* `waiting` is the overview's own count: a run with an open question or a waiting
+       * state, which the row carries as `data-waiting` (`R-OG-54.3`). */
+      var inGroup = !group ||
+        (group === "attribute" ? row.hasAttribute("data-waiting")
+          : cell && group.indexOf(cell.getAttribute("data-status")) !== -1);
+      var keep = (!needle || haystack.indexOf(needle) !== -1) && inGroup;
       if (keep) {
         row.removeAttribute("data-row-hidden");
         shown += 1;
@@ -726,6 +757,10 @@
     if (note) {
       note.hidden = shown !== 0 || rows.length === 0;
     }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-filter-state]"), function (figure) {
+      figure.setAttribute("aria-pressed",
+        select && select.value === figure.getAttribute("data-filter-state") ? "true" : "false");
+    });
   }
 
   function svgNode(parent, tag, attributes) {
@@ -1029,10 +1064,25 @@
       scope: button.getAttribute("data-scope"),
       name: button.getAttribute("data-name"),
       size: button.getAttribute("data-size"),
+      attempt: button.getAttribute("data-attempt"),
+      ordinal: button.getAttribute("data-ordinal"),
+      refs: button.getAttribute("data-refs"),
       mode: button.value
     };
     var copy = document.getElementById("confirm-copy");
-    if (pending.scope === "launch") {
+    if (pending.verb === "fail") {
+      /* `R-OG-57.1`: the confirmation names the run. */
+      text(copy, "Confirm marking run " + pending.run + " as failed? Its open questions are " +
+        "withdrawn; retry stays possible.");
+    } else if (pending.verb === "answer") {
+      text(copy, "Confirm saving your answer to Q" + pending.ordinal + " of run " +
+        pending.run + "?");
+    } else if (pending.verb === "unanswer") {
+      text(copy, "Confirm removing your answer to Q" + pending.ordinal + " of run " +
+        pending.run + "?");
+    } else if (pending.scope === "bugfix") {
+      text(copy, "Confirm the launch of one bug-fix run with the pending answers?");
+    } else if (pending.scope === "launch") {
       text(copy, "Confirm the launch of one run?");
     } else if (pending.scope === "providers") {
       text(copy, "Confirm reading the usage of every provider?");
@@ -1403,6 +1453,10 @@
     if (!pending) {
       return;
     }
+    if (pending.scope === "bugfix") {
+      launchBugfix();
+      return;
+    }
     if (pending.scope === "launch") {
       launchFlow();
       return;
@@ -1468,17 +1522,74 @@
     if (pending.step) {
       body.step = pending.step;
     }
-    window.fetch("/api/runs/" + pending.run + "/control", {
+    if (pending.verb === "answer" || pending.verb === "unanswer") {
+      body.attempt = parseInt(pending.attempt, 10);
+      body.ordinal = parseInt(pending.ordinal, 10);
+    }
+    if (pending.verb === "answer") {
+      /* `R-OG-56.1`: a chosen option, a text, or both, read from the question's own form. */
+      var section = trigger ? trigger.closest("section.question") : null;
+      var picked = section ? section.querySelector('input[type="radio"]:checked') : null;
+      var area = section ? section.querySelector("[data-answer-text]") : null;
+      body.choice = picked ? parseInt(picked.value, 10) : null;
+      body.text = area ? area.value : "";
+    }
+    var verb = pending.verb;
+    var run = pending.run;
+    window.fetch("/api/runs/" + run + "/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     })
       .then(function (response) { return response.json(); })
       .then(function (reply) {
-        announce([pending.verb + " on run " + pending.run + ": " + reply.code + "."]);
+        if (reply.code === "ok") {
+          reportAction(verb + " on run " + run + ": ok.");
+          /* `R-OG-20.5`: the counts, the list and the buttons follow without a manual reload. */
+          if (verb === "answer" || verb === "unanswer") {
+            window.location.reload();
+          } else {
+            refresh();
+          }
+          return;
+        }
+        reportAction(verb + " on run " + run + " refused: " +
+          (reply.reason || reply.code) + (reply.reason ? "" : "."));
       })
       .catch(function () {
-        announce(["The action could not be sent."]);
+        reportAction("The action could not be sent.");
+      });
+  }
+
+  /* One sentence, in the live region and in the page's own status line when it has one. */
+  function reportAction(message) {
+    announce([message]);
+    var slot = document.querySelector("[data-action-status]");
+    if (slot) {
+      text(slot, message);
+    }
+  }
+
+  /* `R-OG-56.3`: the pending answers become one bug-fix run; a refusal is shown with its reason
+   * and the answers stay pending. */
+  function launchBugfix() {
+    var refs = (pending.refs || "").split(",").filter(function (ref) { return ref !== ""; });
+    window.fetch("/api/flows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bugfix: true, refs: refs, confirm: true })
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (reply) {
+        if (reply.code === "ok" && reply.run) {
+          reportAction("Bug-fix run " + reply.run + " launched.");
+          window.location.assign("/runs/" + encodeURIComponent(reply.run));
+          return;
+        }
+        reportAction("The bug-fix run was not launched: " + (reply.reason || reply.code));
+      })
+      .catch(function () {
+        reportAction("The bug-fix run could not be sent.");
       });
   }
 
@@ -1490,7 +1601,35 @@
     });
   }
   Array.prototype.forEach.call(document.querySelectorAll("button.action"), function (button) {
+    if (button.closest("tbody[data-runs]")) {
+      return;  /* the rows of the Runs list are rebuilt by the poll: one delegated handler */
+    }
     button.addEventListener("click", function () { openConfirm(button); });
+  });
+  var runsBody = document.querySelector("tbody[data-runs]");
+  if (runsBody) {
+    runsBody.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("button.action") : null;
+      if (button && runsBody.contains(button)) {
+        openConfirm(button);
+      }
+    });
+  }
+  /* `R-OG-54.3`: each state figure of the overview filters the list. */
+  ["filter-active", "filter-completed", "filter-failed", "filter-waiting"].forEach(function (id) {
+    var figure = document.getElementById(id);
+    if (!figure) {
+      return;
+    }
+    figure.addEventListener("click", function () {
+      var select = document.getElementById("runs-state");
+      if (!select) {
+        return;
+      }
+      var key = figure.getAttribute("data-filter-state");
+      select.value = select.value === key ? "all" : key;
+      applyFilter();
+    });
   });
   /* `R-OG-12.2`/`22.1`: the authentication mode is a `<select>` that acts, so it
    * asks for the same one confirmation on change and never on click - opening the

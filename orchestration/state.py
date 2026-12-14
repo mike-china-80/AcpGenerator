@@ -50,6 +50,61 @@ REGISTER_TABLES = ("questions", "question_options", "audit")
 # the family are what a heartbeat compares - never a pid alone, which is reused.
 OWNER_SEPARATOR = "/"
 HEARTBEAT_SECONDS = 60
+#: The audit action that marks answers as launched in a bug-fix run (`R-OG-56.3`); its
+#: `question_ref` names the answers as ``run/attempt/ordinal``, comma-separated.
+BUGFIX_ACTION = "launch-bugfix"
+#: The longest answer text, in UTF-8 bytes.
+ANSWER_TEXT_LIMIT = 4000
+
+
+def launched_answer_refs(db):
+    """The answers a `launch-bugfix` audit row names, read from any connection."""
+
+    launched = set()
+    for row in db.execute(
+        "SELECT question_ref FROM audit WHERE action = ? AND outcome = 'ok'", (BUGFIX_ACTION,)
+    ).fetchall():
+        launched.update(part for part in str(row["question_ref"] or "").split(",") if part)
+    return launched
+
+
+def pending_answer_rows(db):
+    """Answered questions no audit row has launched, with their choice label, oldest first."""
+
+    launched = launched_answer_refs(db)
+    pending = []
+    for row in db.execute(
+        "SELECT * FROM questions WHERE state = 'answered' ORDER BY answered_at, run_id,"
+        " attempt_id, ordinal"
+    ).fetchall():
+        ref = answer_ref(row["run_id"], row["attempt_id"], row["ordinal"])
+        if ref in launched:
+            continue
+        try:
+            given = json.loads(row["answer"] or "{}")
+        except ValueError:
+            given = {}
+        if not isinstance(given, dict):
+            given = {}
+        options = db.execute(
+            "SELECT option_ordinal, label FROM question_options WHERE run_id = ? AND"
+            " attempt_id = ? AND ordinal = ? ORDER BY option_ordinal",
+            (row["run_id"], row["attempt_id"], row["ordinal"])).fetchall()
+        choice = given.get("choice")
+        label = next((o["label"] for o in options if o["option_ordinal"] == choice), None)
+        pending.append({
+            "ref": ref, "run_id": row["run_id"], "attempt_id": row["attempt_id"],
+            "ordinal": row["ordinal"], "question": row["text"], "choice": choice,
+            "choice_label": label, "text": given.get("text", ""),
+            "answered_at": row["answered_at"], "answered_by": row["answered_by"],
+        })
+    return pending
+
+
+def answer_ref(run_id, attempt_id, ordinal):
+    """The one name of an answer in the audit trail and on the page."""
+
+    return f"{run_id}/{attempt_id}/{ordinal}"
 HEARTBEAT_GRACE_SECONDS = 180
 #: How long a heartbeat's stop waits for its thread to leave the loop.
 HEARTBEAT_STOP_SECONDS = 5.0
@@ -1172,6 +1227,14 @@ class Store:
         created = now()
         with self.write():
             for ordinal, text, labels, endorsed in prepared:
+                # `R-OG-55.1`: a step run again must not reopen a question the operator
+                # answered or that was withdrawn - only an open row is rewritten.
+                existing = self.db.execute(
+                    "SELECT state FROM questions WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+                    (run_id, attempt_id, ordinal),
+                ).fetchone()
+                if existing is not None and existing["state"] != "open":
+                    continue
                 self.db.execute(
                     "INSERT OR REPLACE INTO questions"
                     " (run_id, attempt_id, ordinal, text, state, created)"
@@ -1213,6 +1276,81 @@ class Store:
             ).fetchall()
             questions.append({"question": dict(row), "options": [dict(option) for option in options]})
         return questions
+
+    def _question_row(self, run_id, attempt_id, ordinal):
+        row = self.db.execute(
+            "SELECT * FROM questions WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+            (run_id, attempt_id, ordinal),
+        ).fetchone()
+        if row is None:
+            raise WorkflowError("Unknown question.")
+        return row
+
+    def launched_answers(self):
+        """The ``run/attempt/ordinal`` references the `launch-bugfix` audit rows name (`R-OG-56.3`)."""
+
+        return launched_answer_refs(self.db)
+
+    def answer_in_transaction(self, run_id, attempt_id, ordinal, choice, text, actor="operator"):
+        """Record or change one answer (`R-OG-56.1`), inside the caller's transaction.
+
+        The answer is a chosen option, a text, or both; the text is masked **at
+        write** like every other free text of the store. An answer already
+        launched is refused: it is part of a specification and is not changed.
+        """
+
+        from .transcripts import redact  # lazy: `transcripts` imports this module
+
+        row = self._question_row(run_id, attempt_id, ordinal)
+        ref = answer_ref(run_id, attempt_id, ordinal)
+        if row["state"] == "withdrawn":
+            raise WorkflowError("This question was withdrawn.")
+        if ref in self.launched_answers():
+            raise WorkflowError("This answer was already launched.")
+        options = self.db.execute(
+            "SELECT option_ordinal FROM question_options WHERE run_id = ? AND attempt_id = ?"
+            " AND ordinal = ?", (run_id, attempt_id, ordinal)).fetchall()
+        if choice is not None and (
+                isinstance(choice, bool) or not isinstance(choice, int)
+                or choice not in {option["option_ordinal"] for option in options}):
+            raise WorkflowError("The choice is not one of the options of this question.")
+        if text is not None and not isinstance(text, str):
+            raise WorkflowError("The answer text must be text.")
+        text = redact((text or "").strip())
+        if len(text.encode("utf-8")) > ANSWER_TEXT_LIMIT:
+            raise WorkflowError("The answer text is too long.")
+        if choice is None and not text:
+            raise WorkflowError("Choose an option or write a text.")
+        self.db.execute(
+            "UPDATE questions SET state = 'answered', answered_at = ?, answered_by = ?, answer = ?"
+            " WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+            (now(), actor, json.dumps({"choice": choice, "text": text}, ensure_ascii=False),
+             run_id, attempt_id, ordinal),
+        )
+
+    def unanswer_in_transaction(self, run_id, attempt_id, ordinal):
+        """Remove an answer that is not launched yet: the question is open again (`R-OG-56.1`)."""
+
+        row = self._question_row(run_id, attempt_id, ordinal)
+        if row["state"] != "answered":
+            raise WorkflowError("This question has no answer to remove.")
+        if answer_ref(run_id, attempt_id, ordinal) in self.launched_answers():
+            raise WorkflowError("This answer was already launched.")
+        self.db.execute(
+            "UPDATE questions SET state = 'open', answered_at = NULL, answered_by = NULL,"
+            " answer = NULL WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+            (run_id, attempt_id, ordinal),
+        )
+
+    def pending_answers(self):
+        """Answered questions no `launch-bugfix` row names yet, oldest first (`R-OG-56.2`).
+
+        The one reader behind the page and the launch, so the list the operator saw
+        is the list the launch takes. The read-only opener reads the same rows through
+        :func:`pending_answer_rows`.
+        """
+
+        return pending_answer_rows(self.db)
 
     def lock(self, run_id):
         self.run(run_id)
@@ -1266,6 +1404,54 @@ class Store:
         if self.current(run_id) is None:
             raise WorkflowError("This run has already completed.")
         self.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (run_id,))
+
+    def fail(self, run_id):
+        """Mark a run failed (`R-OG-57`), in one transaction.
+
+        The current step and its attempt close as `failed`, the open questions of
+        the run are withdrawn and the usage-wait marker is cleared, so the state
+        word reads `failed` and no count keeps the run as waiting or running.
+        """
+
+        with self.write():
+            self.fail_in_transaction(run_id)
+
+    def fail_in_transaction(self, run_id):
+        """The mark of :meth:`fail`, for a caller that owns the transaction.
+
+        A run with a live attempt is refused (`R-OG-57.2`): stop it first. A run
+        that is already plainly failed (no wait marker, no open question) is
+        refused too, so a second mark writes nothing.
+        """
+
+        step = self.current(run_id)
+        if step is None:
+            raise WorkflowError("This run has already completed.")
+        if step["status"] == "running" and self._worker_is_live(self.attempt(step["current_attempt"])):
+            raise WorkflowError("This run has a live attempt: stop it first.")
+        run = self.run(run_id)
+        open_questions = self.db.execute(
+            "SELECT COUNT(*) FROM questions WHERE run_id = ? AND state = 'open'", (run_id,)
+        ).fetchone()[0]
+        waiting = "resume_at" in run.keys() and run["resume_at"]
+        if step["status"] == "failed" and not waiting and not open_questions and not run["paused"]:
+            raise WorkflowError("This run is already failed.")
+        note = "Marked failed by the operator."
+        if step["current_attempt"] is not None and step["status"] in ("running", "uncertain", "stopped"):
+            self._finish(run_id, step["current_attempt"], "failed", note)
+        elif step["status"] != "failed":
+            attempt_id = self._new_attempt(step, "failed")
+            self.db.execute(
+                "UPDATE attempts SET finished = ?, result = ? WHERE id = ?",
+                (now(), note, attempt_id),
+            )
+        self.db.execute("UPDATE runs SET paused = 0 WHERE id = ?", (run_id,))
+        if "resume_at" in run.keys():
+            self.db.execute("UPDATE runs SET resume_at = NULL WHERE id = ?", (run_id,))
+        self.db.execute(
+            "UPDATE questions SET state = 'withdrawn' WHERE run_id = ? AND state = 'open'",
+            (run_id,),
+        )
 
     def set_waiting(self, run_id, when):
         """Record that the run waits on a usage limit until ``when`` (`R-OG-50.4`)."""
@@ -1601,6 +1787,10 @@ class Store:
             self._resume(run_id)
         elif action == "retry":
             self._retry(run_id, row["step"], bool(row["acknowledged"]))
+        elif action == "fail":
+            self.fail_in_transaction(run_id)
+        elif action in ("answer", "unanswer"):
+            pass  # the caller applies the mutation in this transaction, with its operands
         else:
             raise WorkflowError(f"Unknown token action {action!r}.")
         self.db.execute("UPDATE tokens SET used = 1 WHERE id = ?", (digest,))

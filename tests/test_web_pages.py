@@ -44,7 +44,7 @@ ASSETS = WEB_ROOT / "assets"
 #: The nine page documents of `RD-87`, `I3` and `I5`: pattern, the title the file
 #: must carry, and whether the Auto-refresh toggle belongs on it.
 DOCUMENTS = (
-    ("/", "Orchestrator console", True),
+    ("/", "Runs", True),  # v2.9.2 (R-OG-54.3): the page is titled `Runs`
     ("/runs/{id}", "Run detail", True),
     ("/runs/{id}/steps/{step}", "Step transcript", False),
     ("/questions", "Open questions", True),
@@ -348,7 +348,8 @@ class RefreshToggleTests(unittest.TestCase):
             _status, _headers, questions = running.get("/questions")
             self.assertIn("No open questions.", questions)
             _status, _headers, run_page = running.get(f"/runs/{running.run_ids[0]}")
-            self.assertIn("No open question for this run.", run_page)
+            # `R-OG-54.1`: the run page lists no question; its line is served empty and hidden.
+            self.assertIn("<p class=\"attention\" data-questions-line hidden></p>", run_page)
         finally:
             running.close()
 
@@ -381,7 +382,8 @@ class SameOriginTests(unittest.TestCase):
                 with self.subTest(document=path, reference=reference):
                     self.assertTrue(reference.startswith("/"), reference)
                     self.assertNotIn("://", reference)
-                    status, _h, _b = self.running.get(reference)
+                    # A fragment is the browser's own: only the path is requested.
+                    status, _h, _b = self.running.get(reference.split("#", 1)[0])
                     self.assertEqual(status, 200, reference)
 
     def test_no_document_carries_an_absolute_url_outside_a_comment(self):
@@ -436,7 +438,12 @@ class NoAnswerPathTests(unittest.TestCase):
     CONTROL_DOCUMENTS = ("/launch",)
 
     def test_no_page_carries_an_answer_control(self):
-        """`R-OG-6.2`: no page answers a question - the theme picker is not one.
+        """`R-OG-6.2` as amended by `R-OG-56.1`: only the Questions page answers a question.
+
+        v2.9.2 changed this test: the Questions page now carries one answer form per open
+        question (a text field, its options and a `Save answer` button), so it is the one
+        document where an answer control belongs; every other document still carries none.
+        The theme picker is not an answer.
 
         `I6` puts one `<select>` on every page (`R-OG-18.1`), so the guard is
         aimed at what it is actually about: the count of answer-shaped controls is
@@ -449,6 +456,14 @@ class NoAnswerPathTests(unittest.TestCase):
             with self.subTest(document=path):
                 self.assertNotIn("<form", body)
                 self.assertIn('<select id="theme">', body, "the theme picker is not an answer")
+                if pattern == "/questions":
+                    forms = body.count('data-action="answer"')
+                    self.assertGreaterEqual(forms, 1, "one Save answer per open question")
+                    self.assertEqual(body.count("<textarea"), forms, "one text field per question")
+                    self.assertEqual(body.count("data-answer-text"), forms)
+                    self.assertEqual(body.count("<select"), 1, "the theme picker and no other select")
+                    continue
+                self.assertNotIn('data-action="answer"', body, "only the Questions page answers")
                 if pattern in self.CONTROL_DOCUMENTS:
                     # The launch page carries fields by design, and its one
                     # answer-shaped field is the typed request, enabled since
@@ -503,8 +518,21 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertNotIn('<label for="agent-plan">Agent</label>', stripped)
 
     def test_the_questions_page_says_where_an_answer_goes(self):
+        """`R-OG-56`: the page says it answers, and no longer sends the operator elsewhere.
+
+        v2.9.2 changed this test: it pinned the sentence "nothing is answered from this
+        page", which `R-OG-56` amends. The new sentence is written out here in full.
+        """
+
         _status, _headers, body = self.running.get("/questions")
-        self.assertIn("operator_delegate", body)
+        self.assertIn(
+            "Answer a question by choosing an option or writing a text. The answers are added "
+            "to the next bug-fix specification, shown below; nothing is written in the checkout "
+            "until you launch that run. Remove an answer to change it.",
+            body,
+        )
+        self.assertNotIn("nothing is answered from this page", body)
+        self.assertNotIn("operator_delegate", body)
 
     def test_no_route_accepts_an_answer(self):
         """`R-OG-6.2`, `S1-45`: the mutating rows are actions, and none answers.
@@ -533,12 +561,16 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertNotIn("question", pattern)
 
     def test_the_recommended_marker_renders_on_exactly_one_option(self):
-        """`R-OG-6.1`: one recommended option, on the run page and on the index."""
+        """`R-OG-6.1`, amended by `R-OG-54.1`: the marker is on the Questions page only.
 
-        for path in (f"/runs/{self.run_id}", "/"):
+        v2.9.2 changed this test: the run page and the Runs page no longer list a question
+        or its options, so they carry no marker; the Questions page carries exactly one.
+        """
+
+        for path, count in ((f"/runs/{self.run_id}", 0), ("/", 0), ("/questions", 1)):
             with self.subTest(document=path):
                 _status, _headers, body = self.running.get(path)
-                self.assertEqual(body.count("(recommended)"), 1)
+                self.assertEqual(body.count("(recommended)"), count)
 
 
 class RendererUnitTests(unittest.TestCase):
@@ -561,7 +593,7 @@ class RendererUnitTests(unittest.TestCase):
 
     def test_the_title_slot_is_escaped(self):
         rendered = server.render_document("<title>{{PAGE}}</title>{{NAV}}", "/", "")
-        self.assertIn("<title>Orchestrator console</title>", rendered)
+        self.assertIn("<title>Runs</title>", rendered)
 
     def test_a_named_failure_is_one_plain_sentence(self):
         for sentence in (server.BODY_NOT_FOUND, server.BODY_FORBIDDEN, server.BODY_UNAVAILABLE):

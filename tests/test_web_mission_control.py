@@ -15,6 +15,7 @@ Subjects, each with a plant that reddens its check (`R-OG-49.3`):
   theme, no gradient, glow or glass, motion under `prefers-reduced-motion`.
 """
 
+import inspect
 import re
 import sys
 import unittest
@@ -141,12 +142,23 @@ class MissionControlTests(unittest.TestCase):
         self.assertEqual(payload["overview"]["first"], {"id": self.ids[2], "reason": "has an open question"})
 
     def test_the_executions_show_run_request_agent_model_state_and_duration(self):
+        """`R-OG-54.2`: a run's row shows state, request and id, step and agent, blocker, time.
+
+        v2.9.2 changed this test: the row no longer carries the model, kind or phase columns
+        (the clause names the state, the request and id, the step and agent, what blocks the
+        run, and its time and duration); the model stays in the JSON of the run.
+        """
+
         _s, _h, body = self.running.get("/")
-        row = re.search(rf'<tr data-run-row="{self.ids[0]}">(.*?)</tr>', body, re.S).group(1)
-        for field in ("request", "agent", "model", "state", "duration"):
+        row = re.search(rf'<tr data-run-row="{self.ids[0]}"[^>]*>(.*?)</tr>', body, re.S).group(1)
+        for field in ("state", "request", "step", "agent", "blocker", "created", "duration"):
             self.assertIn(f'data-field="{field}"', row)
+        for gone in ("model", "phase"):
+            self.assertNotIn(f'data-field="{gone}"', row)
         self.assertIn("a finished request", row)
-        self.assertIn("opus-x", row)
+        _status, payload = self.running.json("/api/runs")
+        done = next(r for r in payload["runs"] if r["id"] == self.ids[0])
+        self.assertEqual(done["model"], "opus-x")
 
     # R-OG-48.2 -----------------------------------------------------------------------
     def test_the_map_has_a_node_per_agent_and_model_in_use(self):
@@ -245,6 +257,13 @@ class MissionControlTests(unittest.TestCase):
     def test_the_script_groups_are_the_servers(self):
         for value, _label, words in server.STATE_FILTERS:
             if words is None:
+                continue
+            if value == "waiting":
+                # v2.9.2: `waiting` is the overview's own count (an open question or a waiting
+                # state), which no list of state words can express: the row carries
+                # `data-waiting` and the script filters on that attribute (R-OG-54.3).
+                self.assertIn('waiting: "attribute"', SCRIPT)
+                self.assertIn("data-waiting", inspect.getsource(server.run_row))
                 continue
             found = re.search(rf"{value}: \[([^\]]*)\]", SCRIPT)
             self.assertIsNotNone(found, value)

@@ -88,7 +88,7 @@ from .backends import (
 from .state import (
     Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of, token_prefix,
 )
-from .web import gate, views_json
+from .web import gate, reader, views_json
 
 #: The one endpoint literal for a host with no runtime directory (`RD-271`).
 ENDPOINT_NAME = "service.sock"
@@ -122,8 +122,10 @@ STATE_FILE_NAME = "state.sqlite3"
 #: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
 ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue")
 
-#: The three verbs run control admits (`R-OG-14.3`).
-CONTROL_VERBS = ("stop", "resume", "retry")
+#: The verbs run control admits (`R-OG-14.3`, and `fail` of `R-OG-57`).
+CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer")
+#: The verbs that name one question of the run instead of a step (`R-OG-56.1`).
+ANSWER_VERBS = ("answer", "unanswer")
 
 #: The protocol codes, one vocabulary for both sides.
 OK = "ok"
@@ -698,6 +700,13 @@ def run_control(root, request):
     if verb not in CONTROL_VERBS:
         return {"code": BAD_REQUEST, "reason": "Unknown run-control verb."}
     step = request.get("step")
+    question = None
+    if verb in ANSWER_VERBS:
+        attempt, ordinal = request.get("attempt"), request.get("ordinal")
+        if any(isinstance(item, bool) or not isinstance(item, int) for item in (attempt, ordinal)):
+            return {"code": BAD_REQUEST, "reason": "An answer names a question by its attempt and ordinal."}
+        question = (attempt, ordinal)
+        step = f"{attempt}/{ordinal}"
     if verb == "retry":
         if not isinstance(step, str) or not step:
             return {"code": BAD_REQUEST, "reason": "retry needs a step."}
@@ -714,14 +723,19 @@ def run_control(root, request):
             return {"code": UNKNOWN_RUN, "reason": "Unknown run."}
         try:
             with store.lock(run_id):
+                token_step = step if verb == "retry" or question else None
                 token = store.issue_token(
-                    run_id, verb, step=step if verb == "retry" else None,
+                    run_id, verb, step=token_step,
                     acknowledged=bool(request.get("acknowledge_uncertain")),
                 )
                 with store.write():
-                    store.consume_token_in_transaction(
-                        token, run_id, verb, step=step if verb == "retry" else None
-                    )
+                    store.consume_token_in_transaction(token, run_id, verb, step=token_step)
+                    if verb == "answer":
+                        store.answer_in_transaction(
+                            run_id, question[0], question[1], request.get("choice"),
+                            request.get("text"))
+                    elif verb == "unanswer":
+                        store.unanswer_in_transaction(run_id, question[0], question[1])
                     # `R-OG-16.5`: the stop itself is this transaction, so the pause,
                     # the orphan close and the one `audit` row land together or not
                     # at all. A run whose worker is gone reads `stopped` at once.
@@ -743,10 +757,12 @@ def run_control(root, request):
 
 def _control_code(verb, error):
     text = str(error).lower()
-    if "active worker" in text:
+    if "active worker" in text or "live attempt" in text:
         return BUSY
     if "unknown run" in text:
         return UNKNOWN_RUN
+    if verb in ANSWER_VERBS and "unknown question" in text:
+        return UNKNOWN_STEP
     if verb == "retry" and ("step" in text or "attempt" in text):
         return UNKNOWN_STEP
     return DECLINED
@@ -897,6 +913,13 @@ def launch(root, request, workspace, spawn=None):
     phase = request.get("phase", "dev")
     if phase not in ("dev", "prod"):
         return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
+    bugfix = None
+    if request.get("bugfix") is True:
+        # `R-OG-56.3`: the pending answers become the typed request of one new run.
+        prepared = bugfix_prepare(root, request, workspace)
+        if "code" in prepared:
+            return prepared
+        request, bugfix = prepared["request"], prepared
     try:
         # `R-OG-20.2`/`R-OG-20.3`: the five pickers' choices are validated here,
         # before a spawn, by the same predicate the store applies to a stored pair
@@ -955,6 +978,8 @@ def launch(root, request, workspace, spawn=None):
         except parallel.PlanError as exc:
             return {"code": BAD_REQUEST, "reason": str(exc)}
     argv = [sys.executable, "-m", LAUNCH_MODULE, "start", str(outcome), "--phase", phase]
+    if bugfix:
+        argv.extend(["--commit-spec", bugfix["path"]])
     if not deliver:
         argv.append(LAUNCH_NO_DELIVER)
     if project not in (None, ""):
@@ -991,10 +1016,95 @@ def launch(root, request, workspace, spawn=None):
     # `Error: ` line it prints before a run exists, so it is reported as the launch's
     # reason instead of being read as a run id.
     if run_id.startswith(ERROR_PREFIX):
+        if bugfix:
+            # A refused bug-fix launch leaves nothing behind, and its answers stay pending.
+            Path(outcome).unlink(missing_ok=True)
         return {"code": BAD_REQUEST, "reason": run_id}
     if not run_id:
         return {"code": INTERNAL, "reason": "The launched console printed no run id."}
+    if bugfix:
+        bugfix_record(root, run_id, bugfix["refs"])
     return {"code": OK, "run": run_id, "phase": phase}
+
+
+#: `R-OG-56.3`: the bug-fix specification is a fixed template; only the recorded answers
+#: fill it, and the text is a file, never part of a command line.
+BUGFIX_INTRO = (
+    "This request holds the answers the operator gave to open questions of earlier runs. "
+    "Fix what each answer asks for, and change nothing else."
+)
+REFUSAL_NO_ANSWER = "No answer is pending, so there is nothing to launch."
+REFUSAL_ANSWERS_CHANGED = "The pending answers changed since the page was loaded; reload the page."
+REFUSAL_NO_IDENTITY = "Git has no identity to commit with; set user.name and user.email."
+
+
+def bugfix_text(stamp, pending):
+    """The bug-fix specification: one section per pending answer, in the order shown."""
+
+    lines = [f"# Bug-fix request {stamp}", "", BUGFIX_INTRO, ""]
+    for number, item in enumerate(pending, 1):
+        choice = (f"{item['choice']}. {views_json.mask(item['choice_label'] or '')}"
+                  if item["choice"] is not None else "none")
+        lines += [
+            f"## Answer {number}", "",
+            f"- Run: {item['run_id']}",
+            f"- Question: Q{item['ordinal']} {views_json.question_text(item['question'])}",
+            f"- Choice: {choice}",
+            f"- Text: {item['text'] or 'none'}", "",
+        ]
+    return "\n".join(lines)
+
+
+def bugfix_prepare(root, request, workspace):
+    """The checks and the text of a bug-fix launch, before any child or file exists.
+
+    A refusal returns a coded reply and writes nothing: the answers stay pending.
+    """
+
+    from . import delivery  # lazy: `delivery` is a heavy import
+
+    reading = reader.ReadOnlyStore(Path(root))
+    try:
+        pending = reading.pending_answers()
+    finally:
+        reading.close()
+    if not pending:
+        return {"code": BAD_REQUEST, "reason": REFUSAL_NO_ANSWER}
+    refs = request.get("refs")
+    if refs is not None and (
+            not isinstance(refs, list) or sorted(map(str, refs)) != sorted(i["ref"] for i in pending)):
+        return {"code": BAD_REQUEST, "reason": REFUSAL_ANSWERS_CHANGED}
+    if delivery.is_git_repository(workspace):
+        git = delivery.default_git
+        try:
+            if git(workspace, "status", "--porcelain").stdout.strip():
+                return {"code": BAD_REQUEST, "reason": delivery.REFUSAL_UNCOMMITTED}
+            if git(workspace, "var", "GIT_COMMITTER_IDENT", check=False).returncode != 0:
+                return {"code": BAD_REQUEST, "reason": REFUSAL_NO_IDENTITY}
+        except delivery.DeliveryError as exc:
+            return {"code": BAD_REQUEST, "reason": ERROR_PREFIX + str(exc)}
+    stamp = time.strftime("%Y-%m-%d", time.gmtime()) + "-" + os.urandom(4).hex()
+    branch = request.get("branch")
+    return {
+        "request": dict(request, request=bugfix_text(stamp, pending), spec=None,
+                        branch=branch if branch not in (None, "") else f"task/bugfix-{stamp}"),
+        "path": f"spec/bugfix/{stamp}.md",
+        "refs": [item["ref"] for item in pending],
+    }
+
+
+def bugfix_record(root, run_id, refs):
+    """Name the launched answers in one `launch-bugfix` audit row, so they are not launched again."""
+
+    from .state import BUGFIX_ACTION
+
+    store = Store(Path(root))
+    try:
+        with store.write():
+            store.audit(action=BUGFIX_ACTION, outcome=OK, run_id=run_id,
+                        question_ref=",".join(refs), actor="web")
+    finally:
+        store.close()
 
 
 def _contained_spec(workspace, value):

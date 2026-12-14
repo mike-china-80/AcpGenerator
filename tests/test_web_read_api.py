@@ -74,11 +74,19 @@ class ParityTests(unittest.TestCase):
         status, payload = self.running.json("/api/runs")
         self.assertEqual(status, 200)
         console = [run["id"] for run in self.store.list_runs()]
-        self.assertEqual([row["id"] for row in payload["runs"]], console)
+        # v2.9.2 changed this test (R-OG-54.2): the page lists the runs running or waiting
+        # first, then failed, then completed, newest first in each, so the served order is no
+        # longer the console's creation order. The same runs are served, and the order is the
+        # clause's own, written here from the states and the creation times.
+        self.assertEqual(sorted(row["id"] for row in payload["runs"]), sorted(console))
         self.assertEqual(payload["count"], len(console))
-        # The console's own list prints the same ids, in the same order.
+        rank = {"failed": 1, "needs inspection": 1, "completed": 2}
+        keys = [(rank.get(row["state"], 0), tuple(-ord(c) for c in row["created"]))
+                for row in payload["runs"] if not row["questions"]]
+        self.assertEqual(keys, sorted(keys), "running or waiting, failed, completed; newest first")
+        # The console's own list still prints the same ids, oldest first.
         printed = [line.split("  ")[0] for line in views.runs_text(self.store).splitlines()]
-        self.assertEqual([row["id"] for row in payload["runs"]], printed)
+        self.assertEqual(printed, console)
 
     def test_the_run_list_carries_id_kind_intention_phase_and_date(self):
         _status, payload = self.running.json("/api/runs")
@@ -514,9 +522,13 @@ class OpenerShapeTests(unittest.TestCase):
             if not name.startswith("_") and callable(getattr(type(self.store), name, None))
         } | {"directory"}
 
-    def test_the_public_set_is_the_declared_fourteen_names(self):
+    def test_the_public_set_is_the_declared_fifteen_names(self):
+        """v2.9.2 changed this count 14 -> 15: `pending_answers` is the tenth read name, the
+        one reader of the answers not launched yet that the page and the launch share
+        (R-OG-56.2); it reads and writes nothing."""
+
         self.assertEqual(self.public_names(), set(reader.PUBLIC_NAMES))
-        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 14)
+        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 15)
 
     def test_the_connection_is_private(self):
         self.assertFalse(hasattr(self.store, "db"))
