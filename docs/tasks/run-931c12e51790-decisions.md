@@ -14,7 +14,12 @@ The plan is `docs/plans/run-931c12e51790-plan.md`.
 | RD-5 | Tests that pin earlier markup are changed with the reason in the task note; each new assertion states the new text exactly. | R-OG-53.4, R-OG-58.5. | none |
 | RD-6 | Gemini items not retained (live pill, search move, two-column grid, key entry) stay out. | R-OG-58. | none |
 | RD-7 | I0 writes the `v2.9.2` first row of both mirrors and `S1-64`; the pair is re-pinned in its own commit. No later increment writes under `spec/` or `old_spec/`. | Standing blob-pin rule. | none |
+| RD-8 | The Questions-page poll shows a notice instead of reloading; the page reloads only after the operator's own answer or removal. | The refresh test forbids a reload in the poll; an answer in progress is never lost. | none |
+| RD-9 | The waiting filter reads a `data-waiting` flag; the `kind` stays inside the Run cell; environment and health leave the header below 90 rem. | Smallest change that holds one row at 1024 px. | Show them elsewhere? |
+| RD-10 | The bug-fix pre-check reads through the read-only opener and leaves the "another run" refusal to the child launch. | One owner of that refusal. | none |
+| RD-11 | Tests that count provider controls follow the installed cards of the machine. | A not-installed card has no control (R-OG-58.4); a flat seven would depend on the host. | none |
 
 ## Reservations
 
 - **RS-1** The consultations are not independent (RD-1). Owner: Project Lead. Reopen if a consulted role contradicts the plan.
+- **RS-2** The ITSO verdict on the spec pair is re-issued at the new blob before the next landing. Owner: ITSO. Reopen if the pair is written again.
