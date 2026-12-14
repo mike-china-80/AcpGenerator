@@ -1651,3 +1651,105 @@ every minute.
   leads to a restart or a recorded gap, not to a wait.
 - R-OG-46.4 The behaviour SHALL be covered offline, with a plant that removes the limit and
   reddens a check. *Check:* the plant fails the suite.
+
+### 47. Mission control: one identity for the whole console (R-OG-47)
+
+The operator asks in v2.9.0 for a product with a recognisable identity, mission control crossed
+with industrial instrumentation. The full request is `docs/design/v2.9.0-master-prompt.md`; this
+section and sections 48 to 50 are what the run implements. The interface SHALL be clearly more
+coherent than the earlier attempt at v2.9.0, which added a second layer of rules over the
+existing ones and is not reused.
+
+- R-OG-47.1 For this release the direction of the request supersedes the look of reference R1 of
+  `docs/design/brief.md`: graphite background, dark slate surfaces, a restrained electric blue
+  accent, muted amber for attention, green for success, red for failure, a technical sans-serif
+  and a monospace for identifiers, logs and payloads, from fonts of the host. The brief SHALL be
+  updated to say so. Before the choice the designer SHALL compare three directions (mission
+  control, industrial intelligence, living agent network) and record them in the design note.
+  *Check:* the note holds the three and the choice, and the brief names the new direction.
+- R-OG-47.2 There SHALL be one design system: the tokens and components of `app.css` are
+  revised in place, each defined once, and no page or layer redefines them. The ten themes, the
+  five widths and WCAG 2.2 AA stay (R-OG-18, R-OG-34, R-OG-38.5); the new identity is the default
+  look, dark and light. *Check:* no custom property is defined twice for one theme, and the
+  contrast pairs of every theme pass.
+- R-OG-47.3 A persistent navigation SHALL offer Runs, Launch, Questions, Profiles, Providers and
+  Ollama with the product name, the environment (project and phase), a search over what the
+  console holds, the health of agents, providers and Ollama, and a count of the questions that
+  wait; the current page is unmistakable. *Check:* every page carries it and marks itself.
+- R-OG-47.4 The redesign SHALL keep the existing routes, data, controls, confirmations, content
+  security policy and poll, with no external asset, font or script and no JavaScript framework.
+  It MAY add read-only values computed from the store. A capability of the request that the
+  console does not have SHALL NOT be simulated: it is shown as unavailable or left out, and
+  listed with its reason in the task note. No mock value is shown as real. *Check:* the control
+  census still passes and the note lists each capability of the request as present, added or
+  absent.
+- R-OG-47.5 Cards, borders and shadows SHALL be used only where they separate ideas; no gradient,
+  glow, glass or animation without a meaning, and motion honours `prefers-reduced-motion`.
+  *Check:* the critic's report of R-OG-49 names no decorative element.
+
+### 48. The pages of mission control (R-OG-48)
+
+- R-OG-48.1 The Runs page SHALL open on the state of the whole environment: active, completed,
+  failed and waiting runs, the average duration, and the run that needs the operator first; then
+  the executions with run id, request, agent, model, state and duration, with search and a filter
+  by state. *Check:* on a seeded store each figure equals the store's.
+- R-OG-48.2 The Runs page SHALL offer an Agent Activity Map that the operator can show or hide:
+  one node per agent, model and provider in use, links only for relations the store records,
+  state shown by a word and a shape as well as a colour, failures visible. Activating a node
+  opens an inspection panel with its runs, steps, errors and the link to the transcript. The map
+  SHALL follow the poll of R-OG-41, be usable by keyboard and give the same content as a list at
+  320 px. *Check:* a store changed under a loaded page changes the map within two polls, and a
+  plant that draws a link the store does not record reddens a check.
+- R-OG-48.3 A run's page SHALL let the operator inspect its timeline, the agent's activity and
+  messages, errors, the identifiers and, where the store or the transcript records them, token
+  counts. A value that is not recorded says so. *Check:* each value of the panel is traced to its
+  source in the task note.
+- R-OG-48.4 Launch SHALL read as the configuration of a mission: the few things a first run
+  needs, the advanced settings the console supports collapsed, and a summary of what will run
+  before the launch control, which stays visible at 1024 px. *Check:* the journey budget of
+  R-OG-38.4 does not rise.
+- R-OG-48.5 Questions, Profiles, Providers and Ollama SHALL be redesigned in the same language on
+  what they do today: questions with their run, step and agent beside them; profiles with search
+  and filter and a sectioned view; providers with status, models and last check, keys masked;
+  Ollama with server state, models, sizes and the actions it has, local inference distinct from
+  cloud. *Check:* every value shown before this release is still shown.
+
+### 49. Independent design criticism and quality assurance (R-OG-49)
+
+- R-OG-49.1 Three separate roles SHALL carry the work: the designer and developer who build, a
+  design critic in a fresh context who sees only the rendered PNGs and the intended direction,
+  never the code or the earlier discussion, and the tester as quality assurance (R-OG-42.1). No
+  role approves its own work. *Check:* the design note names the three and quotes the critic's
+  brief.
+- R-OG-49.2 There SHALL be at least two rounds: capture, critique (score out of 10 on identity,
+  composition, typography, hierarchy, spacing, clarity, consistency, usability, technical
+  credibility and signs of generic generated design; the five worst weaknesses and their
+  corrections), correction, new capture, comparison. The target is 9 out of 10; after three
+  rounds the run records the score and what remains and goes on. *Check:* the note holds each
+  round with its PNGs, its score and its five weaknesses.
+- R-OG-49.3 The redesign SHALL be covered offline: the existing page, control, journey, hygiene
+  and contrast tests stay green or are changed with the reason recorded, and new tests cover the
+  map, the filter and the inspection panel. *Check:* the full suite passes.
+
+### 50. Resume by itself after a usage limit (R-OG-50)
+
+On 2026-12-13 a run of v2.8.0 met "You've hit your 5-hour limit · resets 1am (Europe/Brussels)",
+stopped as R-OG-37.1 asks, and nobody resumed it at 1am. This section amends R-OG-37.1.
+
+- R-OG-50.1 When a step reports a usage limit with a time of reset, the console SHALL wait until
+  that time and run the step again by itself, spending no retry of `--max-retries`. It SHALL
+  print the time it will resume and keep its heartbeat while it waits. *Check:* with a fake clock
+  and a stub agent, the step runs again after the reset and not before, and the run completes.
+- R-OG-50.2 It SHALL read the reset forms the agents give: `resets 1am (Europe/Brussels)`,
+  `resets Dec 14, 1am (Europe/Brussels)` and a `usage_limit` error carrying `resetAt` in ISO
+  8601 (`out of ... allowance`). A named zone the host cannot resolve falls back to the host's
+  local time, and the console says so. A limit with no readable time stops the run as R-OG-37.1
+  describes. *Check:* one synthetic fixture per form, across midnight and a change of year.
+- R-OG-50.3 A reset further than a bound SHALL stop the run and name the time instead of
+  waiting. The bound is 24 hours by default, set by `--max-limit-wait` (seconds; 0 never waits).
+  *Check:* a reset in three weeks stops the run at once.
+- R-OG-50.4 The waiting state and the resume time SHALL be shown by `status` and on the run page,
+  and a stop request ends the wait. R-OG-37.2 stays: the notice never overwrites the plan.
+  *Check:* both show the time, and a stop during the wait returns without running the step.
+- R-OG-50.5 The behaviour SHALL be covered offline, with a plant that retries before the reset
+  and one that never resumes, each reddening a check. *Check:* both plants fail the suite.
