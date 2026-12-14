@@ -11,6 +11,10 @@ Nothing blocks in `dev` (`agents/team_lead.md` rule 10). Answers the operator wr
 | D5 | A zone the host cannot resolve falls back to the host's local time and the console says so. | R-OG-50.2. | None. |
 | D6 | "Pending" in the Runs overview = waiting for the operator or waiting on a usage limit. | Single definition of waiting. | None. |
 | D7 | Absent capabilities (token counts per run unless recorded, profile editing, per-launch inference parameters, ACP request inspection, true streaming) are shown as unavailable or left out. | R-OG-47.4. | None. |
+| D8 | Provider nodes on the Agent Activity Map come from the console's selected-provider choice and carry no links. | No table records which provider served a step; drawing a link would invent data. | Record the provider per step so the map can link it? |
+| D9 | `waiting_until` treats a `resume_at` more than 300 s in the past as stale and shows no waiting state. | A crashed wait must not show "waiting" forever. | None. |
+| D10 | The navigation search is a JS-driven input, not a form; the theme picker moves to the footer. | The web tier forbids `<form>`; keeps the nav-controls budget. | None. |
+| D11 | The run page shows token counts as "not recorded". | The store keeps none (D7). | Record token counts per step? |
 
 ## Reservations
 
