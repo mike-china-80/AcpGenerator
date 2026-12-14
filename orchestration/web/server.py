@@ -678,7 +678,7 @@ def failed_step_slot(run_id, step):
         return '<p class="attention" data-failed-step hidden></p>'
     return (
         '<p class="attention" data-failed-step>'
-        f'<a data-action="open-failed" href="/runs/{_escape(run_id)}/steps/'
+        f'<a data-journey="open-failed" href="/runs/{_escape(run_id)}/steps/'
         f'{_escape(step["name"])}">Step {_escape(step["name"])} failed: read why</a></p>'
     )
 
@@ -1594,7 +1594,7 @@ def question_section(question):
     run_id = _escape(question["run_id"])
     lines = [
         f'<section class="question" data-question="{run_id}/{_escape(question["ordinal"])}">',
-        f'<h3>Questions for <a data-action="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
+        f'<h3>Questions for <a data-journey="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
         f"<h4>Q{_escape(question['ordinal'])} {_escape(question['text'])}</h4>",
         "<ol>",
     ]

@@ -1,5 +1,7 @@
 # Visual refresh of Launch, Runs and Providers (v2.8.0; R-OG-38, R-OG-42)
 
+Derived from: ### D.22 The console's themes and its run page (R-OG-18, R-OG-19)
+
 Start: `docs/design/brief.md`. Each decision names the brief section or reference it follows
 (R1 AgentOS look; R2 workflow node editor, R3 IBM ACP, R4 AWS numbered calls for the run page).
 Images: `python tools/shoot.py --pages /,/launch,/providers,/runs/{run} --themes light,dark-high-contrast

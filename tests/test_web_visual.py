@@ -15,16 +15,27 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
-for _entry in (REPO_ROOT, TESTS_DIR, REPO_ROOT / "tools"):
+for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-import shoot  # noqa: E402
+import importlib.util  # noqa: E402
+
 import support  # noqa: E402,F401
 import support.seed_orchestration as seeder  # noqa: E402
 from orchestration import state  # noqa: E402
 from orchestration.web import server  # noqa: E402
-from test_web_themes import CSS, block_tokens, contrast, theme_blocks  # noqa: E402
+
+_SPEC = importlib.util.spec_from_file_location("shoot_tool", REPO_ROOT / "tools" / "shoot.py")
+shoot = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(shoot)
+
+_THEMES_SPEC = importlib.util.spec_from_file_location(
+    "themes_tool", TESTS_DIR / "test_web_themes.py")
+themes = importlib.util.module_from_spec(_THEMES_SPEC)
+_THEMES_SPEC.loader.exec_module(themes)
+CSS, block_tokens, contrast, theme_blocks = (
+    themes.CSS, themes.block_tokens, themes.contrast, themes.theme_blocks)
 
 NOTE = REPO_ROOT / "docs" / "design" / "visual-refresh.md"
 APP_JS = (REPO_ROOT / "orchestration" / "web" / "assets" / "app.js").read_text(encoding="utf-8")

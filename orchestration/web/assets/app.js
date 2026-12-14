@@ -330,7 +330,7 @@
     section.setAttribute("data-question", key);
     var heading = element("h3", "", "Questions for ");
     var runLink = element("a", "", question.run_id);
-    runLink.setAttribute("data-action", "open-run");
+    runLink.setAttribute("data-journey", "open-run");
     runLink.setAttribute("href", "/runs/" + encodeURIComponent(question.run_id));
     heading.appendChild(runLink);
     section.appendChild(heading);
@@ -479,7 +479,7 @@
     if (!link || link.getAttribute("href") !== href) {
       slot.textContent = "";
       link = element("a", "", "Step " + failed.name + " failed: read why");
-      link.setAttribute("data-action", "open-failed");
+      link.setAttribute("data-journey", "open-failed");
       link.setAttribute("href", href);
       slot.appendChild(link);
     }

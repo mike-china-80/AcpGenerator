@@ -90,7 +90,8 @@ EXPECTED = {
     "/ollama": 4,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
-    "/launch": 51,
+    # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
+    "/launch": 52,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

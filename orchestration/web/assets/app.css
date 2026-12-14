@@ -697,7 +697,7 @@ button.action:disabled {
   background: var(--tint-info);
   color: var(--ink);
   font-size: var(--text-sm);
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .chip::before,

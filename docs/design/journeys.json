@@ -12,14 +12,14 @@
       "id": "see-which-run-needs-me",
       "task": "I want to see which run waits for my answer, so that I open it first.",
       "page": "/",
-      "primary_action": "data-action=open-run",
+      "primary_action": "data-journey=open-run",
       "controls_before": {"current": 9, "target": 4}
     },
     {
       "id": "read-why-a-step-failed",
       "task": "I want to read why a step failed, so that I decide what to do.",
       "page": "/runs/{id}",
-      "primary_action": "data-action=open-failed",
+      "primary_action": "data-journey=open-failed",
       "controls_before": {"current": 9, "target": 9}
     },
     {
