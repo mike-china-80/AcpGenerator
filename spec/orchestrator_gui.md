@@ -1952,3 +1952,25 @@ and offers the modes `default`, `accept-edits`, `auto` and `plan`.
   command asked in a read-only step is refused; an older store opens and keeps its runs.
 - R-OG-61.4 A missing sign-in or an exhausted quota SHALL be reported as such, and the usage
   limit follows R-OG-50. *Check:* one synthetic fixture for each.
+
+### 62. Launch shows what will run by default (R-OG-62)
+
+On the Launch page the operator cannot see the defaults: the summary says `6 choices set`, and
+`Apply to all five steps` leaves every per-step selector in place. This section amends R-OG-20
+and R-OG-60.1.
+
+- R-OG-62.1 The agent and model of the run SHALL be chosen once, in the main part of the form,
+  before `Advanced`, already filled with the default and naming it, for example
+  `claude · sonnet (default)`. Every other field with a default shows its value (spec file,
+  phase, developers at once, delivery, the branch the console would derive). *Check:* the served
+  page names each default without opening `Advanced`.
+- R-OG-62.2 All steps use that pair by default and no per-step selector is shown: there is one
+  choice. Turning `Same model for all steps` off reveals the per-step selectors, each showing the
+  value it starts from; turning it on again hides them and drops their values. *Check:* with it
+  on, the form holds one agent and model selector and the launch gives that pair to every step.
+- R-OG-62.3 `What will run` SHALL name the agent and model of each step, grouped when they are
+  the same (`all five steps: claude · sonnet`), and never a count of choices or `the defaults of
+  each step`. A model the agent chooses itself is said so, with the agent's name. *Check:* for a
+  default launch and for one with a step changed, the summary names the pairs the run records.
+- R-OG-62.4 The page SHALL carry its title `Launch a run` once. *Check:* the served page holds
+  one such heading.

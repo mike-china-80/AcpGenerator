@@ -1972,3 +1972,28 @@ modèles et offre les modes `default`, `accept-edits`, `auto` et `plan`.
   refusée ; un ancien store s'ouvre et garde ses runs.
 - R-OG-61.4 Une connexion absente ou un quota épuisé SHALL être signalés comme tels, et la limite
   d'usage suit R-OG-50. *Check* : une fixture synthétique pour chacun.
+
+### 62. Launch montre ce qui va s'exécuter par défaut (R-OG-62)
+
+Sur la page Launch, l'opérateur ne voit pas les valeurs par défaut : le résumé dit
+`6 choices set`, et `Apply to all five steps` laisse tous les sélecteurs par étape en place.
+Cette section amende R-OG-20 et R-OG-60.1.
+
+- R-OG-62.1 L'agent et le modèle du run SHALL être choisis une seule fois, dans la partie
+  principale du formulaire, avant `Advanced`, déjà remplis avec la valeur par défaut et la
+  nommant, par exemple `claude · sonnet (default)`. Tout autre champ ayant une valeur par défaut
+  la montre (fichier de spécification, phase, développeurs en parallèle, livraison, branche que
+  la console déduirait). *Check* : la page servie nomme chaque valeur par défaut sans ouvrir
+  `Advanced`.
+- R-OG-62.2 Toutes les étapes utilisent ce couple par défaut et aucun sélecteur par étape n'est
+  montré : il y a un seul choix. Décocher `Same model for all steps` fait apparaître les
+  sélecteurs par étape, chacun montrant la valeur dont il part ; le recocher les masque et
+  abandonne leurs valeurs. *Check* : coché, le formulaire porte un seul sélecteur d'agent et de
+  modèle et le lancement donne ce couple à chaque étape.
+- R-OG-62.3 `What will run` SHALL nommer l'agent et le modèle de chaque étape, regroupés quand
+  ils sont identiques (`all five steps: claude · sonnet`), et jamais un nombre de choix ni
+  `the defaults of each step`. Un modèle que l'agent choisit lui-même est dit tel, avec le nom de
+  l'agent. *Check* : pour un lancement par défaut et pour un autre avec une étape modifiée, le
+  résumé nomme les couples que le run enregistre.
+- R-OG-62.4 La page SHALL porter son titre `Launch a run` une seule fois. *Check* : la page
+  servie contient un seul titre de ce texte.
