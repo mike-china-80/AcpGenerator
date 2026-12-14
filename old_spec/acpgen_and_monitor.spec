@@ -4387,6 +4387,26 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     - The release pair is written by this release, so its blob pin moves and the ITSO
       verdict is re-issued at the new blobs before the next landing.
 
+64. **S1-64 - release `v2.9.2`.** The release version moves to `v2.9.2`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request implements sections 54 to 58 of that specification: the Runs page shows the
+    runs and no question (`R-OG-54`), the Questions page holds open questions only
+    (`R-OG-55`), a question is answered from the page and the pending answers launch a
+    bug-fix run (`R-OG-56`, amending the rule that nothing is answered from the page),
+    a run is marked failed (`R-OG-57`), and the retained points of the Gemini review of
+    the Runs and Providers pages (`R-OG-58`). The pair is re-pinned in its own commit
+    after this write (`R-OG-25.2`).
+
+    End-of-run record (`AGENTS.md`, "End-of-run authority documentation"):
+
+    - The ACP flow is unchanged (§20 states it) and so are the twelve role profiles of
+      `agents/`, `operator_delegate` among them.
+    - The orchestrator console is Part D as before; it now answers questions from the
+      page through the write service (`R-OG-56`) and marks a run failed from the
+      command line, the Runs page and a run's page (`R-OG-57`).
+    - The release pair is written by this release, so its blob pin moves and the ITSO
+      verdict is re-issued at the new blobs before the next landing.
+
 
 Two consequences worth stating once, because they are easy to lose:
 
