@@ -478,7 +478,7 @@ footer {
 }
 
 .finder input {
-  inline-size: 13rem;
+  inline-size: 15rem;
   max-inline-size: 100%;
 }
 
@@ -780,7 +780,8 @@ details.card > summary {
 }
 
 .chip::before,
-[data-state-for]::before {
+[data-state-for]::before,
+.label[data-status]::before {
   content: "";
   flex: none;
   inline-size: 0.625rem;
@@ -809,7 +810,6 @@ details.card > summary {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-[data-status="pending"]::before,
 [data-status="waiting for you"]::before,
 [data-status="waiting"]::before,
 [data-status="waiting for usage limit"]::before,
@@ -1006,8 +1006,9 @@ p.estimate {
   font-weight: 400;
 }
 
-.strip .first {
-  font-size: var(--text-md);
+.strip .first,
+.strip .avg {
+  font-size: var(--text-lg);
 }
 
 .toolbar {
@@ -1055,6 +1056,7 @@ p.estimate {
 .map {
   display: block;
   width: 100%;
+  max-inline-size: 48rem;
   height: auto;
 }
 
@@ -1272,6 +1274,27 @@ p.estimate {
 .card-steps table td[data-field="attempts"]::before { content: "Attempts "; color: var(--muted); }
 .card-steps table td[data-field="duration"]::before { content: "Duration "; color: var(--muted); }
 .card-steps table td[data-field="started"]::before { content: "Started "; color: var(--muted); }
+.card-steps table td[data-field="finished"]::before { content: "Ended "; color: var(--muted); }
+
+.card-inspect dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.card-inspect dt {
+  color: var(--muted);
+}
+
+.card-inspect dd {
+  margin: 0;
+}
+
+.card-inspect ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+}
 
 .not-recorded {
   color: var(--muted);

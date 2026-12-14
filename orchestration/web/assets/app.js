@@ -154,10 +154,21 @@
    * (`R-OG-41.3`). A field absent from these tables is a field the poll leaves
    * stale, which `tests/test_web_refresh.py` forbids. */
   var RUN_FIELDS = {
+    request: function (run) { return run.request; },
+    agent: function (run) { return run.agent; },
+    model: function (run) { return run.model; },
     kind: function (run) { return run.kind; },
     phase: function (run) { return run.phase; },
     state: function (run) { return run.state; },
+    duration: function (run) {
+      return run.duration === null || run.duration === undefined
+        ? "not finished" : run.duration + " s";
+    },
     created: function (run) { return run.created; }
+  };
+  var RUN_LABELS = {
+    request: "Request", agent: "Agent", model: "Model", duration: "Duration",
+    kind: "Kind", phase: "Phase", created: "Created"
   };
   var STEP_FIELDS = {
     current: function (step) { return step.current ? "(current)" : ""; },
@@ -172,6 +183,7 @@
         ? "not finished" : step.duration + " s";
     },
     started: function (step) { return { time: step.started }; },
+    finished: function (step) { return { time: step.finished }; },
     choice: function (step) { return step.choice_text || "not recorded"; }
   };
   var TASK_FIELDS = {
@@ -253,11 +265,20 @@
   function buildRunRow(run) {
     var row = document.createElement("tr");
     var first = document.createElement("td");
+    first.className = "id";
+    first.setAttribute("data-label", "Run");
     var link = element("a", "", run.id);
     link.setAttribute("href", "/runs/" + encodeURIComponent(run.id));
     first.appendChild(link);
     row.appendChild(first);
-    fieldCells(row, ["kind", "phase", "state", "created"]);
+    fieldCells(row, ["request", "agent", "model", "state", "duration", "kind", "phase", "created"]);
+    Object.keys(RUN_LABELS).forEach(function (name) {
+      var cell = row.querySelector('[data-field="' + name + '"]');
+      cell.setAttribute("data-label", RUN_LABELS[name]);
+      if (name === "duration") {
+        cell.className = "num";
+      }
+    });
     row.querySelector('[data-field="state"]').setAttribute("data-state-for", run.id);
     return row;
   }
@@ -274,7 +295,7 @@
     marker.setAttribute("data-field", "current");
     first.appendChild(marker);
     row.appendChild(first);
-    fieldCells(row, ["status", "attempts", "duration", "started", "choice"]);
+    fieldCells(row, ["status", "attempts", "duration", "started", "finished", "choice"]);
     row.querySelector('[data-field="status"]').setAttribute("data-state-for", key);
     row.querySelector('[data-field="choice"]').setAttribute("data-choice-for", key);
     return row;
@@ -334,6 +355,8 @@
     runLink.setAttribute("href", "/runs/" + encodeURIComponent(question.run_id));
     heading.appendChild(runLink);
     section.appendChild(heading);
+    section.appendChild(element("p", "who", "run " + question.run_id + " \u00b7 step " +
+      (question.step || "not recorded") + " \u00b7 agent " + (question.agent || "not recorded")));
     section.appendChild(element("h4", "", "Q" + question.ordinal + " " + question.text));
     var list = document.createElement("ol");
     (question.options || []).forEach(function (option) {
@@ -387,7 +410,34 @@
     });
   }
 
+  /* The count beside "Questions" in the navigation follows the register (`R-OG-47.3`). */
+  function patchBadge(count) {
+    var link = document.querySelector('nav a[href="/questions"]');
+    if (!link) {
+      return;
+    }
+    var badge = link.querySelector("[data-open-questions-badge]");
+    if (!count) {
+      if (badge) {
+        link.removeChild(badge);
+      }
+      return;
+    }
+    if (!badge) {
+      badge = element("span", "badge");
+      badge.setAttribute("data-open-questions-badge", "");
+      badge.appendChild(document.createTextNode(""));
+      badge.appendChild(element("span", "sr", " waiting"));
+      link.appendChild(document.createTextNode(" "));
+      link.appendChild(badge);
+    }
+    if (badge.firstChild.nodeValue !== String(count)) {
+      badge.firstChild.nodeValue = String(count);
+    }
+  }
+
   function patchQuestionCount(count) {
+    patchBadge(count);
     var slot = document.querySelector("[data-open-questions]");
     var changes = [];
     if (slot) {
@@ -446,10 +496,13 @@
   }
 
   function applyRuns(payload) {
+    patchOverview(payload.overview);
+    patchMap(payload.map);
     var body = document.querySelector("tbody[data-runs]");
     if (body) {
       reconcileRows(body, "data-run-row", payload.runs,
         function (run) { return run.id; }, buildRunRow, RUN_FIELDS);
+      applyFilter();
     }
     return applyStates(payload.runs.map(function (run) {
       return { key: run.id, state: run.state };
@@ -581,6 +634,366 @@
       timer = null;
     }
   }
+
+
+  /* ---- The Runs page: figures, filter, search and the Agent Activity Map ------------ */
+
+  var lastMap = null;
+  var STATE_GROUPS = {
+    all: null,
+    active: ["running", "stop requested"],
+    completed: ["completed"],
+    failed: ["failed", "needs inspection"],
+    waiting: ["awaiting approval", "waiting for usage limit", "waiting for you"]
+  };
+
+  /* The figures of the strip are the store's own counts; the poll writes them as text. */
+  function patchOverview(overview) {
+    if (!overview) {
+      return;
+    }
+    ["active", "completed", "failed", "waiting"].forEach(function (name) {
+      text(document.querySelector('[data-overview="' + name + '"]'), String(overview[name]));
+    });
+    text(document.querySelector('[data-overview="average"]'),
+      overview.average_duration === null || overview.average_duration === undefined
+        ? "none completed" : overview.average_duration + " s");
+    var cell = document.querySelector("[data-overview-first]");
+    if (!cell) {
+      return;
+    }
+    var link = cell.querySelector("a");
+    var first = overview.first;
+    if (first && link && link.getAttribute("href") === "/runs/" + encodeURIComponent(first.id)) {
+      text(cell.querySelector(".unit"), first.reason);
+      return;
+    }
+    while (cell.firstChild) {
+      cell.removeChild(cell.firstChild);
+    }
+    if (first) {
+      link = element("a", "", first.id);
+      link.setAttribute("data-journey", "open-run");
+      link.setAttribute("data-needs-first", "");
+      link.setAttribute("href", "/runs/" + encodeURIComponent(first.id));
+      cell.appendChild(link);
+      cell.appendChild(document.createTextNode(" "));
+      cell.appendChild(element("span", "unit", first.reason));
+    } else {
+      var none = element("span", "unit", "nothing waits for you");
+      none.setAttribute("data-needs-first", "");
+      cell.appendChild(none);
+    }
+  }
+
+  /* The filter keeps a row when it holds the typed words and its state is in the chosen group. */
+  function applyFilter() {
+    var input = document.getElementById("runs-filter");
+    var select = document.getElementById("runs-state");
+    var body = document.querySelector("tbody[data-runs]");
+    if (!input || !body) {
+      return;
+    }
+    var needle = input.value.toLowerCase().split(/\s+/).join(" ").trim();
+    var group = select ? STATE_GROUPS[select.value] : null;
+    var shown = 0;
+    var rows = body.querySelectorAll("tr[data-run-row]");
+    Array.prototype.forEach.call(rows, function (row) {
+      var cell = row.querySelector('[data-field="state"]');
+      var haystack = row.textContent.toLowerCase().split(/\s+/).join(" ");
+      var keep = (!needle || haystack.indexOf(needle) !== -1) &&
+        (!group || (cell && group.indexOf(cell.getAttribute("data-status")) !== -1));
+      if (keep) {
+        row.removeAttribute("data-row-hidden");
+        shown += 1;
+      } else {
+        row.setAttribute("data-row-hidden", "");
+      }
+    });
+    var note = document.querySelector("[data-filter-empty]");
+    if (note) {
+      note.hidden = shown !== 0 || rows.length === 0;
+    }
+  }
+
+  function svgNode(parent, tag, attributes) {
+    var node = document.createElementNS(parent.namespaceURI, tag);
+    Object.keys(attributes || {}).forEach(function (name) {
+      node.setAttribute(name, String(attributes[name]));
+    });
+    return node;
+  }
+
+  function shapeNode(parent, state, cx, cy) {
+    var shape;
+    if (state === "running") {
+      shape = svgNode(parent, "circle", { cx: cx, cy: cy, r: 5 });
+    } else if (state === "passed") {
+      shape = svgNode(parent, "rect", { x: cx - 5, y: cy - 5, width: 10, height: 10 });
+    } else if (state === "failed") {
+      shape = svgNode(parent, "polygon", {
+        points: cx + "," + (cy - 6) + " " + (cx + 6) + "," + (cy + 5) + " " + (cx - 6) + "," + (cy + 5)
+      });
+    } else if (state === "waiting") {
+      shape = svgNode(parent, "polygon", {
+        points: cx + "," + (cy - 6) + " " + (cx + 6) + "," + cy + " " + cx + "," + (cy + 6) +
+          " " + (cx - 6) + "," + cy
+      });
+    } else {
+      shape = svgNode(parent, "circle", { cx: cx, cy: cy, r: 4.5 });
+    }
+    shape.setAttribute("class", "shape");
+    return shape;
+  }
+
+  function nodeSummary(node) {
+    return node.state + " \u00b7 " + node.runs.length + " run" + (node.runs.length === 1 ? "" : "s");
+  }
+
+  function link(href, label) {
+    var anchor = element("a", "", label);
+    anchor.setAttribute("href", href);
+    return anchor;
+  }
+
+  /* The inspection of a node: its runs, steps, errors and the link of each transcript. */
+  function buildDetail(node) {
+    var list = document.createElement("dl");
+    var add = function (name, content) {
+      list.appendChild(element("dt", "", name));
+      var value = document.createElement("dd");
+      value.appendChild(content);
+      list.appendChild(value);
+    };
+    add("State", document.createTextNode(node.state));
+    var runs = document.createElement("span");
+    node.runs.forEach(function (run) {
+      runs.appendChild(link("/runs/" + encodeURIComponent(run), run));
+      runs.appendChild(document.createTextNode(" "));
+    });
+    add("Runs", node.runs.length ? runs : document.createTextNode("none"));
+    var steps = document.createElement("ul");
+    node.steps.forEach(function (step) {
+      var item = document.createElement("li");
+      item.appendChild(link("/runs/" + encodeURIComponent(step.run) + "/steps/" +
+        encodeURIComponent(step.step), step.run + " " + step.step));
+      item.appendChild(document.createTextNode(" " + step.status));
+      steps.appendChild(item);
+    });
+    add("Steps", steps);
+    var errors = document.createElement("ul");
+    node.errors.forEach(function (error) {
+      var item = document.createElement("li");
+      item.appendChild(link("/runs/" + encodeURIComponent(error.run) + "/steps/" +
+        encodeURIComponent(error.step), error.run + " " + error.step));
+      item.appendChild(document.createTextNode(": " + error.text));
+      errors.appendChild(item);
+    });
+    if (!node.errors.length) {
+      errors.appendChild(element("li", "", "none recorded"));
+    }
+    add("Errors", errors);
+    return list;
+  }
+
+  function fillNode(group, node) {
+    var cy = node.y + Math.floor(node.h / 2);
+    group.setAttribute("data-status", node.state);
+    group.setAttribute("aria-label", node.kind + " " + node.label + ", " + nodeSummary(node));
+    var box = group.querySelector("rect.box");
+    if (!box) {
+      box = svgNode(group, "rect", { "class": "box", rx: 6 });
+      group.appendChild(box);
+    }
+    box.setAttribute("x", node.x);
+    box.setAttribute("y", node.y);
+    box.setAttribute("width", node.w);
+    box.setAttribute("height", node.h);
+    var shape = group.querySelector(".shape");
+    if (shape) {
+      group.removeChild(shape);
+    }
+    group.appendChild(shapeNode(group, node.state, node.x + 18, cy));
+    var labels = group.querySelectorAll("text");
+    var name = labels[0] || group.appendChild(svgNode(group, "text", {}));
+    var state = labels[1] || group.appendChild(svgNode(group, "text", { "class": "state" }));
+    name.setAttribute("x", node.x + 34);
+    name.setAttribute("y", cy - 2);
+    state.setAttribute("x", node.x + 34);
+    state.setAttribute("y", cy + 13);
+    text(name, node.label);
+    text(state, nodeSummary(node));
+  }
+
+  function nodeGroup(svg, node) {
+    var found = null;
+    Array.prototype.forEach.call(svg.querySelectorAll("g.map-node"), function (group) {
+      if (found === null && group.getAttribute("data-node") === node.id) {
+        found = group;
+      }
+    });
+    if (!found) {
+      found = svgNode(svg, "g", { "class": "map-node", role: "button", tabindex: 0,
+        "aria-pressed": "false", "data-node": node.id });
+      svg.appendChild(found);
+    }
+    return found;
+  }
+
+  /* The map follows the store: nodes are kept by id and patched, a node that is gone is
+   * removed, lines are redrawn, and the open inspection is rebuilt from the same data. */
+  function patchMap(map) {
+    var box = document.querySelector("[data-map]");
+    if (!box || !map) {
+      return;
+    }
+    lastMap = map;
+    var svg = box.querySelector("[data-map-svg]");
+    var empty = box.querySelector("[data-map-empty]");
+    if (empty) {
+      empty.hidden = map.nodes.length > 0;
+    }
+    if (svg) {
+      svg.hidden = map.nodes.length === 0;
+      svg.setAttribute("viewBox", "0 0 " + map.width + " " + map.height);
+      Array.prototype.forEach.call(svg.querySelectorAll("text.map-col, path.map-link"), function (old) {
+        svg.removeChild(old);
+      });
+      var first = svg.firstChild;
+      map.columns.forEach(function (column) {
+        var title = svgNode(svg, "text", { "class": "map-col", x: column.x, y: 14 });
+        title.textContent = column.title + (column.more ? " (+" + column.more + " more)" : "");
+        svg.insertBefore(title, first);
+      });
+      map.links.forEach(function (edge) {
+        var path = svgNode(svg, "path", { "class": "map-link", d: edge.d,
+          "data-status": edge.state, "data-from": edge.from, "data-to": edge.to });
+        svg.insertBefore(path, first);
+      });
+      var wanted = {};
+      map.nodes.forEach(function (node) {
+        wanted[node.id] = true;
+        fillNode(nodeGroup(svg, node), node);
+      });
+      Array.prototype.forEach.call(svg.querySelectorAll("g.map-node"), function (group) {
+        if (!wanted[group.getAttribute("data-node")]) {
+          svg.removeChild(group);
+        }
+      });
+    }
+    var items = box.querySelector("[data-map-list]");
+    if (items) {
+      while (items.firstChild) {
+        items.removeChild(items.firstChild);
+      }
+      map.nodes.forEach(function (node) {
+        var item = document.createElement("li");
+        item.setAttribute("data-node-item", node.id);
+        var chip = element("span", "chip", node.kind + " " + node.label);
+        chip.setAttribute("data-status", { waiting: "waiting for you", passed: "completed" }[node.state] || node.state);
+        item.appendChild(chip);
+        item.appendChild(buildDetail(node));
+        items.appendChild(item);
+      });
+    }
+    showInspection(box);
+  }
+
+  /* The open node's panel, rebuilt from the latest map; closed when its node is gone. */
+  function showInspection(box) {
+    var panel = box.querySelector("[data-inspect]");
+    var selected = box.getAttribute("data-selected");
+    var node = null;
+    if (selected && lastMap) {
+      lastMap.nodes.forEach(function (item) {
+        if (item.id === selected) {
+          node = item;
+        }
+      });
+    }
+    Array.prototype.forEach.call(box.querySelectorAll("g.map-node"), function (group) {
+      group.setAttribute("aria-pressed", node && group.getAttribute("data-node") === node.id ? "true" : "false");
+    });
+    if (!panel) {
+      return;
+    }
+    while (panel.firstChild) {
+      panel.removeChild(panel.firstChild);
+    }
+    if (!node) {
+      panel.hidden = true;
+      return;
+    }
+    panel.appendChild(element("h3", "", node.kind + " " + node.label));
+    panel.appendChild(buildDetail(node));
+    panel.hidden = false;
+  }
+
+  function chooseNode(group) {
+    var box = document.querySelector("[data-map]");
+    var id = group.getAttribute("data-node");
+    box.setAttribute("data-selected", box.getAttribute("data-selected") === id ? "" : id);
+    if (lastMap) {
+      showInspection(box);
+      announce([box.getAttribute("data-selected")
+        ? "Inspecting " + id + "." : "Inspection of " + id + " closed."]);
+      return;
+    }
+    getJson("/api/runs").then(function (payload) {
+      patchMap(payload.map);
+    }).catch(function () {
+      announce(["The map could not be read; try again."]);
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var group = event.target.closest ? event.target.closest("g.map-node") : null;
+    if (group) {
+      chooseNode(group);
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    var group = event.target.closest ? event.target.closest("g.map-node") : null;
+    if (group && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      chooseNode(group);
+    }
+  });
+
+  /* The search of the navigation: on the Runs page it is the filter; elsewhere it opens the
+   * Runs page already filtered. */
+  var finder = document.getElementById("find");
+  var runsFilter = document.getElementById("runs-filter");
+  var runsState = document.getElementById("runs-state");
+  if (runsFilter) {
+    runsFilter.addEventListener("input", function () {
+      if (finder) {
+        finder.value = runsFilter.value;
+      }
+      applyFilter();
+    });
+    if (finder && runsFilter.value) {
+      finder.value = runsFilter.value;
+    }
+  }
+  if (runsState) {
+    runsState.addEventListener("change", applyFilter);
+  }
+  if (finder) {
+    finder.addEventListener("input", function () {
+      if (runsFilter) {
+        runsFilter.value = finder.value;
+        applyFilter();
+      }
+    });
+    finder.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !runsFilter) {
+        event.preventDefault();
+        window.location.assign("/?q=" + encodeURIComponent(finder.value));
+      }
+    });
+  }
+  applyFilter();
 
   /* One confirmation, one action. The dialog opens on Cancel - the safe choice -
    * and closing it returns focus to the button that opened it (`R-OG-8.1`). */
@@ -889,6 +1302,46 @@
       text(slot, "The launch could not act: " + (reply.error || reply.code) + ".");
     }
     announce(["The launch answered " + reply.code + "."]);
+  }
+
+  /* `R-OG-48.4`: the summary above the launch control says what the form will send. */
+  function updateLaunchSummary() {
+    var box = document.querySelector("[data-launch-summary]");
+    if (!box) {
+      return;
+    }
+    var value = function (id) {
+      var field = document.getElementById(id);
+      return field ? field.value : "";
+    };
+    var set = function (key, words) {
+      text(box.querySelector('[data-summary="' + key + '"]'), words);
+    };
+    var typed = value("launch-request").trim();
+    set("summary-source", typed
+      ? "your typed request (" + typed.length + " characters)"
+      : "the spec file spec/" + value("launch-spec"));
+    set("summary-phase", value("launch-phase") || "dev");
+    var project = document.getElementById("launch-project");
+    set("summary-project", project && project.value
+      ? project.options[project.selectedIndex].text : "the console's own checkout");
+    var deliver = document.getElementById("launch-deliver");
+    set("summary-deliver", deliver && !deliver.checked
+      ? "none: the run stops before it merges" : "merge and release at the end");
+    var chosen = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-choice]"), function (field) {
+      if (field.value) {
+        chosen += 1;
+      }
+    });
+    set("summary-choices", chosen
+      ? chosen + " choice" + (chosen === 1 ? "" : "s") + " set"
+      : "the defaults of each step");
+  }
+
+  if (document.querySelector("[data-launch-summary]")) {
+    document.addEventListener("input", updateLaunchSummary);
+    document.addEventListener("change", updateLaunchSummary);
   }
 
   function launchFlow() {

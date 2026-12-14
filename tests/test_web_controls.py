@@ -82,7 +82,8 @@ EXPECTED = {
     # v2.9.0 (R-OG-47.3): the persistent navigation carries one search field on every
     # page, so each count below is the v2.8.0 count plus that one control. The census
     # keeps its meaning: nothing else moved on these pages except where a line says so.
-    "/": 3,
+    # The Runs page adds its two filter controls (R-OG-48.1: a search and a filter by state).
+    "/": 6,
     "/runs/{id}": 7,
     "/runs/{id}/steps/{step}": 2,
     "/questions": 3,

@@ -306,22 +306,253 @@ def escaped(value):
     return html.escape("" if value is None else str(value), quote=True)
 
 
-def runs(store):
-    """`GET /api/runs`: every run with its id, kind, intention, phase, state and date.
+#: The state words of one run that the overview counts together (`R-OG-48.1`, D6).
+ACTIVE_STATES = ("running", "stop requested")
+FAILED_STATES = ("failed", "needs inspection")
+WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
+#: The five node states of the Agent Activity Map (`R-OG-48.2`): a word, a shape and a colour.
+NODE_STATES = ("failed", "running", "waiting", "passed", "idle")
+#: Longest request or error text a table cell or a panel shows, in characters.
+EXCERPT = 120
+#: The most nodes one column of the map draws; the rest are counted, never hidden silently.
+MAP_COLUMN_CAP = 12
+NOT_RECORDED_WORD = "not recorded"
+
+
+def _get(row, key):
+    """One column of a row, or ``None`` when an older store has not got it."""
+
+    return row[key] if key in row.keys() else None
+
+
+def _excerpt(text, limit=EXCERPT):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "\u2026"
+
+
+def _step_node_state(status):
+    """The map's state word of one step: failed, running, waiting, passed or idle."""
+
+    if status in ("failed", "uncertain"):
+        return "failed"
+    if status == "running":
+        return "running"
+    if status in ("passed",):
+        return "passed"
+    if status in ("pending", "stopped"):
+        return "idle"
+    return "waiting"
+
+
+def _merge_state(states):
+    """One node's state from its steps: the most urgent wins (failures first)."""
+
+    for word in NODE_STATES:
+        if word in states:
+            return word
+    return "idle"
+
+
+def run_facts(store, run):
+    """What one run's row of the overview shows, all of it read from the store (`R-OG-48.1`).
+
+    The agent and the model are those of the step the run is at (the current step, or the
+    last one of a finished run), by the rule of :func:`attempt_choice_text`. The duration
+    is the span from the first recorded start to the last recorded finish, never the real
+    clock, so a figure is a function of the store alone.
+    """
+
+    state, current = views.run_state(store, run["id"])
+    steps = store.steps(run["id"])
+    started = [step["started"] for step in steps if step["started"]]
+    finished = [step["finished"] for step in steps if step["finished"]]
+    duration = elapsed_seconds(min(started), finished) if started and finished else None
+    at = current if current is not None else (steps[-1] if steps else None)
+    agent = model = None
+    if at is not None:
+        attempt = store.attempt(at["current_attempt"]) if at["current_attempt"] else None
+        attempt = attempt or {}
+        agent = attempt.get("agent") or _get(at, "agent") or (
+            run["kind"] if run["kind"] in ("vibe", "codex", "claude") else None)
+        model = attempt.get("model") or _get(at, "model") or attempt.get("model_resolved")
+    questions = len(store.questions(run["id"]))
+    return {
+        "id": run["id"], "kind": run["kind"], "phase": views.phase_label(run["phase"]),
+        "created": run["created"], "state": state, "steps": steps,
+        "request": _excerpt(mask(run["request"])),
+        "agent": agent or NOT_RECORDED_WORD,
+        "model": model or (MODEL_NOT_REPORTED if agent else NOT_RECORDED_WORD),
+        "duration": duration,
+        "questions": questions,
+    }
+
+
+def runs_overview(facts):
+    """The state of the whole environment (`R-OG-48.1`), counted from ``facts``.
+
+    * active: runs whose state is `running` or `stop requested`; completed: `completed`;
+      failed: `failed` or `needs inspection`;
+    * waiting: runs with an open question, or `awaiting approval`, or `waiting for usage limit`
+      (D6 of run 9044db6c9e39: "pending" is waiting for the operator or on a usage limit);
+    * average duration: the mean of the durations of the completed runs, whole seconds, or
+      `None` when no run has completed;
+    * first: the run that needs the operator first, by creation order: one with an open
+      question, else one awaiting approval or a reset, else a failed one.
+    """
+
+    states = [fact["state"] for fact in facts]
+    done = [fact["duration"] for fact in facts
+            if fact["state"] == "completed" and fact["duration"] is not None]
+    first = None
+    for reason, test in (
+        ("has an open question", lambda f: f["questions"] > 0),
+        ("awaits your approval", lambda f: f["state"] == "awaiting approval"),
+        ("waits for a usage limit to reset", lambda f: f["state"] == views.WAITING_STATE),
+        ("failed", lambda f: f["state"] in FAILED_STATES),
+    ):
+        match = next((f for f in facts if test(f)), None)
+        if match is not None:
+            first = {"id": match["id"], "reason": reason}
+            break
+    return {
+        "total": len(facts),
+        "active": sum(1 for s in states if s in ACTIVE_STATES),
+        "completed": sum(1 for s in states if s == "completed"),
+        "failed": sum(1 for s in states if s in FAILED_STATES),
+        "waiting": sum(1 for f in facts if f["questions"] or f["state"] in WAITING_STATES),
+        "average_duration": int(sum(done) / len(done)) if done else None,
+        "first": first,
+    }
+
+
+#: The Agent Activity Map is drawn on a fixed grid so the server and the script place a
+#: node the same way: three columns, a box of 224 x 40 units and a 12 unit gap.
+MAP_COLUMNS = (("agent", "Agents", 0), ("model", "Models", 268), ("provider", "Providers", 536))
+MAP_BOX = (224, 40)
+MAP_GAP = 12
+MAP_TOP = 24
+
+
+def activity_map(facts, selected_provider=None):
+    """The Agent Activity Map of ``facts`` (`R-OG-48.2`): nodes, links, never a guess.
+
+    A node is an agent, a model or a provider in use. A link joins an agent and a model
+    **only** where one step of the store records that pair; a provider is drawn when the
+    console's own choice names it, and carries no link, because no table records which
+    provider served a step. A node's state is the most urgent of its steps (failures sort
+    first), its runs and steps are listed for the inspection panel, and a failed step shows
+    the start of its error with the link to its transcript.
+    """
+
+    nodes, pairs = {}, {}
+
+    def node(kind, name):
+        key = f"{kind}:{name}"
+        return nodes.setdefault(key, {
+            "id": key, "kind": kind, "label": name, "states": [], "runs": [], "steps": [],
+            "errors": [],
+        })
+
+    for fact in facts:
+        for step in fact["steps"]:
+            agent = _get(step, "agent") or (
+                fact["kind"] if fact["kind"] in ("vibe", "codex", "claude") else None)
+            model = _get(step, "model")
+            if not agent:
+                continue
+            state = _step_node_state(step["status"])
+            used = [node("agent", agent)]
+            if model:
+                used.append(node("model", model))
+                link = pairs.setdefault((f"agent:{agent}", f"model:{model}"), [])
+                link.append(state)
+            for item in used:
+                item["states"].append(state)
+                if fact["id"] not in item["runs"]:
+                    item["runs"].append(fact["id"])
+                item["steps"].append({"run": fact["id"], "step": step["name"],
+                                      "status": step["status"], "state": state})
+                if state == "failed":
+                    item["errors"].append({
+                        "run": fact["id"], "step": step["name"],
+                        "text": _excerpt(mask(_get(step, "result")), 160) or NOT_RECORDED_WORD,
+                    })
+    if selected_provider:
+        item = node("provider", selected_provider)
+        item["states"].append("idle")
+    columns = {}
+    for kind, _title, x in MAP_COLUMNS:
+        members = [n for n in nodes.values() if n["kind"] == kind]
+        members.sort(key=lambda n: (NODE_STATES.index(_merge_state(n["states"])), n["label"]))
+        columns[kind] = (members[:MAP_COLUMN_CAP], len(members) - len(members[:MAP_COLUMN_CAP]))
+    out_nodes = []
+    for kind, _title, x in MAP_COLUMNS:
+        for index, item in enumerate(columns[kind][0]):
+            out_nodes.append({
+                "id": item["id"], "kind": kind, "label": item["label"],
+                "state": _merge_state(item["states"]),
+                "x": x, "y": MAP_TOP + index * (MAP_BOX[1] + MAP_GAP),
+                "w": MAP_BOX[0], "h": MAP_BOX[1],
+                "runs": item["runs"], "steps": item["steps"], "errors": item["errors"],
+            })
+    placed = {n["id"]: n for n in out_nodes}
+    links = []
+    for (source, target), states in sorted(pairs.items()):
+        if source in placed and target in placed:
+            a, b = placed[source], placed[target]
+            links.append({
+                "from": source, "to": target, "state": _merge_state(states),
+                "d": f"M{a['x'] + a['w']} {a['y'] + a['h'] // 2} C{a['x'] + a['w'] + 22} "
+                     f"{a['y'] + a['h'] // 2} {b['x'] - 22} {b['y'] + b['h'] // 2} "
+                     f"{b['x']} {b['y'] + b['h'] // 2}",
+            })
+    rows = max([len(columns[kind][0]) for kind, _t, _x in MAP_COLUMNS] or [0])
+    return {
+        "columns": [{"kind": kind, "title": title, "x": x, "more": columns[kind][1]}
+                    for kind, title, x in MAP_COLUMNS],
+        "nodes": out_nodes, "links": links,
+        "width": MAP_COLUMNS[-1][2] + MAP_BOX[0],
+        "height": MAP_TOP + max(rows, 1) * (MAP_BOX[1] + MAP_GAP),
+    }
+
+
+def runs(store, provider=None):
+    """`GET /api/runs`: see :func:`runs_data`; this is its JSON payload."""
+
+    return runs_data(store, provider)[1]
+
+
+def runs_data(store, provider=None):
+    """``(facts, payload)``: the one computation behind `GET /api/runs` and the Runs page.
+
+    `GET /api/runs`: every run with its id, kind, intention, phase, state and date.
 
     The state word is the one :func:`orchestration.views.run_state` decides, so a
     poll that rewrites the page's State column writes the value the server
-    rendered and never the phase word (`R-OG-6.1`).
+    rendered and never the phase word (`R-OG-6.1`). v2.9.0 adds read-only values
+    computed from the store: the request, the agent and model of the run's current step,
+    its duration, the overview of the whole environment (`R-OG-48.1`) and the Agent
+    Activity Map (`R-OG-48.2`); nothing is written and nothing is simulated.
     """
 
-    rows = []
+    rows, facts = [], []
     for run in store.list_runs():
-        state, _current = views.run_state(store, run["id"])
+        fact = run_facts(store, run)
+        facts.append(fact)
         rows.append(_row(run, RUN_FIELDS) | {
-            "phase": views.phase_label(run["phase"]),
-            "state": state,
+            "phase": fact["phase"],
+            "state": fact["state"],
+            "request": fact["request"],
+            "agent": fact["agent"],
+            "model": fact["model"],
+            "duration": fact["duration"],
+            "questions": fact["questions"],
         })
-    return {"count": len(rows), "runs": rows}
+    return facts, {
+        "count": len(rows), "runs": rows,
+        "overview": runs_overview(facts),
+        "map": activity_map(facts, provider),
+    }
 
 
 def role_pairs(run):
@@ -698,9 +929,15 @@ def od_report(store):
     for run in store.list_runs():
         for entry in store.questions(run["id"]):
             question = entry["question"]
+            attempt = store.attempt(question["attempt_id"]) if question["attempt_id"] else None
+            attempt = attempt or {}
             rows.append({
                 "run_id": run["id"],
                 "kind": run["kind"],
+                # `R-OG-48.5`: the step and the agent that asked, beside the question.
+                "step": attempt.get("step") or NOT_RECORDED_WORD,
+                "agent": attempt.get("agent") or (
+                    run["kind"] if run["kind"] in ("vibe", "codex", "claude") else NOT_RECORDED_WORD),
                 "ordinal": question["ordinal"],
                 "attempt_id": question["attempt_id"],
                 "text": mask(question["text"]),
