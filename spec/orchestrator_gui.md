@@ -1815,3 +1815,81 @@ disabled (`this host has no AF_UNIX`), a stored reading a day old, and `{{ENV}} 
 - R-OG-53.4 The behaviour of sections 51 to 53 SHALL be covered offline. Tests that pin the
   earlier markup or behaviour MAY be changed, each with its reason in the task note; a correction
   is not dropped because a test pins the defect. *Check:* the full suite passes.
+
+### 54. The Runs page shows runs (R-OG-54)
+
+The operator takes the questions off the Runs page. On 2026-12-14 that page listed nine questions
+and not one run.
+
+- R-OG-54.1 The Runs page and a run's page SHALL NOT list questions or their choices. A run that
+  waits shows one line with the number of its open questions and a link to them on the Questions
+  page. *Check:* on a store with open questions neither page holds a question's text.
+- R-OG-54.2 The Runs page SHALL show the runs themselves high on the page: those running or
+  waiting first, then failed, then completed, newest first in each, each with its state, its
+  request in a few words and its id, its current or last step and agent, what blocks it, and its
+  time and duration. *Check:* the seeded runs are served in that order with those values.
+- R-OG-54.3 Each state figure of the overview SHALL filter the list, and durations are written in
+  hours, minutes and seconds, never as a bare number of seconds. The page is titled `Runs`.
+  *Check:* activating `Failed` leaves the failed runs only, and 16959 seconds reads `4 h 42 min`.
+
+### 55. The Questions page holds what is still open (R-OG-55)
+
+- R-OG-55.1 The Questions page SHALL list open questions only. An answered or withdrawn question
+  is no longer shown there or counted; its record stays in the store and in the documents that
+  took it (specification, run decisions, task notes). *Check:* answering one removes it from the
+  page and lowers the count by one, and its record remains.
+- R-OG-55.2 Questions SHALL be grouped under their run, each numbered once: a `Q1` already in the
+  text is not written twice. *Check:* no served question starts `Q1 Q1`.
+
+### 56. Answer from the page, then launch the bug-fix run (R-OG-56)
+
+This section amends the rule that nothing is answered from the Questions page.
+
+- R-OG-56.1 The operator SHALL answer a question on the page by choosing one of its choices or
+  writing a text, as many questions as they wish; the others stay open. An answer is recorded
+  with its time and `operator`, goes through the host-side write service with the confirmations
+  and secret masking of the other writes, and may be changed or removed until it is launched.
+  *Check:* of three questions, two answered leave one open and two pending answers.
+- R-OG-56.2 Each answer SHALL be added to the next bug-fix specification, which the page shows:
+  for each, the run, the question, the choice and the text. Answering writes no file in the
+  checkout, so it never blocks a run or a delivery. *Check:* the checkout stays clean after an
+  answer.
+- R-OG-56.3 With at least one pending answer the page SHALL offer one `Launch bug-fix run`
+  button. It writes those answers to a new file `spec/bugfix/<date>-<id>.md`, commits it on the
+  new run's task branch, never on the default branch directly, and starts the run through the
+  existing launch. An answer launched once is not launched again. The button says why when the
+  launch is refused (another run on the checkout, uncommitted changes), and the answers stay
+  pending. *Check:* one activation creates one run whose specification holds exactly the pending
+  answers, and a refused launch keeps them.
+
+### 57. Mark a run failed (R-OG-57)
+
+A run nobody will finish stays `waiting` for ever and holds the operator's attention.
+
+- R-OG-57.1 The operator SHALL mark a run failed from the Runs page, its own page and the command
+  line (`fail RUN_ID`), after a confirmation that names the run. *Check:* each of the three marks
+  the run.
+- R-OG-57.2 A run marked failed SHALL be counted and shown as failed, never waiting or running,
+  and its open questions are withdrawn. A run with a live attempt is refused and asked to stop
+  first. `retry` remains possible. *Check:* after the mark the waiting count and the open
+  questions no longer include that run.
+
+### 58. The review of the Runs and Providers pages (R-OG-58)
+
+The operator asked Gemini to review the pages; the report is
+`docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs on a phone 2/10, Providers 4/10). The
+items below are retained; the others are not asked.
+
+- R-OG-58.1 The header SHALL take one row at 1024 px and more, the theme picker compact inside it
+  (R-OG-51), and at 390 px no more than a third of the first screen. *Check:* the renders at both
+  widths.
+- R-OG-58.2 A usage window at 95 percent or more SHALL be drawn in the failure colour and say
+  `exhausted` or `almost exhausted` in words, one at 80 percent or more in the attention colour.
+  *Check:* bars at 50, 80 and 100 percent differ by word and colour.
+- R-OG-58.3 A provider that is not installed SHALL show its install command and no `Use this
+  provider`, authentication or key control; the provider in use is marked as such. *Check:* a
+  card not installed holds no such control, and one card only is marked in use.
+- R-OG-58.4 Nothing SHALL be clipped at 320 px. *Check:* the 320 px renders of the changed pages.
+- R-OG-58.5 The behaviour of sections 54 to 58 SHALL be covered offline. Tests that pin the
+  earlier markup or behaviour MAY be changed, each with its reason in the task note. *Check:* the
+  full suite passes.

@@ -284,3 +284,18 @@ Lower the launch task's controls_before towards its target without raising any o
 Cover it with the two plants of R-OG-38.6 and the two of R-OG-39.6 and the one of R-OG-40.2 and the one of R-OG-41.4. Raise the version to v2.8.0 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the S1 item S1-61, re-pin, and re-run the spec gate.
 Work on the task branch the console creates and leave the worktree committed.
 ```
+
+## Launch v2.9.2 (from WSL)
+
+Prerequisites: `main` up to date, checkout clean, no other run `running`.
+A usage limit is waited out by the console itself; `stop "$RUN_ID"` ends the run at a step boundary.
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+source ~/.venvs/acpgen/bin/activate
+export PATH="$HOME/.local/bin:$PATH"
+RUN_ID=$(python -m orchestration create claude "$(cat docs/design/v2.9.2-request.txt)" --phase dev --branch task/v2.9.2 --model sonnet | tail -1)
+python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch/run-v2.9.2.log
+```
+
+After the delivery, restart the web console: `python -m orchestration web --port 8765`.
