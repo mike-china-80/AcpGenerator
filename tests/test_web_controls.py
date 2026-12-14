@@ -36,6 +36,13 @@ from orchestration.web import server  # noqa: E402
 #: The nine page rows `R-OG-4.3` serves, as an independent literal (`RD-482`): a
 #: row added to the route table without a row here reddens
 #: :meth:`CensusTests.test_the_page_literal_is_the_route_table`.
+def expected_count(pattern, body):
+    """The literal of the page, plus 3 per installed provider on `/providers`."""
+
+    extra = 3 * body.count('<article class="card" ') if pattern == "/providers" else 0
+    return EXPECTED[pattern] + extra
+
+
 PAGES = (
     "/",
     "/runs/{id}",
@@ -83,15 +90,24 @@ EXPECTED = {
     # page, so each count below is the v2.8.0 count plus that one control. The census
     # keeps its meaning: nothing else moved on these pages except where a line says so.
     # The Runs page adds its two filter controls (R-OG-48.1: a search and a filter by state).
-    "/": 6,
-    "/runs/{id}": 7,
+    # v2.9.2 changed three rows (each is a count the page's own markup moves):
+    # `/` 6 -> 14: the four state figures are filter buttons (R-OG-54.3), the two seeded
+    # unfinished runs carry `Mark failed` (R-OG-57.1) and the page carries the one
+    # confirmation dialog's two buttons; `/runs/{id}` 7 -> 8: its own `Mark failed`;
+    # `/questions` 3 -> 10: per seeded question its options, `Save answer` and, for the
+    # next bug-fix run, `Launch bug-fix run` and the dialog's two buttons (R-OG-56).
+    "/": 14,
+    "/runs/{id}": 8,
     "/runs/{id}/steps/{step}": 2,
-    "/questions": 3,
+    "/questions": 10,
     "/profiles": 2,
     "/profiles/{id}": 2,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
     # R-OG-52.5: the Auto-refresh toggle joins the page (26 + 1).
-    "/providers": 27,
+    # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
+    # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
+    # for seven installed providers; `expected_count` adds the installed ones.
+    "/providers": 6,
     "/ollama": 5,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
@@ -106,18 +122,23 @@ EXPECTED = {
 #: `bad_request` an operator only meets by clicking. `RouteSetTests` compares this
 #: table with the route table in both directions (`F9`).
 VERBS_BY_ROUTE = {
-    "/api/runs/{id}/control": ("stop", "resume", "retry"),
+    # v2.9.2: `fail` (R-OG-57.1), `answer` and `unanswer` (R-OG-56.1) are control verbs.
+    "/api/runs/{id}/control": ("stop", "resume", "retry", "fail", "answer", "unanswer"),
     "/api/transcripts/rotate": ("rotate",),
-    "/api/flows": ("launch",),
+    # v2.9.2: the bug-fix launch is the existing launch with `bugfix: true` (R-OG-56.3).
+    "/api/flows": ("launch", "bugfix"),
     "/api/providers/{id}/usage": ("usage",),
     "/api/providers/{id}/action": ("test", "use", "mode"),
     "/api/ollama/models/{name}/action": ("measure", "download", "uninstall", "stop"),
     "/api/catalogue/{id}/action": ("refresh",),
 }
 
-#: The script's own toggle, exempt by a declared reason (`RS-401`): its effect is
-#: the poll `app.js` starts, so it has no route for the census to resolve.
-SCRIPT_TOGGLES = ("auto-refresh",)
+#: The script's own toggles, exempt by a declared reason (`RS-401`): the effect of each is
+#: script-side, so it has no route for the census to resolve. `auto-refresh` starts the
+#: poll; v2.9.2 adds the four state figures of the Runs page, which filter the list the
+#: page already holds (`R-OG-54.3`).
+SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-failed",
+                  "filter-waiting")
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.
@@ -338,7 +359,7 @@ class CensusTests(CensusFixture):
                 body = self.body(pattern)
                 measured[pattern] = len(controls(body))
                 self.assertEqual(
-                    measured[pattern], EXPECTED[pattern],
+                    measured[pattern], expected_count(pattern, body),
                     f"{pattern} serves {measured[pattern]} controls: {measured}",
                 )
         self.assertEqual(sorted(measured), sorted(PAGES))
@@ -424,7 +445,7 @@ class CensusTests(CensusFixture):
         body = self.body("/providers")
         planted = body.replace("</main>", "<button>Do nothing</button></main>", 1)
         self.assertIn("<button>Do nothing</button>", planted)
-        self.assertGreater(len(controls(planted)), EXPECTED["/providers"])
+        self.assertGreater(len(controls(planted)), expected_count("/providers", body))
         self.assertEqual(unbound_controls(body), [], "the shipped page is bound")
         named = unbound_controls(planted)
         self.assertEqual(len(named), 1, named)
@@ -460,7 +481,7 @@ class CensusTests(CensusFixture):
         for pattern in PAGES:
             with self.subTest(page=pattern):
                 body = self.body(pattern)
-                self.assertGreaterEqual(len(controls(body)), EXPECTED[pattern],
+                self.assertGreaterEqual(len(controls(body)), expected_count(pattern, body),
                                         "an empty body cannot pass")
                 self.assertEqual(unbound_controls(body), [])
 
@@ -485,7 +506,7 @@ class CensusTests(CensusFixture):
         )
         self.assertEqual(inert_controls(planted), inert_controls(body) + [INERT.findall(dead)[0]])
         self.assertGreater(
-            len(controls(planted)), EXPECTED["/providers"],
+            len(controls(planted)), expected_count("/providers", body),
             "and the count still reddens: an exemption hides no control",
         )
 

@@ -40,8 +40,10 @@ from orchestration.web import server, views_json  # noqa: E402
 
 ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 
-#: One `min-width` declaration, whatever its unit.
-MIN_WIDTH = re.compile(r"min-width\s*:\s*([0-9.]+)\s*(px|rem|em|ch)?")
+#: One `min-width` declaration, whatever its unit. A media-query feature, `(min-width: 64rem)`,
+#: is no declaration: it applies only from that width (v2.9.2 adds the one-row header at
+#: 64rem), so it can never make a 320 px viewport scroll.
+MIN_WIDTH = re.compile(r"(?<!\()min-width\s*:\s*([0-9.]+)\s*(px|rem|em|ch)?")
 #: One pixel `width` declaration (not `max-width`, not `border-width`).
 PIXEL_WIDTH = re.compile(r"(?<![-a-z])width\s*:\s*([0-9.]+)px")
 #: One `outline` declaration carrying a width and a colour.

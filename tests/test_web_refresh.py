@@ -36,15 +36,16 @@ ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 #: The cells of each refreshed table and the JSON key behind each, written from
 #: `R-OG-41.2`'s list (status, attempts, duration, start, agent and model, tasks),
 #: not read from the module under test.
-RUN_ROW_FIELDS = {"kind": ("kind",), "phase": ("phase",), "state": ("state",),
-                  "created": ("created",),
-                  # v2.9.0 (R-OG-48.1): the executions also show the request, the agent and
-                  # model of the run's current step and its duration.
-                  "request": ("request",), "agent": ("agent",), "model": ("model",),
-                  "duration": ("duration",)}
+#: v2.9.2 (R-OG-54.2) changed this table: a run's row shows its state, request, step, agent,
+#: blocker, creation time and duration (written in hours, minutes and seconds, so the key is
+#: `duration_text`) and its `Mark failed` action (R-OG-57.1); kind, phase and model left the row.
+RUN_ROW_FIELDS = {"state": ("state",), "created": ("created",), "request": ("request",),
+                  "kind": ("kind",),
+                  "step": ("step",), "agent": ("agent",), "blocker": ("blocker",),
+                  "duration": ("duration_text",), "action": ("state",)}
 STEP_ROW_FIELDS = {
     "current": ("current",), "status": ("status",),
-    "attempts": ("attempt_count", "current_attempt"), "duration": ("duration",),
+    "attempts": ("attempt_count", "current_attempt"), "duration": ("duration_text",),
     "started": ("started",), "finished": ("finished",), "choice": ("choice_text",),
 }
 TASK_ROW_FIELDS = {name: (name,) for name in ("task", "status", "agent", "worktree", "message")}
@@ -93,7 +94,7 @@ def stale_fields(source, body):
 def cell(body, field, row_key):
     """The text of one served cell, tags removed."""
 
-    row = re.search(rf'<tr data-[a-z]+-row="{re.escape(row_key)}">(.*?)</tr>', body, re.S).group(1)
+    row = re.search(rf'<tr data-[a-z]+-row="{re.escape(row_key)}"[^>]*>(.*?)</tr>', body, re.S).group(1)
     inner = re.search(rf'data-field="{field}"[^>]*>(.*?)</(?:td|span)>', row, re.S).group(1)
     return html.unescape(re.sub(r"<[^>]+>", "", inner)).strip()
 
@@ -107,7 +108,7 @@ def expected_step(field, step):
         current = step["current_attempt"]
         return f"{step['attempt_count']} ({'-' if current is None else current})"
     if field == "duration":
-        return "not finished" if step["duration"] is None else f"{step['duration']} s"
+        return step["duration_text"]  # v2.9.2 (R-OG-54.3): hours, minutes and seconds
     if field in ("started", "finished"):
         return (step[field] or "not recorded").replace("T", " ", 1)
     if field == "choice":
@@ -195,7 +196,16 @@ class ContractTests(unittest.TestCase):
                     )
 
     def test_the_marker_of_the_script_is_the_one_the_server_writes(self):
-        self.assertIn(f'var RECOMMENDED_MARKER = "{views.RECOMMENDED_MARKER}";', script())
+        """The recommended marker is written by the server only (R-OG-55, R-OG-56).
+
+        v2.9.2 changed this test: it compared the marker the script wrote when it drew a
+        question with the server's. The script no longer draws a question - the Questions
+        page is served whole and the poll only says it changed - so the script must carry
+        no marker at all, and the server's own marker is the one literal.
+        """
+
+        self.assertNotIn("RECOMMENDED_MARKER", script())
+        self.assertEqual(views.RECOMMENDED_MARKER, " (recommended)")
 
     def test_the_run_page_keeps_its_phase_and_branch_in_cells_the_poll_patches(self):
         body = self.pages["run"]
@@ -209,8 +219,10 @@ class ContractTests(unittest.TestCase):
         self.assertIn("<tbody data-runs>", self.pages["list"])
         self.assertIn("<tbody data-steps>", self.pages["run"])
         self.assertIn("data-tasks", self.pages["run"])
-        self.assertIn("data-questions", self.pages["list"])
-        self.assertIn("data-questions", self.pages["run"])
+        # v2.9.2 (R-OG-54.1): the Runs page and the run page list no question; the run page
+        # serves the empty, hidden line its count fills, and the Questions page its container.
+        self.assertNotIn("data-questions", self.pages["list"].replace("data-questions-line", ""))
+        self.assertIn("data-questions-line", self.pages["run"])
         _s, _h, questions = self.running.get("/questions")
         self.assertIn("data-questions", questions)
         self.assertIn("data-open-questions", questions)
@@ -248,6 +260,7 @@ class PollBehaviourTests(unittest.TestCase):
         self.assertIn('"/api/hub/questions"', source)
         self.assertIn("patchQuestions(", source)
         self.assertIn("patchQuestionCount(", source)
+        self.assertIn("patchQuestionsLine(", source, "the run page's line follows the register")
 
 
 class StoreChangeTests(unittest.TestCase):
@@ -270,8 +283,12 @@ class StoreChangeTests(unittest.TestCase):
         self.assertIn(f'data-run-row="{new}"', after, "reload")
         row = next(row for row in payload["runs"] if row["id"] == new)
         for field in RUN_ROW_FIELDS:
-            wanted = ("not finished" if row[field] is None else f"{row[field]} s"
-                      ) if field == "duration" else str(row[field])
+            if field == "action":
+                wanted = "" if row["state"] in ("completed", "failed") else "Mark failed"
+            elif field == "duration":
+                wanted = row["duration_text"]
+            else:
+                wanted = str(row[field])
             self.assertEqual(cell(after, field, new), wanted, field)
 
     def test_a_step_that_ran_shows_its_status_attempts_duration_and_agent(self):
@@ -314,11 +331,18 @@ class StoreChangeTests(unittest.TestCase):
         self.assertEqual(hub["count"], 1)
         _status, detail = self.running.json(f"/api/runs/{self.run_id}")
         self.assertEqual([q["text"] for q in detail["questions"]], ["Which?"])
-        for path in ("/", "/questions", f"/runs/{self.run_id}"):
+        # v2.9.2 (R-OG-54.1): only the Questions page lists the question; the Runs page and the
+        # run page say how many are open and link to it, and carry no text of the question.
+        _s, _h, page = self.running.get("/questions")
+        self.assertIn(f'data-question="{self.run_id}/{claimed[1]}/1"', page)
+        self.assertEqual(page.count("(recommended)"), 1)
+        for path in ("/", f"/runs/{self.run_id}"):
             with self.subTest(path=path):
                 _s, _h, body = self.running.get(path)
-                self.assertIn(f'data-question="{self.run_id}/1"', body)
-                self.assertEqual(body.count("(recommended)"), 1)
+                self.assertNotIn("Which?", body)
+                self.assertNotIn("(recommended)", body)
+                self.assertIn(f'/questions#run-{self.run_id}', body)
+                self.assertIn("1 open question", body)
 
     def test_a_reload_never_serves_an_earlier_state(self):
         _s, _h, first = self.running.get(f"/runs/{self.run_id}")

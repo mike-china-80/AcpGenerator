@@ -30,6 +30,7 @@ import datetime
 import html
 import json
 import os
+import re
 from pathlib import Path
 
 from .. import pins, views
@@ -376,6 +377,7 @@ def run_facts(store, run):
             run["kind"] if run["kind"] in ("vibe", "codex", "claude") else None)
         model = attempt.get("model") or _get(at, "model") or attempt.get("model_resolved")
     questions = len(store.questions(run["id"]))
+    step_name = at["name"] if at is not None else None
     return {
         "id": run["id"], "kind": run["kind"], "phase": views.phase_label(run["phase"]),
         "created": run["created"], "state": state, "steps": steps,
@@ -383,8 +385,45 @@ def run_facts(store, run):
         "agent": agent or NOT_RECORDED_WORD,
         "model": model or (MODEL_NOT_REPORTED if agent else NOT_RECORDED_WORD),
         "duration": duration,
+        "duration_text": views.duration_words(duration),
         "questions": questions,
+        "step": step_name or NOT_RECORDED_WORD,
+        "blocker": blocker_text(state, questions, step_name),
     }
+
+
+def blocker_text(state, questions, step):
+    """What blocks a run, in words (`R-OG-54.2`); ``none`` when nothing does."""
+
+    if questions:
+        return f"{questions} open question" + ("" if questions == 1 else "s")
+    if state == "awaiting approval":
+        return "awaits your approval"
+    if state == views.WAITING_STATE:
+        return "waits for the usage limit to reset"
+    if state == "failed":
+        return f"step {step} failed" if step else "failed"
+    if state == "needs inspection":
+        return f"step {step} needs inspection" if step else "needs inspection"
+    if state in ("stopped", "stop requested"):
+        return state
+    return "none"
+
+
+def run_rank(fact):
+    """The order group of `R-OG-54.2`: running or waiting (0), failed (1), completed (2)."""
+
+    if fact["questions"]:
+        return 0
+    if fact["state"] in FAILED_STATES:
+        return 1
+    return 2 if fact["state"] == "completed" else 0
+
+
+def is_waiting(fact):
+    """Whether the overview counts the run as waiting: an open question or a waiting state."""
+
+    return bool(fact["questions"] or fact["state"] in WAITING_STATES)
 
 
 def runs_overview(facts):
@@ -421,6 +460,7 @@ def runs_overview(facts):
         "failed": sum(1 for s in states if s in FAILED_STATES),
         "waiting": sum(1 for f in facts if f["questions"] or f["state"] in WAITING_STATES),
         "average_duration": int(sum(done) / len(done)) if done else None,
+        "average_text": views.duration_words(int(sum(done) / len(done))) if done else None,
         "first": first,
     }
 
@@ -536,18 +576,26 @@ def runs_data(store, provider=None):
     Activity Map (`R-OG-48.2`); nothing is written and nothing is simulated.
     """
 
-    rows, facts = [], []
-    for run in store.list_runs():
-        fact = run_facts(store, run)
-        facts.append(fact)
+    # `R-OG-54.2`: running or waiting first, then failed, then completed, newest first in
+    # each; the page and the poll read this one order.
+    pairs = [(run, run_facts(store, run)) for run in store.list_runs()]
+    pairs.sort(key=lambda pair: (pair[1]["created"] or "", pair[1]["id"]), reverse=True)
+    pairs.sort(key=lambda pair: run_rank(pair[1]))
+    facts = [fact for _run, fact in pairs]
+    rows = []
+    for run, fact in pairs:
         rows.append(_row(run, RUN_FIELDS) | {
             "phase": fact["phase"],
             "state": fact["state"],
             "request": fact["request"],
+            "step": fact["step"],
             "agent": fact["agent"],
             "model": fact["model"],
+            "blocker": fact["blocker"],
             "duration": fact["duration"],
+            "duration_text": fact["duration_text"],
             "questions": fact["questions"],
+            "waiting": is_waiting(fact),
         })
     return facts, {
         "count": len(rows), "runs": rows,
@@ -605,6 +653,7 @@ def run_detail(store, run_id):
         row = {name: step[name] for name in STEP_FIELDS if name in step.keys()}
         row["attempt_count"] = len(store.history(run_id, step["name"]))
         row["duration"] = step_duration(row)
+        row["duration_text"] = views.duration_words(row["duration"])
         row["current"] = current is not None and current["name"] == step["name"]
         steps.append(row)
     for row in steps:
@@ -893,6 +942,30 @@ def transcript(store, run_id, step=None, raw=False, last=None):
     }
 
 
+#: A question number the text already carries (`Q1`, `Q2:`, `Q3 -`): the page writes the
+#: number once (`R-OG-55.2`).
+QUESTION_NUMBER = re.compile(r"^\s*Q\d+\s*[:.)\-\u2013\u2014]*\s*")
+
+
+def question_text(text):
+    """A question's text without the number it already carries, masked (`R-OG-55.2`)."""
+
+    cleaned = QUESTION_NUMBER.sub("", mask(text or ""), count=1).strip()
+    return cleaned or mask(text or "")
+
+
+def pending_answers(store):
+    """The answers not launched yet, masked, as the page lists them (`R-OG-56.2`)."""
+
+    return [{
+        "ref": item["ref"], "run_id": item["run_id"], "attempt_id": item["attempt_id"],
+        "ordinal": item["ordinal"], "text": question_text(item["question"]),
+        "choice": item["choice"], "choice_label": mask(item["choice_label"] or "") or None,
+        "answer": mask(item["text"] or ""), "answered_at": item["answered_at"],
+        "answered_by": item["answered_by"],
+    } for item in store.pending_answers()]
+
+
 def questions(store, run_id):
     """One run's open questions: numbered options, one recommended marker."""
 
@@ -911,7 +984,7 @@ def questions(store, run_id):
         items.append({
             "ordinal": question["ordinal"],
             "attempt_id": question["attempt_id"],
-            "text": mask(question["text"]),
+            "text": question_text(question["text"]),
             "state": question["state"],
             "options": options,
         })
@@ -941,7 +1014,7 @@ def od_report(store):
                     run["kind"] if run["kind"] in ("vibe", "codex", "claude") else NOT_RECORDED_WORD),
                 "ordinal": question["ordinal"],
                 "attempt_id": question["attempt_id"],
-                "text": mask(question["text"]),
+                "text": question_text(question["text"]),
                 "options": [
                     {
                         "ordinal": option["option_ordinal"],
@@ -951,7 +1024,7 @@ def od_report(store):
                     for option in entry["options"]
                 ],
             })
-    return {"count": len(rows), "entries": rows}
+    return {"count": len(rows), "entries": rows, "pending": pending_answers(store)}
 
 
 def hub_questions(store):
@@ -1300,6 +1373,20 @@ def reading_summary(reading, slug):
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai"}
 #: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
 USAGE_WARNING_PERCENT = 80
+#: `R-OG-58.2`: at or above this a window reads `almost exhausted`, at 100 `exhausted`.
+USAGE_CRITICAL_PERCENT = 95
+
+
+def usage_level(percent):
+    """``(level, word)`` of one window (`R-OG-58.2`): ok, high (attention) or critical (failure)."""
+
+    if percent >= 100:
+        return "critical", "exhausted"
+    if percent >= USAGE_CRITICAL_PERCENT:
+        return "critical", "almost exhausted"
+    if percent >= USAGE_WARNING_PERCENT:
+        return "high", "high usage"
+    return "ok", ""
 
 
 def most_consumed_window(summary):

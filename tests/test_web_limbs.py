@@ -154,9 +154,15 @@ class ProvidersPageLimbsTests(unittest.TestCase):
         body = server.render_providers_page(
             {}, {}, "127.0.0.1:1", "OK", service=(server.SERVICE_AVAILABLE, "")
         )
+        # R-OG-58.4 (v2.9.2): an installed card carries the slot, a not-installed one
+        # carries no control and no slot.
         for slug in views_json.PROVIDER_SLUGS:
             with self.subTest(slug=slug):
-                self.assertIn(f'data-count-for="{slug}"', body)
+                if f'data-provider="{slug}"' in body and \
+                        f'<article class="card not-installed" data-provider="{slug}"' in body:
+                    self.assertNotIn(f'data-count-for="{slug}"', body)
+                else:
+                    self.assertIn(f'data-count-for="{slug}"', body)
 
     def test_the_authority_no_longer_refuses_the_five_clauses(self):
         text = AUTHORITY.read_text(encoding="utf-8")

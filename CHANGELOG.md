@@ -11,8 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed
+
+- The web header no longer crushes the project and phase into letter fragments: from 1440 px it takes two clean rows, and the search and theme fields are no longer cut at 390 and 1024 px (`R-OG-58.1`).
+
 ### Added
 
+- Release `v2.9.2`, from `spec/orchestrator_gui.md` §54 to §58 (`R-OG-54` to `R-OG-58`), recorded as S1-64 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
+  - Runs page: runs first, no question, ordered running or waiting, failed, completed, durations as `4 h 42 min`, each overview figure filters (`R-OG-54`).
+  - Questions page: open questions only, grouped by run, numbered once (`R-OG-55`); answers from the page and `Launch bug-fix run`, which writes `spec/bugfix/<date>-<id>.md` on the new run's task branch (`R-OG-56`).
+  - `fail RUN_ID` and a Mark failed button on the Runs and run pages (`R-OG-57`).
+  - One-row header from 1024 px, usage levels with words (`high usage`, `almost exhausted`, `exhausted`), install-only not-installed provider cards, one card in use (`R-OG-58`).
+  - `tests/test_web_v292.py`; earlier tests that pinned the old markup were changed (reasons in `docs/tasks/v2.9.2.md`).
 - Release `v2.9.1`, from `spec/orchestrator_gui.md` §51 to §53 (`R-OG-51` to `R-OG-53`), recorded as S1-63 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
   - The theme picker is in the header of every page, no longer in the footer (`R-OG-51`).
   - Usage bars for Claude, Antigravity (`agy -p "/usage"`), Codex (`account/rateLimits/read` of `codex app-server`) and Vibe (`account/read` of `vibe-app-server`), none of them a model call; every percentage on Providers and Launch has its bar and its reset, the other lines a CLI prints are collapsed after the bars, and the Providers page carries Auto-refresh with a 30-second gate (`R-OG-52`).

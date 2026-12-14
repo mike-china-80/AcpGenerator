@@ -426,7 +426,7 @@ NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
-    "/": "Orchestrator console",
+    "/": "Runs",
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
     "/launch": "Launch a run",
@@ -695,9 +695,7 @@ def time_cell(stored):
 def duration_text(seconds):
     """A step's duration as text, or `not finished` - never a fabricated `0`."""
 
-    if seconds is None:
-        return "not finished"
-    return f"{seconds} s"
+    return views.duration_words(seconds)
 
 
 def step_rows(run_id, steps):
@@ -766,6 +764,7 @@ def run_payload(store, run_id):
         for row in reader.declared_tasks(store, run_id)
     ]
     detail["questions"] = views_json.questions(store, run_id)["questions"]
+    detail["open_questions"] = len(detail["questions"])
     return detail
 
 
@@ -843,18 +842,25 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + '<section class="card card-plan">'
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + "</section>"
-        + '<section class="card card-questions" aria-labelledby="run-questions-title">'
-        '<h2 id="run-questions-title">Questions</h2>'
-        + questions_block(
-            [dict(question, run_id=run_id) for question in detail["questions"]],
-            "No open question for this run.",
-        )
-        + "</section>"
+        + questions_line(run_id, detail["open_questions"])
         + '<section class="card card-control">'
-        + render_control_block(run_id, detail["steps"])
+        + render_control_block(run_id, detail["steps"], detail["state"])
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def questions_line(run_id, count):
+    """One line for a run that waits on questions, and no question (`R-OG-54.1`).
+
+    The slot is always served, empty and hidden at zero, so the poll fills it.
+    """
+
+    words = f"{count} open question" + ("" if count == 1 else "s") if count else ""
+    link = (f'<a data-journey="open-questions" href="/questions#run-{_escape(run_id)}">'
+            f"{_escape(words)}</a>" if count else "")
+    return (f'<p class="attention" data-questions-line{"" if count else " hidden"}>'
+            f"{link}</p>")
 
 
 def failed_step_slot(run_id, step):
@@ -1063,7 +1069,7 @@ def dialog_block():
     )
 
 
-def render_control_block(run_id, steps):
+def render_control_block(run_id, steps, state=None):
     """The three run-control actions, each behind one confirmation (`R-OG-8.1`).
 
     A button carries the verb and the run and opens the confirmation dialog; it
@@ -1081,6 +1087,11 @@ def render_control_block(run_id, steps):
         buttons.append(
             f'<button type="button" class="action" data-action="{verb}"'
             f' data-run="{_escape(run_id)}" data-route="{_escape(route)}">{label}</button>'
+        )
+    if state is None or state not in NOT_MARKABLE:
+        buttons.append(
+            '<button type="button" class="action" data-action="fail"'
+            f' data-run="{_escape(run_id)}" data-route="{_escape(route)}">Mark failed</button>'
         )
     if retryable:
         buttons.append(
@@ -1381,16 +1392,127 @@ def new_run_link():
     )
 
 
+QUESTIONS_LEDE = (
+    "Answer a question by choosing an option or writing a text. The answers are added to "
+    "the next bug-fix specification, shown below; nothing is written in the checkout until "
+    "you launch that run. Remove an answer to change it."
+)
+NO_PENDING = "No answer is pending."
+LAUNCH_NEEDS_ANSWER = "Answer at least one question to launch a bug-fix run."
+
+
+def pending_block(pending):
+    """The next bug-fix specification: per answer, the run, the question, the choice, the text.
+
+    One keyed `<li>` per answer, so the page and the poll show the same list
+    (`R-OG-56.2`). Each answer has its own `Remove answer` control until it is launched.
+    """
+
+    items = []
+    for item in pending:
+        run_id = _escape(item["run_id"])
+        choice = (f'{_escape(item["choice"])}. {_escape(item["choice_label"] or "")}'
+                  if item["choice"] is not None else "none")
+        text = _escape(item["answer"]) if item["answer"] else "none"
+        route = f"/api/runs/{item['run_id']}/control"
+        items.append(
+            f'<li class="answer" data-pending-ref="{_escape(item["ref"])}">'
+            f'<dl><dt>Run</dt><dd><a href="/runs/{run_id}">{run_id}</a></dd>'
+            f'<dt>Question</dt><dd>Q{_escape(item["ordinal"])} {_escape(item["text"])}</dd>'
+            f'<dt>Choice</dt><dd>{choice}</dd><dt>Text</dt><dd>{text}</dd></dl>'
+            '<button type="button" class="action" data-action="unanswer"'
+            f' data-run="{run_id}" data-attempt="{_escape(item["attempt_id"])}"'
+            f' data-ordinal="{_escape(item["ordinal"])}" data-route="{_escape(route)}">'
+            "Remove answer</button></li>"
+        )
+    refs = ",".join(item["ref"] for item in pending)
+    if pending:
+        launch = (
+            '<button type="button" class="action primary" data-action="bugfix"'
+            f' data-scope="bugfix" data-route="/api/flows" data-refs="{_escape(refs)}">'
+            "Launch bug-fix run</button>"
+        )
+        listing = '<ol data-pending-list>' + "".join(items) + "</ol>"
+    else:
+        launch = ('<button type="button" class="action primary" data-action="bugfix"'
+                  ' data-route="/api/flows" disabled>Launch bug-fix run</button>'
+                  f'<span class="note" data-launch-reason>Disabled: {_escape(LAUNCH_NEEDS_ANSWER)}</span>')
+        listing = f'<p class="empty" data-pending-empty>{_escape(NO_PENDING)}</p>'
+    return (
+        '<section class="card card-bugfix" aria-labelledby="bugfix-title" data-pending>'
+        f'<h2 id="bugfix-title">Next bug-fix run (<span data-pending-count>{len(pending)}</span>)</h2>'
+        + listing + f'<p class="card-action">{launch}</p>'
+        '<p class="note" role="status" data-action-status></p></section>'
+    )
+
+
+def answer_form(entry):
+    """One open question as a form: its numbered options, a text field and Save (`R-OG-56.1`)."""
+
+    run_id = _escape(entry["run_id"])
+    ref = _escape(f'{entry["run_id"]}/{entry["attempt_id"]}/{entry["ordinal"]}')
+    key = f'{run_id}-{_escape(entry["attempt_id"])}-{_escape(entry["ordinal"])}'
+    options = []
+    for option in entry["options"]:
+        marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
+        radio = f"choice-{key}-{_escape(option['ordinal'])}"
+        options.append(
+            f'<li value="{_escape(option["ordinal"])}">'
+            f'<input type="radio" id="{radio}" name="choice-{key}"'
+            f' value="{_escape(option["ordinal"])}"> '
+            f'<label for="{radio}">{_escape(option["label"])}'
+            f'<span class="recommended">{_escape(marker)}</span></label></li>'
+        )
+    route = f"/api/runs/{entry['run_id']}/control"
+    choices = f'<ol class="choices">{"".join(options)}</ol>' if options else ""
+    return (
+        f'<section class="question" data-question="{ref}">'
+        f'<h4>Q{_escape(entry["ordinal"])} {_escape(entry["text"])}</h4>'
+        f'<p class="who">step {_escape(entry.get("step") or "not recorded")}'
+        f' · agent {_escape(entry.get("agent") or "not recorded")}</p>'
+        f'<fieldset><legend class="sr">Your answer to Q{_escape(entry["ordinal"])}</legend>'
+        + choices
+        + f'<label for="answer-{key}">Or write your answer</label>'
+        f'<textarea id="answer-{key}" rows="2" maxlength="1000" data-answer-text></textarea>'
+        "</fieldset>"
+        '<button type="button" class="action" data-action="answer"'
+        f' data-run="{run_id}" data-attempt="{_escape(entry["attempt_id"])}"'
+        f' data-ordinal="{_escape(entry["ordinal"])}" data-route="{_escape(route)}">'
+        "Save answer</button></section>"
+    )
+
+
 def render_questions_page(store, authority, verdict):
-    """Every open question, across every run, with its numbered options (`6.1`)."""
+    """The open questions only, grouped under their run, each numbered once (`R-OG-55`).
+
+    An answered or withdrawn question is not listed or counted here; its row stays in
+    the store. The answers wait in the next bug-fix run's block (`R-OG-56`).
+    """
 
     report = views_json.od_report(store)
+    groups = {}
+    for entry in report["entries"]:
+        groups.setdefault(entry["run_id"], []).append(entry)
+    inner = []
+    for run_id, entries in groups.items():
+        inner.append(
+            f'<div class="question-group" id="run-{_escape(run_id)}">'
+            f'<h3>Run <a data-journey="open-run" href="/runs/{_escape(run_id)}">{_escape(run_id)}</a>'
+            f' ({len(entries)})</h3>' + "".join(answer_form(entry) for entry in entries) + "</div>"
+        )
+    signature = ",".join(f'{e["run_id"]}/{e["attempt_id"]}/{e["ordinal"]}' for e in report["entries"])
+    signature += "|" + ",".join(item["ref"] for item in report["pending"])
+    if not inner:
+        inner.append('<p class="empty" data-questions-empty>No open questions.</p>')
     body = (
         f'<h2>Open questions (<span data-open-questions>{report["count"]}</span>)</h2>'
-        f'<p>Answers go through the operator_delegate in the primary thread; nothing is '
-        f"answered from this page.</p>"
+        f'<p class="lede">{_escape(QUESTIONS_LEDE)}</p>'
+        '<p class="note" role="status" data-questions-changed hidden>The questions changed. '
+        '<a href="/questions">Reload the list</a></p>'
+        f'<div data-questions data-signature="{_escape(signature)}" '
+        'data-empty-text="No open questions.">' + "".join(inner) + "</div>"
+        + pending_block(report["pending"]) + dialog_block()
     )
-    body += questions_block(report["entries"], "No open questions.")
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
 
 
@@ -1541,7 +1663,7 @@ def usage_window_line(window):
     label = _escape(window["name"])
     if window["exhausted"]:
         return (
-            f'<p class="usage exhausted" data-window="{label}">'
+            f'<p class="usage exhausted" data-window="{label}" data-level="critical">'
             f"{label} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
         )
     percent = _escape(window["percent"])
@@ -1551,10 +1673,13 @@ def usage_window_line(window):
             f"{label}: {percent}% used. Outside 0 to 100, so no gauge is drawn."
             f"{_reset_text(window)}</p>"
         )
+    level, word = views_json.usage_level(window["percent"])
+    marker = f' <strong class="usage-level">{_escape(word)}</strong>' if word else ""
     return (
-        f'<p class="usage" data-window="{label}">{label}: {percent}% used '
-        f'<meter class="usage-meter" role="meter" min="0" max="100" value="{percent}">'
-        f"{percent}%</meter>"
+        f'<p class="usage" data-window="{label}" data-level="{level}">{label}: {percent}% used '
+        f'<meter class="usage-meter" role="meter" min="0" max="100" '
+        f'value="{percent}" data-level="{level}">{percent}%</meter>'
+        f"{marker}"
         f"{_reset_text(window)}</p>"
     )
 
@@ -1728,17 +1853,25 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             if card["sign_in"] and not card["connected"] else ""
         )
         chosen = " (selected for this console)" if card["selected"] else ""
+        if not card["installed"]:
+            # `R-OG-58.3`: a provider that is not installed shows how to install it and no
+            # control: no use, no authentication, no key, no test and no usage to read.
+            cards.append(
+                f'<article class="card not-installed" data-provider="{_escape(card["id"])}">'
+                f'<h3>{_escape(card["label"])}</h3>'
+                f'<p>State <span class="chip" data-status="idle">{_escape(card["state"])}</span>.</p>'
+                f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
+                f'To install it: {_escape(card["install"])}</p></article>'
+            )
+            continue
+        in_use = (' <span class="chip in-use" data-status="passed" data-in-use>In use</span>'
+                  if card["selected"] else "")
         cards.append(
             f'<article class="card" data-provider="{_escape(card["id"])}">'
-            f'<h3>{_escape(card["label"])}</h3>'
-            f'<p>State <span class="chip" data-status="{"idle" if not card["installed"] else "passed"}">'
+            f'<h3>{_escape(card["label"])}{in_use}</h3>'
+            f'<p>State <span class="chip" data-status="passed">'
             f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
-            + (
-                f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
-                f'To install it: {_escape(card["install"])}</p>'
-                if not card["installed"] else ""
-            )
-            + f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<p>Authentication {_escape(card["auth"])}.</p>'
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
@@ -1864,47 +1997,6 @@ def pin_banner(authority_file):
     return f'<p class="pin" role="status">{_escape(text)}</p>'
 
 
-def question_section(question):
-    """One open question as its own keyed section: heading, text, numbered options.
-
-    ``question`` is a masked entry (`views_json.od_report`, `views_json.questions`)
-    with its ``run_id``. The section is keyed by run and ordinal so the poll inserts
-    a new question and removes an answered one without touching the others
-    (`R-OG-41.2`).
-    """
-
-    run_id = _escape(question["run_id"])
-    lines = [
-        f'<section class="question" data-question="{run_id}/{_escape(question["ordinal"])}">',
-        f'<h3>Questions for <a data-journey="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
-        f'<p class="who">run {run_id} · step {_escape(question.get("step") or "not recorded")}'
-        f' · agent {_escape(question.get("agent") or "not recorded")}</p>',
-        f"<h4>Q{_escape(question['ordinal'])} {_escape(question['text'])}</h4>",
-        "<ol>",
-    ]
-    for option in question["options"]:
-        marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
-        lines.append(
-            f'<li value="{_escape(option["ordinal"])}">{_escape(option["label"])}'
-            f'<span class="recommended">{_escape(marker)}</span></li>'
-        )
-    lines.append("</ol></section>")
-    return "".join(lines)
-
-
-def questions_block(questions, empty_text):
-    """Every open question as keyed sections in one container the poll keeps current.
-
-    The container names the sentence an empty list shows, so the script writes the
-    same words the server would (`R-OG-41.2`).
-    """
-
-    inner = "".join(question_section(question) for question in questions)
-    if not questions:
-        inner = f'<p class="empty" data-questions-empty>{_escape(empty_text)}</p>'
-    return f'<div data-questions data-empty-text="{_escape(empty_text)}">{inner}</div>'
-
-
 def aside_verdict(authority, verdict):
     return f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
 
@@ -1955,9 +2047,12 @@ def strip_block(overview):
         ("active", "running", "Active"), ("completed", "completed", "Completed"),
         ("failed", "failed", "Failed"), ("waiting", "waiting for you", "Waiting"),
     ):
+        # `R-OG-54.3`: each state figure filters the list below it.
         cells.append(
-            f'<li><span class="label" data-status="{word}">{label}</span>'
-            f'<span class="figure" data-overview="{key}">{overview[key]}</span></li>')
+            f'<li><button type="button" class="figure-filter" id="filter-{key}" data-filter-state="{key}" '
+            f'aria-pressed="false" title="Show the {label.lower()} runs only">'
+            f'<span class="label" data-status="{word}">{label}</span>'
+            f'<span class="figure" data-overview="{key}">{overview[key]}</span></button></li>')
     cells.append(
         '<li><span class="label">Average duration</span>'
         f'<span class="figure avg" data-overview="average">'
@@ -1966,23 +2061,54 @@ def strip_block(overview):
             + "".join(cells) + "</ul>")
 
 
+#: The states a run can still be marked failed from: a finished or failed run has no mark to make.
+NOT_MARKABLE = ("completed", "failed")
+
+
+def fail_button(run_id, state):
+    """The `Mark failed` control of one run (`R-OG-57.1`), or nothing for a finished run."""
+
+    if state in NOT_MARKABLE:
+        return ""
+    route = f"/api/runs/{run_id}/control"
+    return (
+        f'<button type="button" class="action" data-action="fail" data-run="{_escape(run_id)}"'
+        f' data-route="{_escape(route)}">Mark failed</button>'
+    )
+
+
+def blocker_cell(run_id, fact):
+    """What blocks the run: its open questions link to them on the Questions page (`R-OG-54.1`)."""
+
+    if fact["questions"]:
+        return (f'<a href="/questions#run-{_escape(run_id)}" data-journey="open-questions">'
+                f'{_escape(fact["blocker"])}</a>')
+    return _escape(fact["blocker"])
+
+
 def run_row(fact):
-    """One execution of the Runs table: every cell is a field the poll patches (`R-OG-41.2`)."""
+    """One run of the Runs list: every cell is a field the poll patches (`R-OG-41.2`).
+
+    The cells follow `R-OG-54.2`: state, the request in a few words with its id, the
+    current or last step and its agent, what blocks the run, and its time and duration.
+    """
 
     run_id = _escape(fact["id"])
+    waiting = " data-waiting" if views_json.is_waiting(fact) else ""
     return (
-        f'<tr data-run-row="{run_id}">'
-        f'<td class="id" data-label="Run"><a href="/runs/{run_id}">{run_id}</a></td>'
+        f'<tr data-run-row="{run_id}"{waiting}>'
+        f'<td data-state-for="{run_id}" data-field="state" data-label="State"'
+        f' data-status="{_escape(fact["state"])}">{_escape(fact["state"])}</td>'
+        f'<td class="id" data-label="Run"><a href="/runs/{run_id}">{run_id}</a> '
+        f'<span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
         f'<td data-field="request" data-label="Request">{_escape(fact["request"])}</td>'
+        f'<td data-field="step" data-label="Step">{_escape(fact["step"])}</td>'
         f'<td data-field="agent" data-label="Agent">{_escape(fact["agent"])}</td>'
-        f'<td data-field="model" data-label="Model">{_escape(fact["model"])}</td>'
-        f'<td data-state-for="{run_id}" data-field="state" data-status="{_escape(fact["state"])}">'
-        f'{_escape(fact["state"])}</td>'
-        f'<td class="num" data-field="duration" data-label="Duration">'
-        f'{_escape(duration_text(fact["duration"]))}</td>'
-        f'<td data-field="kind" data-label="Kind">{_escape(fact["kind"])}</td>'
-        f'<td data-field="phase" data-label="Phase">{_escape(fact["phase"])}</td>'
+        f'<td data-field="blocker" data-label="Blocked by">{blocker_cell(run_id, fact)}</td>'
         f'<td data-field="created" data-label="Created">{_escape(fact["created"])}</td>'
+        f'<td class="num" data-field="duration" data-label="Duration">'
+        f'{_escape(fact["duration_text"])}</td>'
+        f'<td class="act" data-field="action">{fail_button(fact["id"], fact["state"])}</td>'
         "</tr>"
     )
 
@@ -2097,13 +2223,11 @@ def runs_toolbar(query=""):
 
 
 def render_page(store, authority, verdict, provider=None, query=""):
-    """The main page: the state of the whole environment, the executions and the Agent
-    Activity Map (`R-OG-48.1`, `R-OG-48.2`), **and** every open question (`R-OG-6.1`).
+    """The Runs page: the state of the whole environment, the runs and the Agent Activity Map
+    (`R-OG-48.1`, `R-OG-48.2`, `R-OG-54`).
 
-    `R-OG-6.1` names the main page for both halves - the run list with each
-    step's status, and every open OD and clarification question with its numbered
-    options and the `recommended` one marked. Both are rendered here from the
-    register, in the same block the run detail uses.
+    The runs come first, in the order of `R-OG-54.2`. No question is listed: `R-OG-54.1`
+    amends `R-OG-6.1`, and the questions live on the Questions page (`R-OG-55`).
 
     Every value comes from the store through the read-only opener and is escaped;
     the page carries no URL but its own authority, so nothing on it can be fetched
@@ -2121,30 +2245,24 @@ def render_page(store, authority, verdict, provider=None, query=""):
         if needle and needle not in text:
             row = row.replace("<tr ", "<tr data-row-hidden ", 1)
         rows.append(row)
-    open_questions = views_json.od_report(store)["entries"]
-    # Brief "daily tasks, in order": the first thing the operator needs is which run
-    # waits for them, so the strip opens on it and the open questions are the next card
-    # (R2 "properties panel": what needs a decision is read first).
+    # `R-OG-54.1`, `R-OG-54.2`: the runs themselves come first and no question is listed
+    # here; a waiting run's blocker cell links to its questions on the Questions page.
     body = (
         strip_block(payload["overview"])
-        + '<section class="card card-needs-me" aria-labelledby="needs-me">'
-        f'<h2 id="needs-me">Waiting for you (<span data-open-questions>{len(open_questions)}</span>)</h2>'
-        '<p class="lede">Answers go through the operator_delegate in the primary thread; '
-        "nothing is answered from this page.</p>"
-        + questions_block(open_questions, "No open questions.")
-        + "</section>"
-        '<section class="card card-runs" aria-labelledby="runs-title">'
-        '<h2 id="runs-title">Executions</h2>'
+        + '<section class="card card-runs" aria-labelledby="runs-title">'
+        '<h2 id="runs-title">Runs</h2>'
         + runs_toolbar(query)
         + "<table>\n<thead>\n<tr>"
-        '<th scope="col">Run</th><th scope="col">Request</th><th scope="col">Agent</th>'
-        '<th scope="col">Model</th><th scope="col">State</th><th scope="col" class="num">Duration</th>'
-        '<th scope="col">Kind</th><th scope="col">Phase</th><th scope="col">Created</th>'
+        '<th scope="col">State</th><th scope="col">Run</th><th scope="col">Request</th>'
+        '<th scope="col">Step</th><th scope="col">Agent</th><th scope="col">Blocked by</th>'
+        '<th scope="col">Created</th><th scope="col" class="num">Duration</th>'
+        '<th scope="col"><span class="sr">Action</span></th>'
         "</tr>\n</thead>\n<tbody data-runs>\n"
         + ("\n".join(rows) or '<tr data-empty><td colspan="9">No runs recorded.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="lede" data-filter-empty hidden>No run matches this filter.</p></section>'
         + map_block(payload["map"])
+        + dialog_block()
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
@@ -2715,6 +2833,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 request["step"] = payload.get("step")
             if "acknowledge_uncertain" in payload:
                 request["acknowledge_uncertain"] = payload.get("acknowledge_uncertain")
+            # `R-OG-56.1`: an answer names its question and carries a choice and a text.
+            for key in ("attempt", "ordinal", "choice", "text"):
+                if key in payload:
+                    request[key] = payload.get(key)
         elif target == "rotate":
             request.update(rotation_request(payload, query))
         elif target in ("usage", "provider"):
@@ -2751,7 +2873,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 request["branch"] = payload.get("branch")
             # `R-OG-29`, `R-OG-24.1`, `R-OG-23.2`, `R-OG-31.1`: the window's other fields
             # travel with the launch, or they act on nothing at the tier boundary.
-            for key in ("request", "deliver", "project", "max_parallel"):
+            for key in ("request", "deliver", "project", "max_parallel", "bugfix", "refs"):
                 if payload.get(key) is not None:
                     request[key] = payload.get(key)
         try:

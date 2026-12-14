@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.2` | 2026-12-14 | La demande de la version v2.9.2 : la page Runs montre les runs et aucune question (R-OG-54), la page Questions ne garde que les questions ouvertes (R-OG-55), une question reçoit sa réponse depuis la page et les réponses lancent un run de correction (R-OG-56, qui amende la règle selon laquelle rien n'est répondu depuis la page), un run est marqué en échec (R-OG-57), et les points retenus de la revue Gemini des pages Runs et Fournisseurs (R-OG-58). L'amendement de cette version est `S1-64` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.1` | 2026-12-14 | La demande de la version v2.9.1 : le sélecteur de thème passe dans l'en-tête de chaque page (R-OG-51), des barres d'usage pour Claude, Antigravity, Codex et Vibe avec un rafraîchissement automatique de la page Fournisseurs (R-OG-52, qui amende R-OG-39), et une seule console par port avec une page qui correspond à son serveur (R-OG-53). L'amendement de cette version est `S1-63` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.0` | 2026-12-14 | La demande de la version v2.9.0 : une identité de centre de contrôle pour toute la console, une navigation persistante et un seul système de design révisé sur place (R-OG-47), une page Runs qui s'ouvre sur l'état de l'environnement avec une carte d'activité des agents, une page de run, une page Lancement et quatre pages refaites dans le même langage (R-OG-48), une critique de design indépendante et une assurance qualité (R-OG-49) et un run qui reprend de lui-même après une limite d'usage (R-OG-50, qui amende R-OG-37.1). L'amendement de cette version est `S1-62` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.8.0` | 2026-12-13 | La demande de la version v2.8.0 : une refonte visuelle des pages Lancement, Runs et Fournisseurs que l'opérateur peut juger (R-OG-38), l'utilisation de la page Fournisseurs lue pour toute la page à chaque chargement et dessinée en barres (R-OG-39), l'agent et le modèle de chaque étape (R-OG-40), des pages qui se rafraîchissent seules (R-OG-41), un test plus exigeant de l'UX et de l'UI avec au moins trois tours de design (R-OG-42), l'avis sur l'interpréteur mesuré à nouveau sur CPython 3.14.8 ou plus avec SQLite 3.54.0 ou plus (R-OG-43), l'UTF-8 maintenu comme norme (R-OG-44), une suite de tests plus courte qui passe quel que soit celui qui la lance (R-OG-45) et une étape qui attend sans rien faire, terminée et relancée (R-OG-46). L'amendement de cette version est `S1-61` de `old_spec/acpgen_and_monitor.spec`. |
@@ -1890,9 +1891,18 @@ L'opérateur a demandé à Gemini de relire les pages ; le rapport est
 `docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs sur téléphone 2/10, Providers 4/10). Les
 points ci-dessous sont retenus ; les autres ne sont pas demandés.
 
-- R-OG-58.1 L'en-tête SHALL tenir sur une ligne à partir de 1024 px, le choix du thème compact à
-  l'intérieur (R-OG-51), et à 390 px ne pas dépasser un tiers du premier écran. *Check* : les
+- R-OG-58.1 L'en-tête SHALL tenir sur une ligne de 1024 à 1439 px et sur deux à partir de 1440 px
+  (R-OG-58.6), le choix du thème compact à l'intérieur (R-OG-51), et à 390 px ne pas dépasser un tiers du premier écran. *Check* : les
   rendus aux deux largeurs.
+- R-OG-58.6 L'aspect de l'en-tête est verrouillé tel que livré sur `main` à `b247c35`, et aucune
+  version SHALL ne le change sans une demande de l'opérateur qui nomme l'en-tête. De 1024 à 1439 px
+  une ligne : marque, recherche, thème, vues. À partir de 1440 px deux lignes : marque,
+  environnement, santé, recherche et thème, puis les vues. À 390 px les vues passent à la ligne
+  sous les champs. À aucune largeur un mot n'est coupé, un texte tronqué ou un élément dessiné sur
+  un autre, et l'environnement reste une seule ligne `project X · phase Y`. Aucun lien n'est ajouté
+  à l'en-tête. *Check* : les rendus à 390, 1024, 1280, 1440, 1707 et 2560 px sont comme avant la
+  version, et un test automatique échoue quand la ligne d'environnement devient un conteneur flex
+  ou qu'un lien d'en-tête est ajouté.
 - R-OG-58.2 Une fenêtre d'usage à 95 pour cent ou plus SHALL être dessinée dans la couleur
   d'échec et dire `exhausted` ou `almost exhausted` en mots, à 80 pour cent ou plus dans la
   couleur d'attention. *Check* : des barres à 50, 80 et 100 pour cent diffèrent par le mot et la
@@ -2021,7 +2031,7 @@ carte est dessinée à partir de cette description, non des transcripts.
   run. *Check* : une ligne ajoutée à la table apparaît sur la carte.
 - R-OG-63.3 Une carte 2D SHALL montrer les phases de gauche à droite et les rôles de haut en bas,
   le type de chaque lien par un mot ou une forme autant que par une couleur, et se filtrer par
-  phase et par rôle. C'est une page de la navigation, et sur la page d'un run la phase courante de
+  phase et par rôle. C'est une page atteinte depuis la page Runs et depuis la page d'un run, pas un lien d'en-tête (R-OG-58.6), et sur la page d'un run la phase courante de
   ce run est marquée. Le même contenu SHALL être donné en liste, utilisée à 390 px et au clavier.
   *Check* : la liste porte une ligne par ligne de la table.
 - R-OG-63.4 Une vue 3D des mêmes données SHALL ensuite être offerte à côté de la 2D, qui reste la

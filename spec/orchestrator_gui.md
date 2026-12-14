@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.2` | 2026-12-14 | The request of release v2.9.2: the Runs page shows the runs and no question (R-OG-54), the Questions page holds open questions only (R-OG-55), a question is answered from the page and the answers launch a bug-fix run (R-OG-56, amending the rule that nothing is answered from the page), a run is marked failed (R-OG-57), and the retained points of the Gemini review of the Runs and Providers pages (R-OG-58). The amendment of this release is `S1-64` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.1` | 2026-12-14 | The request of release v2.9.1: the theme picker moves to the header of every page (R-OG-51), usage bars for Claude, Antigravity, Codex and Vibe with an Auto-refresh on the Providers page (R-OG-52, amending R-OG-39), and one console per port with a page that matches its server (R-OG-53). The amendment of this release is `S1-63` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.0` | 2026-12-14 | The request of release v2.9.0: one mission-control identity for the whole console, a persistent navigation and one design system revised in place (R-OG-47), a Runs page that opens on the state of the environment with an Agent Activity Map, a run page, a Launch page and four pages redesigned in the same language (R-OG-48), an independent design critic and quality assurance (R-OG-49) and a run that resumes by itself after a usage limit (R-OG-50, amending R-OG-37.1). The amendment of this release is `S1-62` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.8.0` | 2026-12-13 | The request of release v2.8.0: a visual refresh of the Launch, Runs and Providers pages that the operator can judge (R-OG-38), the usage of the Providers page read for the whole page on each load and drawn as bars (R-OG-39), the agent and model of every step (R-OG-40), pages that refresh by themselves (R-OG-41), a stricter test of UX and UI with at least three design rounds (R-OG-42), the interpreter advisory re-measured on CPython 3.14.8 or later with SQLite 3.54.0 or later (R-OG-43), UTF-8 kept as the standard (R-OG-44), a shorter test suite that passes whoever runs it (R-OG-45) and a step that waits and does nothing ended and retried (R-OG-46). The amendment of this release is `S1-61` of `old_spec/acpgen_and_monitor.spec`. |
@@ -1880,9 +1881,17 @@ The operator asked Gemini to review the pages; the report is
 `docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs on a phone 2/10, Providers 4/10). The
 items below are retained; the others are not asked.
 
-- R-OG-58.1 The header SHALL take one row at 1024 px and more, the theme picker compact inside it
-  (R-OG-51), and at 390 px no more than a third of the first screen. *Check:* the renders at both
+- R-OG-58.1 The header SHALL take one row from 1024 to 1439 px and two rows from 1440 px (R-OG-58.6),
+  the theme picker compact inside it (R-OG-51), and at 390 px no more than a third of the first screen. *Check:* the renders at both
   widths.
+- R-OG-58.6 The look of the header is locked as delivered on `main` at `b247c35`, and no release
+  SHALL change it without a request of the operator that names the header. From 1024 to 1439 px one
+  row: brand, search, theme, views. From 1440 px two rows: brand, environment, health, search and
+  theme, then the views. At 390 px the views wrap under the fields. At no width is a word split, a
+  text cut or an element drawn over another, and the environment stays one line
+  `project X · phase Y`. No link is added to the header. *Check:* renders at 390, 1024, 1280, 1440,
+  1707 and 2560 px look as before the release, and an automated test fails when the environment
+  line becomes a flex container or a header link is added.
 - R-OG-58.2 A usage window at 95 percent or more SHALL be drawn in the failure colour and say
   `exhausted` or `almost exhausted` in words, one at 80 percent or more in the attention colour.
   *Check:* bars at 50, 80 and 100 percent differ by word and colour.
@@ -1997,7 +2006,7 @@ of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the pro
   a row added to the table appears on the map.
 - R-OG-63.3 A 2D map SHALL show the phases left to right and the roles top to bottom, the kind of
   each link by a word or a shape as well as a colour, and filter by phase and by role. It is a
-  page of the navigation, and on a run's page the current phase of that run is marked. The same
+  page reached from the Runs page and from a run's page, not a header link (R-OG-58.6), and on a run's page the current phase of that run is marked. The same
   content SHALL be given as a list, used at 390 px and by keyboard. *Check:* the list holds one
   line per row of the table.
 - R-OG-63.4 A 3D view of the same data SHALL then be offered beside the 2D one, which stays the

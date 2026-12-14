@@ -4,6 +4,7 @@ import argparse
 import datetime
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 from time import sleep
@@ -169,6 +170,7 @@ def parser():
         ("start", "Run pending steps up to the next stop, failure, or approval."),
         ("status", "Show the state of each step."),
         ("stop", "Request a stop for the run."),
+        ("fail", "Mark the run failed (a run with a live attempt is refused: stop it first)."),
         ("resume", "Continue a stopped run."),
         ("retry", "Start a new attempt for the named step only."),
         ("show", "Show the result and attempt history for a step."),
@@ -195,6 +197,9 @@ def parser():
             command.add_argument("--max-parallel", default=None, metavar="N",
                                  help="Developers working at once on the declared tasks (default 20; "
                                       "1 runs them one at a time).")
+            command.add_argument("--commit-spec", default=None, metavar="PATH",
+                                 help="Commit the spec file's text at PATH (spec/bugfix/<date>-<id>.md) "
+                                      "on the new task branch before the first step (R-OG-56.3).")
         if name in ("retry", "show"):
             command.add_argument("step")
         if name == "retry":
@@ -768,6 +773,27 @@ def begin_task_branch(store, workspace, request, name=None, run_id=None):
     )
 
 
+#: `R-OG-56.3`: the one place a bug-fix specification is committed, by date and id.
+BUGFIX_SPEC_PATH = re.compile(r"spec/bugfix/\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.md")
+
+
+def commit_spec(where, relative, text, run_id):
+    """Write ``text`` at ``relative`` and commit it on the checkout's new task branch.
+
+    Only the bug-fix path is admitted, so the option can write nothing else, and the
+    commit lands on the branch the run has just created, never on the default branch.
+    """
+
+    if not BUGFIX_SPEC_PATH.fullmatch(relative or ""):
+        raise WorkflowError("--commit-spec takes a spec/bugfix/<date>-<id>.md path.")
+    target = Path(where) / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8", newline="\n")
+    delivery_module.default_git(where, "add", "--", relative)
+    delivery_module.default_git(
+        where, "commit", "-m", f"spec(bugfix): the answers of the operator, run {run_id}", "--", relative)
+
+
 def wait_out_usage_limit(store, run_id, step, result, args, clock=None, sleeper=None,
                          log=None):
     """`R-OG-50.1` to `R-OG-50.4`: wait for a usage limit to reset, then retry the step.
@@ -804,8 +830,12 @@ def wait_out_usage_limit(store, run_id, step, result, args, clock=None, sleeper=
     store.set_waiting(run_id, reset)
     try:
         while True:
-            if store.run(run_id)["paused"]:
+            row = store.run(run_id)
+            if row["paused"]:
                 log(f"{step['name']}: stop requested while waiting; the step is not run again.")
+                return "stopped"
+            if not row["resume_at"]:
+                log(f"{step['name']}: the run was marked failed while waiting; the step is not run again.")
                 return "stopped"
             left = (reset - clock()).total_seconds()
             if left <= 0:
@@ -1169,6 +1199,8 @@ def main(argv=None, workspace=None):
                     max_parallel=getattr(args, "max_parallel", None),
                     project=str(target) if target is not None else None,
                 )
+                if branch and getattr(args, "commit_spec", None):
+                    commit_spec(where, args.commit_spec, request, args.run)
                 print(args.run)
             if args.action == "create":
                 if args.kind in AGENT_KINDS:
@@ -1299,6 +1331,10 @@ def main(argv=None, workspace=None):
             elif args.action == "stop":
                 store.stop(args.run)
                 print("Stop requested.")
+            elif args.action == "fail":
+                with store.lock(args.run):
+                    store.fail(args.run)
+                print(f"Run {args.run} marked failed. Use retry to start it again.")
             elif args.action == "approve":
                 with store.lock(args.run):
                     store.approve(args.run)
