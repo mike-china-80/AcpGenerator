@@ -4368,6 +4368,25 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
       pin commit `9cfeb7d` still binds; the ITSO verdict is re-issued at those blobs
       before the next landing.
 
+63. **S1-63 - release `v2.9.1`.** The release version moves to `v2.9.1`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request implements sections 51 to 53 of that specification: the theme picker in the
+    header of every page (`R-OG-51`), usage bars for Claude, Antigravity, Codex and Vibe
+    read with no model call, one bar for every percentage the console shows and an
+    Auto-refresh on the Providers page (`R-OG-52`, amending `R-OG-39`), and one console
+    per port with a page that matches its server (`R-OG-53`). The pair is re-pinned in
+    its own commit after this write (`R-OG-25.2`).
+
+    End-of-run record (`AGENTS.md`, "End-of-run authority documentation"):
+
+    - The ACP flow is unchanged (§20 states it) and so are the twelve role profiles of
+      `agents/`, `operator_delegate` among them.
+    - The orchestrator console is Part D as before; it now refuses to start when its port
+      already answers (`R-OG-53.1`) and serves the template and assets it started with
+      (`R-OG-53.2`).
+    - The release pair is written by this release, so its blob pin moves and the ITSO
+      verdict is re-issued at the new blobs before the next landing.
+
 
 Two consequences worth stating once, because they are easy to lose:
 

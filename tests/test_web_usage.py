@@ -837,7 +837,13 @@ class NoTimerTests(unittest.TestCase):
     def test_the_read_runs_once_per_load_and_no_timer(self):
         source = usage_source()
         self.assertEqual(usage_timers(source), [], "the read carries no timer")
-        self.assertEqual(calls_of_the_read(source), 1, "one call, at load")
+        # Changed for R-OG-52.5: the Auto-refresh toggle (a timer the operator presses, which
+        # amends "there is no timer" of R-OG-17.1 for this page) reads again through the same
+        # function, so there are two calls: one at load and one in `refresh`, behind its
+        # 30-second gate. The read's own function still carries no timer.
+        self.assertEqual(calls_of_the_read(source), 2, "one call at load, one gated in refresh")
+        self.assertEqual(len(re.findall(r"^    primeUsage\(\);$", source, re.M)), 1,
+                         "one call at load")
         self.assertIn('if (document.querySelector("article[data-provider]")) {',
                       source, "the call belongs to a page that carries cards")
         start = source.index('if (document.querySelector("article[data-provider]")) {')
@@ -1114,7 +1120,8 @@ class ClosedSetTests(unittest.TestCase):
                 self.assertIn(slug, bridge.PROVIDER_STATUS_COMMANDS)
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
                 self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
-                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "none", "unverified"))
+                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "agy", "codex", "vibe", "none", "unverified"))
+                # Changed for R-OG-52: three forms are now read (the table pinned the old five).
 
     def test_the_three_tables_name_one_executable_per_client(self):
         """`F18`: the client a card detects is the one the probe and "Test" run.
@@ -1129,7 +1136,10 @@ class ClosedSetTests(unittest.TestCase):
         for slug in bridge.PROVIDERS:
             with self.subTest(slug=slug):
                 shared = views_json.PROVIDER_EXECUTABLES[slug]
-                self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], shared)
+                # Changed for R-OG-52.3: Vibe reports its allowance through the app server
+                # that ships beside `vibe`, so its status row names that sibling.
+                expected = bridge.VIBE_APP_SERVER if slug == "mistral" else shared
+                self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], expected)
                 self.assertEqual(bridge.PROVIDER_MODEL_COMMANDS[slug][0], shared)
                 self.assertIn(shared, views_json.PROVIDER_CLI_NAMES[slug],
                               "detection searches the name the probe spawns")

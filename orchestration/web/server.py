@@ -192,6 +192,34 @@ BODY_MALFORMED = "The request could not be read."
 
 REFUSAL_BIND = "Error: the console page could not bind its loopback port."
 
+#: `R-OG-53.1`: the sentence when something already answers on the port.
+REFUSAL_PORT_IN_USE = (
+    "Error: port {port} already answers on 127.0.0.1: another console may be running "
+    "there. Stop the other console or choose another port with --port."
+)
+#: The connect timeout of the probe: loopback only, so a second is generous.
+PROBE_TIMEOUT_SECONDS = 1.0
+
+
+def port_answers(port, host=None):
+    """`R-OG-53.1`: True when a TCP connect to ``host:port`` is accepted.
+
+    A plain connect and no byte sent, so it reaches a listener behind the WSL loopback
+    forwarding as well as one in this host. A refused connect, a timeout or any other
+    failure means nothing answers (the bind that follows says the rest).
+    """
+
+    import socket
+
+    try:
+        with socket.create_connection(
+            (gate.HOST_ADDRESS if host is None else host, int(port)),
+            timeout=PROBE_TIMEOUT_SECONDS,
+        ):
+            return True
+    except OSError:
+        return False
+
 # The error path is total (`RD-33`): a read that fails after a good open is
 # answered whatever class it raised, because a tuple of named classes lets the
 # next subclass - `IndexError` on a drifted schema - escape to a status-less
@@ -390,8 +418,8 @@ NAV_ITEMS = (
     ("/ollama", "Ollama"),
 )
 
-# The three routes that carry the Auto-refresh toggle, and no other (`RD-88`).
-REFRESH_ROUTES = ("/", "/runs/{id}", "/questions")
+# The four routes that carry the Auto-refresh toggle, and no other (`RD-88`, `R-OG-52.5`).
+REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 
 # A detail page marks its own section in the navigation.
 NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
@@ -574,9 +602,32 @@ def refresh_block(current):
     )
 
 
-def render_document(template, current, main, aside=""):
-    """One of the seven documents: five slots, one template, one `<h1>`."""
+#: The slots of the template this code fills (`R-OG-53.2`). A template that names another
+#: slot was written for newer code than this: the page is refused, never served half filled.
+TEMPLATE_SLOTS = (
+    "PAGE", "ENV", "HEALTH", "FINDER", "NAV", "THEME", "REFRESH", "MAIN", "ASIDE",
+)
+SLOT_PATTERN = re.compile(r"\{\{([A-Z]+)\}\}")
+REFUSAL_MISMATCH = (
+    "This page does not match the console that serves it: restart the console."
+)
 
+
+class TemplateMismatch(RuntimeError):
+    """The template holds a slot this code does not fill (`R-OG-53.2`)."""
+
+
+def render_document(template, current, main, aside=""):
+    """One of the seven documents: five slots, one template, one `<h1>`.
+
+    `R-OG-53.2`: a slot the template names and this code does not fill is a console that
+    must be restarted, so it raises instead of serving ``{{NAME}}``. Only the template's
+    own slots are checked, so a literal ``{{`` in a run's text still renders.
+    """
+
+    unknown = sorted(set(SLOT_PATTERN.findall(template)) - set(TEMPLATE_SLOTS))
+    if unknown:
+        raise TemplateMismatch(REFUSAL_MISMATCH)
     return (
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
         .replace("{{ENV}}", environment_block(SHELL.get()))
@@ -590,8 +641,30 @@ def render_document(template, current, main, aside=""):
     )
 
 
+#: The files of `assets/` as they were when the server started, by path (`R-OG-53.2`): a
+#: running console serves the template and the assets it started with, never a newer file
+#: read from disk beside older code. A path that was not pinned is read from disk.
+_PINNED = {}
+
+
+def pin_assets():
+    """Read every file of `assets/` once, at start-up (`R-OG-53.2`)."""
+
+    pinned = {}
+    for path in ASSETS.iterdir():
+        if path.is_file():
+            pinned[str(path)] = path.read_bytes()
+    _PINNED.clear()
+    _PINNED.update(pinned)
+
+
+def _asset_bytes(path):
+    held = _PINNED.get(str(path))
+    return held if held is not None else Path(path).read_bytes()
+
+
 def _template():
-    return (ASSETS / PAGE_TEMPLATE).read_text(encoding="utf-8")
+    return _asset_bytes(ASSETS / PAGE_TEMPLATE).decode("utf-8")
 
 
 def refusal_row(clause, heading, note):
@@ -1087,14 +1160,14 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     agents = views_json.launch_agents()
     # The stored readings only (`R-OG-36.6`): a load of this page starts no child.
     readings = views_json.usage_readings(root) if root else {}
-    usage_text = {name: agent_usage_text(name, readings) for name, _avail, _why in agents}
+    usage_panel = agent_usage_panel(agents, readings)
 
     def agent_options(selected):
         return "".join(
             f'<option value="{_escape(name)}"'
             + ("" if available else " disabled")
             + (" selected" if name == selected and available else "")
-            + ">" + _escape(name) + f" - {_escape(usage_text[name])}"
+            + ">" + _escape(name)
             + ("" if available else f" - disabled: {_escape(reason)}")
             + "</option>"
             for name, available, reason in agents
@@ -1255,7 +1328,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         )
         + '<p id="launch-result" class="result" role="status"></p>'
         + "</section>"
-        '<details class="card card-advanced" id="launch-advanced">'
+        + usage_panel
+        + '<details class="card card-advanced" id="launch-advanced">'
         "<summary>Advanced: project, branch, delivery, agent and model per step</summary>"
         '<div class="launch-options" id="launch-options">'
         "<h3>Options</h3>"
@@ -1485,30 +1559,36 @@ def usage_window_line(window):
     )
 
 
-def agent_usage_text(kind, readings):
-    """The usage an agent of the launch window shows, as one line of text (`R-OG-36.6`).
+def agent_usage_panel(agents, readings):
+    """`R-OG-52.4`: the usage of each agent of the launch window, as bars (`R-OG-36.6`).
 
-    The most consumed window of the agent's stored reading, with its label and
-    percentage (an exhausted window is 100 percent). At or above 80 percent the line
-    carries a warning in text; the launch stays possible. An agent with no reading
-    shows `usage not reported` and no number. The reading is the one the Providers
-    page stored, so a load of the launch window starts no child.
+    The most consumed window of the agent's stored reading, drawn as every other usage
+    is: its percentage in text, the bar and the reset. At or above 80 percent the line
+    carries a warning in text; the launch stays possible. An agent with no reading says
+    `usage not reported` and draws no bar. A load of this page starts no child.
     """
 
-    slug = views_json.AGENT_PROVIDER.get(kind)
-    if slug is None:
-        return "usage not reported"
-    summary = views_json.reading_summary(readings.get(slug), slug)
-    best = views_json.most_consumed_window(summary)
-    if best is None:
-        return "usage not reported"
-    window, value = best
-    text = f"{window['name']}: " + (
-        "exhausted" if window["exhausted"] else f"{value}% used"
+    items = []
+    for name, _available, _reason in agents:
+        slug = views_json.AGENT_PROVIDER.get(name)
+        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
+        best = views_json.most_consumed_window(summary) if summary else None
+        if best is None:
+            body = '<span class="usage-none">usage not reported</span>'
+        else:
+            window, value = best
+            body = usage_window_line(window)
+            if value >= views_json.USAGE_WARNING_PERCENT:
+                body += ('<span class="usage-warning"> Warning: at or above 80 percent of '
+                         "this window.</span>")
+        items.append(f'<li data-agent-usage="{_escape(name)}"><strong>{_escape(name)}</strong> {body}</li>')
+    if not items:
+        return ""
+    return (
+        '<section class="card card-usage" aria-labelledby="agent-usage-title">'
+        '<h2 id="agent-usage-title">Usage of the agents</h2>'
+        '<ul class="agent-usage">' + "".join(items) + "</ul></section>"
     )
-    if value >= views_json.USAGE_WARNING_PERCENT:
-        text += " - warning: at or above 80 percent of this window"
-    return text
 
 
 def usage_block(card, service):
@@ -1522,20 +1602,30 @@ def usage_block(card, service):
 
     usage = card["usage"]
     # One container per card: the script redraws it when a reading arrives, so the
-    # card shows the new windows without a second reload (`R-OG-39.2`).
-    lines = [f'<div class="usage-windows" data-usage-windows="{_escape(card["id"])}">',
-             f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
-    if usage["windows"]:
-        lines.append(
-            f'<p class="usage-source">Read from {_escape(usage["source"])} '
-            f'at {time_cell(usage["read_at"])}.</p>'
-        )
-    for notice in usage["notices"]:
-        lines.append(f'<p class="usage-notice">{_escape(notice)}</p>')
+    # card shows the new windows without a second reload (`R-OG-39.2`). `R-OG-52.6`: the
+    # bars come first; the CLI version, the source and the notices the CLI printed are
+    # collapsed in one `<details>` after them.
+    lines = [f'<div class="usage-windows" data-usage-windows="{_escape(card["id"])}">']
     for window in usage["windows"]:
         lines.append(usage_window_line(window))
     if not usage["windows"] and usage["reason"]:
         lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
+    notes = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
+    if usage["windows"]:
+        notes.append(
+            f'<p class="usage-source">Read from {_escape(usage["source"])} '
+            f'at {time_cell(usage["read_at"])}.</p>'
+        )
+    for notice in usage["notices"]:
+        notes.append(f'<p class="usage-notice">{_escape(notice)}</p>')
+    if usage["windows"] or usage["notices"]:
+        lines.append(
+            '<details class="usage-notes"><summary>Details of the report</summary>'
+            + "".join(notes) + "</details>"
+        )
+    else:
+        # Nothing to collapse: the version stands alone, so the card adds no control.
+        lines.extend(notes)
     lines.append("</div>")
     estimate = card["estimate"]
     if estimate is not None:
@@ -2420,7 +2510,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
     def _body(self, row):
         name = row[2].split(":", 1)[1]
-        return (ASSETS / name).read_text(encoding="utf-8")
+        return _asset_bytes(ASSETS / name).decode("utf-8")
 
     def _serve_favicon(self, params):
         """One of the three favicon files, or `404` for any other name (`R-OG-34.5`)."""
@@ -2431,7 +2521,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send(404, BODY_NOT_FOUND)
             return
         try:
-            payload = (ASSETS / name).read_bytes()
+            payload = _asset_bytes(ASSETS / name)
         except READ_FAILURES as exc:
             print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
             self._send(503, BODY_UNAVAILABLE)
@@ -2460,6 +2550,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         token = SHELL.set(self._shell())
         try:
             self._serve_page_body(row, params)
+        except TemplateMismatch:
+            # One sentence, no path and no traceback (`R-OG-53.2`).
+            print(f"warning {REFUSAL_MISMATCH}", file=sys.stderr, flush=True)
+            self._send(500, REFUSAL_MISMATCH)
         finally:
             SHELL.reset(token)
 
@@ -2544,6 +2638,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             except views.WorkflowError:
                 self._send(404, BODY_NOT_FOUND)
                 return
+            except TemplateMismatch:
+                raise
             except READ_FAILURES as exc:
                 print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
                 self._send(503, BODY_UNAVAILABLE)
@@ -2837,6 +2933,9 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
 
     verdict = gate.measure(root)
     gate.admit(verdict, allow_degraded)
+    # `R-OG-53.2`: the template and the assets this process serves are the ones it starts
+    # with, so a file replaced under it cannot be mixed with this code.
+    pin_assets()
     service = None
     if start_service:
         service = bridge.serve_in_thread(root)
@@ -2903,6 +3002,9 @@ def main(args, workspace):
 
     root = Path(args.root) if getattr(args, "root", None) else Path(workspace) / ".acp-orchestrator"
     port = getattr(args, "port", 0)
+    if port and port_answers(port):
+        print(REFUSAL_PORT_IN_USE.format(port=int(port)), file=sys.stderr, flush=True)
+        return 1
     try:
         verbose = gate.verbose()
         allow_degraded = gate.allow_degraded()

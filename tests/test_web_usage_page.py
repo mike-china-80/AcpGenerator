@@ -67,9 +67,14 @@ def reads_on_load(source):
     if "function primeUsage()" not in source:
         return False
     called = re.findall(r"^\s*primeUsage\(\);$", source, re.M)
+    # Changed for R-OG-52.5: the Auto-refresh of the Providers page reads again through the
+    # same function, so it is called twice: once at load (four spaces of indent, inside the
+    # `if` that tests for the cards) and once by the poll, behind its 30-second gate.
+    on_load = re.findall(r"^    primeUsage\(\);$", source, re.M)
     body = function_body(source, "primeUsage")
     return (
-        len(called) == 1
+        len(called) == 2
+        and len(on_load) == 1
         and "/usage" in body
         and "confirm" not in body
         and 'querySelectorAll("article[data-provider]")' in body

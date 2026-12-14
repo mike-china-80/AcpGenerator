@@ -471,9 +471,9 @@ invent (`RD-512`).
 | Provider | CLI found | Source 1: status command | Source 2: data on this machine | Source 3: interface | The form that worked |
 | --- | --- | --- | --- | --- | --- |
 | Anthropic (Claude Code) | `~/.local/bin/claude` | not run: `claude -p /usage` is a billable turn | `~/.claude/usage.json` absent | declined at load | none; the card states its reason, draws no gauge |
-| Google (Antigravity) | `~/.local/bin/agy` | not run: `agy --usage` is undocumented here | `~/.antigravity/usage.json` absent | declined at load | none |
-| OpenAI (Codex) | `~/.local/bin/codex` | `unverified`: `codex usage` is no documented subcommand here | `~/.codex/usage.json` absent | declined at load | none |
-| Mistral (Vibe) | `~/.local/bin/vibe` | `unverified`: `vibe usage` is no documented subcommand here | `~/.vibe/usage.json` absent | declined at load | none |
+| Google (Antigravity) | `~/.local/bin/agy` | `agy -p /usage` (re-measured 2026-12-14, v2.9.1: no model call) | `~/.antigravity/usage.json` absent | declined at load | none |
+| OpenAI (Codex) | `~/.local/bin/codex` | `codex app-server`, `account/rateLimits/read` (re-measured 2026-12-14, v2.9.1: no model call) | `~/.codex/usage.json` absent | declined at load | none |
+| Mistral (Vibe) | `~/.local/bin/vibe`, `~/.local/bin/vibe-app-server` | `vibe-app-server`, `account/read` (re-measured 2026-12-14, v2.9.1: no model call) | `~/.vibe/usage.json` absent | declined at load | none |
 | OpenRouter (OpenCode) | `~/.nvm/versions/…/bin/opencode` | `unverified`: `opencode usage` is no documented subcommand here | `~/.local/share/opencode/usage.json` absent | declined at load | none |
 | Qwen Code | `~/.nvm/versions/…/bin/qwen` | `unverified`: `qwen usage` is no documented subcommand here | `~/.qwen/usage.json` absent | declined at load | none |
 | Kimi Code | `~/.nvm/versions/…/bin/kimi` | `unverified`: `kimi usage` is no documented subcommand here | `~/.kimi/usage.json` absent | declined at load | none |

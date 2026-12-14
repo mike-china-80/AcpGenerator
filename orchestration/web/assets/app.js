@@ -458,6 +458,9 @@
     if (path === "/questions") {
       return { url: "/api/hub/questions", shape: "questions" };
     }
+    if (path === "/providers") {
+      return { url: "", shape: "providers" };
+    }
     var matched = path.match(/^\/runs\/([^/]+)$/);
     if (matched) {
       return { url: "/api/runs/" + matched[1], shape: "run", run: matched[1] };
@@ -591,6 +594,15 @@
   function refresh() {
     var target = endpoint();
     if (!target) {
+      return;
+    }
+    if (target.shape === "providers") {
+      /* `R-OG-52.5`: a tick inside the 30 seconds does nothing and does not touch
+       * the "Updated" stamp, so the stamp is the time of the last real reading. */
+      if (Date.now() - lastUsageRead < USAGE_GAP_MS) {
+        return;
+      }
+      primeUsage();
       return;
     }
     getJson(target.url)
@@ -1099,18 +1111,27 @@
     if (!box || !reading || !(reading.windows || []).length) {
       return;
     }
-    var nodes = [element("p", "cli-version",
-      "CLI version " + (reading.cli_version || "not reported") + ".")];
+    /* `R-OG-52.6`: the bars first; the version, the source and the notices the CLI
+     * printed are collapsed in one block after them, as the served card draws it. */
+    var nodes = reading.windows.map(windowNode);
+    var details = element("details", "usage-notes");
+    details.appendChild(element("summary", "", "Details of the report"));
+    details.appendChild(element("p", "cli-version",
+      "CLI version " + (reading.cli_version || "not reported") + "."));
     var source = element("p", "usage-source", "Read from " + reading.source + " at ");
     var stamp = document.createElement("time");
     stamp.setAttribute("data-utc", reading.read_at || "");
     source.appendChild(stamp);
     source.appendChild(document.createTextNode("."));
-    nodes.push(source);
+    details.appendChild(source);
     (reading.notices || []).forEach(function (notice) {
-      nodes.push(element("p", "usage-notice", notice));
+      details.appendChild(element("p", "usage-notice", notice));
     });
-    reading.windows.forEach(function (win) { nodes.push(windowNode(win)); });
+    nodes.push(details);
+    var open = box.querySelector("details.usage-notes");
+    if (open && open.open) {
+      details.open = true;
+    }
     while (box.firstChild) {
       box.removeChild(box.firstChild);
     }
@@ -1489,24 +1510,34 @@
    * command and the data the CLI keeps here, and the credentialed source still
    * waits for the one confirmed "Read usage". The page renders the reading it
    * already stored; this fills the slot with what the read answered. */
+  var USAGE_GAP_MS = 30000;
+  var lastUsageRead = 0;
+
+  /* `R-OG-52.5`: the same read serves the load and the Auto-refresh. It is gated here
+   * at 30 seconds and again by the service, so two reads closer than that start one
+   * probe. A read in which **no** provider answered says
+   * "retrying" and leaves every reading in place (`R-OG-20.5`). */
   function primeUsage() {
+    lastUsageRead = Date.now();
     var cards = document.querySelectorAll("article[data-provider]");
-    Array.prototype.forEach.call(cards, function (card) {
+    var answered = 0;
+    var reads = Array.prototype.map.call(cards, function (card) {
       var slug = card.getAttribute("data-provider");
       var slot = document.querySelector('[data-usage-for="' + slug + '"]');
-      window.fetch("/api/providers/" + encodeURIComponent(slug) + "/usage", {
+      return window.fetch("/api/providers/" + encodeURIComponent(slug) + "/usage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sources: "auto" })
       })
         .then(function (response) { return response.json(); })
         .then(function (reply) {
+          answered += 1;
           if (!slot) {
             return;
           }
           if (reply.code === "ok" && reply.reading && reply.reading.windows.length) {
             renderUsage(slug, reply.reading);
-            text(slot, "Read at " + reply.reading.read_at + " from " +
+            text(slot, "Read at " + formatTime(reply.reading.read_at) + " from " +
               reply.reading.source + (reply.spawned === false ? " (stored reading)." : "."));
             return;
           }
@@ -1522,6 +1553,13 @@
             text(slot, "The host-side write service is unavailable: nothing was read.");
           }
         });
+    });
+    Promise.all(reads).then(function () {
+      if (reads.length && answered === 0) {
+        retrying();
+        return;
+      }
+      succeeded();
     });
   }
 

@@ -69,6 +69,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import ExitStack
@@ -153,7 +154,10 @@ MAX_REQUEST_BYTES = 8192
 #: (`R-OG-8.6`, `RD-68`).
 SOCKET_TIMEOUT_SECONDS = 10.0
 
-REFUSAL_FAMILY = "The host-side write service is unavailable: this host has no AF_UNIX."
+REFUSAL_FAMILY = (
+    "The host-side write service is unavailable: this host has no AF_UNIX. "
+    "Start the console from WSL, where it does."
+)
 REFUSAL_ABSENT = "The host-side write service is unavailable: no endpoint at the declared path."
 REFUSAL_UNREACHABLE = "The host-side write service is unavailable: the endpoint refused the connection."
 REFUSAL_TOO_LARGE = "The request line is too long for the service."
@@ -201,19 +205,23 @@ LAUNCH_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "HOME", "LANG")
 #: one of them reddens the comparison.
 PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi")
 
+#: The app server Vibe reports its allowance through (`R-OG-52.3`), measured on 3.2.2.
+VIBE_APP_SERVER = "vibe-app-server"
+
 #: The status command of each provider's own CLI (`R-OG-17.1`): the argv that
 #: reports the limits without an interactive terminal. The **executable** of every
 #: row comes from `views_json.PROVIDER_EXECUTABLES`, the one literal detection, the
 #: probe and "Test" share, so a renamed client cannot be searched under one name and
 #: spawned under another (`F18`). Whether a row is **run** is :data:`PROVIDER_PARSERS`'s
-#: decision, taken from what each installed CLI was measured to do (`R-OG-39.4`):
-#: `codex` and `vibe` have no `usage` subcommand and read the word as the prompt of
-#: a model call, so their rows stay as documentation and are never spawned.
+#: decision, taken from what each installed CLI was measured to do (`R-OG-39.4`,
+#: `R-OG-52`): `agy -p "/usage"` prints the windows with no model call; `codex` and
+#: `vibe` have no `usage` subcommand (they read the word as a prompt), so their rows name
+#: the app server each answers its allowance through, spoken to over JSON-RPC.
 PROVIDER_STATUS_COMMANDS = {
     "anthropic": (views_json.PROVIDER_EXECUTABLES["anthropic"], "-p", "/usage"),
-    "google": (views_json.PROVIDER_EXECUTABLES["google"], "usage"),
-    "openai": (views_json.PROVIDER_EXECUTABLES["openai"], "usage"),
-    "mistral": (views_json.PROVIDER_EXECUTABLES["mistral"], "usage"),
+    "google": (views_json.PROVIDER_EXECUTABLES["google"], "-p", "/usage"),
+    "openai": (views_json.PROVIDER_EXECUTABLES["openai"], "app-server"),
+    "mistral": (VIBE_APP_SERVER, ),
     "openrouter": (views_json.PROVIDER_EXECUTABLES["openrouter"], "usage"),
     "qwen": (views_json.PROVIDER_EXECUTABLES["qwen"], "usage"),
     "kimi": (views_json.PROVIDER_EXECUTABLES["kimi"], "usage"),
@@ -1157,15 +1165,286 @@ def parse_status(text, now=None):
 #: forms are recorded in `docs/tasks/v2.8.0-determinism.md`.
 PROVIDER_PARSERS = {
     "anthropic": "status",
-    "google": "status",
-    "openai": "none",
-    "mistral": "none",
+    "google": "agy",
+    "openai": "codex",
+    "mistral": "vibe",
     "openrouter": "unverified",
     "qwen": "unverified",
     "kimi": "unverified",
 }
 #: The forms whose status command is never spawned.
 UNREADABLE_FORM = "none"
+
+#: `R-OG-52`: the forms measured on 2026-12-14 (`docs/tasks/v2.9.1.md`). ``agy`` is a
+#: tab-separated report, ``codex`` and ``vibe`` a JSON-RPC exchange with the provider's
+#: own app server. None of the three calls a model or spends allowance.
+AGY_LINE = re.compile(
+    r"^(?P<group>[^\t]+)\t(?P<label>[^\t]+)\t(?P<remaining>\d{1,3})\s*%"
+    r"(?:\t(?P<reset>\S+))?\s*$"
+)
+RPC_CLIENT = {"name": "acpgen-usage", "version": "0"}
+#: The bound of one app-server exchange, the whole of it (spawn to answer).
+RPC_TIMEOUT_SECONDS = 15.0
+
+
+def _iso_from_epoch(value):
+    """A UTC ``YYYY-MM-DDTHH:MM:SSZ`` from epoch seconds, or ``""``."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(value))
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
+def parse_agy(text):
+    """`R-OG-52.1`: each ``<group>\t<label>\t<N>%\t<reset>`` line is a window, ``100 - N`` used.
+
+    Any other non-blank line is a notice, as in :func:`parse_status`.
+    """
+
+    windows, notices = [], []
+    for raw in str(text).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        match = AGY_LINE.match(raw.strip("\r\n"))
+        if match is None:
+            if len(notices) < STATUS_NOTICE_LINES:
+                notices.append(line[:STATUS_NOTICE_CHARS])
+            continue
+        remaining = int(match.group("remaining"))
+        label = re.sub(r"\s+Remaining$", "", match.group("label").strip())
+        windows.append({
+            "name": f"{match.group('group').strip()} {label}"[:80],
+            "percent": 100 - remaining,
+            "reset": "",
+            "reset_at": (match.group("reset") or "").strip(),
+            "exhausted": False,
+            "refused": "",
+        })
+    return {"windows": windows, "notices": notices}
+
+
+def duration_label(minutes):
+    """A window's name from its length in minutes (`R-OG-52.2`): ``Monthly``, ``5-hour``..."""
+
+    if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or minutes <= 0:
+        return "Limit"
+    minutes = int(minutes)
+    if 28 * 1440 <= minutes <= 31 * 1440:
+        return "Monthly"
+    if minutes == 7 * 1440:
+        return "Weekly"
+    if minutes == 1440:
+        return "Daily"
+    if minutes % 1440 == 0:
+        return f"{minutes // 1440}-day"
+    if minutes % 60 == 0:
+        return f"{minutes // 60}-hour"
+    return f"{minutes}-minute"
+
+
+def parse_codex(reply):
+    """The windows of one ``account/rateLimits/read`` answer, one per limit given."""
+
+    result = reply.get("result") if isinstance(reply, dict) else None
+    if not isinstance(result, dict):
+        return {"windows": [], "notices": []}
+    limits = result.get("rateLimitsByLimitId")
+    if not isinstance(limits, dict) or not limits:
+        single = result.get("rateLimits")
+        limits = {"codex": single} if isinstance(single, dict) else {}
+    windows = []
+    for limit_id, limit in limits.items():
+        if not isinstance(limit, dict):
+            continue
+        extra = limit.get("limitName")
+        prefix = f"{extra} " if isinstance(extra, str) and extra.strip() else (
+            "" if limit_id == "codex" else f"{limit_id} "
+        )
+        for key in ("primary", "secondary"):
+            entry = limit.get(key)
+            if not isinstance(entry, dict):
+                continue
+            used = entry.get("usedPercent")
+            if isinstance(used, bool) or not isinstance(used, (int, float)):
+                continue
+            windows.append({
+                "name": f"{prefix}{duration_label(entry.get('windowDurationMins'))}"[:80],
+                "percent": int(round(used)),
+                "reset": "",
+                "reset_at": _iso_from_epoch(entry.get("resetsAt")),
+                "exhausted": False,
+                "refused": "",
+            })
+    return {"windows": windows, "notices": []}
+
+
+def parse_vibe(reply):
+    """The monthly allowance of one ``account/read`` answer (`R-OG-52.3`)."""
+
+    result = reply.get("result") if isinstance(reply, dict) else None
+    account = result.get("account") if isinstance(result, dict) else None
+    budget = account.get("budget") if isinstance(account, dict) else None
+    if not isinstance(budget, dict):
+        return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."]}
+    used = budget.get("usagePercentage")
+    if isinstance(used, bool) or not isinstance(used, (int, float)):
+        return {"windows": [], "notices": []}
+    reset = budget.get("resetAt")
+    return {"windows": [{
+        "name": "Monthly allowance",
+        "percent": int(round(used)),
+        "reset": "",
+        "reset_at": reset if isinstance(reset, str) else "",
+        "exhausted": False,
+        "refused": "",
+    }], "notices": []}
+
+
+class _RpcChild:
+    """One bounded JSON-RPC conversation with a provider's app server over stdio.
+
+    The child gets the minimal environment, no stderr and one deadline for the whole
+    exchange; :meth:`close` always kills it. A reader thread feeds a queue so a child
+    that never answers cannot hold the service (`R-OG-17.3`).
+    """
+
+    def __init__(self, argv, spawn, timeout):
+        import queue
+
+        self.deadline = time.monotonic() + timeout
+        self.lines = queue.Queue()
+        self.child = None
+        self.next_id = 0
+        spawn = subprocess.Popen if spawn is None else spawn
+        try:
+            self.child = spawn(
+                list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, env=_environment(),
+            )
+        except OSError:
+            self.child = None
+            return
+        threading.Thread(target=self._read, daemon=True).start()
+
+    @property
+    def alive(self):
+        return self.child is not None
+
+    def _read(self):
+        stream = getattr(self.child, "stdout", None)
+        try:
+            while stream is not None:
+                line = stream.readline()
+                if not line:
+                    break
+                if isinstance(line, bytes):
+                    line = line.decode("utf-8", "replace")
+                self.lines.put(line)
+        except (OSError, ValueError):
+            pass
+        self.lines.put(None)
+
+    def _write(self, message):
+        data = json.dumps(message) + "\n"
+        stream = self.child.stdin
+        try:
+            try:
+                stream.write(data)
+            except TypeError:
+                stream.write(data.encode("utf-8"))
+            stream.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def notify(self, method, params=None):
+        message = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            message["params"] = params
+        return self.alive and self._write(message)
+
+    def call(self, method, params=None):
+        """The answer to one request, or ``None`` on a timeout, a closed pipe or an error."""
+
+        import queue
+
+        if not self.alive:
+            return None
+        self.next_id += 1
+        message = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
+        if params is not None:
+            message["params"] = params
+        if not self._write(message):
+            return None
+        while True:
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            try:
+                line = self.lines.get(timeout=remaining)
+            except queue.Empty:
+                return None
+            if line is None:
+                return None
+            try:
+                reply = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(reply, dict) and reply.get("id") == self.next_id:
+                return None if "error" in reply else reply
+
+    def close(self):
+        child, self.child = self.child, None
+        if child is None:
+            return
+        for name in ("stdin", "stdout"):
+            try:
+                getattr(child, name).close()
+            except (AttributeError, OSError, ValueError):
+                pass
+        try:
+            child.kill()
+            child.wait(timeout=2)
+        except (AttributeError, OSError, subprocess.SubprocessError):
+            pass
+
+
+def _rpc_reading(slug, spawn=None, timeout=RPC_TIMEOUT_SECONDS, resolve=None):
+    """`R-OG-52.2`, `R-OG-52.3`: the windows an app server answers, no model call, no prompt.
+
+    Codex: ``initialize`` then ``account/rateLimits/read``. Vibe: ``initialize``, an
+    **ephemeral** ``session/start`` (the server asks for one; it is never persisted and
+    runs no turn) with an explicit working folder so no scratch folder is made, then
+    ``account/read``. The executable is resolved like every provider child (`R-A-62`).
+    """
+
+    command = PROVIDER_STATUS_COMMANDS[slug]
+    executable = (resolve or spawnable_executable)(command[0])
+    if not executable:
+        return None
+    child = _RpcChild([executable] + list(command[1:]), spawn, timeout)
+    try:
+        if not child.alive:
+            return None
+        if child.call("initialize", {"clientInfo": RPC_CLIENT}) is None:
+            return None
+        child.notify("initialized", {})
+        if slug == "openai":
+            return parse_codex(child.call("account/rateLimits/read"))
+        started = child.call("session/start", {
+            "kind": "ephemeral", "agentConfig": {"cwd": tempfile.gettempdir()},
+        })
+        try:
+            session = started["result"]["state"]["session"]["id"]
+        except (KeyError, TypeError):
+            return None
+        return parse_vibe(child.call("account/read", {"sessionId": session}))
+    finally:
+        child.close()
 
 
 def parse_version(text):
@@ -1360,7 +1639,7 @@ def _cli_child(slug, arguments, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, reso
     """
 
     resolver = resolve or spawnable_executable
-    executable = resolver(PROVIDER_STATUS_COMMANDS[slug][0])
+    executable = resolver(views_json.PROVIDER_EXECUTABLES[slug])
     if not executable:
         return None
     spawn = subprocess.Popen if spawn is None else spawn
@@ -1396,14 +1675,20 @@ def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None, 
     that never answers, or a command that is not on this machine, states nothing.
     """
 
-    if PROVIDER_PARSERS[slug] == UNREADABLE_FORM:
+    form = PROVIDER_PARSERS[slug]
+    if form == UNREADABLE_FORM:
         return {"windows": [], "notices": []}
+    if form in ("codex", "vibe"):
+        reading = _rpc_reading(slug, spawn=spawn, resolve=resolve)
+        return reading if reading is not None else {"windows": [], "notices": []}
     output = _cli_child(
         slug, PROVIDER_STATUS_COMMANDS[slug][1:], spawn=spawn, timeout=timeout,
         resolve=resolve,
     )
     if output is None:
         return {"windows": [], "notices": []}
+    if form == "agy":
+        return parse_agy(output)
     return parse_status(output, now=now)
 
 

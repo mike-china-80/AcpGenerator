@@ -90,7 +90,8 @@ EXPECTED = {
     "/profiles": 2,
     "/profiles/{id}": 2,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
-    "/providers": 26,
+    # R-OG-52.5: the Auto-refresh toggle joins the page (26 + 1).
+    "/providers": 27,
     "/ollama": 5,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).

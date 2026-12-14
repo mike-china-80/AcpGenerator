@@ -336,7 +336,7 @@ served page never invents wording:
 
 | Template | Where |
 | --- | --- |
-| `The host-side write service is unavailable: this host has no AF_UNIX.` | `bridge.REFUSAL_FAMILY`, no family on this host (`RD-66`) |
+| `The host-side write service is unavailable: this host has no AF_UNIX. Start the console from WSL, where it does.` | `bridge.REFUSAL_FAMILY`, no family on this host (`RD-66`) |
 | `The host-side write service is unavailable: no endpoint at the declared path.` | `bridge.REFUSAL_ABSENT`, nothing listening |
 | `The host-side write service is unavailable: the endpoint refused the connection.` | `bridge.REFUSAL_UNREACHABLE`, the endpoint refused, or a peer that timed out |
 | `The request line is too long for the service.` | `bridge.REFUSAL_TOO_LARGE`, one line over `MAX_REQUEST_BYTES` |
