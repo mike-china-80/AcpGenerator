@@ -2001,3 +2001,32 @@ Cette section amende R-OG-20 et R-OG-60.1.
   résumé nomme les couples que le run enregistre.
 - R-OG-62.4 La page SHALL porter son titre `Launch a run` une seule fois. *Check* : la page
   servie contient un seul titre de ce texte.
+
+### 63. Qui parle à qui, et dans quelle phase : une carte en 2D puis en 3D (R-OG-63)
+
+L'opérateur veut voir le flux de consultation et de décision entre les agents. Ce qui est dit
+n'est pas demandé : qui parle à qui, dans quelle phase. Le flux est déjà décrit dans le Markdown
+du dépôt (`AGENTS.md` « Team workflow », `docs/team-workflow.md`, les profils d'`agents/`) ; la
+carte est dessinée à partir de cette description, non des transcripts.
+
+- R-OG-63.1 Le flux SHALL être déclaré une seule fois, en table dans `docs/team-workflow.md` :
+  phase, de, vers, et le type de lien (consulte, assigne, répond, approuve, renvoie). Les phases
+  sont la boucle de clarification, le cadrage, puis les étapes de la console et la livraison ; les
+  extrémités d'un lien sont les rôles d'`agents/`, le fil principal et l'opérateur. La table dit
+  ce que dit le texte actuel d'`AGENTS.md` et des profils, et n'ajoute aucune règle. *Check* :
+  chaque rôle nommé est un profil ou l'un des deux, chaque rôle d'`agents/` apparaît, et un plant
+  nommant un rôle inconnu fait rougir un contrôle.
+- R-OG-63.2 La console SHALL lire la carte depuis cette table, jamais depuis une liste écrite
+  dans le code, et SHALL dire que c'est le flux déclaré, non un relevé de qui a parlé pendant un
+  run. *Check* : une ligne ajoutée à la table apparaît sur la carte.
+- R-OG-63.3 Une carte 2D SHALL montrer les phases de gauche à droite et les rôles de haut en bas,
+  le type de chaque lien par un mot ou une forme autant que par une couleur, et se filtrer par
+  phase et par rôle. C'est une page de la navigation, et sur la page d'un run la phase courante de
+  ce run est marquée. Le même contenu SHALL être donné en liste, utilisée à 390 px et au clavier.
+  *Check* : la liste porte une ligne par ligne de la table.
+- R-OG-63.4 Une vue 3D des mêmes données SHALL ensuite être offerte à côté de la 2D, qui reste la
+  vue par défaut : le temps, le rôle et, là où le run le consigne, le modèle en profondeur ;
+  tourner, zoomer, revenir de face, et un nœud ouvre ce que la carte 2D en dit. Elle est dessinée
+  sans bibliothèque externe (R-OG-47.4), reste immobile avec `prefers-reduced-motion`, et n'est
+  livrée qu'après que la carte 2D passe ses contrôles. *Check* : la 2D et la 3D portent les mêmes
+  nœuds et liens.

@@ -1977,3 +1977,31 @@ and R-OG-60.1.
   default launch and for one with a step changed, the summary names the pairs the run records.
 - R-OG-62.4 The page SHALL carry its title `Launch a run` once. *Check:* the served page holds
   one such heading.
+
+### 63. Who talks to whom, and in which phase: a map in 2D then 3D (R-OG-63)
+
+The operator wants to see the flow of consultation and decision between the agents. What is said
+is not wanted: who talks to whom, in which phase. The flow is already described in the Markdown
+of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the profiles of
+`agents/`); the map is drawn from that description, not from transcripts.
+
+- R-OG-63.1 The flow SHALL be declared once, as a table in `docs/team-workflow.md`: phase, from,
+  to, and the kind of link (consults, assigns, answers, approves, rejects back). The phases are
+  the clarification loop, the framing, then the console's steps and delivery; the ends of a link
+  are the roles of `agents/`, the primary thread and the operator. The table states what the
+  present text of `AGENTS.md` and the profiles says, and adds no rule. *Check:* every role named
+  is a profile or one of those two, every role of `agents/` appears, and a plant naming an
+  unknown role reddens a check.
+- R-OG-63.2 The console SHALL read the map from that table, never from a list written in the
+  code, and SHALL say that it is the declared flow, not a record of who talked in a run. *Check:*
+  a row added to the table appears on the map.
+- R-OG-63.3 A 2D map SHALL show the phases left to right and the roles top to bottom, the kind of
+  each link by a word or a shape as well as a colour, and filter by phase and by role. It is a
+  page of the navigation, and on a run's page the current phase of that run is marked. The same
+  content SHALL be given as a list, used at 390 px and by keyboard. *Check:* the list holds one
+  line per row of the table.
+- R-OG-63.4 A 3D view of the same data SHALL then be offered beside the 2D one, which stays the
+  default: time, role and, where the run records it, the model as the depth; turn, zoom, back to
+  front view, and a node opens what the 2D map says of it. It is drawn with no external library
+  (R-OG-47.4), stands still with `prefers-reduced-motion`, and is delivered only after the 2D map
+  passes its checks. *Check:* 2D and 3D hold the same nodes and links.

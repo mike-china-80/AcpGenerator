@@ -1,6 +1,6 @@
 release v2.9.3
-Implement spec/orchestrator_gui.md section 59 (R-OG-59.1 to R-OG-59.4): consult any model from the console and put what is kept into the next specification; section 60 (R-OG-60.1 to R-OG-60.4): the retained points of docs/design/v2.9.3-gemini-review.md; section 61 (R-OG-61.1 to R-OG-61.5): agy as an agent of the console over ACP; section 62 (R-OG-62.1 to R-OG-62.4): the Launch page shows the defaults and offers one agent and model for all steps; and nothing else.
-Split the work in increments that can each be tried, section 62 first, then 61, 59 and 60.
+Implement spec/orchestrator_gui.md section 59 (R-OG-59.1 to R-OG-59.4): consult any model from the console and put what is kept into the next specification; section 60 (R-OG-60.1 to R-OG-60.4): the retained points of docs/design/v2.9.3-gemini-review.md; section 61 (R-OG-61.1 to R-OG-61.5): agy as an agent of the console over ACP; section 62 (R-OG-62.1 to R-OG-62.4): the Launch page shows the defaults and offers one agent and model for all steps; section 63 (R-OG-63.1 to R-OG-63.4): the map of who talks to whom in which phase, read from the flow declared in docs/team-workflow.md, in 2D then 3D; and nothing else.
+Split the work in increments that can each be tried, section 62 first, then 61, 59, 60, and 63 last (2D before 3D).
 Test offline with stub agents. Send nothing to a model to test the consultation; the handshake of agy acp (initialize, session/new) may be measured, with no prompt.
 Change the tests that pin the earlier behaviour where a correction needs it, with the reason recorded.
 Check each changed page on a console served from WSL from a copy of the repository on a free port (never 8765, which the operator's console holds) and open the PNGs.
