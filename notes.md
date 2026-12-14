@@ -299,3 +299,22 @@ python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch
 ```
 
 After the delivery, restart the web console: `python -m orchestration web --port 8765`.
+
+## Kill every web frontend
+
+Stops every `python -m orchestration web` server, on any port. Runs (`start`) are not touched.
+
+From WSL:
+
+```bash
+pkill -f 'orchestration( .*)? web( |$)'
+```
+
+From Windows PowerShell (Windows servers, then WSL servers):
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match 'orchestration( .*)? web( |$)' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+wsl.exe -e bash -c "pkill -f 'orchestration( .*)? web( |`$)'"
+```
+
+Check that none is left (WSL): `pgrep -af 'orchestration( .*)? web( |$)'`

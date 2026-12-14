@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed
+
+- The web header no longer crushes the project and phase into letter fragments: from 1440 px it takes two clean rows, and the search and theme fields are no longer cut at 390 and 1024 px (`R-OG-58.1`).
+
 ### Added
 
 - Release `v2.9.2`, from `spec/orchestrator_gui.md` §54 to §58 (`R-OG-54` to `R-OG-58`), recorded as S1-64 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
