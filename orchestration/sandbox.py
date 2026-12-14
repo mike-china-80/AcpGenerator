@@ -170,7 +170,8 @@ def default_git(args, cwd):
     if not executable:
         raise WorkflowError("git is not an absolute executable on this machine.")
     result = subprocess.run(
-        [executable, *args], cwd=cwd, capture_output=True, text=True, check=False,
+        [executable, *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        check=False,
         stdin=subprocess.DEVNULL, env=minimal_env(),
     )
     if result.returncode != 0:

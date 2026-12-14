@@ -57,6 +57,10 @@ def _text_open_findings(source, name="<planted>"):
                 mode = "r"
             if "b" not in str(mode) and "encoding" not in keywords:
                 findings.append(f"{name}:{node.lineno} open")
+        elif (name_of in ("run", "Popen", "check_output", "check_call")
+              and {"text", "universal_newlines"} & keywords and "encoding" not in keywords):
+            # `R-OG-44.1`: a child's text pipe is decoded as UTF-8, never as the locale.
+            findings.append(f"{name}:{node.lineno} text pipe")
         elif name_of in ("read_text", "write_text") and isinstance(function, ast.Attribute):
             if "encoding" not in keywords and not any(
                 isinstance(arg, ast.Constant) and arg.value is None for arg in node.args
@@ -141,6 +145,10 @@ class StaticScanTests(unittest.TestCase):
         self.assertEqual(_text_open_findings(planted), ["<planted>:2 open"])
         planted_path = "def f(p):\n    return p.read_text()\n"
         self.assertEqual(_text_open_findings(planted_path), ["<planted>:2 read_text"])
+
+    def test_a_planted_text_pipe_without_encoding_reddens_the_scan(self):
+        planted = "import subprocess\nsubprocess.run(['x'], capture_output=True, text=True)\n"
+        self.assertEqual(_text_open_findings(planted), ["<planted>:2 text pipe"])
 
     def test_a_binary_open_and_an_encoded_open_pass(self):
         clean = (

@@ -384,6 +384,7 @@ def default_git(workspace, *args, check=True):
     try:
         result = subprocess.run(
             [executable, "-C", str(workspace), *args], capture_output=True, text=True,
+            encoding="utf-8", errors="replace",
             stdin=subprocess.DEVNULL, env=git_environment(),
             # `R-OG-21.1` bounds the fetch a launch runs: one child, one ceiling, so a
             # remote that never answers cannot hold a launch open. The client's own
