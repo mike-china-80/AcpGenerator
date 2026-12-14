@@ -1177,11 +1177,12 @@ class RoleSectionTests(unittest.TestCase):
 
     def test_the_section_is_one_closed_details_under_the_five_steps(self):
         body = self.body()
-        self.assertEqual(body.count("<details"), 1)
-        self.assertEqual(body.count("<summary>"), 1)
+        # The "Advanced" card (v2.8.0, R-OG-38.1) is the other closed `<details>`.
+        self.assertEqual(body.count('<details class="role-models"'), 1)
+        self.assertEqual(body.count("<summary>"), 2)
         self.assertNotIn("<details open", body)
         self.assertIn("Models per role (optional, ", body)
-        self.assertGreater(body.index("<details"), body.index("id=\"step-picker\""),
+        self.assertGreater(body.index('<details class="role-models"'), body.index("id=\"step-picker\""),
                            "the section sits under the five steps")
 
     def test_the_summary_carries_the_count_and_the_script_moves_it(self):
@@ -1214,7 +1215,7 @@ class RoleSectionTests(unittest.TestCase):
 
     def test_no_roles_on_this_machine_renders_no_section(self):
         body = self.body(roles=())
-        self.assertEqual(body.count("<details"), 0)
+        self.assertEqual(body.count('<details class="role-models"'), 0)
 
     def test_a_client_that_cannot_receive_a_pair_has_the_role_disabled(self):
         """`R-OG-20.7`'s disabled limb, asserted on the form alone (`F15`).

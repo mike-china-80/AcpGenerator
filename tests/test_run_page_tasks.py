@@ -30,7 +30,7 @@ class RunPageTasksTests(unittest.TestCase):
     def page(self, run_id):
         handle = reader.ReadOnlyStore(self.store_directory)
         self.addCleanup(handle.close)
-        return server.tasks_block(handle, run_id)
+        return server.tasks_block(handle.run(run_id), server.run_payload(handle, run_id)["tasks"])
 
     def test_the_page_lists_each_task_with_its_state_agent_and_the_limit(self):
         self.writer.task_put(self.run_id, "I1", status="merged", agent="vibe",
@@ -40,11 +40,11 @@ class RunPageTasksTests(unittest.TestCase):
         self.writer.task_put(self.run_id, "I3", status="blocked", agent="vibe")
         html = self.page(self.run_id)
         self.assertIn("<h2>Tasks</h2>", html)
-        self.assertIn("At most 4 developers at once.", html)
+        self.assertIn('>4</span> developers at once.', html)
         for task, status in (("I1", "merged"), ("I2", "failed"), ("I3", "blocked")):
             with self.subTest(task=task):
-                self.assertIn(f"<td>{task}</td>", html)
-                self.assertIn(f"<td>{status}</td>", html)
+                self.assertIn(f'data-field="task">{task}</td>', html)
+                self.assertIn(f'data-field="status">{status}</td>', html)
         self.assertIn("the task changed AGENTS.md", html)
         self.assertNotIn("<button", html, "the list is read-only, with no inert control")
 
@@ -56,14 +56,14 @@ class RunPageTasksTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
 
     def test_a_run_without_declared_tasks_shows_no_section(self):
-        self.assertEqual(self.page(self.run_id), "")
+        self.assertEqual(self.page(self.run_id), "<div data-tasks></div>")
 
     def test_the_default_limit_is_twenty_when_the_run_names_none(self):
         other = self.writer.create(
             "vibe", "second", [("implement", [])], run_id=state.mint_run_id(),
         )
         self.writer.task_put(other, "T1", status="queued", agent="vibe")
-        self.assertIn("At most 20 developers at once.", self.page(other))
+        self.assertIn('>20</span> developers at once.', self.page(other))
 
 
 if __name__ == "__main__":

@@ -14,5 +14,9 @@
 # The generator's only runtime dependency (`[project].dependencies`).
 ruamel.yaml>=0.18,<0.20
 
+# The time zone database `zoneinfo` needs on Windows (`R-OG-39.7`), declared in
+# `[project].dependencies`.
+tzdata; sys_platform == "win32"
+
 # The test runner (`[project.optional-dependencies].test`).
 pytest>=8,<10

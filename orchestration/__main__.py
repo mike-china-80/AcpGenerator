@@ -555,6 +555,7 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
             kind = default_agent_kind()
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
+        store.record_agent(attempt_id, kind)  # `R-OG-40.1`: the agent that runs it
         if kind == "claude" and agent_server_command("claude") is None:
             # `R-OG-32.1`: no silent fallback to another agent.
             return "failed", (

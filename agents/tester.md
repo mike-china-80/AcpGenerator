@@ -72,3 +72,15 @@ Architectural, security, data integrity, or operational concerns identified duri
 Assumptions, limitations, risks, observations, warnings, and informational findings must be documented even when they do not block approval.
 
 Testing approval may only be granted when, for any user interface in scope, the census of §1b is complete with no dead control, and when all required acceptance criteria have been verified, the test suite is comprehensive per §1 (unit, integration, e2e, regression, property, edge, negative, mutation, coverage targets), blocking defects have been resolved, required regressions have been executed, and sufficient evidence exists to support release readiness.
+
+## 5. UX and UI test of a page change (R-OG-42.1, R-OG-42.2)
+
+For a change to a page the tester judges the running console, not only the suite:
+
+- Open the PNG of each page produced by `python tools/shoot.py` at 320, 768, 1024, 1440 and 2560 px, in one light and one dark theme.
+- Activate every control and record what it did (the service or store effect, not only that it was clickable).
+- Walk each daily task of `docs/design/brief.md` from its page and compare the controls met with its budget in `docs/design/journeys.json`.
+- Check the empty, loading, error and long-text states, keyboard use and the visible focus.
+- The report holds one line per page, width, control, task and state, each with its result.
+
+Reject on any of: a control that does nothing or gives no visible answer, clipped or overlapping content, a horizontal scrollbar, a page or control left in the browser's default look, a value shown stale or wrong, a task over its budget, a departure from the brief with no operator decision. In `dev` the defect goes back to the developer for correction before the run ends; it is not only recorded. A planted dead control and a planted overflow must each be rejected.

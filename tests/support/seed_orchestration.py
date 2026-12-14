@@ -11,6 +11,7 @@ Two properties the web tests depend on:
   read path's whole subject is a store that a read must not move.
 """
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -25,6 +26,25 @@ def new_root(prefix="orchestration-"):
     """An isolated state root under the system temporary directory."""
 
     return Path(tempfile.mkdtemp(prefix=prefix))
+
+
+def relax_modes(root):
+    """Give the seeded root the modes of a mount that enforces none (`R-OG-45.4`).
+
+    The gate measures the modes of the store it serves (`R-OG-8.3`). The checks that
+    name a seeded root DEGRADED were written on Windows, where a file carries no mode
+    bits; on a POSIX host the store is created owner-only and the same root measures
+    ENFORCED. The seed states its modes instead of inheriting the host's.
+    """
+
+    root = Path(root)
+    try:
+        os.chmod(root, 0o755)
+        for entry in root.iterdir():
+            if entry.is_file():
+                os.chmod(entry, 0o644)
+    except OSError:
+        pass
 
 
 def seed(root, runs=2, phase="dev", running=True, questions=True, agents_md=False,
@@ -69,6 +89,7 @@ def seed(root, runs=2, phase="dev", running=True, questions=True, agents_md=Fals
             )
     finally:
         store.close()
+    relax_modes(root)
     if agents_md:
         (root.parent / "AGENTS.md").write_text(STUB_AGENTS_MD, encoding="utf-8")
     return run_ids

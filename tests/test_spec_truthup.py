@@ -35,6 +35,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 from orchestration import delivery, transcripts  # noqa: E402
+from support import contracts  # noqa: E402
 
 SPEC_DIR = REPO_ROOT / "old_spec"
 AUTHORITY = SPEC_DIR / "acpgen_and_monitor.spec"
@@ -506,7 +507,7 @@ class RequirementDisciplineTests(unittest.TestCase):
         self.assertIn("v1.14", trail)
 
     def test_the_s1_items_are_asserted_as_markers_and_can_redden(self):
-        expected = [f"S1-{number:02d}" for number in range(1, 61)]
+        expected = [f"S1-{number:02d}" for number in range(1, contracts.LAST_S1_ITEM + 1)]
         self.assertEqual(S1_MARKER_RE.findall(self.text), expected)
         gap = self.text.replace("21. **S1-21 ", "21. **S1-24 ", 1)
         self.assertNotEqual(S1_MARKER_RE.findall(gap), expected)

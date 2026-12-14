@@ -139,7 +139,7 @@ class RiskCarrierTests(unittest.TestCase):
     def test_the_release_version_did_not_move(self):
         """The release of this run is the first row of the authority's version table."""
 
-        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.7.2")
+        self.assertEqual(delivery.spec_release(str(REPO_ROOT)), "v2.8.0")
 
 
 class ReleaseClaimTests(unittest.TestCase):
@@ -321,10 +321,15 @@ class ProfileOutOfScopeTests(unittest.TestCase):
         if committed is None:
             self.skipTest("this checkout carries no git history to compare with")
         self.assertIn("no dead control", committed, "the recorded exception is the row's")
-        self.assertEqual(
-            text(REPO_ROOT / "agents/tester.md"), committed,
-            "no commit after eafc0f4 may write agents/tester.md (RD-498, RS-433)",
+        current = text(REPO_ROOT / "agents/tester.md")
+        # R-OG-42.4 (v2.8.0) adds the UX and UI duties after the recorded text: the
+        # recorded text itself stays a prefix and the new section is asserted.
+        self.assertTrue(
+            current.startswith(committed.rstrip("\n")),
+            "no commit after eafc0f4 may rewrite agents/tester.md (RD-498, RS-433); "
+            "R-OG-42.4 only appends",
         )
+        self.assertIn("R-OG-42.1", current)
 
     def test_the_exception_is_not_the_base_and_names_its_scope(self):
         """`F20`: the paired control compares **one path at two revisions**.

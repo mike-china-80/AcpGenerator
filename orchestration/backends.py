@@ -6,10 +6,13 @@ from pathlib import Path
 from queue import Empty
 import shutil
 import subprocess
-from time import monotonic
+from time import monotonic, time as wall_time
 
 from .acp import AcpClient, AcpTransport, refuse_interactive
+from . import control
+from .agents import iter_processes
 from .state import WorkflowError
+from .transcripts import redact_text
 
 
 AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "validate")
@@ -161,6 +164,212 @@ CLAUDE_INTERFACE = "headless stream-json"
 # goes silent (clients cut connections with no output after ~12 minutes).
 HEARTBEAT_SECONDS = 60
 
+# The idle watchdog (`R-OG-46`). A turn with no new record of the agent or its subagents and
+# no running child command of the console's own turn process for the idle limit is ended.
+#: The default limit, in seconds (`R-OG-46.1`: 5 minutes, changed by the operator).
+IDLE_LIMIT_SECONDS_DEFAULT = 300
+#: The bounds of an operator-set limit (`SEC-46b`): 0, a negative value and a day-plus are refused.
+IDLE_LIMIT_SECONDS_MIN = 30
+IDLE_LIMIT_SECONDS_MAX = 86400
+#: The environment key; the command-line flag wins over it.
+IDLE_LIMIT_ENV = "ACPGEN_IDLE_LIMIT_SECONDS"
+#: Idle endings one step may suffer before the step stays failed (`SEC-46c`).
+IDLE_RETRIES_MAX = 2
+#: The marker every idle ending carries, so a later attempt can count them.
+IDLE_REASON_PREFIX = "IdleTimeout:"
+#: The stored last-activity value moves at most this often (the run page needs no finer one).
+ACTIVITY_REPORT_SECONDS = 15
+
+
+class IdleTimeout(WorkflowError):
+    """A turn showed no activity for the idle limit (`R-OG-46.1`)."""
+
+
+def resolve_idle_limit(env=None, flag=None):
+    """The idle limit in seconds: the flag, else the environment key, else the default.
+
+    Raises ``WorkflowError`` for a value that is not an integer within the bounds
+    (`SEC-46b`): 0, a negative value, text and booleans are refused, never clamped.
+    """
+
+    source = os.environ if env is None else env
+    raw = flag if flag is not None else source.get(IDLE_LIMIT_ENV)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return IDLE_LIMIT_SECONDS_DEFAULT
+    text = str(raw).strip()
+    if isinstance(raw, bool) or not text.lstrip("-").isdigit():
+        raise WorkflowError(f"The idle limit must be a whole number of seconds, not {text!r}.")
+    value = int(text)
+    if not IDLE_LIMIT_SECONDS_MIN <= value <= IDLE_LIMIT_SECONDS_MAX:
+        raise WorkflowError(
+            f"The idle limit must be from {IDLE_LIMIT_SECONDS_MIN} to {IDLE_LIMIT_SECONDS_MAX} seconds, not {value}."
+        )
+    return value
+
+
+def idle_retries_left(earlier_results):
+    """True while the idle endings among ``earlier_results`` stay under `IDLE_RETRIES_MAX`."""
+
+    ended = sum(1 for result in earlier_results if str(result or "").startswith(IDLE_REASON_PREFIX))
+    return ended <= IDLE_RETRIES_MAX
+
+
+def format_age(seconds):
+    """``4m12s`` for 252 seconds, ``8s`` under a minute."""
+
+    seconds = int(seconds)
+    return f"{seconds // 60}m{seconds % 60:02d}s" if seconds >= 60 else f"{seconds}s"
+
+
+def descendant_pids(root_pid, processes):
+    """Pids below ``root_pid`` in a ``{pid, ppid}`` process list, nearest first."""
+
+    children = {}
+    for proc in processes:
+        children.setdefault(proc.get("ppid"), []).append(proc["pid"])
+    found, queue = [], [root_pid]
+    while queue:
+        for pid in children.get(queue.pop(0), []):
+            if pid not in found:
+                found.append(pid)
+                queue.append(pid)
+    return found
+
+
+class ActivityClock:
+    """When a turn last did something, and whether it has been idle too long.
+
+    ``touch`` is called for any message of the agent or its subagents. ``check`` is
+    called by the turn loop: when the limit has passed it asks ``children_alive``
+    (a running child command is work, so it restarts the clock) and otherwise raises
+    ``IdleTimeout``. A ``limit`` of ``None`` never expires. ``on_activity(seconds
+    since epoch, doing)`` is the throttled hook the state owner stores.
+    """
+
+    def __init__(self, limit, clock=monotonic, children_alive=None, on_activity=None, wall=None):
+        self.limit = limit
+        self.clock = clock
+        self.children_alive = children_alive
+        self.on_activity = on_activity
+        self.wall = wall or wall_time
+        self.doing = "starting"
+        self.last = clock()
+        self._reported = None
+
+    def touch(self, doing=None):
+        now = self.clock()
+        self.last = now
+        if doing:
+            self.doing = doing
+        if self.on_activity is not None and (
+            self._reported is None or now - self._reported >= ACTIVITY_REPORT_SECONDS
+        ):
+            self._reported = now
+            self.on_activity(self.wall(), self.doing)
+
+    def age(self):
+        return self.clock() - self.last
+
+    def describe(self):
+        return f"last activity {format_age(self.age())} ago ({self.doing})"
+
+    def check(self):
+        if self.limit is None or self.age() < self.limit:
+            return
+        if self.children_alive is not None and self.children_alive():
+            self.touch("running a command")
+            return
+        raise IdleTimeout(
+            f"{IDLE_REASON_PREFIX} no new record and no running command for {int(self.limit)}s "
+            f"(last: {self.doing}, {format_age(self.age())} ago). The agent process tree was ended. "
+            "If a subagent was interrupted or ended without a report, restart it or conclude "
+            "without it and say so; never wait on a timer in place of its report."
+        )
+
+
+#: Tool names that start a subagent; the heartbeat says the agent waits on one.
+SUBAGENT_TOOLS = ("Task", "Agent")
+
+
+def codex_doing(message):
+    """What a Codex App Server message says the agent is doing."""
+
+    item = (message.get("params") or {}).get("item") or {}
+    kind = item.get("type") or message.get("method") or "message"
+    if "collab" in str(kind).lower() or "subagent" in str(kind).lower():
+        return "waiting on subagent"
+    return {"commandExecution": "running a command", "agentMessage": "writing"}.get(kind, str(kind))
+
+
+def vibe_doing(message):
+    """What a Vibe ACP message says the agent is doing."""
+
+    update = (message.get("params") or {}).get("update") or {}
+    kind = update.get("sessionUpdate") or message.get("method") or "response"
+    if kind in ("tool_call", "tool_call_update"):
+        return "running a tool"
+    return {"agent_message_chunk": "writing", "agent_thought_chunk": "thinking"}.get(kind, str(kind))
+
+
+def claude_doing(message):
+    """What a Claude stream-json record says the agent is doing."""
+
+    kind = message.get("type") or "message"
+    if kind == "assistant":
+        for block in (message.get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                name = block.get("name") or "a tool"
+                return "waiting on subagent" if name in SUBAGENT_TOOLS else f"running {name}"
+        return "writing"
+    return {"user": "reading a tool result", "system": "starting"}.get(kind, str(kind))
+
+
+class Watched:
+    """What the three turn loops share for the watchdog (`R-OG-46.1`, `R-OG-46.2`)."""
+
+    idle_limit = None
+    on_activity = None
+    scan = staticmethod(iter_processes)
+    terminate = staticmethod(control._terminate_tree)
+
+    def _start_clock(self):
+        limit = self.idle_limit if self.idle_limit is not None else IDLE_LIMIT_SECONDS_DEFAULT
+        return ActivityClock(limit, children_alive=self._child_running, on_activity=self.on_activity)
+
+    def _child_running(self):
+        process = self.process
+        if process is None:
+            return False
+        return bool(descendant_pids(process.pid, self.scan()))
+
+    def _end_tree(self):
+        """Kill the turn's process tree (`SEC-46a`): children by pid, then the own handle."""
+
+        process = self.process
+        if process is None:
+            return
+        try:
+            for pid in reversed(descendant_pids(process.pid, self.scan())):
+                try:
+                    self.terminate(pid)
+                except (OSError, ProcessLookupError):
+                    pass
+        finally:
+            try:
+                process.kill()  # own child only, by its own handle
+            except OSError:
+                pass
+
+    def _idle_failure(self, clock):
+        """``None`` while the turn is live; else the tree is ended and ``("failed", reason)``."""
+
+        try:
+            clock.check()
+        except IdleTimeout as exc:
+            self._end_tree()
+            return "failed", redact_text(str(exc))  # `SEC-46d`: the reason passes the masker
+        return None
+
 
 # Cost rules of the read-only steps. A turn of `plan` or `plan-review` used to cost 2 to 6 USD
 # because each one re-explored the repository, consulted every role through its own subagent and
@@ -170,6 +379,14 @@ NO_PLAN_TOOLS = (
     "Tools: ExitPlanMode and AskUserQuestion are not available in this session. Do not look for "
     "them and do not explain their absence: return the plan in your final message and any "
     "question in the OUTCOME."
+)
+#: `R-OG-46.3`: the rule every delivery prompt carries, and `agents/team_lead.md` states in the
+#: same words. A test keeps both texts.
+SUBAGENT_REPORT_RULE = (
+    "Subagent reports: a subagent that is interrupted or ends without a report is reported to "
+    "the agent that waits for it, which starts it again or concludes without it and says so in "
+    "its OUTCOME. Never sleep on a timer in place of that report; the console ends a turn that "
+    "shows no activity and no running command for the idle limit."
 )
 #: The light model each agent offers exploration subagents (the cost rule below).
 LIGHT_MODEL = {"claude": "haiku", "vibe": "glm-4.7-flash"}
@@ -440,7 +657,8 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
         "into the next attempt. "
         f"Commit your changes on the current task branch with {commit_trailer(agent)}; "
         "the console handles the merge into master, the push, and the release branch. "
-        "Database verification may use approved application entry points only.",
+        "Database verification may use approved application entry points only. "
+        + SUBAGENT_REPORT_RULE,
         f"Operator request:\n{run['request']}",
     ]
     # `R-OG-20.7`: the pair each role carries, conveyed to the step that delegates
@@ -524,12 +742,13 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
     return "\n\n".join(sections)
 
 
-class Codex:
+class Codex(Watched):
     """The Codex App Server session layer, delegating transport/protocol to AcpClient."""
 
     interface = "acp adapter"
 
-    def __init__(self, workspace, command=None, transcript=None, env=None, model=None):
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
+                 idle_limit=None, on_activity=None):
         executable = shutil.which("codex") if command is None else None
         if command is None and executable is None:
             raise WorkflowError("The Codex CLI is not on PATH.")
@@ -540,6 +759,8 @@ class Codex:
             self.command = [*self.command, *model_argument("codex", model)]
         self.transcript = transcript
         self.env = env
+        self.idle_limit = idle_limit
+        self.on_activity = on_activity
         self.client = None
         self.last_questions = []
         self.last_message = ""
@@ -598,11 +819,16 @@ class Codex:
         turn_started = monotonic()
         last_heartbeat = turn_started
         interrupt_deadline = None
+        clock = self._start_clock()
         while True:
             now = monotonic()
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
-                print(f"turn {turn_id}: still running ({int(now - turn_started)}s elapsed)", flush=True)
+                print(f"turn {turn_id}: still running ({int(now - turn_started)}s elapsed), "
+                      f"{clock.describe()}", flush=True)
                 last_heartbeat = now
+            idle = self._idle_failure(clock)
+            if idle is not None:
+                return idle
             if stopped() and interrupt_deadline is None:
                 client.submit("turn/interrupt", {"threadId": thread_id, "turnId": turn_id})
                 interrupt_deadline = monotonic() + 30
@@ -613,6 +839,7 @@ class Codex:
             except Empty:
                 continue
             params = message.get("params", {})
+            clock.touch(codex_doing(message))  # any thread: a subagent's record is work too
             if params.get("threadId") != thread_id:
                 continue
             method = message.get("method")
@@ -674,7 +901,7 @@ def default_agent_kind():
     return None
 
 
-class VibeAcp:
+class VibeAcp(Watched):
     """The Vibe ACP session layer (`vibe-acp` over stdio, standard ACP protocol v1).
 
     Same interface as Codex: start_or_resume returns a session id, run() drives
@@ -685,7 +912,8 @@ class VibeAcp:
 
     interface = "acp adapter"
 
-    def __init__(self, workspace, command=None, transcript=None, env=None, model=None):
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
+                 idle_limit=None, on_activity=None):
         if command is None:
             command = agent_server_command("vibe")
         if command is None:
@@ -697,6 +925,8 @@ class VibeAcp:
             self.command = [*self.command, *model_argument("vibe", model)]
         self.transcript = transcript
         self.env = env
+        self.idle_limit = idle_limit
+        self.on_activity = on_activity
         self.client = None
         self.last_questions = []
         self.last_message = ""
@@ -769,11 +999,16 @@ class VibeAcp:
         turn_started = monotonic()
         last_heartbeat = turn_started
         cancel_deadline = None
+        clock = self._start_clock()
         while True:
             now = monotonic()
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
-                print(f"session {session_id}: still running ({int(now - turn_started)}s elapsed)", flush=True)
+                print(f"session {session_id}: still running ({int(now - turn_started)}s elapsed), "
+                      f"{clock.describe()}", flush=True)
                 last_heartbeat = now
+            idle = self._idle_failure(clock)
+            if idle is not None:
+                return idle
             if stopped() and cancel_deadline is None:
                 client.submit("session/cancel", {"sessionId": session_id})
                 cancel_deadline = monotonic() + 30
@@ -783,6 +1018,7 @@ class VibeAcp:
                 message = client.notifications.popleft() if client.notifications else client.receive(0.25)
             except Empty:
                 continue
+            clock.touch(vibe_doing(message))
             if message.get("id") == prompt_id:
                 if "error" in message:
                     raise WorkflowError(f"session/prompt: {message['error'].get('message', 'failed')}")
@@ -830,7 +1066,7 @@ def claude_environment(environ=None):
     return {key: source[key] for key in CLAUDE_ENV_ALLOWED if key in source}
 
 
-class Claude:
+class Claude(Watched):
     """The Claude Code CLI driven through its headless stream-json mode (`R-OG-32.2`).
 
     Same surface as the other backends. One child per attempt: the prompt goes in
@@ -845,7 +1081,7 @@ class Claude:
     interface = CLAUDE_INTERFACE
 
     def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
-                 write=False):
+                 write=False, idle_limit=None, on_activity=None):
         if command is None:
             command = agent_server_command("claude")
         if command is None:
@@ -865,6 +1101,8 @@ class Claude:
         self.command = [*command, *extra]
         self.transcript = transcript
         self.env = claude_environment() if env is None else env
+        self.idle_limit = idle_limit
+        self.on_activity = on_activity
         self.transport = None
         self.last_questions = []
         self.last_message = ""
@@ -907,11 +1145,16 @@ class Claude:
         stop_deadline = None
         assistant_text = ""
         held = None  # an unstructured result, kept while a later one may follow
+        clock = self._start_clock()
         while True:
             now = monotonic()
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
-                print(f"session {session_id}: still running ({int(now - started)}s elapsed)", flush=True)
+                print(f"session {session_id}: still running ({int(now - started)}s elapsed), "
+                      f"{clock.describe()}", flush=True)
                 last_heartbeat = now
+            idle = self._idle_failure(clock)
+            if idle is not None:
+                return idle
             if stopped() and stop_deadline is None:
                 try:
                     transport.process.terminate()  # own child only, by its own handle
@@ -931,6 +1174,7 @@ class Claude:
                 if held is not None:
                     return held  # the stream ended: the last result is the answer
                 raise
+            clock.touch(claude_doing(message))
             kind = message.get("type")
             if kind == "system" and message.get("subtype") == "init":
                 self.model_served = message.get("model") or self.model_served

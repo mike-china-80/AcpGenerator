@@ -64,6 +64,8 @@ OWNER_COLUMNS = ("owner", "heartbeat")
 # because the page has to say who produced each attempt after the step's own row
 # may already have been retried with another pair.
 CHOICE_COLUMNS = ("agent", "model")
+#: The run kinds that name an agent (`R-OG-40.1`); the same closed set as `backends.AGENT_KINDS`.
+RUN_AGENT_KINDS = ("vibe", "codex", "claude")
 
 # v2.6.1 (`R-OG-32.2`): the interface an attempt was driven through and the model the
 # agent reported it served - two nullable columns on `attempts`, written once by
@@ -1272,11 +1274,17 @@ class Store:
         borrowing a choice it never had.
         """
 
+        # `R-OG-40.1`: the agent that ran the attempt is the step's own choice, else
+        # the run's agent; a run with no agent kind leaves it for `record_agent`.
+        agent = step["agent"] if "agent" in step.keys() else None
+        if not agent:
+            run = self.db.execute("SELECT kind FROM runs WHERE id = ?", (step["run_id"],)).fetchone()
+            agent = run["kind"] if run is not None and run["kind"] in RUN_AGENT_KINDS else None
         attempt_id = self.db.execute(
             "INSERT INTO attempts (run_id, step, status, started, agent, model)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (step["run_id"], step["name"], status, now(),
-             step["agent"] if "agent" in step.keys() else None,
+             agent,
              step["model"] if "model" in step.keys() else None),
         ).lastrowid
         self.db.execute(
@@ -1332,6 +1340,17 @@ class Store:
             self.db.execute(
                 "UPDATE attempts SET thread_id = ?, turn_id = ? WHERE id = ?",
                 (thread_id, turn_id, attempt_id),
+            )
+
+    def record_agent(self, attempt_id, agent):
+        """Record the agent that ran an attempt when none was recorded (`R-OG-40.1`)."""
+
+        if not isinstance(agent, str) or not agent:
+            return
+        with self.write():
+            self.db.execute(
+                "UPDATE attempts SET agent = ? WHERE id = ? AND (agent IS NULL OR agent = '')",
+                (agent, attempt_id),
             )
 
     def record_interface(self, attempt_id, interface, model_resolved=None):

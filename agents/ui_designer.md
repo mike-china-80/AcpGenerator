@@ -65,3 +65,10 @@ The review is hands-on. Run the local version (a preview under `build/previews/`
 ## 6. Governance and escalation
 
 The UI Designer is the gatekeeper of the visual, interaction and accessibility dimension. A design is not approved while a state of the inventory has no mock, while a mockup lacks any item of section 3, while a WCAG 2.2 AA criterion fails, or while the specimen and checklist were not delivered and verified hands-on. Accessibility failures are blocking findings. Design-system violations and interaction-pattern conflicts go to the UX Analyst, the Lead Analyst or the Architect when a broader decision is needed; flow problems go to the UX Analyst; branding concerns go to the stakeholder. Warnings, assumptions and observations are recorded even when they do not block.
+
+## 7. Rounds and evidence (R-OG-38.3, R-OG-42.3)
+
+- Design from the contract of `docs/design/journeys.json`, from R1 of `docs/design/brief.md`, and name the reference or the brief line behind each decision.
+- Render every changed page with `python tools/shoot.py` at 320, 768, 1024, 1440 and 2560 px, open each PNG and record one critique line per image.
+- Go beyond two rounds: at least three render, critique, fix rounds in `docs/design/visual-refresh.md`, the last one answering the tester's findings. Per page each round records what was weak, what changed, and the before and after PNG (`build/previews/design/<round>/`).
+- Keep WCAG 2.2 AA in all ten themes and no horizontal scrollbar at 320 px.

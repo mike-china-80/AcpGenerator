@@ -12,12 +12,17 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="topbar">
+<div class="masthead">
+<p class="brand"><span class="brand-mark" aria-hidden="true"></span>ACP Orchestrator</p>
 <h1>{{PAGE}}</h1>
-<p class="readonly">Reads only. Run control, transcript rotation and flow launch go through the host-side write service.</p>
-{{NAV}}
+<div class="topctl">
 {{THEME}}
 {{REFRESH}}
+</div>
+</div>
+{{NAV}}
+<p class="readonly">Reads only. Run control, transcript rotation and flow launch go through the host-side write service.</p>
 </header>
 <main id="main">
 {{MAIN}}

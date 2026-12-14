@@ -25,6 +25,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration.web import server  # noqa: E402
 
 SCRIPT = REPO_ROOT / "orchestration" / "web" / "assets" / "app.js"

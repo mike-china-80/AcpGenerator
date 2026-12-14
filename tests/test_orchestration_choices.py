@@ -22,6 +22,7 @@ import hashlib
 import io
 import sqlite3
 import sys
+import warnings
 import tempfile
 import types
 import unittest
@@ -411,7 +412,10 @@ class RoleChoiceTests(unittest.TestCase):
             stderr = io.StringIO()
             with mock.patch.object(sys, "stderr", stderr), mock.patch.object(
                 main_module, "agent_server_command", lambda kind: "/usr/bin/vibe-acp"
-            ):
+            ), warnings.catch_warnings():
+                # A connection another test left to the collector warns on this stream
+                # whenever the collector runs here; the line asserted is the refusal's.
+                warnings.simplefilter("ignore", ResourceWarning)
                 code = main_module.main(
                     ["start", "spec/orchestrator_gui.md",
                      "--role", "developer:qwen:sonnet"],

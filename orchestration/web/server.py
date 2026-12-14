@@ -323,7 +323,7 @@ def projection(target, store, params, query, context):
     if target == "runs":
         return views_json.runs(store)
     if target == "run":
-        return views_json.run_detail(store, params["id"])
+        return run_payload(store, params["id"])
     if target == "history":
         return views_json.step_history(store, params["id"], params["step"])
     if target == "transcript":
@@ -532,18 +532,20 @@ def step_rows(run_id, steps):
 
     rows = []
     for step in steps:
-        marker = ' <span class="current">(current)</span>' if step.get("current") else ""
+        key = f"{_escape(run_id)}/{_escape(step['name'])}"
+        marker = " (current)" if step.get("current") else ""
         attempt = step["current_attempt"] if step["current_attempt"] is not None else "-"
         rows.append(
-            "<tr>"
+            f'<tr data-step-row="{key}">'
             f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
-            f'{_escape(step["name"])}</a>{marker}</td>'
-            f'<td data-state-for="{_escape(run_id)}/{_escape(step["name"])}">'
+            f'{_escape(step["name"])}</a> '
+            f'<span class="current" data-field="current">{marker}</span></td>'
+            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step['status'])}">'
             f"{_escape(step['status'])}</td>"
-            f"<td>{_escape(step.get('attempt_count', 0))} ({_escape(attempt)})</td>"
-            f"<td>{_escape(duration_text(step.get('duration')))}</td>"
-            f"<td>{time_cell(step['started'])}</td>"
-            f"<td data-choice-for=\"{_escape(run_id)}/{_escape(step['name'])}\">"
+            f'<td data-field="attempts">{_escape(step.get("attempt_count", 0))} ({_escape(attempt)})</td>'
+            f'<td data-field="duration">{_escape(duration_text(step.get("duration")))}</td>'
+            f'<td data-field="started">{time_cell(step["started"])}</td>'
+            f'<td data-choice-for="{key}" data-field="choice">'
             f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
         )
@@ -564,64 +566,121 @@ def plan_block(workspace, run_id):
     return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
 
 
-def tasks_block(store, run_id):
-    """The run's declared tasks, read-only (`R-OG-23.7`): state, agent, worktree and the limit.
+def run_payload(store, run_id):
+    """`GET /api/runs/{id}`: :func:`views_json.run_detail` plus the run's tasks and questions.
 
-    A run whose plan declares no tasks shows no section. The worktree is shown
-    relative to the console store, so no absolute path reaches the page.
+    The page and the poll read this one payload (`R-OG-41.2`), so a value the page
+    renders is a value the poll can patch. The tasks are the declared task rows
+    (`R-OG-23.7`) and the questions the masked open ones of this run.
     """
 
-    rows = reader.declared_tasks(store, run_id)
-    if not rows:
-        return ""
-    run = store.run(run_id)
+    detail = views_json.run_detail(store, run_id)
+    detail["tasks"] = [
+        {
+            "task": views_json.mask(row["task"]),
+            "status": views_json.mask(row["status"]),
+            "agent": views_json.mask(row["agent"] or ""),
+            "worktree": views_json.mask(row["worktree"] or ""),
+            "message": views_json.mask(row["message"] or ""),
+        }
+        for row in reader.declared_tasks(store, run_id)
+    ]
+    detail["questions"] = views_json.questions(store, run_id)["questions"]
+    return detail
+
+
+TASK_COLUMNS = (
+    ("task", "Task"), ("status", "Status"), ("agent", "Agent"),
+    ("worktree", "Worktree"), ("message", "Message"),
+)
+
+
+def tasks_block(run, tasks):
+    """The run's declared tasks, read-only (`R-OG-23.7`): state, agent, worktree and the limit.
+
+    A run whose plan declares no tasks shows an empty container the poll fills when
+    the first task is declared. The row set is keyed by task name, so the poll
+    patches cells and inserts rows, and never rebuilds the table.
+    """
+
+    if not tasks:
+        return '<div data-tasks></div>'
     limit = run["max_parallel"] if "max_parallel" in run.keys() and run["max_parallel"] else 20
     cells = []
-    for row in rows:
+    for row in tasks:
         cells.append(
-            "<tr>"
-            f"<td>{_escape(row['task'])}</td>"
-            f"<td>{_escape(row['status'])}</td>"
-            f"<td>{_escape(row['agent'] or '')}</td>"
-            f"<td>{_escape(row['worktree'] or '')}</td>"
-            f"<td>{_escape(row['message'] or '')}</td>"
-            "</tr>"
+            f'<tr data-task-row="{_escape(row["task"])}">'
+            + "".join(
+                f'<td data-field="{name}">{_escape(row[name])}</td>'
+                for name, _label in TASK_COLUMNS
+            )
+            + "</tr>"
         )
     return (
+        '<div data-tasks>'
         "<h2>Tasks</h2>\n"
-        f"<p>At most {int(limit)} developers at once. The list is read-only.</p>\n"
+        f'<p>At most <span data-field="max_parallel">{int(limit)}</span> developers at once. '
+        "The list is read-only.</p>\n"
         "<table>\n<thead>\n<tr>"
-        '<th scope="col">Task</th><th scope="col">Status</th><th scope="col">Agent</th>'
-        '<th scope="col">Worktree</th><th scope="col">Message</th>'
-        "</tr>\n</thead>\n<tbody>\n" + "\n".join(cells) + "\n</tbody>\n</table>"
+        + "".join(f'<th scope="col">{label}</th>' for _name, label in TASK_COLUMNS)
+        + "</tr>\n</thead>\n<tbody>\n" + "\n".join(cells) + "\n</tbody>\n</table></div>"
     )
 
 
 def render_run_page(store, run_id, authority, verdict, workspace=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
-    detail = views_json.run_detail(store, run_id)
+    detail = run_payload(store, run_id)
     run = detail["run"]
     rows = step_rows(run_id, detail["steps"])
+    # Brief "daily tasks": reading why a step failed is one link, first in `main`
+    # (R2 "selected node": the failed node is the one to open). The slot is always
+    # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
+    failed = next((step for step in detail["steps"] if step["status"] == "failed"), None)
     body = (
-        f"<h2>Run {_escape(run['id'])}</h2>"
-        f"<p>State <span data-state-for=\"{_escape(run_id)}\">"
-        f"{_escape(detail['state'])}</span>, phase {_escape(run['phase'])}.</p>"
+        failed_step_slot(run_id, failed)
+        + '<section class="card card-run" aria-labelledby="run-title">'
+        f'<h2 id="run-title">Run {_escape(run["id"])}</h2>'
+        f"<p>State <span class=\"chip\" data-state-for=\"{_escape(run_id)}\" "
+        f"data-status=\"{_escape(detail['state'])}\">"
+        f"{_escape(detail['state'])}</span>, phase "
+        f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
         + branch_line(run)
-        + "<h2>Steps</h2>\n<table>\n<thead>\n<tr>"
+        + "</section>"
+        '<section class="card card-steps" aria-labelledby="steps-title">'
+        '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
         '<th scope="col">Started</th><th scope="col">Agent and model</th>'
-        "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="6">No steps recorded.</td></tr>')
-        + "\n</tbody>\n</table>"
-        + tasks_block(store, run_id)
+        "</tr>\n</thead>\n<tbody data-steps>\n"
+        + ("\n".join(rows) or '<tr data-empty><td colspan="6">No steps recorded.</td></tr>')
+        + "\n</tbody>\n</table></section>"
+        + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
+        + '<section class="card card-plan">'
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
-        + questions_block(store.questions(run_id), run_id)
+        + "</section>"
+        + questions_block(
+            [dict(question, run_id=run_id) for question in detail["questions"]],
+            "No open question for this run.",
+        )
+        + '<section class="card card-control">'
         + render_control_block(run_id, detail["steps"])
+        + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def failed_step_slot(run_id, step):
+    """The one link to the first failed step, or the empty slot the poll fills."""
+
+    if step is None:
+        return '<p class="attention" data-failed-step hidden></p>'
+    return (
+        '<p class="attention" data-failed-step>'
+        f'<a data-journey="open-failed" href="/runs/{_escape(run_id)}/steps/'
+        f'{_escape(step["name"])}">Step {_escape(step["name"])} failed: read why</a></p>'
+    )
 
 
 def branch_line(run):
@@ -969,19 +1028,52 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f'<p class="reason">Disabled: {_escape(service[1])} - the launch needs '
             "the host-side write service.</p>"
         )
+    # Brief "Structure": a card holds one idea with at most one primary action, and a
+    # form is split into what a first run needs and a collapsed "advanced" part. The
+    # first card is the request, the phase, the flow and the one filled button, so the
+    # button is the thirteenth control at most (`R-OG-38.4`) and visible without
+    # scrolling at 1024 px; every other choice sits in the closed `<details>` after it.
+    launch_button = (
+        f'<p class="card-action"><button type="button" class="action primary" '
+        f'data-action="launch" data-scope="launch" '
+        f'data-route="{_escape(action_route("launch", "launch", "launch"))}">'
+        "Launch</button></p>"
+    )
     body = (
-        "<h2>Launch a run</h2>"
-        "<p>One confirmed launch creates one run, and this window then follows it: "
-        "its steps, its transcripts and its plan.</p>"
-        f'<fieldset class="launch-form" id="launch-form">'
+        '<section class="card card-launch" aria-labelledby="launch-title">'
+        '<h2 id="launch-title">Launch a run</h2>'
+        '<p class="lede">One confirmed launch creates one run, and this window then '
+        "follows it: its steps, its transcripts and its plan.</p>"
+        '<fieldset class="launch-form" id="launch-form">'
         "<legend>Flow</legend>"
+        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
+        # place of the spec file.
+        '<p><label for="launch-request">Typed request</label> '
+        '<textarea id="launch-request" rows="4"></textarea></p>'
+        '<p class="reason">A typed request is launched as its own run. An empty request '
+        "launches the spec file below.</p>"
         '<p><label for="launch-spec">Spec file under spec/</label> '
         '<input type="text" id="launch-spec" value="orchestrator_gui.md"></p>'
         '<p><label for="launch-phase">Phase</label> '
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
+        "</fieldset>"
+        + service_note
+        + launch_button
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<p id="launch-result" class="result" role="status"></p>'
+        + "</section>"
+        '<details class="card card-advanced" id="launch-advanced">'
+        "<summary>Advanced: project, branch, delivery, agent and model per step</summary>"
+        '<div class="launch-options" id="launch-options">'
+        "<h3>Options</h3>"
         # `R-OG-24.1`: the target is one of the listed projects, never a free path.
-        + '<p><label for="launch-project">Project</label> '
+        '<p><label for="launch-project">Project</label> '
         '<select id="launch-project"><option value="">The console\'s own checkout</option>'
         + "".join(
             f'<option value="{_escape(path)}">{_escape(path)}</option>'
@@ -1004,26 +1096,10 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p class="reason">A request begins on its own task branch, created before '
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
-        # `R-OG-31.1`: the typed request works; a non-empty request is launched in
-        # place of the spec file.
-        '<p><label for="launch-request">Typed request</label> '
-        '<textarea id="launch-request" rows="4"></textarea></p>'
-        '<p class="reason">A typed request is launched as its own run. An empty request '
-        "launches the spec file above.</p>"
-        "</fieldset>"
+        "</div>"
         + steps_field
-        + service_note
-        + f'<p><button type="button" class="action" data-action="launch" '
-        f'data-scope="launch" data-route="{_escape(action_route("launch", "launch", "launch"))}">'
-        "Launch</button></p>"
-        + (
-            ""
-            if measured else
-            '<p class="reason">Disabled: no agent executable was found on this '
-            "machine, so no agent can be chosen.</p>"
-        )
+        + "</details>"
         + dialog_block()
-        + '<p id="launch-result"></p>'
     )
     return render_document(
         _template(), "/launch", body, footer(aside_verdict(authority, verdict))
@@ -1039,8 +1115,8 @@ def new_run_link():
     """
 
     return (
-        '<p><a id="new-run" target="_blank" rel="noopener" href="/launch">'
-        "New run</a></p>"
+        '<p class="card-action"><a id="new-run" class="button primary" target="_blank" '
+        'rel="noopener" href="/launch">New run</a></p>'
     )
 
 
@@ -1053,13 +1129,7 @@ def render_questions_page(store, authority, verdict):
         f'<p>Answers go through the operator_delegate in the primary thread; nothing is '
         f"answered from this page.</p>"
     )
-    if not report["entries"]:
-        body += '<p class="empty">No open questions.</p>'
-    for entry in report["entries"]:
-        body += questions_block([{"question": {
-            "ordinal": entry["ordinal"],
-            "text": entry["text"],
-        }, "options": entry["options"]}], entry["run_id"])
+    body += questions_block(report["entries"], "No open questions.")
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
 
 
@@ -1150,6 +1220,9 @@ def action_route(kind, name, scope="provider"):
         return f"/api/ollama/models/{name}/action"
     if scope == "launch":
         return "/api/flows"
+    if scope == "providers":
+        # The page-wide read: the script posts once to each provider's own usage row.
+        return "/api/providers/{id}/usage"
     if kind == "usage":
         return f"/api/providers/{name}/usage"
     if scope == "provider":
@@ -1219,7 +1292,8 @@ def usage_window_line(window):
         )
     return (
         f'<p class="usage" data-window="{label}">{label}: {percent}% used '
-        f'<meter role="meter" min="0" max="100" value="{percent}">{percent}%</meter>'
+        f'<meter class="usage-meter" role="meter" min="0" max="100" value="{percent}">'
+        f"{percent}%</meter>"
         f"{_reset_text(window)}</p>"
     )
 
@@ -1260,7 +1334,10 @@ def usage_block(card, service):
     """
 
     usage = card["usage"]
-    lines = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
+    # One container per card: the script redraws it when a reading arrives, so the
+    # card shows the new windows without a second reload (`R-OG-39.2`).
+    lines = [f'<div class="usage-windows" data-usage-windows="{_escape(card["id"])}">',
+             f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
     if usage["windows"]:
         lines.append(
             f'<p class="usage-source">Read from {_escape(usage["source"])} '
@@ -1272,6 +1349,7 @@ def usage_block(card, service):
         lines.append(usage_window_line(window))
     if not usage["windows"] and usage["reason"]:
         lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
+    lines.append("</div>")
     estimate = card["estimate"]
     if estimate is not None:
         lines.append(
@@ -1283,7 +1361,6 @@ def usage_block(card, service):
         )
     lines.append(
         '<p class="test">'
-        + action_control("usage", card["id"], "Read usage", service)
         + action_control("test", card["id"], "Test", service)
         + '<span class="test-count" data-count-for="'
         + _escape(card["id"])
@@ -1351,8 +1428,8 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
 
     Every control on a card acts (`R-OG-22.1`): "Use this provider" selects it for
     this console, the mode choice records the card's authentication mode, "Test"
-    counts the models and "Read usage" reads one provider's limits - each through
-    the write service, each behind one confirmation, each with its outcome on the
+    counts the models and the page's one "Read usage" reads every provider's limits -
+    each through the write service, each behind one confirmation, each with its outcome on the
     page. A control that cannot act is disabled with its reason in text, and the
     page carries the one dialog those actions open (`R-OG-22.2`).
     """
@@ -1393,9 +1470,16 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             "</article>"
         )
     body = (
-        f"<h2>Providers ({report['count']})</h2>"
-        "<p>Local to this machine: subscriptions and keys are never shared with a project.</p>"
+        '<section class="card card-usage-all" aria-labelledby="providers-title">'
+        f'<h2 id="providers-title">Providers ({report["count"]})</h2>'
+        '<p class="lede">Local to this machine: subscriptions and keys are never shared '
+        "with a project.</p>"
+        '<p class="usage-all card-action">'
+        + action_control("usage", "all", "Read usage", service, scope="providers")
+        + '<span class="usage-all-state" data-usage-all></span></p></section>'
+        '<div class="card-grid">'
         + "\n".join(cards)
+        + "</div>"
         + dialog_block()
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
@@ -1498,25 +1582,43 @@ def pin_banner(authority_file):
     return f'<p class="pin" role="status">{_escape(text)}</p>'
 
 
-def questions_block(questions, run_id):
-    """One block per question: numbered options, the recommended one marked."""
+def question_section(question):
+    """One open question as its own keyed section: heading, text, numbered options.
 
+    ``question`` is a masked entry (`views_json.od_report`, `views_json.questions`)
+    with its ``run_id``. The section is keyed by run and ordinal so the poll inserts
+    a new question and removes an answered one without touching the others
+    (`R-OG-41.2`).
+    """
+
+    run_id = _escape(question["run_id"])
+    lines = [
+        f'<section class="question" data-question="{run_id}/{_escape(question["ordinal"])}">',
+        f'<h3>Questions for <a data-journey="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
+        f"<h4>Q{_escape(question['ordinal'])} {_escape(question['text'])}</h4>",
+        "<ol>",
+    ]
+    for option in question["options"]:
+        marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
+        lines.append(
+            f'<li value="{_escape(option["ordinal"])}">{_escape(option["label"])}'
+            f'<span class="recommended">{_escape(marker)}</span></li>'
+        )
+    lines.append("</ol></section>")
+    return "".join(lines)
+
+
+def questions_block(questions, empty_text):
+    """Every open question as keyed sections in one container the poll keeps current.
+
+    The container names the sentence an empty list shows, so the script writes the
+    same words the server would (`R-OG-41.2`).
+    """
+
+    inner = "".join(question_section(question) for question in questions)
     if not questions:
-        return '<p class="empty">No open question for this run.</p>'
-    lines = [f"<h3>Questions for {_escape(run_id)}</h3>"]
-    for index, entry in enumerate(questions, 1):
-        question = entry["question"]
-        lines.append(f"<h4>Q{index} {_escape(question['text'])}</h4>")
-        lines.append("<ol>")
-        for option in entry["options"]:
-            ordinal = option.get("option_ordinal", option.get("ordinal"))
-            marker = views.RECOMMENDED_MARKER if option["recommended"] else ""
-            lines.append(
-                f'<li value="{_escape(ordinal)}">{_escape(option["label"])}'
-                f'<span class="recommended">{_escape(marker)}</span></li>'
-            )
-        lines.append("</ol>")
-    return "\n".join(lines)
+        inner = f'<p class="empty" data-questions-empty>{_escape(empty_text)}</p>'
+    return f'<div data-questions data-empty-text="{_escape(empty_text)}">{inner}</div>'
 
 
 def aside_verdict(authority, verdict):
@@ -1540,41 +1642,39 @@ def render_page(store, authority, verdict):
     from another address.
     """
 
-    runs = store.list_runs()
     rows = []
-    open_questions = []
-    for run in runs:
+    for run in store.list_runs():
         state, _current = views.run_state(store, run["id"])
         rows.append(
-            "<tr>"
+            f'<tr data-run-row="{_escape(run["id"])}">'
             f'<td><a href="/runs/{_escape(run["id"])}">{_escape(run["id"])}</a></td>'
-            f"<td>{_escape(run['kind'])}</td>"
-            f"<td>{_escape(views.phase_label(run['phase']))}</td>"
-            f'<td data-state-for="{_escape(run["id"])}">{_escape(state)}</td>'
-            f"<td>{_escape(run['created'])}</td>"
+            f'<td data-field="kind">{_escape(run["kind"])}</td>'
+            f'<td data-field="phase">{_escape(views.phase_label(run["phase"]))}</td>'
+            f'<td data-state-for="{_escape(run["id"])}" data-field="state" data-status="{_escape(state)}">'
+            f"{_escape(state)}</td>"
+            f'<td data-field="created">{_escape(run["created"])}</td>'
             "</tr>"
         )
-        open_questions.extend(
-            (run["id"], entry) for entry in store.questions(run["id"])
-        )
+    open_questions = views_json.od_report(store)["entries"]
+    # Brief "daily tasks, in order": the first thing the operator needs is which run
+    # waits for them, so the open questions are the first card of the page and the run
+    # list the second (R2 "properties panel": what needs a decision is read first).
     body = (
-        new_run_link()
-        + "<h2>Runs</h2>\n<table>\n<thead>\n<tr>"
+        '<section class="card card-needs-me" aria-labelledby="needs-me">'
+        f'<h2 id="needs-me">Waiting for you (<span data-open-questions>{len(open_questions)}</span>)</h2>'
+        '<p class="lede">Answers go through the operator_delegate in the primary thread; '
+        "nothing is answered from this page.</p>"
+        + questions_block(open_questions, "No open questions.")
+        + "</section>"
+        '<section class="card card-runs" aria-labelledby="runs-title">'
+        '<h2 id="runs-title">Runs</h2>'
+        + new_run_link()
+        + "<table>\n<thead>\n<tr>"
         '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
         '<th scope="col">State</th><th scope="col">Created</th>'
-        "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="5">No runs recorded.</td></tr>')
-        + "\n</tbody>\n</table>"
-        f'<h2>Open questions (<span data-open-questions>{len(open_questions)}</span>)</h2>'
-        '<p>Answers go through the operator_delegate in the primary thread; nothing is '
-        "answered from this page.</p>"
-        + (
-            '<p class="empty">No open questions.</p>'
-            if not open_questions
-            else "".join(
-                questions_block([entry], run_id) for run_id, entry in open_questions
-            )
-        )
+        "</tr>\n</thead>\n<tbody data-runs>\n"
+        + ("\n".join(rows) or '<tr data-empty><td colspan="5">No runs recorded.</td></tr>')
+        + "\n</tbody>\n</table></section>"
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"

@@ -74,7 +74,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from . import parallel, projects
+from . import parallel, projects, textsafe
 from .backends import (
     CATALOGUE_KINDS,
     CATALOGUE_VERSION,
@@ -205,19 +205,19 @@ PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "
 #: reports the limits without an interactive terminal. The **executable** of every
 #: row comes from `views_json.PROVIDER_EXECUTABLES`, the one literal detection, the
 #: probe and "Test" share, so a renamed client cannot be searched under one name and
-#: spawned under another (`F18`). `unverified` is the form's measured state today -
-#: no installed CLI was run against it (`RS-265`), and the reading records which
-#: source answered, never a form that was not tried.
+#: spawned under another (`F18`). Whether a row is **run** is :data:`PROVIDER_PARSERS`'s
+#: decision, taken from what each installed CLI was measured to do (`R-OG-39.4`):
+#: `codex` and `vibe` have no `usage` subcommand and read the word as the prompt of
+#: a model call, so their rows stay as documentation and are never spawned.
 PROVIDER_STATUS_COMMANDS = {
     "anthropic": (views_json.PROVIDER_EXECUTABLES["anthropic"], "-p", "/usage"),
-    "google": (views_json.PROVIDER_EXECUTABLES["google"], "--usage"),
+    "google": (views_json.PROVIDER_EXECUTABLES["google"], "usage"),
     "openai": (views_json.PROVIDER_EXECUTABLES["openai"], "usage"),
     "mistral": (views_json.PROVIDER_EXECUTABLES["mistral"], "usage"),
     "openrouter": (views_json.PROVIDER_EXECUTABLES["openrouter"], "usage"),
     "qwen": (views_json.PROVIDER_EXECUTABLES["qwen"], "usage"),
     "kimi": (views_json.PROVIDER_EXECUTABLES["kimi"], "usage"),
 }
-PROVIDER_STATUS_FORMS = {slug: "unverified" for slug in PROVIDERS}
 
 #: The data each CLI keeps on this machine (source 2), relative to the operator's
 #: home directory, and the keys it reports per window.
@@ -327,10 +327,13 @@ STATUS_TIMEOUT_SECONDS = 10.0
 
 #: The wording a provider's CLI prints for its usage report (`R-OG-36.1`, measured
 #: on Claude Code 2.1.341): one window per line, `<label>: <N>% used`, a separator
-#: (`·` or `;`) and `resets <date and time> (<zone name>)`. The label is the CLI's own
-#: and may be any `Current ...` line; a reset carries no year and no offset.
+#: (`·` or `;`) and `resets <date and time> (<zone name>)`, with any further segments
+#: between the percentage and the reset (`R-OG-39.5`: `25% used · 32m of 5h · resets
+#: Dec 14, 1am (Europe/Brussels)`). The label is the CLI's own and may be any
+#: `Current ...` line; a reset carries no year and no offset.
 STATUS_WINDOW = re.compile(
     r"^(?P<label>[^:%]+?)\s*:\s*(?P<percent>\d{1,3})\s*%\s+used"
+    r"(?:\s*[\u00b7;](?!\s*resets\b)[^\u00b7;]*)*"
     r"(?:\s*[\u00b7;]\s*resets\s+(?P<reset>.+?))?\s*$"
 )
 STATUS_EXHAUSTED = re.compile(
@@ -1145,6 +1148,26 @@ def parse_status(text, now=None):
     return {"windows": windows, "notices": notices}
 
 
+#: How each provider's usage report is read (`R-OG-39.4`), one row per card, by the
+#: form the installed CLI was measured to answer. ``status`` is a text report read by
+#: :func:`parse_status`; ``none`` is a CLI measured to carry no usage command that calls
+#: no model, so its status command is never run and the card keeps `R-OG-36.5` (its
+#: reason, no bar, no number); ``unverified`` is a CLI that is not installed here, whose
+#: command is still tried, with the same parser, on a host that carries it. The measured
+#: forms are recorded in `docs/tasks/v2.8.0-determinism.md`.
+PROVIDER_PARSERS = {
+    "anthropic": "status",
+    "google": "status",
+    "openai": "none",
+    "mistral": "none",
+    "openrouter": "unverified",
+    "qwen": "unverified",
+    "kimi": "unverified",
+}
+#: The forms whose status command is never spawned.
+UNREADABLE_FORM = "none"
+
+
 def parse_version(text):
     """The first version number a `--version` answer states, or ``""`` (`R-OG-36.4`)."""
 
@@ -1368,10 +1391,13 @@ def _cli_child(slug, arguments, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, reso
 def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None, now=None):
     """Source 1: what the provider's own CLI reports, its windows and notices (`R-OG-17.1`).
 
-    The status command is the one in :data:`PROVIDER_STATUS_COMMANDS`. A child that
-    never answers, or a command that is not on this machine, states nothing.
+    The status command is the one in :data:`PROVIDER_STATUS_COMMANDS`, read by the
+    parser of :data:`PROVIDER_PARSERS`; a provider with no parser spawns nothing. A child
+    that never answers, or a command that is not on this machine, states nothing.
     """
 
+    if PROVIDER_PARSERS[slug] == UNREADABLE_FORM:
+        return {"windows": [], "notices": []}
     output = _cli_child(
         slug, PROVIDER_STATUS_COMMANDS[slug][1:], spawn=spawn, timeout=timeout,
         resolve=resolve,
@@ -2384,6 +2410,7 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=None,
                         help="Console state root carrying state.sqlite3.")
     args = parser.parse_args(argv)
+    textsafe.use_utf8_streams()  # `R-OG-44.1`: the host locale never picks the encoding.
     root = args.root if args.root is not None else Path.cwd() / ".acp-orchestrator"
     return serve(root)
 

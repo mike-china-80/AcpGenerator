@@ -15,6 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration import __main__ as cli
 from orchestration import implementation, projects
 from orchestration.state import WorkflowError

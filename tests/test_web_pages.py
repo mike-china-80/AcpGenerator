@@ -59,7 +59,7 @@ HEADING = re.compile(r"<h([1-6])[ >]")
 SUBRESOURCE = re.compile(r'(?:src|href)="([^"]+)"')
 TABINDEX = re.compile(r'tabindex="(-?\d+)"')
 TABLE_BLOCK = re.compile(r"<table>(.*?)</table>", re.S)
-TABLE_ROW = re.compile(r"<tr>(.*?)</tr>", re.S)
+TABLE_ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
 COLUMN_HEAD = re.compile(r"<th[^>]*>")
 COLUMN_CELL = re.compile(r"<td([^>]*)>")
 COLSPAN = re.compile(r'colspan="(\d+)"')
@@ -196,7 +196,7 @@ class PhaseMatchTests(unittest.TestCase):
     differential measures, on a forged value rather than on a clean one.
     """
 
-    PHASE_IN_PAGE = re.compile(r", phase ([^.]+)\.</p>")
+    PHASE_IN_PAGE = re.compile(r", phase (?:<span[^>]*>)?([^<.]+)(?:</span>)?\.</p>")
 
     def running_with_phase(self, stored):
         def build(root):

@@ -370,7 +370,14 @@ class TransportSeamTests(unittest.TestCase):
         """The landmark: one branch runs, the other is planted - never a skip."""
 
         if bridge.family_available():
-            self.assertIn(bridge.ENDPOINT_NAME, str(bridge.endpoint(self.root)))
+            # Beside the store the name is the literal; under a runtime root it is the
+            # root's digest with the suffix (`RD-271`).
+            name = bridge.endpoint(self.root).name
+            expected = (
+                bridge.ENDPOINT_NAME if bridge.runtime_root() is None
+                else bridge.ENDPOINT_SUFFIX
+            )
+            self.assertTrue(name.endswith(expected), name)
         else:
             with self.assertRaises(bridge.BridgeUnavailable):
                 bridge.connect(self.root)

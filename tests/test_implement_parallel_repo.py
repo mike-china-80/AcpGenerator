@@ -28,6 +28,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
 from orchestration import __main__ as console  # noqa: E402
 from orchestration import parallel, state  # noqa: E402
 from orchestration.state import Store  # noqa: E402

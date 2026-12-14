@@ -7,7 +7,9 @@ name = "acpgen"
 dynamic = ["version"]
 description = "Orchestrator that drives a team of AI agents through a request: console and local web page."
 requires-python = ">=3.11"
-dependencies = []
+# The Windows interpreter carries no IANA time zone database: without `tzdata`
+# `zoneinfo` cannot place a reset named `Europe/Brussels` (`R-OG-39.7`).
+dependencies = ["tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]

@@ -132,13 +132,15 @@ def iter_processes():
             try:
                 result = subprocess.run(
                     [powershell, "-NoProfile", "-NonInteractive", "-Command", CIM_COMMAND],
-                    capture_output=True, text=True, timeout=60, check=False,
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=60, check=False,
                 )
                 if result.returncode == 0 and result.stdout.strip():
                     return parse_cim_json(result.stdout)
             except (OSError, subprocess.SubprocessError, ValueError):
                 pass  # Fall back to `ps -W` (image path only).
-        result = subprocess.run(["ps", "-W"], capture_output=True, text=True, timeout=30, check=False)
+        result = subprocess.run(["ps", "-W"], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=30, check=False)
         return parse_ps_w(result.stdout)
     return _iter_proc()
 

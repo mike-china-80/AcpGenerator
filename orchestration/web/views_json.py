@@ -376,6 +376,10 @@ def run_detail(store, run_id):
         steps.append(row)
     for row in steps:
         row["choice_text"] = (NO_AGENT if row["name"] == "approval" and not row.get("agent") else choice_text(row.get("agent"), row.get("model")))
+        attempt_id = row.get("current_attempt")
+        attempt = store.attempt(attempt_id) if attempt_id else None
+        if attempt is not None and row["name"] != "approval":
+            row["choice_text"] = attempt_choice_text(attempt, row, run)
     steps.sort(key=lambda row: (
         AGENT_STEP_ORDER.index(row["name"]) if row["name"] in AGENT_STEP_ORDER
         else len(AGENT_STEP_ORDER),
@@ -413,6 +417,27 @@ def interface_text(interface, model_resolved):
     if model_resolved:
         text += f" · model served: {model_resolved}"
     return text
+
+
+MODEL_NOT_REPORTED = "model not reported"
+
+
+def attempt_choice_text(attempt, step, run):
+    """What one attempt shows for its agent and model (`R-OG-40.1`), the one place.
+
+    Agent: the attempt's own record, else the step's choice, else the run's agent.
+    Model: the step's chosen model, else the one the agent reports serving, else
+    `model not reported`. `not recorded` stays only for an attempt stored before
+    the rule, with no agent to name.
+    """
+
+    agent = attempt.get("agent") or step.get("agent") or (
+        run["kind"] if run is not None and run["kind"] in ("vibe", "codex", "claude") else None
+    )
+    if not agent:
+        return choice_text(None, attempt.get("model") or step.get("model"))
+    model = attempt.get("model") or step.get("model") or attempt.get("model_resolved")
+    return f"agent {agent}, " + (f"model {model}" if model else MODEL_NOT_REPORTED)
 
 
 def choice_text(agent, model):

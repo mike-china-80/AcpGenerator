@@ -160,10 +160,13 @@ class EndpointSchemeTests(unittest.TestCase):
         self.assertEqual(directory.stat().st_mode & 0o077, 0, "owner-only")
         directory.chmod(0o777)
         try:
-            self.assertEqual(
-                bridge.prepare_endpoint_directory(self.root),
-                bridge.REFUSAL_RUNTIME_DIRECTORY,
-            )
+            # The service narrows a directory it owns on its own, so the refusal is
+            # reached by a directory it cannot narrow: the narrowing is planted away.
+            with mock.patch.object(bridge.os, "chmod"):
+                self.assertEqual(
+                    bridge.prepare_endpoint_directory(self.root),
+                    bridge.REFUSAL_RUNTIME_DIRECTORY,
+                )
         finally:
             directory.chmod(0o700)
 

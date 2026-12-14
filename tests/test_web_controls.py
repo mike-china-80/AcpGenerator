@@ -85,11 +85,13 @@ EXPECTED = {
     "/questions": 2,
     "/profiles": 1,
     "/profiles/{id}": 1,
-    "/providers": 31,
+    # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
+    "/providers": 25,
     "/ollama": 4,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
-    "/launch": 51,
+    # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
+    "/launch": 52,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of
