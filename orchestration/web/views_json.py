@@ -1373,6 +1373,20 @@ def reading_summary(reading, slug):
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai"}
 #: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
 USAGE_WARNING_PERCENT = 80
+#: `R-OG-58.2`: at or above this a window reads `almost exhausted`, at 100 `exhausted`.
+USAGE_CRITICAL_PERCENT = 95
+
+
+def usage_level(percent):
+    """``(level, word)`` of one window (`R-OG-58.2`): ok, high (attention) or critical (failure)."""
+
+    if percent >= 100:
+        return "critical", "exhausted"
+    if percent >= USAGE_CRITICAL_PERCENT:
+        return "critical", "almost exhausted"
+    if percent >= USAGE_WARNING_PERCENT:
+        return "high", "high usage"
+    return "ok", ""
 
 
 def most_consumed_window(summary):

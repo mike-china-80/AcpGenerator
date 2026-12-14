@@ -1124,6 +1124,7 @@
     var inRange = typeof percent === "number" && percent >= 0 && percent <= 100;
     if (win.exhausted) {
       line.className = "usage exhausted";
+      line.setAttribute("data-level", "critical");
       line.textContent = win.name + " exhausted, refused " + (win.refused || "-") + ".";
       return line;
     }
@@ -1132,13 +1133,24 @@
       line.textContent = win.name + ": " + percent +
         "% used. Outside 0 to 100, so no gauge is drawn.";
     } else {
-      line.appendChild(document.createTextNode(win.name + ": " + percent + "% used "));
+      /* `R-OG-58.2`: the same levels and words the server writes. */
+      var level = percent >= 95 ? "critical" : (percent >= 80 ? "high" : "ok");
+      var word = percent >= 100 ? "exhausted"
+        : (percent >= 95 ? "almost exhausted" : (percent >= 80 ? "high usage" : ""));
+      line.setAttribute("data-level", level);
+      line.appendChild(document.createTextNode(win.name + ": " + percent + "% used"));
+      line.appendChild(document.createTextNode(" "));
       var bar = element("meter", "usage-meter", percent + "%");
+      bar.setAttribute("data-level", level);
       bar.setAttribute("role", "meter");
       bar.setAttribute("min", "0");
       bar.setAttribute("max", "100");
       bar.setAttribute("value", String(percent));
       line.appendChild(bar);
+      if (word) {
+        line.appendChild(document.createTextNode(" "));
+        line.appendChild(element("strong", "usage-level", word));
+      }
     }
     if (win.reset_at) {
       line.appendChild(document.createTextNode(" Resets "));

@@ -526,7 +526,8 @@ class DetectionTests(unittest.TestCase):
 
         with mock.patch.dict("os.environ", {"PATH": ""}, clear=False):
             body = server.render_providers_page({}, {}, "127.0.0.1:1", "ENFORCED")
-        self.assertEqual(body.count('class="card"'), 7)
+        # R-OG-58.4 (v2.9.2): the seven cards are "card not-installed" here.
+        self.assertEqual(body.count('class="card not-installed"') + body.count('class="card"'), 7)
         self.assertIn("Providers (7)", body)
         self.assertIn(views_json.PROVIDER_NOT_INSTALLED, body)
         self.assertIn("looked in", body)

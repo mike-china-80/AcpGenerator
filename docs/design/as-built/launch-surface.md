@@ -57,7 +57,7 @@ printed in this worktree.
 | the option set | `python3 -c "from orchestration.web import server; print(len(server.THEME_OPTIONS)); print(server.THEME_OPTIONS[0])"` | `11` then `('system', 'Follow the system')` - the system row plus the ten themes of `R-OG-18.1` |
 | the palette blocks | `grep -c 'data-theme="' orchestration/web/assets/app.css` | `10` - one `[data-theme="..."]` rule per theme |
 | where the picker sits | `grep -n '{{THEME}}' orchestration/web/assets/index.html` | `21:{{THEME}}`, inside `<header>`, so every document that goes through the template carries the one picker |
-| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `1862:      delete document.documentElement.dataset.theme;` and `1864:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
+| what the script writes | `grep -n "dataset.theme" orchestration/web/assets/app.js` | `1874:      delete document.documentElement.dataset.theme;` and `1876:      document.documentElement.dataset.theme = value;` - the attribute alone, with no inline style and no inline script (`R-OG-18.3`) |
 | the offered labels | `grep -n "THEME_OPTIONS" orchestration/web/server.py` | `446:THEME_OPTIONS = (` with its eleven rows at 392 to 402, running from `447:    ("system", "Follow the system"),` to `457:    ("ember", "Ember"),`; line 411 is the comprehension that renders them |
 | the theme half costs one command | `python3 -m unittest tests.test_web_themes` | `Ran 17 tests`, then `OK` - the option set, the ten palette blocks of seven tokens, the favicon links and files, and the attribute-only write are measured in process |
 

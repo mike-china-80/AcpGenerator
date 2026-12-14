@@ -36,6 +36,13 @@ from orchestration.web import server  # noqa: E402
 #: The nine page rows `R-OG-4.3` serves, as an independent literal (`RD-482`): a
 #: row added to the route table without a row here reddens
 #: :meth:`CensusTests.test_the_page_literal_is_the_route_table`.
+def expected_count(pattern, body):
+    """The literal of the page, plus 3 per installed provider on `/providers`."""
+
+    extra = 3 * body.count('<article class="card" ') if pattern == "/providers" else 0
+    return EXPECTED[pattern] + extra
+
+
 PAGES = (
     "/",
     "/runs/{id}",
@@ -97,7 +104,10 @@ EXPECTED = {
     "/profiles/{id}": 2,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
     # R-OG-52.5: the Auto-refresh toggle joins the page (26 + 1).
-    "/providers": 27,
+    # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
+    # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
+    # for seven installed providers; `expected_count` adds the installed ones.
+    "/providers": 6,
     "/ollama": 5,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
@@ -349,7 +359,7 @@ class CensusTests(CensusFixture):
                 body = self.body(pattern)
                 measured[pattern] = len(controls(body))
                 self.assertEqual(
-                    measured[pattern], EXPECTED[pattern],
+                    measured[pattern], expected_count(pattern, body),
                     f"{pattern} serves {measured[pattern]} controls: {measured}",
                 )
         self.assertEqual(sorted(measured), sorted(PAGES))
@@ -435,7 +445,7 @@ class CensusTests(CensusFixture):
         body = self.body("/providers")
         planted = body.replace("</main>", "<button>Do nothing</button></main>", 1)
         self.assertIn("<button>Do nothing</button>", planted)
-        self.assertGreater(len(controls(planted)), EXPECTED["/providers"])
+        self.assertGreater(len(controls(planted)), expected_count("/providers", body))
         self.assertEqual(unbound_controls(body), [], "the shipped page is bound")
         named = unbound_controls(planted)
         self.assertEqual(len(named), 1, named)
@@ -471,7 +481,7 @@ class CensusTests(CensusFixture):
         for pattern in PAGES:
             with self.subTest(page=pattern):
                 body = self.body(pattern)
-                self.assertGreaterEqual(len(controls(body)), EXPECTED[pattern],
+                self.assertGreaterEqual(len(controls(body)), expected_count(pattern, body),
                                         "an empty body cannot pass")
                 self.assertEqual(unbound_controls(body), [])
 
@@ -496,7 +506,7 @@ class CensusTests(CensusFixture):
         )
         self.assertEqual(inert_controls(planted), inert_controls(body) + [INERT.findall(dead)[0]])
         self.assertGreater(
-            len(controls(planted)), EXPECTED["/providers"],
+            len(controls(planted)), expected_count("/providers", body),
             "and the count still reddens: an exemption hides no control",
         )
 

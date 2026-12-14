@@ -65,10 +65,9 @@ def dump(root, tables=("runs", "steps", "attempts", "questions", "audit")):
 def build_ledger(root):
     """Four runs: one running with a question, one failed, one completed, one waiting at approval."""
 
-    seeder.seed(root, runs=2, running=True, questions=True)
+    ids = seeder.seed(root, runs=2, running=True, questions=True)  # oldest first, by contract
     store = Store(root)
     try:
-        ids = [run["id"] for run in store.list_runs()]
         failed = ids[1]
         claimed = store.claim(failed)
         store.finish(failed, claimed[1], "failed", "boom")
@@ -78,6 +77,15 @@ def build_ledger(root):
         late = store.create("claude", "a late request", [("approval", [])])
     finally:
         store.close()
+    # Creation times one day apart, so "newest first" is decided by time and not by an id tie.
+    connection = sqlite3.connect(Path(root) / "state.sqlite3")
+    try:
+        for day, run_id in enumerate((ids[0], failed, done, late), 1):
+            connection.execute("UPDATE runs SET created = ? WHERE id = ?",
+                               (f"2026-01-0{day}T10:00:00+00:00", run_id))
+        connection.commit()
+    finally:
+        connection.close()
     return [ids[0], failed, done, late]
 
 
@@ -598,6 +606,71 @@ class CommitSpecTests(unittest.TestCase):
                 with self.assertRaises(WorkflowError):
                     cli.commit_spec(self.repo, relative, "x", "run1")
         self.assertEqual(self.git("status", "--porcelain"), "")
+
+
+class UsageAndProvidersTests(unittest.TestCase):
+    """`R-OG-58.2`, `58.3`, `58.4`, `58.1`, `58.5`: levels, cards, header, offline."""
+
+    ROOT = Path(__file__).resolve().parent.parent
+    CSS = (ROOT / "orchestration" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
+    JS = (ROOT / "orchestration" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
+
+    def window(self, name, percent):
+        return {"name": name, "percent": percent, "reset": "", "reset_at": "",
+                "exhausted": False, "refused": "", "in_range": True}
+
+    def test_levels_and_words_by_threshold(self):
+        cases = ((0, ("ok", "")), (79, ("ok", "")), (80, ("high", "high usage")),
+                 (94, ("high", "high usage")), (95, ("critical", "almost exhausted")),
+                 (99, ("critical", "almost exhausted")), (100, ("critical", "exhausted")))
+        for percent, expected in cases:
+            with self.subTest(percent=percent):
+                self.assertEqual(views_json.usage_level(percent), expected)
+
+    def test_the_line_carries_its_level_and_word_and_the_script_mirrors_them(self):
+        from orchestration.web import server
+        for percent, level, word in ((50, "ok", ""), (80, "high", "high usage"),
+                                     (97, "critical", "almost exhausted"),
+                                     (100, "critical", "exhausted")):
+            with self.subTest(percent=percent):
+                line = server.usage_window_line(self.window("Week", percent))
+                self.assertIn(f'data-level="{level}"', line)
+                if word:
+                    self.assertIn(f'<strong class="usage-level">{word}</strong>', line)
+                else:
+                    self.assertNotIn("usage-level", line)
+        # The poll script draws the same thresholds and words.
+        for fragment in ('percent >= 95 ? "critical"', '"exhausted"', '"almost exhausted"',
+                         '"high usage"', 'percent >= 80 ? "high"'):
+            self.assertIn(fragment, self.JS)
+
+    def test_the_levels_have_their_own_colours(self):
+        self.assertRegex(self.CSS, r'\.usage-level[^{]*\{[^}]*var\(--(warn|err)\)')
+        self.assertIn('meter[data-level="critical"]', self.CSS)
+        self.assertIn('meter[data-level="high"]', self.CSS)
+
+    def test_a_not_installed_card_has_no_control_and_one_card_is_in_use(self):
+        from unittest import mock
+        from orchestration.web import server
+        installed = {"anthropic", "openai"}
+        def fake(slug, environ=None, home=None):
+            return f"/usr/bin/{slug}" if slug in installed else ""
+        with mock.patch.object(views_json, "detect_cli", fake):
+            body = server.render_providers_page({}, {}, "127.0.0.1:1", "OK",
+                                                service=(server.SERVICE_AVAILABLE, ""))
+        cards = re.findall(r'<article class="card not-installed".*?</article>', body, re.S)
+        self.assertEqual(len(cards), 5)
+        for card in cards:
+            self.assertNotIn("<button", card)
+            self.assertNotIn("<select", card)
+            self.assertNotIn("<input", card)
+            self.assertIn("To install it:", card)
+        self.assertLessEqual(body.count("data-in-use"), 1)
+
+    def test_the_header_is_one_row_from_1024_and_compact_at_320(self):
+        self.assertIn("@media (min-width: 64rem)", self.CSS)
+        self.assertRegex(self.CSS, r"@media \(min-width: 64rem\) \{\s*\.topbar \{[^}]*flex-wrap: nowrap")
+        self.assertIn("@media (max-width: 40rem)", self.CSS)
 
 
 class CarrierTests(unittest.TestCase):

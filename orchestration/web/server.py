@@ -1663,7 +1663,7 @@ def usage_window_line(window):
     label = _escape(window["name"])
     if window["exhausted"]:
         return (
-            f'<p class="usage exhausted" data-window="{label}">'
+            f'<p class="usage exhausted" data-window="{label}" data-level="critical">'
             f"{label} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
         )
     percent = _escape(window["percent"])
@@ -1673,10 +1673,13 @@ def usage_window_line(window):
             f"{label}: {percent}% used. Outside 0 to 100, so no gauge is drawn."
             f"{_reset_text(window)}</p>"
         )
+    level, word = views_json.usage_level(window["percent"])
+    marker = f' <strong class="usage-level">{_escape(word)}</strong>' if word else ""
     return (
-        f'<p class="usage" data-window="{label}">{label}: {percent}% used '
-        f'<meter class="usage-meter" role="meter" min="0" max="100" value="{percent}">'
-        f"{percent}%</meter>"
+        f'<p class="usage" data-window="{label}" data-level="{level}">{label}: {percent}% used '
+        f'<meter class="usage-meter" role="meter" min="0" max="100" '
+        f'value="{percent}" data-level="{level}">{percent}%</meter>'
+        f"{marker}"
         f"{_reset_text(window)}</p>"
     )
 
@@ -1850,17 +1853,25 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             if card["sign_in"] and not card["connected"] else ""
         )
         chosen = " (selected for this console)" if card["selected"] else ""
+        if not card["installed"]:
+            # `R-OG-58.3`: a provider that is not installed shows how to install it and no
+            # control: no use, no authentication, no key, no test and no usage to read.
+            cards.append(
+                f'<article class="card not-installed" data-provider="{_escape(card["id"])}">'
+                f'<h3>{_escape(card["label"])}</h3>'
+                f'<p>State <span class="chip" data-status="idle">{_escape(card["state"])}</span>.</p>'
+                f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
+                f'To install it: {_escape(card["install"])}</p></article>'
+            )
+            continue
+        in_use = (' <span class="chip in-use" data-status="passed" data-in-use>In use</span>'
+                  if card["selected"] else "")
         cards.append(
             f'<article class="card" data-provider="{_escape(card["id"])}">'
-            f'<h3>{_escape(card["label"])}</h3>'
-            f'<p>State <span class="chip" data-status="{"idle" if not card["installed"] else "passed"}">'
+            f'<h3>{_escape(card["label"])}{in_use}</h3>'
+            f'<p>State <span class="chip" data-status="passed">'
             f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
-            + (
-                f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
-                f'To install it: {_escape(card["install"])}</p>'
-                if not card["installed"] else ""
-            )
-            + f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<p>Authentication {_escape(card["auth"])}.</p>'
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
