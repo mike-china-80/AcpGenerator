@@ -2006,7 +2006,7 @@ of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the pro
   a row added to the table appears on the map.
 - R-OG-63.3 A 2D map SHALL show the phases left to right and the roles top to bottom, the kind of
   each link by a word or a shape as well as a colour, and filter by phase and by role. It is a
-  page reached from the Runs page and from a run's page, not a header link (R-OG-58.6), and on a run's page the current phase of that run is marked. The same
+  page reached from the Runs page and from a run's page, not a header link (R-OG-58.6): each row of the Runs table carries a `Map` link to the map of that run, and on a run's page the current phase of that run is marked. The same
   content SHALL be given as a list, used at 390 px and by keyboard. *Check:* the list holds one
   line per row of the table.
 - R-OG-63.4 A 3D view of the same data SHALL then be offered beside the 2D one, which stays the

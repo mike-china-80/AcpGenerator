@@ -2031,7 +2031,7 @@ carte est dessinée à partir de cette description, non des transcripts.
   run. *Check* : une ligne ajoutée à la table apparaît sur la carte.
 - R-OG-63.3 Une carte 2D SHALL montrer les phases de gauche à droite et les rôles de haut en bas,
   le type de chaque lien par un mot ou une forme autant que par une couleur, et se filtrer par
-  phase et par rôle. C'est une page atteinte depuis la page Runs et depuis la page d'un run, pas un lien d'en-tête (R-OG-58.6), et sur la page d'un run la phase courante de
+  phase et par rôle. C'est une page atteinte depuis la page Runs et depuis la page d'un run, pas un lien d'en-tête (R-OG-58.6) : chaque ligne du tableau Runs porte un lien `Map` vers la carte de ce run, et sur la page d'un run la phase courante de
   ce run est marquée. Le même contenu SHALL être donné en liste, utilisée à 390 px et au clavier.
   *Check* : la liste porte une ligne par ligne de la table.
 - R-OG-63.4 Une vue 3D des mêmes données SHALL ensuite être offerte à côté de la 2D, qui reste la
