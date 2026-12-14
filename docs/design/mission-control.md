@@ -49,4 +49,36 @@ No role approves its own work.
 
 ## Rounds (`R-OG-49.2`)
 
-The rounds are appended below as they are run.
+The critic is a separate subagent with a fresh context. It received only the PNGs rendered with `python tools/shoot.py --themes dark --widths 320,1024,1440` and this intended direction: "mission control: one coherent design system, graphite and slate surfaces, a single electric-blue accent, state as a word plus a shape, calm dense layout, persistent top navigation, no gradient, glow or glass, technically credible rather than generic". It scored identity, composition, typography, hierarchy, spacing, clarity, consistency, usability, technical credibility and absence of generic design out of 10, and named the five worst weaknesses. The PNGs are under `build/design/round1/` and `build/design/round2/` (not versioned; `build/` is ignored).
+
+### Round 1
+
+PNGs: `build/design/round1/*-dark-{320,1024,1440}.png`. Overall **4.7 / 10**.
+
+Five worst weaknesses:
+
+1. Providers: every card repeats the disabled-control explanation and "console state unavailable".
+2. Runs at 1024 and 320: headers split mid-word ("AGE/NT") and the timestamp wraps to three lines.
+3. All pages: body text is large and bright against tiny labels; "not recorded" filler at full weight.
+4. Run detail: steps are loosely aligned fragments with repeated "not finished".
+5. Empty states: empty Agent Activity Map columns, Ollama headers wrap per letter, long unused areas.
+
+Corrections applied: table headers no longer break inside a word (`th[scope="col"]`); the Kind and Phase columns hide between 640 and 1200 px; created times are monospace; an empty map column reads "<title>: none recorded".
+
+### Round 2
+
+PNGs: `build/design/round2/*-dark-{320,1024,1440}.png`. Overall **5.4 / 10**.
+
+Five worst weaknesses:
+
+1. Providers: card clutter, repeated "Disabled: ..." text per control.
+2. Run detail: pending steps repeat "Attempts 0 (-)", "not finished", "not recorded".
+3. Runs at 320: stacked label lists; the map dumps long link lists.
+4. Questions, Ollama, Launch at 1440: unframed content on a mostly empty canvas.
+5. Header at 320: the brand wraps over three lines; the KPI strip is unaligned.
+
+Correction applied: the "Mission control" tag is hidden at 320 px so the brand stays on one line.
+
+### Remainder after round 2
+
+Rounds stopped at two, short of the 9/10 target, because the remaining corrections change markup that existing tests pin (the per-control "Disabled:" reason text required by R-OG-20, the step-row fields, the question and Ollama page structure). Recorded in `docs/tasks/run-9044db6c9e39-decisions.md` as reservation R2: owner `ui_designer`, reopen condition: the next design cycle (a page-level read-only banner for Providers, a compact step table, panels around Questions and Ollama, a two-column Launch with the "What will run" summary).

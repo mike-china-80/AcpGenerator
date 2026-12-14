@@ -19,3 +19,4 @@ Nothing blocks in `dev` (`agents/team_lead.md` rule 10). Answers the operator wr
 ## Reservations
 
 - ITSO verdict at the new blob: re-issue owed. Owner: `itso`. Reopen condition: the next blob re-pin.
+- Design critic score 5.4/10 after two rounds against a 9/10 target: remaining corrections listed in `docs/design/mission-control.md`. Owner: `ui_designer`. Reopen condition: the next design cycle.

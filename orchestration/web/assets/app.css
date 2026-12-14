@@ -886,6 +886,7 @@ td {
 }
 
 th[scope="col"] {
+  overflow-wrap: normal;
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -1422,5 +1423,28 @@ button:focus-visible {
 
   .card-runs td[data-state-for]::before {
     content: "";
+  }
+}
+
+/* Round 1 of the design critique (docs/design/mission-control.md): the executions table
+ * drops its two lowest-value columns before it has to split a header or a time. */
+@media (max-width: 75rem) and (min-width: 40.01rem) {
+  .card-runs [data-field="kind"],
+  .card-runs [data-field="phase"],
+  .card-runs th:nth-child(7),
+  .card-runs th:nth-child(8) {
+    display: none;
+  }
+}
+
+.card-runs td time {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Round 2 of the design critique: the brand stays on one line on a narrow screen. */
+@media (max-width: 40rem) {
+  .brand small {
+    display: none;
   }
 }

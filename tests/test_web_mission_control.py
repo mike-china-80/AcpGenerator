@@ -317,3 +317,24 @@ class DesignSystemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DesignNoteTest(unittest.TestCase):
+    """`R-OG-49.2`: the note records three roles, at least two rounds, a score and five
+    weaknesses per round."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (Path(__file__).resolve().parent.parent / "docs" / "design"
+                    / "mission-control.md").read_text(encoding="utf-8")
+
+    def test_rounds_are_recorded(self):
+        rounds = re.findall(r"^### Round \d+\n(.*?)(?=^### |\Z)", self.text, re.S | re.M)
+        self.assertGreaterEqual(len(rounds), 2)
+        for body in rounds:
+            self.assertRegex(body, r"\*\*\d+(\.\d)? / 10\*\*")
+            self.assertEqual(len(re.findall(r"^[1-5]\. ", body, re.M)), 5)
+            self.assertIn("PNGs:", body)
+
+    def test_the_critic_is_separate(self):
+        self.assertIn("separate subagent with a fresh context", self.text)

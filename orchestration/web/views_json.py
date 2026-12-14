@@ -508,7 +508,8 @@ def activity_map(facts, selected_provider=None):
             })
     rows = max([len(columns[kind][0]) for kind, _t, _x in MAP_COLUMNS] or [0])
     return {
-        "columns": [{"kind": kind, "title": title, "x": x, "more": columns[kind][1]}
+        "columns": [{"kind": kind, "title": title if columns[kind][0] else f"{title}: none recorded",
+                     "x": x, "more": columns[kind][1]}
                     for kind, title, x in MAP_COLUMNS],
         "nodes": out_nodes, "links": links,
         "width": MAP_COLUMNS[-1][2] + MAP_BOX[0],
