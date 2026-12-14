@@ -12,6 +12,7 @@ and pass the console width, so the CLI pretty mode, `--follow`, the MCP tool
 and the GUI live tail print the same bytes for the same record.
 """
 
+import datetime
 import json
 import sys
 import unicodedata
@@ -236,7 +237,36 @@ def run_state(store, run_id):
         return "stop requested", current
     if current["name"] == "approval":
         return "awaiting approval", current
+    if current["status"] == "failed" and waiting_until(run) is not None:
+        return WAITING_STATE, current
     return current["status"], current
+
+
+#: `R-OG-50.4`: the run's state word while it waits for a usage limit to reset.
+WAITING_STATE = "waiting for usage limit"
+#: A recorded resume time this long past is stale (the console that waited is gone).
+WAITING_GRACE_SECONDS = 300
+
+
+def waiting_until(run, at=None):
+    """The aware datetime a run waits until, or ``None`` when it is not waiting.
+
+    A run row read from a store that predates `resume_at` is not waiting. A resume
+    time more than :data:`WAITING_GRACE_SECONDS` in the past is a console that died
+    while it waited, so the run reads `failed` again instead of waiting for ever.
+    """
+
+    stamp = run["resume_at"] if "resume_at" in run.keys() else None
+    if not stamp:
+        return None
+    try:
+        moment = datetime.datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    at = at or datetime.datetime.now(datetime.timezone.utc)
+    if (at - moment).total_seconds() > WAITING_GRACE_SECONDS:
+        return None
+    return moment
 
 
 def worker_is_live(store, run_id, step):
@@ -276,6 +306,9 @@ def status_lines(store, run_id, recover=True):
     steps = store.steps(run_id)
     state, current = run_state(store, run_id)
     lines = [f"{run_id}  {run['kind']}  {state}{phase_token(run, marker=True)}"]
+    if state == WAITING_STATE:
+        lines.append(f"  resumes at {waiting_until(run).astimezone().isoformat(timespec='seconds')} "
+                     "(the usage limit resets; no retry is spent)")
     for step in steps:
         status = step["status"]
         if step["name"] == "approval" and current is not None and current["name"] == "approval":

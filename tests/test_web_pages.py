@@ -457,10 +457,16 @@ class NoAnswerPathTests(unittest.TestCase):
                     self.assertEqual(body.count("<textarea"), 1)
                     continue
                 self.assertNotIn("<textarea", body)
-                self.assertNotIn("<input", body)
+                # v2.9.0 (R-OG-47.3): the navigation's one search field is the only input;
+                # it asks nothing of the operator and answers nothing.
+                self.assertEqual(body.count('<input type="search" id="find"'), 1)
+                # The Runs page adds the filter of its executions (R-OG-48.1): a search field.
+                self.assertEqual(body.count("<input"), 2 if pattern == "/" else 1,
+                                 "the search fields and no other input")
                 # One theme picker, plus the seven mode choices of `R-OG-22.1` on
                 # `/providers` - a mode is a provider choice, never an answer.
-                expected = 8 if pattern == "/providers" else 1
+                # The Runs page adds the filter by state of its executions (R-OG-48.1).
+                expected = 8 if pattern == "/providers" else (2 if pattern == "/" else 1)
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")
@@ -542,8 +548,9 @@ class RendererUnitTests(unittest.TestCase):
         slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
         self.assertEqual(
             sorted(set(slots)),
-            ["ASIDE", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
-            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0",
+            ["ASIDE", "ENV", "FINDER", "HEALTH", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
+            "the theme picker of R-OG-18.1 joins the five slots of v2.4.0; the persistent "
+            "navigation of R-OG-47.3 adds the environment, the health and the search",
         )
 
     def test_a_rendered_document_leaves_no_unfilled_slot(self):
@@ -622,7 +629,7 @@ class TableParityTests(unittest.TestCase):
     def test_the_run_page_names_the_pair_under_its_own_header(self):
         _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
         self.assertIn('<th scope="col">Agent and model</th>', body)
-        self.assertEqual(body.count('<th scope="col">'), 6, "one header per step column")
+        self.assertEqual(body.count('<th scope="col">'), 7, "one header per step column")
         self.assertIn(f'data-choice-for="{self.run_id}/', body)
 
     def test_a_header_removed_from_the_same_page_reddens_the_scan(self):
@@ -632,12 +639,12 @@ class TableParityTests(unittest.TestCase):
         planted = body.replace('<th scope="col">Agent and model</th>', "", 1)
         self.assertNotEqual(planted, body, "the plant must change the markup")
         headers, cells = table_parity(planted)[0]
-        self.assertEqual(headers, 5)
-        self.assertEqual(cells, [6, 6, 6, 6, 6, 6])
+        self.assertEqual(headers, 6)
+        self.assertEqual(cells, [7, 7, 7, 7, 7, 7])
         self.assertNotEqual(set(cells), {headers})
 
     def test_the_no_step_table_spans_its_whole_header_row(self):
-        """The other branch of the same table (`RF-14`): six columns, not five."""
+        """The other branch of the same table (`RF-14`): seven columns (v2.9.0 adds Ended), not six."""
 
         import tempfile
 
@@ -652,8 +659,8 @@ class TableParityTests(unittest.TestCase):
             finally:
                 store.close()
         headers, cells = table_parity(body)[0]
-        self.assertEqual(headers, 6)
-        self.assertEqual(cells, [6], "the empty state spans the whole header row")
+        self.assertEqual(headers, 7)
+        self.assertEqual(cells, [7], "the empty state spans the whole header row")
         self.assertIn("No steps recorded.", body)
 
     def test_a_short_empty_state_reddens_the_same_scan(self):
@@ -671,7 +678,7 @@ class TableParityTests(unittest.TestCase):
                 body = web_server.render_run_page(store, run_id, "127.0.0.1:1", "DEGRADED")
             finally:
                 store.close()
-        planted = body.replace('colspan="6"', 'colspan="4"', 1)
+        planted = body.replace('colspan="7"', 'colspan="4"', 1)
         self.assertNotEqual(planted, body, "the plant must change the markup")
         headers, cells = table_parity(planted)[0]
         self.assertEqual(cells, [4])

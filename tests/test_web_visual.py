@@ -42,7 +42,13 @@ APP_JS = (REPO_ROOT / "orchestration" / "web" / "assets" / "app.js").read_text(e
 TOKENS = ("--sp-1", "--sp-2", "--sp-3", "--sp-4", "--sp-6", "--sp-8", "--radius-1",
           "--radius-2", "--radius-3", "--text-sm", "--text-md", "--text-lg", "--text-xl",
           "--elev-1", "--elev-2", "--elev-3")
-STATUS_HUES = {"ok": "#2e9e5b", "err": "#d6453d", "warn": "#d98a1f"}
+# v2.9.0 (R-OG-47.2, D2 of run 9044db6c9e39): the three outcome hues carry a light and a dark
+# value (`light-dark` in app.css) and each reaches 3:1 on its own paper, which the amber of
+# v2.8.0 (#d98a1f) did not on a light theme. The literals are written here independently.
+STATUS_HUES = {
+    "light": {"ok": "#17794a", "err": "#c0352e", "warn": "#9a5b00"},
+    "dark": {"ok": "#4cc38a", "err": "#ff6b63", "warn": "#e0a43a"},
+}
 
 
 def mix(first, share, second):
@@ -53,8 +59,11 @@ def mix(first, share, second):
     return "#" + "".join(f"{round(share * a + (1 - share) * b):02x}" for a, b in zip(one, two))
 
 
-def derived_failures(tokens):
-    """The derived pairs of one theme that miss 4.5:1, by name."""
+def derived_failures(tokens, scheme="dark"):
+    """The derived pairs of one theme that miss their floor, by name.
+
+    ``scheme`` is the block's own `color-scheme`: it picks the light or the dark outcome hues.
+    """
 
     ink, paper, accent = tokens["ink"], tokens["paper"], tokens["accent"]
     surface = mix(ink, 0.05, paper)
@@ -64,10 +73,14 @@ def derived_failures(tokens):
         "muted on paper": (mix(ink, 0.75, paper), paper),
         "accent on surface": (accent, surface),
     }
-    for name, hue in STATUS_HUES.items():
+    hues = STATUS_HUES["light" if scheme == "light" else "dark"]
+    for name, hue in hues.items():
         pairs[f"ink on tint-{name}"] = (ink, mix(hue, 0.16, paper))
     pairs["ink on tint-info"] = (ink, mix(accent, 0.14, paper))
-    return [name for name, (one, two) in pairs.items() if contrast(one, two) < 4.5]
+    failed = [name for name, (one, two) in pairs.items() if contrast(one, two) < 4.5]
+    # The shape that carries a state is a graphic: 3:1 on the paper (WCAG 2.2 AA 1.4.11).
+    failed += [f"{name} on paper" for name, hue in hues.items() if contrast(hue, paper) < 3.0]
+    return failed
 
 
 def dead_controls(markup, script=APP_JS):
@@ -139,7 +152,16 @@ class VisualLanguageTests(unittest.TestCase):
         self.assertEqual(len(blocks), 10)
         for name, body in blocks.items():
             with self.subTest(theme=name):
-                self.assertEqual(derived_failures(block_tokens(body)), [])
+                scheme = themes.SCHEME.search(body).group(1).strip()
+                self.assertEqual(derived_failures(block_tokens(body), scheme), [])
+
+    def test_the_outcome_hues_of_the_stylesheet_are_the_measured_ones(self):
+        """The literals above are the stylesheet's: a hue edited in one place reddens this row."""
+
+        for name in ("ok", "err", "warn"):
+            found = re.search(rf"--{name}:\s*light-dark\((#[0-9a-f]{{6}}),\s*(#[0-9a-f]{{6}})\)", CSS)
+            self.assertIsNotNone(found, name)
+            self.assertEqual(found.groups(), (STATUS_HUES["light"][name], STATUS_HUES["dark"][name]))
 
     def test_a_low_contrast_theme_reddens_the_derived_check(self):
         tokens = {"ink": "#777777", "paper": "#808080", "accent": "#7a7a7a"}

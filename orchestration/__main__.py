@@ -1,6 +1,7 @@
 """Local console for the Codex and ACP workflows."""
 
 import argparse
+import datetime
 import json
 from pathlib import Path
 import sqlite3
@@ -203,6 +204,14 @@ def parser():
             )
         if name == "status":
             command.add_argument("--watch", action="store_true")
+        if name in ("start", "resume", "retry"):
+            command.add_argument(
+                "--max-limit-wait", type=int, default=state.MAX_LIMIT_WAIT_SECONDS,
+                metavar="SECONDS",
+                help="Wait for a usage limit to reset, up to SECONDS (default 86400), then run "
+                     "the step again by itself without spending a retry; a reset further away "
+                     "stops the run, and 0 never waits.",
+            )
         if name == "start":
             command.add_argument(
                 "--phase", metavar=PHASE_METAVAR, default=None, help=PHASE_HELP,
@@ -759,6 +768,63 @@ def begin_task_branch(store, workspace, request, name=None, run_id=None):
     )
 
 
+def wait_out_usage_limit(store, run_id, step, result, args, clock=None, sleeper=None,
+                         log=None):
+    """`R-OG-50.1` to `R-OG-50.4`: wait for a usage limit to reset, then retry the step.
+
+    Returns ``"resumed"`` when the wait ended and the step was made ready again (no
+    ``--max-retries`` is spent), ``"stopped"`` when a stop request ended the wait, and
+    ``"refused"`` when the run must stop as `R-OG-37.1` says: no readable reset time,
+    a reset beyond the bound, or ``--max-limit-wait 0``. ``clock`` and ``sleeper`` are
+    the seams a test replaces; the beat is a line printed every slice of at most
+    :data:`delivery.LIMIT_WAIT_SLICE_SECONDS`.
+    """
+
+    clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
+    sleeper = sleeper or sleep
+    log = log or (lambda line: print(line, flush=True))
+    message = delivery_module.usage_limit_message(result)
+    reset, note = delivery_module.usage_limit_reset(result, clock())
+    bound = getattr(args, "max_limit_wait", state.MAX_LIMIT_WAIT_SECONDS)
+    if note:
+        log(f"{step['name']}: {note}")
+    if reset is None:
+        log(f"{step['name']}: usage limit reached ({message}); no time of reset could be "
+            "read, stopping without a retry. Resume the run after the reset.")
+        return "refused"
+    stamp = reset.isoformat(timespec="seconds")
+    wait = (reset - clock()).total_seconds()
+    if bound <= 0 or wait > bound:
+        log(f"{step['name']}: usage limit reached ({message}); the reset at {stamp} is "
+            f"{'beyond' if bound > 0 else 'not waited for with'} --max-limit-wait {bound}, "
+            "stopping without a retry. Resume the run after the reset.")
+        return "refused"
+    log(f"{step['name']}: usage limit reached ({message}); waiting until {stamp} "
+        "and resuming by itself (no retry is spent).")
+    store.set_waiting(run_id, reset)
+    try:
+        while True:
+            if store.run(run_id)["paused"]:
+                log(f"{step['name']}: stop requested while waiting; the step is not run again.")
+                return "stopped"
+            left = (reset - clock()).total_seconds()
+            if left <= 0:
+                break
+            sleeper(min(left, state.LIMIT_WAIT_SLICE_SECONDS))
+            left = (reset - clock()).total_seconds()
+            if left > 0:
+                log(f"{step['name']}: waiting for the usage limit to reset at {stamp} "
+                    f"({int(left)} s left)")
+    finally:
+        store.clear_waiting(run_id)
+    if store.run(run_id)["paused"]:
+        log(f"{step['name']}: stop requested while waiting; the step is not run again.")
+        return "stopped"
+    log(f"{step['name']}: the usage limit has reset; running the step again.")
+    store.retry(run_id, step["name"], True)
+    return "resumed"
+
+
 def run_steps(store, workspace, args):
     run_id = args.run
     recorded = store.run(run_id)
@@ -846,14 +912,17 @@ def run_steps(store, workspace, args):
                     )
                     continue
                 if status == "failed" and delivery_module.usage_limit_message(result):
-                    # A usage limit is not a defect of the step: retrying only burns the
-                    # retry budget until the limit resets. Stop and say when to resume.
-                    print(
-                        f"{step['name']}: usage limit reached ({delivery_module.usage_limit_message(result)}); "
-                        "stopping without a retry. Resume the run after the reset.",
-                        flush=True,
+                    # `R-OG-50`: a usage limit is not a defect of the step and spends no
+                    # retry. With a readable reset inside the bound the console waits and
+                    # runs the step again; otherwise it stops and names the time.
+                    outcome = wait_out_usage_limit(
+                        store, run_id, step, result, args,
+                        clock=getattr(args, "limit_clock", None),
+                        sleeper=getattr(args, "limit_sleeper", None),
                     )
-                    return 1
+                    if outcome == "resumed":
+                        continue
+                    return 0 if outcome == "stopped" else 1
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1

@@ -79,19 +79,23 @@ ALLOWLIST_SIZE = 0
 #: here independently of the page builders (`RD-482`). A page whose markup gains
 #: or loses a control moves this row in the same commit.
 EXPECTED = {
-    "/": 2,
-    "/runs/{id}": 6,
-    "/runs/{id}/steps/{step}": 1,
-    "/questions": 2,
-    "/profiles": 1,
-    "/profiles/{id}": 1,
+    # v2.9.0 (R-OG-47.3): the persistent navigation carries one search field on every
+    # page, so each count below is the v2.8.0 count plus that one control. The census
+    # keeps its meaning: nothing else moved on these pages except where a line says so.
+    # The Runs page adds its two filter controls (R-OG-48.1: a search and a filter by state).
+    "/": 6,
+    "/runs/{id}": 7,
+    "/runs/{id}/steps/{step}": 2,
+    "/questions": 3,
+    "/profiles": 2,
+    "/profiles/{id}": 2,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
-    "/providers": 25,
-    "/ollama": 4,
+    "/providers": 26,
+    "/ollama": 5,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
-    "/launch": 52,
+    "/launch": 53,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

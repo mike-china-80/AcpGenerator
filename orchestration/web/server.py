@@ -28,6 +28,7 @@ answered and not escaped, and :class:`ConsoleServer` replaces the library's
 traceback printer, so no exception reaches stderr as a traceback either.
 """
 
+import contextvars
 import html
 import re
 import sys
@@ -36,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, pins, projects, textsafe, transcripts, views
-from ..state import WorkflowError, role_pair_refusal
+from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
 
@@ -235,6 +236,21 @@ def allow_header(row):
     return ", ".join(name for name in METHOD_ORDER if name in row[1])
 
 
+def unescape_search(raw):
+    """The search text of a `?q=` value: `+` is a space, `%XX` is a UTF-8 byte.
+
+    A local reading (the parameter parser above never decodes), so the console-wide
+    search can carry a space and a non-ASCII letter; a bad escape stays as written.
+    """
+
+    data = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)),
+                  str(raw or "").replace("+", " "))
+    try:
+        return data.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return data
+
+
 def parse_query(path):
     """The query as a plain mapping: no percent-decoding, the last value wins.
 
@@ -321,7 +337,7 @@ def projection(target, store, params, query, context):
     """One JSON projection, chosen by the row's own target and never by the path."""
 
     if target == "runs":
-        return views_json.runs(store)
+        return views_json.runs(store, views_json.provider_choices(context.root)["provider"] or None)
     if target == "run":
         return run_payload(store, params["id"])
     if target == "history":
@@ -430,24 +446,111 @@ def theme_block():
     )
 
 
-def nav_block(current):
+#: The console's state as the persistent navigation shows it (`R-OG-47.3`): the project and
+#: phase, the questions that wait and the health of agents, providers and Ollama. The handler
+#: sets it for the one page it renders; a page rendered without it says `not recorded`, so the
+#: navigation never states a value nobody measured.
+SHELL = contextvars.ContextVar("console_shell", default=None)
+NOT_RECORDED = "not recorded"
+
+
+def shell_state(root, workspace, profiles_dir, store=None):
+    """The values of the navigation, read-only: counted from the store and the host snapshot.
+
+    Every value is optional. A store that cannot be read leaves the count and the phase out
+    (the page says `not recorded`); nothing is written and no probe leaves the machine, so the
+    Ollama figure is what the console recorded, not a live measurement.
+    """
+
+    shell = {"project": Path(workspace).name if workspace else None, "phase": None,
+             "questions": None, "agents": None, "providers": None, "ollama": None}
+    if store is not None:
+        try:
+            runs = store.list_runs()
+            shell["phase"] = views.phase_label(runs[-1]["phase"]) if runs else views.phase_label(DEFAULT_PHASE)
+            shell["questions"] = views_json.hub_status(store)["open_questions"]
+        except READ_FAILURES + (views.WorkflowError,):
+            pass
+    roles = views_json.role_ids(profiles_dir)
+    shell["agents"] = len(roles) if roles else None
+    snapshot = views_json.host_snapshot(root)
+    cards = views_json.providers(snapshot)["providers"]
+    shell["providers"] = (sum(1 for card in cards if card["installed"]), len(cards))
+    entry = snapshot.get("ollama") if isinstance(snapshot.get("ollama"), dict) else {}
+    models = [m for m in entry.get("models") or [] if isinstance(m, dict)]
+    shell["ollama"] = len(models) if entry else None
+    return shell
+
+
+def environment_block(shell):
+    shell = shell or {}
+    project = shell.get("project") or NOT_RECORDED
+    phase = shell.get("phase") or NOT_RECORDED
+    return ('<p class="env" aria-label="Environment">project <b>'
+            f'{_escape(project)}</b> · phase <b>{_escape(phase)}</b></p>')
+
+
+def health_block(shell):
+    """Agents, providers and Ollama, each a word and a shape beside its figure (`R-OG-47.3`)."""
+
+    shell = shell or {}
+    agents = shell.get("agents")
+    providers = shell.get("providers")
+    ollama_models = shell.get("ollama")
+    items = (
+        ("Agents", "idle" if agents is None else "passed",
+         NOT_RECORDED if agents is None else f"{agents} profiles"),
+        ("Providers", "idle" if not providers or not providers[0] else "passed",
+         NOT_RECORDED if not providers else f"{providers[0]} of {providers[1]} installed"),
+        # Not probed on every page: a ring, and the figure the console recorded.
+        ("Ollama", "idle",
+         NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded"),
+    )
+    rows = "".join(
+        f'<li><span class="chip-shape" data-status="{status}"></span>'
+        f'{_escape(label)} {_escape(text)}</li>'
+        for label, status, text in items
+    )
+    return f'<ul class="health" aria-label="Health">{rows}</ul>'
+
+
+def finder_block():
+    """A search over what the console holds: the runs, their requests, agents and models.
+
+    No `<form>` (no document carries one): the script sends the search to the Runs page,
+    which filters its executions and its map by it.
+    """
+
+    return ('<div class="finder" role="search">'
+            '<label class="sr" for="find">Search runs, requests, agents and models</label>'
+            '<input type="search" id="find" placeholder="Search runs"'
+            ' autocomplete="off"></div>')
+
+
+def nav_block(current, shell=None):
     """The one `<nav>`: one labelled list, one `aria-current`, no client routing.
 
     A nav entry is rendered only when its document is a row of the route table,
     so the served navigation never links to a page this build does not answer -
     the increment that lands a page adds its entry, and the crawl that resolves
     every served reference keeps passing. A detail page marks its own section:
-    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`.
+    `/runs/{id}` keeps `Runs` current, and `/profiles/{id}` keeps `Profiles`. The
+    Questions entry carries the count of the questions that wait (`R-OG-47.3`).
     """
 
     section = NAV_CURRENT.get(current, current)
     available = {row[0] for row in ROUTE_TABLE if row[2].startswith("page")}
+    waiting = (shell or {}).get("questions")
     items = []
     for path, label in NAV_ITEMS:
         if path not in available:
             continue
         marker = ' aria-current="page"' if path == section else ""
-        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}</a></li>')
+        badge = ""
+        if path == "/questions" and waiting:
+            badge = (f' <span class="badge" data-open-questions-badge>{int(waiting)}'
+                     '<span class="sr"> waiting</span></span>')
+        items.append(f'<li><a href="{_escape(path)}"{marker}>{_escape(label)}{badge}</a></li>')
     return '<nav aria-label="Main">\n<ul>\n' + "\n".join(items) + "\n</ul>\n</nav>"
 
 
@@ -476,7 +579,10 @@ def render_document(template, current, main, aside=""):
 
     return (
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
-        .replace("{{NAV}}", nav_block(current))
+        .replace("{{ENV}}", environment_block(SHELL.get()))
+        .replace("{{HEALTH}}", health_block(SHELL.get()))
+        .replace("{{FINDER}}", finder_block())
+        .replace("{{NAV}}", nav_block(current, SHELL.get()))
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
@@ -545,6 +651,7 @@ def step_rows(run_id, steps):
             f'<td data-field="attempts">{_escape(step.get("attempt_count", 0))} ({_escape(attempt)})</td>'
             f'<td data-field="duration">{_escape(duration_text(step.get("duration")))}</td>'
             f'<td data-field="started">{time_cell(step["started"])}</td>'
+            f'<td data-field="finished">{time_cell(step.get("finished"))}</td>'
             f'<td data-choice-for="{key}" data-field="choice">'
             f"{_escape(step.get('choice_text') or views_json.NOT_RECORDED)}</td>"
             "</tr>"
@@ -646,24 +753,30 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         f"{_escape(detail['state'])}</span>, phase "
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
         + branch_line(run)
+        + resume_line(detail)
         + "</section>"
         '<section class="card card-steps" aria-labelledby="steps-title">'
         '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
-        '<th scope="col">Started</th><th scope="col">Agent and model</th>'
+        '<th scope="col">Started</th><th scope="col">Ended</th>'
+        '<th scope="col">Agent and model</th>'
         "</tr>\n</thead>\n<tbody data-steps>\n"
-        + ("\n".join(rows) or '<tr data-empty><td colspan="6">No steps recorded.</td></tr>')
+        + ("\n".join(rows) or '<tr data-empty><td colspan="7">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table></section>"
+        + inspection_block(run, detail)
         + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
         + '<section class="card card-plan">'
         + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
         + "</section>"
+        + '<section class="card card-questions" aria-labelledby="run-questions-title">'
+        '<h2 id="run-questions-title">Questions</h2>'
         + questions_block(
             [dict(question, run_id=run_id) for question in detail["questions"]],
             "No open question for this run.",
         )
+        + "</section>"
         + '<section class="card card-control">'
         + render_control_block(run_id, detail["steps"])
         + "</section>"
@@ -681,6 +794,58 @@ def failed_step_slot(run_id, step):
         f'<a data-journey="open-failed" href="/runs/{_escape(run_id)}/steps/'
         f'{_escape(step["name"])}">Step {_escape(step["name"])} failed: read why</a></p>'
     )
+
+
+NO_TOKEN_COUNTS = ("Not recorded: this console stores no token count for a run or a step, so "
+                   "none is shown.")
+
+
+def inspection_block(run, detail):
+    """What the operator can inspect on a run besides its steps (`R-OG-48.3`).
+
+    Each value is read from the store or the transcript record and names its source; a value
+    that is not recorded says so instead of showing a number. The block is the page as loaded;
+    the steps and the failed-step link above it are the live part.
+    """
+
+    steps = detail["steps"]
+    current = next((s for s in steps if s.get("current")), None)
+    sessions = "".join(
+        f'<li>{_escape(s["name"])}: session {_escape(s.get("turn_id") or "not recorded")}, '
+        f'thread {_escape(s.get("thread_id") or "not recorded")}</li>'
+        for s in steps if s.get("turn_id") or s.get("thread_id")
+    ) or "<li>not recorded</li>"
+    failed = [s for s in steps if s["status"] in ("failed", "uncertain")]
+    errors = "".join(
+        f'<li><a href="/runs/{_escape(run["id"])}/steps/{_escape(s["name"])}">{_escape(s["name"])}</a>: '
+        f'{_escape(views_json._excerpt(views_json.mask(s.get("result") or ""), 200) or "not recorded")}</li>'
+        for s in failed
+    ) or "<li>none recorded</li>"
+    return (
+        '<section class="card card-inspect" aria-labelledby="inspect-title" data-static>'
+        '<h2 id="inspect-title">Inspection</h2>'
+        "<dl>"
+        f'<dt>Run id</dt><dd class="mono">{_escape(run["id"])}</dd>'
+        f'<dt>Kind</dt><dd>{_escape(run["kind"])}</dd>'
+        f'<dt>Created</dt><dd>{time_cell(run.get("created"))}</dd>'
+        f'<dt>Current step</dt><dd>{_escape(current["name"] if current else "none: the run is complete")}</dd>'
+        f'<dt>Sessions</dt><dd><ul>{sessions}</ul></dd>'
+        f'<dt>Errors</dt><dd><ul>{errors}</ul></dd>'
+        "<dt>Messages</dt><dd>Open a step above to read its transcript.</dd>"
+        f'<dt>Token counts</dt><dd class="not-recorded">{_escape(NO_TOKEN_COUNTS)}</dd>'
+        "</dl></section>"
+    )
+
+
+def resume_line(detail):
+    """`R-OG-50.4`: the waiting state and the time the run resumes, or the empty slot the poll fills."""
+
+    when = detail.get("resume_at")
+    if not when:
+        return '<p class="attention" data-resume-line hidden></p>'
+    return ('<p class="attention" data-resume-line>Waiting for the usage limit to reset; '
+            f'the run resumes by itself at <time data-utc="{_escape(when)}">'
+            f'{_escape(when.replace("T", " ", 1))}</time>. A stop request ends the wait.</p>')
 
 
 def branch_line(run):
@@ -868,6 +1033,27 @@ def _listed_projects(root):
         return projects.load(root)
     except WorkflowError:
         return []
+
+
+def launch_summary():
+    """What will run, before the control that runs it (`R-OG-48.4`).
+
+    The values are the form's own defaults; the script keeps them current as a field
+    changes, and nothing here is a value the form cannot send.
+    """
+
+    rows = (
+        ("Request", "the spec file spec/orchestrator_gui.md", "summary-source"),
+        ("Phase", "dev", "summary-phase"),
+        ("Project", "the console's own checkout", "summary-project"),
+        ("Delivery", "merge and release at the end", "summary-deliver"),
+        ("Agents", "the defaults of each step", "summary-choices"),
+    )
+    items = "".join(
+        f'<dt>{_escape(label)}</dt><dd data-summary="{key}">{_escape(value)}</dd>'
+        for label, value, key in rows)
+    return ('<div class="summary" data-launch-summary role="group" aria-label="What will run">'
+            f'<h3>What will run</h3><dl>{items}</dl></div>')
 
 
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
@@ -1059,6 +1245,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<option value="prod">prod</option></select></p>'
         "</fieldset>"
         + service_note
+        + launch_summary()
         + launch_button
         + (
             ""
@@ -1454,7 +1641,8 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
         cards.append(
             f'<article class="card" data-provider="{_escape(card["id"])}">'
             f'<h3>{_escape(card["label"])}</h3>'
-            f'<p>State {_escape(card["state"])}, version {_escape(card["version"])}{chosen}.</p>'
+            f'<p>State <span class="chip" data-status="{"idle" if not card["installed"] else "passed"}">'
+            f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
             + (
                 f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
                 f'To install it: {_escape(card["install"])}</p>'
@@ -1545,6 +1733,10 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
     )
     body = (
         f"<h2>Ollama ({_escape(enabled)})</h2>"
+        '<p class="lede"><span class="chip" data-status="idle">local inference</span> '
+        "These models run on this machine, through Ollama on loopback. The providers on the "
+        "Providers page are cloud services: their models run elsewhere and their usage is "
+        "read from their CLIs.</p>"
         + reason
         + f"<p>Ollama version {_escape(card['version'])}.</p>"
         f"<p>Image {_escape(card['image'])}, GPU {_escape(card['gpu'])}.</p>"
@@ -1595,6 +1787,8 @@ def question_section(question):
     lines = [
         f'<section class="question" data-question="{run_id}/{_escape(question["ordinal"])}">',
         f'<h3>Questions for <a data-journey="open-run" href="/runs/{run_id}">{run_id}</a></h3>',
+        f'<p class="who">run {run_id} · step {_escape(question.get("step") or "not recorded")}'
+        f' · agent {_escape(question.get("agent") or "not recorded")}</p>',
         f"<h4>Q{_escape(question['ordinal'])} {_escape(question['text'])}</h4>",
         "<ol>",
     ]
@@ -1629,8 +1823,192 @@ def footer(aside):
     return aside
 
 
-def render_page(store, authority, verdict):
-    """The main page: the run list **and** every open question (`R-OG-6.1`).
+#: The filter by state of the Runs page: its value, its label and the state words it keeps.
+STATE_FILTERS = (
+    ("all", "All states", None),
+    ("active", "Active", views_json.ACTIVE_STATES),
+    ("completed", "Completed", ("completed",)),
+    ("failed", "Failed", views_json.FAILED_STATES),
+    ("waiting", "Waiting", views_json.WAITING_STATES),
+)
+NO_AVERAGE = "none completed"
+#: The state word each node state and each figure of the strip is drawn with, so the shape
+#: is the one every chip of the page uses.
+SHAPE_WORD = {"failed": "failed", "running": "running", "waiting": "waiting for you",
+              "passed": "completed", "idle": "idle"}
+
+
+def duration_figure(seconds):
+    return NO_AVERAGE if seconds is None else duration_text(seconds)
+
+
+def strip_block(overview):
+    """The state of the whole environment (`R-OG-48.1`): five figures and the run that needs you.
+
+    Every figure is the store's own count (:func:`views_json.runs_overview`) and carries a
+    state word and its shape, so none is a colour alone; the first cell is the one link to
+    the run that needs the operator first, which is the first control of `main`.
+    """
+
+    first = overview["first"]
+    if first:
+        needs = (f'<a data-journey="open-run" href="/runs/{_escape(first["id"])}" '
+                 f'data-needs-first>{_escape(first["id"])}</a> '
+                 f'<span class="unit">{_escape(first["reason"])}</span>')
+    else:
+        needs = '<span class="unit" data-needs-first>nothing waits for you</span>'
+    cells = [
+        ('<li><span class="label" data-status="waiting for you">Needs you first</span>'
+         f'<span class="figure first mono" data-overview-first>{needs}</span></li>'),
+    ]
+    for key, word, label in (
+        ("active", "running", "Active"), ("completed", "completed", "Completed"),
+        ("failed", "failed", "Failed"), ("waiting", "waiting for you", "Waiting"),
+    ):
+        cells.append(
+            f'<li><span class="label" data-status="{word}">{label}</span>'
+            f'<span class="figure" data-overview="{key}">{overview[key]}</span></li>')
+    cells.append(
+        '<li><span class="label">Average duration</span>'
+        f'<span class="figure avg" data-overview="average">'
+        f'{_escape(duration_figure(overview["average_duration"]))}</span></li>')
+    return ('<ul class="strip" aria-label="State of the environment" data-strip>'
+            + "".join(cells) + "</ul>")
+
+
+def run_row(fact):
+    """One execution of the Runs table: every cell is a field the poll patches (`R-OG-41.2`)."""
+
+    run_id = _escape(fact["id"])
+    return (
+        f'<tr data-run-row="{run_id}">'
+        f'<td class="id" data-label="Run"><a href="/runs/{run_id}">{run_id}</a></td>'
+        f'<td data-field="request" data-label="Request">{_escape(fact["request"])}</td>'
+        f'<td data-field="agent" data-label="Agent">{_escape(fact["agent"])}</td>'
+        f'<td data-field="model" data-label="Model">{_escape(fact["model"])}</td>'
+        f'<td data-state-for="{run_id}" data-field="state" data-status="{_escape(fact["state"])}">'
+        f'{_escape(fact["state"])}</td>'
+        f'<td class="num" data-field="duration" data-label="Duration">'
+        f'{_escape(duration_text(fact["duration"]))}</td>'
+        f'<td data-field="kind" data-label="Kind">{_escape(fact["kind"])}</td>'
+        f'<td data-field="phase" data-label="Phase">{_escape(fact["phase"])}</td>'
+        f'<td data-field="created" data-label="Created">{_escape(fact["created"])}</td>'
+        "</tr>"
+    )
+
+
+def node_shape(state, cx, cy):
+    """The shape of a state, in SVG (circle running, square passed, triangle failed, diamond
+    waiting, ring idle): the same five shapes as the chips of the page."""
+
+    if state == "running":
+        return f'<circle class="shape" cx="{cx}" cy="{cy}" r="5"/>'
+    if state == "passed":
+        return f'<rect class="shape" x="{cx - 5}" y="{cy - 5}" width="10" height="10"/>'
+    if state == "failed":
+        return f'<polygon class="shape" points="{cx},{cy - 6} {cx + 6},{cy + 5} {cx - 6},{cy + 5}"/>'
+    if state == "waiting":
+        return f'<polygon class="shape" points="{cx},{cy - 6} {cx + 6},{cy} {cx},{cy + 6} {cx - 6},{cy}"/>'
+    return f'<circle class="shape" cx="{cx}" cy="{cy}" r="4.5"/>'
+
+
+def node_summary(node):
+    runs = len(node["runs"])
+    return f'{node["state"]} \u00b7 {runs} run{"" if runs == 1 else "s"}'
+
+
+def node_detail(node):
+    """What the inspection panel and the narrow list say of one node (`R-OG-48.2`).
+
+    Its runs, its steps, its errors and the link to each transcript; nothing the store does
+    not hold. A value that is not recorded says so.
+    """
+
+    runs = "".join(
+        f'<a href="/runs/{_escape(run)}">{_escape(run)}</a> ' for run in node["runs"]) or "none"
+    steps = "".join(
+        f'<li><a href="/runs/{_escape(s["run"])}/steps/{_escape(s["step"])}">'
+        f'{_escape(s["run"])} {_escape(s["step"])}</a> {_escape(s["status"])}</li>'
+        for s in node["steps"]) or "<li>none</li>"
+    errors = "".join(
+        f'<li><a href="/runs/{_escape(e["run"])}/steps/{_escape(e["step"])}">'
+        f'{_escape(e["run"])} {_escape(e["step"])}</a>: {_escape(e["text"])}</li>'
+        for e in node["errors"]) or "<li>none recorded</li>"
+    return (
+        '<dl>'
+        f'<dt>State</dt><dd>{_escape(node["state"])}</dd>'
+        f'<dt>Runs</dt><dd>{runs}</dd>'
+        f'<dt>Steps</dt><dd><ul>{steps}</ul></dd>'
+        f'<dt>Errors</dt><dd><ul>{errors}</ul></dd>'
+        '</dl>'
+    )
+
+
+def map_block(activity):
+    """The Agent Activity Map (`R-OG-48.2`): an SVG of nodes and recorded links, an
+    inspection panel, and the same content as a list below 40rem.
+
+    A node is a `role="button"` group the keyboard reaches and the script opens; a link is
+    drawn only for a pair the store records (:func:`views_json.activity_map`).
+    """
+
+    nodes = activity["nodes"]
+    empty = ('<p class="empty" data-map-empty>No agent, model or provider is in use yet.</p>'
+             if not nodes else '<p class="empty" data-map-empty hidden></p>')
+    parts = [f'<svg class="map" viewBox="0 0 {activity["width"]} {activity["height"]}" '
+             f'role="group" aria-label="Agent Activity Map" data-map-svg{"" if nodes else " hidden"}>']
+    for column in activity["columns"]:
+        extra = f' (+{column["more"]} more)' if column["more"] else ""
+        parts.append(f'<text class="map-col" x="{column["x"]}" y="14">'
+                     f'{_escape(column["title"])}{extra}</text>')
+    for link in activity["links"]:
+        parts.append(f'<path class="map-link" data-status="{_escape(link["state"])}" '
+                     f'data-from="{_escape(link["from"])}" data-to="{_escape(link["to"])}" '
+                     f'd="{_escape(link["d"])}"/>')
+    for node in nodes:
+        cy = node["y"] + node["h"] // 2
+        parts.append(
+            f'<g class="map-node" role="button" tabindex="0" aria-pressed="false" '
+            f'data-node="{_escape(node["id"])}" data-status="{_escape(node["state"])}" '
+            f'aria-label="{_escape(node["kind"])} {_escape(node["label"])}, {_escape(node_summary(node))}">'
+            f'<rect class="box" x="{node["x"]}" y="{node["y"]}" width="{node["w"]}" '
+            f'height="{node["h"]}" rx="6"/>'
+            + node_shape(node["state"], node["x"] + 18, cy)
+            + f'<text x="{node["x"] + 34}" y="{cy - 2}">{_escape(node["label"])}</text>'
+            f'<text class="state" x="{node["x"] + 34}" y="{cy + 13}">{_escape(node_summary(node))}</text>'
+            "</g>")
+    parts.append("</svg>")
+    items = "".join(
+        f'<li data-node-item="{_escape(n["id"])}"><span class="chip" data-status="{_escape(SHAPE_WORD[n["state"]])}">'
+        f'{_escape(n["kind"])} {_escape(n["label"])}</span> {node_detail(n)}</li>'
+        for n in nodes)
+    return (
+        '<details class="card card-map" open data-map>'
+        '<summary>Agent Activity Map</summary>'
+        '<p class="lede">One node per agent, model and provider in use. A line joins an agent and a '
+        'model only where a step recorded that pair; no table records which provider served a step, '
+        'so providers carry no line. Select a node to inspect it.</p>'
+        + empty + "".join(parts)
+        + f'<ul class="map-list" data-map-list>{items}</ul>'
+        '<div class="inspect" data-inspect hidden></div>'
+        "</details>"
+    )
+
+
+def runs_toolbar(query=""):
+    options = "".join(f'<option value="{value}">{label}</option>' for value, label, _w in STATE_FILTERS)
+    return (
+        '<div class="toolbar">'
+        '<div class="grow"><label for="runs-filter">Filter runs by id, request, agent or model</label>'
+        f'<input type="search" id="runs-filter" value="{_escape(query)}" autocomplete="off"></div>'
+        f'<div><label for="runs-state">State</label><select id="runs-state">{options}</select></div>'
+        '<div class="tail">' + new_run_link() + "</div></div>"
+    )
+
+
+def render_page(store, authority, verdict, provider=None, query=""):
+    """The main page: the state of the whole environment, the executions and the Agent
+    Activity Map (`R-OG-48.1`, `R-OG-48.2`), **and** every open question (`R-OG-6.1`).
 
     `R-OG-6.1` names the main page for both halves - the run list with each
     step's status, and every open OD and clarification question with its numbered
@@ -1639,42 +2017,44 @@ def render_page(store, authority, verdict):
 
     Every value comes from the store through the read-only opener and is escaped;
     the page carries no URL but its own authority, so nothing on it can be fetched
-    from another address.
+    from another address. ``query`` is the console-wide search (`R-OG-47.3`): rows that
+    do not contain it are served hidden, and the filter field carries it.
     """
 
+    facts, payload = views_json.runs_data(store, provider)
+    query = unescape_search(query)[:200]
+    needle = " ".join(query.lower().split())
     rows = []
-    for run in store.list_runs():
-        state, _current = views.run_state(store, run["id"])
-        rows.append(
-            f'<tr data-run-row="{_escape(run["id"])}">'
-            f'<td><a href="/runs/{_escape(run["id"])}">{_escape(run["id"])}</a></td>'
-            f'<td data-field="kind">{_escape(run["kind"])}</td>'
-            f'<td data-field="phase">{_escape(views.phase_label(run["phase"]))}</td>'
-            f'<td data-state-for="{_escape(run["id"])}" data-field="state" data-status="{_escape(state)}">'
-            f"{_escape(state)}</td>"
-            f'<td data-field="created">{_escape(run["created"])}</td>'
-            "</tr>"
-        )
+    for fact in facts:
+        row = run_row(fact)
+        text = " ".join(str(fact[key]).lower() for key in ("id", "request", "agent", "model", "kind"))
+        if needle and needle not in text:
+            row = row.replace("<tr ", "<tr data-row-hidden ", 1)
+        rows.append(row)
     open_questions = views_json.od_report(store)["entries"]
     # Brief "daily tasks, in order": the first thing the operator needs is which run
-    # waits for them, so the open questions are the first card of the page and the run
-    # list the second (R2 "properties panel": what needs a decision is read first).
+    # waits for them, so the strip opens on it and the open questions are the next card
+    # (R2 "properties panel": what needs a decision is read first).
     body = (
-        '<section class="card card-needs-me" aria-labelledby="needs-me">'
+        strip_block(payload["overview"])
+        + '<section class="card card-needs-me" aria-labelledby="needs-me">'
         f'<h2 id="needs-me">Waiting for you (<span data-open-questions>{len(open_questions)}</span>)</h2>'
         '<p class="lede">Answers go through the operator_delegate in the primary thread; '
         "nothing is answered from this page.</p>"
         + questions_block(open_questions, "No open questions.")
         + "</section>"
         '<section class="card card-runs" aria-labelledby="runs-title">'
-        '<h2 id="runs-title">Runs</h2>'
-        + new_run_link()
+        '<h2 id="runs-title">Executions</h2>'
+        + runs_toolbar(query)
         + "<table>\n<thead>\n<tr>"
-        '<th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Phase</th>'
-        '<th scope="col">State</th><th scope="col">Created</th>'
+        '<th scope="col">Run</th><th scope="col">Request</th><th scope="col">Agent</th>'
+        '<th scope="col">Model</th><th scope="col">State</th><th scope="col" class="num">Duration</th>'
+        '<th scope="col">Kind</th><th scope="col">Phase</th><th scope="col">Created</th>'
         "</tr>\n</thead>\n<tbody data-runs>\n"
-        + ("\n".join(rows) or '<tr data-empty><td colspan="5">No runs recorded.</td></tr>')
-        + "\n</tbody>\n</table></section>"
+        + ("\n".join(rows) or '<tr data-empty><td colspan="9">No runs recorded.</td></tr>')
+        + "\n</tbody>\n</table>"
+        '<p class="lede" data-filter-empty hidden>No run matches this filter.</p></section>'
+        + map_block(payload["map"])
     )
     aside = (
         f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
@@ -2058,7 +2438,32 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             return
         self._send_bytes(200, payload, content_type)
 
+    def _shell(self):
+        """The values of the persistent navigation for this one page, read-only (`R-OG-47.3`)."""
+
+        store = None
+        try:
+            store = ReadOnlyStore(self.server.root)
+            return shell_state(self.server.root, self.server.workspace,
+                               self.server.profiles_dir, store)
+        except READ_FAILURES as exc:
+            print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+            return shell_state(self.server.root, self.server.workspace,
+                               self.server.profiles_dir)
+        finally:
+            if store is not None:
+                store.close()
+
     def _serve_page(self, row, params):
+        """One document of the seven, with the navigation's state set for this request."""
+
+        token = SHELL.set(self._shell())
+        try:
+            self._serve_page_body(row, params)
+        finally:
+            SHELL.reset(token)
+
+    def _serve_page_body(self, row, params):
         """One document of the seven, from one opener, escaped field by field."""
 
         target = row[2].split(":", 1)[1] if ":" in row[2] else ""
@@ -2117,7 +2522,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         try:
             try:
                 if target == "":
-                    body = render_page(store, self.server.authority, self.server.verdict)
+                    body = render_page(
+                        store, self.server.authority, self.server.verdict,
+                        provider=views_json.provider_choices(self.server.root)["provider"] or None,
+                        query=parse_query(self.path).get("q", ""),
+                    )
                 elif target == "run":
                     body = render_run_page(
                         store, params["id"], self.server.authority, self.server.verdict,

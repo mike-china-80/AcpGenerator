@@ -37,11 +37,15 @@ ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 #: `R-OG-41.2`'s list (status, attempts, duration, start, agent and model, tasks),
 #: not read from the module under test.
 RUN_ROW_FIELDS = {"kind": ("kind",), "phase": ("phase",), "state": ("state",),
-                  "created": ("created",)}
+                  "created": ("created",),
+                  # v2.9.0 (R-OG-48.1): the executions also show the request, the agent and
+                  # model of the run's current step and its duration.
+                  "request": ("request",), "agent": ("agent",), "model": ("model",),
+                  "duration": ("duration",)}
 STEP_ROW_FIELDS = {
     "current": ("current",), "status": ("status",),
     "attempts": ("attempt_count", "current_attempt"), "duration": ("duration",),
-    "started": ("started",), "choice": ("choice_text",),
+    "started": ("started",), "finished": ("finished",), "choice": ("choice_text",),
 }
 TASK_ROW_FIELDS = {name: (name,) for name in ("task", "status", "agent", "worktree", "message")}
 
@@ -104,8 +108,8 @@ def expected_step(field, step):
         return f"{step['attempt_count']} ({'-' if current is None else current})"
     if field == "duration":
         return "not finished" if step["duration"] is None else f"{step['duration']} s"
-    if field == "started":
-        return (step["started"] or "not recorded").replace("T", " ", 1)
+    if field in ("started", "finished"):
+        return (step[field] or "not recorded").replace("T", " ", 1)
     if field == "choice":
         return step["choice_text"] or "not recorded"
     return str(step[field])
@@ -182,7 +186,7 @@ class ContractTests(unittest.TestCase):
         _status, detail = self.running.json(f"/api/runs/{self.run_id}")
         for step in detail["steps"]:
             for field in STEP_ROW_FIELDS:
-                if field == "started":
+                if field in ("started", "finished"):
                     continue
                 with self.subTest(step=step["name"], field=field):
                     self.assertEqual(
@@ -266,7 +270,9 @@ class StoreChangeTests(unittest.TestCase):
         self.assertIn(f'data-run-row="{new}"', after, "reload")
         row = next(row for row in payload["runs"] if row["id"] == new)
         for field in RUN_ROW_FIELDS:
-            self.assertEqual(cell(after, field, new), str(row[field]), field)
+            wanted = ("not finished" if row[field] is None else f"{row[field]} s"
+                      ) if field == "duration" else str(row[field])
+            self.assertEqual(cell(after, field, new), wanted, field)
 
     def test_a_step_that_ran_shows_its_status_attempts_duration_and_agent(self):
         with StoreWriter(self.running.root) as store:

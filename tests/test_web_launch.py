@@ -437,7 +437,8 @@ class ReflowTests(unittest.TestCase):
         scrolled its own block instead of wrapping; `W3` of v2.6.0 moves it.
         """
 
-        self.assertIn("main {\n  overflow-x: auto;\n}", self.stylesheet)
+        # v2.9.0: `main` also carries its padding, so the rule is read as a block (R-OG-47.2).
+        self.assertRegex(self.stylesheet, r"\nmain \{[^}]*\n  overflow-x: auto;\n\}")
         self.assertNotIn("pre {\n  overflow-x: auto;\n}", self.stylesheet)
         self.assertIn("white-space: pre-wrap", self.stylesheet)
 
@@ -452,7 +453,8 @@ class FocusTests(unittest.TestCase):
         for width, colour in outlines:
             self.assertGreaterEqual(float(width), 2.0)
             self.assertEqual(colour, "var(--focus)")
-        self.assertIn("#0b4f8a", stylesheet, "the accent the ring resolves to")
+        # v2.9.0 (R-OG-47.1): the light default's accent is the restrained electric blue.
+        self.assertIn("#1f5fd1", stylesheet, "the accent the ring resolves to")
 
     def test_every_new_control_is_named_in_the_focus_rule(self):
         stylesheet = (ASSETS / "app.css").read_text(encoding="utf-8")

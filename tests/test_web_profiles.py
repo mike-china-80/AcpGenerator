@@ -139,6 +139,9 @@ class ProfileBodyTests(unittest.TestCase):
         _status, _headers, body = self.running.get("/profiles/developer")
         self.assertIn("Developer", body)
         self.assertIn("<pre>", body)
+        # v2.9.0 (R-OG-47.3, D10): the navigation carries one search field on every page;
+        # it is the shell's, not the profile's, so the scan reads the page without it.
+        body = re.sub(r'<div class="finder".*?</div>', "", body, flags=re.S)
         for forbidden in ("<form", "<input", "<textarea", "contenteditable", "<button"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, body)

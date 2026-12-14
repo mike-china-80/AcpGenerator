@@ -1,4 +1,14 @@
-/* The console's only stylesheet: one local file, no import, no web font.
+/* The console's only stylesheet: one local file, no import, no web font, one design
+ * system (`R-OG-47.2`). It is read top to bottom: the themes, the scales, the
+ * semantic colours, the page shell, the components, the pages, the narrow layouts.
+ * Every token is defined once; no rule further down redefines one, and there is no
+ * second layer over the first.
+ *
+ * The identity is mission control (`docs/design/mission-control.md`, `R-OG-47.1`):
+ * graphite surfaces, one restrained electric blue, amber for attention, green and red
+ * for outcomes, a sans-serif of the host for prose and its monospace for identifiers.
+ * State is a word and a shape (circle running, square passed, triangle failed, diamond
+ * waiting, ring idle), never a colour alone.
  *
  * The declared token pairs of `R-OG-4.5` and `R-OG-34.2` are written out in the
  * comment form the in-process accessibility check parses: a token name, the word
@@ -7,7 +17,7 @@
  * a non-text boundary (WCAG 2.2 AA, 1.4.3 and 1.4.11).
  *
  * Seven tokens, each defined once per theme (`R-OG-34.3`): `--ink` and `--paper`
- * carry text, `--rule` a boundary, `--accent` a link and a heading rule, `--focus`
+ * carry text, `--rule` a boundary, `--accent` a link and the current mark, `--focus`
  * the focus ring, `--meter-fill` the filled part of a usage gauge and `--meter-track`
  * its unfilled part. `--focus` and `--meter-fill` repeat the `--accent` value and
  * `--meter-track` the `--rule` value, as literals, so every block carries six
@@ -26,13 +36,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --ink: #f2f2f2;
-    --paper: #101010;
-    --rule: #8a8a8a;
-    --accent: #7cc4ff;
-    --focus: #7cc4ff;
-    --meter-fill: #7cc4ff;
-    --meter-track: #8a8a8a;
+    --ink: #e6eaf0;
+    --paper: #0f1216;
+    --rule: #7d8794;
+    --accent: #5b9dff;
+    --focus: #5b9dff;
+    --meter-fill: #5b9dff;
+    --meter-track: #7d8794;
   }
 }
 
@@ -40,26 +50,26 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --ink: #1b1b1b;
-  --paper: #ffffff;
-  --rule: #6b6b6b;
-  --accent: #0b4f8a;
-  --focus: #0b4f8a;
-  --meter-fill: #0b4f8a;
-  --meter-track: #6b6b6b;
+  --ink: #14181d;
+  --paper: #f4f6f8;
+  --rule: #66707c;
+  --accent: #1f5fd1;
+  --focus: #1f5fd1;
+  --meter-fill: #1f5fd1;
+  --meter-track: #66707c;
   /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
 /* theme: dark (Dark) */
 [data-theme="dark"] {
   color-scheme: dark;
-  --ink: #f2f2f2;
-  --paper: #101010;
-  --rule: #8a8a8a;
-  --accent: #7cc4ff;
-  --focus: #7cc4ff;
-  --meter-fill: #7cc4ff;
-  --meter-track: #8a8a8a;
+  --ink: #e6eaf0;
+  --paper: #0f1216;
+  --rule: #7d8794;
+  --accent: #5b9dff;
+  --focus: #5b9dff;
+  --meter-fill: #5b9dff;
+  --meter-track: #7d8794;
   /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
@@ -167,310 +177,15 @@
   /* contrast pairs: --ink on --paper text; --accent on --paper text; --paper on --accent text; --rule on --paper non-text; --focus on --paper non-text; --meter-track on --paper non-text */
 }
 
-body {
-  margin: 0 auto;
-  max-width: 60rem;
-  padding: 1rem 1.5rem 3rem;
-  background: var(--paper);
-  color: var(--ink);
-  font: 100%/1.5 system-ui, sans-serif;
-}
-
-header {
-  border-bottom: 2px solid var(--rule);
-  padding-bottom: 0.5rem;
-}
-
-h1 {
-  font-size: 1.5rem;
-  margin: 0 0 0.25rem;
-}
-
-h2 {
-  font-size: 1.125rem;
-  margin: 1.5rem 0 0.5rem;
-}
-
-.skip {
-  display: block;
-  padding: 0.5rem;
-}
-
-.readonly {
-  margin: 0 0 0.5rem;
-}
-
-nav ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0 0 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-nav a,
-summary,
-button,
-a {
-  min-height: 24px;
-  min-width: 24px;
-  display: inline-block;
-  padding: 0.25rem 0.5rem;
-}
-
-nav a[aria-current="page"] {
-  border-bottom: 2px solid var(--accent);
-  font-weight: 600;
-}
-
-button {
-  font: inherit;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2px solid var(--rule);
-  border-radius: 0.25rem;
-}
-
-button[aria-pressed="true"] {
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.updated {
-  margin: 0 0 0.5rem;
-}
-
-.live {
-  margin: 0 0 0.5rem;
-}
-
-/* A wide table scrolls; it never forces the page wider than the viewport. */
-main {
-  overflow-x: auto;
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-th,
-td {
-  border-bottom: 1px solid var(--rule);
-  padding: 0.375rem 0.5rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-th[scope="col"] {
-  font-weight: 600;
-}
-
-footer {
-  margin-top: 2rem;
-  border-top: 2px solid var(--rule);
-  padding-top: 0.5rem;
-  font-size: 0.9375rem;
-}
-
-.deferral {
-  font-weight: 600;
-}
-
-.refusal {
-  border: 2px solid var(--rule);
-  padding: 0.5rem 0.75rem;
-  margin: 0 0 0.75rem;
-}
-
-/* The delivered provider controls (`R-OG-12.6`, `R-OG-13.3`): a button that acts,
- * and the same button disabled with its reason in text when the write service
- * cannot act (`R-OG-13.5`). The disabled one is visibly not usable: reduced
- * contrast is carried by the token pair below, and the cursor says so too.
- * contrast pairs:
- *   --rule on --paper non-text
- */
-button.action {
-  font: inherit;
-  padding: 0.25rem 0.6rem;
-  margin: 0 0.25rem 0.25rem 0;
-  border: 2px solid var(--accent);
-  background: var(--paper);
-  color: var(--accent);
-  cursor: pointer;
-}
-
-button.action:disabled {
-  border-color: var(--rule);
-  color: var(--rule);
-  cursor: not-allowed;
-}
-
-p.reason {
-  margin: 0.125rem 0 0.5rem;
-  font-size: 0.9375rem;
-}
-
-meter {
-  vertical-align: middle;
-  background: var(--meter-track);
-  accent-color: var(--meter-fill);
-  color: var(--meter-fill);
-}
-
-meter::-webkit-meter-bar {
-  background: var(--meter-track);
-  border: 0;
-}
-
-meter::-webkit-meter-optimum-value,
-meter::-webkit-meter-suboptimum-value,
-meter::-webkit-meter-even-less-good-value {
-  background: var(--meter-fill);
-}
-
-meter::-moz-meter-bar {
-  background: var(--meter-fill);
-}
-
-p.usage,
-p.usage-none,
-p.usage-source,
-p.estimate {
-  margin: 0.25rem 0;
-  overflow-wrap: anywhere;
-}
-
-.test-count {
-  margin-left: 0.5rem;
-  font-weight: 600;
-}
-
-.card {
-  border: 2px solid var(--rule);
-  padding: 0.75rem;
-  margin: 0 0 0.75rem;
-}
-
-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* A long word in a transcript or in a plan wraps instead of widening the page
- * (`R-OG-19.3`, `R-OG-22.3`); a table and a `pre` wrap inside `main` rather than
- * moving the document. */
-.transcript,
-section.plan,
-.rt-speech,
-.rt-console,
-.rt-error,
-.rt-raw {
-  overflow-wrap: anywhere;
-}
-
-/* `R-OG-22.3`: prose, list items and table cells wrap rather than overflow, so
- * no page has a horizontal scrollbar from 320 CSS px up - the rendered agent
- * profiles included, whose text is one `<pre>`. */
-p,
-li,
-td,
-th {
-  overflow-wrap: anywhere;
-}
-
-a {
-  color: var(--accent);
-}
-
-/* The launch surface (`R-OG-20.1`, `R-OG-20.2`): four fieldsets, five step
- * pickers, one confirmed gesture. Nothing here sets a `width` in pixels and no
- * `min-width` exceeds a 320px viewport, so the narrow layout is the browser's own
- * (`R-OG-20.4`'s reflow limb). */
-fieldset {
-  border: 2px solid var(--rule);
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
-}
-
-fieldset fieldset {
-  margin: 0 0 0.75rem;
-}
-
-legend {
-  font-weight: 600;
-  padding: 0 0.25rem;
-}
-
-label {
-  display: inline-block;
-  margin-right: 0.5rem;
-}
-
-input[type="text"],
-textarea,
-select {
-  max-width: 100%;
-  font: inherit;
-  padding: 0.125rem 0.25rem;
-  border: 2px solid var(--rule);
-  background: var(--paper);
-  color: var(--ink);
-}
-
-textarea {
-  width: 100%;
-  min-height: 4rem;
-}
-
-.one-step p {
-  margin: 0.25rem 0;
-}
-
-/* Every control the launch surface adds takes the same visible focus ring, at
- * the same 3:1 accent (`R-OG-20.4`'s focus limb, WCAG 2.2 AA 2.4.11), the
- * `summary` of the closed "Models per role" section included (`R-OG-20.6`). */
-input:focus-visible,
-summary:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-a:focus-visible,
-button:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none;
-    animation: none;
-  }
-}
-
-/* R-OG-39.3: one horizontal bar per usage window. Additive rules only; the
- * fill is the `value` attribute of the `<meter>`, never an inline style. */
-.usage-meter {
-  display: inline-block;
-  width: 12rem;
-  max-width: 100%;
-  height: 0.9rem;
-  vertical-align: middle;
-}
-
-.usage-all {
-  margin: 0.5rem 0;
-}
-
 /* ==========================================================================
- * The visual language of v2.8.0 (`R-OG-38.1`), defined once.
+ * Scales and semantic colours, defined once.
  *
- * Source: docs/design/brief.md "Visual language" and "R1 in detail". Scale: a 4/8 px
- * spacing grid, three radii (4, 8, 12 px), three elevations, a type scale of ratio
- * 1.25 from 16 px. The seven colour tokens of the ten themes are not touched: every
- * surface and status tint below is derived from them with `color-mix`, so a theme
- * keeps its measured pairs and `tests/test_web_visual.py` recomputes the derived ones.
- * No web font, no remote reference, no inline style (the CSP forbids it).
+ * A 4/8 px spacing grid, three radii (4, 8, 12 px), three elevations, a type scale of
+ * ratio 1.25 from 16 px. Every surface and tint is derived from the seven theme tokens
+ * with `color-mix`, so a theme keeps its measured pairs and `tests/test_web_visual.py`
+ * recomputes the derived ones. The three outcome hues carry a light and a dark value
+ * (`light-dark`) and each reaches 3:1 on its own paper. No web font, no remote
+ * reference, no inline style (the CSP forbids it).
  * ========================================================================== */
 
 :root {
@@ -487,44 +202,192 @@ button:focus-visible {
   --text-md: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 1.5625rem;
-  --elev-1: 0 1px 2px rgb(0 0 0 / 0.12);
-  --elev-2: 0 2px 8px rgb(0 0 0 / 0.16);
-  --elev-3: 0 8px 24px rgb(0 0 0 / 0.22);
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  /* Elevation is a line, not a shadow: a rule under the bar, an outline on the
+   * selection, and one shadow for the single thing that floats. */
+  --elev-1: inset 0 -1px 0 var(--hairline);
+  --elev-2: 0 0 0 1px var(--accent);
+  --elev-3: 0 12px 32px rgb(0 0 0 / 0.35);
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --measure: 96rem;
 }
 
 body {
-  --surface: color-mix(in srgb, var(--paper) 95%, var(--ink));
+  --surface: color-mix(in srgb, var(--paper) 94%, var(--ink));
+  --raised: color-mix(in srgb, var(--paper) 88%, var(--ink));
   --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
-  --hairline: color-mix(in srgb, var(--rule) 55%, var(--paper));
-  --ok: #2e9e5b;
-  --err: #d6453d;
-  --warn: #d98a1f;
+  --hairline: color-mix(in srgb, var(--rule) 45%, var(--paper));
+  --ok: light-dark(#17794a, #4cc38a);
+  --err: light-dark(#c0352e, #ff6b63);
+  --warn: light-dark(#9a5b00, #e0a43a);
   --info: var(--accent);
   --tint-ok: color-mix(in srgb, var(--ok) 16%, var(--paper));
   --tint-err: color-mix(in srgb, var(--err) 16%, var(--paper));
   --tint-warn: color-mix(in srgb, var(--warn) 16%, var(--paper));
   --tint-info: color-mix(in srgb, var(--accent) 14%, var(--paper));
-  max-width: 76rem;
-  padding: 0 0 var(--sp-8);
-  font-family: var(--font-ui);
 }
 
-/* --- top bar (R1 "Layout": product name, title, controls on one band) -------- */
+/* ==========================================================================
+ * Base
+ * ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 100%/1.5 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A section title is an instrument label: small, capitalised, muted. */
+h2 {
+  margin: 0 0 var(--sp-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+h4 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-md);
+}
+
+p {
+  margin: 0 0 var(--sp-2);
+}
+
+a {
+  color: var(--accent);
+}
+
+pre,
+code,
+.mono {
+  font-family: var(--font-mono);
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* `R-OG-22.3`: prose, list items and table cells wrap rather than overflow, so no
+ * page has a horizontal scrollbar from 320 CSS px up. A long word in a transcript or
+ * a plan wraps instead of widening the page (`R-OG-19.3`); a table wraps inside
+ * `main`, the one scroll container, rather than moving the document. */
+p,
+li,
+td,
+th {
+  overflow-wrap: anywhere;
+}
+
+.transcript,
+section.plan,
+.rt-speech,
+.rt-console,
+.rt-error,
+.rt-raw {
+  overflow-wrap: anywhere;
+}
+
+.lede {
+  color: var(--muted);
+}
+
+.reason,
+span.reason,
+p.reason {
+  display: block;
+  margin: var(--sp-1) 0 var(--sp-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: clip;
+}
+
+/* Every interactive target is at least 24 px square (WCAG 2.2 AA 2.5.8). */
+nav a,
+summary,
+button,
+a {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+/* ==========================================================================
+ * The shell: the persistent navigation (`R-OG-47.3`) and the page bar
+ * ========================================================================== */
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent);
+  color: var(--paper);
+  z-index: 10;
+}
+
+.skip:focus {
+  left: var(--sp-2);
+}
+
 .topbar {
-  border: 0;
-  border-top: 3px solid var(--accent);
-  border-bottom: 1px solid var(--hairline);
-  padding: var(--sp-3) var(--sp-6) 0;
   background: var(--surface);
+  box-shadow: var(--elev-1);
 }
 
-.masthead {
+.bar,
+.pagebar,
+main,
+footer {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--sp-6);
+}
+
+.bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-4);
+  padding-block: var(--sp-3) 0;
 }
 
 .brand {
@@ -532,60 +395,110 @@ body {
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
+/* The mark: a ring with a heading tick, the instrument's own reading. */
 .brand-mark {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: var(--radius-1);
+  position: relative;
+  display: inline-block;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 1px;
+  inline-size: 2px;
+  block-size: 45%;
   background: var(--accent);
 }
 
-h1 {
-  margin: 0;
-  font-size: var(--text-lg);
+.brand small {
+  color: var(--muted);
+  font-size: var(--text-sm);
   font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.topctl {
+.env {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-1);
+  color: var(--muted);
+  font: var(--text-sm) var(--font-mono);
+}
+
+.env b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.health {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.health li {
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-1) var(--sp-4);
+  gap: var(--sp-1);
+}
+
+.chip-shape {
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.chip-shape[data-status="passed"] {
+  border-color: var(--ok);
+  background: var(--ok);
+  border-radius: 0;
+}
+
+.finder {
   margin-left: auto;
 }
 
-.topctl p,
-.topctl div {
-  margin: 0;
+.finder input {
+  inline-size: 15rem;
+  max-inline-size: 100%;
 }
 
-.topctl .updated {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.readonly {
-  margin: var(--sp-2) 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-/* --- navigation (R1 "tabs with an underline for the current one") ------------ */
 nav ul {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-1);
   margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   border-bottom: 3px solid transparent;
-  text-decoration: none;
   color: var(--muted);
+  text-decoration: none;
 }
 
 nav a:hover {
@@ -593,31 +506,87 @@ nav a:hover {
 }
 
 nav a[aria-current="page"] {
-  border-bottom: 3px solid var(--accent);
+  border-bottom-color: var(--accent);
   color: var(--ink);
-}
-
-main {
-  padding: var(--sp-4) var(--sp-6) 0;
-}
-
-h2 {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--text-lg);
   font-weight: 600;
 }
 
-h3 {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--text-md);
+.badge {
+  min-inline-size: 1.25rem;
+  padding: 0 var(--sp-1);
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--paper);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
 }
 
-.lede {
-  margin: 0 0 var(--sp-3);
+.pagebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding-block: var(--sp-6) var(--sp-3);
+}
+
+.pagebar h1 {
+  margin-right: auto;
+}
+
+.pagectl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.pagectl p {
+  margin: 0;
+}
+
+.updated {
   color: var(--muted);
+  font-size: var(--text-sm);
 }
 
-/* --- cards (brief "Structure": one idea, a title, a body, one primary action) -- */
+.live {
+  margin: 0;
+}
+
+main {
+  padding-block: var(--sp-2) var(--sp-8);
+  overflow-x: auto;
+}
+
+footer {
+  padding-block: var(--sp-4) var(--sp-8);
+  border-top: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+footer .theme-picker,
+footer .readonly {
+  margin: 0 0 var(--sp-2);
+}
+
+.theme-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.theme-picker label {
+  display: inline;
+  margin: 0;
+}
+
+/* ==========================================================================
+ * Components
+ * ========================================================================== */
+
+/* A panel separates one idea from the next: one hairline, one radius, no shadow. */
 .card,
 section.card,
 details.card {
@@ -625,9 +594,8 @@ details.card {
   margin: 0 0 var(--sp-4);
   padding: var(--sp-4) var(--sp-6);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-3);
+  border-radius: var(--radius-2);
   background: var(--surface);
-  box-shadow: var(--elev-1);
 }
 
 .card-grid {
@@ -640,6 +608,10 @@ details.card {
   margin: 0;
 }
 
+.card-grid .card h3 {
+  font-size: var(--text-lg);
+}
+
 .card-action {
   display: flex;
   flex-wrap: wrap;
@@ -648,108 +620,221 @@ details.card {
   margin: var(--sp-3) 0 0;
 }
 
-/* --- buttons: one filled primary per card, the rest outlined ------------------ */
+.card-plan h2:first-child,
+.card-control h2:first-child {
+  margin-top: 0;
+}
+
+.refusal {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius-2);
+  color: var(--muted);
+}
+
+.deferral {
+  font-weight: 600;
+}
+
+/* Buttons: one filled primary per card, the rest outlined. */
 button,
 .button {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.25rem;
   padding: var(--sp-1) var(--sp-4);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--ink);
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--accent);
 }
 
 button.action,
 button[aria-pressed],
 .button {
-  border: 2px solid var(--accent);
-  background: var(--paper);
+  border-color: var(--accent);
   color: var(--accent);
+}
+
+button[aria-pressed="true"] {
+  background: var(--tint-info);
+  font-weight: 600;
 }
 
 button.action.primary,
 button[data-action="launch"],
 button[data-action="usage"][data-scope="providers"],
 .button.primary {
-  border-color: var(--accent);
   background: var(--accent);
   color: var(--paper);
   font-weight: 600;
-  text-decoration: none;
+}
+
+button.action {
+  margin: 0 var(--sp-1) var(--sp-1) 0;
 }
 
 button:disabled,
 button.action:disabled {
-  border-color: var(--rule);
+  border-color: var(--hairline);
   background: transparent;
   color: var(--muted);
   cursor: not-allowed;
 }
 
-/* --- status chips: a word and a dot, never a colour alone (brief "Status") --- */
+.card-control button {
+  margin-right: var(--sp-2);
+}
+
+/* Forms: a label above its value, controls at radius 8. */
+fieldset {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+}
+
+fieldset fieldset {
+  margin: 0 0 var(--sp-3);
+}
+
+legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+label {
+  display: block;
+  margin: 0 0 var(--sp-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+input[type="checkbox"] + label,
+input[type="radio"] + label {
+  display: inline;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+textarea,
+select {
+  max-width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-2);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+textarea {
+  width: 100%;
+  min-height: 4rem;
+}
+
+#launch-request {
+  min-height: 7rem;
+}
+
+.card-advanced > summary,
+details.card > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.one-step p {
+  margin: var(--sp-1) 0;
+}
+
+.result:empty {
+  display: none;
+}
+
+/* A state: a word and a shape, never a colour alone (brief "Status"). Circle running,
+ * square passed, triangle failed, diamond waiting, ring idle. */
 .chip,
 [data-state-for] {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-3);
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  background: var(--tint-info);
+  max-width: 100%;
   color: var(--ink);
   font-size: var(--text-sm);
-  max-width: 100%;
+}
+
+.chip {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-1);
 }
 
 .chip::before,
-[data-state-for]::before {
+[data-state-for]::before,
+.label[data-status]::before {
   content: "";
-  width: 0.5rem;
-  height: 0.5rem;
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 2px solid var(--muted);
   border-radius: 50%;
-  background: var(--warn);
 }
 
-[data-status="completed"],
-[data-status="passed"] {
-  background: var(--tint-ok);
+[data-status="running"]::before {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 [data-status="completed"]::before,
 [data-status="passed"]::before {
+  border-color: var(--ok);
   background: var(--ok);
-}
-
-[data-status="failed"],
-[data-status="needs inspection"] {
-  background: var(--tint-err);
+  border-radius: 0;
 }
 
 [data-status="failed"]::before,
 [data-status="needs inspection"]::before {
+  border: 0;
   background: var(--err);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-[data-status="running"] {
-  background: var(--tint-info);
+[data-status="waiting for you"]::before,
+[data-status="waiting"]::before,
+[data-status="waiting for usage limit"]::before,
+[data-status="awaiting approval"]::before {
+  border: 0;
+  background: var(--warn);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-[data-status="running"]::before {
-  background: var(--accent);
-}
-
-[data-status="pending"],
-[data-status="waiting for you"],
-[data-status="waiting"] {
-  background: var(--tint-warn);
+[data-status="failed"],
+[data-status="needs inspection"] {
+  border-color: var(--err);
 }
 
 td[data-state-for] {
   display: table-cell;
-  border-radius: 0;
-  background: none;
 }
 
-/* --- the failed-step link and the needs-me card (brief "daily tasks") --------- */
+td[data-state-for]::before {
+  display: inline-block;
+  margin-right: var(--sp-2);
+  vertical-align: baseline;
+}
+
 .attention {
   margin: 0 0 var(--sp-4);
   padding: var(--sp-3) var(--sp-4);
@@ -767,14 +852,11 @@ td[data-state-for] {
   font-weight: 600;
 }
 
-.card-needs-me {
-  border-left: 4px solid var(--warn);
-}
-
 section.question {
   margin: var(--sp-3) 0 0;
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--hairline);
+  border-left: 3px solid var(--warn);
   border-radius: var(--radius-2);
   background: var(--paper);
 }
@@ -783,49 +865,331 @@ section.question h4 {
   margin: 0 0 var(--sp-2);
 }
 
-/* --- forms (R1 "Cards": label above value; radius 8 on controls) -------------- */
-fieldset {
-  margin: 0 0 var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-2);
+.question .who {
+  margin: 0 0 var(--sp-2);
+  color: var(--muted);
+  font: var(--text-sm) var(--font-mono);
 }
 
-label {
-  display: block;
-  margin: 0 0 var(--sp-1);
+/* Tables: a header of labels, a hairline per row, identifiers in monospace. */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+th[scope="col"] {
+  overflow-wrap: normal;
   color: var(--muted);
   font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-input[type="text"],
-input[type="number"],
-textarea,
-select {
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--rule);
+tbody tr:hover {
+  background: var(--raised);
+}
+
+td.num,
+th.num {
+  text-align: right;
+}
+
+td.id a {
+  font-family: var(--font-mono);
+}
+
+/* Usage gauges: one horizontal bar per window (`R-OG-39.3`); the fill is the
+ * `value` of the `<meter>`, never an inline style. */
+meter {
+  background: var(--meter-track);
+  accent-color: var(--meter-fill);
+  color: var(--meter-fill);
+  vertical-align: middle;
+}
+
+meter::-webkit-meter-bar {
+  background: var(--meter-track);
+  border: 0;
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  background: var(--meter-fill);
+}
+
+meter::-moz-meter-bar {
+  background: var(--meter-fill);
+}
+
+.usage-meter {
+  display: inline-block;
+  width: 100%;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.usage-all {
+  margin: var(--sp-2) 0;
+}
+
+p.usage,
+p.usage-none,
+p.usage-source,
+p.estimate {
+  margin: var(--sp-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.test-count {
+  margin-left: var(--sp-2);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+ * Pages
+ * ========================================================================== */
+
+/* Runs: the instrument strip, the executions, the Agent Activity Map. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0;
+  margin: 0 0 var(--sp-4);
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  list-style: none;
+}
+
+.strip li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+  border-right: 1px solid var(--hairline);
+}
+
+.strip li:last-child {
+  border-right: 0;
+}
+
+.strip .label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.strip .figure {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.strip .unit {
+  margin-left: var(--sp-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.strip .first,
+.strip .avg {
+  font-size: var(--text-lg);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0 0 var(--sp-3);
+}
+
+.toolbar label {
+  margin: 0;
+}
+
+.toolbar .grow {
+  flex: 1 1 14rem;
+}
+
+.toolbar .grow input {
+  width: 100%;
+}
+
+.toolbar .tail {
+  margin-left: auto;
+}
+
+[data-row-hidden] {
+  display: none;
+}
+
+.card-needs-me {
+  border-left: 3px solid var(--warn);
+}
+
+/* The Agent Activity Map: one node per agent, model and provider in use, a link only
+ * where the store records the relation. A node is a word and a shape as well as a colour. */
+.card-map > summary {
+  margin: 0 0 var(--sp-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.map {
+  display: block;
+  width: 100%;
+  max-inline-size: 48rem;
+  height: auto;
+}
+
+.map-col {
+  fill: var(--muted);
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.map-link {
+  stroke: var(--rule);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.map-link[data-status="failed"] {
+  stroke: var(--err);
+  stroke-width: 2;
+}
+
+.map-link[data-status="running"] {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.map-node {
+  cursor: pointer;
+}
+
+.map-node rect.box {
+  fill: var(--paper);
+  stroke: var(--hairline);
+}
+
+.map-node:hover rect.box,
+.map-node[aria-pressed="true"] rect.box {
+  stroke: var(--accent);
+}
+
+.map-node text {
+  fill: var(--ink);
+  font: 12px var(--font-mono);
+}
+
+.map-node text.state {
+  fill: var(--muted);
+  font: 11px var(--font-ui);
+}
+
+.map-node .shape {
+  fill: var(--muted);
+  stroke: var(--muted);
+}
+
+.map-node[data-status="running"] .shape {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.map-node[data-status="passed"] .shape,
+.map-node[data-status="completed"] .shape {
+  fill: var(--ok);
+  stroke: var(--ok);
+}
+
+.map-node[data-status="failed"] .shape {
+  fill: var(--err);
+  stroke: var(--err);
+}
+
+.map-node[data-status="waiting"] .shape {
+  fill: var(--warn);
+  stroke: var(--warn);
+}
+
+.map-node[data-status="idle"] .shape {
+  fill: none;
+  stroke-width: 2;
+}
+
+.map-node:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.map-list {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-list li {
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.map-list button {
+  min-height: 2.25rem;
+}
+
+.inspect {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--accent);
   border-radius: var(--radius-2);
   background: var(--paper);
 }
 
-input[type="checkbox"] + label {
-  display: inline;
-}
-
-#launch-request {
-  min-height: 7rem;
-}
-
-.card-advanced > summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.result:empty {
+.inspect[hidden] {
   display: none;
 }
 
-/* --- the steps of a run as nodes of a graph (R2 "one node per step", R4 numbers) - */
+.inspect dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+}
+
+.inspect dt {
+  color: var(--muted);
+}
+
+.inspect dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+/* A run: its steps as a timeline of nodes (R2 "one node per step", R4 numbers). */
 .card-steps table,
 .card-steps table tbody {
   display: block;
@@ -845,7 +1209,7 @@ input[type="checkbox"] + label {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--sp-1) var(--sp-4);
-  margin: 0 0 var(--sp-4) var(--sp-8);
+  margin: 0 0 var(--sp-3) var(--sp-8);
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-2);
@@ -858,14 +1222,14 @@ input[type="checkbox"] + label {
   position: absolute;
   left: calc(-1 * var(--sp-8));
   top: var(--sp-3);
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 2px solid var(--rule);
+  border-radius: var(--radius-1);
   background: var(--paper);
-  text-align: center;
   font-size: var(--text-sm);
   line-height: 1.25rem;
+  text-align: center;
 }
 
 .card-steps table tr[data-step-row]:not(:last-child)::after {
@@ -873,8 +1237,18 @@ input[type="checkbox"] + label {
   position: absolute;
   left: calc(-1 * var(--sp-8) + 0.7rem);
   top: calc(var(--sp-3) + 1.5rem);
-  height: calc(100% - 1.5rem + var(--sp-4) - var(--sp-3));
-  border-left: 2px dotted var(--accent);
+  height: calc(100% - 1.5rem + var(--sp-3) - var(--sp-3));
+  border-left: 2px solid var(--hairline);
+}
+
+.card-steps table tr[data-step-row]:has(.current:not(:empty)) {
+  border-color: var(--accent);
+  box-shadow: var(--elev-2);
+}
+
+.card-steps table tr[data-step-row]:has(.current:not(:empty))::before {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .card-steps table td {
@@ -886,72 +1260,102 @@ input[type="checkbox"] + label {
   font-weight: 600;
 }
 
-.card-steps table td[data-field="status"] {
-  display: inline-flex;
-  width: fit-content;
-  height: fit-content;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  padding: 0 var(--sp-3);
-  background: var(--tint-info);
+.card-steps td:first-child .current {
+  color: var(--muted);
+  font-weight: 400;
 }
 
-.card-steps table td[data-field="status"][data-status="failed"] {
-  background: var(--tint-err);
-}
-
-.card-steps table td[data-field="status"][data-status="completed"],
-.card-steps table td[data-field="status"][data-status="passed"] {
-  background: var(--tint-ok);
+.card-steps td[data-field="choice"] {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 
 .card-steps table td[data-field="attempts"]::before { content: "Attempts "; color: var(--muted); }
 .card-steps table td[data-field="duration"]::before { content: "Duration "; color: var(--muted); }
 .card-steps table td[data-field="started"]::before { content: "Started "; color: var(--muted); }
-.card-steps table td[data-field="choice"]::before { content: "Agent and model "; color: var(--muted); }
+.card-steps table td[data-field="finished"]::before { content: "Ended "; color: var(--muted); }
 
-.card-steps table tr[data-step-row]:has(.current:not(:empty)) {
-  border-color: var(--accent);
-  box-shadow: var(--elev-2);
-}
-
-/* --- usage bars (R1 "Numbers": a large figure and a bar) ---------------------- */
-.usage-meter {
-  width: 100%;
-  height: 0.75rem;
-  border-radius: var(--radius-1);
-}
-
-p.usage {
-  margin: var(--sp-2) 0;
-}
-
-.card-grid .card h3 {
-  font-size: var(--text-lg);
-}
-
-.theme-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.theme-picker label {
-  display: inline;
+.card-inspect dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
   margin: 0;
 }
 
-footer {
-  margin: var(--sp-6) var(--sp-6) 0;
+.card-inspect dt {
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
+.card-inspect dd {
+  margin: 0;
+}
+
+.card-inspect ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+}
+
+.not-recorded {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Launch: a configuration with a summary of what will run before the control. */
+.summary {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-2);
+  background: var(--paper);
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+}
+
+.summary dt {
+  color: var(--muted);
+}
+
+.summary dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+/* Focus, motion. */
+input:focus-visible,
+summary:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+ * Narrow layouts: below 40rem a table is a stack of labelled rows and the map is a list.
+ * ========================================================================== */
+
 @media (max-width: 40rem) {
-  .topbar,
-  main {
-    padding-left: var(--sp-3);
-    padding-right: var(--sp-3);
+  .bar,
+  .pagebar,
+  main,
+  footer {
+    padding-inline: var(--sp-3);
   }
 
   .card,
@@ -960,60 +1364,36 @@ footer {
     padding: var(--sp-3);
   }
 
-  .topctl {
+  .finder {
     margin-left: 0;
+    width: 100%;
   }
-}
 
-/* Round 2 (docs/design/visual-refresh.md): controls never exceed their card, the
- * agent and model of a node take a full row (R2 "node": agent and state on the node),
- * the plan, the questions and the run control sit in cards (brief "Structure"). */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  .finder input {
+    inline-size: 100%;
+  }
 
-.card-steps td[data-field="choice"] {
-  grid-column: 1 / -1;
-}
+  nav ul {
+    gap: 0;
+  }
 
-.card-steps td:first-child .current {
-  color: var(--muted);
-  font-weight: 400;
-}
+  nav a {
+    padding-inline: var(--sp-2);
+  }
 
-[data-questions] > section.question {
-  border-left: 4px solid var(--warn);
-}
+  .strip li {
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
 
-.card-control button {
-  margin-right: var(--sp-2);
-}
+  .map {
+    display: none;
+  }
 
-.card-plan h2:first-child,
-.card-control h2:first-child {
-  margin-top: 0;
-}
+  .map-list {
+    display: block;
+  }
 
-/* Round 3 (answering the tester's findings, docs/design/visual-refresh.md): a reason
- * sits under its control instead of squeezing beside it, and at narrow widths a run is
- * a stacked card, not a table of one-letter columns (R4 "numbered, labelled": the
- * words stay whole). */
-.reason,
-span.reason {
-  display: block;
-  margin: var(--sp-1) 0 var(--sp-2);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-td[data-state-for]::before {
-  display: inline-block;
-  margin-right: var(--sp-2);
-}
-
-@media (max-width: 40rem) {
   .card-runs thead {
     position: absolute;
     left: -9999px;
@@ -1036,7 +1416,42 @@ td[data-state-for]::before {
     border: 0;
   }
 
-  .card-runs td[data-field="kind"]::before { content: "Kind "; color: var(--muted); }
-  .card-runs td[data-field="phase"]::before { content: "Phase "; color: var(--muted); }
-  .card-runs td[data-field="created"]::before { content: "Created "; color: var(--muted); }
+  .card-runs td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+  }
+
+  .card-runs td[data-state-for]::before {
+    content: "";
+  }
+}
+
+/* Round 1 of the design critique (docs/design/mission-control.md): the executions table
+ * drops its two lowest-value columns before it has to split a header or a time. */
+@media (max-width: 75rem) {
+  .card-runs [data-field="kind"],
+  .card-runs [data-field="phase"],
+  .card-runs th:nth-child(7),
+  .card-runs th:nth-child(8) {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .card-runs [data-field="kind"],
+  .card-runs [data-field="phase"] {
+    display: block;
+  }
+}
+
+.card-runs td time {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Round 2 of the design critique: the brand stays on one line on a narrow screen. */
+@media (max-width: 40rem) {
+  .brand small {
+    display: none;
+  }
 }

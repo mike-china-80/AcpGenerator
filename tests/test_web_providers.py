@@ -247,6 +247,8 @@ class KeyAreaTests(unittest.TestCase):
         """`F20`: the scan is a function, and each plant reddens it on its own."""
 
         _status, _headers, body = self.running.get("/providers")
+        # v2.9.0 (D10): the shell's navigation search is a text field that holds no key.
+        body = re.sub(r'<div class="finder".*?</div>', "", body, flags=re.S)
         self.assertEqual(secret_shapes(body), [])
         plants = (
             ('<button data-action="save">Save</button>', "a replace, save or remove control"),

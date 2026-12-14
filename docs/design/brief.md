@@ -17,37 +17,42 @@ a role that wants to depart from it says so in its deliverable and waits for the
 
 ## References
 
-The operator chose these on 2026-12-10. **R1 is the visual reference of the `ui_designer`**; R2 to R4
+The operator chose these on 2026-12-10. **R1 was the visual reference of the `ui_designer` until v2.8.0; v2.9.0 replaces its look with the direction below**; R2 to R4
 are references of the `ux_analyst` for how a flow of agents is shown and read. A role names the
 reference behind each decision. Put the screenshots under `docs/design/references/` as
 `R1-agentos.jpg`, `R2-workflowbuilder.png`, `R3-ibm-acp.png`, `R4-aws-acp.png` (the roles open the images; the description below stands beside them).
 
 | # | Reference | For | What to take from it |
 | --- | --- | --- | --- |
-| R1 | AgentOS, "Workflow Agent Research Pipeline" (dark dashboard) | **UI** | See below. |
+| R1 | AgentOS, "Workflow Agent Research Pipeline" (dark dashboard) | **UI** (superseded in v2.9.0) | The node card and the figure; the look is the v2.9.0 direction below. |
 | R2 | workflowbuilder.io, node editor (light) | UX | A run as a graph: one node per step with its agent, its state and its tool or memory; a node library on the left; a properties panel on the right for the selected node; the selected node outlined. |
 | R3 | IBM Research, "The Agent Communication Protocol" (dark green) | UX | The simplest picture of agents talking: a client, a system box, labelled agents, small labelled links. Few words per node, one accent, a dotted frame for the system boundary. |
 | R4 | AWS, ACP and MCP servers on a cloud diagram | UX | Numbered arrows for the order of calls (1 to 6), the protocol written on each link (`HTTP`, `SSE`), servers grouped in labelled boxes. |
 
-### R1 in detail (what the `ui_designer` reproduces, in tokens)
+### Direction of v2.9.0: mission control (supersedes R1 for this release, `R-OG-47.1`)
 
-- **Surface:** a near-black page with a green tint, one raised panel on it, and nested cards one level
-  lighter. Depth comes from a 1 px border tinted with the accent and a faint glow, never from heavy shadows.
-- **Accent:** one green for the primary action, the selected tab, the live status dot and the links
-  between nodes; white or grey for text; a second hue only for a warning (orange) or a fault (red).
-- **Shape:** large radius on panels (12 to 16 px), smaller on controls (8 px), pill chips for tags such as
-  `Data Pipeline` or `AI Core`.
-- **Layout:** a slim icon rail on the left (icon only, one selected state), a top bar with the product
-  name, a search field and the primary action (`Run Workflow`), a large title, tabs with an underline for the
-  current one, a main canvas and a side panel of figures.
-- **Cards:** each node card shows a title, a status dot, a small image or glyph and three label-value rows
-  (`Type`, `Status`, `Tag`), values right-aligned. The same card pattern serves a step of a run.
-- **Numbers:** a large figure with a small unit and a delta beside it (`112 Tasks Completed`, `4 Pending`,
-  `1 Overdue`), then rows with a chevron, a title and a muted second line.
-- **Type:** one sans-serif family, a large light title, small muted labels, values in the brighter colour.
+The operator's request of release v2.9.0 (`docs/design/v2.9.0-master-prompt.md`) replaces the look of R1.
+R1 stays in the table as the reference for how a node card and a figure read; its green, its glow and its
+rounded panels are no longer the look. The `ui_designer` reproduces this block, in tokens, and names the line
+it follows.
 
-The light themes keep the same structure with the palette inverted; a dark-green theme named `agentos`
-is the first candidate of the refresh, and the other nine themes keep AA contrast.
+- **Identity:** mission control crossed with industrial instrumentation. A premium command centre for
+  intelligent software systems: calm, exact, dense where the operator works, quiet elsewhere.
+- **Surface:** a graphite page, dark slate panels one step lighter, a 1 px hairline where two ideas
+  meet. No gradient, no glow, no glass, no shadow but the one that floats (`R-OG-47.5`).
+- **Colour:** one restrained electric blue for the current page, the primary action, a link and a
+  running state; muted amber for what needs attention; green for success; red for failure. Outcome hues
+  carry a light and a dark value and each keeps 3:1 on its paper. The ten themes and WCAG 2.2 AA stay.
+- **State:** a word **and** a shape as well as a colour. Circle running, square passed, triangle failed,
+  diamond waiting, ring idle. The same five shapes serve the chips, the figures and the map.
+- **Type:** the host's technical sans-serif for prose, the host's monospace for identifiers, logs and
+  payloads; tabular figures; section titles are small capitalised instrument labels. No web font.
+- **Layout:** one persistent navigation (product, environment, health, search, six pages, count of questions
+  that wait), a page bar, then the content. A card separates one idea from the next; not everything is a card.
+- **Radius and depth:** radius 4 on chips and 8 on panels and controls; depth is a line.
+- **Signature:** the Agent Activity Map of the Runs page, drawn only from what the store records.
+- **Honesty:** a capability the console does not have is shown as unavailable or left out; no mock value
+  is shown as real (`R-OG-47.4`).
 
 ## Visual language (what "not minimal" means)
 
@@ -60,7 +65,7 @@ is the first candidate of the refresh, and the other nine themes keep AA contras
   launch button is visible without scrolling at 1024 px.
 - **Scale:** spacing on a 4/8 px grid, one radius scale (4, 8, 12 px), at most three
   elevation levels, a type scale of ratio 1.25. Body text 16 px.
-- **Colour:** a dark tinted surface or its light inversion, one accent, status colours only for state. Every pair keeps
+- **Colour:** a graphite surface or its light inversion, one accent, status colours only for state. Every pair keeps
   the contrast of WCAG 2.2 AA in all ten themes.
 - **Icons:** a small set, each next to a word. Never an unlabelled row of icons.
 - **Words:** what happened, why, what to do. The wording is the `ux_analyst`'s.

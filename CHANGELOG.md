@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.9.0`, from `spec/orchestrator_gui.md` §47 to §50 (`R-OG-47` to `R-OG-50`), recorded as S1-62 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
+  - One mission-control design system revised in place (`orchestration/web/assets/app.css`, one stylesheet, no additive layer): persistent navigation with a search, the environment and health in the header, a state shown as a word plus a shape (`R-OG-47`).
+  - The Runs page: an overview strip, the "Waiting for you" card, an executions table with request, agent, model and duration, a console-wide `?q=` search, and the Agent Activity Map with a list below 640 px; the run page gains an "Ended" column and an Inspection card; Launch gains a "What will run" summary (`R-OG-48`).
+  - An independent design critique recorded round by round in `docs/design/mission-control.md`, and its structure test (`R-OG-49`).
+  - The run waits for a usage-limit reset and resumes by itself: `--max-limit-wait` (default 86400 s, 0 never waits), the `resume_at` column, the "waiting for usage limit" state (`R-OG-50`).
 - Release `v2.8.0`, from `spec/orchestrator_gui.md` §38 to §46 (`R-OG-38` to `R-OG-46`), recorded as S1-61 of `spec/acpgen_and_monitor.spec`, run in phase `dev`:
   - One visual language for Launch, Runs and Providers (tokens, cards, status chips, numbered step
     nodes, "Waiting for you", failed-step link), the journey budgets of four daily tasks, and

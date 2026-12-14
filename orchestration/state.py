@@ -93,6 +93,11 @@ CHOICE_REFUSAL = (
 # an empty object - "no role choice" and "a role choice that is empty" are answers
 # the page renders differently.
 ROLE_CHOICE_COLUMN = "role_choices"
+# v2.9.0 (`R-OG-50.4`): when a run waiting on a usage limit resumes (ISO 8601, UTC).
+RESUME_AT_COLUMN = "resume_at"
+#: `R-OG-50.3`: how long a console waits for a usage limit to reset, and the slice between beats.
+MAX_LIMIT_WAIT_SECONDS = 24 * 60 * 60
+LIMIT_WAIT_SLICE_SECONDS = 60
 ROLE_CHOICE_REFUSAL = (
     "A role choice names one role of agents/ and its agent and model, as "
     "ROLE:AGENT:MODEL; the role must be a profile this worktree carries."
@@ -494,7 +499,8 @@ class Store:
                 branch TEXT,
                 branch_source TEXT
                     CHECK (branch_source IS NULL OR branch_source IN ({branch_source_check()})),
-                checkout TEXT
+                checkout TEXT,
+                resume_at TEXT
             );
             CREATE TABLE IF NOT EXISTS steps (
                 run_id TEXT NOT NULL REFERENCES runs(id), name TEXT NOT NULL,
@@ -588,6 +594,9 @@ class Store:
         # transaction and refused when half-present.
         if not set(BRANCH_COLUMNS) <= run_columns:
             self._migrate_branch()
+        # v2.9.0 (`R-OG-50.4`): the time a run waiting on a usage limit resumes.
+        if RESUME_AT_COLUMN not in run_columns:
+            self._migrate_resume_at()
         # v2.6.1 (`R-OG-32.2`): the interface and the served model of each attempt.
         if not set(INTERFACE_COLUMNS) <= attempt_columns:
             self._migrate_interface()
@@ -652,6 +661,24 @@ class Store:
             self.db.execute("COMMIT")
         except WorkflowError:
             raise
+        except Exception:
+            self.db.execute("ROLLBACK")
+            self.db.close()
+            raise
+
+    def _migrate_resume_at(self):
+        """Add `runs.resume_at` in one write transaction (`R-OG-50.4`).
+
+        Shaped on :meth:`_migrate_role_choices`: additive and idempotent, the
+        snapshot read inside the transaction. An existing run reads no resume time.
+        """
+
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            columns = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+            if RESUME_AT_COLUMN not in columns:
+                self.db.execute(f"ALTER TABLE runs ADD COLUMN {RESUME_AT_COLUMN} TEXT")
+            self.db.execute("COMMIT")
         except Exception:
             self.db.execute("ROLLBACK")
             self.db.close()
@@ -1239,6 +1266,18 @@ class Store:
         if self.current(run_id) is None:
             raise WorkflowError("This run has already completed.")
         self.db.execute("UPDATE runs SET paused = 1 WHERE id = ?", (run_id,))
+
+    def set_waiting(self, run_id, when):
+        """Record that the run waits on a usage limit until ``when`` (`R-OG-50.4`)."""
+
+        stamp = when.astimezone(timezone.utc).isoformat(timespec="seconds")
+        with self.write():
+            self.run(run_id)
+            self.db.execute("UPDATE runs SET resume_at = ? WHERE id = ?", (stamp, run_id))
+
+    def clear_waiting(self, run_id):
+        with self.write():
+            self.db.execute("UPDATE runs SET resume_at = NULL WHERE id = ?", (run_id,))
 
     def resume(self, run_id):
         with self.write():

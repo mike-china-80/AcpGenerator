@@ -23,10 +23,12 @@ After a verified push, the local checkout is also synced: `checkout
 the local clone follows the remote.
 """
 
+import datetime
 import os
 import re
 import subprocess
 import tempfile
+import zoneinfo
 from pathlib import Path
 
 from . import pins, transcripts
@@ -409,13 +411,112 @@ def current_task_branch(workspace, git_fn=None):
 
 
 USAGE_LIMIT_PATTERN = re.compile(r"You've hit your [^\r\n]*?limit[^\r\n]*", re.IGNORECASE)
+# `R-OG-50.2`: the structured form, a `usage_limit` error ("out of ... allowance") that
+# carries `resetAt` in ISO 8601. The timestamp is part of the pattern, so a plan that
+# merely *talks about* the form is not taken for a notice.
+RESET_AT_PATTERN = re.compile(
+    r"resetAt\W{1,6}(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)",
+    re.IGNORECASE,
+)
+STRUCTURED_LIMIT_PATTERN = re.compile(
+    r"usage_limit|out of [^\r\n]{0,80}?allowance", re.IGNORECASE
+)
+# `resets 1am (Europe/Brussels)`, `resets 5:40pm`, `resets Dec 14, 1am (Europe/Brussels)`.
+RESET_TEXT_PATTERN = re.compile(
+    r"resets?\s+(?:(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?"
+    r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<half>[ap])\.?m\.?"
+    r"(?:\s*\((?P<zone>[^)\r\n]+)\))?",
+    re.IGNORECASE,
+)
+MONTHS = {name: number for number, name in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 
 
 def usage_limit_message(result):
     """The usage-limit line an agent printed (for example "You've hit your 5-hour limit
     ... resets 5:40pm"), or None when the result is not a usage-limit failure."""
-    match = USAGE_LIMIT_PATTERN.search(result if isinstance(result, str) else str(result or ""))
-    return match.group(0).strip() if match else None
+    text = result if isinstance(result, str) else str(result or "")
+    match = USAGE_LIMIT_PATTERN.search(text)
+    if match:
+        return match.group(0).strip()
+    reset = RESET_AT_PATTERN.search(text)
+    if reset and STRUCTURED_LIMIT_PATTERN.search(text):
+        start = text.rfind("\n", 0, reset.start()) + 1
+        end = text.find("\n", reset.end())
+        return text[start:end if end >= 0 else len(text)].strip()[:300]
+    return None
+
+
+def _zone_for(name, tz_resolver):
+    """The zone ``name`` names, or ``None`` when this host cannot resolve it."""
+    resolver = tz_resolver or zoneinfo.ZoneInfo
+    try:
+        return resolver(name.strip())
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError, KeyError, OSError):
+        return None
+
+
+def usage_limit_reset(result, now, tz_resolver=None):
+    """``(reset, note)``: when a usage limit resets, from the notice in ``result`` (`R-OG-50.2`).
+
+    ``now`` is an aware datetime (the console's clock). ``reset`` is an aware datetime
+    strictly after ``now`` for a clock time (`resets 1am` is the next 1 am, so across
+    midnight it is tomorrow's), the dated form's own day (the next year when the date
+    has already gone by, so a change of year works), or the ``resetAt`` instant. A named
+    zone this host cannot resolve falls back to the host's local time and ``note`` says
+    so. ``reset`` is ``None`` when the notice carries no readable time, and the caller
+    stops the run as `R-OG-37.1` does.
+    """
+
+    text = result if isinstance(result, str) else str(result or "")
+    if not usage_limit_message(text):
+        return None, None
+    structured = RESET_AT_PATTERN.search(text)
+    if structured and not USAGE_LIMIT_PATTERN.search(text):
+        stamp = structured.group(1).replace(" ", "T")
+        if stamp.endswith("Z"):
+            stamp = stamp[:-1] + "+00:00"
+        try:
+            moment = datetime.datetime.fromisoformat(stamp)
+        except ValueError:
+            return None, None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=now.astimezone().tzinfo)
+        return moment, None
+    found = RESET_TEXT_PATTERN.search(text)
+    if not found:
+        return None, None
+    hour = int(found.group("hour"))
+    minute = int(found.group("minute") or 0)
+    if not 1 <= hour <= 12 or minute > 59:
+        return None, None
+    hour = hour % 12 + (12 if found.group("half").lower() == "p" else 0)
+    note = None
+    zone = None
+    if found.group("zone"):
+        zone = _zone_for(found.group("zone"), tz_resolver)
+        if zone is None:
+            note = (f"The time zone {found.group('zone').strip()!r} cannot be resolved on this "
+                    "host; the reset time is read in the host's local time.")
+    if zone is None:
+        zone = now.astimezone().tzinfo
+    local_now = now.astimezone(zone)
+    try:
+        if found.group("month"):
+            month = MONTHS.get(found.group("month")[:3].lower())
+            if month is None:
+                return None, None
+            moment = local_now.replace(month=month, day=int(found.group("day")), hour=hour,
+                                       minute=minute, second=0, microsecond=0)
+            if moment < local_now - datetime.timedelta(days=1):
+                moment = moment.replace(year=moment.year + 1)
+        else:
+            moment = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if moment <= local_now:
+                moment = (moment.replace(tzinfo=None) + datetime.timedelta(days=1)).replace(tzinfo=zone)
+    except ValueError:
+        return None, None
+    return moment, note
 
 
 def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
