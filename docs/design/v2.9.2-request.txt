@@ -1,0 +1,8 @@
+release v2.9.2
+Implement spec/orchestrator_gui.md section 54 (R-OG-54.1 to R-OG-54.3): no questions on the Runs page or a run's page, the runs themselves first; section 55 (R-OG-55.1 and R-OG-55.2): the Questions page holds open questions only; section 56 (R-OG-56.1 to R-OG-56.3): answer from the page and launch the bug-fix run; section 57 (R-OG-57.1 and R-OG-57.2): mark a run failed; section 58 (R-OG-58.1 to R-OG-58.5): the retained points of docs/design/v2.9.2-gemini-review.md; and nothing else.
+Split the work in increments that can each be tried, sections 54, 55 and 57 first.
+Change the tests that pin the earlier markup where a correction needs it, with the reason recorded.
+Never answer or withdraw the questions of the operator's own store; test on fixtures or a copy.
+Check each changed page on a console served from WSL from a copy of the repository on a free port (never 8765, which the operator's console holds) and open the PNGs.
+Raise the version to v2.9.2 in spec/orchestrator_gui.md and spec/orchestrator_gui.fr.md with the next S1 item, re-pin, and re-run the spec gate. Write docs/releases/v2.9.2.md and update CHANGELOG.md.
+Work on the task branch the console creates and leave the worktree committed.

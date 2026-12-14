@@ -1818,3 +1818,91 @@ remplissant le nouveau gabarit lu sur disque.
   figent le balisage ou le comportement antérieur MAY être modifiés, chacun avec sa raison dans
   la note de tâche ; une correction n'est pas abandonnée parce qu'un test fige le défaut.
   *Check* : la suite complète passe.
+
+### 54. La page Runs montre des runs (R-OG-54)
+
+L'opérateur retire les questions de la page Runs. Le 2026-12-14, cette page listait neuf
+questions et pas un seul run.
+
+- R-OG-54.1 La page Runs et la page d'un run SHALL NOT lister les questions ni leurs choix. Un
+  run qui attend montre une ligne avec le nombre de ses questions ouvertes et un lien vers elles
+  sur la page Questions. *Check* : sur un store avec des questions ouvertes, aucune des deux
+  pages ne contient le texte d'une question.
+- R-OG-54.2 La page Runs SHALL montrer les runs eux-mêmes en haut de page : ceux en cours ou en
+  attente d'abord, puis en échec, puis terminés, les plus récents en premier dans chaque groupe,
+  chacun avec son état, sa demande en quelques mots et son identifiant, son étape courante ou
+  dernière et son agent, ce qui le bloque, son heure et sa durée. *Check* : les runs semés sont
+  servis dans cet ordre avec ces valeurs.
+- R-OG-54.3 Chaque chiffre d'état de la vue d'ensemble SHALL filtrer la liste, et les durées
+  s'écrivent en heures, minutes et secondes, jamais en nombre brut de secondes. La page
+  s'intitule `Runs`. *Check* : activer `Failed` ne laisse que les runs en échec, et 16959
+  secondes se lisent `4 h 42 min`.
+
+### 55. La page Questions garde ce qui reste ouvert (R-OG-55)
+
+- R-OG-55.1 La page Questions SHALL lister les seules questions ouvertes. Une question répondue
+  ou retirée n'y est plus montrée ni comptée ; sa trace reste dans le store et dans les documents
+  qui l'ont reprise (spécification, décisions du run, notes de tâche). *Check* : répondre à une
+  question la retire de la page et diminue le compte d'une unité, et sa trace demeure.
+- R-OG-55.2 Les questions SHALL être groupées sous leur run, chacune numérotée une seule fois :
+  un `Q1` déjà dans le texte n'est pas écrit deux fois. *Check* : aucune question servie ne
+  commence par `Q1 Q1`.
+
+### 56. Répondre depuis la page, puis lancer le run de correction (R-OG-56)
+
+Cette section amende la règle selon laquelle rien n'est répondu depuis la page Questions.
+
+- R-OG-56.1 L'opérateur SHALL répondre à une question sur la page en choisissant l'un de ses
+  choix ou en écrivant un texte, à autant de questions qu'il le souhaite ; les autres restent
+  ouvertes. Une réponse est enregistrée avec son heure et `operator`, passe par le service
+  d'écriture côté hôte avec les confirmations et le masquage des secrets des autres écritures, et
+  peut être modifiée ou retirée tant qu'elle n'est pas lancée. *Check* : sur trois questions,
+  deux réponses en laissent une ouverte et deux réponses en attente.
+- R-OG-56.2 Chaque réponse SHALL être ajoutée à la prochaine spécification de correction, que la
+  page montre : pour chacune, le run, la question, le choix et le texte. Répondre n'écrit aucun
+  fichier dans le checkout, et ne bloque donc jamais un run ni une livraison. *Check* : le
+  checkout reste propre après une réponse.
+- R-OG-56.3 Avec au moins une réponse en attente, la page SHALL offrir un bouton
+  `Launch bug-fix run`. Il écrit ces réponses dans un nouveau fichier
+  `spec/bugfix/<date>-<id>.md`, le committe sur la branche de tâche du nouveau run, jamais
+  directement sur la branche par défaut, et démarre le run par le lancement existant. Une réponse
+  lancée une fois ne l'est plus. Le bouton dit pourquoi quand le lancement est refusé (autre run
+  sur le checkout, modifications non committées), et les réponses restent en attente. *Check* :
+  une activation crée un seul run dont la spécification contient exactement les réponses en
+  attente, et un lancement refusé les conserve.
+
+### 57. Marquer un run en échec (R-OG-57)
+
+Un run que personne ne finira reste `waiting` pour toujours et retient l'attention de
+l'opérateur.
+
+- R-OG-57.1 L'opérateur SHALL marquer un run en échec depuis la page Runs, sa propre page et la
+  ligne de commande (`fail RUN_ID`), après une confirmation qui nomme le run. *Check* : chacun
+  des trois marque le run.
+- R-OG-57.2 Un run marqué en échec SHALL être compté et montré en échec, jamais en attente ni en
+  cours, et ses questions ouvertes sont retirées. Un run dont une tentative est vivante est
+  refusé, avec la demande de l'arrêter d'abord. `retry` reste possible. *Check* : après le
+  marquage, le compte en attente et les questions ouvertes n'incluent plus ce run.
+
+### 58. La revue des pages Runs et Providers (R-OG-58)
+
+L'opérateur a demandé à Gemini de relire les pages ; le rapport est
+`docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs sur téléphone 2/10, Providers 4/10). Les
+points ci-dessous sont retenus ; les autres ne sont pas demandés.
+
+- R-OG-58.1 L'en-tête SHALL tenir sur une ligne à partir de 1024 px, le choix du thème compact à
+  l'intérieur (R-OG-51), et à 390 px ne pas dépasser un tiers du premier écran. *Check* : les
+  rendus aux deux largeurs.
+- R-OG-58.2 Une fenêtre d'usage à 95 pour cent ou plus SHALL être dessinée dans la couleur
+  d'échec et dire `exhausted` ou `almost exhausted` en mots, à 80 pour cent ou plus dans la
+  couleur d'attention. *Check* : des barres à 50, 80 et 100 pour cent diffèrent par le mot et la
+  couleur.
+- R-OG-58.3 Un fournisseur non installé SHALL montrer sa commande d'installation et aucun
+  contrôle `Use this provider`, d'authentification ou de clé ; le fournisseur utilisé est marqué
+  comme tel. *Check* : une carte non installée ne porte aucun de ces contrôles, et une seule
+  carte est marquée utilisée.
+- R-OG-58.4 Rien SHALL ne soit coupé à 320 px. *Check* : les rendus à 320 px des pages
+  modifiées.
+- R-OG-58.5 Le comportement des sections 54 à 58 SHALL être couvert hors ligne. Les tests qui
+  figent le balisage ou le comportement antérieur MAY être modifiés, chacun avec sa raison dans
+  la note de tâche. *Check* : la suite complète passe.
