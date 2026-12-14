@@ -143,8 +143,17 @@ class ResetClockTests(unittest.TestCase):
         self.assertEqual(answers, {"2026-12-14T01:00:00Z"})
 
 
+FIXTURES = TESTS_DIR / "fixtures" / "usage"
+
+
 class GoogleFormTests(unittest.TestCase):
-    """`agy usage` (1.5.30), signed out: `Error: Please sign in ...` on stderr, exit 1, no stdout."""
+    """`agy -p "/usage"` (`R-OG-52.1`), measured on 2026-12-14: tab-separated lines, no model call.
+
+    Changed for R-OG-52.1: the earlier tests ran `agy usage`, which the CLI answers with a
+    sign-in error and no window; the measured command is `-p /usage`.
+    """
+
+    MEASURED = (FIXTURES / "agy_usage.txt").read_bytes()
 
     def test_a_signed_out_client_states_no_window_and_no_number(self):
         result, stub = reading("google", {("--version",): b"1.5.30\n"})
@@ -152,34 +161,196 @@ class GoogleFormTests(unittest.TestCase):
         self.assertEqual(result["source"], bridge.NO_SOURCE)
         self.assertEqual(result["reason"], bridge.REFUSAL_NO_READING)
         self.assertEqual(result["cli_version"], "1.5.30")
-        self.assertIn(["usage"], [call[1:] for call in stub.calls])
+        self.assertIn(["-p", "/usage"], [call[1:] for call in stub.calls])
 
-    def test_a_report_in_the_status_form_renders_the_values_it_states(self):
-        answers = {("usage",): b"Current session: 3% used \xc2\xb7 resets Dec 14, 2am (Europe/Brussels)\n"}
-        result, _stub = reading("google", answers)
+    def test_the_measured_line_draws_a_bar_at_zero_with_its_reset(self):
+        result, _stub = reading("google", {("-p", "/usage"): self.MEASURED})
+        self.assertEqual(
+            [(w["name"], w["percent"], w["reset_at"]) for w in result["windows"]],
+            [("Gemini Models Weekly Limit", 0, "2026-12-21T18:40:14Z")],
+        )
+
+    def test_a_line_at_25_percent_remaining_draws_75(self):
+        line = b"Gemini Models\tWeekly Limit Remaining\t25%\t2026-12-21T18:40:14Z\n"
+        result, _stub = reading("google", {("-p", "/usage"): line})
+        self.assertEqual([w["percent"] for w in result["windows"]], [75])
+
+    def test_a_line_that_is_not_a_window_is_a_notice_and_no_number(self):
+        result, _stub = reading("google", {("-p", "/usage"): b"Please sign in.\n"})
+        self.assertEqual(result["windows"], [])
+        self.assertEqual(result["notices"], ["Please sign in."])
+
+
+class AppServerStub:
+    """A ``Popen`` stand-in for an app server: JSON-RPC lines in, scripted answers out.
+
+    Records every method asked, so a test proves which calls were made and that none is a
+    model call (`R-OG-52.3`). ``--version`` is answered as a plain child.
+    """
+
+    def __init__(self, answers, version=b""):
+        self.answers = answers
+        self.version = version
+        self.methods = []
+        self.argvs = []
+        self.killed = 0
+
+    def __call__(self, argv, **kwargs):
+        self.argvs.append(list(argv))
+        if list(argv)[1:] == ["--version"]:
+            return FormStub.Child(self.version)
+        return self._Server(self)
+
+    class _Server:
+        def __init__(self, owner):
+            import io
+            import queue
+
+            self.owner = owner
+            self.queue = queue.Queue()
+            self.stdout = self
+            self.stdin = self
+            self.closed = False
+
+        # stdin
+        def write(self, data):
+            for line in str(data).splitlines():
+                if not line.strip():
+                    continue
+                message = json.loads(line)
+                self.owner.methods.append(message["method"])
+                if "id" not in message:
+                    continue
+                answer = self.owner.answers.get(message["method"])
+                if answer is not None:
+                    reply = dict(answer)
+                    reply["id"] = message["id"]
+                    self.queue.put(json.dumps(reply) + "\n")
+
+        def flush(self):
+            return None
+
+        def close(self):
+            self.queue.put("")
+
+        # stdout
+        def readline(self):
+            return self.queue.get()
+
+        def kill(self):
+            self.owner.killed += 1
+            self.queue.put("")
+
+        def wait(self, timeout=None):
+            return 0
+
+
+def rpc_reading(slug, answers, version=b""):
+    stub = AppServerStub(answers, version=version)
+    result = bridge.usage_reading(
+        slug, spawn=stub, home=str(scratch_home() / "no-cli-data"),
+        clock=FROZEN_NOW.timestamp(), resolve=lambda name: "/resolved/" + name,
+    )
+    return result, stub
+
+
+class CodexFormTests(unittest.TestCase):
+    """`codex app-server` answers `account/rateLimits/read` with no model call (`R-OG-52.2`)."""
+
+    ANSWERS = {
+        "initialize": {"result": {}},
+        "account/rateLimits/read": json.loads(
+            (FIXTURES / "codex_rate_limits.json").read_text(encoding="utf-8")),
+    }
+
+    def test_a_full_month_window_draws_a_full_bar_with_its_reset(self):
+        result, stub = rpc_reading("openai", self.ANSWERS, b"codex-cli 0.172.0\n")
+        self.assertEqual(
+            [(w["name"], w["percent"], w["reset_at"]) for w in result["windows"]],
+            [("Monthly", 100, "2026-12-28T09:41:39Z")],
+        )
+        self.assertEqual(result["source"], bridge.SOURCE_CLI)
+
+    def test_no_model_is_called_and_the_child_is_resolved_and_killed(self):
+        _result, stub = rpc_reading("openai", self.ANSWERS)
+        self.assertEqual(
+            stub.methods, ["initialize", "initialized", "account/rateLimits/read"])
+        self.assertEqual(stub.argvs[0], ["/resolved/codex", "app-server"])
+        self.assertEqual(stub.killed, 1)
+
+    def test_one_window_per_limit_given(self):
+        limit = {"limitId": "x", "primary": {"usedPercent": 10, "windowDurationMins": 300},
+                 "secondary": {"usedPercent": 40, "windowDurationMins": 10080}}
+        answers = dict(self.ANSWERS)
+        answers["account/rateLimits/read"] = {"result": {"rateLimitsByLimitId": {"x": limit}}}
+        result, _stub = rpc_reading("openai", answers)
         self.assertEqual([(w["name"], w["percent"]) for w in result["windows"]],
-                         [("Current session", 3)])
+                         [("x 5-hour", 10), ("x Weekly", 40)])
+
+    def test_a_server_that_does_not_answer_states_no_window(self):
+        result, stub = rpc_reading("openai", {"initialize": {"result": {}}})
+        self.assertEqual(result["windows"], [])
+        self.assertEqual(result["reason"], bridge.REFUSAL_NO_READING)
+
+    def test_a_missing_executable_spawns_nothing(self):
+        stub = AppServerStub(self.ANSWERS)
+        result = bridge.usage_reading(
+            "openai", spawn=stub, home=str(scratch_home() / "no-cli-data"),
+            clock=FROZEN_NOW.timestamp(), resolve=lambda name: "")
+        self.assertEqual(result["windows"], [])
+        self.assertEqual(stub.argvs, [])
+
+
+class VibeFormTests(unittest.TestCase):
+    """`vibe-app-server` reports the monthly allowance through `account/read` (`R-OG-52.3`).
+
+    Measured on 3.2.2 on 2026-12-14: `account/read` answers `conflict` until a session
+    exists; an ephemeral `session/start` runs no turn and spends nothing.
+    """
+
+    ANSWERS = {
+        "initialize": {"result": {"serverInfo": {"name": "vibe-app-server"}}},
+        "session/start": {"result": {"state": {"session": {"id": "s-1"}}}},
+        "account/read": json.loads((FIXTURES / "vibe_account.json").read_text(encoding="utf-8")),
+    }
+
+    def test_the_measured_allowance_draws_a_full_bar_with_its_reset(self):
+        result, _stub = rpc_reading("mistral", self.ANSWERS, b"vibe 3.2.2\n")
+        self.assertEqual(
+            [(w["name"], w["percent"], w["reset_at"]) for w in result["windows"]],
+            [("Monthly allowance", 100, "2027-01-01T00:00:00Z")],
+        )
+        self.assertEqual(result["cli_version"], "3.2.2")
+
+    def test_the_exchange_starts_no_turn_and_sends_no_prompt(self):
+        _result, stub = rpc_reading("mistral", self.ANSWERS)
+        self.assertEqual(
+            stub.methods,
+            ["initialize", "initialized", "session/start", "account/read"])
+        self.assertEqual(stub.argvs[0], ["/resolved/vibe-app-server"])
+        self.assertEqual(stub.killed, 1)
+
+    def test_a_plan_with_no_budget_says_so_and_draws_no_bar(self):
+        answers = dict(self.ANSWERS)
+        answers["account/read"] = {"result": {"account": {"status": "ready"}}}
+        result, _stub = rpc_reading("mistral", answers)
+        self.assertEqual(result["windows"], [])
+        self.assertEqual(result["notices"], ["This Vibe plan reports no usage allowance."])
 
 
 class NoUsageCommandTests(unittest.TestCase):
-    """`codex` 0.172.0 and `vibe` 3.2.2 carry no `usage` subcommand: the word is a model prompt."""
+    """`codex` and `vibe` carry no `usage` subcommand: the word would be a model prompt.
 
-    CASES = (
-        ("openai", b"codex-cli 0.172.0\n", "0.172.0"),
-        ("mistral", b"vibe 3.2.2\n", "3.2.2"),
-    )
+    Changed for R-OG-52.2/52.3: both providers are now read, through their app servers;
+    what stays pinned is that the `usage` word is never sent to either client.
+    """
 
-    def test_no_usage_child_is_spawned_and_the_card_keeps_its_reason(self):
-        for slug, version_output, version in self.CASES:
+    def test_the_word_usage_is_never_sent_to_a_client_that_reads_it_as_a_prompt(self):
+        for slug in ("openai", "mistral"):
             with self.subTest(provider=slug):
-                self.assertEqual(bridge.PROVIDER_PARSERS[slug], bridge.UNREADABLE_FORM)
-                answers = {("--version",): version_output, ("usage",): b"Current session: 99% used\n"}
-                result, stub = reading(slug, answers)
-                self.assertEqual([call[1:] for call in stub.calls], [["--version"]])
-                self.assertEqual(result["windows"], [], "no number is invented")
-                self.assertEqual(result["source"], bridge.NO_SOURCE)
-                self.assertEqual(result["reason"], bridge.REFUSAL_NO_READING)
-                self.assertEqual(result["cli_version"], version)
+                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("codex", "vibe"))
+                self.assertNotIn("usage", bridge.PROVIDER_STATUS_COMMANDS[slug])
+                self.assertNotIn("-p", bridge.PROVIDER_STATUS_COMMANDS[slug])
 
     def test_a_metered_form_is_never_in_the_closed_set_of_unreadable_providers(self):
         self.assertEqual(bridge.PROVIDER_PARSERS["anthropic"], "status")

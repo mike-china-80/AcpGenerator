@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":4,"result":{"account":{"status":"ready","plan":{"kind":"chat","name":"INDIVIDUAL","title":"Pro"},"budget":{"usagePercentage":100.0,"resetAt":"2027-01-01T00:00:00Z","paygEnabled":false}}}}

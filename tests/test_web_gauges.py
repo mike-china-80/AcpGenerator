@@ -198,20 +198,42 @@ class LaunchTests(unittest.TestCase):
             roles=(), step_agents=None,
         )
 
+    def agent_line(self, body, name):
+        """The panel line of one agent (`R-OG-52.4`: a percentage never stands without its bar)."""
+
+        match = re.search(
+            rf'<li data-agent-usage="{name}">(.*?)</li>', body, re.S)
+        self.assertIsNotNone(match, f"no usage line for {name}")
+        return match.group(1)
+
     def test_the_most_consumed_window_stands_beside_its_agent(self):
+        # Changed for R-OG-52.4: the option text `claude - ...: 27% used` held a percentage
+        # no bar could stand beside, so the percentage moved to a panel that draws its bar.
+        line = self.agent_line(self.page(), "claude")
+        self.assertRegex(line, r"Current week \(all models\): 27% used")
+        self.assertIn('role="meter"', line)
+        self.assertIn('value="27"', line)
+        self.assertNotRegex(line, r": 7% used")
+
+    def test_no_percentage_of_the_launch_window_is_served_without_its_bar(self):
         body = self.page()
-        self.assertRegex(body, r"claude - Current week \(all models\): 27% used")
-        self.assertNotRegex(body, r"claude - [^<]*: 7% used")
+        for agent in re.findall(r'<li data-agent-usage="[^"]+">.*?</li>', body, re.S):
+            if "% used" in agent:
+                self.assertIn('role="meter"', agent)
+        self.assertNotRegex(body, r"<option[^>]*>[^<]*\d+% used")
 
     def test_eighty_five_percent_carries_a_warning_and_the_agent_stays_offered(self):
         body = self.page()
-        self.assertRegex(body, r"vibe - Current session: 85% used - warning")
+        line = self.agent_line(body, "vibe")
+        self.assertRegex(line, r"Current session: 85% used")
+        self.assertIn("Warning: at or above 80 percent", line)
         self.assertNotIn('value="vibe" disabled', body)
 
     def test_an_agent_with_no_reading_shows_usage_not_reported(self):
-        body = self.page()
-        self.assertRegex(body, r"codex - usage not reported")
-        self.assertNotRegex(body, r"codex - [^<]*\d+% used")
+        line = self.agent_line(self.page(), "codex")
+        self.assertIn("usage not reported", line)
+        self.assertNotIn("% used", line)
+        self.assertNotIn("<meter", line)
 
     def test_a_load_of_the_launch_window_spawns_nothing(self):
         with mock.patch.object(
@@ -224,7 +246,9 @@ class LaunchTests(unittest.TestCase):
             window_reading("Current session", 7),
             window_reading("Current week (all models)", None, exhausted=True),
         ])
-        self.assertRegex(self.page(), r"claude - Current week \(all models\): exhausted")
+        self.assertRegex(
+            self.agent_line(self.page(), "claude"),
+            r"Current week \(all models\) exhausted")
 
 
 class PlantTests(unittest.TestCase):

@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.9.1`, from `spec/orchestrator_gui.md` §51 to §53 (`R-OG-51` to `R-OG-53`), recorded as S1-63 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
+  - The theme picker is in the header of every page, no longer in the footer (`R-OG-51`).
+  - Usage bars for Claude, Antigravity (`agy -p "/usage"`), Codex (`account/rateLimits/read` of `codex app-server`) and Vibe (`account/read` of `vibe-app-server`), none of them a model call; every percentage on Providers and Launch has its bar and its reset, the other lines a CLI prints are collapsed after the bars, and the Providers page carries Auto-refresh with a 30-second gate (`R-OG-52`).
+  - `web` refuses to start when something already answers on its port, a running console serves the template and assets it started with and never a page with an unreplaced `{{` slot, and the no-AF_UNIX reason says to start the console from WSL (`R-OG-53`).
+  - `tests/test_web_v291.py`, with a plant for each check, and the measured usage forms in `tests/fixtures/usage/`.
 - Release `v2.9.0`, from `spec/orchestrator_gui.md` §47 to §50 (`R-OG-47` to `R-OG-50`), recorded as S1-62 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
   - One mission-control design system revised in place (`orchestration/web/assets/app.css`, one stylesheet, no additive layer): persistent navigation with a search, the environment and health in the header, a state shown as a word plus a shape (`R-OG-47`).
   - The Runs page: an overview strip, the "Waiting for you" card, an executions table with request, agent, model and duration, a console-wide `?q=` search, and the Agent Activity Map with a list below 640 px; the run page gains an "Ended" column and an Inspection card; Launch gains a "What will run" summary (`R-OG-48`).
@@ -30,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `docs/design/journeys.json`: each `current` budget rose by one control, the theme picker now before every primary action (`R-OG-51.2`), and the Providers task by one more for its Auto-refresh toggle (`R-OG-52.5`). The Launch usage moved from option text to a panel of bars (`R-OG-52.4`).
 - Child text pipes decode as UTF-8 (`R-OG-44.1`); the suite runs one item per module for the
   "executes at least one item" check instead of every test twice, halving its wall time (`R-OG-45`).
 - `tzdata` is a Windows dependency so reset zones resolve (`R-OG-39.7`).

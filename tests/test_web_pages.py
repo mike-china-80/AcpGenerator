@@ -50,7 +50,7 @@ DOCUMENTS = (
     ("/questions", "Open questions", True),
     ("/profiles", "Role profiles", False),
     ("/profiles/{id}", "Role profile", False),
-    ("/providers", "AI providers", False),
+    ("/providers", "AI providers", True),  # R-OG-52.5: Auto-refresh on Providers
     ("/ollama", "Ollama", False),
     ("/launch", "Launch a run", False),
 )
@@ -251,7 +251,7 @@ class PhaseMatchTests(unittest.TestCase):
 
 
 class RefreshToggleTests(unittest.TestCase):
-    """One toggle, on three routes, with `aria-pressed` (`RD-88`)."""
+    """One toggle, on four routes, with `aria-pressed` (`RD-88`, `R-OG-52.5`)."""
 
     @classmethod
     def setUpClass(cls):
@@ -262,7 +262,7 @@ class RefreshToggleTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
 
-    def test_the_toggle_is_on_exactly_the_three_polling_routes(self):
+    def test_the_toggle_is_on_exactly_the_four_polling_routes(self):
         for pattern, _title, refresh in live_documents():
             with self.subTest(document=pattern):
                 path = fill(pattern, self.run_id)
@@ -290,7 +290,8 @@ class RefreshToggleTests(unittest.TestCase):
             with self.subTest(document=pattern):
                 _status, _headers, body = self.running.get(fill(pattern, "team_lead"))
                 self.assertNotIn("<button", body)
-        for pattern in ("/providers", "/ollama"):
+        # Changed for R-OG-52.5: `/providers` now carries the toggle; `/ollama` does not.
+        for pattern in ("/ollama",):
             with self.subTest(document=pattern):
                 _status, _headers, body = self.running.get(pattern)
                 self.assertNotIn('id="auto-refresh"', body)

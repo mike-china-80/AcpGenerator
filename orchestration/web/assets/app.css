@@ -566,7 +566,6 @@ footer {
   font-size: var(--text-sm);
 }
 
-footer .theme-picker,
 footer .readonly {
   margin: 0 0 var(--sp-2);
 }
@@ -580,6 +579,16 @@ footer .readonly {
 .theme-picker label {
   display: inline;
   margin: 0;
+}
+
+/* `R-OG-51.1`: the picker is in the header, so it stays in view at every width. */
+.topbar .theme-picker {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.topbar .theme-picker select {
+  max-width: 100%;
 }
 
 /* ==========================================================================
