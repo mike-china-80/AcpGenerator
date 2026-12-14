@@ -2054,3 +2054,19 @@ rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section ame
 - R-OG-64.4 Le comportement SHALL être couvert hors ligne, avec un plant qui trace un lien
   qu'aucun enregistrement ni aucune déclaration ne porte, et fait rougir un contrôle. *Check* :
   le plant fait échouer la suite.
+
+### 65. Trier les runs par colonne (R-OG-65)
+
+Cette section amende l'ordre de R-OG-54.2 : l'opérateur veut le run le plus récent en premier.
+
+- R-OG-65.1 Les runs SHALL être listés par `Created`, le plus récent en premier, par défaut,
+  quel que soit leur état. *Check* : des runs semés d'états mêlés sont servis dans cet ordre.
+- R-OG-65.2 Chaque colonne qui porte une valeur (State, Run, Request, Step, Agent, Blocked by,
+  Created, Duration) SHALL trier la liste quand on active son en-tête, en ordre croissant puis
+  décroissant, au clavier aussi ; l'en-tête de la colonne triée dit le sens par un mot ou une
+  forme. Created et Duration se trient sur leur valeur et non leur texte, State par urgence, et
+  une ligne sans valeur vient en dernier. *Check* : une durée de `59 min 20 s` se range avant
+  `1 h 5 min`.
+- R-OG-65.3 Le tri choisi SHALL tenir à travers les filtres et l'Auto-refresh, un nouveau run y
+  prenant sa place, et être offert à 390 px où il n'y a pas d'en-têtes de colonnes. *Check* : un
+  run ajouté sous une page chargée et triée par Duration apparaît à sa place.

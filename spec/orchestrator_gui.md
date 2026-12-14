@@ -2027,3 +2027,18 @@ went to (developer, tester, itso, ux_analyst and others). This section amends R-
   *Check:* the three cases show three different sentences.
 - R-OG-64.4 The behaviour SHALL be covered offline, with a plant that draws a link no record and
   no declaration holds, and reddens a check. *Check:* the plant fails the suite.
+
+### 65. Sort the runs by column (R-OG-65)
+
+This section amends the order of R-OG-54.2: the operator wants the newest run first.
+
+- R-OG-65.1 The runs SHALL be listed by `Created`, newest first, by default, whatever their
+  state. *Check:* seeded runs of mixed states are served in that order.
+- R-OG-65.2 Every column that holds a value (State, Run, Request, Step, Agent, Blocked by,
+  Created, Duration) SHALL sort the list when its header is activated, ascending then descending,
+  with the keyboard too; the header of the sorted column says its direction in a word or a shape.
+  Created and Duration sort by their value, not their text, State by urgency, and a row with no
+  value comes last. *Check:* a duration of `59 min 20 s` sorts before `1 h 5 min`.
+- R-OG-65.3 The chosen sort SHALL stay through the filters and the Auto-refresh, a new run taking
+  its place in it, and be offered at 390 px where there are no column headers. *Check:* a run
+  added under a loaded page sorted by Duration appears in its place.
