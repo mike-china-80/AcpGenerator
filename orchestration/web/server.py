@@ -2954,7 +2954,14 @@ def map_3d(flow, classes=None, models=None):
     return "".join(parts)
 
 
-def map_3d_controls():
+def map_3d_controls(phases=None):
+    """The 3D view's own controls: turn/zoom/view always, playback only with a run chosen (`R-OG-69.1`).
+
+    ``phases`` is the chosen run's phase order (``None`` or empty for the declared-only map), so the
+    playback control (step, scrub, play/pause) is omitted outright rather than rendered disabled -
+    nothing for the script to wire up when no run is there to replay.
+    """
+
     buttons = (
         ("view-3d", "Show the 3D view", "view"),
         ("view-2d", "Show the 2D map", "view"),
@@ -2967,12 +2974,27 @@ def map_3d_controls():
         ("view-back", "Back to front", "turn"),
         ("view-reset", "Reset the view", "turn"),
     )
+    playback = ""
+    if phases:
+        last = len(phases) - 1
+        playback = (
+            '<span class="map-3d-playback" id="map-3d-playback" data-map3d="play" hidden'
+            f' data-phases="{_escape(",".join(phases))}">'
+            '<button type="button" id="map-3d-step-back">Earlier phase</button>'
+            f'<input type="range" id="map-3d-scrub" min="0" max="{last}" value="{last}" step="1"'
+            ' aria-label="Phase shown by the 3D view">'
+            '<button type="button" id="map-3d-step-forward">Later phase</button>'
+            '<button type="button" id="map-3d-play" aria-pressed="false">Play</button>'
+            f'<output id="map-3d-phase-label" for="map-3d-scrub">{_escape(phases[-1])}</output>'
+            "</span>"
+        )
     return ('<p class="map-3d-controls" id="map-3d-controls">'
             + " ".join(
                 f'<button type="button" id="{ident}" data-map3d="{group}"'
                 + (' aria-pressed="true"' if ident == "view-2d" else (' aria-pressed="false"' if ident == "view-3d" else ""))
                 + (" hidden" if group != "view" else "") + f">{_escape(label)}</button>"
                 for ident, label, group in buttons)
+            + playback
             + '</p><div class="card-note" id="node-detail" role="status" aria-live="polite" hidden></div>')
 
 
@@ -3022,7 +3044,7 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + statement
             + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
             + (overlay_legend() if overlay is not None else "")
-            + map_3d_controls()
+            + map_3d_controls(shown["phases"] if overlay is not None else None)
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div>'
             + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None)}</div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
