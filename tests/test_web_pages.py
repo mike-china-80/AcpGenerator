@@ -54,6 +54,7 @@ DOCUMENTS = (
     ("/ollama", "Ollama", False),
     ("/launch", "Launch a run", False),
     # v2.9.3 (R-OG-59): the consultation form and one consultation; no navigation link.
+    ("/map", "Map", False),  # v2.9.3 (R-OG-63.3): the declared flow, in the navigation
     ("/consult", "Consult a model", False),
     ("/consult/{id}", "Consultation", False),
 )
@@ -120,7 +121,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 11)
+        self.assertEqual(len(DOCUMENTS), 12)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -495,8 +496,9 @@ class NoAnswerPathTests(unittest.TestCase):
                 # The Runs page adds the filter by state of its executions (R-OG-48.1).
                 # R-OG-58.4 (v2.9.2): only an installed provider has a mode choice.
                 # R-OG-65.3 (v2.9.3): the Runs page adds the phone's sort picker.
+                # R-OG-63.3 (v2.9.3): the map adds its phase and role filters.
                 expected = (1 + body.count('<article class="card" ')
-                            if pattern == "/providers" else (3 if pattern == "/" else 1))
+                            if pattern == "/providers" else (3 if pattern in ("/", "/map") else 1))
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")

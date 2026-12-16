@@ -196,8 +196,8 @@ class RouteShapeTests(unittest.TestCase):
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(len(writes), 8)
-        self.assertEqual(len(reads), 29)
-        self.assertEqual(len(server.ROUTE_TABLE), 37)
+        self.assertEqual(len(reads), 30)
+        self.assertEqual(len(server.ROUTE_TABLE), 38)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

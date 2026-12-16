@@ -1871,3 +1871,39 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
   nav ul { flex-wrap: nowrap; overflow-x: scroll; scroll-snap-type: x proximity; }
   nav li { flex: 0 0 auto; scroll-snap-align: start; }
 }
+
+/* v2.9.3 (R-OG-63): the declared flow. Kind is a word, a dash pattern and an end shape as well
+ * as a colour. At 40 rem and below the list stands in for the drawing. */
+.map-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; margin: 0.5rem 0; }
+.legend .swatch { inline-size: 2.5rem; block-size: 0.6rem; vertical-align: middle; }
+.flow-map { inline-size: 100%; block-size: auto; display: block; }
+.flow-map [hidden] { display: none; }
+.flow-map .band { fill: none; stroke: currentColor; stroke-opacity: 0.12; }
+.flow-map [data-current="true"] .band { stroke-opacity: 0.6; stroke-width: 2; }
+.flow-map .rule { stroke: currentColor; stroke-opacity: 0.12; }
+.flow-map text { fill: currentColor; font-size: 10px; }
+.flow-map .phase-name, .flow-map .role-name { font-size: 11px; font-weight: 600; }
+.flow-map .link line, .flow-map .link .end, .flow-map .link .start, .legend line { stroke: var(--link, currentColor); fill: none; stroke-width: 2; }
+.flow-map .link .start, .flow-map .link .end:not(.tick):not(.cross) { fill: var(--link, currentColor); }
+.flow-map .link .kind-word { fill: var(--link, currentColor); font-size: 9px; }
+.kind-consults { --link: #2563a8; }
+.kind-assigns { --link: #1d6f42; }
+.kind-answers { --link: #7a4fa3; }
+.kind-approves { --link: #8a6100; }
+.kind-rejects-back { --link: #b3261e; }
+.flow-list tr[hidden] { display: none; }
+@media (max-width: 40rem) {
+  .map-2d, .card-map .legend { display: none; }
+  /* The list is the phone's map: one line per link, "phase: from kind to". */
+  .flow-list thead, .flow-list td:nth-child(5) { display: none; }
+  .flow-list, .flow-list tbody { display: block; }
+  .flow-list tr { display: block; padding: 0.4rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+  .flow-list tr[hidden] { display: none; }
+  .flow-list td { display: inline; padding: 0 0.25rem 0 0; border: 0; }
+  .flow-list td:nth-child(1)::after { content: ":"; }
+  .flow-list td:nth-child(3) { font-weight: 700; }
+}
+.phase-strip { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0; margin: 0.5rem 0; }
+.phase-strip li { padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 1rem; opacity: 0.75; }
+.phase-strip li.current { opacity: 1; font-weight: 700; border-width: 3px; }

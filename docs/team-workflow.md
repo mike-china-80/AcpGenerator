@@ -136,6 +136,74 @@ When the Project Lead delegates a sub-task to a specialist:
   reference.
 - Keep credentials out of manifests and requests.
 
+## Flow of consultation and decision
+
+Who talks to whom, in which phase, and in which way. This table is the one declaration of that flow:
+the orchestration console draws its `Map` page from it and nothing else, so a row added here appears
+on the map. It restates what [AGENTS.md](../AGENTS.md) ("Team workflow", "Clarification loop",
+"Planning", "Implementation and previews", "Task branches and releases") and the profiles in
+`agents/` already say, and adds no rule. It is the declared flow, not a record of who talked in a run.
+
+- **Phases** are the framing of the request, the clarification loop, then the console's steps
+  (`plan`, `plan-review`, `approval`, `implement`, `review`, `validate`) and `delivery`.
+- **From** and **To** are a role of `agents/` (by id), `primary` (the primary thread, which talks to the
+  user and obtains approvals) or `operator` (the user).
+- **Kind** is one of `consults` (asks for a read-only opinion or hands over a finding), `assigns`
+  (hands a task), `answers`, `approves` and `rejects back`.
+
+| Phase | From | To | Kind | Source |
+| --- | --- | --- | --- | --- |
+| framing | primary | team_lead | assigns | AGENTS.md, Clarification loop, step 1 |
+| framing | team_lead | spec_specialist | consults | AGENTS.md, Clarification loop, step 2 |
+| framing | spec_specialist | team_lead | answers | AGENTS.md, Clarification loop, step 2 |
+| clarification | team_lead | analyst | assigns | AGENTS.md, Clarification loop, step 3 |
+| clarification | analyst | team_lead | consults | AGENTS.md, Clarification loop, step 3 |
+| clarification | team_lead | primary | consults | AGENTS.md, Clarification loop, step 4 |
+| clarification | primary | operator | consults | AGENTS.md, Clarification loop, step 4 |
+| clarification | operator | primary | answers | AGENTS.md, Clarification loop, step 4 |
+| clarification | primary | team_lead | answers | AGENTS.md, Clarification loop, step 4 |
+| clarification | team_lead | analyst | answers | AGENTS.md, Clarification loop, step 4 |
+| clarification | team_lead | operator_delegate | consults | AGENTS.md, Team workflow (operator decisions) |
+| clarification | operator_delegate | team_lead | answers | agents/operator_delegate.md, Rules 1 and 2 |
+| plan | team_lead | analyst | assigns | AGENTS.md, Planning (small, testable increments) |
+| plan | analyst | team_lead | answers | AGENTS.md, Planning |
+| plan | team_lead | ux_analyst | consults | AGENTS.md, Planning (user interaction) |
+| plan | team_lead | ui_designer | consults | AGENTS.md, Planning (after the UX analyst) |
+| plan-review | team_lead | analyst | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | architect | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | spec_specialist | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | dba_dwh_specialist | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | itso | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | developer | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | tester | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | team_lead | documentalist | consults | AGENTS.md, Planning (review by every specialist) |
+| plan-review | architect | spec_specialist | consults | AGENTS.md, Planning (pin findings into the requirements) |
+| plan-review | itso | spec_specialist | consults | AGENTS.md, Planning (pin findings into the requirements) |
+| plan-review | tester | spec_specialist | consults | AGENTS.md, Planning (pin findings into the requirements) |
+| approval | team_lead | primary | consults | AGENTS.md, Planning (present the reviewed plan) |
+| approval | primary | operator | consults | AGENTS.md, Team workflow (the primary thread obtains approvals) |
+| approval | operator | primary | approves | AGENTS.md, Planning (explicit approval of the plan) |
+| approval | primary | team_lead | approves | AGENTS.md, Planning (explicit approval of the plan) |
+| implement | team_lead | developer | assigns | AGENTS.md, Implementation and previews |
+| implement | developer | team_lead | answers | AGENTS.md, Implementation and previews |
+| implement | team_lead | documentalist | assigns | AGENTS.md, Documentation (one writer per task note) |
+| implement | documentalist | team_lead | answers | AGENTS.md, Documentation |
+| review | team_lead | tester | assigns | AGENTS.md, Task branches and releases, step 2 |
+| review | team_lead | itso | assigns | AGENTS.md, Task branches and releases, step 2 |
+| review | tester | team_lead | approves | AGENTS.md, Task branches and releases, step 2 |
+| review | itso | team_lead | approves | AGENTS.md, Task branches and releases, step 2 |
+| review | tester | team_lead | rejects back | AGENTS.md, Task branches and releases, step 2 |
+| review | itso | team_lead | rejects back | AGENTS.md, Task branches and releases, step 2 |
+| review | team_lead | developer | assigns | AGENTS.md, Task branches and releases, step 2 (correct the task) |
+| validate | team_lead | tester | assigns | AGENTS.md, Task branches and releases, step 4 (global work verified) |
+| validate | tester | team_lead | approves | AGENTS.md, Task branches and releases, step 4 |
+| delivery | team_lead | documentalist | assigns | AGENTS.md, Documentation (release document) |
+| delivery | documentalist | team_lead | answers | AGENTS.md, Documentation (release document) |
+| delivery | team_lead | spec_specialist | assigns | AGENTS.md, Team workflow (follow-up report of operator decisions) |
+| delivery | team_lead | primary | consults | AGENTS.md, Task branches and releases, step 4 (authorize remote publication) |
+| delivery | primary | operator | consults | AGENTS.md, Task branches and releases, step 4 |
+| delivery | operator | primary | approves | AGENTS.md, Task branches and releases, step 4 |
+
 ## Role gatekeeping
 
 Each role is the **gatekeeper** for one quality dimension: it does not let

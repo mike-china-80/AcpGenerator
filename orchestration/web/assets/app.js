@@ -2248,4 +2248,31 @@
       });
     });
   });
+
+  /* `R-OG-63.3`: the map and its list are filtered together by phase and by role. */
+  var mapPhase = document.getElementById("map-phase");
+  var mapRole = document.getElementById("map-role");
+  function applyMapFilter() {
+    var phase = mapPhase ? mapPhase.value : "";
+    var role = mapRole ? mapRole.value : "";
+    var total = 0;
+    var shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("tr.link[data-link]"), function (row) {
+      total += 1;
+      var keep = (!phase || row.getAttribute("data-phase") === phase) &&
+        (!role || row.getAttribute("data-from") === role || row.getAttribute("data-to") === role);
+      shown += keep ? 1 : 0;
+      if (keep) { row.removeAttribute("hidden"); } else { row.setAttribute("hidden", ""); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link]"), function (node) {
+      var keep = (!phase || node.getAttribute("data-phase") === phase) &&
+        (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role);
+      if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
+    });
+    var count = document.getElementById("map-count");
+    if (count) { text(count, shown + " of " + total + " links shown."); }
+  }
+  [mapPhase, mapRole].forEach(function (select) {
+    if (select) { select.addEventListener("change", applyMapFilter); }
+  });
 }());

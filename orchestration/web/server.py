@@ -36,7 +36,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, delivery, pins, projects, textsafe, transcripts, views
+from .. import bridge, delivery, flowmap, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -89,6 +89,7 @@ ROUTE_TABLE = (
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
     ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),
+    ("/map", ("HEAD", "GET"), "page:map", HTML_TYPE),
     ("/consult", ("HEAD", "GET"), "page:consult", HTML_TYPE),
     ("/consult/{id}", ("HEAD", "GET"), "page:consult_one", HTML_TYPE),
     ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
@@ -419,6 +420,7 @@ NAV_ITEMS = (
     ("/profiles", "Profiles"),
     ("/providers", "Providers"),
     ("/ollama", "Ollama"),
+    ("/map", "Map"),
 )
 
 # The four routes that carry the Auto-refresh toggle, and no other (`RD-88`, `R-OG-52.5`).
@@ -435,6 +437,7 @@ PAGE_TITLES = {
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
     "/launch": "Launch a run",
+    "/map": "Map",
     "/consult": "Consult a model",
     "/consult/{id}": "Consultation",
     "/questions": "Open questions",
@@ -838,6 +841,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + "</section>"
         # `R-OG-60.2`: the request comes before the steps.
         + request_card(run)
+        + flow_card(run_id, detail.get("current_step"))
         + '<section class="card card-steps" aria-labelledby="steps-title">'
         '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
@@ -859,6 +863,27 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def flow_card(run_id, current):
+    """The phases of the declared flow with this run's current one marked (`R-OG-63.3`)."""
+
+    flow = FLOW["flow"]
+    if flow is None:
+        strip = ""
+    else:
+        strip = '<ol class="phase-strip">' + "".join(
+            f'<li data-phase="{_escape(phase)}"'
+            + (' aria-current="step" class="current"' if phase == current else "")
+            + f'>{_escape(phase)}{" (this run is here)" if phase == current else ""}</li>'
+            for phase in flow["phases"]) + "</ol>"
+    sentence = (f"The current phase of this run is {_escape(current)}." if current
+                else "No step of this run is current.")
+    return (
+        '<section class="card card-flow" aria-labelledby="flow-title"><h2 id="flow-title">Flow</h2>'
+        f'<p data-field="flow-current">{sentence}</p>{strip}'
+        f'<p><a id="run-map-link" href="/map?run={_escape(run_id)}">Open the map for this run</a></p>'
+        "</section>")
 
 
 REQUEST_SHOWN_CHARS = 4000
@@ -2478,6 +2503,175 @@ def version_text():
     return _VERSION["text"]
 
 
+#: The declared flow, read once at start-up from `docs/team-workflow.md` (`R-OG-63.2`). A document
+#: that cannot be read leaves ``flow`` empty and ``error`` as the one sentence the page shows.
+FLOW = {"flow": None, "error": None}
+
+
+def load_flow(workspace):
+    try:
+        FLOW["flow"], FLOW["error"] = flowmap.load(workspace), None
+    except WorkflowError as exc:
+        FLOW["flow"], FLOW["error"] = None, str(exc)
+
+
+FLOW_DECLARED = (
+    "This is the declared flow, read from the table in docs/team-workflow.md. It is not a record "
+    "of who talked in a run."
+)
+#: One shape per kind of link, drawn beside its colour (`R-OG-63.3`): a word, a dash pattern and an end.
+KIND_DRAW = {
+    "consults": {"dash": "7 4", "end": "circle"},
+    "assigns": {"dash": "", "end": "arrow"},
+    "answers": {"dash": "2 4", "end": "arrow"},
+    "approves": {"dash": "", "end": "tick"},
+    "rejects back": {"dash": "10 3 2 3", "end": "cross"},
+}
+MAP_ROW_HEIGHT = 30
+MAP_LEFT = 150
+MAP_TOP = 44
+MAP_LANE = 22
+
+
+def map_geometry(flow):
+    """Where each phase column and role row sits, computed from the flow and nothing else."""
+
+    counts = {}
+    for row in flow["rows"]:
+        counts[row["phase"]] = counts.get(row["phase"], 0) + 1
+    x, columns = MAP_LEFT, {}
+    for phase in flow["phases"]:
+        width = max(110, counts.get(phase, 0) * MAP_LANE + 24)
+        columns[phase] = (x, width)
+        x += width
+    rows = {role: MAP_TOP + index * MAP_ROW_HEIGHT + MAP_ROW_HEIGHT // 2
+            for index, role in enumerate(flow["roles"])}
+    return columns, rows, x, MAP_TOP + len(flow["roles"]) * MAP_ROW_HEIGHT + 8
+
+
+def map_svg(flow, current=None, classes=None):
+    """The 2D map: phases left to right, roles top to bottom, one arrow per declared row.
+
+    ``classes`` maps a row number to its overlay class (`R-OG-64.2`); a row without one is drawn as
+    declared. The kind is drawn by a dash pattern and an end shape (named in the legend and in the
+    arrow's own title) as well as by a colour class; nothing is told by colour alone.
+    """
+
+    columns, rows, width, height = map_geometry(flow)
+    parts = [
+        f'<svg class="flow-map" viewBox="0 0 {width} {height}" role="img" '
+        f'aria-label="Map of the declared flow: {len(flow["rows"])} links between '
+        f'{len(flow["roles"])} roles in {len(flow["phases"])} phases. The same content is listed '
+        'below.">'
+    ]
+    for phase, (x, w) in columns.items():
+        mark = ' data-current="true"' if phase == current else ""
+        parts.append(
+            f'<g class="phase-col" data-phase="{_escape(phase)}"{mark}>'
+            f'<rect class="band" x="{x}" y="{MAP_TOP - 6}" width="{w}" height="{height - MAP_TOP + 2}"/>'
+            f'<text class="phase-name" x="{x + w // 2}" y="{MAP_TOP - 14}" text-anchor="middle">'
+            f'{_escape(phase)}{" (this run is here)" if phase == current else ""}</text></g>')
+    for role, y in rows.items():
+        parts.append(
+            f'<g class="role-row" data-role="{_escape(role)}">'
+            f'<line class="rule" x1="{MAP_LEFT - 8}" y1="{y}" x2="{width}" y2="{y}"/>'
+            f'<text class="role-name" x="{MAP_LEFT - 12}" y="{y + 4}" text-anchor="end">{_escape(role)}</text></g>')
+    lane = {}
+    for row in flow["rows"]:
+        x0, w = columns[row["phase"]]
+        index = lane.get(row["phase"], 0)
+        lane[row["phase"]] = index + 1
+        x = x0 + 14 + index * MAP_LANE
+        y1, y2 = rows[row["from"]], rows[row["to"]]
+        draw = KIND_DRAW[row["kind"]]
+        overlay = (classes or {}).get(row["n"], "")
+        direction = 1 if y2 > y1 else -1
+        end = y2 - direction * 2
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        shape = {
+            "arrow": f'<path class="end" d="M{x - 4} {end - direction * 8} L{x} {end} L{x + 4} {end - direction * 8} Z"/>',
+            "circle": f'<circle class="end" cx="{x}" cy="{end - direction * 3}" r="4"/>',
+            "tick": f'<path class="end tick" d="M{x - 5} {end - direction * 6} l4 {direction * 4} l7 {-direction * 9}"/>',
+            "cross": f'<path class="end cross" d="M{x - 4} {end - direction * 10} l8 {direction * 8} m-8 0 l8 {-direction * 8}"/>',
+        }[draw["end"]]
+        title = flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+        parts.append(
+            f'<g class="link kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
+            f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" '
+            f'data-from="{_escape(row["from"])}" data-to="{_escape(row["to"])}" '
+            f'data-kind="{_escape(row["kind"])}"><desc>{_escape(title)}</desc>'
+            f'<circle class="start" cx="{x}" cy="{y1}" r="3"/>'
+            f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{end}"{dash}/>{shape}'
+            '</g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def map_legend():
+    items = []
+    for kind, draw in KIND_DRAW.items():
+        cls = kind.replace(" ", "-")
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        end = {"arrow": "arrow end", "circle": "round end", "tick": "tick end",
+               "cross": "cross end"}[draw["end"]]
+        items.append(
+            f'<li class="kind-{cls}"><svg class="swatch" viewBox="0 0 40 10" aria-hidden="true">'
+            f'<line x1="2" y1="5" x2="38" y2="5"{dash}/></svg> <b>{_escape(kind)}</b>, {end}</li>')
+    return '<ul class="legend" aria-label="Kinds of link">' + "".join(items) + "</ul>"
+
+
+def map_list(flow, classes=None, words=None):
+    """The same content as a list: one line per row of the table (`R-OG-63.3`)."""
+
+    lines = []
+    for row in flow["rows"]:
+        overlay = (classes or {}).get(row["n"], "")
+        word = (words or {}).get(overlay, "")
+        lines.append(
+            f'<tr class="link{" " + overlay if overlay else ""}" data-link="{row["n"]}" '
+            f'data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
+            f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}">'
+            f'<td>{_escape(row["phase"])}</td><td>{_escape(row["from"])}</td>'
+            f'<td>{_escape(row["kind"])}</td><td>{_escape(row["to"])}</td>'
+            f'<td>{_escape(row["source"])}</td>'
+            + (f'<td>{_escape(word)}</td>' if words is not None else "") + "</tr>")
+    head = ("<th scope=\"col\">Phase</th><th scope=\"col\">From</th><th scope=\"col\">Link</th>"
+            "<th scope=\"col\">To</th><th scope=\"col\">Declared in</th>"
+            + ('<th scope="col">In this run</th>' if words is not None else ""))
+    return (f'<table class="flow-list" id="flow-list">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
+            + "\n".join(lines) + "\n</tbody>\n</table>")
+
+
+def map_filters(flow):
+    phases = "".join(f'<option value="{_escape(p)}">{_escape(p)}</option>' for p in flow["phases"])
+    roles = "".join(f'<option value="{_escape(r)}">{_escape(r)}</option>' for r in flow["roles"])
+    return (
+        '<p class="map-filters"><label for="map-phase">Phase</label> '
+        f'<select id="map-phase"><option value="">All phases</option>{phases}</select> '
+        '<label for="map-role">Role</label> '
+        f'<select id="map-role"><option value="">All roles</option>{roles}</select> '
+        '<span id="map-count" role="status" aria-live="polite"></span></p>')
+
+
+def render_map_page(authority, verdict, flow=None, error=None):
+    """The map of the declared flow, in 2D, with the same content as a list (`R-OG-63`)."""
+
+    if flow is None:
+        body = ('<section class="card"><h2>The flow cannot be drawn</h2>'
+                f'<p class="reason">{_escape(error or flowmap.REFUSAL_NO_SECTION)}</p></section>')
+    else:
+        body = (
+            '<section class="card card-map" aria-labelledby="map-title">'
+            '<h2 id="map-title">Who talks to whom, in which phase</h2>'
+            f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
+            + map_filters(flow) + map_legend()
+            + f'<div class="map-2d" id="map-2d">{map_svg(flow)}</div></section>'
+            '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
+            + map_list(flow) + "</section>"
+        )
+    return render_document(_template(), "/map", body, footer(aside_verdict(authority, verdict)))
+
+
 def footer(aside):
     return aside + f'<p class="version" id="version">{_escape(version_text())}</p>'
 
@@ -3226,6 +3420,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 roles=views_json.role_ids(self.server.profiles_dir),
             ))
             return
+        if target == "map":
+            self._send(200, render_map_page(
+                self.server.authority, self.server.verdict,
+                flow=FLOW["flow"], error=FLOW["error"]))
+            return
         if target in ("consult", "consult_one"):
             try:
                 reading = ReadOnlyStore(self.server.root)
@@ -3616,6 +3815,7 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     # with, so a file replaced under it cannot be mixed with this code.
     pin_assets()
     _VERSION["text"] = read_version()
+    load_flow(REPO_ROOT)
     service = None
     if start_service:
         service = bridge.serve_in_thread(root)

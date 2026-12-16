@@ -55,6 +55,7 @@ PAGES = (
     "/launch",
     "/consult",
     "/consult/{id}",
+    "/map",
 )
 
 #: The control-shaped elements, and only those (`RD-482`).
@@ -124,6 +125,8 @@ EXPECTED = {
     # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
     # the dialog's two buttons, the theme and the search) is 15; a consultation with two
     # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
+    # v2.9.3 (R-OG-63.3): the phase and role filters and the theme picker.
+    "/map": 3,
     "/consult": 14,
     "/consult/{id}": 7,
 }
