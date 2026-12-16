@@ -117,7 +117,7 @@ class NoWritableOpenerTests(unittest.TestCase):
         # the provider choice that writes its one `audit` row (`R-OG-22.1`). v2.9.2 adds
         # the fourth: the `launch-bugfix` audit row that names the launched answers
         # (`R-OG-56.3`); the launch reads the pending answers through the read-only opener.
-        self.assertEqual(len(calls_in(service, "Store")), 4, "one open per mutation path")
+        self.assertEqual(len(calls_in(service, "Store")), 6, "one open per mutation path")
         self.assertEqual(len(calls_in(service, "lock")), 2, "one run lock per mutation path")
         # The lock is the store's own, so the tier never names `worker_lock` and
         # the seam the check looks for stays where `state.py` declares it.
@@ -144,6 +144,7 @@ class RouteShapeTests(unittest.TestCase):
             mutating,
             [
                 "/api/catalogue/{id}/action",
+                "/api/consult",
                 "/api/flows",
                 "/api/ollama/models/{name}/action",
                 "/api/providers/{id}/action",
@@ -152,7 +153,7 @@ class RouteShapeTests(unittest.TestCase):
                 "/api/transcripts/rotate",
             ],
         )
-        self.assertEqual(len(mutating), 7)
+        self.assertEqual(len(mutating), 8)
 
     def test_every_hub_row_is_a_read(self):
         for row in server.ROUTE_TABLE:
@@ -194,9 +195,9 @@ class RouteShapeTests(unittest.TestCase):
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(len(writes), 7)
-        self.assertEqual(len(reads), 27)
-        self.assertEqual(len(server.ROUTE_TABLE), 34)
+        self.assertEqual(len(writes), 8)
+        self.assertEqual(len(reads), 30)
+        self.assertEqual(len(server.ROUTE_TABLE), 38)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

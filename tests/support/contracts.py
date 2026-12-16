@@ -24,7 +24,7 @@ RUN_PHASES = ("dev", "prod")
 # the route table's mutating rows. `S1-45` replaces the closed three by this
 # enumerated set: the v2.4.0 three, then the usage probe, the provider action and
 # the local model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`).
-MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue")
+MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult")
 
 # The seven provider cards of `R-OG-12.1` and the four usage windows of
 # `R-OG-12.4`, written independently of `orchestration.bridge` and
@@ -57,9 +57,9 @@ LAUNCH_ENV_KEYS = ("HOME", "LANG", "PATH", "PYTHONPATH", "SYSTEMROOT")
 # lines in the list of Part A section 4, seven of them under `orchestration/web/`,
 # seventeen outside it. Written independently of the text they count, so the
 # sentence that promises this regeneration has a row that can redden.
-AUTHORITY_MODULE_COUNT = 29
+AUTHORITY_MODULE_COUNT = 32
 AUTHORITY_WEB_MODULE_COUNT = 7
-AUTHORITY_OUTSIDE_MODULE_COUNT = 22
+AUTHORITY_OUTSIDE_MODULE_COUNT = 25
 
 # The findings this run's review register carries - `RF-1` to `RF-21` - and the
 # documents that must state every one of them (`VF-3`, `RS-332`): the register,
@@ -133,5 +133,5 @@ CONTROL_DOCUMENTS = ("/launch",)
 
 # The authority's own counts at the `v2.5.0` pin (`S1-48`): the amendment record's
 # last marker and the last requirement identifier.
-LAST_S1_ITEM = 64
+LAST_S1_ITEM = 65
 LAST_REQUIREMENT = "R-A-62"

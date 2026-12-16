@@ -26,6 +26,7 @@ SIGNATURES = [
     ("codex-app-server", re.compile(r"app-server-daemon|app-server.*--stdio|--stdio.*app-server|codex(\.exe)?\s+app-server", re.I)),
     ("codex-acp", re.compile(r"codex-acp", re.I)),
     ("vibe-acp", re.compile(r"vibe-acp(\.exe)?", re.I)),
+    ("agy-acp", re.compile(r"[/\\]agy(\.exe)?\s+acp(\s|$)", re.I)),
     ("acp-runtime", re.compile(r"acp-agents", re.I)),
     ("codex-cli", re.compile(r"[/\\]codex(\.exe)?([\s]|$)", re.I)),
     ("claude", re.compile(r"[/\\]claude(\.exe)?([\s]|$)", re.I)),

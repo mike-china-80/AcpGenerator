@@ -1040,9 +1040,9 @@ class DisabledControlTests(unittest.TestCase):
             probe=fixtures.contract_probe(),
         )
         buttons = re.findall(r'<button type="button" class="action"[^>]*>', body)
-        # Three per seeded model, two models; the card's own "Stop" is a fourth
-        # control, asserted just below.
-        self.assertEqual(len(buttons), 6)
+        # v2.9.3 (R-OG-60.3): two per reported model (Measure, Uninstall) and the one Download
+        # that names a model; the card's own "Stop" is another control, asserted just below.
+        self.assertEqual(len(buttons), 5)
         for button in buttons:
             with self.subTest(button=button):
                 self.assertIn("disabled", button)

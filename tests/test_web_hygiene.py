@@ -128,6 +128,7 @@ def forbidden_wrapping(text):
 
 
 #: One `overflow-x` carrier: the selector, and the value it declares.
+SCROLL_CARRIERS = ["main", "@media (max-width: 40rem)"]
 SCROLL_CARRIER = re.compile(r"([^{}]+)\{([^}]*)overflow-x:\s*([a-z]+)")
 
 
@@ -591,7 +592,10 @@ class WrapAndReflowTests(unittest.TestCase):
         self.assertEqual(forbidden_wrapping(CSS), [])
 
     def test_main_is_the_one_scroll_container(self):
-        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
+        """v2.9.3 (R-OG-60.4) changed this test: on a phone the tabs hold on one scrolling row,
+        so the phone media block is the one other declared carrier."""
+
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), SCROLL_CARRIERS)
         self.assertNotIn("overflow-x: hidden", CSS)
 
     def test_a_planted_nowrap_on_profile_text_reddens_the_scan(self):
@@ -606,9 +610,9 @@ class WrapAndReflowTests(unittest.TestCase):
         """`F20`: the plant runs the same function the shipped row runs."""
 
         planted = WITHOUT_COMMENTS + "\npre { overflow-x: auto; }\n"
-        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), ["main"])
+        self.assertEqual(scroll_carriers(WITHOUT_COMMENTS), SCROLL_CARRIERS)
         self.assertEqual(
-            scroll_carriers(planted), ["main", "pre"],
+            scroll_carriers(planted), SCROLL_CARRIERS + ["pre"],
             "a second carrier is named by the shipped scan itself",
         )
 

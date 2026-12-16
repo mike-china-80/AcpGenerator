@@ -31,9 +31,26 @@ class ControlCounter(HTMLParser):
         self.key, self.value = key, value
         self.count = 0
         self.before = None
+        # v2.9.3 (R-OG-60.1, R-OG-62.2): `Advanced` now sits before the launch control, and the
+        # per-step selectors are served hidden. A keyboard reaches neither a closed `<details>`
+        # nor a `hidden` element, so what they hold is not a control before the action. The
+        # counter follows the open elements that hide their content.
+        self.stack = []
+
+    def handle_endtag(self, tag):
+        while self.stack and self.stack[-1][0] == tag and tag in ("details", "fieldset"):
+            self.stack.pop()
+            break
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag in ("details", "fieldset"):
+            closed = tag == "details" and "open" not in attrs
+            self.stack.append((tag, closed or "hidden" in attrs))
+        if tag == "summary":
+            pass
+        elif any(hides for _tag, hides in self.stack) and tag in FOCUSABLE:
+            return
         if tag not in FOCUSABLE or "disabled" in attrs or attrs.get("type") == "hidden":
             return
         if self.before is None and attrs.get(self.key) == self.value:

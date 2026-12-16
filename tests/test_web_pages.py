@@ -53,6 +53,10 @@ DOCUMENTS = (
     ("/providers", "AI providers", True),  # R-OG-52.5: Auto-refresh on Providers
     ("/ollama", "Ollama", False),
     ("/launch", "Launch a run", False),
+    # v2.9.3 (R-OG-59): the consultation form and one consultation; no navigation link.
+    ("/map", "Map", False),  # v2.9.3 (R-OG-63.3): the declared flow, in the navigation
+    ("/consult", "Consult a model", False),
+    ("/consult/{id}", "Consultation", False),
 )
 
 HEADING = re.compile(r"<h([1-6])[ >]")
@@ -89,6 +93,9 @@ def live_documents():
 def fill(pattern, run_id):
     """The path a pattern names on a seeded root: a run id or the developer profile."""
 
+    if pattern == "/consult/{id}":
+        return "/consult/c0ffee000001"
+
     return (
         pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
         .replace("{step}", "plan")
@@ -114,7 +121,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 9)
+        self.assertEqual(len(DOCUMENTS), 12)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -464,6 +471,10 @@ class NoAnswerPathTests(unittest.TestCase):
                     self.assertEqual(body.count("<select"), 1, "the theme picker and no other select")
                     continue
                 self.assertNotIn('data-action="answer"', body, "only the Questions page answers")
+                if pattern in ("/consult", "/consult/{id}"):
+                    # v2.9.3 (R-OG-59): the consultation pages carry fields by design (a question,
+                    # the files to show, a finding's text); none of them answers a run's question.
+                    continue
                 if pattern in self.CONTROL_DOCUMENTS:
                     # The launch page carries fields by design, and its one
                     # answer-shaped field is the typed request, enabled since
@@ -475,16 +486,19 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertNotIn("<textarea", body)
                 # v2.9.0 (R-OG-47.3): the navigation's one search field is the only input;
                 # it asks nothing of the operator and answers nothing.
-                self.assertEqual(body.count('<input type="search" id="find"'), 1)
+                # v2.9.3 (R-OG-60.4): the run search is on the Runs page only.
+                self.assertEqual(body.count('<input type="search" id="find"'), 1 if pattern == "/" else 0)
                 # The Runs page adds the filter of its executions (R-OG-48.1): a search field.
-                self.assertEqual(body.count("<input"), 2 if pattern == "/" else 1,
+                self.assertEqual(body.count("<input"), 2 if pattern == "/" else (1 if pattern == "/ollama" else 0),  # the Ollama page's one model-name field (R-OG-60.3)
                                  "the search fields and no other input")
                 # One theme picker, plus the seven mode choices of `R-OG-22.1` on
                 # `/providers` - a mode is a provider choice, never an answer.
                 # The Runs page adds the filter by state of its executions (R-OG-48.1).
                 # R-OG-58.4 (v2.9.2): only an installed provider has a mode choice.
+                # R-OG-65.3 (v2.9.3): the Runs page adds the phone's sort picker.
+                # R-OG-63.3 (v2.9.3): the map adds its phase and role filters.
                 expected = (1 + body.count('<article class="card" ')
-                            if pattern == "/providers" else (2 if pattern == "/" else 1))
+                            if pattern == "/providers" else (3 if pattern == "/" else (4 if pattern == "/map" else 1)))
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")
@@ -498,7 +512,7 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertEqual(body.count('id="step-picker"'), 1)
         self.assertEqual(body.count('data-choice="agent"'), 5, "one agent per step")
         self.assertEqual(body.count('data-choice="model"'), 5, "one model per step")
-        self.assertEqual(body.count("<fieldset"), 7, "the flow, the picker and five steps")
+        self.assertEqual(body.count("<fieldset"), 8, "the flow, the pair, the picker and five steps")
         self.assertIn("<legend>Flow</legend>", body)
         for step in ("plan", "plan-review", "implement", "review", "validate"):
             self.assertIn(f'<label for="agent-{step}">Agent</label>', body)
@@ -555,6 +569,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 "/api/providers/{id}/action",
                 "/api/ollama/models/{name}/action",
                 "/api/catalogue/{id}/action",
+                "/api/consult",
             ],
         )
         for pattern in mutating:

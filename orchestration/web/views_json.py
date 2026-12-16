@@ -308,6 +308,14 @@ def escaped(value):
 
 
 #: The state words of one run that the overview counts together (`R-OG-48.1`, D6).
+def backends_kinds():
+    """The agent kinds a run can be driven by, from the one closed set (`R-OG-40.1`)."""
+
+    from .. import backends
+
+    return backends.AGENT_KINDS
+
+
 ACTIVE_STATES = ("running", "stop requested")
 FAILED_STATES = ("failed", "needs inspection")
 WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
@@ -374,7 +382,7 @@ def run_facts(store, run):
         attempt = store.attempt(at["current_attempt"]) if at["current_attempt"] else None
         attempt = attempt or {}
         agent = attempt.get("agent") or _get(at, "agent") or (
-            run["kind"] if run["kind"] in ("vibe", "codex", "claude") else None)
+            run["kind"] if run["kind"] in backends_kinds() else None)
         model = attempt.get("model") or _get(at, "model") or attempt.get("model_resolved")
     questions = len(store.questions(run["id"]))
     step_name = at["name"] if at is not None else None
@@ -418,6 +426,56 @@ def run_rank(fact):
     if fact["state"] in FAILED_STATES:
         return 1
     return 2 if fact["state"] == "completed" else 0
+
+
+#: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
+STATE_URGENCY = (
+    "needs inspection", "failed", "awaiting approval", views.WAITING_STATE, "running",
+    "stop requested", "pending", "stopped", "completed",
+)
+#: A cell that says only that it holds no value sorts after every value (`R-OG-65.2`).
+NO_VALUE_WORDS = ("", "none", "not recorded", "not finished", "-")
+#: The columns of the Runs list that sort, in column order, and the ones sorted by number.
+SORT_COLUMNS = (
+    ("state", "State"), ("run", "Run"), ("request", "Request"), ("step", "Step"),
+    ("agent", "Agent"), ("blocker", "Blocked by"), ("created", "Created"),
+    ("duration", "Duration"),
+)
+NUMERIC_SORT = ("state", "duration")
+#: `R-OG-65.1`: the order the page and the poll serve, before any column is chosen.
+DEFAULT_SORT = ("created", "descending")
+
+
+def state_urgency(fact):
+    """The urgency rank of a run: an open question counts as awaiting the operator."""
+
+    state = "awaiting approval" if fact["questions"] else fact["state"]
+    return STATE_URGENCY.index(state) if state in STATE_URGENCY else len(STATE_URGENCY)
+
+
+def sort_keys(fact):
+    """``{column: value}`` for the sort of the Runs list (`R-OG-65.2`), as strings.
+
+    The server writes them on the cells (`data-sort`) and the poll carries them, so the page
+    and the script sort by the same values: a duration by its seconds (``59 min 20 s`` before
+    ``1 h 5 min``), a date by its instant, the state by urgency; a missing value is ``""``.
+    """
+
+    def text(value):
+        value = str(value or "").strip().lower()
+        return "" if value in NO_VALUE_WORDS else value
+
+    duration = fact["duration"]
+    return {
+        "state": str(state_urgency(fact)),
+        "run": text(fact["id"]),
+        "request": text(fact["request"]),
+        "step": text(fact["step"]),
+        "agent": text(fact["agent"]),
+        "blocker": text(fact["blocker"]),
+        "created": text(fact["created"]),
+        "duration": "" if duration is None else str(int(duration)),
+    }
 
 
 def is_waiting(fact):
@@ -496,7 +554,7 @@ def activity_map(facts, selected_provider=None):
     for fact in facts:
         for step in fact["steps"]:
             agent = _get(step, "agent") or (
-                fact["kind"] if fact["kind"] in ("vibe", "codex", "claude") else None)
+                fact["kind"] if fact["kind"] in backends_kinds() else None)
             model = _get(step, "model")
             if not agent:
                 continue
@@ -576,11 +634,10 @@ def runs_data(store, provider=None):
     Activity Map (`R-OG-48.2`); nothing is written and nothing is simulated.
     """
 
-    # `R-OG-54.2`: running or waiting first, then failed, then completed, newest first in
-    # each; the page and the poll read this one order.
+    # `R-OG-65.1` (amending `R-OG-54.2`): newest created first whatever the state; the page and
+    # the poll read this one order, and the column sort of `R-OG-65.2` works on top of it.
     pairs = [(run, run_facts(store, run)) for run in store.list_runs()]
     pairs.sort(key=lambda pair: (pair[1]["created"] or "", pair[1]["id"]), reverse=True)
-    pairs.sort(key=lambda pair: run_rank(pair[1]))
     facts = [fact for _run, fact in pairs]
     rows = []
     for run, fact in pairs:
@@ -596,6 +653,7 @@ def runs_data(store, provider=None):
             "duration_text": fact["duration_text"],
             "questions": fact["questions"],
             "waiting": is_waiting(fact),
+            "sort": sort_keys(fact),
         })
     return facts, {
         "count": len(rows), "runs": rows,
@@ -718,7 +776,7 @@ def attempt_choice_text(attempt, step, run):
     """
 
     agent = attempt.get("agent") or step.get("agent") or (
-        run["kind"] if run is not None and run["kind"] in ("vibe", "codex", "claude") else None
+        run["kind"] if run is not None and run["kind"] in backends_kinds() else None
     )
     if not agent:
         return choice_text(None, attempt.get("model") or step.get("model"))
@@ -957,13 +1015,22 @@ def question_text(text):
 def pending_answers(store):
     """The answers not launched yet, masked, as the page lists them (`R-OG-56.2`)."""
 
-    return [{
+    items = [{
         "ref": item["ref"], "run_id": item["run_id"], "attempt_id": item["attempt_id"],
         "ordinal": item["ordinal"], "text": question_text(item["question"]),
         "choice": item["choice"], "choice_label": mask(item["choice_label"] or "") or None,
         "answer": mask(item["text"] or ""), "answered_at": item["answered_at"],
-        "answered_by": item["answered_by"],
+        "answered_by": item["answered_by"], "kind": "answer",
     } for item in store.pending_answers()]
+    # `R-OG-59.3`: a kept finding of a consultation joins the same list, with its source.
+    reader = getattr(store, "pending_findings", None)
+    for item in (reader() if reader else []):
+        items.append({
+            "ref": item["ref"], "kind": "finding", "consult_id": item["consult_id"],
+            "ordinal": item["ordinal"], "text": mask(item["text"]),
+            "source": mask(item["source"]), "answered_at": item["created"],
+        })
+    return items
 
 
 def questions(store, run_id):
@@ -1011,7 +1078,7 @@ def od_report(store):
                 # `R-OG-48.5`: the step and the agent that asked, beside the question.
                 "step": attempt.get("step") or NOT_RECORDED_WORD,
                 "agent": attempt.get("agent") or (
-                    run["kind"] if run["kind"] in ("vibe", "codex", "claude") else NOT_RECORDED_WORD),
+                    run["kind"] if run["kind"] in backends_kinds() else NOT_RECORDED_WORD),
                 "ordinal": question["ordinal"],
                 "attempt_id": question["attempt_id"],
                 "text": question_text(question["text"]),
@@ -1370,7 +1437,7 @@ def reading_summary(reading, slug):
 #: The provider whose stored usage an agent of the launch window shows (`R-OG-36.6`).
 #: The three clients this console drives itself; an agent outside the map shows
 #: `usage not reported`.
-AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai"}
+AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
 #: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
 USAGE_WARNING_PERCENT = 80
 #: `R-OG-58.2`: at or above this a window reads `almost exhausted`, at 100 `exhausted`.

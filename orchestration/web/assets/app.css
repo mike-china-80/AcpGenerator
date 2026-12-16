@@ -1488,8 +1488,7 @@ button:focus-visible {
   }
 
   .card-runs thead {
-    position: absolute;
-    left: -9999px;
+    display: none;
   }
 
   .card-runs table,
@@ -1799,4 +1798,138 @@ meter[data-level="critical"]::-moz-meter-bar {
 .card-runs td[data-field="agent"] {
   overflow-wrap: normal;
   word-break: keep-all;
+}
+
+footer .version {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* `R-OG-65`: the column headers are buttons that sort; a phone has no header and uses the picker. */
+.sort {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-block-size: 24px;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.sort:hover,
+.sort:focus-visible {
+  text-decoration: underline;
+}
+
+.sort:focus-visible {
+  outline: 2px solid var(--focus, currentColor);
+  outline-offset: 2px;
+}
+
+.sort .dir {
+  min-inline-size: 1ch;
+}
+
+.sort-picker {
+  display: none;
+  margin-bottom: var(--sp-2);
+}
+
+@media (max-width: 75rem) {
+  .sort-picker {
+    display: block;
+  }
+}
+
+.step-picker[hidden],
+.agent-pair[hidden] {
+  display: none;
+}
+
+/* v2.9.3 (R-OG-59): the consultation form. A hidden Send stays hidden whatever its button
+ * class sets, and the fields never run wider than the card on a phone. */
+.card-consult [hidden], .card-consult button[hidden] { display: none !important; }
+.card-consult fieldset { min-width: 0; }
+.card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
+.card-consult textarea { width: 100%; }
+.card-consult ul.checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.card-consult ul.checks li { margin: 0; }
+.finding h3 { font-size: 1rem; }
+.finding textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+ol.findings { padding-left: 1.25rem; }
+
+/* v2.9.3 (R-OG-60): a destructive action is marked by colour and by its sentence; a
+ * profile is drawn; the tabs hold on one scrolling row on a phone. */
+button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--danger, #b3261e); }
+.profile-text h3 { margin-block: 1.25rem 0.5rem; }
+.profile-text h4, .profile-text h5 { margin-block: 1rem 0.4rem; }
+.card-request pre.request { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+@media (max-width: 40rem) {
+  /* The tabs are the one scroll row other than the page (`R-OG-60.4`). */
+  nav ul { flex-wrap: nowrap; overflow-x: scroll; scroll-snap-type: x proximity; }
+  nav li { flex: 0 0 auto; scroll-snap-align: start; }
+}
+
+/* v2.9.3 (R-OG-63): the declared flow. Kind is a word, a dash pattern and an end shape as well
+ * as a colour. At 40 rem and below the list stands in for the drawing. */
+.map-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; margin: 0.5rem 0; }
+.legend .swatch { inline-size: 2.5rem; block-size: 0.6rem; vertical-align: middle; }
+.flow-map { inline-size: 100%; block-size: auto; display: block; }
+.flow-map [hidden] { display: none; }
+.flow-map .band { fill: none; stroke: currentColor; stroke-opacity: 0.12; }
+.flow-map [data-current="true"] .band { stroke-opacity: 0.6; stroke-width: 2; }
+.flow-map .rule { stroke: currentColor; stroke-opacity: 0.12; }
+.flow-map text { fill: currentColor; font-size: 10px; }
+.flow-map .phase-name, .flow-map .role-name { font-size: 11px; font-weight: 600; }
+.flow-map .link line, .flow-map .link .end, .flow-map .link .start, .legend line { stroke: var(--link, currentColor); fill: none; stroke-width: 2; }
+.flow-map .link .start, .flow-map .link .end:not(.tick):not(.cross) { fill: var(--link, currentColor); }
+.flow-map .link .kind-word { fill: var(--link, currentColor); font-size: 9px; }
+.kind-consults { --link: #2563a8; }
+.kind-assigns { --link: #1d6f42; }
+.kind-answers { --link: #7a4fa3; }
+.kind-approves { --link: #8a6100; }
+.kind-rejects-back { --link: #b3261e; }
+.flow-list tr[hidden] { display: none; }
+@media (max-width: 40rem) {
+  .map-2d, .card-map .legend { display: none; }
+  /* The list is the phone's map: one line per link, "phase: from kind to". */
+  .flow-list thead, .flow-list td:nth-child(5) { display: none; }
+  .flow-list, .flow-list tbody { display: block; }
+  .flow-list tr { display: block; padding: 0.4rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+  .flow-list tr[hidden] { display: none; }
+  .flow-list td { display: inline; padding: 0 0.25rem 0 0; border: 0; }
+  .flow-list td:nth-child(1)::after { content: ":"; }
+  .flow-list td:nth-child(3) { font-weight: 700; }
+}
+.phase-strip { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0; margin: 0.5rem 0; }
+.phase-strip li { padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 1rem; opacity: 0.75; }
+.phase-strip li.current { opacity: 1; font-weight: 700; border-width: 3px; }
+/* v2.9.3 (R-OG-64.2): a recorded run over the declared flow. */
+.flow-map .link.unused, .flow-list tr.unused { opacity: 0.45; }
+.flow-map .link .ring, .flow-map .link .box { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-list tr.undeclared td:last-child, .flow-list tr.used td:last-child { font-weight: 700; }
+
+/* v2.9.3 (R-OG-63.4): the 3D view, beside the 2D map, which stays the default. Nothing here
+ * animates: a turn is eased by the script only when motion is not reduced. */
+.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.map-3d-controls [hidden] { display: none; }
+.flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
+.flow-3d [hidden] { display: none; }
+.flow-3d .n3 circle { fill: currentColor; }
+.flow-3d .n3 text { fill: currentColor; }
+.flow-3d .n3:focus circle { stroke: currentColor; stroke-width: 3; }
+.flow-3d .link3 path { fill: none; stroke: var(--link, currentColor); stroke-width: 1.6; }
+.flow-3d .link3.used path { stroke-width: 3; }
+.flow-3d .link3.unused { opacity: 0.4; }
+.flow-3d .link3 .ring3, .flow-3d .link3 .box3 { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-list tr[data-focus="true"] { outline: 2px solid currentColor; }
+#node-detail { margin: 0.5rem 0; }
+@media (max-width: 40rem) {
+  .map-3d, .map-3d-controls { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-3d, .flow-3d * { transition: none; animation: none; }
 }

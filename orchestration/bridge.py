@@ -120,7 +120,7 @@ STATE_FILE_NAME = "state.sqlite3"
 #: Every action the served tier may ask for (`R-OG-10.6`, amended by `S1-45`):
 #: the three run-control families of v2.4.0, then the usage probe, the provider
 #: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
-ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue")
+ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult")
 
 #: The verbs run control admits (`R-OG-14.3`, and `fail` of `R-OG-57`).
 CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer")
@@ -661,7 +661,10 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
         action = request.get("action")
         if action not in ACTIONS:
             return {"code": BAD_REQUEST, "reason": "Unknown action."}
-        if action != "usage" and request.get("confirm") is not True:
+        # The usage read and the listing of a consultation spend nothing and send nothing, so
+        # they run without a click (`S1-50`, `R-OG-59.1`).
+        unconfirmed = action == "usage" or (action == "consult" and request.get("verb") == "plan")
+        if not unconfirmed and request.get("confirm") is not True:
             return {"code": DECLINED, "reason": "This action needs an explicit confirmation."}
         refusal = state_refusal(root)
         if refusal is not None:
@@ -679,6 +682,8 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
             return model_action(root, request)
         if action == "catalogue":
             return catalogue_action(root, request, spawn=spawn, resolve=resolve)
+        if action == "consult":
+            return consult_action(root, request, _workspace(workspace, root), spawn=spawn)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -1027,6 +1032,59 @@ def launch(root, request, workspace, spawn=None):
     return {"code": OK, "run": run_id, "phase": phase}
 
 
+CONSULT_VERBS = ("plan", "send", "finding")
+
+
+def consult_action(root, request, workspace, spawn=None):
+    """The three verbs of a consultation (`R-OG-59`): list what would leave, send, keep a finding.
+
+    ``plan`` sends nothing and writes nothing. ``send`` creates the consultation only when the
+    digest of the list the operator confirmed is the digest of the list as it stands, then runs
+    it in a child that outlives the request, so the caller never waits on a model.
+    ``finding`` keeps, drops or edits one finding. Every refusal is one fixed sentence.
+    """
+
+    from . import consult
+
+    verb = request.get("verb")
+    if verb not in CONSULT_VERBS:
+        return {"code": BAD_REQUEST, "reason": "Unknown consultation verb."}
+    try:
+        if verb == "plan":
+            listed = consult.plan(workspace, request)
+            return {"code": OK, "plan": {k: listed[k] for k in
+                                         ("agent", "model", "provider", "items", "digest", "summary")}}
+        if verb == "send":
+            authority = request.get("authority")
+            if not isinstance(authority, str) or not consult.AUTHORITY_PATTERN.match(authority):
+                return {"code": BAD_REQUEST, "reason": consult.REFUSAL_AUTHORITY}
+            store = Store(Path(root))
+            try:
+                consult_id = consult.create(store.db, workspace, request)
+            finally:
+                store.close()
+            spawn = subprocess.Popen if spawn is None else spawn
+            try:
+                child = spawn(
+                    [sys.executable, "-m", LAUNCH_MODULE, "consult-run", consult_id,
+                     "--authority", authority],
+                    cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, env=_environment())
+            except OSError:
+                return {"code": INTERNAL, "reason": "The consultation could not be started."}
+            threading.Thread(target=_drain, args=(child,), daemon=True).start()
+            return {"code": OK, "consultation": consult_id}
+        store = Store(Path(root))
+        try:
+            consult.set_finding(store.db, request.get("consultation"), request.get("ordinal"),
+                                state=request.get("state"), text=request.get("text"))
+        finally:
+            store.close()
+        return {"code": OK}
+    except WorkflowError as exc:
+        return {"code": BAD_REQUEST, "reason": str(exc)}
+
+
 #: `R-OG-56.3`: the bug-fix specification is a fixed template; only the recorded answers
 #: fill it, and the text is a file, never part of a command line.
 BUGFIX_INTRO = (
@@ -1038,8 +1096,9 @@ REFUSAL_ANSWERS_CHANGED = "The pending answers changed since the page was loaded
 REFUSAL_NO_IDENTITY = "Git has no identity to commit with; set user.name and user.email."
 
 
-def bugfix_text(stamp, pending):
-    """The bug-fix specification: one section per pending answer, in the order shown."""
+def bugfix_text(stamp, pending, findings=()):
+    """The bug-fix specification: one section per pending answer, in the order shown, then one
+    per kept finding of a consultation, each with its source (`R-OG-59.4`)."""
 
     lines = [f"# Bug-fix request {stamp}", "", BUGFIX_INTRO, ""]
     for number, item in enumerate(pending, 1):
@@ -1051,6 +1110,12 @@ def bugfix_text(stamp, pending):
             f"- Question: Q{item['ordinal']} {views_json.question_text(item['question'])}",
             f"- Choice: {choice}",
             f"- Text: {item['text'] or 'none'}", "",
+        ]
+    for number, item in enumerate(findings, 1):
+        lines += [
+            f"## Finding {number}", "",
+            f"- Source: {item['source']}",
+            f"- Finding: {views_json.mask(item['text'])}", "",
         ]
     return "\n".join(lines)
 
@@ -1066,13 +1131,14 @@ def bugfix_prepare(root, request, workspace):
     reading = reader.ReadOnlyStore(Path(root))
     try:
         pending = reading.pending_answers()
+        findings = reading.pending_findings()
     finally:
         reading.close()
-    if not pending:
+    if not pending and not findings:
         return {"code": BAD_REQUEST, "reason": REFUSAL_NO_ANSWER}
     refs = request.get("refs")
-    if refs is not None and (
-            not isinstance(refs, list) or sorted(map(str, refs)) != sorted(i["ref"] for i in pending)):
+    listed = [i["ref"] for i in pending] + [i["ref"] for i in findings]
+    if refs is not None and (not isinstance(refs, list) or sorted(map(str, refs)) != sorted(listed)):
         return {"code": BAD_REQUEST, "reason": REFUSAL_ANSWERS_CHANGED}
     if delivery.is_git_repository(workspace):
         git = delivery.default_git
@@ -1086,10 +1152,10 @@ def bugfix_prepare(root, request, workspace):
     stamp = time.strftime("%Y-%m-%d", time.gmtime()) + "-" + os.urandom(4).hex()
     branch = request.get("branch")
     return {
-        "request": dict(request, request=bugfix_text(stamp, pending), spec=None,
+        "request": dict(request, request=bugfix_text(stamp, pending, findings), spec=None,
                         branch=branch if branch not in (None, "") else f"task/bugfix-{stamp}"),
         "path": f"spec/bugfix/{stamp}.md",
-        "refs": [item["ref"] for item in pending],
+        "refs": listed,
     }
 
 
@@ -2182,6 +2248,10 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
         return _claude_listing_reading(
             spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
         )
+    if kind == "agy":
+        return _agy_listing_reading(
+            spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
+        )
     argv = AGENT_MODEL_COMMANDS.get(kind)
     if argv is None:
         return None, None, LISTING_NO_COMMAND
@@ -2261,6 +2331,63 @@ def _claude_models_of(output):
                 names.append(value.strip())
         return names
     return []
+
+
+#: `R-OG-61.2`: the models of `agy` are the ones its own session lists. The child gets the two
+#: requests of the handshake and then EOF - `initialize`, `session/new` - and never a prompt.
+def _agy_models_of(result):
+    """The model ids of the `session/new` result, projected by allowlist, or ``[]``.
+
+    Only ``models.availableModels[].modelId`` is read: the result also carries the account
+    tier and the session id, and none of that is kept.
+    """
+
+    listed = (result.get("models") or {}).get("availableModels") if isinstance(result, dict) else None
+    if not isinstance(listed, list):
+        return []
+    names = []
+    for entry in listed:
+        value = entry.get("modelId") if isinstance(entry, dict) else None
+        if isinstance(value, str) and value.strip() and value not in names:
+            names.append(value.strip())
+    return names
+
+
+def _agy_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,
+                         environ=None, home=None, command=None):
+    """``(models, exit_status, outcome)`` of the `agy` catalogue (`R-OG-61.2`).
+
+    The handshake of `agy acp` and nothing more: `initialize`, then, once it has answered,
+    `session/new`. A prompt is never sent. The two are sequential because the server answers
+    `session/new` with `Authentication required` when it arrives before `initialize` is done.
+    ``command`` is the test seam for a stub server.
+    """
+
+    from .acp import AcpClient, AcpTransport
+
+    if command is None:
+        resolver = resolve or (lambda name: executable_path(name, environ=environ, home=home))
+        executable = resolver("agy")
+        if not executable or not _spawnable(executable):
+            return None, None, LISTING_UNRESOLVED
+        command = [executable, "acp"]
+    scratch = tempfile.gettempdir()
+    try:
+        with AcpTransport(scratch, command, server_name="agy acp", env=_environment()) as transport:
+            client = AcpClient(transport)
+            client.request("initialize", {
+                "protocolVersion": 1,
+                "clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"},
+            }, timeout=timeout)
+            result = client.request("session/new", {"cwd": scratch, "mcpServers": []}, timeout=timeout)
+    except OSError:
+        return None, None, LISTING_FAILED
+    except WorkflowError as exc:
+        return None, None, LISTING_TIMEOUT if str(exc).startswith("Timed out") else LISTING_FAILED
+    models = _agy_models_of(result)
+    if not models:
+        return None, None, LISTING_EMPTY
+    return models, 0, LISTING_ANSWERED
 
 
 def _claude_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,

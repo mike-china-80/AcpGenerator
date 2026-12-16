@@ -53,12 +53,16 @@ QUERY_ONLY = 1
 # not a first-match. `transcript_path` is the tenth and is not in this tuple.
 READ_NAMES = (
     "attempt",
+    "consultation",
+    "consultations",
     "current",
+    "delegations",
     "directory",
     "history",
     "list_agents",
     "list_runs",
     "pending_answers",
+    "pending_findings",
     "questions",
     "run",
     "steps",
@@ -251,6 +255,30 @@ class ReadOnlyStore:
         """The answers not launched yet (`R-OG-56.2`): the writer's own reader on this connection."""
 
         return pending_answer_rows(self._db)
+
+    def pending_findings(self):
+        """The kept findings not launched yet (`R-OG-59.4`); none for a store of an earlier release."""
+
+        from .. import consult
+
+        return consult.pending_findings(self._db)
+
+    def delegations(self, run_id):
+        """One run's recorded delegations (`R-OG-64.1`); none for a store of an earlier release."""
+
+        from .. import delegations
+
+        return delegations.rows(self._db, run_id)
+
+    def consultations(self):
+        from .. import consult
+
+        return consult.list_consultations(self._db)
+
+    def consultation(self, consult_id):
+        from .. import consult
+
+        return consult.get(self._db, consult_id)
 
     def list_agents(self):
         return self._db.execute(

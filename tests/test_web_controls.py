@@ -53,6 +53,9 @@ PAGES = (
     "/providers",
     "/ollama",
     "/launch",
+    "/consult",
+    "/consult/{id}",
+    "/map",
 )
 
 #: The control-shaped elements, and only those (`RD-482`).
@@ -96,23 +99,36 @@ EXPECTED = {
     # confirmation dialog's two buttons; `/runs/{id}` 7 -> 8: its own `Mark failed`;
     # `/questions` 3 -> 10: per seeded question its options, `Save answer` and, for the
     # next bug-fix run, `Launch bug-fix run` and the dialog's two buttons (R-OG-56).
-    "/": 14,
-    "/runs/{id}": 8,
-    "/runs/{id}/steps/{step}": 2,
-    "/questions": 10,
-    "/profiles": 2,
-    "/profiles/{id}": 2,
+    # v2.9.3 (R-OG-65.2): `/` 14 -> 23: the eight sortable column headers are buttons and the
+    # phone's sort picker is one select.
+    # v2.9.3 (R-OG-60.4): the run search is on the Runs page only, so every other page loses
+    # the one search field of the navigation: -1 on each row below.
+    "/": 23,
+    "/runs/{id}": 7,
+    "/runs/{id}/steps/{step}": 1,
+    "/questions": 9,
+    "/profiles": 1,
+    "/profiles/{id}": 1,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
     # R-OG-52.5: the Auto-refresh toggle joins the page (26 + 1).
     # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
     # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
     # for seven installed providers; `expected_count` adds the installed ones.
-    "/providers": 6,
-    "/ollama": 5,
+    "/providers": 5,
+    # v2.9.3 (R-OG-60.3/60.4): -1 search, +2 for the name field and the one Download.
+    "/ollama": 6,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
-    "/launch": 53,
+    # v2.9.3 (R-OG-62.1): the form's one agent select, its model field and its Refresh join: 56.
+    "/launch": 55,
+    # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
+    # the dialog's two buttons, the theme and the search) is 15; a consultation with two
+    # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
+    # v2.9.3 (R-OG-63.3): the run, phase and role filters, the theme picker and the ten buttons of the 3D view.
+    "/map": 14,
+    "/consult": 14,
+    "/consult/{id}": 7,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of
@@ -131,14 +147,22 @@ VERBS_BY_ROUTE = {
     "/api/providers/{id}/action": ("test", "use", "mode"),
     "/api/ollama/models/{name}/action": ("measure", "download", "uninstall", "stop"),
     "/api/catalogue/{id}/action": ("refresh",),
+    # v2.9.3 (R-OG-59): list what leaves, send it once confirmed, keep or drop one finding.
+    "/api/consult": ("plan", "send", "finding"),
 }
 
 #: The script's own toggles, exempt by a declared reason (`RS-401`): the effect of each is
 #: script-side, so it has no route for the census to resolve. `auto-refresh` starts the
 #: poll; v2.9.2 adds the four state figures of the Runs page, which filter the list the
 #: page already holds (`R-OG-54.3`).
+#: v2.9.3 (R-OG-65.2) adds the eight sort buttons of the Runs headers, which reorder the list
+#: the page already holds.
 SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-failed",
-                  "filter-waiting")
+                  "filter-waiting", "sort-state", "sort-run", "sort-request", "sort-step",
+                  "sort-agent", "sort-blocker", "sort-created", "sort-duration",
+                  # v2.9.3 (R-OG-63.4): the 3D view's own controls act on the drawing in the page.
+                  "view-3d", "view-2d", "turn-left", "turn-right", "tilt-up", "tilt-down",
+                  "zoom-in", "zoom-out", "view-back", "view-reset")
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.
@@ -152,6 +176,8 @@ DEVELOPER = "developer"
 def fill(pattern, run_id):
     """The path a page pattern names on a seeded root."""
 
+    if pattern == "/consult/{id}":
+        return "/consult/c0ffee000001"
     if pattern.startswith("/profiles/"):
         return pattern.replace("{id}", DEVELOPER)
     return pattern.replace("{id}", run_id).replace("{step}", "plan")

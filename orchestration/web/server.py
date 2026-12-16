@@ -36,7 +36,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, projects, textsafe, transcripts, views
+from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -89,6 +89,9 @@ ROUTE_TABLE = (
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
     ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),
+    ("/map", ("HEAD", "GET"), "page:map", HTML_TYPE),
+    ("/consult", ("HEAD", "GET"), "page:consult", HTML_TYPE),
+    ("/consult/{id}", ("HEAD", "GET"), "page:consult_one", HTML_TYPE),
     ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
     ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
@@ -116,6 +119,7 @@ ROUTE_TABLE = (
     ("/api/providers/{id}/action", ("POST",), "mutate:provider", JSON_TYPE),
     ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
     ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
+    ("/api/consult", ("POST",), "mutate:consult", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -416,13 +420,16 @@ NAV_ITEMS = (
     ("/profiles", "Profiles"),
     ("/providers", "Providers"),
     ("/ollama", "Ollama"),
+    ("/map", "Map"),
 )
 
 # The four routes that carry the Auto-refresh toggle, and no other (`RD-88`, `R-OG-52.5`).
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 
 # A detail page marks its own section in the navigation.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
+# `R-OG-58.6` keeps the navigation as it is, so a consultation is reached from the Launch page.
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles",
+               "/consult": "/launch", "/consult/{id}": "/launch"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
@@ -430,6 +437,9 @@ PAGE_TITLES = {
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
     "/launch": "Launch a run",
+    "/map": "Map",
+    "/consult": "Consult a model",
+    "/consult/{id}": "Consultation",
     "/questions": "Open questions",
     "/profiles": "Role profiles",
     "/profiles/{id}": "Role profile",
@@ -531,8 +541,10 @@ def health_block(shell):
         ("Providers", "idle" if not providers or not providers[0] else "passed",
          NOT_RECORDED if not providers else f"{providers[0]} of {providers[1]} installed"),
         # Not probed on every page: a ring, and the figure the console recorded.
-        ("Ollama", "idle",
-         NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded"),
+        # `R-OG-60.3`: the Ollama page measures the state, and the header says what the page says.
+        ("Ollama", "idle" if shell.get("ollama_state") != "Enabled" else "passed",
+         shell["ollama_state"].lower() if shell.get("ollama_state") else
+         (NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded")),
     )
     rows = "".join(
         f'<li><span class="chip-shape" data-status="{status}"></span>'
@@ -632,7 +644,7 @@ def render_document(template, current, main, aside=""):
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
         .replace("{{ENV}}", environment_block(SHELL.get()))
         .replace("{{HEALTH}}", health_block(SHELL.get()))
-        .replace("{{FINDER}}", finder_block())
+        .replace("{{FINDER}}", finder_block() if current == "/" else "")
         .replace("{{NAV}}", nav_block(current, SHELL.get()))
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
@@ -827,7 +839,10 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + branch_line(run)
         + resume_line(detail)
         + "</section>"
-        '<section class="card card-steps" aria-labelledby="steps-title">'
+        # `R-OG-60.2`: the request comes before the steps.
+        + request_card(run)
+        + flow_card(run_id, detail.get("current_step"))
+        + '<section class="card card-steps" aria-labelledby="steps-title">'
         '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
@@ -848,6 +863,44 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def flow_card(run_id, current):
+    """The phases of the declared flow with this run's current one marked (`R-OG-63.3`)."""
+
+    flow = FLOW["flow"]
+    if flow is None:
+        strip = ""
+    else:
+        strip = '<ol class="phase-strip">' + "".join(
+            f'<li data-phase="{_escape(phase)}"'
+            + (' aria-current="step" class="current"' if phase == current else "")
+            + f'>{_escape(phase)}{" (this run is here)" if phase == current else ""}</li>'
+            for phase in flow["phases"]) + "</ol>"
+    sentence = (f"The current phase of this run is {_escape(current)}." if current
+                else "No step of this run is current.")
+    return (
+        '<section class="card card-flow" aria-labelledby="flow-title"><h2 id="flow-title">Flow</h2>'
+        f'<p data-field="flow-current">{sentence}</p>{strip}'
+        f'<p><a id="run-map-link" href="/map?run={_escape(run_id)}">Open the map for this run</a></p>'
+        "</section>")
+
+
+REQUEST_SHOWN_CHARS = 4000
+
+
+def request_card(run):
+    """The run's request, masked and escaped, before its steps (`R-OG-60.2`)."""
+
+    text = views_json.mask(run.get("request") or "") or ""
+    more = ""
+    if len(text) > REQUEST_SHOWN_CHARS:
+        text, more = text[:REQUEST_SHOWN_CHARS], '<p class="note">The request continues; this is its start.</p>'
+    return (
+        '<section class="card card-request" aria-labelledby="request-title">'
+        '<h2 id="request-title">Request</h2>'
+        f'<pre class="request" data-field="request">{_escape(text)}</pre>{more}</section>'
+    )
 
 
 def questions_line(run_id, count):
@@ -1119,25 +1172,70 @@ def _listed_projects(root):
         return []
 
 
-def launch_summary():
-    """What will run, before the control that runs it (`R-OG-48.4`).
+NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
-    The values are the form's own defaults; the script keeps them current as a field
-    changes, and nothing here is a value the form cannot send.
+
+def pair_words(agent, model):
+    """``agent · model`` as the run records it; an empty model is the agent's own choice."""
+
+    return f"{agent} \u00b7 " + (model if model else f"model chosen by {agent}")
+
+
+def steps_summary(choices):
+    """What each step will run, grouped when equal (`R-OG-62.3`): ``all five steps: claude · x``.
+
+    ``choices`` is ``[(step, agent, model)]`` in step order. The script writes the same words
+    (`updateLaunchSummary`), so the served page and the live page agree.
+    """
+
+    groups = {}
+    for step, agent, model in choices:
+        groups.setdefault((agent, model), []).append(step)
+    if len(groups) == 1:
+        (agent, model), steps = next(iter(groups.items()))
+        count = NUMBER_WORDS.get(len(steps), str(len(steps)))
+        return f"all {count} steps: {pair_words(agent, model)}"
+    return "; ".join(f"{', '.join(steps)}: {pair_words(agent, model)}"
+                     for (agent, model), steps in groups.items())
+
+
+def allowance_warning(full, used):
+    """The sentence naming a chosen agent with no allowance left, or ``""`` (`R-OG-60.1`)."""
+
+    hit = [name for name in full if name in used]
+    return f"Warning: {', '.join(hit)} has no allowance left in its current window." if hit else ""
+
+
+def launch_summary(steps_text, defaults, full=(), used=()):
+    """What will run, after `Advanced` and before the control that runs it (`R-OG-48.4`, `R-OG-60.1`).
+
+    Every value is the form's own default or its current value; the script keeps them current
+    as a field changes, and nothing here is a value the form cannot send. ``defaults`` holds
+    the developers-at-once default.
     """
 
     rows = (
         ("Request", "the spec file spec/orchestrator_gui.md", "summary-source"),
         ("Phase", "dev", "summary-phase"),
         ("Project", "the console's own checkout", "summary-project"),
+        ("Developers at once", str(defaults["max_parallel"]), "summary-parallel"),
+        ("Branch", "task/<id>, derived by the console from the request", "summary-branch"),
         ("Delivery", "merge and release at the end", "summary-deliver"),
-        ("Agents", "the defaults of each step", "summary-choices"),
+        ("Agent and model", steps_text, "summary-choices"),
     )
     items = "".join(
         f'<dt>{_escape(label)}</dt><dd data-summary="{key}">{_escape(value)}</dd>'
         for label, value, key in rows)
-    return ('<div class="summary" data-launch-summary role="group" aria-label="What will run">'
-            f'<h3>What will run</h3><dl>{items}</dl></div>')
+    warning = allowance_warning(full, used)
+    return ('<div class="summary" data-launch-summary role="group" aria-label="What will run"'
+            f' data-allowance-full="{_escape(",".join(full))}">'
+            f'<h3>What will run</h3><dl>{items}</dl>'
+            f'<p class="reason" data-allowance-warning role="status"{"" if warning else " hidden"}>'
+            f"{_escape(warning)}</p></div>")
+
+
+#: The developers working at once when the field is left alone (`R-OG-23.2`, `R-OG-62.1`).
+LAUNCH_MAX_PARALLEL = 20
 
 
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
@@ -1252,14 +1350,65 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             )
             + "</fieldset>"
         )
+    # `R-OG-62.2`: one agent and model for every step; the per-step selectors are served
+    # hidden and disabled, and `Same model for all steps` off reveals them.
     steps_field = (
-        '<fieldset class="step-picker" id="step-picker">'
+        '<fieldset class="step-picker" id="step-picker" hidden disabled>'
         "<legend>Agent and model per step</legend>"
-        '<p><label for="apply-to-all">Apply to all five steps</label> '
-        '<input type="checkbox" id="apply-to-all"></p>'
         + "".join(rows)
         + "</fieldset>"
     )
+    default_kind = views_json.step_agent(None, None, agents=agents)
+    default_catalogue = views_json.catalogue(root, default_kind) if (default_kind and root) else None
+    default_models = default_catalogue["models"] if default_catalogue else []
+    default_read = (default_catalogue["read_at"]
+                    if default_catalogue and default_catalogue["measured"] else "")
+    default_value = default_models[0] if len(default_models) == 1 else ""
+    pair_field = (
+        '<fieldset class="agent-pair" id="agent-pair">'
+        "<legend>Agent and model</legend>"
+        '<p><label for="agent-all">Agent</label> '
+        '<select id="agent-all" data-catalogue="all" data-pair="agent">'
+        + "".join(
+            f'<option value="{_escape(name)}"'
+            + ("" if available else " disabled")
+            + (" selected" if name == default_kind and available else "")
+            + ">" + _escape(name)
+            + (" (default)" if name == default_kind and available else "")
+            + ("" if available else f" - disabled: {_escape(reason)}")
+            + "</option>"
+            for name, available, reason in agents
+        )
+        + "</select></p>"
+        '<p><label for="model-all">Model</label> '
+        '<input type="text" id="model-all" data-pair="model" list="models-all"'
+        f' value="{_escape(default_value)}"'
+        f' placeholder="chosen by {_escape(default_kind or "the agent")}"></p>'
+        f'<datalist id="models-all">'
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_models)
+        + "</datalist>"
+        '<p class="catalogue" data-catalogue-for="all">'
+        + (
+            f"Read from {_escape(default_catalogue['source'])} at {_escape(default_read)}."
+            if default_read else
+            _escape(default_catalogue["reason"] if default_catalogue else "")
+        )
+        + "</p>"
+        + (
+            '<p><button type="button" class="action" data-action="refresh"'
+            f' data-scope="catalogue" data-name="{_escape(default_kind)}" data-step="all"'
+            f' data-route="/api/catalogue/{_escape(default_kind)}/action">Refresh models'
+            "</button></p>" if default_kind else ""
+        )
+        + '<p class="reason" data-default-pair>Default: '
+        + _escape(pair_words(default_kind or "the agent", default_value))
+        + " (default).</p>"
+        '<p><input type="checkbox" id="apply-to-all" checked> '
+        '<label for="apply-to-all">Same model for all steps</label></p>'
+        "</fieldset>"
+    )
+    steps_text = steps_summary([(step, default_kind, default_value)
+                                for step in views_json.launch_steps()])
     # `R-OG-20.6`: any role of `agents/` may carry its own pair, in a section that
     # is **closed on load** and reachable from the keyboard: a `<details>` with no
     # `open`, whose `<summary>` is the control the keyboard reaches, carrying the
@@ -1281,8 +1430,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</p>"
         for role in roles
     )
+    roles_field = ""
     if role_rows:
-        steps_field += (
+        roles_field = (
             '<details class="role-models" id="role-models">'
             "<summary>Models per role (optional, "
             '<span data-role-count="0">0</span> set)</summary>'
@@ -1311,7 +1461,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     )
     body = (
         '<section class="card card-launch" aria-labelledby="launch-title">'
-        '<h2 id="launch-title">Launch a run</h2>'
+        '<h2 id="launch-title">Request and defaults</h2>'
         '<p class="lede">One confirmed launch creates one run, and this window then '
         "follows it: its steps, its transcripts and its plan.</p>"
         '<fieldset class="launch-form" id="launch-form">'
@@ -1328,20 +1478,10 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
         "</fieldset>"
-        + service_note
-        + launch_summary()
-        + launch_button
-        + (
-            ""
-            if measured else
-            '<p class="reason">Disabled: no agent executable was found on this '
-            "machine, so no agent can be chosen.</p>"
-        )
-        + '<p id="launch-result" class="result" role="status"></p>'
-        + "</section>"
-        + usage_panel
-        + '<details class="card card-advanced" id="launch-advanced">'
-        "<summary>Advanced: project, branch, delivery, agent and model per step</summary>"
+        + pair_field
+        + steps_field
+        + '<details class="card-advanced" id="launch-advanced">'
+        "<summary>Advanced: project, branch, delivery, developers at once, models per role</summary>"
         '<div class="launch-options" id="launch-options">'
         "<h3>Options</h3>"
         # `R-OG-24.1`: the target is one of the listed projects, never a free path.
@@ -1354,7 +1494,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</select></p>"
         # `R-OG-23.2`: the number of developers working at once; empty means the default.
         '<p><label for="launch-max-parallel">Developers at once</label> '
-        '<input type="number" id="launch-max-parallel" min="1" value="20"></p>'
+        f'<input type="number" id="launch-max-parallel" min="1" value="{LAUNCH_MAX_PARALLEL}"></p>'
         # `R-OG-29`: checked by default; an unchecked box adds `--no-deliver` to the launch.
         '<p><input type="checkbox" id="launch-deliver" checked> '
         '<label for="launch-deliver">Deliver at the end</label></p>'
@@ -1369,8 +1509,22 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
         "</div>"
-        + steps_field
+        + roles_field
         + "</details>"
+        + service_note
+        # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
+        + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL},
+                         full=agents_without_allowance(agents, readings), used={default_kind})
+        + launch_button + consult_link()
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<p id="launch-result" class="result" role="status"></p>'
+        + "</section>"
+        + usage_panel
         + dialog_block()
     )
     return render_document(
@@ -1410,6 +1564,14 @@ def pending_block(pending):
 
     items = []
     for item in pending:
+        if item.get("kind") == "finding":
+            cid = _escape(item["consult_id"])
+            items.append(
+                f'<li class="answer finding-kept" data-pending-ref="{_escape(item["ref"])}">'
+                f'<dl><dt>Finding</dt><dd>{_escape(item["text"])}</dd>'
+                f'<dt>Source</dt><dd><a href="/consult/{cid}">{_escape(item["source"])}</a></dd></dl>'
+                f'<p class="note"><a href="/consult/{cid}">Drop it on the consultation page</a></p></li>')
+            continue
         run_id = _escape(item["run_id"])
         choice = (f'{_escape(item["choice"])}. {_escape(item["choice_label"] or "")}'
                   if item["choice"] is not None else "none")
@@ -1516,6 +1678,170 @@ def render_questions_page(store, authority, verdict):
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
 
 
+CONSULT_LEDE = (
+    "Ask any agent and model about the console. Nothing is sent until you have read what "
+    "leaves this machine, and which provider receives it, and confirmed it. The agent works "
+    "in a scratch folder in its read-only mode and writes nothing in the checkout; its answer "
+    "is kept as text and nothing in it is run."
+)
+def consult_link():
+    return ('<p class="note"><a id="consult-link" href="/consult">Consult a model about the '
+            "console</a></p>")
+
+
+def render_consult_page(store, authority, verdict, root=None, service=None):
+    """The consultation form and the list of earlier consultations (`R-OG-59.1`, `R-OG-59.3`)."""
+
+    from .. import consult
+
+    agents = views_json.launch_agents()
+    default_kind = views_json.step_agent(None, None, agents=agents)
+    models = (views_json.launch_models(default_kind)[0] or []) if default_kind else []
+    agent_options = "".join(
+        f'<option value="{_escape(name)}"' + ("" if available else " disabled")
+        + (" selected" if name == default_kind and available else "")
+        + f">{_escape(name)}" + ("" if available else f" - disabled: {_escape(reason)}")
+        + "</option>" for name, available, reason in agents)
+    page_boxes = "".join(
+        f'<li><input type="checkbox" id="consult-page-{_escape(name.lower())}"'
+        f' data-consult-page="{_escape(name)}"> '
+        f'<label for="consult-page-{_escape(name.lower())}">{_escape(name)}</label></li>'
+        for name, _path in consult.PAGES)
+    rows = "".join(
+        "<tr>"
+        f'<td><a href="/consult/{_escape(row["id"])}">{_escape(row["id"])}</a></td>'
+        f'<td>{time_cell(row["created"])}</td>'
+        f'<td>{_escape(row["agent"])} \u00b7 {_escape(row["served_model"] or row["model"] or "model chosen by the agent")}</td>'
+        f'<td>{_escape(row["status"])}</td><td>{_escape((row["question"] or "")[:120])}</td></tr>'
+        for row in store.consultations())
+    unavailable = ""
+    if service is not None and service[0] != SERVICE_AVAILABLE:
+        unavailable = (f'<p class="reason">Disabled: {_escape(service[1])} - sending needs the '
+                       "host-side write service.</p>")
+    body = (
+        '<section class="card card-consult" aria-labelledby="consult-title">'
+        '<h2 id="consult-title">Ask a model</h2>'
+        f'<p class="lede">{_escape(CONSULT_LEDE)}</p>'
+        '<fieldset class="consult-form" id="consult-form"><legend>Question</legend>'
+        '<p><label for="consult-agent">Agent</label> '
+        f'<select id="consult-agent">{agent_options}</select></p>'
+        '<p><label for="consult-model">Model</label> '
+        '<input type="text" id="consult-model" list="consult-models" value="" '
+        f'placeholder="chosen by {_escape(default_kind or "the agent")}">'
+        '<datalist id="consult-models">'
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in models)
+        + "</datalist></p>"
+        '<p><label for="consult-question">Question</label> '
+        '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
+        "</fieldset>"
+        '<fieldset class="consult-shown"><legend>What is shown to it</legend>'
+        "<p>Pages are sent as images, files as text with secrets masked. Show nothing, and only "
+        "the question is sent.</p>"
+        f'<ul class="checks">{page_boxes}</ul>'
+        + '<p><label for="consult-files">Repository files shown as text, one path per line '
+        "(under spec/, docs/ or agents/)</label><br>"
+        '<textarea id="consult-files" rows="3" maxlength="2000"></textarea></p>'
+        + '<p><input type="checkbox" id="consult-commands"> '
+        '<label for="consult-commands">Let the agent run a command it asks for (otherwise every '
+        "request is refused and recorded)</label></p></fieldset>"
+        + unavailable
+        + '<p class="card-action"><button type="button" class="consult" id="consult-plan"'
+        ' data-action="plan" data-scope="consult" data-route="/api/consult">'
+        "List what will be sent</button></p>"
+        '<div class="summary" id="consult-listing" role="status" aria-live="polite" hidden></div>'
+        '<p class="card-action"><button type="button" class="action primary" id="consult-send"'
+        ' data-action="send" data-scope="consult" data-route="/api/consult" hidden>'
+        "Send</button></p>"
+        '<p id="consult-result" class="result" role="status"></p></section>'
+        '<section class="card" aria-labelledby="consult-past-title">'
+        '<h2 id="consult-past-title">Earlier consultations</h2>'
+        + (
+            "<table>\n<thead>\n<tr><th scope=\"col\">Consultation</th><th scope=\"col\">Asked</th>"
+            '<th scope="col">Agent and model</th><th scope="col">Status</th>'
+            '<th scope="col">Question</th></tr>\n</thead>\n<tbody>\n' + rows + "\n</tbody>\n</table>"
+            if rows else '<p class="empty">No consultation yet.</p>')
+        + "</section>" + dialog_block()
+    )
+    return render_document(_template(), "/consult", body, footer(aside_verdict(authority, verdict)))
+
+
+def finding_block(consult_id, finding, launched):
+    """One finding: its text, its state in words, and the three controls (`R-OG-59.3`)."""
+
+    ordinal = _escape(finding["ordinal"])
+    state = finding["state"]
+    words = {"open": "not decided", "kept": "kept", "dropped": "dropped"}[state]
+    controls = ""
+    if not launched:
+        route = 'data-route="/api/consult" data-scope="consult"'
+        controls = (
+            f'<p><label for="finding-{ordinal}">Text of this finding</label> '
+            f'<textarea id="finding-{ordinal}" rows="3" maxlength="4000" data-finding-text>'
+            f'{_escape(finding["text"])}</textarea></p>'
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-state="kept">Keep</button> '
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-state="dropped">Drop</button> '
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-save="text">Save text</button>'
+        )
+    else:
+        controls = f'<p class="note">{_escape(finding["text"])}</p>'
+    return (
+        f'<li class="finding" data-finding="{ordinal}" data-state="{_escape(state)}">'
+        f'<h3>Finding {ordinal} <span class="state" data-finding-state>{_escape(words)}</span>'
+        f'{" (launched)" if launched else ""}</h3>{controls}</li>'
+    )
+
+
+def render_consultation_page(store, consult_id, authority, verdict):
+    """One consultation: what was asked and shown, the answer as text, and its findings."""
+
+    from .. import consult
+
+    found = store.consultation(consult_id)
+    if found is None:
+        raise views.WorkflowError("Unknown consultation.")
+    launched = views_json_launched(store)
+    shown = "".join(
+        f"<li>{_escape(item['kind'])}: {_escape(item['name'])}</li>" for item in found["shown"]
+    ) or "<li>nothing but the question</li>"
+    commands = "".join(
+        f"<li>{'allowed' if item.get('allowed') else 'refused'}: <code>{_escape(item.get('command'))}</code></li>"
+        for item in found["permissions"]) or "<li>none asked</li>"
+    answer = (f'<pre class="answer">{_escape(found["answer"])}</pre>' if found["answer"]
+              else f'<p class="empty">{_escape(found["error"] or "No answer yet: the consultation is " + found["status"] + ".")}</p>')
+    findings = "".join(
+        finding_block(found["id"], f, consult.finding_ref(found["id"], f["ordinal"]) in launched)
+        for f in found["findings"])
+    body = (
+        f'<p><a href="/consult">Back to the consultations</a></p>'
+        f'<section class="card" aria-labelledby="one-title"><h2 id="one-title">Consultation '
+        f'{_escape(found["id"])}</h2><dl class="facts">'
+        f'<dt>Agent</dt><dd>{_escape(found["agent"])}</dd>'
+        f'<dt>Model asked</dt><dd>{_escape(found["model"] or "model chosen by " + found["agent"])}</dd>'
+        f'<dt>Model served</dt><dd>{_escape(found["served_model"] or "not recorded")}</dd>'
+        f'<dt>Asked</dt><dd>{time_cell(found["created"])}</dd>'
+        f'<dt>Status</dt><dd>{_escape(found["status"])}</dd></dl>'
+        f'<h3>Question</h3><pre class="answer">{_escape(found["question"])}</pre>'
+        f'<h3>What was shown</h3><ul>{shown}</ul>'
+        f'<h3>Commands the agent asked for</h3><ul>{commands}</ul>'
+        f'<h3>Answer</h3>{answer}</section>'
+        '<section class="card" aria-labelledby="findings-title"><h2 id="findings-title">Findings</h2>'
+        '<p class="lede">Keep or drop each finding and edit its text. Kept findings join the next '
+        'bug-fix run, listed on the <a href="/questions">Questions</a> page with the answers.</p>'
+        f'<ol class="findings">{findings or "<li class=\"empty\">No finding.</li>"}</ol>'
+        '<p class="note" role="status" data-action-status></p></section>'
+    )
+    return render_document(_template(), "/consult/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def views_json_launched(store):
+    from .. import consult
+
+    return consult.launched_refs(store._db)
+
+
 def render_profiles_page(directory, authority, verdict, authority_file=None):
     """Every profile, read-only, with the dimension it gates (`R-OG-7.1`)."""
 
@@ -1544,14 +1870,122 @@ def render_profiles_page(directory, authority, verdict, authority_file=None):
     )
 
 
+INLINE_MARKDOWN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*")
+
+
+def markdown_inline(text):
+    """Escaped text with `code`, **bold** and *italic* drawn; every other character is text."""
+
+    out, last = [], 0
+    for match in INLINE_MARKDOWN.finditer(text):
+        out.append(_escape(text[last:match.start()]))
+        code, bold, italic = match.groups()
+        if code is not None:
+            out.append(f"<code>{_escape(code)}</code>")
+        elif bold is not None:
+            out.append(f"<strong>{_escape(bold)}</strong>")
+        else:
+            out.append(f"<em>{_escape(italic)}</em>")
+        last = match.end()
+    out.append(_escape(text[last:]))
+    return "".join(out)
+
+
+def markdown_blocks(text, first_level=3):
+    """The profile's Markdown as safe HTML: headings, paragraphs, lists, tables and code.
+
+    No link, image or raw HTML is drawn: a line the grammar does not know is a paragraph of
+    escaped text. The page keeps its heading order (`first_level` is the level of `##`).
+    """
+
+    lines, out, paragraph, items, kind, code = text.splitlines(), [], [], [], None, None
+    table = []
+
+    def flush():
+        nonlocal paragraph, items, kind, table
+        if paragraph:
+            out.append("<p>" + markdown_inline(" ".join(paragraph)) + "</p>")
+        if items:
+            out.append(f"<{kind}>" + "".join(f"<li>{markdown_inline(i)}</li>" for i in items) + f"</{kind}>")
+        if table:
+            rows = [[c.strip() for c in row.strip().strip("|").split("|")] for row in table]
+            rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r if c)]
+            if rows:
+                head, body = rows[0], rows[1:]
+                out.append(
+                    "<table>\n<thead>\n<tr>" + "".join(f'<th scope="col">{markdown_inline(c)}</th>' for c in head)
+                    + "</tr>\n</thead>\n<tbody>\n"
+                    + "\n".join("<tr>" + "".join(f"<td>{markdown_inline(c)}</td>" for c in row) + "</tr>"
+                                for row in body) + "\n</tbody>\n</table>")
+        paragraph, items, kind, table = [], [], None, []
+
+    for line in lines:
+        if code is not None:
+            if line.strip().startswith("```"):
+                out.append("<pre><code>" + _escape("\n".join(code)) + "</code></pre>")
+                code = None
+            else:
+                code.append(line)
+            continue
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            flush()
+            code = []
+            continue
+        heading = re.match(r"^(#{2,6})\s+(.*\S)\s*$", stripped)
+        if heading:
+            flush()
+            level = min(6, first_level + len(heading.group(1)) - 2)
+            out.append(f"<h{level}>{markdown_inline(heading.group(2))}</h{level}>")
+            continue
+        bullet = re.match(r"^(?:[-*]|\d{1,3}[.)])\s+(.*\S)\s*$", stripped)
+        if bullet:
+            if paragraph or table:
+                flush()
+            want = "ol" if re.match(r"^\d", stripped) else "ul"
+            if kind not in (None, want):
+                flush()
+            kind = want
+            items.append(bullet.group(1))
+            continue
+        if stripped.startswith("|"):
+            if paragraph or items:
+                flush()
+            table.append(stripped)
+            continue
+        if not stripped:
+            flush()
+            continue
+        if items and line.startswith(" "):
+            items[-1] += " " + stripped
+            continue
+        if table or items:
+            flush()
+        paragraph.append(stripped)
+    if code is not None:
+        out.append("<pre><code>" + _escape("\n".join(code)) + "</code></pre>")
+    flush()
+    return "\n".join(out)
+
+
 def render_profile_page(directory, profile_id, authority, verdict, authority_file=None):
-    """One profile's full text, escaped, with no control of any kind (`R-OG-7.2`, `7.5`)."""
+    """One profile, rendered: its name as title, a way back, its text as Markdown (`R-OG-60.2`).
+
+    The text is escaped before it is drawn and nothing in it is a control (`R-OG-7.2`, `7.5`).
+    """
 
     profile = views_json.profile_text(directory, profile_id)
+    text = profile["text"]
+    title = profile["id"]
+    first = re.match(r"^\s*#\s+(.*\S)\s*$", text.splitlines()[0]) if text.strip() else None
+    if first:
+        title = first.group(1)
+        text = "\n".join(text.splitlines()[1:])
     body = (
-        f"<h2>{_escape(profile['id'])}</h2>"
+        '<p><a id="profiles-back" href="/profiles">Back to the profiles</a></p>'
+        f"<h2>{_escape(title)}</h2>"
         f"<p>Gates the {_escape(profile['dimension'])} dimension.</p>"
-        f"<pre>{_escape(profile['text'])}</pre>"
+        f'<div class="profile-text">{markdown_blocks(text)}</div>'
     )
     return render_document(
         _template(), "/profiles/{id}", body,
@@ -1613,7 +2047,7 @@ def action_route(kind, name, scope="provider"):
     return ""
 
 
-def action_control(kind, name, label, service, size="", scope="provider"):
+def action_control(kind, name, label, service, size="", scope="provider", destructive=False):
     """One provider or model control: a button that acts, or a disabled one.
 
     A control that cannot act is a disabled `<button>` followed by its reason in
@@ -1627,7 +2061,7 @@ def action_control(kind, name, label, service, size="", scope="provider"):
     state, reason = service
     size_attr = f' data-size="{_escape(size)}"' if size else ""
     attributes = (
-        f' class="action" data-action="{_escape(kind)}"'
+        f' class="action" data-action="{_escape(kind)}"{" data-destructive=" + chr(34) + "true" + chr(34) if destructive else ""}'
         f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
         f' data-route="{_escape(action_route(kind, name, scope))}"'
     )
@@ -1682,6 +2116,22 @@ def usage_window_line(window):
         f"{marker}"
         f"{_reset_text(window)}</p>"
     )
+
+
+def agents_without_allowance(agents, readings):
+    """The agents whose most consumed window is at 100 percent or more (`R-OG-60.1`).
+
+    Read from the stored readings only: a load of the Launch page starts no child.
+    """
+
+    full = []
+    for name, _available, _reason in agents:
+        slug = views_json.AGENT_PROVIDER.get(name)
+        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
+        best = views_json.most_consumed_window(summary) if summary else None
+        if best is not None and best[1] >= 100:
+            full.append(name)
+    return full
 
 
 def agent_usage_panel(agents, readings):
@@ -1927,16 +2377,44 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
     service = SERVICE_DISABLED if service is None else service
     card = views_json.ollama(snapshot, measured, probe)
     gate = ollama_gate(service, card)
+    # `R-OG-60.3`: the header's Ollama item is the page's own state, not the recorded count.
+    shell = dict(SHELL.get() or {})
+    shell["ollama_state"] = "Enabled" if card["enabled"] else "Disabled"
+    token = SHELL.set(shell)
+    try:
+        return _render_ollama(card, gate, authority, verdict)
+    finally:
+        SHELL.reset(token)
+
+
+def pull_control(gate):
+    """Download a model that is not installed yet, by the name typed (`R-OG-60.3`)."""
+
+    state, reason = gate
+    disabled = "" if state == SERVICE_AVAILABLE else " disabled"
+    note = "" if state == SERVICE_AVAILABLE else f'<span class="reason">Disabled: {_escape(reason)}</span>'
+    return (
+        '<p><label for="model-pull-name">Download a model that is not installed</label> '
+        '<input type="text" id="model-pull-name" placeholder="name:tag" maxlength="200"> '
+        '<button type="button" class="action" data-action="download" data-scope="model"'
+        ' data-name="" data-name-from="model-pull-name"'
+        f' data-route="{_escape(action_route("download", "{name}", "model"))}"{disabled}>'
+        f"Download</button>{note}</p>"
+    )
+
+
+def _render_ollama(card, gate, authority, verdict):
     rows = []
     for model in card["models"]:
-        controls = " ".join((
+        # `R-OG-60.3`: a model Ollama reports is installed, so it offers no Download; one
+        # recorded earlier and not reported on this load keeps the control.
+        controls = " ".join(part for part in (
             action_control("measure", model["name"], "Measure", gate, scope="model"),
-            action_control(
-                "download", model["name"], "Download", gate, model["size"],
-                scope="model",
-            ),
-            action_control("uninstall", model["name"], "Uninstall", gate, scope="model"),
-        ))
+            None if card["enabled"] else action_control(
+                "download", model["name"], "Download", gate, model["size"], scope="model"),
+            action_control("uninstall", model["name"], "Uninstall", gate, scope="model",
+                           destructive=True),
+        ) if part)
         rows.append(
             "<tr>"
             f"<td>{_escape(model['name'])}</td>"
@@ -1969,7 +2447,7 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
         f'data-name="ollama" data-route="{_escape(action_route("stop", "ollama", "model"))}"'
         ' disabled>Stop</button>'
         '<span class="reason">Disabled: stopping the local model needs a live '
-        "container, deferred with R-OG-14.5 (RS-01); the models are kept.</span></p>"
+        "container, which this build does not manage; the models are kept.</span></p>"
         "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Model</th><th scope="col">Size</th>'
         '<th scope="col">Quantization</th><th scope="col">Scope</th>'
@@ -1977,7 +2455,10 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No model reported.</td></tr>')
         + "\n</tbody>\n</table>"
-        '<p class="model-result" id="model-result"></p>'
+        '<p class="note">Uninstall deletes the model from this machine; Measure and the '
+        "other actions change nothing on disk.</p>"
+        + pull_control(gate)
+        + '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
         "<p>A model that answers with a native tool call can serve agent runs through "
         "OpenCode. A model that answers in text is limited to Discussions and cannot be "
@@ -2001,8 +2482,449 @@ def aside_verdict(authority, verdict):
     return f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
 
 
+#: The release version the footer shows (`R-OG-66`), read once at start-up like the page files.
+VERSION_UNKNOWN = "Version unknown"
+_VERSION = {"text": None}
+
+
+def read_version(workspace=None):
+    """``Version vX.Y.Z`` from the first row of the version table, else ``Version unknown``."""
+
+    try:
+        found = delivery.spec_release(REPO_ROOT if workspace is None else workspace)
+    except (OSError, ValueError):
+        found = None
+    return f"Version {found}" if found else VERSION_UNKNOWN
+
+
+def version_text():
+    if _VERSION["text"] is None:
+        _VERSION["text"] = read_version()
+    return _VERSION["text"]
+
+
+#: The declared flow, read once at start-up from `docs/team-workflow.md` (`R-OG-63.2`). A document
+#: that cannot be read leaves ``flow`` empty and ``error`` as the one sentence the page shows.
+FLOW = {"flow": None, "error": None}
+
+
+def load_flow(workspace):
+    try:
+        FLOW["flow"], FLOW["error"] = flowmap.load(workspace), None
+    except WorkflowError as exc:
+        FLOW["flow"], FLOW["error"] = None, str(exc)
+
+
+FLOW_DECLARED = (
+    "This is the declared flow, read from the table in docs/team-workflow.md. It is not a record "
+    "of who talked in a run."
+)
+#: One shape per kind of link, drawn beside its colour (`R-OG-63.3`): a word, a dash pattern and an end.
+KIND_DRAW = {
+    "consults": {"dash": "7 4", "end": "circle"},
+    "assigns": {"dash": "", "end": "arrow"},
+    "answers": {"dash": "2 4", "end": "arrow"},
+    "approves": {"dash": "", "end": "tick"},
+    "rejects back": {"dash": "10 3 2 3", "end": "cross"},
+}
+MAP_ROW_HEIGHT = 30
+MAP_LEFT = 150
+MAP_TOP = 44
+MAP_LANE = 22
+
+
+#: What `R-OG-64.2` draws over a declared link, by shape as well as by word: a ring at the start of a
+#: link that was used, a square at the start of a link used and not declared, and a faded link
+#: (nothing added) for one declared and not used.
+OVERLAY_MARK = {
+    "used": '<circle class="ring" cx="{x}" cy="{y}" r="7"/>',
+    "undeclared": '<rect class="box" x="{x}" y="{y}" width="12" height="12" transform="translate(-6 -6)"/>',
+}
+OVERLAY_WORDS = {
+    "used": "declared and used",
+    "unused": "declared, not used",
+    "undeclared": "used, not declared",
+}
+NO_RUN_SENTENCE = ("No run is chosen, so this map is the declared flow and nothing more: it says "
+                   "nothing about who talked in any run.")
+SENTENCE_RECORDED = "Recorded while this run ran: {n} delegation{s}."
+SENTENCE_TRANSCRIPT = ("Read from the transcript: this run predates the record of delegations, so "
+                       "{n} delegation{s} {were} read back from its transcripts.")
+SENTENCE_NONE_REPORTED = ("The agent of this run reported no delegation. That is what it reported, "
+                          "not proof that nobody was consulted.")
+SENTENCE_NO_SOURCE = ("This run predates the record of delegations and its transcripts are no longer "
+                      "present, so the map cannot say who was consulted.")
+SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report delegations, so the map "
+                           "cannot say who was consulted.")
+
+
+def overlay_flow(flow, records):
+    """The declared flow with a recorded run laid over it (`R-OG-64.2`).
+
+    Returns ``(flow, classes, counts)``: ``flow`` is a copy that also holds one row per link that
+    was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
+    ``undeclared``; ``counts`` maps a row number to how many records it matched. A record whose
+    role is not a role of the table is drawn on a row named ``unidentified``.
+    """
+
+    out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
+    declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
+    classes, counts, extra = {}, {}, {}
+    for record in records:
+        key = (record["phase"], record["delegator"], record["target"])
+        if key in declared:
+            number = declared[key]
+            classes[number] = "used"
+        else:
+            if key not in extra:
+                for end in (key[1], key[2]):
+                    if end not in out["roles"]:
+                        out["roles"].append(end)
+                if key[0] not in out["phases"]:
+                    out["phases"].append(key[0])
+                number = len(out["rows"]) + 1
+                out["rows"].append({"n": number, "phase": key[0], "from": key[1], "to": key[2],
+                                    "kind": "assigns", "source": "recorded in this run"})
+                extra[key] = number
+                classes[number] = "undeclared"
+            number = extra[key]
+        counts[number] = counts.get(number, 0) + 1
+    for row in out["rows"]:
+        classes.setdefault(row["n"], "unused")
+    return out, classes, counts
+
+
+def run_overlay(store, root, run_id, roles):
+    """What the map says of one run: the records, where they come from, and the sentence.
+
+    The three cases the operator must be able to tell apart: records kept while the run ran, records
+    read back from the transcripts of a run that predates them, and no records at all (the agent
+    reported none, or nothing remains to read). An empty map never stands for nobody was consulted.
+    """
+
+    try:
+        run = store.run(run_id)
+    except WorkflowError:
+        return None
+    kind = run["kind"]
+    found = store.delegations(run_id)
+    source, present = "recorded", False
+    if not found:
+        directory = Path(root)
+
+        def listing(identifier):
+            base = directory / "transcripts" / identifier
+            if not views_json._safe_component(identifier) or not base.is_dir():
+                return []
+            return [(step.name, path) for step in sorted(base.iterdir()) if step.is_dir()
+                    for path in sorted(step.glob("*.jsonl"))]
+
+        found, present = delegations.from_transcripts(
+            directory, run_id, roles, lambda path: transcripts.read_transcript(path), listing)
+        source = "transcript"
+    count = len(found)
+    plural = "" if count == 1 else "s"
+    if count and source == "recorded":
+        sentence = SENTENCE_RECORDED.format(n=count, s=plural)
+    elif count:
+        sentence = SENTENCE_TRANSCRIPT.format(n=count, s=plural, were="was" if count == 1 else "were")
+    elif not present:
+        sentence = SENTENCE_NO_SOURCE
+    elif kind != "claude":
+        sentence = SENTENCE_NO_REPORT_KIND.format(kind=kind)
+    else:
+        sentence = SENTENCE_NONE_REPORTED
+    outcomes = {}
+    for item in found:
+        outcomes[item["outcome"]] = outcomes.get(item["outcome"], 0) + 1
+    models = {}
+    for step in store.steps(run_id):
+        label = views_json.choice_text(step["agent"], step["model"]) if step["name"] != "approval" else None
+        if label and label != views_json.NOT_RECORDED:
+            models[step["name"]] = label
+    return {"id": run_id, "records": found, "source": source, "sentence": sentence,
+            "outcomes": outcomes, "state": None, "models": models}
+
+
+def map_run_picker(runs, chosen):
+    options = '<option value="">No run: the declared flow</option>' + "".join(
+        f'<option value="{_escape(run["id"])}"{" selected" if run["id"] == chosen else ""}>'
+        f'{_escape(run["id"])} - {_escape(views_json.mask(run["request"] or "")[:50])}</option>'
+        for run in runs)
+    return ('<label for="map-run">Run</label> '
+            f'<select id="map-run">{options}</select> ')
+
+
+def map_geometry(flow):
+    """Where each phase column and role row sits, computed from the flow and nothing else."""
+
+    counts = {}
+    for row in flow["rows"]:
+        counts[row["phase"]] = counts.get(row["phase"], 0) + 1
+    x, columns = MAP_LEFT, {}
+    for phase in flow["phases"]:
+        width = max(110, counts.get(phase, 0) * MAP_LANE + 24)
+        columns[phase] = (x, width)
+        x += width
+    rows = {role: MAP_TOP + index * MAP_ROW_HEIGHT + MAP_ROW_HEIGHT // 2
+            for index, role in enumerate(flow["roles"])}
+    return columns, rows, x, MAP_TOP + len(flow["roles"]) * MAP_ROW_HEIGHT + 8
+
+
+def map_svg(flow, current=None, classes=None):
+    """The 2D map: phases left to right, roles top to bottom, one arrow per declared row.
+
+    ``classes`` maps a row number to its overlay class (`R-OG-64.2`); a row without one is drawn as
+    declared. The kind is drawn by a dash pattern and an end shape (named in the legend and in the
+    arrow's own title) as well as by a colour class; nothing is told by colour alone.
+    """
+
+    columns, rows, width, height = map_geometry(flow)
+    parts = [
+        f'<svg class="flow-map" viewBox="0 0 {width} {height}" role="img" '
+        f'aria-label="Map of the declared flow: {len(flow["rows"])} links between '
+        f'{len(flow["roles"])} roles in {len(flow["phases"])} phases. The same content is listed '
+        'below.">'
+    ]
+    for phase, (x, w) in columns.items():
+        mark = ' data-current="true"' if phase == current else ""
+        parts.append(
+            f'<g class="phase-col" data-phase="{_escape(phase)}"{mark}>'
+            f'<rect class="band" x="{x}" y="{MAP_TOP - 6}" width="{w}" height="{height - MAP_TOP + 2}"/>'
+            f'<text class="phase-name" x="{x + w // 2}" y="{MAP_TOP - 14}" text-anchor="middle">'
+            f'{_escape(phase)}{" (this run is here)" if phase == current else ""}</text></g>')
+    for role, y in rows.items():
+        parts.append(
+            f'<g class="role-row" data-role="{_escape(role)}">'
+            f'<line class="rule" x1="{MAP_LEFT - 8}" y1="{y}" x2="{width}" y2="{y}"/>'
+            f'<text class="role-name" x="{MAP_LEFT - 12}" y="{y + 4}" text-anchor="end">{_escape(role)}</text></g>')
+    lane = {}
+    for row in flow["rows"]:
+        x0, w = columns[row["phase"]]
+        index = lane.get(row["phase"], 0)
+        lane[row["phase"]] = index + 1
+        x = x0 + 14 + index * MAP_LANE
+        y1, y2 = rows[row["from"]], rows[row["to"]]
+        draw = KIND_DRAW[row["kind"]]
+        overlay = (classes or {}).get(row["n"], "")
+        direction = 1 if y2 > y1 else -1
+        end = y2 - direction * 2
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        shape = {
+            "arrow": f'<path class="end" d="M{x - 4} {end - direction * 8} L{x} {end} L{x + 4} {end - direction * 8} Z"/>',
+            "circle": f'<circle class="end" cx="{x}" cy="{end - direction * 3}" r="4"/>',
+            "tick": f'<path class="end tick" d="M{x - 5} {end - direction * 6} l4 {direction * 4} l7 {-direction * 9}"/>',
+            "cross": f'<path class="end cross" d="M{x - 4} {end - direction * 10} l8 {direction * 8} m-8 0 l8 {-direction * 8}"/>',
+        }[draw["end"]]
+        title = flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+        parts.append(
+            f'<g class="link kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
+            f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" '
+            f'data-from="{_escape(row["from"])}" data-to="{_escape(row["to"])}" '
+            f'data-kind="{_escape(row["kind"])}"><desc>{_escape(title)}</desc>'
+            f'<circle class="start" cx="{x}" cy="{y1}" r="3"/>'
+            f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{end}"{dash}/>{shape}'
+            + OVERLAY_MARK.get(overlay, "").format(x=x, y=y1) + '</g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def map_legend():
+    items = []
+    for kind, draw in KIND_DRAW.items():
+        cls = kind.replace(" ", "-")
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        end = {"arrow": "arrow end", "circle": "round end", "tick": "tick end",
+               "cross": "cross end"}[draw["end"]]
+        items.append(
+            f'<li class="kind-{cls}"><svg class="swatch" viewBox="0 0 40 10" aria-hidden="true">'
+            f'<line x1="2" y1="5" x2="38" y2="5"{dash}/></svg> <b>{_escape(kind)}</b>, {end}</li>')
+    return '<ul class="legend" aria-label="Kinds of link">' + "".join(items) + "</ul>"
+
+
+def map_list(flow, classes=None, words=None):
+    """The same content as a list: one line per row of the table (`R-OG-63.3`)."""
+
+    lines = []
+    for row in flow["rows"]:
+        overlay = (classes or {}).get(row["n"], "")
+        word = (words or {}).get(overlay, "")
+        lines.append(
+            f'<tr class="link{" " + overlay if overlay else ""}" data-link="{row["n"]}" '
+            f'data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
+            f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}">'
+            f'<td>{_escape(row["phase"])}</td><td>{_escape(row["from"])}</td>'
+            f'<td>{_escape(row["kind"])}</td><td>{_escape(row["to"])}</td>'
+            f'<td>{_escape(row["source"])}</td>'
+            + (f'<td>{_escape(word)}</td>' if words is not None else "") + "</tr>")
+    head = ("<th scope=\"col\">Phase</th><th scope=\"col\">From</th><th scope=\"col\">Link</th>"
+            "<th scope=\"col\">To</th><th scope=\"col\">Declared in</th>"
+            + ('<th scope="col">In this run</th>' if words is not None else ""))
+    return (f'<table class="flow-list" id="flow-list">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
+            + "\n".join(lines) + "\n</tbody>\n</table>")
+
+
+def map_filters(flow, runs=(), chosen=None):
+    phases = "".join(f'<option value="{_escape(p)}">{_escape(p)}</option>' for p in flow["phases"])
+    roles = "".join(f'<option value="{_escape(r)}">{_escape(r)}</option>' for r in flow["roles"])
+    return (
+        '<p class="map-filters">' + map_run_picker(runs, chosen) + '<label for="map-phase">Phase</label> '
+        f'<select id="map-phase"><option value="">All phases</option>{phases}</select> '
+        '<label for="map-role">Role</label> '
+        f'<select id="map-role"><option value="">All roles</option>{roles}</select> '
+        '<span id="map-count" role="status" aria-live="polite"></span></p>')
+
+
+MAP3D_LANE_ARC = 0.18
+MAP3D_DEPTH_STEP = 1.0
+
+
+def map_3d(flow, classes=None, models=None):
+    """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
+
+    A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
+    second axis the role, and the depth the model the run recorded for that phase (every phase at
+    depth 0 when no run is chosen or the run recorded none). Each link is an arc whose bulge is its
+    lane in the phase, so links of one phase do not lie on one another. The script only projects
+    these numbers; it adds no node and no link.
+    """
+
+    phases, roles = flow["phases"], flow["roles"]
+    models = models or {}
+    kinds = []
+    for label in models.values():
+        if label not in kinds:
+            kinds.append(label)
+    depth = {phase: (kinds.index(models[phase]) if phase in models else 0) * MAP3D_DEPTH_STEP
+             for phase in phases}
+    cx, cy = (len(phases) - 1) / 2, (len(roles) - 1) / 2
+    cz = (max(depth.values()) / 2) if depth else 0
+
+    def point(role, phase):
+        return (phases.index(phase) - cx, roles.index(role) - cy, depth[phase] - cz)
+
+    nodes, lanes, links = {}, {}, []
+    for row in flow["rows"]:
+        for end in (row["from"], row["to"]):
+            nodes.setdefault((end, row["phase"]), 0)
+            nodes[(end, row["phase"])] += 1
+        lane = lanes.get(row["phase"], 0)
+        lanes[row["phase"]] = lane + 1
+        links.append((row, lane))
+    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="-460 -300 920 600" role="group" '
+             'aria-label="3D view of the same flow: roles are nodes, links are arcs. Each node opens '
+             'its description." hidden>']
+    for (role, phase), count in nodes.items():
+        x, y, z = point(role, phase)
+        parts.append(
+            f'<g class="n3" tabindex="0" role="button" data-node="{_escape(role)}|{_escape(phase)}" '
+            f'data-role="{_escape(role)}" data-phase="{_escape(phase)}" '
+            f'data-x="{x:g}" data-y="{y:g}" data-z="{z:g}" '
+            f'aria-label="{_escape(role)} in {_escape(phase)}, {count} link{"" if count == 1 else "s"}. '
+            'Open its description."><circle r="5"/>'
+            f'<text class="n3-name">{_escape(role)}</text></g>')
+    for row, lane in links:
+        overlay = (classes or {}).get(row["n"], "")
+        x1, y1, z1 = point(row["from"], row["phase"])
+        x2, y2, z2 = point(row["to"], row["phase"])
+        mark = ""
+        if overlay == "used":
+            mark = '<circle class="ring3" r="7"/>'
+        elif overlay == "undeclared":
+            mark = '<rect class="box3" width="12" height="12"/>'
+        draw = KIND_DRAW[row["kind"]]
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        parts.append(
+            f'<g class="link3 kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
+            f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
+            f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
+            f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
+            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
+            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}</desc>'
+            f'<path d="M0 0"{dash}/>{mark}</g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def map_3d_controls():
+    buttons = (
+        ("view-3d", "Show the 3D view", "view"),
+        ("view-2d", "Show the 2D map", "view"),
+        ("turn-left", "Turn left", "turn"),
+        ("turn-right", "Turn right", "turn"),
+        ("tilt-up", "Tilt up", "turn"),
+        ("tilt-down", "Tilt down", "turn"),
+        ("zoom-in", "Zoom in", "zoom"),
+        ("zoom-out", "Zoom out", "zoom"),
+        ("view-back", "Back to front", "turn"),
+        ("view-reset", "Reset the view", "turn"),
+    )
+    return ('<p class="map-3d-controls" id="map-3d-controls">'
+            + " ".join(
+                f'<button type="button" id="{ident}" data-map3d="{group}"'
+                + (' aria-pressed="true"' if ident == "view-2d" else (' aria-pressed="false"' if ident == "view-3d" else ""))
+                + (" hidden" if group != "view" else "") + f">{_escape(label)}</button>"
+                for ident, label, group in buttons)
+            + '</p><div class="card-note" id="node-detail" role="status" aria-live="polite" hidden></div>')
+
+
+def overlay_legend():
+    items = (
+        ("used", "a ring at the start of the arrow"),
+        ("unused", "the arrow is faded"),
+        ("undeclared", "a square at the start of the arrow"),
+    )
+    return ('<ul class="legend overlay-legend" aria-label="Declared and recorded">'
+            + "".join(f'<li class="over-{name}"><b>{_escape(OVERLAY_WORDS[name])}</b>: {_escape(shape)}</li>'
+                      for name, shape in items) + "</ul>")
+
+
+def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=None, current=None):
+    """The map of the declared flow, in 2D, with the same content as a list (`R-OG-63`).
+
+    With a run chosen, the records of that run are laid over the declared links (`R-OG-64.2`);
+    with none, the page says it is the declared flow and nothing more.
+    """
+
+    if flow is None:
+        body = ('<section class="card"><h2>The flow cannot be drawn</h2>'
+                f'<p class="reason">{_escape(error or flowmap.REFUSAL_NO_SECTION)}</p></section>')
+    else:
+        classes = counts = words = None
+        shown = flow
+        if overlay is not None:
+            shown, classes, counts = overlay_flow(flow, overlay["records"])
+            words = {name: label for name, label in OVERLAY_WORDS.items()}
+        statement = (
+            f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
+            + (f'<p id="run-sentence" data-source="{_escape(overlay["source"])}">{_escape(overlay["sentence"])}</p>'
+               + ("<p id=\"run-outcomes\">" + _escape(", ".join(
+                   f"{n} {name}" for name, n in sorted(overlay["outcomes"].items()))) + ".</p>"
+                  if overlay["outcomes"] else "")
+               if overlay is not None else f'<p id="run-sentence">{_escape(NO_RUN_SENTENCE)}</p>'))
+        listing = map_list(shown, classes, words)
+        if counts:
+            for number, count in counts.items():
+                if count > 1:
+                    listing = listing.replace(
+                        f'data-link="{number}"', f'data-link="{number}" data-times="{count}"', 1)
+        body = (
+            '<section class="card card-map" aria-labelledby="map-title">'
+            '<h2 id="map-title">Who talks to whom, in which phase</h2>'
+            + statement
+            + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
+            + (overlay_legend() if overlay is not None else "")
+            + map_3d_controls()
+            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None)}</div></section>'
+            '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
+            + listing + "</section>"
+        )
+    return render_document(_template(), "/map", body, footer(aside_verdict(authority, verdict)))
+
+
 def footer(aside):
-    return aside
+    return aside + f'<p class="version" id="version">{_escape(version_text())}</p>'
 
 
 #: The filter by state of the Runs page: its value, its label and the state words it keeps.
@@ -2091,25 +3013,72 @@ def run_row(fact):
 
     The cells follow `R-OG-54.2`: state, the request in a few words with its id, the
     current or last step and its agent, what blocks the run, and its time and duration.
+    Each sortable cell carries its sort value (`R-OG-65.2`), the one the poll rewrites.
     """
 
     run_id = _escape(fact["id"])
     waiting = " data-waiting" if views_json.is_waiting(fact) else ""
+    key = {name: _escape(value) for name, value in views_json.sort_keys(fact).items()}
     return (
         f'<tr data-run-row="{run_id}"{waiting}>'
         f'<td data-state-for="{run_id}" data-field="state" data-label="State"'
-        f' data-status="{_escape(fact["state"])}">{_escape(fact["state"])}</td>'
-        f'<td class="id" data-label="Run"><a href="/runs/{run_id}">{run_id}</a> '
-        f'<span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
-        f'<td data-field="request" data-label="Request">{_escape(fact["request"])}</td>'
-        f'<td data-field="step" data-label="Step">{_escape(fact["step"])}</td>'
-        f'<td data-field="agent" data-label="Agent">{_escape(fact["agent"])}</td>'
-        f'<td data-field="blocker" data-label="Blocked by">{blocker_cell(run_id, fact)}</td>'
-        f'<td data-field="created" data-label="Created">{_escape(fact["created"])}</td>'
-        f'<td class="num" data-field="duration" data-label="Duration">'
-        f'{_escape(fact["duration_text"])}</td>'
+        f' data-sort="{key["state"]}" data-status="{_escape(fact["state"])}">'
+        f'{_escape(fact["state"])}</td>'
+        f'<td class="id" data-label="Run" data-sort="{key["run"]}"><a href="/runs/{run_id}">'
+        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
+        f'<td data-field="request" data-label="Request" data-sort="{key["request"]}">'
+        f'{_escape(fact["request"])}</td>'
+        f'<td data-field="step" data-label="Step" data-sort="{key["step"]}">'
+        f'{_escape(fact["step"])}</td>'
+        f'<td data-field="agent" data-label="Agent" data-sort="{key["agent"]}">'
+        f'{_escape(fact["agent"])}</td>'
+        f'<td data-field="blocker" data-label="Blocked by" data-sort="{key["blocker"]}">'
+        f'{blocker_cell(run_id, fact)}</td>'
+        f'<td data-field="created" data-label="Created" data-sort="{key["created"]}">'
+        f'{_escape(fact["created"])}</td>'
+        f'<td class="num" data-field="duration" data-label="Duration"'
+        f' data-sort="{key["duration"]}">{_escape(fact["duration_text"])}</td>'
         f'<td class="act" data-field="action">{fail_button(fact["id"], fact["state"])}</td>'
         "</tr>"
+    )
+
+
+def sort_head():
+    """The header row of the Runs table: every column that holds a value is a sort button.
+
+    The sorted column carries ``aria-sort`` and a shape (``R-OG-65.2``); the others carry none.
+    """
+
+    default, direction = views_json.DEFAULT_SORT
+    cells = []
+    for name, label in views_json.SORT_COLUMNS:
+        sorted_here = name == default
+        mark = "\u25bc" if direction == "descending" else "\u25b2"
+        cls = ' class="num"' if name == "duration" else ""
+        aria = f' aria-sort="{direction}"' if sorted_here else ""
+        cells.append(
+            f'<th scope="col"{cls} data-sort-key="{name}"{aria}>'
+            f'<button type="button" class="sort" id="sort-{name}" data-sort-button="{name}">{label}'
+            f'<span class="dir" aria-hidden="true">{mark if sorted_here else ""}</span>'
+            f'<span class="sr" data-sort-word>{direction if sorted_here else ""}</span>'
+            "</button></th>"
+        )
+    cells.append('<th scope="col"><span class="sr">Action</span></th>')
+    return "<tr>" + "".join(cells) + "</tr>"
+
+
+def sort_picker():
+    """The sort control of a phone, where the column headers are hidden (`R-OG-65.3`)."""
+
+    options = "".join(
+        f'<option value="{name}:{way}"{" selected" if (name, way) == views_json.DEFAULT_SORT else ""}>'
+        f"{label}, {words}</option>"
+        for name, label in views_json.SORT_COLUMNS
+        for way, words in (("ascending", "ascending"), ("descending", "descending"))
+    )
+    return (
+        '<div class="sort-picker"><label for="runs-sort">Sort by</label>'
+        f'<select id="runs-sort">{options}</select></div>'
     )
 
 
@@ -2252,12 +3221,10 @@ def render_page(store, authority, verdict, provider=None, query=""):
         + '<section class="card card-runs" aria-labelledby="runs-title">'
         '<h2 id="runs-title">Runs</h2>'
         + runs_toolbar(query)
-        + "<table>\n<thead>\n<tr>"
-        '<th scope="col">State</th><th scope="col">Run</th><th scope="col">Request</th>'
-        '<th scope="col">Step</th><th scope="col">Agent</th><th scope="col">Blocked by</th>'
-        '<th scope="col">Created</th><th scope="col" class="num">Duration</th>'
-        '<th scope="col"><span class="sr">Action</span></th>'
-        "</tr>\n</thead>\n<tbody data-runs>\n"
+        + sort_picker()
+        + "<table>\n<thead>\n"
+        + sort_head()
+        + "\n</thead>\n<tbody data-runs>\n"
         + ("\n".join(rows) or '<tr data-empty><td colspan="9">No runs recorded.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="lede" data-filter-empty hidden>No run matches this filter.</p></section>'
@@ -2273,7 +3240,7 @@ def render_page(store, authority, verdict, provider=None, query=""):
             " the next cycle (RS-01).",
         )
     )
-    return render_document(_template(), "/", body, aside)
+    return render_document(_template(), "/", body, footer(aside))
 
 
 def warning_lines(lines):
@@ -2662,6 +3629,31 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if store is not None:
                 store.close()
 
+    def _map_page(self, run_id):
+        """The map page; a chosen run lays its records over the declared flow (`R-OG-64.2`)."""
+
+        runs, overlay, current = [], None, None
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES:
+            store = None
+        if store is not None:
+            try:
+                runs = list(reversed(store.list_runs()))[:50]
+                if run_id:
+                    roles = flowmap.profile_ids(self.server.workspace)
+                    overlay = run_overlay(store, self.server.root, run_id, roles)
+                    if overlay is not None:
+                        current = views.run_state(store, run_id)[1]
+                        current = current["name"] if current is not None else None
+            except READ_FAILURES + (WorkflowError,):
+                overlay, current = None, None
+            finally:
+                store.close()
+        return render_map_page(
+            self.server.authority, self.server.verdict, flow=FLOW["flow"], error=FLOW["error"],
+            runs=runs, overlay=overlay, current=current)
+
     def _serve_page(self, row, params):
         """One document of the seven, with the navigation's state set for this request."""
 
@@ -2703,6 +3695,35 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 root=self.server.root,
                 roles=views_json.role_ids(self.server.profiles_dir),
             ))
+            return
+        if target == "map":
+            self._send(200, self._map_page(parse_query(self.path).get("run")))
+            return
+        if target in ("consult", "consult_one"):
+            try:
+                reading = ReadOnlyStore(self.server.root)
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+            try:
+                if target == "consult":
+                    body = render_consult_page(
+                        reading, self.server.authority, self.server.verdict,
+                        root=self.server.root, service=service_state(self.server.service))
+                else:
+                    body = render_consultation_page(
+                        reading, params["id"], self.server.authority, self.server.verdict)
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+            finally:
+                reading.close()
+            self._send(200, body)
             return
         if target == "providers":
             snapshot = views_json.host_snapshot(self.server.root)
@@ -2850,6 +3871,15 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         elif target == "model":
             request["model"] = params["name"]
             request["verb"] = payload.get("verb")
+        elif target == "consult":
+            # `R-OG-59`: the verb and its operands; the console's own address is added here,
+            # never taken from the page, because the pages shown are fetched from it.
+            request["verb"] = payload.get("verb")
+            request["authority"] = self.server.authority
+            for key in ("agent", "model", "question", "pages", "files", "allow_commands",
+                        "digest", "consultation", "ordinal", "state", "text"):
+                if key in payload:
+                    request[key] = payload.get(key)
         elif target == "catalogue":
             # `R-OG-20.5`: one agent's catalogue, measured by the service on an
             # explicit Refresh. The kind is the path's own segment.
@@ -2900,7 +3930,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # service did not answer is absent, so a page never reads a guessed
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
-                        "catalogue", "kind", "run", "phase"):
+                        "catalogue", "kind", "run", "phase", "plan", "consultation"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)
@@ -3058,6 +4088,8 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     # `R-OG-53.2`: the template and the assets this process serves are the ones it starts
     # with, so a file replaced under it cannot be mixed with this code.
     pin_assets()
+    _VERSION["text"] = read_version()
+    load_flow(REPO_ROOT)
     service = None
     if start_service:
         service = bridge.serve_in_thread(root)

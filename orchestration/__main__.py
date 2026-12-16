@@ -13,6 +13,8 @@ from . import __version__
 from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
+from . import delegations as delegations_module
+from . import flowmap as flowmap_module
 from . import sandbox as sandbox_module
 from . import implementation
 from . import parallel
@@ -20,12 +22,12 @@ from . import projects
 from . import textsafe
 from . import views
 from .backends import (
-    AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, agent_server_command,
+    AGENT_KINDS, AGENT_STEPS, AgyAcp, Claude, Codex, VibeAcp, agent_server_command,
     default_agent_kind, parse_outcome, step_prompt,
 )
 
 #: The kind a registered worker agent carries, by backend (`agents.SIGNATURES`).
-WORKER_KINDS = {"vibe": "vibe-acp", "codex": "codex-app-server", "claude": "claude"}
+WORKER_KINDS = {"vibe": "vibe-acp", "codex": "codex-app-server", "claude": "claude", "agy": "agy-acp"}
 
 from . import backends as backends_module
 from .mcp import serve
@@ -114,12 +116,20 @@ def parser():
     cli = _PinnedParser(description=__doc__)
     cli.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = cli.add_subparsers(dest="action", required=True)
+    consult_run = commands.add_parser(
+        "consult-run", help="Run one confirmed consultation to its end (started by the console).")
+    consult_run.add_argument("consultation")
+    consult_run.add_argument("--authority", required=True, metavar="HOST:PORT",
+                             help="The loopback address of the console whose pages are shown.")
     create = commands.add_parser("create", help="Create a run without executing it.")
     kinds = create.add_subparsers(dest="kind", required=True)
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
     kinds.add_parser("codex").add_argument("request")
     kinds.add_parser(
         "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
+    ).add_argument("request")
+    kinds.add_parser(
+        "agy", help="Create a run driven by Antigravity over ACP (`agy acp`).",
     ).add_argument("request")
     for kind_parser in kinds.choices.values():
         # `R-OG-24.1`: another git repository as the target; the console keeps its state.
@@ -495,7 +505,7 @@ def declared_tasks(workspace, run):
 def _task_turn(store, run, attempt_id, kind, path, prompt, label):
     """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it."""
 
-    backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
+    backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp}[kind]
     transcript = None
     try:
         transcript = TranscriptWriter(transcript_path(store.directory, run["id"], label, attempt_id))
@@ -570,10 +580,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         store.record_agent(attempt_id, kind)  # `R-OG-40.1`: the agent that runs it
-        if kind == "claude" and agent_server_command("claude") is None:
+        if kind in ("claude", "agy") and agent_server_command(kind) is None:
             # `R-OG-32.1`: no silent fallback to another agent.
             return "failed", (
-                "The step's agent claude is not installed on this machine. "
+                f"The step's agent {kind} is not installed on this machine. "
                 "No other agent was used."
             ), []
         if step["name"] == "implement":
@@ -599,7 +609,7 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 return "failed", refusal, []
         prompt = step_prompt(store, run, step, operator_answers, agent=kind)
         # Looked up at call time, by name, so a test double bound to one name is honoured.
-        backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
+        backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp}[kind]
         # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
         # worktree and gets the default-deny allowlist plus this run's display
         # grant, handed here and then to Popen's cwd and env; any other run keeps
@@ -627,6 +637,12 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 endpoint=json.dumps(agent.command),
                 kind=WORKER_KINDS[kind],
             )
+            tracker = None
+            if kind == "claude":
+                # `R-OG-64.1`: each delegation the agent reports is recorded as it ends.
+                tracker = delegations_module.step_tracker(
+                    store.db, run_id, step["name"], flowmap_module.profile_ids(workspace))
+                agent.on_message = tracker.feed
             try:
                 previous_session = step["thread_id"] if step["status"] == "stopped" else None
                 session_id = agent.start_or_resume(previous_session, write=step["name"] == "implement")
@@ -658,6 +674,8 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                             child_workspace, run, step["name"], result)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
+                if tracker is not None:
+                    tracker.finish()
                 _record_interface(store, attempt_id, agent)  # now with the served model
                 store.clear_worker_agent(worker_agent)
     except (WorkflowError, OSError, KeyError, ValueError) as exc:
@@ -1108,6 +1126,8 @@ def main(argv=None, workspace=None):
             raise WorkflowError("vibe runs require the vibe-acp executable on PATH.")
         if args.action == "create" and args.kind == "claude" and agent_server_command("claude") is None:
             raise WorkflowError("claude runs require the Claude Code CLI (claude) to be installed.")
+        if args.action == "create" and args.kind == "agy" and agent_server_command("agy") is None:
+            raise WorkflowError("agy runs require the agy executable (Antigravity) to be installed.")
         if args.action == "transcript":
             if args.external is not None:
                 if args.run is not None or args.step is not None or args.attempt is not None:
@@ -1135,6 +1155,16 @@ def main(argv=None, workspace=None):
             return 0
         if args.action == "mcp":
             return serve(workspace, sys.stdin, sys.stdout)
+        if args.action == "consult-run":
+            # `R-OG-59.1`: the child of a confirmed consultation; it only reads what was listed.
+            from . import consult
+
+            store = Store(workspace / ".acp-orchestrator")
+            try:
+                print(consult.execute(store.db, workspace, args.consultation, args.authority))
+            finally:
+                store.close()
+            return 0
         if args.action == "agent-monitoring":
             if args.interval <= 0:
                 cli.error("--interval must be a positive number of seconds.")

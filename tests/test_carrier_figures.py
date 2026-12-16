@@ -344,7 +344,7 @@ class ModuleListFigureTests(unittest.TestCase):
         self.assertEqual(
             len(self.lines) - len(self.web),
             contracts.AUTHORITY_OUTSIDE_MODULE_COUNT,
-            "twenty-two outside the web surface plus those seven make the twenty-nine",
+            "twenty-five outside the web surface plus those seven make the thirty-two",
         )
 
     def test_the_web_seven_are_the_modules_the_surface_carries(self):
@@ -737,7 +737,7 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 self.assertEqual(len(row), 1, "one version row per file")
                 self.assertIn("`S1-42`", row[0])
                 self.assertIn("`S1-48`", row[0])
-                current = [line for line in text.splitlines() if line.startswith("| `v2.9.2`")]
+                current = [line for line in text.splitlines() if line.startswith("| `v2.9.3`")]
                 self.assertEqual(len(current), 1, "one row for the current release")
                 self.assertIn(f"`{last}`", current[0])
 

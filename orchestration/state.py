@@ -120,7 +120,7 @@ OWNER_COLUMNS = ("owner", "heartbeat")
 # may already have been retried with another pair.
 CHOICE_COLUMNS = ("agent", "model")
 #: The run kinds that name an agent (`R-OG-40.1`); the same closed set as `backends.AGENT_KINDS`.
-RUN_AGENT_KINDS = ("vibe", "codex", "claude")
+RUN_AGENT_KINDS = ("vibe", "codex", "claude", "agy")
 
 # v2.6.1 (`R-OG-32.2`): the interface an attempt was driven through and the model the
 # agent reported it served - two nullable columns on `attempts`, written once by
@@ -165,7 +165,7 @@ ROLE_CHOICE_REFUSAL = (
 #: (`backends.MODEL_ARGUMENT`) - and one row asserts the two sets are equal in both
 #: directions, so a client added to one table cannot be missing from the other
 #: (`F15`).
-ROLE_PAIR_CAPABLE = ("vibe", "codex", "claude")
+ROLE_PAIR_CAPABLE = ("vibe", "codex", "claude", "agy")
 ROLE_PAIR_REFUSAL = (
     "The {kind} client cannot run a role on a model other than its session's, so "
     "this role's agent and model cannot be chosen for it."
@@ -655,6 +655,8 @@ class Store:
         # v2.6.1 (`R-OG-32.2`): the interface and the served model of each attempt.
         if not set(INTERFACE_COLUMNS) <= attempt_columns:
             self._migrate_interface()
+        # v2.9.3 (`R-OG-59.3`): the consultation tables are created by the first send
+        # (`consult.ensure_schema`), never at open, so opening a store takes no write.
 
     def _migrate_interface(self):
         """Add `attempts.interface` and `attempts.model_resolved` in one transaction.
@@ -1351,6 +1353,13 @@ class Store:
         """
 
         return pending_answer_rows(self.db)
+
+    def pending_findings(self):
+        """The kept findings of consultations no launch has taken yet (`R-OG-59.4`)."""
+
+        from . import consult
+
+        return consult.pending_findings(self.db)
 
     def lock(self, run_id):
         self.run(run_id)

@@ -535,10 +535,10 @@
       payload.runs.forEach(function (run) {
         var row = keyed(body, "tr", "data-run-row", run.id);
         if (row) {
-          patchRunExtras(row, run);
+          patchRunExtras(row, run); patchSortValues(row, run);
         }
       });
-      applyFilter();
+      sortRuns(); applyFilter();
     }
     return applyStates(payload.runs.map(function (run) {
       return { key: run.id, state: run.state };
@@ -1057,12 +1057,18 @@
       return;
     }
     trigger = button;
+    var from = button.getAttribute("data-name-from");
+    var fromField = from ? document.getElementById(from) : null;
+    if (from && (!fromField || !fromField.value.trim())) {
+      announce(["Type the name of the model to download first."]);
+      return;
+    }
     pending = {
       run: button.getAttribute("data-run"),
       verb: button.getAttribute("data-action"),
       step: button.getAttribute("data-step"),
       scope: button.getAttribute("data-scope"),
-      name: button.getAttribute("data-name"),
+      name: fromField ? fromField.value.trim() : button.getAttribute("data-name"),
       size: button.getAttribute("data-size"),
       attempt: button.getAttribute("data-attempt"),
       ordinal: button.getAttribute("data-ordinal"),
@@ -1080,6 +1086,10 @@
     } else if (pending.verb === "unanswer") {
       text(copy, "Confirm removing your answer to Q" + pending.ordinal + " of run " +
         pending.run + "?");
+    } else if (pending.scope === "consult") {
+      /* `R-OG-59.1`: the confirmation repeats what leaves this machine and for whom. */
+      text(copy, "Confirm sending this to " + (consultPlan ? consultPlan.provider + " through " +
+        consultPlan.agent : "the agent") + "? " + (consultPlan ? consultPlan.summary : ""));
     } else if (pending.scope === "bugfix") {
       text(copy, "Confirm the launch of one bug-fix run with the pending answers?");
     } else if (pending.scope === "launch") {
@@ -1089,6 +1099,10 @@
     } else if (pending.verb === "mode") {
       text(copy, "Confirm the authentication mode " + pending.mode +
         " for provider " + pending.name + "?");
+    } else if (pending.scope === "model" && pending.verb === "uninstall") {
+      /* `R-OG-60.3`: the destructive action says what it destroys. */
+      text(copy, "Confirm uninstall of model " + pending.name +
+        "? This deletes the model from this machine.");
     } else if (pending.scope && pending.name) {
       /* The confirmation names the model and, for a download, its gigabytes
        * (`R-OG-13.3`). Nothing acts without it. */
@@ -1275,20 +1289,29 @@
     announce(["The model action answered " + reply.code + "."]);
   }
 
-  /* `R-OG-20.2`: the five step pickers, and one "apply to all" that writes them
-   * all. The agent and model of a step are read from that step's own control -
-   * there is no second store of the choice in the page - and an empty value is
-   * "not recorded", which the console accepts. */
+  /* `R-OG-20.2`, `R-OG-62.2`: the pair of each step. With `Same model for all steps` on (the
+   * default) the one pair of the form goes to every step; off, each step's own control is read.
+   * The launch and the summary both read this, so the summary names what the run records. An
+   * empty value is "not recorded", which the console accepts. */
+  function sameForAll() {
+    var box = document.getElementById("apply-to-all");
+    return !box || box.checked;
+  }
+
   function stepChoices() {
-    var selectors = document.querySelectorAll("[data-choice][data-step]");
     var choices = {};
+    var agent = document.getElementById("agent-all");
+    var model = document.getElementById("model-all");
+    var selectors = document.querySelectorAll("[data-choice][data-step]");
     Array.prototype.forEach.call(selectors, function (control) {
       var step = control.getAttribute("data-step");
       var kind = control.getAttribute("data-choice");
       if (!choices[step]) {
         choices[step] = {};
       }
-      choices[step][kind] = control.value;
+      choices[step][kind] = sameForAll() && agent
+        ? (kind === "agent" ? agent.value : (model ? model.value : ""))
+        : control.value;
     });
     return choices;
   }
@@ -1345,30 +1368,35 @@
     loadCatalogue(step, control.value);
   }
 
-  function applyToAll() {
+  /* `R-OG-62.2`: `Same model for all steps` off reveals the per-step selectors, each showing the
+   * pair it starts from; on again hides them and drops their values. */
+  function toggleSameModel() {
     var box = document.getElementById("apply-to-all");
-    if (!box || !box.checked) {
+    var picker = document.getElementById("step-picker");
+    var agent = document.getElementById("agent-all");
+    var model = document.getElementById("model-all");
+    if (!box || !picker) {
       return;
     }
-    var agent = document.getElementById("agent-plan");
-    var model = document.getElementById("model-plan");
-    var pairs = [
-      [agent, document.querySelectorAll('[data-choice="agent"]'), true],
-      [model, document.querySelectorAll('[data-choice="model"]'), false]
-    ];
-    pairs.forEach(function (pair) {
-      if (!pair[0]) {
-        return;
-      }
-      Array.prototype.forEach.call(pair[1], function (control) {
-        if (!control.disabled) {
-          control.value = pair[0].value;
-          if (pair[2]) {
-            reloadCatalogue(control);
-          }
+    var same = box.checked;
+    picker.hidden = same;
+    picker.disabled = same;
+    Array.prototype.forEach.call(picker.querySelectorAll("[data-choice]"), function (control) {
+      if (control.getAttribute("data-choice") === "agent") {
+        control.value = same || !agent ? control.options[0].value : agent.value;
+        if (!same) {
+          reloadCatalogue(control);
         }
-      });
+      } else {
+        control.value = same || !model ? "" : model.value;
+      }
     });
+    updateLaunchSummary();
+  }
+
+  var sameBox = document.getElementById("apply-to-all");
+  if (sameBox) {
+    sameBox.addEventListener("change", toggleSameModel);
   }
 
   function reportLaunch(reply) {
@@ -1411,18 +1439,67 @@
     var deliver = document.getElementById("launch-deliver");
     set("summary-deliver", deliver && !deliver.checked
       ? "none: the run stops before it merges" : "merge and release at the end");
-    var chosen = 0;
-    Array.prototype.forEach.call(document.querySelectorAll("[data-choice]"), function (field) {
-      if (field.value) {
-        chosen += 1;
+    var parallel = document.getElementById("launch-max-parallel");
+    set("summary-parallel", parallel && parallel.value ? parallel.value : "20");
+    var branch = document.getElementById("launch-branch");
+    set("summary-branch", branch && branch.value.trim()
+      ? branch.value.trim() : "task/<id>, derived by the console from the request");
+    set("summary-choices", stepsSummary());
+    warnAllowance(box);
+  }
+
+  /* `R-OG-62.3`: the pair of each step, grouped when equal; a model the agent picks itself says
+   * so with the agent's name. Same words as the server's `steps_summary`. */
+  var NUMBER_WORDS = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six" };
+
+  function stepsSummary() {
+    var choices = stepChoices();
+    var order = [];
+    var groups = {};
+    Object.keys(choices).forEach(function (step) {
+      var pair = choices[step];
+      var key = JSON.stringify([pair.agent || "", pair.model || ""]);
+      if (!groups[key]) {
+        groups[key] = { pair: pair, steps: [] };
+        order.push(key);
       }
+      groups[key].steps.push(step);
     });
-    set("summary-choices", chosen
-      ? chosen + " choice" + (chosen === 1 ? "" : "s") + " set"
-      : "the defaults of each step");
+    var words = function (pair) {
+      return (pair.agent || "the agent") + " \u00b7 " +
+        (pair.model ? pair.model : "model chosen by " + (pair.agent || "the agent"));
+    };
+    if (order.length === 1) {
+      var only = groups[order[0]];
+      return "all " + (NUMBER_WORDS[only.steps.length] || String(only.steps.length)) +
+        " steps: " + words(only.pair);
+    }
+    return order.map(function (key) {
+      return groups[key].steps.join(", ") + ": " + words(groups[key].pair);
+    }).join("; ");
+  }
+
+  /* `R-OG-60.1`: warn when a chosen agent has no allowance left, from the reading the page was
+   * served with (`data-usage-full`); nothing is measured here. */
+  function warnAllowance(box) {
+    var note = box.querySelector("[data-allowance-warning]");
+    if (!note) {
+      return;
+    }
+    var full = (box.getAttribute("data-allowance-full") || "")
+      .split(",").filter(Boolean);
+    var choices = stepChoices();
+    var used = {};
+    Object.keys(choices).forEach(function (step) { used[choices[step].agent] = true; });
+    var hit = full.filter(function (agent) { return used[agent]; });
+    note.hidden = hit.length === 0;
+    text(note, hit.length
+      ? "Warning: " + hit.join(", ") + " has no allowance left in its current window."
+      : "");
   }
 
   if (document.querySelector("[data-launch-summary]")) {
+    updateLaunchSummary();
     document.addEventListener("input", updateLaunchSummary);
     document.addEventListener("change", updateLaunchSummary);
   }
@@ -1435,7 +1512,6 @@
     var deliver = document.getElementById("launch-deliver");
     var project = document.getElementById("launch-project");
     var parallel = document.getElementById("launch-max-parallel");
-    applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1463,6 +1539,10 @@
 
   function applyAction() {
     if (!pending) {
+      return;
+    }
+    if (pending.scope === "consult") {
+      sendConsultation();
       return;
     }
     if (pending.scope === "bugfix") {
@@ -1933,4 +2013,446 @@
       start();
     }
   });
+  /* `R-OG-65`: the Runs list is sorted by `created`, newest first, until a column is chosen.
+   * The choice stays through the filters and the poll: every poll writes the payload's order
+   * and `sortRuns` puts the chosen one back. A row with no value comes last in both directions.
+   * `data-sort` is the sort value of each cell, as the server wrote it (`R-OG-65.2`), so a
+   * polled row sorts by the same values as a served one. */
+  var runSort = { key: "created", dir: "descending" };
+  var NUMERIC_SORT = { state: true, duration: true };
+
+  function patchSortValues(row, run) {
+    var keys = run.sort || {};
+    Object.keys(keys).forEach(function (name) {
+      var cell = name === "run" ? row.querySelector("td.id")
+        : row.querySelector('[data-field="' + name + '"]');
+      if (cell && cell.getAttribute("data-sort") !== keys[name]) {
+        cell.setAttribute("data-sort", keys[name]);
+      }
+    });
+  }
+
+  function sortValue(row, key) {
+    var cell = key === "run" ? row.querySelector("td.id")
+      : row.querySelector('[data-field="' + key + '"]');
+    return cell ? (cell.getAttribute("data-sort") || "") : "";
+  }
+
+  function compareRuns(a, b) {
+    var key = runSort.key;
+    var sign = runSort.dir === "ascending" ? 1 : -1;
+    var left = sortValue(a, key);
+    var right = sortValue(b, key);
+    if (left === "" || right === "") {
+      if (left !== right) {
+        return left === "" ? 1 : -1;
+      }
+    } else if (NUMERIC_SORT[key]) {
+      var diff = parseFloat(left) - parseFloat(right);
+      if (diff !== 0) {
+        return sign * diff;
+      }
+    } else if (left !== right) {
+      return sign * (left < right ? -1 : 1);
+    }
+    /* A tie keeps the default order: newest created first, then by id. */
+    var created = sortValue(a, "created");
+    var other = sortValue(b, "created");
+    if (created !== other) {
+      return created < other ? 1 : -1;
+    }
+    var one = sortValue(a, "run");
+    var two = sortValue(b, "run");
+    return one === two ? 0 : (one < two ? 1 : -1);
+  }
+
+  function sortRuns() {
+    var body = document.querySelector("tbody[data-runs]");
+    if (!body) {
+      return;
+    }
+    var rows = Array.prototype.slice.call(body.querySelectorAll("tr[data-run-row]"));
+    var wanted = rows.slice().sort(compareRuns);
+    var changed = wanted.some(function (row, index) { return row !== rows[index]; });
+    if (changed) {
+      wanted.forEach(function (row) { body.appendChild(row); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("th[data-sort-key]"), function (head) {
+      var here = head.getAttribute("data-sort-key") === runSort.key;
+      var mark = head.querySelector(".dir");
+      var word = head.querySelector("[data-sort-word]");
+      if (here) {
+        head.setAttribute("aria-sort", runSort.dir);
+      } else {
+        head.removeAttribute("aria-sort");
+      }
+      if (mark) {
+        mark.textContent = here ? (runSort.dir === "ascending" ? "\u25b2" : "\u25bc") : "";
+      }
+      if (word) {
+        word.textContent = here ? runSort.dir : "";
+      }
+    });
+    var picker = document.getElementById("runs-sort");
+    if (picker && picker.value !== runSort.key + ":" + runSort.dir) {
+      picker.value = runSort.key + ":" + runSort.dir;
+    }
+  }
+
+  function chooseSort(key, dir) {
+    if (!dir) {
+      dir = runSort.key === key && runSort.dir === "ascending" ? "descending" : "ascending";
+    }
+    runSort = { key: key, dir: dir };
+    sortRuns();
+  }
+
+  ["sort-state", "sort-run", "sort-request", "sort-step", "sort-agent", "sort-blocker",
+    "sort-created", "sort-duration"].forEach(function (id) {
+    var button = document.getElementById(id);
+    if (button) {
+      button.addEventListener("click", function () {
+        chooseSort(id.slice(5), null);
+      });
+    }
+  });
+  var runsSort = document.getElementById("runs-sort");
+  if (runsSort) {
+    runsSort.addEventListener("change", function () {
+      var parts = runsSort.value.split(":");
+      chooseSort(parts[0], parts[1]);
+    });
+  }
+
+  /* `R-OG-59`: the consultation form. "List what will be sent" sends nothing; Send appears
+   * only for a list that was read, asks the shared confirmation, and carries the list's digest. */
+  var consultPlan = null;
+
+  function consultRequest(verb) {
+    var pages = [];
+    var files = [];
+    var value = function (id) {
+      var node = document.getElementById(id);
+      return node ? node.value : "";
+    };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-consult-page]"), function (box) {
+      if (box.checked) { pages.push(box.getAttribute("data-consult-page")); }
+    });
+    value("consult-files").split("\n").forEach(function (line) {
+      if (line.trim()) { files.push(line.trim()); }
+    });
+    var commands = document.getElementById("consult-commands");
+    return {
+      verb: verb, agent: value("consult-agent"), model: value("consult-model"),
+      question: value("consult-question"), pages: pages, files: files,
+      allow_commands: commands ? commands.checked : false
+    };
+  }
+
+  function consultResult(sentences) {
+    var node = document.getElementById("consult-result");
+    if (node) { text(node, sentences.join(" ")); }
+  }
+
+  function showConsultPlan(reply) {
+    var listing = document.getElementById("consult-listing");
+    var send = document.getElementById("consult-send");
+    if (!reply.plan) {
+      consultPlan = null;
+      if (send) { send.hidden = true; }
+      consultResult([reply.reason || "The list could not be made."]);
+      return;
+    }
+    consultPlan = reply.plan;
+    if (listing) {
+      listing.textContent = "";
+      listing.appendChild(element("p", "", consultPlan.summary));
+      var list = element("ul", "");
+      consultPlan.items.forEach(function (item) {
+        list.appendChild(element("li", "", item.kind + ": " + item.name +
+          (item.detail ? " (" + item.detail + ")" : "")));
+      });
+      listing.appendChild(list);
+      listing.hidden = false;
+    }
+    if (send) { send.hidden = false; send.setAttribute("data-digest", consultPlan.digest); }
+    consultResult(["Read the list, then Send."]);
+  }
+
+  function post(route, body) {
+    return window.fetch(route, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (response) { return response.json(); });
+  }
+
+  function sendConsultation() {
+    if (!consultPlan) { return; }
+    var body = consultRequest("send");
+    body.digest = consultPlan.digest;
+    body.confirm = true;
+    post("/api/consult", body).then(function (reply) {
+      if (reply.consultation) {
+        window.location.assign("/consult/" + encodeURIComponent(reply.consultation));
+        return;
+      }
+      consultResult([reply.reason || "The consultation was refused."]);
+    }).catch(function () { consultResult(["The consultation could not be sent."]); });
+  }
+
+  var consultPlanButton = document.getElementById("consult-plan");
+  if (consultPlanButton) {
+    consultPlanButton.addEventListener("click", function () {
+      post("/api/consult", consultRequest("plan")).then(showConsultPlan)
+        .catch(function () { consultResult(["The list could not be made."]); });
+    });
+    /* A changed form is a changed list: Send waits for a new one. */
+    ["consult-agent", "consult-model", "consult-question", "consult-files", "consult-commands"].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) {
+        node.addEventListener("input", function () {
+          consultPlan = null;
+          var send = document.getElementById("consult-send");
+          if (send) { send.hidden = true; }
+        });
+      }
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("button.consult[data-ordinal]"), function (button) {
+    button.addEventListener("click", function () {
+      var item = button.closest("li.finding");
+      var area = item ? item.querySelector("[data-finding-text]") : null;
+      var body = {
+        verb: "finding", consultation: button.getAttribute("data-consultation"),
+        ordinal: parseInt(button.getAttribute("data-ordinal"), 10), confirm: true
+      };
+      if (button.getAttribute("data-state")) { body.state = button.getAttribute("data-state"); }
+      if (area) { body.text = area.value; }
+      post("/api/consult", body).then(function (reply) {
+        var note = document.querySelector("[data-action-status]");
+        if (reply.reason) {
+          if (note) { text(note, reply.reason); }
+          return;
+        }
+        if (body.state && item) {
+          item.setAttribute("data-state", body.state);
+          var label = item.querySelector("[data-finding-state]");
+          if (label) { text(label, body.state === "kept" ? "kept" : "dropped"); }
+        }
+        if (note) { text(note, "Saved."); }
+      }).catch(function () {
+        var note = document.querySelector("[data-action-status]");
+        if (note) { text(note, "The finding could not be saved."); }
+      });
+    });
+  });
+
+  /* `R-OG-63.3`: the map and its list are filtered together by phase and by role. */
+  var mapPhase = document.getElementById("map-phase");
+  var mapRole = document.getElementById("map-role");
+  function applyMapFilter() {
+    var phase = mapPhase ? mapPhase.value : "";
+    var role = mapRole ? mapRole.value : "";
+    var total = 0;
+    var shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("tr.link[data-link]"), function (row) {
+      total += 1;
+      var keep = (!phase || row.getAttribute("data-phase") === phase) &&
+        (!role || row.getAttribute("data-from") === role || row.getAttribute("data-to") === role);
+      shown += keep ? 1 : 0;
+      if (keep) { row.removeAttribute("hidden"); } else { row.setAttribute("hidden", ""); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link], g.link3[data-link]"), function (node) {
+      var keep = (!phase || node.getAttribute("data-phase") === phase) &&
+        (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role);
+      if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
+    });
+    /* A node of the 3D view stays only while one of its links does. */
+    var kept = {};
+    Array.prototype.forEach.call(document.querySelectorAll("g.link3[data-link]"), function (link) {
+      if (!link.hasAttribute("hidden")) {
+        kept[link.getAttribute("data-from") + "|" + link.getAttribute("data-phase")] = true;
+        kept[link.getAttribute("data-to") + "|" + link.getAttribute("data-phase")] = true;
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.n3"), function (node) {
+      if (kept[node.getAttribute("data-node")]) { node.removeAttribute("hidden"); }
+      else { node.setAttribute("hidden", ""); }
+    });
+    var count = document.getElementById("map-count");
+    if (count) { text(count, shown + " of " + total + " links shown."); }
+  }
+  /* `R-OG-64.2`: choosing a run lays its records over the declared flow; choosing none is the declared flow. */
+  var mapRun = document.getElementById("map-run");
+  if (mapRun) {
+    mapRun.addEventListener("change", function () {
+      window.location.assign(mapRun.value ? "/map?run=" + encodeURIComponent(mapRun.value) : "/map");
+    });
+  }
+  [mapPhase, mapRole].forEach(function (select) {
+    if (select) { select.addEventListener("change", applyMapFilter); }
+  });
+
+  /* `R-OG-63.4`: the 3D view. The page carries the coordinates of every node and link as data
+   * (the same ones the 2D map draws); this code only projects them. 2D stays the default, there is
+   * no library, and nothing moves by itself: a turn is a step the person asked for, eased over a
+   * quarter of a second unless `prefers-reduced-motion` asks for none. */
+  var scene = document.getElementById("map-3d-svg");
+  if (scene) {
+    var SPACE = { x: 84, y: 22, z: 56 };
+    var HOME = { yaw: 0.35, pitch: 0.25, zoom: 1 };
+    var camera = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom };
+    var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
+    var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    var project = function (x, y, z) {
+      var px = x * SPACE.x;
+      var py = y * SPACE.y;
+      var pz = z * SPACE.z;
+      var cosYaw = Math.cos(camera.yaw);
+      var sinYaw = Math.sin(camera.yaw);
+      var rx = px * cosYaw + pz * sinYaw;
+      var rz = -px * sinYaw + pz * cosYaw;
+      var cosPitch = Math.cos(camera.pitch);
+      var sinPitch = Math.sin(camera.pitch);
+      var ry = py * cosPitch - rz * sinPitch;
+      var rz2 = py * sinPitch + rz * cosPitch;
+      var scale = 1800 / (1800 + rz2) * camera.zoom;
+      return { x: rx * scale, y: ry * scale, z: rz2, s: scale };
+    };
+
+    var num = function (node, name) { return parseFloat(node.getAttribute(name)); };
+
+    var drawScene = function () {
+      var ordered = [];
+      sceneNodes.forEach(function (node) {
+        var p = project(num(node, "data-x"), num(node, "data-y"), num(node, "data-z"));
+        node.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
+        node.firstChild.setAttribute("r", (5 * p.s).toFixed(1));
+        var label = node.lastChild;
+        label.setAttribute("x", (8 * p.s).toFixed(1));
+        label.setAttribute("y", (3 * p.s).toFixed(1));
+        label.setAttribute("font-size", (10 * p.s).toFixed(1));
+        ordered.push({ node: node, z: p.z });
+      });
+      sceneLinks.forEach(function (link) {
+        var a = project(num(link, "data-x1"), num(link, "data-y1"), num(link, "data-z1"));
+        var b = project(num(link, "data-x2"), num(link, "data-y2"), num(link, "data-z2"));
+        var bulge = num(link, "data-bulge");
+        var c = project((num(link, "data-x1") + num(link, "data-x2")) / 2,
+          (num(link, "data-y1") + num(link, "data-y2")) / 2,
+          (num(link, "data-z1") + num(link, "data-z2")) / 2 + bulge);
+        var path = link.querySelector("path");
+        path.setAttribute("d", "M" + a.x.toFixed(1) + " " + a.y.toFixed(1) + " Q" + c.x.toFixed(1) +
+          " " + c.y.toFixed(1) + " " + b.x.toFixed(1) + " " + b.y.toFixed(1));
+        var mid = { x: 0.25 * a.x + 0.5 * c.x + 0.25 * b.x, y: 0.25 * a.y + 0.5 * c.y + 0.25 * b.y };
+        var ring = link.querySelector(".ring3");
+        if (ring) { ring.setAttribute("cx", mid.x.toFixed(1)); ring.setAttribute("cy", mid.y.toFixed(1)); }
+        var box = link.querySelector(".box3");
+        if (box) { box.setAttribute("x", (mid.x - 6).toFixed(1)); box.setAttribute("y", (mid.y - 6).toFixed(1)); }
+        ordered.push({ node: link, z: (a.z + b.z) / 2 + 0.5 });
+      });
+      /* Far to near, so a near node is drawn over a far one. */
+      ordered.sort(function (left, right) { return right.z - left.z; });
+      ordered.forEach(function (item) { scene.appendChild(item.node); });
+    };
+
+    var tween = null;
+    var moveCamera = function (target) {
+      if (tween) { window.cancelAnimationFrame(tween); tween = null; }
+      if (reducedMotion || !window.requestAnimationFrame) {
+        camera = { yaw: target.yaw, pitch: target.pitch, zoom: target.zoom };
+        drawScene();
+        return;
+      }
+      var from = { yaw: camera.yaw, pitch: camera.pitch, zoom: camera.zoom };
+      var started = null;
+      var step = function (now) {
+        if (started === null) { started = now; }
+        var t = Math.min(1, (now - started) / 250);
+        var eased = t * (2 - t);
+        camera.yaw = from.yaw + (target.yaw - from.yaw) * eased;
+        camera.pitch = from.pitch + (target.pitch - from.pitch) * eased;
+        camera.zoom = from.zoom + (target.zoom - from.zoom) * eased;
+        drawScene();
+        tween = t < 1 ? window.requestAnimationFrame(step) : null;
+      };
+      tween = window.requestAnimationFrame(step);
+    };
+
+    var nudge = function (change) {
+      moveCamera({
+        yaw: camera.yaw + (change.yaw || 0),
+        pitch: Math.max(-1.2, Math.min(1.2, camera.pitch + (change.pitch || 0))),
+        zoom: Math.max(0.5, Math.min(3, camera.zoom * (change.zoom || 1)))
+      });
+    };
+
+    var show3d = function (on) {
+      var flat = document.getElementById("map-2d");
+      if (flat) { flat.hidden = on; }
+      scene.hidden = !on;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
+        function (button) { button.hidden = !on; });
+      var button3 = document.getElementById("view-3d");
+      var button2 = document.getElementById("view-2d");
+      if (button3) { button3.setAttribute("aria-pressed", on ? "true" : "false"); }
+      if (button2) { button2.setAttribute("aria-pressed", on ? "false" : "true"); }
+      if (on) { drawScene(); applyMapFilter(); }
+    };
+
+    var bind = function (id, action) {
+      var button = document.getElementById(id);
+      if (button) { button.addEventListener("click", action); }
+    };
+    bind("view-3d", function () { show3d(true); });
+    bind("view-2d", function () { show3d(false); });
+    bind("turn-left", function () { nudge({ yaw: -0.4 }); });
+    bind("turn-right", function () { nudge({ yaw: 0.4 }); });
+    bind("tilt-up", function () { nudge({ pitch: -0.25 }); });
+    bind("tilt-down", function () { nudge({ pitch: 0.25 }); });
+    bind("zoom-in", function () { nudge({ zoom: 1.25 }); });
+    bind("zoom-out", function () { nudge({ zoom: 0.8 }); });
+    bind("view-back", function () { nudge({ yaw: Math.PI }); });
+    bind("view-reset", function () { moveCamera(HOME); });
+
+    /* A node opens what the 2D map says of it: the links of that role in that phase, in words. */
+    var describeNode = function (node) {
+      var role = node.getAttribute("data-role");
+      var phase = node.getAttribute("data-phase");
+      var detail = document.getElementById("node-detail");
+      if (!detail) { return; }
+      detail.textContent = "";
+      detail.appendChild(element("p", "", role + " in " + phase + ":"));
+      var list = element("ul", "");
+      Array.prototype.forEach.call(document.querySelectorAll("tr.link[data-link]"), function (row) {
+        var matches = row.getAttribute("data-phase") === phase &&
+          (row.getAttribute("data-from") === role || row.getAttribute("data-to") === role);
+        if (matches) {
+          row.setAttribute("data-focus", "true");
+          var cells = row.children;
+          list.appendChild(element("li", "", cells[1].textContent + " " + cells[2].textContent + " " +
+            cells[3].textContent + " (declared in " + cells[4].textContent + ")"));
+        } else {
+          row.removeAttribute("data-focus");
+        }
+      });
+      detail.appendChild(list);
+      detail.hidden = false;
+    };
+    /* `/map#3d` opens the 3D view directly; any other address keeps the 2D map. */
+    if (window.location.hash === "#3d") { show3d(true); }
+    sceneNodes.forEach(function (node) {
+      node.addEventListener("click", function () { describeNode(node); });
+      node.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          describeNode(node);
+        }
+      });
+    });
+  }
 }());

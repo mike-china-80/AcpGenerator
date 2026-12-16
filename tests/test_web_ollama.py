@@ -218,15 +218,40 @@ class ActionTests(unittest.TestCase):
         )
 
     def test_the_three_actions_are_enabled_while_ollama_answers(self):
+        """v2.9.3 (R-OG-60.3) changed this test: a model Ollama reports is installed, so its row
+        offers Measure and Uninstall and no Download (4 for two models); the one Download is the
+        field that names a model that is not installed yet (5 in all)."""
+
         body = self.render(self.live)
-        self.assertEqual(len(action_buttons(body)), 6, "three per listed model")
-        self.assertEqual(len(enabled_actions(body)), 6)
+        self.assertEqual(len(action_buttons(body)), 5, "two per listed model and one download")
+        self.assertEqual(len(enabled_actions(body)), 5)
         for label in ("Measure", "Download", "Uninstall"):
             self.assertIn(f">{label}</button>", body)
+        self.assertEqual(body.count('data-action="download"'), 1, "no installed model offers it")
+        self.assertEqual(body.count('data-destructive="true"'), 2, "Uninstall is marked destructive")
+        self.assertIn("deletes the model", body)
+        self.assertNotIn("R-OG-", body, "no requirement id is shown to the operator")
+
+    def test_the_header_and_the_page_say_the_same_state(self):
+        """R-OG-60.3: the header's Ollama item is the page's own state."""
+
+        for probe, state in ((self.live, "Enabled"), (None, "Disabled")):
+            with self.subTest(state=state):
+                body = self.render(probe)
+                self.assertIn(f"<h2>Ollama ({state})</h2>", body)
+                health = re.search(r'<ul class="health".*?</ul>', body, re.S).group(0)
+                self.assertIn(f"Ollama {state.lower()}", health)
+
+    def test_a_planted_header_that_keeps_the_recorded_count_disagrees(self):
+        body = self.render(None)
+        planted = body.replace("Ollama disabled", "Ollama 2 models recorded")
+        health = re.search(r'<ul class="health".*?</ul>', planted, re.S).group(0)
+        self.assertNotIn("Ollama disabled", health, "the plant is the defect the check names")
 
     def test_with_ollama_closed_every_action_is_disabled_and_says_why(self):
         body = self.render(None)
-        self.assertEqual(len(action_buttons(body)), 6, "the recorded models stay visible")
+        # Models recorded earlier and not reported keep all three actions (6), plus the field's.
+        self.assertEqual(len(action_buttons(body)), 7, "the recorded models stay visible")
         self.assertEqual(enabled_actions(body), [])
         self.assertIn(f"Disabled: {CLOSED_REASON}", body)
 
