@@ -2641,6 +2641,67 @@ def overlay_flow(flow, records):
     return out, classes, counts
 
 
+#: `R-OG-70`: one fixed sentence per `overlay_flow` marking, read at render time - never stored.
+#: `"unused"` names no delegation, so it carries no outcome; `"used"`/`"undeclared"` each pair with
+#: one of `delegations.OUTCOMES`. Keyed by `(classification, outcome)` so the set stays literal
+#: and finite rather than generated prose.
+DIFFERENCE_SENTENCES = {
+    ("unused", None): (
+        "This link is declared, but no delegation in this run used it: the phase it belongs to "
+        "ran without it."
+    ),
+    ("used", "answered"): (
+        "This link is declared, and the delegation it describes happened and was answered."
+    ),
+    ("used", "failed"): (
+        "This link is declared, and the delegation it describes happened but failed."
+    ),
+    ("used", "never answered"): (
+        "This link is declared, and the delegation it describes started but never answered."
+    ),
+    ("undeclared", "answered"): (
+        "This delegation happened and was answered, but the flow table does not declare this link."
+    ),
+    ("undeclared", "failed"): (
+        "This delegation happened and failed, but the flow table does not declare this link."
+    ),
+    ("undeclared", "never answered"): (
+        "This delegation started and never answered, and the flow table does not declare this "
+        "link either."
+    ),
+}
+#: `R-OG-70.2`: the one sentence a marking resolves to when its outcome or source give nothing to
+#: reason from - never blank, never one of `DIFFERENCE_SENTENCES`.
+NO_RECORDED_REASON = (
+    "No recorded reason: this run's own records give nothing to read this difference from."
+)
+#: The delegation record's own `source` values (`delegations.py`'s `SCHEMA` CHECK), named here so
+#: `explain_difference` can tell a usable source from a missing or malformed one without a second
+#: literal copy of the constraint.
+DELEGATION_SOURCES = ("recorded", "transcript")
+
+
+def explain_difference(classification, outcome=None, source=None):
+    """One fixed sentence for one `overlay_flow` marking (`R-OG-70`).
+
+    `classification` is `overlay_flow`'s own `"used"`, `"unused"` or `"undeclared"`; `outcome` and
+    `source` are the matching delegation's own fields (`delegations.OUTCOMES`,
+    :data:`DELEGATION_SOURCES`) - `None` when the marking is `"unused"`, which names no delegation
+    to read them from. Every call with the same arguments returns the same literal sentence: this
+    is the one place the 2D map, the 3D player and the run analysis section (`R-OG-68`) each read
+    it from, so none of them can drift from the others (`R-OG-70.4`). No field or column is read or
+    written beyond what `overlay_flow` and `delegations.rows` already carry (`R-OG-70.3`).
+    """
+
+    if classification == "unused":
+        return DIFFERENCE_SENTENCES[("unused", None)]
+    if classification in ("used", "undeclared") and outcome in delegations.OUTCOMES and (
+        source in DELEGATION_SOURCES
+    ):
+        return DIFFERENCE_SENTENCES[(classification, outcome)]
+    return NO_RECORDED_REASON
+
+
 def run_overlay(store, root, run_id, roles):
     """What the map says of one run: the records, where they come from, and the sentence.
 
