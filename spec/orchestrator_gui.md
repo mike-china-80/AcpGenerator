@@ -2169,3 +2169,19 @@ others were not consulted.
 - R-OG-70.4 The reason SHALL be shown in the analysis, in the panel of the 3D replay (R-OG-69.4)
   and, during the replay over the declared flow, at each role that was not used. A summary counts
   the differences with and without a reason. *Check:* the three places give the same sentence.
+
+### 71. Launch on another git repository from the page (R-OG-71)
+
+A run can already target another git repository (R-OG-24), but the page offers only the projects
+registered on the command line, inside `Advanced`, and no way to add one. This section amends
+R-OG-24.1 and R-OG-24.3.
+
+- R-OG-71.1 `Project` SHALL be in the main part of the Launch form, showing the full path of the
+  chosen repository, the console's own checkout being the default, and `What will run` SHALL name
+  it. *Check:* the served page holds the choice outside `Advanced`.
+- R-OG-71.2 The page SHALL add a project: the operator types its path, the write service checks it
+  with the rules of `projects add` (R-OG-24.3) and of a target (R-OG-24.1), and a confirmation
+  naming the path is asked before it is registered. A refused path says why. The page removes a
+  project from the list too, never its files. A launch still takes a listed project only.
+  *Check:* a valid repository is added and chosen; a missing path, a folder that is not a git
+  repository, a path with `..` and a symbolic link are each refused with their reason.

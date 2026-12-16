@@ -2205,3 +2205,20 @@ spécialiste DBA/DWH et les autres n'ont pas été consultés.
 - R-OG-70.4 La raison SHALL être montrée dans l'analyse, dans le panneau du rejeu 3D (R-OG-69.4)
   et, pendant le rejeu par-dessus le flux déclaré, à chaque rôle non utilisé. Un résumé compte les
   écarts avec et sans raison. *Check* : les trois endroits donnent la même phrase.
+
+### 71. Lancer sur un autre dépôt git depuis la page (R-OG-71)
+
+Un run peut déjà viser un autre dépôt git (R-OG-24), mais la page n'offre que les projets
+enregistrés en ligne de commande, dans `Advanced`, et aucun moyen d'en ajouter. Cette section
+amende R-OG-24.1 et R-OG-24.3.
+
+- R-OG-71.1 `Project` SHALL être dans la partie principale du formulaire Launch, montrant le chemin
+  complet du dépôt choisi, le checkout de la console restant le défaut, et `What will run` SHALL le
+  nommer. *Check* : la page servie porte le choix hors de `Advanced`.
+- R-OG-71.2 La page SHALL ajouter un projet : l'opérateur tape son chemin, le service d'écriture le
+  contrôle avec les règles de `projects add` (R-OG-24.3) et d'une cible (R-OG-24.1), et une
+  confirmation nommant le chemin est demandée avant l'enregistrement. Un chemin refusé dit
+  pourquoi. La page retire aussi un projet de la liste, jamais ses fichiers. Un lancement ne prend
+  toujours qu'un projet de la liste. *Check* : un dépôt valide est ajouté et choisi ; un chemin
+  absent, un dossier qui n'est pas un dépôt git, un chemin avec `..` et un lien symbolique sont
+  refusés chacun avec leur raison.
