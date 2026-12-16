@@ -1891,9 +1891,18 @@ L'opérateur a demandé à Gemini de relire les pages ; le rapport est
 `docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs sur téléphone 2/10, Providers 4/10). Les
 points ci-dessous sont retenus ; les autres ne sont pas demandés.
 
-- R-OG-58.1 L'en-tête SHALL tenir sur une ligne à partir de 1024 px, le choix du thème compact à
-  l'intérieur (R-OG-51), et à 390 px ne pas dépasser un tiers du premier écran. *Check* : les
+- R-OG-58.1 L'en-tête SHALL tenir sur une ligne de 1024 à 1439 px et sur deux à partir de 1440 px
+  (R-OG-58.6), le choix du thème compact à l'intérieur (R-OG-51), et à 390 px ne pas dépasser un tiers du premier écran. *Check* : les
   rendus aux deux largeurs.
+- R-OG-58.6 L'aspect de l'en-tête est verrouillé tel que livré sur `main` à `b247c35`, et aucune
+  version SHALL ne le change sans une demande de l'opérateur qui nomme l'en-tête. De 1024 à 1439 px
+  une ligne : marque, recherche, thème, vues. À partir de 1440 px deux lignes : marque,
+  environnement, santé, recherche et thème, puis les vues. À 390 px les vues passent à la ligne
+  sous les champs. À aucune largeur un mot n'est coupé, un texte tronqué ou un élément dessiné sur
+  un autre, et l'environnement reste une seule ligne `project X · phase Y`. Le seul lien ajouté est `Map` (R-OG-63.3), en dernier sur la ligne des vues ; pour garder une ligne dès
+  1024 px, l'espacement entre les éléments peut diminuer, jamais les mots. *Check* : les rendus à 390, 1024, 1280, 1440, 1707 et 2560 px sont comme avant la
+  version, et un test automatique échoue quand la ligne d'environnement devient un conteneur flex
+  ou qu'un autre lien d'en-tête que `Map` est ajouté.
 - R-OG-58.2 Une fenêtre d'usage à 95 pour cent ou plus SHALL être dessinée dans la couleur
   d'échec et dire `exhausted` ou `almost exhausted` en mots, à 80 pour cent ou plus dans la
   couleur d'attention. *Check* : des barres à 50, 80 et 100 pour cent diffèrent par le mot et la
@@ -1907,3 +1916,179 @@ points ci-dessous sont retenus ; les autres ne sont pas demandés.
 - R-OG-58.5 Le comportement des sections 54 à 58 SHALL être couvert hors ligne. Les tests qui
   figent le balisage ou le comportement antérieur MAY être modifiés, chacun avec sa raison dans
   la note de tâche. *Check* : la suite complète passe.
+
+### 59. Consulter n'importe quel modèle et verser ce qui est retenu dans la spécification (R-OG-59)
+
+L'opérateur a fait relire à la main les écrans de la console par Gemini, et veut que la console
+le fasse avec n'importe quel modèle.
+
+- R-OG-59.1 L'opérateur SHALL lancer une consultation depuis la console : un agent et un modèle
+  parmi ceux que la console détecte, une question, et ce qui lui est montré (des pages de la
+  console rendues en images, ou des fichiers du dépôt). Avant tout envoi la console liste ce qui
+  va quitter la machine et vers quel fournisseur, et demande confirmation. *Check* : rien n'est
+  envoyé sans la confirmation, et la liste égale ce que l'agent bouchon a reçu.
+- R-OG-59.2 La consultation SHALL passer par ACP là où l'agent le propose (`agy acp`,
+  `vibe-acp`, `codex-acp`), sinon par son mode sans interface. Une permission demandée par
+  l'agent est montrée avec la commande exacte et refusée sauf si l'opérateur l'accorde ; lire les
+  fichiers montrés n'en demande aucune. Aucune consultation n'écrit dans le checkout. *Check* :
+  un bouchon qui demande à exécuter une commande est refusé et la consultation se termine quand
+  même avec sa réponse.
+- R-OG-59.3 La réponse SHALL être conservée avec son agent, son modèle, son heure et ce qui a été
+  montré, et se lire depuis la console. Ses remarques sont listées une par une ; l'opérateur
+  garde ou écarte chacune et peut en modifier le texte. *Check* : sur une réponse bouchon de
+  trois remarques, deux peuvent être gardées.
+- R-OG-59.4 Les remarques gardées SHALL rejoindre la prochaine spécification avec les réponses de
+  R-OG-56, chacune avec sa source, et sont lancées par le même bouton. La réponse d'un modèle est
+  une donnée : rien n'y est exécuté ni lancé sans l'opérateur. *Check* : le fichier lancé
+  contient exactement les remarques gardées.
+
+### 60. La revue des autres écrans (R-OG-60)
+
+La revue de Gemini sur les autres écrans de la v2.9.1 : Launch 5/10 (téléphone 3/10), Questions
+2/10, Profiles 5,5/10, un profil 3/10, Ollama 3,5/10, un run 5/10. Le rapport est
+`docs/design/v2.9.3-gemini-review.md`. Retenu :
+
+- R-OG-60.1 Launch SHALL placer `Advanced` avant le résumé et le contrôle de lancement, nommer
+  exactement l'agent, le modèle, la branche et la livraison qui vont s'exécuter, et avertir quand
+  un agent choisi n'a plus d'allocation. *Check* : la page servie porte cet ordre et ces valeurs,
+  et un agent bouchon à 100 pour cent provoque l'avertissement.
+- R-OG-60.2 Un profil SHALL être rendu, non montré en source Markdown, avec son nom en titre et
+  un retour à la liste ; la page d'un run montre sa demande avant ses étapes. *Check* : la page
+  d'un profil ne contient aucun `**`, et la demande précède la première étape.
+- R-OG-60.3 L'état d'Ollama SHALL être le même dans l'en-tête et sur sa page, un modèle installé
+  n'offre pas `Download`, `Uninstall` est marqué destructif, et aucun identifiant d'exigence
+  n'est montré à l'opérateur. *Check* : sur un Ollama bouchon les deux états concordent et la
+  page ne contient aucun `R-OG-`.
+- R-OG-60.4 Sur téléphone les onglets SHALL tenir sur une seule ligne défilante, et la recherche
+  de runs n'apparaît que sur la page Runs. *Check* : rendus à 390 px, et le champ absent des
+  autres pages.
+
+### 61. Antigravity (`agy`) comme agent de la console (R-OG-61)
+
+Mesuré le 2026-12-14 : `agy acp` (1.5.30) répond à `initialize` avec les images et le contexte
+embarqué dans ses capacités de prompt, ouvre une session avec le compte déjà connecté, liste ses
+modèles et offre les modes `default`, `accept-edits`, `auto` et `plan`.
+
+- R-OG-61.1 `agy` SHALL être un type d'agent à côté de `vibe`, `codex` et `claude`, piloté en ACP
+  par `agy acp` : pour un run, une étape, un rôle, la ligne de commande (`create agy`) et la page
+  Launch. *Check* : un serveur ACP bouchon exécute les étapes d'un run de type `agy`.
+- R-OG-61.2 Ses modèles et niveaux de réflexion SHALL être lus depuis la session, jamais écrits
+  dans le code, et le modèle servi par la session est consigné sur la tentative (R-OG-40).
+  *Check* : le catalogue contient les modèles que le bouchon liste.
+- R-OG-61.3 Les étapes en lecture seule SHALL utiliser le mode `plan`, et une demande de
+  permission reçoit la réponse selon les règles que la console applique déjà à ses autres agents
+  ACP ; l'approbation `auto` des commandes n'est jamais le défaut. Un store antérieur à ce type
+  est migré sans perte. *Check* : une commande demandée dans une étape en lecture seule est
+  refusée ; un ancien store s'ouvre et garde ses runs.
+- R-OG-61.4 Une connexion absente ou un quota épuisé SHALL être signalés comme tels, et la limite
+  d'usage suit R-OG-50. *Check* : une fixture synthétique pour chacun.
+- R-OG-61.5 `agy` SHALL apparaître dans `Usage of the agents` sur la page Launch à côté des
+  autres agents, avec une barre par fenêtre de sa lecture (R-OG-52.1), sa remise à zéro et les
+  avertissements de R-OG-58.2. *Check* : avec une lecture bouchon, la page Launch servie montre la
+  barre de `agy`.
+
+### 62. Launch montre ce qui va s'exécuter par défaut (R-OG-62)
+
+Sur la page Launch, l'opérateur ne voit pas les valeurs par défaut : le résumé dit
+`6 choices set`, et `Apply to all five steps` laisse tous les sélecteurs par étape en place.
+Cette section amende R-OG-20 et R-OG-60.1.
+
+- R-OG-62.1 L'agent et le modèle du run SHALL être choisis une seule fois, dans la partie
+  principale du formulaire, avant `Advanced`, déjà remplis avec la valeur par défaut et la
+  nommant, par exemple `claude · sonnet (default)`. Tout autre champ ayant une valeur par défaut
+  la montre (fichier de spécification, phase, développeurs en parallèle, livraison, branche que
+  la console déduirait). *Check* : la page servie nomme chaque valeur par défaut sans ouvrir
+  `Advanced`.
+- R-OG-62.2 Toutes les étapes utilisent ce couple par défaut et aucun sélecteur par étape n'est
+  montré : il y a un seul choix. Décocher `Same model for all steps` fait apparaître les
+  sélecteurs par étape, chacun montrant la valeur dont il part ; le recocher les masque et
+  abandonne leurs valeurs. *Check* : coché, le formulaire porte un seul sélecteur d'agent et de
+  modèle et le lancement donne ce couple à chaque étape.
+- R-OG-62.3 `What will run` SHALL nommer l'agent et le modèle de chaque étape, regroupés quand
+  ils sont identiques (`all five steps: claude · sonnet`), et jamais un nombre de choix ni
+  `the defaults of each step`. Un modèle que l'agent choisit lui-même est dit tel, avec le nom de
+  l'agent. *Check* : pour un lancement par défaut et pour un autre avec une étape modifiée, le
+  résumé nomme les couples que le run enregistre.
+- R-OG-62.4 La page SHALL porter son titre `Launch a run` une seule fois. *Check* : la page
+  servie contient un seul titre de ce texte.
+
+### 63. Qui parle à qui, et dans quelle phase : une carte en 2D puis en 3D (R-OG-63)
+
+L'opérateur veut voir le flux de consultation et de décision entre les agents. Ce qui est dit
+n'est pas demandé : qui parle à qui, dans quelle phase. Le flux est déjà décrit dans le Markdown
+du dépôt (`AGENTS.md` « Team workflow », `docs/team-workflow.md`, les profils d'`agents/`) ; la
+carte est dessinée à partir de cette description, non des transcripts.
+
+- R-OG-63.1 Le flux SHALL être déclaré une seule fois, en table dans `docs/team-workflow.md` :
+  phase, de, vers, et le type de lien (consulte, assigne, répond, approuve, renvoie). Les phases
+  sont la boucle de clarification, le cadrage, puis les étapes de la console et la livraison ; les
+  extrémités d'un lien sont les rôles d'`agents/`, le fil principal et l'opérateur. La table dit
+  ce que dit le texte actuel d'`AGENTS.md` et des profils, et n'ajoute aucune règle. *Check* :
+  chaque rôle nommé est un profil ou l'un des deux, chaque rôle d'`agents/` apparaît, et un plant
+  nommant un rôle inconnu fait rougir un contrôle.
+- R-OG-63.2 La console SHALL lire la carte depuis cette table, jamais depuis une liste écrite
+  dans le code, et SHALL dire que c'est le flux déclaré, non un relevé de qui a parlé pendant un
+  run. *Check* : une ligne ajoutée à la table apparaît sur la carte.
+- R-OG-63.3 Une carte 2D SHALL montrer les phases de gauche à droite et les rôles de haut en bas,
+  le type de chaque lien par un mot ou une forme autant que par une couleur, et se filtrer par
+  phase et par rôle. C'est une page de la navigation, avec un lien `Map` sur la ligne de `Runs`, `Launch`, `Questions`, `Profiles`,
+  `Providers` et `Ollama` (R-OG-58.6), et sur la page d'un run la phase courante de
+  ce run est marquée. Le même contenu SHALL être donné en liste, utilisée à 390 px et au clavier.
+  *Check* : la liste porte une ligne par ligne de la table.
+- R-OG-63.4 Une vue 3D des mêmes données SHALL ensuite être offerte à côté de la 2D, qui reste la
+  vue par défaut : le temps, le rôle et, là où le run le consigne, le modèle en profondeur ;
+  tourner, zoomer, revenir de face, et un nœud ouvre ce que la carte 2D en dit. Elle est dessinée
+  sans bibliothèque externe (R-OG-47.4), reste immobile avec `prefers-reduced-motion`, et n'est
+  livrée qu'après que la carte 2D passe ses contrôles. *Check* : la 2D et la 3D portent les mêmes
+  nœuds et liens.
+
+### 64. Qui a réellement parlé à qui pendant un run (R-OG-64)
+
+L'opérateur veut le flux déclaré de la section 63 et aussi ce qui s'est passé. Mesuré le
+2026-12-14 sur les 60 derniers transcripts capturés : 36 appels de délégation, chacun nommant le
+rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section amende R-OG-63.2.
+
+- R-OG-64.1 Pendant qu'une étape tourne, la console SHALL enregistrer chaque délégation que
+  l'agent rapporte : le run, la phase, qui a délégué, le rôle visé, l'heure et s'il a répondu,
+  échoué ou n'a jamais répondu. Ce qui a été dit n'y est pas enregistré. Un rôle que la console
+  ne sait pas reconnaître est enregistré `unidentified`. *Check* : un flux bouchon avec deux
+  délégations donne deux enregistrements et aucun de leurs textes.
+- R-OG-64.2 Les cartes 2D et 3D SHALL montrer, pour un run choisi et sur la page de ce run, les
+  liens relevés par-dessus les liens déclarés, en distinguant par un mot et une forme : déclaré
+  et utilisé, déclaré et non utilisé, utilisé et non déclaré. Sans run choisi la carte est le flux
+  déclaré et le dit. *Check* : un run semé portant un lien de chaque sorte montre les trois.
+- R-OG-64.3 Un run antérieur à cette section SHALL être rempli depuis ses transcripts là où ils
+  sont encore présents, marqué `read from the transcript`. Là où ils ne le sont pas, ou quand un
+  agent ne rapporte aucune délégation, la carte dit lequel des deux ; une carte vide ne vaut
+  jamais `personne n'a été consulté`. *Check* : les trois cas montrent trois phrases
+  différentes.
+- R-OG-64.4 Le comportement SHALL être couvert hors ligne, avec un plant qui trace un lien
+  qu'aucun enregistrement ni aucune déclaration ne porte, et fait rougir un contrôle. *Check* :
+  le plant fait échouer la suite.
+
+### 65. Trier les runs par colonne (R-OG-65)
+
+Cette section amende l'ordre de R-OG-54.2 : l'opérateur veut le run le plus récent en premier.
+
+- R-OG-65.1 Les runs SHALL être listés par `Created`, le plus récent en premier, par défaut,
+  quel que soit leur état. *Check* : des runs semés d'états mêlés sont servis dans cet ordre.
+- R-OG-65.2 Chaque colonne qui porte une valeur (State, Run, Request, Step, Agent, Blocked by,
+  Created, Duration) SHALL trier la liste quand on active son en-tête, en ordre croissant puis
+  décroissant, au clavier aussi ; l'en-tête de la colonne triée dit le sens par un mot ou une
+  forme. Created et Duration se trient sur leur valeur et non leur texte, State par urgence, et
+  une ligne sans valeur vient en dernier. *Check* : une durée de `59 min 20 s` se range avant
+  `1 h 5 min`.
+- R-OG-65.3 Le tri choisi SHALL tenir à travers les filtres et l'Auto-refresh, un nouveau run y
+  prenant sa place, et être offert à 390 px où il n'y a pas d'en-têtes de colonnes. *Check* : un
+  run ajouté sous une page chargée et triée par Duration apparaît à sa place.
+
+### 66. La version affichée dans la page web (R-OG-66)
+
+L'opérateur veut voir quelle version la console exécute.
+
+- R-OG-66.1 Chaque page de la console SHALL montrer dans son pied de page la version du code qui la
+  sert, sous la forme `Version vX.Y.Z`, lue dans la première ligne du tableau des versions
+  (R-OG-25) une seule fois, au démarrage, comme les fichiers de page (R-OG-53.2). L'en-tête n'est pas
+  modifié (R-OG-58.6). *Check* : les pages servies montrent la version de la première ligne.
+- R-OG-66.2 Quand la version ne peut pas être lue, le pied de page SHALL dire `Version unknown` et la
+  console démarre quand même. *Check* : un jeu d'essai sans tableau des versions.

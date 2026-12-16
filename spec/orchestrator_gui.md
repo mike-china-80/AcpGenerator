@@ -1881,9 +1881,18 @@ The operator asked Gemini to review the pages; the report is
 `docs/design/v2.9.2-gemini-review.md` (Runs 3/10, Runs on a phone 2/10, Providers 4/10). The
 items below are retained; the others are not asked.
 
-- R-OG-58.1 The header SHALL take one row at 1024 px and more, the theme picker compact inside it
-  (R-OG-51), and at 390 px no more than a third of the first screen. *Check:* the renders at both
+- R-OG-58.1 The header SHALL take one row from 1024 to 1439 px and two rows from 1440 px (R-OG-58.6),
+  the theme picker compact inside it (R-OG-51), and at 390 px no more than a third of the first screen. *Check:* the renders at both
   widths.
+- R-OG-58.6 The look of the header is locked as delivered on `main` at `b247c35`, and no release
+  SHALL change it without a request of the operator that names the header. From 1024 to 1439 px one
+  row: brand, search, theme, views. From 1440 px two rows: brand, environment, health, search and
+  theme, then the views. At 390 px the views wrap under the fields. At no width is a word split, a
+  text cut or an element drawn over another, and the environment stays one line
+  `project X · phase Y`. The only link added is `Map` (R-OG-63.3), last on the line of the views; to keep one row from 1024 px
+  the spacing between items may shrink, never the words. *Check:* renders at 390, 1024, 1280, 1440,
+  1707 and 2560 px look as before the release, and an automated test fails when the environment
+  line becomes a flex container or a header link other than `Map` is added.
 - R-OG-58.2 A usage window at 95 percent or more SHALL be drawn in the failure colour and say
   `exhausted` or `almost exhausted` in words, one at 80 percent or more in the attention colour.
   *Check:* bars at 50, 80 and 100 percent differ by word and colour.
@@ -1894,3 +1903,164 @@ items below are retained; the others are not asked.
 - R-OG-58.5 The behaviour of sections 54 to 58 SHALL be covered offline. Tests that pin the
   earlier markup or behaviour MAY be changed, each with its reason in the task note. *Check:* the
   full suite passes.
+
+### 59. Consult any model and put what is kept into the specification (R-OG-59)
+
+The operator had Gemini review the screens of the console by hand, and wants the console to do
+this with any model.
+
+- R-OG-59.1 The operator SHALL start a consultation from the console: an agent and model among
+  those the console detects, a question, and what is shown to it (pages of the console rendered
+  as images, or files of the repository). Before anything is sent the console lists what will
+  leave the machine and to which provider, and asks for confirmation. *Check:* nothing is sent
+  without the confirmation, and the list equals what the stub agent received.
+- R-OG-59.2 The consultation SHALL run over ACP where the agent offers it (`agy acp`, `vibe-acp`,
+  `codex-acp`), else its headless mode. A permission the agent requests is shown with the exact
+  command and refused unless the operator allows it; reading the files shown needs none. No
+  consultation writes in the checkout. *Check:* a stub asking to run a command is refused and the
+  consultation still ends with its answer.
+- R-OG-59.3 The answer SHALL be kept with its agent, model, time and what was shown, and read
+  from the console. Its findings are listed one by one; the operator keeps or drops each and may
+  edit its text. *Check:* a stub answer of three findings lets two be kept.
+- R-OG-59.4 The kept findings SHALL join the next specification with the answers of R-OG-56, each
+  with its source, and are launched by the same button. An answer of a model is data: nothing in
+  it is executed or launched without the operator. *Check:* the launched file holds exactly the
+  kept findings.
+
+### 60. The review of the other screens (R-OG-60)
+
+Gemini's review of the other screens of v2.9.1: Launch 5/10 (phone 3/10), Questions 2/10,
+Profiles 5.5/10, one profile 3/10, Ollama 3.5/10, a run 5/10. The report is
+`docs/design/v2.9.3-gemini-review.md`. Retained:
+
+- R-OG-60.1 Launch SHALL put `Advanced` before the summary and the launch control, name the exact
+  agent, model, branch and delivery that will run, and warn when a chosen agent has no allowance
+  left. *Check:* the served page holds that order and those values, and a stub agent at 100 percent raises the warning.
+- R-OG-60.2 A profile SHALL be rendered, not shown as Markdown source, with its name as title and
+  a way back to the list; a run's page shows its request before its steps. *Check:* a profile page holds no `**`, and the request comes before the first step.
+- R-OG-60.3 Ollama's state SHALL be the same in the header and on its page, an installed model
+  offers no `Download`, `Uninstall` is marked destructive, and no requirement id is shown to the
+  operator. *Check:* with a stub Ollama the two states agree and the page holds no `R-OG-`.
+- R-OG-60.4 On a phone the tabs SHALL hold on one scrolling row, and the run search appears on
+  the Runs page only. *Check:* the renders at 390 px, and the field absent from the other pages.
+
+### 61. Antigravity (`agy`) as an agent of the console (R-OG-61)
+
+Measured on 2026-12-14: `agy acp` (1.5.30) answers `initialize` with images and embedded context
+in its prompt capabilities, opens a session with the account already signed in, lists its models
+and offers the modes `default`, `accept-edits`, `auto` and `plan`.
+
+- R-OG-61.1 `agy` SHALL be an agent kind beside `vibe`, `codex` and `claude`, driven over ACP by
+  `agy acp`: for a run, a step, a role, the command line (`create agy`) and the Launch page.
+  *Check:* a stub ACP server runs the steps of a run under kind `agy`.
+- R-OG-61.2 Its models and thinking levels SHALL be read from the session, never written in the
+  code, and the model the session serves is recorded on the attempt (R-OG-40). *Check:* the
+  catalogue holds the models the stub lists.
+- R-OG-61.3 Read-only steps SHALL use the `plan` mode, and a permission request is answered by
+  the rules the console already applies to its other ACP agents; `auto` approval of commands is
+  never the default. A store that predates this kind is migrated without loss. *Check:* a
+  command asked in a read-only step is refused; an older store opens and keeps its runs.
+- R-OG-61.4 A missing sign-in or an exhausted quota SHALL be reported as such, and the usage
+  limit follows R-OG-50. *Check:* one synthetic fixture for each.
+- R-OG-61.5 `agy` SHALL appear in `Usage of the agents` on the Launch page beside the other
+  agents, with a bar per window of its reading (R-OG-52.1), its reset and the warnings of
+  R-OG-58.2. *Check:* with a stub reading, the served Launch page shows the bar of `agy`.
+
+### 62. Launch shows what will run by default (R-OG-62)
+
+On the Launch page the operator cannot see the defaults: the summary says `6 choices set`, and
+`Apply to all five steps` leaves every per-step selector in place. This section amends R-OG-20
+and R-OG-60.1.
+
+- R-OG-62.1 The agent and model of the run SHALL be chosen once, in the main part of the form,
+  before `Advanced`, already filled with the default and naming it, for example
+  `claude · sonnet (default)`. Every other field with a default shows its value (spec file,
+  phase, developers at once, delivery, the branch the console would derive). *Check:* the served
+  page names each default without opening `Advanced`.
+- R-OG-62.2 All steps use that pair by default and no per-step selector is shown: there is one
+  choice. Turning `Same model for all steps` off reveals the per-step selectors, each showing the
+  value it starts from; turning it on again hides them and drops their values. *Check:* with it
+  on, the form holds one agent and model selector and the launch gives that pair to every step.
+- R-OG-62.3 `What will run` SHALL name the agent and model of each step, grouped when they are
+  the same (`all five steps: claude · sonnet`), and never a count of choices or `the defaults of
+  each step`. A model the agent chooses itself is said so, with the agent's name. *Check:* for a
+  default launch and for one with a step changed, the summary names the pairs the run records.
+- R-OG-62.4 The page SHALL carry its title `Launch a run` once. *Check:* the served page holds
+  one such heading.
+
+### 63. Who talks to whom, and in which phase: a map in 2D then 3D (R-OG-63)
+
+The operator wants to see the flow of consultation and decision between the agents. What is said
+is not wanted: who talks to whom, in which phase. The flow is already described in the Markdown
+of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the profiles of
+`agents/`); the map is drawn from that description, not from transcripts.
+
+- R-OG-63.1 The flow SHALL be declared once, as a table in `docs/team-workflow.md`: phase, from,
+  to, and the kind of link (consults, assigns, answers, approves, rejects back). The phases are
+  the clarification loop, the framing, then the console's steps and delivery; the ends of a link
+  are the roles of `agents/`, the primary thread and the operator. The table states what the
+  present text of `AGENTS.md` and the profiles says, and adds no rule. *Check:* every role named
+  is a profile or one of those two, every role of `agents/` appears, and a plant naming an
+  unknown role reddens a check.
+- R-OG-63.2 The console SHALL read the map from that table, never from a list written in the
+  code, and SHALL say that it is the declared flow, not a record of who talked in a run. *Check:*
+  a row added to the table appears on the map.
+- R-OG-63.3 A 2D map SHALL show the phases left to right and the roles top to bottom, the kind of
+  each link by a word or a shape as well as a colour, and filter by phase and by role. It is a
+  page of the navigation, with a `Map` link on the line of `Runs`, `Launch`, `Questions`, `Profiles`,
+  `Providers` and `Ollama` (R-OG-58.6), and on a run's page the current phase of that run is marked. The same
+  content SHALL be given as a list, used at 390 px and by keyboard. *Check:* the list holds one
+  line per row of the table.
+- R-OG-63.4 A 3D view of the same data SHALL then be offered beside the 2D one, which stays the
+  default: time, role and, where the run records it, the model as the depth; turn, zoom, back to
+  front view, and a node opens what the 2D map says of it. It is drawn with no external library
+  (R-OG-47.4), stands still with `prefers-reduced-motion`, and is delivered only after the 2D map
+  passes its checks. *Check:* 2D and 3D hold the same nodes and links.
+
+### 64. Who really talked to whom in a run (R-OG-64)
+
+The operator wants the declared flow of section 63 and also what happened. Measured on
+2026-12-14 on the last 60 captured transcripts: 36 delegation calls, each naming the role it
+went to (developer, tester, itso, ux_analyst and others). This section amends R-OG-63.2.
+
+- R-OG-64.1 While a step runs, the console SHALL record each delegation the agent reports: the
+  run, the phase, who delegated, the role it went to, the time and whether it answered, failed or
+  never answered. What was said is not recorded in it. A role the console cannot tell is recorded
+  as `unidentified`. *Check:* a stub stream with two delegations gives two records and none of
+  their text.
+- R-OG-64.2 The 2D and 3D maps SHALL show, for a chosen run and on that run's page, the recorded
+  links over the declared ones, telling apart by a word and a shape: declared and used, declared
+  and not used, used and not declared. With no run chosen the map is the declared flow and says
+  so. *Check:* a seeded run holding one link of each kind shows the three.
+- R-OG-64.3 A run that predates this section SHALL be filled from its transcripts where they are
+  still present, marked `read from the transcript`. Where they are not, or where an agent reports
+  no delegation, the map says which; an empty map never stands for `nobody was consulted`.
+  *Check:* the three cases show three different sentences.
+- R-OG-64.4 The behaviour SHALL be covered offline, with a plant that draws a link no record and
+  no declaration holds, and reddens a check. *Check:* the plant fails the suite.
+
+### 65. Sort the runs by column (R-OG-65)
+
+This section amends the order of R-OG-54.2: the operator wants the newest run first.
+
+- R-OG-65.1 The runs SHALL be listed by `Created`, newest first, by default, whatever their
+  state. *Check:* seeded runs of mixed states are served in that order.
+- R-OG-65.2 Every column that holds a value (State, Run, Request, Step, Agent, Blocked by,
+  Created, Duration) SHALL sort the list when its header is activated, ascending then descending,
+  with the keyboard too; the header of the sorted column says its direction in a word or a shape.
+  Created and Duration sort by their value, not their text, State by urgency, and a row with no
+  value comes last. *Check:* a duration of `59 min 20 s` sorts before `1 h 5 min`.
+- R-OG-65.3 The chosen sort SHALL stay through the filters and the Auto-refresh, a new run taking
+  its place in it, and be offered at 390 px where there are no column headers. *Check:* a run
+  added under a loaded page sorted by Duration appears in its place.
+
+### 66. The version shown in the web page (R-OG-66)
+
+The operator wants to see which version the console runs.
+
+- R-OG-66.1 Every page of the console SHALL show in its footer the release version of the code that
+  serves it, as `Version vX.Y.Z`, read from the first row of the version table (R-OG-25) once, at
+  start-up, like the page files (R-OG-53.2). The header is not changed (R-OG-58.6). *Check:* the
+  served pages show the version of the first row.
+- R-OG-66.2 When the version cannot be read, the footer SHALL say `Version unknown` and the console
+  still starts. *Check:* a fixture with no version table.

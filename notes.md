@@ -318,3 +318,52 @@ wsl.exe -e bash -c "pkill -f 'orchestration( .*)? web( |`$)'"
 ```
 
 Check that none is left (WSL): `pgrep -af 'orchestration( .*)? web( |$)'`
+
+## Launch v2.9.3 (from WSL)
+
+Prerequisites: checkout clean, no other run `running`. The spec is merged into `main` and pinned.
+
+### 1. Update and launch
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+git pull --ff-only
+git status --short          # must print nothing
+source ~/.venvs/acpgen/bin/activate
+export PATH="$HOME/.local/bin:$PATH"
+RUN_ID=$(python -m orchestration create claude "$(cat docs/design/v2.9.3-request.txt)" --phase dev --branch task/v2.9.3 --model sonnet | tail -1)
+echo "$RUN_ID"
+mkdir -p build/launch
+python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch/run-v2.9.3.log
+```
+
+A usage limit is waited out by the console itself. The run delivers to `main` at the end.
+
+### 2. Follow (other terminal)
+
+```bash
+cd /mnt/c/DEV/AcpGenerator
+source ~/.venvs/acpgen/bin/activate
+RUN_ID=<the id printed at launch>
+python -m orchestration status "$RUN_ID"
+python -m orchestration questions "$RUN_ID"
+tail -f build/launch/run-v2.9.3.log
+```
+
+### 3. Stop, resume, retry
+
+```bash
+python -m orchestration stop "$RUN_ID"      # stop at the next step boundary
+python -m orchestration resume "$RUN_ID"    # continue a stopped run
+python -m orchestration start "$RUN_ID"     # restart after a failure
+```
+
+### 4. Web console
+
+```bash
+python -m orchestration web --port 8765
+```
+
+The page files are read at start: restart it after a delivery, then `Ctrl+F5`.
+To kill every web server, see "Kill every web frontend".
+
