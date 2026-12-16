@@ -114,7 +114,8 @@ EXPECTED = {
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
-    "/launch": 53,
+    # v2.9.3 (R-OG-62.1): the form's one agent select, its model field and its Refresh join: 56.
+    "/launch": 56,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

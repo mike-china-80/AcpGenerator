@@ -499,7 +499,7 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertEqual(body.count('id="step-picker"'), 1)
         self.assertEqual(body.count('data-choice="agent"'), 5, "one agent per step")
         self.assertEqual(body.count('data-choice="model"'), 5, "one model per step")
-        self.assertEqual(body.count("<fieldset"), 7, "the flow, the picker and five steps")
+        self.assertEqual(body.count("<fieldset"), 8, "the flow, the pair, the picker and five steps")
         self.assertIn("<legend>Flow</legend>", body)
         for step in ("plan", "plan-review", "implement", "review", "validate"):
             self.assertIn(f'<label for="agent-{step}">Agent</label>', body)

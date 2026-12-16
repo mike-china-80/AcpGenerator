@@ -1119,25 +1119,60 @@ def _listed_projects(root):
         return []
 
 
-def launch_summary():
-    """What will run, before the control that runs it (`R-OG-48.4`).
+NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
-    The values are the form's own defaults; the script keeps them current as a field
-    changes, and nothing here is a value the form cannot send.
+
+def pair_words(agent, model):
+    """``agent · model`` as the run records it; an empty model is the agent's own choice."""
+
+    return f"{agent} \u00b7 " + (model if model else f"model chosen by {agent}")
+
+
+def steps_summary(choices):
+    """What each step will run, grouped when equal (`R-OG-62.3`): ``all five steps: claude · x``.
+
+    ``choices`` is ``[(step, agent, model)]`` in step order. The script writes the same words
+    (`updateLaunchSummary`), so the served page and the live page agree.
+    """
+
+    groups = {}
+    for step, agent, model in choices:
+        groups.setdefault((agent, model), []).append(step)
+    if len(groups) == 1:
+        (agent, model), steps = next(iter(groups.items()))
+        count = NUMBER_WORDS.get(len(steps), str(len(steps)))
+        return f"all {count} steps: {pair_words(agent, model)}"
+    return "; ".join(f"{', '.join(steps)}: {pair_words(agent, model)}"
+                     for (agent, model), steps in groups.items())
+
+
+def launch_summary(steps_text, defaults):
+    """What will run, after `Advanced` and before the control that runs it (`R-OG-48.4`, `R-OG-60.1`).
+
+    Every value is the form's own default or its current value; the script keeps them current
+    as a field changes, and nothing here is a value the form cannot send. ``defaults`` holds
+    the developers-at-once default.
     """
 
     rows = (
         ("Request", "the spec file spec/orchestrator_gui.md", "summary-source"),
         ("Phase", "dev", "summary-phase"),
         ("Project", "the console's own checkout", "summary-project"),
+        ("Developers at once", str(defaults["max_parallel"]), "summary-parallel"),
+        ("Branch", "task/<id>, derived by the console from the request", "summary-branch"),
         ("Delivery", "merge and release at the end", "summary-deliver"),
-        ("Agents", "the defaults of each step", "summary-choices"),
+        ("Agent and model", steps_text, "summary-choices"),
     )
     items = "".join(
         f'<dt>{_escape(label)}</dt><dd data-summary="{key}">{_escape(value)}</dd>'
         for label, value, key in rows)
     return ('<div class="summary" data-launch-summary role="group" aria-label="What will run">'
-            f'<h3>What will run</h3><dl>{items}</dl></div>')
+            f'<h3>What will run</h3><dl>{items}</dl>'
+            '<p class="reason" data-allowance-warning role="status" hidden></p></div>')
+
+
+#: The developers working at once when the field is left alone (`R-OG-23.2`, `R-OG-62.1`).
+LAUNCH_MAX_PARALLEL = 20
 
 
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
@@ -1252,14 +1287,65 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             )
             + "</fieldset>"
         )
+    # `R-OG-62.2`: one agent and model for every step; the per-step selectors are served
+    # hidden and disabled, and `Same model for all steps` off reveals them.
     steps_field = (
-        '<fieldset class="step-picker" id="step-picker">'
+        '<fieldset class="step-picker" id="step-picker" hidden disabled>'
         "<legend>Agent and model per step</legend>"
-        '<p><label for="apply-to-all">Apply to all five steps</label> '
-        '<input type="checkbox" id="apply-to-all"></p>'
         + "".join(rows)
         + "</fieldset>"
     )
+    default_kind = views_json.step_agent(None, None, agents=agents)
+    default_catalogue = views_json.catalogue(root, default_kind) if (default_kind and root) else None
+    default_models = default_catalogue["models"] if default_catalogue else []
+    default_read = (default_catalogue["read_at"]
+                    if default_catalogue and default_catalogue["measured"] else "")
+    default_value = default_models[0] if len(default_models) == 1 else ""
+    pair_field = (
+        '<fieldset class="agent-pair" id="agent-pair">'
+        "<legend>Agent and model</legend>"
+        '<p><label for="agent-all">Agent</label> '
+        '<select id="agent-all" data-catalogue="all" data-pair="agent">'
+        + "".join(
+            f'<option value="{_escape(name)}"'
+            + ("" if available else " disabled")
+            + (" selected" if name == default_kind and available else "")
+            + ">" + _escape(name)
+            + (" (default)" if name == default_kind and available else "")
+            + ("" if available else f" - disabled: {_escape(reason)}")
+            + "</option>"
+            for name, available, reason in agents
+        )
+        + "</select></p>"
+        '<p><label for="model-all">Model</label> '
+        '<input type="text" id="model-all" data-pair="model" list="models-all"'
+        f' value="{_escape(default_value)}"'
+        f' placeholder="chosen by {_escape(default_kind or "the agent")}"></p>'
+        f'<datalist id="models-all">'
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_models)
+        + "</datalist>"
+        '<p class="catalogue" data-catalogue-for="all">'
+        + (
+            f"Read from {_escape(default_catalogue['source'])} at {_escape(default_read)}."
+            if default_read else
+            _escape(default_catalogue["reason"] if default_catalogue else "")
+        )
+        + "</p>"
+        + (
+            '<p><button type="button" class="action" data-action="refresh"'
+            f' data-scope="catalogue" data-name="{_escape(default_kind)}" data-step="all"'
+            f' data-route="/api/catalogue/{_escape(default_kind)}/action">Refresh models'
+            "</button></p>" if default_kind else ""
+        )
+        + '<p class="reason" data-default-pair>Default: '
+        + _escape(pair_words(default_kind or "the agent", default_value))
+        + " (default).</p>"
+        '<p><input type="checkbox" id="apply-to-all" checked> '
+        '<label for="apply-to-all">Same model for all steps</label></p>'
+        "</fieldset>"
+    )
+    steps_text = steps_summary([(step, default_kind, default_value)
+                                for step in views_json.launch_steps()])
     # `R-OG-20.6`: any role of `agents/` may carry its own pair, in a section that
     # is **closed on load** and reachable from the keyboard: a `<details>` with no
     # `open`, whose `<summary>` is the control the keyboard reaches, carrying the
@@ -1281,8 +1367,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</p>"
         for role in roles
     )
+    roles_field = ""
     if role_rows:
-        steps_field += (
+        roles_field = (
             '<details class="role-models" id="role-models">'
             "<summary>Models per role (optional, "
             '<span data-role-count="0">0</span> set)</summary>'
@@ -1311,7 +1398,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     )
     body = (
         '<section class="card card-launch" aria-labelledby="launch-title">'
-        '<h2 id="launch-title">Launch a run</h2>'
+        '<h2 id="launch-title">Request and defaults</h2>'
         '<p class="lede">One confirmed launch creates one run, and this window then '
         "follows it: its steps, its transcripts and its plan.</p>"
         '<fieldset class="launch-form" id="launch-form">'
@@ -1328,20 +1415,10 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<select id="launch-phase"><option value="dev">dev</option>'
         '<option value="prod">prod</option></select></p>'
         "</fieldset>"
-        + service_note
-        + launch_summary()
-        + launch_button
-        + (
-            ""
-            if measured else
-            '<p class="reason">Disabled: no agent executable was found on this '
-            "machine, so no agent can be chosen.</p>"
-        )
-        + '<p id="launch-result" class="result" role="status"></p>'
-        + "</section>"
-        + usage_panel
-        + '<details class="card card-advanced" id="launch-advanced">'
-        "<summary>Advanced: project, branch, delivery, agent and model per step</summary>"
+        + pair_field
+        + steps_field
+        + '<details class="card-advanced" id="launch-advanced">'
+        "<summary>Advanced: project, branch, delivery, developers at once, models per role</summary>"
         '<div class="launch-options" id="launch-options">'
         "<h3>Options</h3>"
         # `R-OG-24.1`: the target is one of the listed projects, never a free path.
@@ -1354,7 +1431,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</select></p>"
         # `R-OG-23.2`: the number of developers working at once; empty means the default.
         '<p><label for="launch-max-parallel">Developers at once</label> '
-        '<input type="number" id="launch-max-parallel" min="1" value="20"></p>'
+        f'<input type="number" id="launch-max-parallel" min="1" value="{LAUNCH_MAX_PARALLEL}"></p>'
         # `R-OG-29`: checked by default; an unchecked box adds `--no-deliver` to the launch.
         '<p><input type="checkbox" id="launch-deliver" checked> '
         '<label for="launch-deliver">Deliver at the end</label></p>'
@@ -1369,8 +1446,21 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         "its first step; leave this empty to let the console derive the name from "
         "the request.</p>"
         "</div>"
-        + steps_field
+        + roles_field
         + "</details>"
+        + service_note
+        # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
+        + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL})
+        + launch_button
+        + (
+            ""
+            if measured else
+            '<p class="reason">Disabled: no agent executable was found on this '
+            "machine, so no agent can be chosen.</p>"
+        )
+        + '<p id="launch-result" class="result" role="status"></p>'
+        + "</section>"
+        + usage_panel
         + dialog_block()
     )
     return render_document(

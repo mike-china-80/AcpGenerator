@@ -1275,20 +1275,29 @@
     announce(["The model action answered " + reply.code + "."]);
   }
 
-  /* `R-OG-20.2`: the five step pickers, and one "apply to all" that writes them
-   * all. The agent and model of a step are read from that step's own control -
-   * there is no second store of the choice in the page - and an empty value is
-   * "not recorded", which the console accepts. */
+  /* `R-OG-20.2`, `R-OG-62.2`: the pair of each step. With `Same model for all steps` on (the
+   * default) the one pair of the form goes to every step; off, each step's own control is read.
+   * The launch and the summary both read this, so the summary names what the run records. An
+   * empty value is "not recorded", which the console accepts. */
+  function sameForAll() {
+    var box = document.getElementById("apply-to-all");
+    return !box || box.checked;
+  }
+
   function stepChoices() {
-    var selectors = document.querySelectorAll("[data-choice][data-step]");
     var choices = {};
+    var agent = document.getElementById("agent-all");
+    var model = document.getElementById("model-all");
+    var selectors = document.querySelectorAll("[data-choice][data-step]");
     Array.prototype.forEach.call(selectors, function (control) {
       var step = control.getAttribute("data-step");
       var kind = control.getAttribute("data-choice");
       if (!choices[step]) {
         choices[step] = {};
       }
-      choices[step][kind] = control.value;
+      choices[step][kind] = sameForAll() && agent
+        ? (kind === "agent" ? agent.value : (model ? model.value : ""))
+        : control.value;
     });
     return choices;
   }
@@ -1345,30 +1354,35 @@
     loadCatalogue(step, control.value);
   }
 
-  function applyToAll() {
+  /* `R-OG-62.2`: `Same model for all steps` off reveals the per-step selectors, each showing the
+   * pair it starts from; on again hides them and drops their values. */
+  function toggleSameModel() {
     var box = document.getElementById("apply-to-all");
-    if (!box || !box.checked) {
+    var picker = document.getElementById("step-picker");
+    var agent = document.getElementById("agent-all");
+    var model = document.getElementById("model-all");
+    if (!box || !picker) {
       return;
     }
-    var agent = document.getElementById("agent-plan");
-    var model = document.getElementById("model-plan");
-    var pairs = [
-      [agent, document.querySelectorAll('[data-choice="agent"]'), true],
-      [model, document.querySelectorAll('[data-choice="model"]'), false]
-    ];
-    pairs.forEach(function (pair) {
-      if (!pair[0]) {
-        return;
-      }
-      Array.prototype.forEach.call(pair[1], function (control) {
-        if (!control.disabled) {
-          control.value = pair[0].value;
-          if (pair[2]) {
-            reloadCatalogue(control);
-          }
+    var same = box.checked;
+    picker.hidden = same;
+    picker.disabled = same;
+    Array.prototype.forEach.call(picker.querySelectorAll("[data-choice]"), function (control) {
+      if (control.getAttribute("data-choice") === "agent") {
+        control.value = same || !agent ? control.options[0].value : agent.value;
+        if (!same) {
+          reloadCatalogue(control);
         }
-      });
+      } else {
+        control.value = same || !model ? "" : model.value;
+      }
     });
+    updateLaunchSummary();
+  }
+
+  var sameBox = document.getElementById("apply-to-all");
+  if (sameBox) {
+    sameBox.addEventListener("change", toggleSameModel);
   }
 
   function reportLaunch(reply) {
@@ -1411,18 +1425,67 @@
     var deliver = document.getElementById("launch-deliver");
     set("summary-deliver", deliver && !deliver.checked
       ? "none: the run stops before it merges" : "merge and release at the end");
-    var chosen = 0;
-    Array.prototype.forEach.call(document.querySelectorAll("[data-choice]"), function (field) {
-      if (field.value) {
-        chosen += 1;
+    var parallel = document.getElementById("launch-max-parallel");
+    set("summary-parallel", parallel && parallel.value ? parallel.value : "20");
+    var branch = document.getElementById("launch-branch");
+    set("summary-branch", branch && branch.value.trim()
+      ? branch.value.trim() : "task/<id>, derived by the console from the request");
+    set("summary-choices", stepsSummary());
+    warnAllowance(box);
+  }
+
+  /* `R-OG-62.3`: the pair of each step, grouped when equal; a model the agent picks itself says
+   * so with the agent's name. Same words as the server's `steps_summary`. */
+  var NUMBER_WORDS = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six" };
+
+  function stepsSummary() {
+    var choices = stepChoices();
+    var order = [];
+    var groups = {};
+    Object.keys(choices).forEach(function (step) {
+      var pair = choices[step];
+      var key = JSON.stringify([pair.agent || "", pair.model || ""]);
+      if (!groups[key]) {
+        groups[key] = { pair: pair, steps: [] };
+        order.push(key);
       }
+      groups[key].steps.push(step);
     });
-    set("summary-choices", chosen
-      ? chosen + " choice" + (chosen === 1 ? "" : "s") + " set"
-      : "the defaults of each step");
+    var words = function (pair) {
+      return (pair.agent || "the agent") + " \u00b7 " +
+        (pair.model ? pair.model : "model chosen by " + (pair.agent || "the agent"));
+    };
+    if (order.length === 1) {
+      var only = groups[order[0]];
+      return "all " + (NUMBER_WORDS[only.steps.length] || String(only.steps.length)) +
+        " steps: " + words(only.pair);
+    }
+    return order.map(function (key) {
+      return groups[key].steps.join(", ") + ": " + words(groups[key].pair);
+    }).join("; ");
+  }
+
+  /* `R-OG-60.1`: warn when a chosen agent has no allowance left, from the reading the page was
+   * served with (`data-usage-full`); nothing is measured here. */
+  function warnAllowance(box) {
+    var note = box.querySelector("[data-allowance-warning]");
+    if (!note) {
+      return;
+    }
+    var full = (box.getAttribute("data-allowance-full") || "")
+      .split(",").filter(Boolean);
+    var choices = stepChoices();
+    var used = {};
+    Object.keys(choices).forEach(function (step) { used[choices[step].agent] = true; });
+    var hit = full.filter(function (agent) { return used[agent]; });
+    note.hidden = hit.length === 0;
+    text(note, hit.length
+      ? "Warning: " + hit.join(", ") + " has no allowance left in its current window."
+      : "");
   }
 
   if (document.querySelector("[data-launch-summary]")) {
+    updateLaunchSummary();
     document.addEventListener("input", updateLaunchSummary);
     document.addEventListener("change", updateLaunchSummary);
   }
@@ -1435,7 +1498,6 @@
     var deliver = document.getElementById("launch-deliver");
     var project = document.getElementById("launch-project");
     var parallel = document.getElementById("launch-max-parallel");
-    applyToAll();
     window.fetch("/api/flows", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -190,16 +190,18 @@ def default_reload_gap(source):
     proving only that a string changed.
     """
 
-    body = function_body(source, "applyToAll")
+    # v2.9.3 (R-OG-62.2) changed this predicate: `applyToAll` (which wrote the plan step's pair
+    # into every picker at launch) is replaced by `toggleSameModel`, which writes the form's one
+    # pair into each per-step picker when `Same model for all steps` is turned off.
+    body = function_body(source, "toggleSameModel")
     reload_body = function_body(source, "reloadCatalogue")
     gap = [token for token in RELOAD_TOKENS if token not in source]
-    if "control.value = pair[0].value;" not in body:
+    write = "control.value = same || !agent ? control.options[0].value : agent.value;"
+    if write not in body:
         gap.append("the default writes no picker")
     if "reloadCatalogue(control);" not in body:
         gap.append("the default reloads no catalogue")
-    elif body.index("reloadCatalogue(control);") < body.index(
-        "control.value = pair[0].value;"
-    ):
+    elif body.index("reloadCatalogue(control);") < body.index(write):
         gap.append("the reload runs before the write")
     if "retargetCatalogue(step, control.value);" not in reload_body:
         gap.append("the step's Refresh is not retargeted")
@@ -472,10 +474,11 @@ class ApplyToAllTests(unittest.TestCase):
 
     def test_the_script_writes_every_picker(self):
         script = (ASSETS / "app.js").read_text(encoding="utf-8")
-        self.assertIn("function applyToAll()", script)
-        self.assertIn("""document.querySelectorAll('[data-choice="agent"]')""", script)
-        self.assertIn("""document.querySelectorAll('[data-choice="model"]')""", script)
-        self.assertIn("applyToAll();", script)
+        # v2.9.3 (R-OG-62.2): the toggle replaces `applyToAll`; the launch reads one pair.
+        self.assertIn("function toggleSameModel()", script)
+        self.assertIn('picker.querySelectorAll("[data-choice]")', script)
+        self.assertIn('sameBox.addEventListener("change", toggleSameModel);', script)
+        self.assertNotIn("applyToAll", script)
 
     def test_the_page_carries_the_one_default_control(self):
         body = server.render_launch_page("127.0.0.1:1", "OK")
@@ -497,7 +500,7 @@ class ApplyToAllTests(unittest.TestCase):
         self.assertEqual(default_reload_gap(script), [],
                          "the one default keeps every step's catalogue in step")
         # The plant: the call removed from the default, which is the defect.
-        planted = script.replace("            reloadCatalogue(control);\n", "")
+        planted = script.replace("          reloadCatalogue(control);\n", "")
         self.assertNotEqual(planted, script, "the plant removed the call")
         self.assertIn("the default reloads no catalogue", default_reload_gap(planted))
         # And the second plant: the list reloaded, the step's Refresh left behind.
@@ -634,7 +637,7 @@ class CatalogueTests(unittest.TestCase):
             with self.subTest(model=model):
                 self.assertIn(f'<option value="{model}">', body)
         self.assertIn("2026-12-09T10:00:00Z", body, "the reading states its time")
-        self.assertEqual(body.count("<datalist"), 5, "one list per step")
+        self.assertEqual(body.count("<datalist"), 6, "one list per step and the form's own")
 
     def test_a_second_agent_s_catalogue_is_a_different_list(self):
         self.write("vibe", ["large-1", "fast-2", "flash-3"])
@@ -680,7 +683,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn("2026-12-09T10:00:00Z", first["note"])
         self.assertEqual(len({row["agent"] for row in bindings.values()}), 2,
                          "the two agents the form offers are both in use")
-        self.assertEqual(body.count(">Refresh models"), 5, "one Refresh per step")
+        self.assertEqual(body.count(">Refresh models"), 6, "one Refresh per step and the form's own")
         # The plant: the same body with the second step's Refresh and datalist
         # pointed at the first agent - the defect `F21` records, as a string.
         planted = (

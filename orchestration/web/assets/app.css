@@ -1842,3 +1842,8 @@ footer .version {
     display: block;
   }
 }
+
+.step-picker[hidden],
+.agent-pair[hidden] {
+  display: none;
+}
