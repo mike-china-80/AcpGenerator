@@ -2112,25 +2112,72 @@ def run_row(fact):
 
     The cells follow `R-OG-54.2`: state, the request in a few words with its id, the
     current or last step and its agent, what blocks the run, and its time and duration.
+    Each sortable cell carries its sort value (`R-OG-65.2`), the one the poll rewrites.
     """
 
     run_id = _escape(fact["id"])
     waiting = " data-waiting" if views_json.is_waiting(fact) else ""
+    key = {name: _escape(value) for name, value in views_json.sort_keys(fact).items()}
     return (
         f'<tr data-run-row="{run_id}"{waiting}>'
         f'<td data-state-for="{run_id}" data-field="state" data-label="State"'
-        f' data-status="{_escape(fact["state"])}">{_escape(fact["state"])}</td>'
-        f'<td class="id" data-label="Run"><a href="/runs/{run_id}">{run_id}</a> '
-        f'<span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
-        f'<td data-field="request" data-label="Request">{_escape(fact["request"])}</td>'
-        f'<td data-field="step" data-label="Step">{_escape(fact["step"])}</td>'
-        f'<td data-field="agent" data-label="Agent">{_escape(fact["agent"])}</td>'
-        f'<td data-field="blocker" data-label="Blocked by">{blocker_cell(run_id, fact)}</td>'
-        f'<td data-field="created" data-label="Created">{_escape(fact["created"])}</td>'
-        f'<td class="num" data-field="duration" data-label="Duration">'
-        f'{_escape(fact["duration_text"])}</td>'
+        f' data-sort="{key["state"]}" data-status="{_escape(fact["state"])}">'
+        f'{_escape(fact["state"])}</td>'
+        f'<td class="id" data-label="Run" data-sort="{key["run"]}"><a href="/runs/{run_id}">'
+        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
+        f'<td data-field="request" data-label="Request" data-sort="{key["request"]}">'
+        f'{_escape(fact["request"])}</td>'
+        f'<td data-field="step" data-label="Step" data-sort="{key["step"]}">'
+        f'{_escape(fact["step"])}</td>'
+        f'<td data-field="agent" data-label="Agent" data-sort="{key["agent"]}">'
+        f'{_escape(fact["agent"])}</td>'
+        f'<td data-field="blocker" data-label="Blocked by" data-sort="{key["blocker"]}">'
+        f'{blocker_cell(run_id, fact)}</td>'
+        f'<td data-field="created" data-label="Created" data-sort="{key["created"]}">'
+        f'{_escape(fact["created"])}</td>'
+        f'<td class="num" data-field="duration" data-label="Duration"'
+        f' data-sort="{key["duration"]}">{_escape(fact["duration_text"])}</td>'
         f'<td class="act" data-field="action">{fail_button(fact["id"], fact["state"])}</td>'
         "</tr>"
+    )
+
+
+def sort_head():
+    """The header row of the Runs table: every column that holds a value is a sort button.
+
+    The sorted column carries ``aria-sort`` and a shape (``R-OG-65.2``); the others carry none.
+    """
+
+    default, direction = views_json.DEFAULT_SORT
+    cells = []
+    for name, label in views_json.SORT_COLUMNS:
+        sorted_here = name == default
+        mark = "\u25bc" if direction == "descending" else "\u25b2"
+        cls = ' class="num"' if name == "duration" else ""
+        aria = f' aria-sort="{direction}"' if sorted_here else ""
+        cells.append(
+            f'<th scope="col"{cls} data-sort-key="{name}"{aria}>'
+            f'<button type="button" class="sort" id="sort-{name}" data-sort-button="{name}">{label}'
+            f'<span class="dir" aria-hidden="true">{mark if sorted_here else ""}</span>'
+            f'<span class="sr" data-sort-word>{direction if sorted_here else ""}</span>'
+            "</button></th>"
+        )
+    cells.append('<th scope="col"><span class="sr">Action</span></th>')
+    return "<tr>" + "".join(cells) + "</tr>"
+
+
+def sort_picker():
+    """The sort control of a phone, where the column headers are hidden (`R-OG-65.3`)."""
+
+    options = "".join(
+        f'<option value="{name}:{way}"{" selected" if (name, way) == views_json.DEFAULT_SORT else ""}>'
+        f"{label}, {words}</option>"
+        for name, label in views_json.SORT_COLUMNS
+        for way, words in (("ascending", "ascending"), ("descending", "descending"))
+    )
+    return (
+        '<div class="sort-picker"><label for="runs-sort">Sort by</label>'
+        f'<select id="runs-sort">{options}</select></div>'
     )
 
 
@@ -2273,12 +2320,10 @@ def render_page(store, authority, verdict, provider=None, query=""):
         + '<section class="card card-runs" aria-labelledby="runs-title">'
         '<h2 id="runs-title">Runs</h2>'
         + runs_toolbar(query)
-        + "<table>\n<thead>\n<tr>"
-        '<th scope="col">State</th><th scope="col">Run</th><th scope="col">Request</th>'
-        '<th scope="col">Step</th><th scope="col">Agent</th><th scope="col">Blocked by</th>'
-        '<th scope="col">Created</th><th scope="col" class="num">Duration</th>'
-        '<th scope="col"><span class="sr">Action</span></th>'
-        "</tr>\n</thead>\n<tbody data-runs>\n"
+        + sort_picker()
+        + "<table>\n<thead>\n"
+        + sort_head()
+        + "\n</thead>\n<tbody data-runs>\n"
         + ("\n".join(rows) or '<tr data-empty><td colspan="9">No runs recorded.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="lede" data-filter-empty hidden>No run matches this filter.</p></section>'

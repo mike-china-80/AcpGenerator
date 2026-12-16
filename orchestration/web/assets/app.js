@@ -535,10 +535,10 @@
       payload.runs.forEach(function (run) {
         var row = keyed(body, "tr", "data-run-row", run.id);
         if (row) {
-          patchRunExtras(row, run);
+          patchRunExtras(row, run); patchSortValues(row, run);
         }
       });
-      applyFilter();
+      sortRuns(); applyFilter();
     }
     return applyStates(payload.runs.map(function (run) {
       return { key: run.id, state: run.state };
@@ -1933,4 +1933,114 @@
       start();
     }
   });
+  /* `R-OG-65`: the Runs list is sorted by `created`, newest first, until a column is chosen.
+   * The choice stays through the filters and the poll: every poll writes the payload's order
+   * and `sortRuns` puts the chosen one back. A row with no value comes last in both directions.
+   * `data-sort` is the sort value of each cell, as the server wrote it (`R-OG-65.2`), so a
+   * polled row sorts by the same values as a served one. */
+  var runSort = { key: "created", dir: "descending" };
+  var NUMERIC_SORT = { state: true, duration: true };
+
+  function patchSortValues(row, run) {
+    var keys = run.sort || {};
+    Object.keys(keys).forEach(function (name) {
+      var cell = name === "run" ? row.querySelector("td.id")
+        : row.querySelector('[data-field="' + name + '"]');
+      if (cell && cell.getAttribute("data-sort") !== keys[name]) {
+        cell.setAttribute("data-sort", keys[name]);
+      }
+    });
+  }
+
+  function sortValue(row, key) {
+    var cell = key === "run" ? row.querySelector("td.id")
+      : row.querySelector('[data-field="' + key + '"]');
+    return cell ? (cell.getAttribute("data-sort") || "") : "";
+  }
+
+  function compareRuns(a, b) {
+    var key = runSort.key;
+    var sign = runSort.dir === "ascending" ? 1 : -1;
+    var left = sortValue(a, key);
+    var right = sortValue(b, key);
+    if (left === "" || right === "") {
+      if (left !== right) {
+        return left === "" ? 1 : -1;
+      }
+    } else if (NUMERIC_SORT[key]) {
+      var diff = parseFloat(left) - parseFloat(right);
+      if (diff !== 0) {
+        return sign * diff;
+      }
+    } else if (left !== right) {
+      return sign * (left < right ? -1 : 1);
+    }
+    /* A tie keeps the default order: newest created first, then by id. */
+    var created = sortValue(a, "created");
+    var other = sortValue(b, "created");
+    if (created !== other) {
+      return created < other ? 1 : -1;
+    }
+    var one = sortValue(a, "run");
+    var two = sortValue(b, "run");
+    return one === two ? 0 : (one < two ? 1 : -1);
+  }
+
+  function sortRuns() {
+    var body = document.querySelector("tbody[data-runs]");
+    if (!body) {
+      return;
+    }
+    var rows = Array.prototype.slice.call(body.querySelectorAll("tr[data-run-row]"));
+    var wanted = rows.slice().sort(compareRuns);
+    var changed = wanted.some(function (row, index) { return row !== rows[index]; });
+    if (changed) {
+      wanted.forEach(function (row) { body.appendChild(row); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("th[data-sort-key]"), function (head) {
+      var here = head.getAttribute("data-sort-key") === runSort.key;
+      var mark = head.querySelector(".dir");
+      var word = head.querySelector("[data-sort-word]");
+      if (here) {
+        head.setAttribute("aria-sort", runSort.dir);
+      } else {
+        head.removeAttribute("aria-sort");
+      }
+      if (mark) {
+        mark.textContent = here ? (runSort.dir === "ascending" ? "\u25b2" : "\u25bc") : "";
+      }
+      if (word) {
+        word.textContent = here ? runSort.dir : "";
+      }
+    });
+    var picker = document.getElementById("runs-sort");
+    if (picker && picker.value !== runSort.key + ":" + runSort.dir) {
+      picker.value = runSort.key + ":" + runSort.dir;
+    }
+  }
+
+  function chooseSort(key, dir) {
+    if (!dir) {
+      dir = runSort.key === key && runSort.dir === "ascending" ? "descending" : "ascending";
+    }
+    runSort = { key: key, dir: dir };
+    sortRuns();
+  }
+
+  ["sort-state", "sort-run", "sort-request", "sort-step", "sort-agent", "sort-blocker",
+    "sort-created", "sort-duration"].forEach(function (id) {
+    var button = document.getElementById(id);
+    if (button) {
+      button.addEventListener("click", function () {
+        chooseSort(id.slice(5), null);
+      });
+    }
+  });
+  var runsSort = document.getElementById("runs-sort");
+  if (runsSort) {
+    runsSort.addEventListener("change", function () {
+      var parts = runsSort.value.split(":");
+      chooseSort(parts[0], parts[1]);
+    });
+  }
 }());

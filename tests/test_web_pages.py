@@ -483,8 +483,9 @@ class NoAnswerPathTests(unittest.TestCase):
                 # `/providers` - a mode is a provider choice, never an answer.
                 # The Runs page adds the filter by state of its executions (R-OG-48.1).
                 # R-OG-58.4 (v2.9.2): only an installed provider has a mode choice.
+                # R-OG-65.3 (v2.9.3): the Runs page adds the phone's sort picker.
                 expected = (1 + body.count('<article class="card" ')
-                            if pattern == "/providers" else (2 if pattern == "/" else 1))
+                            if pattern == "/providers" else (3 if pattern == "/" else 1))
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")

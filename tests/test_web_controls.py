@@ -96,7 +96,9 @@ EXPECTED = {
     # confirmation dialog's two buttons; `/runs/{id}` 7 -> 8: its own `Mark failed`;
     # `/questions` 3 -> 10: per seeded question its options, `Save answer` and, for the
     # next bug-fix run, `Launch bug-fix run` and the dialog's two buttons (R-OG-56).
-    "/": 14,
+    # v2.9.3 (R-OG-65.2): `/` 14 -> 23: the eight sortable column headers are buttons and the
+    # phone's sort picker is one select.
+    "/": 23,
     "/runs/{id}": 8,
     "/runs/{id}/steps/{step}": 2,
     "/questions": 10,
@@ -137,8 +139,11 @@ VERBS_BY_ROUTE = {
 #: script-side, so it has no route for the census to resolve. `auto-refresh` starts the
 #: poll; v2.9.2 adds the four state figures of the Runs page, which filter the list the
 #: page already holds (`R-OG-54.3`).
+#: v2.9.3 (R-OG-65.2) adds the eight sort buttons of the Runs headers, which reorder the list
+#: the page already holds.
 SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-failed",
-                  "filter-waiting")
+                  "filter-waiting", "sort-state", "sort-run", "sort-request", "sort-step",
+                  "sort-agent", "sort-blocker", "sort-created", "sort-duration")
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.

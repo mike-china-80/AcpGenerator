@@ -420,6 +420,56 @@ def run_rank(fact):
     return 2 if fact["state"] == "completed" else 0
 
 
+#: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
+STATE_URGENCY = (
+    "needs inspection", "failed", "awaiting approval", views.WAITING_STATE, "running",
+    "stop requested", "pending", "stopped", "completed",
+)
+#: A cell that says only that it holds no value sorts after every value (`R-OG-65.2`).
+NO_VALUE_WORDS = ("", "none", "not recorded", "not finished", "-")
+#: The columns of the Runs list that sort, in column order, and the ones sorted by number.
+SORT_COLUMNS = (
+    ("state", "State"), ("run", "Run"), ("request", "Request"), ("step", "Step"),
+    ("agent", "Agent"), ("blocker", "Blocked by"), ("created", "Created"),
+    ("duration", "Duration"),
+)
+NUMERIC_SORT = ("state", "duration")
+#: `R-OG-65.1`: the order the page and the poll serve, before any column is chosen.
+DEFAULT_SORT = ("created", "descending")
+
+
+def state_urgency(fact):
+    """The urgency rank of a run: an open question counts as awaiting the operator."""
+
+    state = "awaiting approval" if fact["questions"] else fact["state"]
+    return STATE_URGENCY.index(state) if state in STATE_URGENCY else len(STATE_URGENCY)
+
+
+def sort_keys(fact):
+    """``{column: value}`` for the sort of the Runs list (`R-OG-65.2`), as strings.
+
+    The server writes them on the cells (`data-sort`) and the poll carries them, so the page
+    and the script sort by the same values: a duration by its seconds (``59 min 20 s`` before
+    ``1 h 5 min``), a date by its instant, the state by urgency; a missing value is ``""``.
+    """
+
+    def text(value):
+        value = str(value or "").strip().lower()
+        return "" if value in NO_VALUE_WORDS else value
+
+    duration = fact["duration"]
+    return {
+        "state": str(state_urgency(fact)),
+        "run": text(fact["id"]),
+        "request": text(fact["request"]),
+        "step": text(fact["step"]),
+        "agent": text(fact["agent"]),
+        "blocker": text(fact["blocker"]),
+        "created": text(fact["created"]),
+        "duration": "" if duration is None else str(int(duration)),
+    }
+
+
 def is_waiting(fact):
     """Whether the overview counts the run as waiting: an open question or a waiting state."""
 
@@ -576,11 +626,10 @@ def runs_data(store, provider=None):
     Activity Map (`R-OG-48.2`); nothing is written and nothing is simulated.
     """
 
-    # `R-OG-54.2`: running or waiting first, then failed, then completed, newest first in
-    # each; the page and the poll read this one order.
+    # `R-OG-65.1` (amending `R-OG-54.2`): newest created first whatever the state; the page and
+    # the poll read this one order, and the column sort of `R-OG-65.2` works on top of it.
     pairs = [(run, run_facts(store, run)) for run in store.list_runs()]
     pairs.sort(key=lambda pair: (pair[1]["created"] or "", pair[1]["id"]), reverse=True)
-    pairs.sort(key=lambda pair: run_rank(pair[1]))
     facts = [fact for _run, fact in pairs]
     rows = []
     for run, fact in pairs:
@@ -596,6 +645,7 @@ def runs_data(store, provider=None):
             "duration_text": fact["duration_text"],
             "questions": fact["questions"],
             "waiting": is_waiting(fact),
+            "sort": sort_keys(fact),
         })
     return facts, {
         "count": len(rows), "runs": rows,

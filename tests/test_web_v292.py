@@ -133,17 +133,19 @@ class RunsPageTests(unittest.TestCase):
                 self.assertNotIn("Waiting for you", body)
 
     def test_the_runs_are_served_in_the_order_of_the_clause(self):
-        """Running or waiting first, then failed, then completed, newest first in each."""
+        """R-OG-65.1 (v2.9.3, amending R-OG-54.2): newest created first, whatever the state.
+
+        v2.9.3 changed this test: it pinned running or waiting first, then failed, then
+        completed. The ledger's four creation dates run one day apart in the order of `ids`,
+        so the served order is the reverse of it, with the four states mixed.
+        """
 
         order = re.findall(r'<tr data-run-row="([0-9a-f]+)"', self.page)
-        running, failed, done, late = self.ids
         self.assertEqual(sorted(order), sorted(self.ids))
-        self.assertLess(order.index(late), order.index(failed))
-        self.assertLess(order.index(running), order.index(failed))
-        self.assertLess(order.index(failed), order.index(done))
+        self.assertEqual(order, list(reversed(self.ids)))
         _status, payload = self.running.json("/api/runs")
         self.assertEqual([row["id"] for row in payload["runs"]], order, "page and poll agree")
-        self.assertLess(order.index(late), order.index(running), "newest first among the waiting")
+        self.assertIn('aria-sort="descending"', self.page)
 
     def test_each_row_carries_its_values(self):
         _status, payload = self.running.json("/api/runs")
