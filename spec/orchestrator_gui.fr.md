@@ -1900,10 +1900,10 @@ points ci-dessous sont retenus ; les autres ne sont pas demandés.
   une ligne : marque, recherche, thème, vues. À partir de 1440 px deux lignes : marque,
   environnement, santé, recherche et thème, puis les vues. À 390 px les vues passent à la ligne
   sous les champs. À aucune largeur un mot n'est coupé, un texte tronqué ou un élément dessiné sur
-  un autre, et l'environnement reste une seule ligne `project X · phase Y`. Le seul lien ajouté est `Map` (R-OG-63.3), en dernier sur la ligne des vues ; pour garder une ligne dès
+  un autre, et l'environnement reste une seule ligne `project X · phase Y`. Les seuls liens ajoutés sont `Map` (R-OG-63.3) et `Consult` (R-OG-72.2), en dernier sur la ligne des vues ; pour garder une ligne dès
   1024 px, l'espacement entre les éléments peut diminuer, jamais les mots. *Check* : les rendus à 390, 1024, 1280, 1440, 1707 et 2560 px sont comme avant la
   version, et un test automatique échoue quand la ligne d'environnement devient un conteneur flex
-  ou qu'un autre lien d'en-tête que `Map` est ajouté.
+  ou qu'un autre lien d'en-tête que `Map` et `Consult` est ajouté.
 - R-OG-58.2 Une fenêtre d'usage à 95 pour cent ou plus SHALL être dessinée dans la couleur
   d'échec et dire `exhausted` ou `almost exhausted` en mots, à 80 pour cent ou plus dans la
   couleur d'attention. *Check* : des barres à 50, 80 et 100 pour cent diffèrent par le mot et la
@@ -2222,3 +2222,17 @@ amende R-OG-24.1 et R-OG-24.3.
   toujours qu'un projet de la liste. *Check* : un dépôt valide est ajouté et choisi ; un chemin
   absent, un dossier qui n'est pas un dépôt git, un chemin avec `..` et un lien symbolique sont
   refusés chacun avec leur raison.
+
+### 72. Consultation : sa liste de modèles et sa place dans le menu (R-OG-72)
+
+Sur `Consult a model` l'agent affiche `claude` alors que le champ modèle dit `chosen by vibe`, et
+la page n'est pas dans le menu. L'opérateur demande les deux, en nommant l'en-tête (R-OG-58.6).
+
+- R-OG-72.1 Le modèle d'une consultation SHALL être une liste (R-OG-67.2) qui suit l'agent affiché :
+  elle part du modèle par défaut de cet agent, change avec l'agent, et aucun texte du formulaire ne
+  nomme un autre agent. *Check* : choisir chaque agent tour à tour : la liste et chaque libellé sont
+  les siens.
+- R-OG-72.2 L'en-tête SHALL porter un lien `Consult` après `Map`, marqué comme courant sur la page de
+  consultation. Quand une ligne ne peut pas tenir les huit liens sans couper un mot, l'en-tête prend
+  deux lignes, comme à partir de 1440 px (R-OG-58.1). *Check* : les rendus à 390, 1024, 1280 et
+  1707 px montrent chaque mot entier et rien dessiné sur un autre.

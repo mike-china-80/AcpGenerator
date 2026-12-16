@@ -1890,10 +1890,10 @@ items below are retained; the others are not asked.
   row: brand, search, theme, views. From 1440 px two rows: brand, environment, health, search and
   theme, then the views. At 390 px the views wrap under the fields. At no width is a word split, a
   text cut or an element drawn over another, and the environment stays one line
-  `project X · phase Y`. The only link added is `Map` (R-OG-63.3), last on the line of the views; to keep one row from 1024 px
+  `project X · phase Y`. The only links added are `Map` (R-OG-63.3) and `Consult` (R-OG-72.2), last on the line of the views; to keep one row from 1024 px
   the spacing between items may shrink, never the words. *Check:* renders at 390, 1024, 1280, 1440,
   1707 and 2560 px look as before the release, and an automated test fails when the environment
-  line becomes a flex container or a header link other than `Map` is added.
+  line becomes a flex container or a header link other than `Map` and `Consult` is added.
 - R-OG-58.2 A usage window at 95 percent or more SHALL be drawn in the failure colour and say
   `exhausted` or `almost exhausted` in words, one at 80 percent or more in the attention colour.
   *Check:* bars at 50, 80 and 100 percent differ by word and colour.
@@ -2185,3 +2185,16 @@ R-OG-24.1 and R-OG-24.3.
   project from the list too, never its files. A launch still takes a listed project only.
   *Check:* a valid repository is added and chosen; a missing path, a folder that is not a git
   repository, a path with `..` and a symbolic link are each refused with their reason.
+
+### 72. Consultation: its model list and its place in the menu (R-OG-72)
+
+On `Consult a model` the agent shows `claude` while the model field says `chosen by vibe`, and the
+page is not in the menu. The operator asks for both, naming the header (R-OG-58.6).
+
+- R-OG-72.1 The model of a consultation SHALL be a list (R-OG-67.2) that follows the agent shown:
+  it starts on that agent's default model, changes with the agent, and no text of the form names
+  another agent. *Check:* choose each agent in turn: the list and every label are its own.
+- R-OG-72.2 The header SHALL carry a `Consult` link after `Map`, marked as current on the
+  consultation page. Where one row cannot hold the eight links without cutting a word, the header
+  takes two rows, as from 1440 px (R-OG-58.1). *Check:* the renders at 390, 1024, 1280 and
+  1707 px show every word whole and nothing drawn over another.
