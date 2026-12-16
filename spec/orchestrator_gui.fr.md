@@ -2143,29 +2143,34 @@ run, qui a été invoqué.
 - R-OG-68.5 L'analyse SHALL se lire à 390 px et au clavier, sans lien ajouté à l'en-tête
   (R-OG-58.6). *Check* : les rendus à 390 et 1024 px.
 
-### 69. Une vue 3D lisible (R-OG-69)
+### 69. La vue 3D rejoue ce qui s'est passé (R-OG-69)
 
-La vue 3D de R-OG-63.4 est vue de face, donc plate : aucune phase n'est nommée, les noms des rôles
-sont répétés à chaque colonne et les liens se recouvrent. Cette section remplace sa disposition.
+Le problème de la vue 3D de R-OG-63.4 est son usage plus que son dessin : elle s'ouvre à plat, ne
+répond à aucune question et laisse l'opérateur la tourner à la main. Décision de l'opérateur :
+garder la 3D, pilotée par la console, pour répondre d'abord à `que s'est-il passé dans ce run ?`.
+Cette section remplace R-OG-63.4.
 
-- R-OG-69.1 Les phases SHALL être des étages empilés dans l'ordre du run, chacun un disque portant
-  le nom de sa phase. Les rôles SHALL se tenir sur un anneau, à la même place à chaque étage, pour
-  qu'un rôle se lise comme une colonne. Un étage ne porte que les rôles qui agissent dans cette
-  phase. *Check* : chaque étage est nommé, et un rôle a la même place sur chacun.
-- R-OG-69.2 Elle SHALL s'ouvrir vue d'en haut en biais, pour que les étages soient séparés au
-  premier regard, et remplir la largeur de sa carte sans bande vide. Chaque nom de rôle est écrit
-  une fois, à côté de sa colonne, et aucun nom n'en recouvre un autre à l'ouverture. *Check* : les
+- R-OG-69.1 La vue SHALL s'ouvrir sur un run, le dernier quand aucun n'est choisi, et porter ses
+  invocations (R-OG-68.2) dans l'ordre du temps. L'une est courante, et une phrase la dit : son
+  numéro sur le total, la phase, qui a invoqué qui, l'heure, la durée et l'issue. *Check* : un run
+  préparé s'ouvre sur sa première invocation avec cette phrase.
+- R-OG-69.2 `Previous`, `Next`, `Play`, `Pause` et un curseur SHALL parcourir les invocations. Le
+  lien courant ressort avec une flèche, les passés restent estompés, les suivants ne sont pas
+  dessinés. Un échec ou un retour est marqué par un mot et une forme. Avec
+  `prefers-reduced-motion` rien ne bouge tout seul. *Check* : au clavier seul l'opérateur atteint
+  la dernière invocation.
+- R-OG-69.3 La caméra SHALL se placer pour que le lien courant et ses deux noms soient en vue. Des
+  vues toutes faites `Whole run`, `This phase`, `This role` et `From above` sont offertes ; tourner
+  à la main reste possible et n'est jamais nécessaire. *Check* : à chaque pas les deux noms sont
+  visibles et non recouverts.
+- R-OG-69.4 Choisir un rôle, un étage ou un lien SHALL ouvrir un panneau à côté de la vue avec ses
+  invocations, leur durée totale et un lien vers l'étape. *Check* : choisir `developer` liste ses
+  invocations et aucune autre.
+- R-OG-69.5 Les phases SHALL être des étages nommés empilés dans l'ordre du run, les rôles à la
+  même place à chaque étage, chaque nom écrit une fois, et la vue remplir sa carte. *Check* : les
   rendus à 1024 et 1707 px.
-- R-OG-69.3 Un lien SHALL être un arc sur son étage avec une flèche qui montre son sens, son type
-  dit par la couleur et le trait. Ce qui est proche est plus grand et plus marqué que ce qui est
-  loin. *Check* : les rendus montrent le sens de chaque lien.
-- R-OG-69.4 Désigner ou mettre au focus un rôle ou un étage SHALL garder ses liens et estomper les
-  autres, et dire en mots ce qui est montré. *Check* : `developer` au focus, seuls ses liens
-  ressortent.
-- R-OG-69.5 La vue SHALL tourner en glissant et zoomer à la molette, les boutons restant pour le
-  clavier ; un bouton `Play phases` allume les étages l'un après l'autre, et ne bouge pas avec
-  `prefers-reduced-motion`. *Check* : glisser, molette et clavier changent chacun la vue.
-- R-OG-69.6 Sur un run, les étages et les liens que le run a utilisés SHALL ressortir, dits par un
-  mot et une forme (R-OG-64.2). Elle reste dessinée sans bibliothèque externe (R-OG-47.4).
-  L'opérateur en voit un rendu avant la livraison. *Check* : le rendu d'un run préparé est dans la
-  note de tâche.
+- R-OG-69.6 Ce qui n'est pas connu SHALL être dit (R-OG-68.4) : pour un run dont l'agent ne déclare
+  aucune délégation, le rejeu ne porte que ses étapes et le dit. *Check* : un run préparé d'un tel
+  agent.
+- R-OG-69.7 Elle est dessinée sans bibliothèque externe (R-OG-47.4), et l'opérateur en voit un
+  rendu avant la livraison. *Check* : le rendu est dans la note de tâche.

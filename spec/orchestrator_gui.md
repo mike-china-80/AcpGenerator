@@ -2111,26 +2111,30 @@ run, who was invoked.
 - R-OG-68.5 The analysis SHALL be readable at 390 px and by keyboard, with no link added to the
   header (R-OG-58.6). *Check:* the renders at 390 and 1024 px.
 
-### 69. A 3D view that can be read (R-OG-69)
+### 69. The 3D view replays what happened (R-OG-69)
 
-The 3D view of R-OG-63.4 is seen from the front, so it is flat: no phase is named, the role names
-are repeated in every column and the links cover one another. This section replaces its layout.
+The problem of the 3D view of R-OG-63.4 is its use more than its drawing: it opens flat, answers no
+question and leaves the operator to turn it by hand. The operator's decision: keep the 3D, driven
+by the console, to answer first `what happened in this run?`. This section replaces R-OG-63.4.
 
-- R-OG-69.1 The phases SHALL be floors stacked one above the other in run order, each a disc
-  carrying the name of its phase. The roles SHALL stand on a ring, at the same place on every
-  floor, so a role reads as one column. A floor holds only the roles that act in that phase.
-  *Check:* every floor is named, and a role has the same place on each.
-- R-OG-69.2 It SHALL open seen from above at an angle, so the floors are apart at first sight, and
-  fill the width of its card with no empty band. Each role name is written once, beside its
-  column, and no two names overlap in the opening view. *Check:* the renders at 1024 and 1707 px.
-- R-OG-69.3 A link SHALL be an arc on its floor with an arrow that shows its direction, its kind
-  told by colour and line. What is near is larger and stronger than what is far. *Check:* the
-  renders show the direction of each link.
-- R-OG-69.4 Pointing at or focusing a role or a floor SHALL keep its links and dim the others,
-  and say in words what it shows. *Check:* with `developer` focused, only its links stand out.
-- R-OG-69.5 The view SHALL turn by dragging and zoom by the wheel, the buttons staying for the
-  keyboard; a `Play phases` button lights the floors one after the other, and does not move with
-  `prefers-reduced-motion`. *Check:* drag, wheel and keyboard each change the view.
-- R-OG-69.6 On a run, the floors and links the run used SHALL stand out, told by a word and a
-  shape (R-OG-64.2). It is still drawn with no external library (R-OG-47.4). The operator is shown
-  a render of it before the delivery. *Check:* the render of a seeded run is in the task note.
+- R-OG-69.1 The view SHALL open on a run, the latest when none is chosen, and hold its invocations
+  (R-OG-68.2) in time order. One is current, and one sentence says it: its number out of the
+  total, the phase, who invoked whom, the time, the duration and the outcome. *Check:* a seeded run
+  opens on its first invocation with that sentence.
+- R-OG-69.2 `Previous`, `Next`, `Play`, `Pause` and a slider SHALL move through the invocations.
+  The current link stands out with an arrow, past ones stay faint, later ones are not drawn.
+  A failure or a return is marked by a word and a shape. With `prefers-reduced-motion` nothing
+  moves by itself. *Check:* by keyboard alone the operator reaches the last invocation.
+- R-OG-69.3 The camera SHALL place itself so that the current link and its two names are in view.
+  Ready views `Whole run`, `This phase`, `This role` and `From above` are offered; turning by hand
+  stays possible and is never needed. *Check:* at each step both names are visible and uncovered.
+- R-OG-69.4 Choosing a role, a floor or a link SHALL open a panel beside the view with its
+  invocations, their total duration and a link to the step. *Check:* choosing `developer` lists
+  its invocations and no other.
+- R-OG-69.5 The phases SHALL be named floors stacked in run order, the roles stand at the same
+  place on every floor, each name written once, and the view fill its card. *Check:* the renders
+  at 1024 and 1707 px.
+- R-OG-69.6 What is not known SHALL be said (R-OG-68.4): for a run whose agent reports no
+  delegation, the replay holds its steps alone and says so. *Check:* a seeded run of such an agent.
+- R-OG-69.7 It is drawn with no external library (R-OG-47.4), and the operator is shown a render
+  of it before the delivery. *Check:* the render is in the task note.
