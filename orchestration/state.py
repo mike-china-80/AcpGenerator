@@ -655,6 +655,8 @@ class Store:
         # v2.6.1 (`R-OG-32.2`): the interface and the served model of each attempt.
         if not set(INTERFACE_COLUMNS) <= attempt_columns:
             self._migrate_interface()
+        # v2.9.3 (`R-OG-59.3`): the consultation tables are created by the first send
+        # (`consult.ensure_schema`), never at open, so opening a store takes no write.
 
     def _migrate_interface(self):
         """Add `attempts.interface` and `attempts.model_resolved` in one transaction.
@@ -1351,6 +1353,13 @@ class Store:
         """
 
         return pending_answer_rows(self.db)
+
+    def pending_findings(self):
+        """The kept findings of consultations no launch has taken yet (`R-OG-59.4`)."""
+
+        from . import consult
+
+        return consult.pending_findings(self.db)
 
     def lock(self, run_id):
         self.run(run_id)

@@ -1847,3 +1847,15 @@ footer .version {
 .agent-pair[hidden] {
   display: none;
 }
+
+/* v2.9.3 (R-OG-59): the consultation form. A hidden Send stays hidden whatever its button
+ * class sets, and the fields never run wider than the card on a phone. */
+.card-consult [hidden], .card-consult button[hidden] { display: none !important; }
+.card-consult fieldset { min-width: 0; }
+.card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
+.card-consult textarea { width: 100%; }
+.card-consult ul.checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.card-consult ul.checks li { margin: 0; }
+.finding h3 { font-size: 1rem; }
+.finding textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+ol.findings { padding-left: 1.25rem; }

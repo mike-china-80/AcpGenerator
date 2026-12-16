@@ -53,6 +53,9 @@ DOCUMENTS = (
     ("/providers", "AI providers", True),  # R-OG-52.5: Auto-refresh on Providers
     ("/ollama", "Ollama", False),
     ("/launch", "Launch a run", False),
+    # v2.9.3 (R-OG-59): the consultation form and one consultation; no navigation link.
+    ("/consult", "Consult a model", False),
+    ("/consult/{id}", "Consultation", False),
 )
 
 HEADING = re.compile(r"<h([1-6])[ >]")
@@ -89,6 +92,9 @@ def live_documents():
 def fill(pattern, run_id):
     """The path a pattern names on a seeded root: a run id or the developer profile."""
 
+    if pattern == "/consult/{id}":
+        return "/consult/c0ffee000001"
+
     return (
         pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
         .replace("{step}", "plan")
@@ -114,7 +120,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 9)
+        self.assertEqual(len(DOCUMENTS), 11)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -464,6 +470,10 @@ class NoAnswerPathTests(unittest.TestCase):
                     self.assertEqual(body.count("<select"), 1, "the theme picker and no other select")
                     continue
                 self.assertNotIn('data-action="answer"', body, "only the Questions page answers")
+                if pattern in ("/consult", "/consult/{id}"):
+                    # v2.9.3 (R-OG-59): the consultation pages carry fields by design (a question,
+                    # the files to show, a finding's text); none of them answers a run's question.
+                    continue
                 if pattern in self.CONTROL_DOCUMENTS:
                     # The launch page carries fields by design, and its one
                     # answer-shaped field is the typed request, enabled since
@@ -556,6 +566,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 "/api/providers/{id}/action",
                 "/api/ollama/models/{name}/action",
                 "/api/catalogue/{id}/action",
+                "/api/consult",
             ],
         )
         for pattern in mutating:

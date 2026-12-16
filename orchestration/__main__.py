@@ -114,6 +114,11 @@ def parser():
     cli = _PinnedParser(description=__doc__)
     cli.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = cli.add_subparsers(dest="action", required=True)
+    consult_run = commands.add_parser(
+        "consult-run", help="Run one confirmed consultation to its end (started by the console).")
+    consult_run.add_argument("consultation")
+    consult_run.add_argument("--authority", required=True, metavar="HOST:PORT",
+                             help="The loopback address of the console whose pages are shown.")
     create = commands.add_parser("create", help="Create a run without executing it.")
     kinds = create.add_subparsers(dest="kind", required=True)
     kinds.add_parser("vibe", help="Create a run driven by vibe-acp (default agent backend).").add_argument("request")
@@ -1140,6 +1145,16 @@ def main(argv=None, workspace=None):
             return 0
         if args.action == "mcp":
             return serve(workspace, sys.stdin, sys.stdout)
+        if args.action == "consult-run":
+            # `R-OG-59.1`: the child of a confirmed consultation; it only reads what was listed.
+            from . import consult
+
+            store = Store(workspace / ".acp-orchestrator")
+            try:
+                print(consult.execute(store.db, workspace, args.consultation, args.authority))
+            finally:
+                store.close()
+            return 0
         if args.action == "agent-monitoring":
             if args.interval <= 0:
                 cli.error("--interval must be a positive number of seconds.")

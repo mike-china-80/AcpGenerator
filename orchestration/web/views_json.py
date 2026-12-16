@@ -1015,13 +1015,22 @@ def question_text(text):
 def pending_answers(store):
     """The answers not launched yet, masked, as the page lists them (`R-OG-56.2`)."""
 
-    return [{
+    items = [{
         "ref": item["ref"], "run_id": item["run_id"], "attempt_id": item["attempt_id"],
         "ordinal": item["ordinal"], "text": question_text(item["question"]),
         "choice": item["choice"], "choice_label": mask(item["choice_label"] or "") or None,
         "answer": mask(item["text"] or ""), "answered_at": item["answered_at"],
-        "answered_by": item["answered_by"],
+        "answered_by": item["answered_by"], "kind": "answer",
     } for item in store.pending_answers()]
+    # `R-OG-59.3`: a kept finding of a consultation joins the same list, with its source.
+    reader = getattr(store, "pending_findings", None)
+    for item in (reader() if reader else []):
+        items.append({
+            "ref": item["ref"], "kind": "finding", "consult_id": item["consult_id"],
+            "ordinal": item["ordinal"], "text": mask(item["text"]),
+            "source": mask(item["source"]), "answered_at": item["created"],
+        })
+    return items
 
 
 def questions(store, run_id):

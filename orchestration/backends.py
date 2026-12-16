@@ -1006,9 +1006,10 @@ class VibeAcp(Watched):
     def run(self, session_id, prompt, stopped, record_turn):
         client = self.client
         client.notifications.clear()
+        # `R-OG-59.1`: a consultation puts its images and captions before the text.
         prompt_id = client.submit("session/prompt", {
             "sessionId": session_id,
-            "prompt": [{"type": "text", "text": prompt}],
+            "prompt": [*getattr(self, "prompt_blocks", ()), {"type": "text", "text": prompt}],
         })
         record_turn(session_id)
         agent_message = ""

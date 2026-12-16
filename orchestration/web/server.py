@@ -89,6 +89,8 @@ ROUTE_TABLE = (
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
     ("/launch", ("HEAD", "GET"), "page:launch", HTML_TYPE),
+    ("/consult", ("HEAD", "GET"), "page:consult", HTML_TYPE),
+    ("/consult/{id}", ("HEAD", "GET"), "page:consult_one", HTML_TYPE),
     ("/providers", ("HEAD", "GET"), "page:providers", HTML_TYPE),
     ("/ollama", ("HEAD", "GET"), "page:ollama", HTML_TYPE),
     ("/app.css", ("HEAD", "GET"), "asset:app.css", CSS_TYPE),
@@ -116,6 +118,7 @@ ROUTE_TABLE = (
     ("/api/providers/{id}/action", ("POST",), "mutate:provider", JSON_TYPE),
     ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
     ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
+    ("/api/consult", ("POST",), "mutate:consult", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -422,7 +425,9 @@ NAV_ITEMS = (
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 
 # A detail page marks its own section in the navigation.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
+# `R-OG-58.6` keeps the navigation as it is, so a consultation is reached from the Launch page.
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles",
+               "/consult": "/launch", "/consult/{id}": "/launch"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
@@ -430,6 +435,8 @@ PAGE_TITLES = {
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
     "/launch": "Launch a run",
+    "/consult": "Consult a model",
+    "/consult/{id}": "Consultation",
     "/questions": "Open questions",
     "/profiles": "Role profiles",
     "/profiles/{id}": "Role profile",
@@ -1462,7 +1469,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
         + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL},
                          full=agents_without_allowance(agents, readings), used={default_kind})
-        + launch_button
+        + launch_button + consult_link()
         + (
             ""
             if measured else
@@ -1511,6 +1518,14 @@ def pending_block(pending):
 
     items = []
     for item in pending:
+        if item.get("kind") == "finding":
+            cid = _escape(item["consult_id"])
+            items.append(
+                f'<li class="answer finding-kept" data-pending-ref="{_escape(item["ref"])}">'
+                f'<dl><dt>Finding</dt><dd>{_escape(item["text"])}</dd>'
+                f'<dt>Source</dt><dd><a href="/consult/{cid}">{_escape(item["source"])}</a></dd></dl>'
+                f'<p class="note"><a href="/consult/{cid}">Drop it on the consultation page</a></p></li>')
+            continue
         run_id = _escape(item["run_id"])
         choice = (f'{_escape(item["choice"])}. {_escape(item["choice_label"] or "")}'
                   if item["choice"] is not None else "none")
@@ -1615,6 +1630,170 @@ def render_questions_page(store, authority, verdict):
         + pending_block(report["pending"]) + dialog_block()
     )
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
+
+
+CONSULT_LEDE = (
+    "Ask any agent and model about the console. Nothing is sent until you have read what "
+    "leaves this machine, and which provider receives it, and confirmed it. The agent works "
+    "in a scratch folder in its read-only mode and writes nothing in the checkout; its answer "
+    "is kept as text and nothing in it is run."
+)
+def consult_link():
+    return ('<p class="note"><a id="consult-link" href="/consult">Consult a model about the '
+            "console</a></p>")
+
+
+def render_consult_page(store, authority, verdict, root=None, service=None):
+    """The consultation form and the list of earlier consultations (`R-OG-59.1`, `R-OG-59.3`)."""
+
+    from .. import consult
+
+    agents = views_json.launch_agents()
+    default_kind = views_json.step_agent(None, None, agents=agents)
+    models = (views_json.launch_models(default_kind)[0] or []) if default_kind else []
+    agent_options = "".join(
+        f'<option value="{_escape(name)}"' + ("" if available else " disabled")
+        + (" selected" if name == default_kind and available else "")
+        + f">{_escape(name)}" + ("" if available else f" - disabled: {_escape(reason)}")
+        + "</option>" for name, available, reason in agents)
+    page_boxes = "".join(
+        f'<li><input type="checkbox" id="consult-page-{_escape(name.lower())}"'
+        f' data-consult-page="{_escape(name)}"> '
+        f'<label for="consult-page-{_escape(name.lower())}">{_escape(name)}</label></li>'
+        for name, _path in consult.PAGES)
+    rows = "".join(
+        "<tr>"
+        f'<td><a href="/consult/{_escape(row["id"])}">{_escape(row["id"])}</a></td>'
+        f'<td>{time_cell(row["created"])}</td>'
+        f'<td>{_escape(row["agent"])} \u00b7 {_escape(row["served_model"] or row["model"] or "model chosen by the agent")}</td>'
+        f'<td>{_escape(row["status"])}</td><td>{_escape((row["question"] or "")[:120])}</td></tr>'
+        for row in store.consultations())
+    unavailable = ""
+    if service is not None and service[0] != SERVICE_AVAILABLE:
+        unavailable = (f'<p class="reason">Disabled: {_escape(service[1])} - sending needs the '
+                       "host-side write service.</p>")
+    body = (
+        '<section class="card card-consult" aria-labelledby="consult-title">'
+        '<h2 id="consult-title">Ask a model</h2>'
+        f'<p class="lede">{_escape(CONSULT_LEDE)}</p>'
+        '<fieldset class="consult-form" id="consult-form"><legend>Question</legend>'
+        '<p><label for="consult-agent">Agent</label> '
+        f'<select id="consult-agent">{agent_options}</select></p>'
+        '<p><label for="consult-model">Model</label> '
+        '<input type="text" id="consult-model" list="consult-models" value="" '
+        f'placeholder="chosen by {_escape(default_kind or "the agent")}">'
+        '<datalist id="consult-models">'
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in models)
+        + "</datalist></p>"
+        '<p><label for="consult-question">Question</label> '
+        '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
+        "</fieldset>"
+        '<fieldset class="consult-shown"><legend>What is shown to it</legend>'
+        "<p>Pages are sent as images, files as text with secrets masked. Show nothing, and only "
+        "the question is sent.</p>"
+        f'<ul class="checks">{page_boxes}</ul>'
+        + '<p><label for="consult-files">Repository files shown as text, one path per line '
+        "(under spec/, docs/ or agents/)</label><br>"
+        '<textarea id="consult-files" rows="3" maxlength="2000"></textarea></p>'
+        + '<p><input type="checkbox" id="consult-commands"> '
+        '<label for="consult-commands">Let the agent run a command it asks for (otherwise every '
+        "request is refused and recorded)</label></p></fieldset>"
+        + unavailable
+        + '<p class="card-action"><button type="button" class="consult" id="consult-plan"'
+        ' data-action="plan" data-scope="consult" data-route="/api/consult">'
+        "List what will be sent</button></p>"
+        '<div class="summary" id="consult-listing" role="status" aria-live="polite" hidden></div>'
+        '<p class="card-action"><button type="button" class="action primary" id="consult-send"'
+        ' data-action="send" data-scope="consult" data-route="/api/consult" hidden>'
+        "Send</button></p>"
+        '<p id="consult-result" class="result" role="status"></p></section>'
+        '<section class="card" aria-labelledby="consult-past-title">'
+        '<h2 id="consult-past-title">Earlier consultations</h2>'
+        + (
+            "<table>\n<thead>\n<tr><th scope=\"col\">Consultation</th><th scope=\"col\">Asked</th>"
+            '<th scope="col">Agent and model</th><th scope="col">Status</th>'
+            '<th scope="col">Question</th></tr>\n</thead>\n<tbody>\n' + rows + "\n</tbody>\n</table>"
+            if rows else '<p class="empty">No consultation yet.</p>')
+        + "</section>" + dialog_block()
+    )
+    return render_document(_template(), "/consult", body, footer(aside_verdict(authority, verdict)))
+
+
+def finding_block(consult_id, finding, launched):
+    """One finding: its text, its state in words, and the three controls (`R-OG-59.3`)."""
+
+    ordinal = _escape(finding["ordinal"])
+    state = finding["state"]
+    words = {"open": "not decided", "kept": "kept", "dropped": "dropped"}[state]
+    controls = ""
+    if not launched:
+        route = 'data-route="/api/consult" data-scope="consult"'
+        controls = (
+            f'<p><label for="finding-{ordinal}">Text of this finding</label> '
+            f'<textarea id="finding-{ordinal}" rows="3" maxlength="4000" data-finding-text>'
+            f'{_escape(finding["text"])}</textarea></p>'
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-state="kept">Keep</button> '
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-state="dropped">Drop</button> '
+            f'<button type="button" class="consult" data-action="finding" {route}'
+            f' data-consultation="{_escape(consult_id)}" data-ordinal="{ordinal}" data-save="text">Save text</button>'
+        )
+    else:
+        controls = f'<p class="note">{_escape(finding["text"])}</p>'
+    return (
+        f'<li class="finding" data-finding="{ordinal}" data-state="{_escape(state)}">'
+        f'<h3>Finding {ordinal} <span class="state" data-finding-state>{_escape(words)}</span>'
+        f'{" (launched)" if launched else ""}</h3>{controls}</li>'
+    )
+
+
+def render_consultation_page(store, consult_id, authority, verdict):
+    """One consultation: what was asked and shown, the answer as text, and its findings."""
+
+    from .. import consult
+
+    found = store.consultation(consult_id)
+    if found is None:
+        raise views.WorkflowError("Unknown consultation.")
+    launched = views_json_launched(store)
+    shown = "".join(
+        f"<li>{_escape(item['kind'])}: {_escape(item['name'])}</li>" for item in found["shown"]
+    ) or "<li>nothing but the question</li>"
+    commands = "".join(
+        f"<li>{'allowed' if item.get('allowed') else 'refused'}: <code>{_escape(item.get('command'))}</code></li>"
+        for item in found["permissions"]) or "<li>none asked</li>"
+    answer = (f'<pre class="answer">{_escape(found["answer"])}</pre>' if found["answer"]
+              else f'<p class="empty">{_escape(found["error"] or "No answer yet: the consultation is " + found["status"] + ".")}</p>')
+    findings = "".join(
+        finding_block(found["id"], f, consult.finding_ref(found["id"], f["ordinal"]) in launched)
+        for f in found["findings"])
+    body = (
+        f'<p><a href="/consult">Back to the consultations</a></p>'
+        f'<section class="card" aria-labelledby="one-title"><h2 id="one-title">Consultation '
+        f'{_escape(found["id"])}</h2><dl class="facts">'
+        f'<dt>Agent</dt><dd>{_escape(found["agent"])}</dd>'
+        f'<dt>Model asked</dt><dd>{_escape(found["model"] or "model chosen by " + found["agent"])}</dd>'
+        f'<dt>Model served</dt><dd>{_escape(found["served_model"] or "not recorded")}</dd>'
+        f'<dt>Asked</dt><dd>{time_cell(found["created"])}</dd>'
+        f'<dt>Status</dt><dd>{_escape(found["status"])}</dd></dl>'
+        f'<h3>Question</h3><pre class="answer">{_escape(found["question"])}</pre>'
+        f'<h3>What was shown</h3><ul>{shown}</ul>'
+        f'<h3>Commands the agent asked for</h3><ul>{commands}</ul>'
+        f'<h3>Answer</h3>{answer}</section>'
+        '<section class="card" aria-labelledby="findings-title"><h2 id="findings-title">Findings</h2>'
+        '<p class="lede">Keep or drop each finding and edit its text. Kept findings join the next '
+        'bug-fix run, listed on the <a href="/questions">Questions</a> page with the answers.</p>'
+        f'<ol class="findings">{findings or "<li class=\"empty\">No finding.</li>"}</ol>'
+        '<p class="note" role="status" data-action-status></p></section>'
+    )
+    return render_document(_template(), "/consult/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def views_json_launched(store):
+    from .. import consult
+
+    return consult.launched_refs(store._db)
 
 
 def render_profiles_page(directory, authority, verdict, authority_file=None):
@@ -2887,6 +3066,32 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 roles=views_json.role_ids(self.server.profiles_dir),
             ))
             return
+        if target in ("consult", "consult_one"):
+            try:
+                reading = ReadOnlyStore(self.server.root)
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+            try:
+                if target == "consult":
+                    body = render_consult_page(
+                        reading, self.server.authority, self.server.verdict,
+                        root=self.server.root, service=service_state(self.server.service))
+                else:
+                    body = render_consultation_page(
+                        reading, params["id"], self.server.authority, self.server.verdict)
+            except views.WorkflowError:
+                self._send(404, BODY_NOT_FOUND)
+                return
+            except READ_FAILURES as exc:
+                print(f"warning {masked(exc)}", file=sys.stderr, flush=True)
+                self._send(503, BODY_UNAVAILABLE)
+                return
+            finally:
+                reading.close()
+            self._send(200, body)
+            return
         if target == "providers":
             snapshot = views_json.host_snapshot(self.server.root)
             self._send(200, render_providers_page(
@@ -3033,6 +3238,15 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         elif target == "model":
             request["model"] = params["name"]
             request["verb"] = payload.get("verb")
+        elif target == "consult":
+            # `R-OG-59`: the verb and its operands; the console's own address is added here,
+            # never taken from the page, because the pages shown are fetched from it.
+            request["verb"] = payload.get("verb")
+            request["authority"] = self.server.authority
+            for key in ("agent", "model", "question", "pages", "files", "allow_commands",
+                        "digest", "consultation", "ordinal", "state", "text"):
+                if key in payload:
+                    request[key] = payload.get(key)
         elif target == "catalogue":
             # `R-OG-20.5`: one agent's catalogue, measured by the service on an
             # explicit Refresh. The kind is the path's own segment.
@@ -3083,7 +3297,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # service did not answer is absent, so a page never reads a guessed
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
-                        "catalogue", "kind", "run", "phase"):
+                        "catalogue", "kind", "run", "phase", "plan", "consultation"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

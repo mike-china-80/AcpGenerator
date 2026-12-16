@@ -319,7 +319,7 @@ class NoSideEffectTests(unittest.TestCase):
         # `R-OG-5.10`: the read rows of the closed set, pinned once so a row
         # added to `ROUTE_TABLE` reddens here instead of escaping the crawl. The
         # `v2.7.1` favicon row (`R-OG-34.5`) is the one read added since.
-        self.assertEqual(len(rows), 27, [row[0] for row in rows])
+        self.assertEqual(len(rows), 29, [row[0] for row in rows])
         self.assertEqual(len(self.read_routes()), len(rows), "one path per read row")
         # The control: the crawl is derived, so a planted read row joins it and a
         # hand-written list would answer 23 here.
@@ -528,7 +528,7 @@ class OpenerShapeTests(unittest.TestCase):
         (R-OG-56.2); it reads and writes nothing."""
 
         self.assertEqual(self.public_names(), set(reader.PUBLIC_NAMES))
-        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 15)
+        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 18)
 
     def test_the_connection_is_private(self):
         self.assertFalse(hasattr(self.store, "db"))

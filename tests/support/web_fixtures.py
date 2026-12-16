@@ -338,6 +338,33 @@ def contract_probe(cells=None, version="0.40.21"):
     }
 
 
+CONSULTATION_ID = "c0ffee000001"
+
+
+def seed_consultation(root):
+    """One answered consultation with two findings, so the consultation page has a body (`R-OG-59`)."""
+
+    from orchestration import consult
+    from orchestration.state import Store
+
+    store = Store(Path(root))
+    try:
+        consult.ensure_schema(store.db)
+        with store.db:
+            store.db.execute("BEGIN IMMEDIATE")
+            store.db.execute(
+                "INSERT INTO consultations (id, created, agent, model, question, shown, status,"
+                " answer, served_model, permissions) VALUES (?, ?, 'agy', '', 'What is unclear?',"
+                " '[]', 'answered', '1. One point.\n2. Another point.', 'stub', '[]')",
+                (CONSULTATION_ID, "2026-12-16T10:00:00Z"))
+            for ordinal, text in ((1, "One point."), (2, "Another point.")):
+                store.db.execute(
+                    "INSERT INTO consult_findings (consult_id, ordinal, text) VALUES (?, ?, ?)",
+                    (CONSULTATION_ID, ordinal, text))
+    finally:
+        store.close()
+
+
 class RunningServer:
     """One seeded root, one loopback server on a free port, one thread.
 
@@ -396,6 +423,7 @@ class RunningServer:
                 self.root, runs=runs, running=running, questions=questions,
                 request=seed_request,
             )
+            seed_consultation(self.root)
         else:
             self.root.mkdir(parents=True, exist_ok=True)
             self.run_ids = build(self.root) or read_run_ids(self.root)

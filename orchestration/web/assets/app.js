@@ -1080,6 +1080,10 @@
     } else if (pending.verb === "unanswer") {
       text(copy, "Confirm removing your answer to Q" + pending.ordinal + " of run " +
         pending.run + "?");
+    } else if (pending.scope === "consult") {
+      /* `R-OG-59.1`: the confirmation repeats what leaves this machine and for whom. */
+      text(copy, "Confirm sending this to " + (consultPlan ? consultPlan.provider + " through " +
+        consultPlan.agent : "the agent") + "? " + (consultPlan ? consultPlan.summary : ""));
     } else if (pending.scope === "bugfix") {
       text(copy, "Confirm the launch of one bug-fix run with the pending answers?");
     } else if (pending.scope === "launch") {
@@ -1525,6 +1529,10 @@
 
   function applyAction() {
     if (!pending) {
+      return;
+    }
+    if (pending.scope === "consult") {
+      sendConsultation();
       return;
     }
     if (pending.scope === "bugfix") {
@@ -2105,4 +2113,129 @@
       chooseSort(parts[0], parts[1]);
     });
   }
+
+  /* `R-OG-59`: the consultation form. "List what will be sent" sends nothing; Send appears
+   * only for a list that was read, asks the shared confirmation, and carries the list's digest. */
+  var consultPlan = null;
+
+  function consultRequest(verb) {
+    var pages = [];
+    var files = [];
+    var value = function (id) {
+      var node = document.getElementById(id);
+      return node ? node.value : "";
+    };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-consult-page]"), function (box) {
+      if (box.checked) { pages.push(box.getAttribute("data-consult-page")); }
+    });
+    value("consult-files").split("\n").forEach(function (line) {
+      if (line.trim()) { files.push(line.trim()); }
+    });
+    var commands = document.getElementById("consult-commands");
+    return {
+      verb: verb, agent: value("consult-agent"), model: value("consult-model"),
+      question: value("consult-question"), pages: pages, files: files,
+      allow_commands: commands ? commands.checked : false
+    };
+  }
+
+  function consultResult(sentences) {
+    var node = document.getElementById("consult-result");
+    if (node) { text(node, sentences.join(" ")); }
+  }
+
+  function showConsultPlan(reply) {
+    var listing = document.getElementById("consult-listing");
+    var send = document.getElementById("consult-send");
+    if (!reply.plan) {
+      consultPlan = null;
+      if (send) { send.hidden = true; }
+      consultResult([reply.reason || "The list could not be made."]);
+      return;
+    }
+    consultPlan = reply.plan;
+    if (listing) {
+      listing.textContent = "";
+      listing.appendChild(element("p", "", consultPlan.summary));
+      var list = element("ul", "");
+      consultPlan.items.forEach(function (item) {
+        list.appendChild(element("li", "", item.kind + ": " + item.name +
+          (item.detail ? " (" + item.detail + ")" : "")));
+      });
+      listing.appendChild(list);
+      listing.hidden = false;
+    }
+    if (send) { send.hidden = false; send.setAttribute("data-digest", consultPlan.digest); }
+    consultResult(["Read the list, then Send."]);
+  }
+
+  function post(route, body) {
+    return window.fetch(route, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (response) { return response.json(); });
+  }
+
+  function sendConsultation() {
+    if (!consultPlan) { return; }
+    var body = consultRequest("send");
+    body.digest = consultPlan.digest;
+    body.confirm = true;
+    post("/api/consult", body).then(function (reply) {
+      if (reply.consultation) {
+        window.location.assign("/consult/" + encodeURIComponent(reply.consultation));
+        return;
+      }
+      consultResult([reply.reason || "The consultation was refused."]);
+    }).catch(function () { consultResult(["The consultation could not be sent."]); });
+  }
+
+  var consultPlanButton = document.getElementById("consult-plan");
+  if (consultPlanButton) {
+    consultPlanButton.addEventListener("click", function () {
+      post("/api/consult", consultRequest("plan")).then(showConsultPlan)
+        .catch(function () { consultResult(["The list could not be made."]); });
+    });
+    /* A changed form is a changed list: Send waits for a new one. */
+    ["consult-agent", "consult-model", "consult-question", "consult-files", "consult-commands"].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) {
+        node.addEventListener("input", function () {
+          consultPlan = null;
+          var send = document.getElementById("consult-send");
+          if (send) { send.hidden = true; }
+        });
+      }
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("button.consult[data-ordinal]"), function (button) {
+    button.addEventListener("click", function () {
+      var item = button.closest("li.finding");
+      var area = item ? item.querySelector("[data-finding-text]") : null;
+      var body = {
+        verb: "finding", consultation: button.getAttribute("data-consultation"),
+        ordinal: parseInt(button.getAttribute("data-ordinal"), 10), confirm: true
+      };
+      if (button.getAttribute("data-state")) { body.state = button.getAttribute("data-state"); }
+      if (area) { body.text = area.value; }
+      post("/api/consult", body).then(function (reply) {
+        var note = document.querySelector("[data-action-status]");
+        if (reply.reason) {
+          if (note) { text(note, reply.reason); }
+          return;
+        }
+        if (body.state && item) {
+          item.setAttribute("data-state", body.state);
+          var label = item.querySelector("[data-finding-state]");
+          if (label) { text(label, body.state === "kept" ? "kept" : "dropped"); }
+        }
+        if (note) { text(note, "Saved."); }
+      }).catch(function () {
+        var note = document.querySelector("[data-action-status]");
+        if (note) { text(note, "The finding could not be saved."); }
+      });
+    });
+  });
 }());

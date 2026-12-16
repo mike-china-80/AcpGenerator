@@ -53,6 +53,8 @@ PAGES = (
     "/providers",
     "/ollama",
     "/launch",
+    "/consult",
+    "/consult/{id}",
 )
 
 #: The control-shaped elements, and only those (`RD-482`).
@@ -116,6 +118,11 @@ EXPECTED = {
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
     # v2.9.3 (R-OG-62.1): the form's one agent select, its model field and its Refresh join: 56.
     "/launch": 56,
+    # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
+    # the dialog's two buttons, the theme and the search) is 15; a consultation with two
+    # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
+    "/consult": 15,
+    "/consult/{id}": 8,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of
@@ -134,6 +141,8 @@ VERBS_BY_ROUTE = {
     "/api/providers/{id}/action": ("test", "use", "mode"),
     "/api/ollama/models/{name}/action": ("measure", "download", "uninstall", "stop"),
     "/api/catalogue/{id}/action": ("refresh",),
+    # v2.9.3 (R-OG-59): list what leaves, send it once confirmed, keep or drop one finding.
+    "/api/consult": ("plan", "send", "finding"),
 }
 
 #: The script's own toggles, exempt by a declared reason (`RS-401`): the effect of each is
@@ -158,6 +167,8 @@ DEVELOPER = "developer"
 def fill(pattern, run_id):
     """The path a page pattern names on a seeded root."""
 
+    if pattern == "/consult/{id}":
+        return "/consult/c0ffee000001"
     if pattern.startswith("/profiles/"):
         return pattern.replace("{id}", DEVELOPER)
     return pattern.replace("{id}", run_id).replace("{step}", "plan")
