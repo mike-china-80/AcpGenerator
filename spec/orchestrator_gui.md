@@ -2144,3 +2144,25 @@ section replaces R-OG-63.4.
   delegation, the replay holds its steps alone and says so. *Check:* a seeded run of such an agent.
 - R-OG-69.7 It is drawn with no external library (R-OG-47.4), and the operator is shown a render
   of it before the delivery. *Check:* the render is in the task note.
+
+### 70. Why a run differed from the declared flow (R-OG-70)
+
+The operator wants to know not only what differed from the theory but why. Example: the request
+says the run is UX only; the analysis explains why the architect, the DBA/DWH specialist and the
+others were not consulted.
+
+- R-OG-70.1 The analysis of a run (R-OG-68) SHALL give a reason for every difference with the
+  declared flow: a role or link declared and not used, one used and not declared, a phase skipped
+  or repeated. Each reason names its source: the operator's request, quoted in the words that
+  decided it; a rule of the project, such as the `dev` cost rule, with its place; the plan or the
+  decisions file of the run; or a failure the run recorded. *Check:* a seeded run whose request says
+  `UX only` shows the architect and the DBA/DWH specialist as not consulted, with that sentence.
+- R-OG-70.2 During a run, the Project Lead SHALL record, for each declared role it does not consult
+  and each step it repeats, the reason and its source, in a form the console reads. *Check:* a run
+  through stub agents leaves one reason per role not consulted.
+- R-OG-70.3 A reason SHALL never be guessed. Where none was recorded the analysis says
+  `no reason recorded`; a run that predates this section is read from its plan and decisions
+  files where they name the role, and says it was read from them. *Check:* one fixture of each.
+- R-OG-70.4 The reason SHALL be shown in the analysis, in the panel of the 3D replay (R-OG-69.4)
+  and, during the replay over the declared flow, at each role that was not used. A summary counts
+  the differences with and without a reason. *Check:* the three places give the same sentence.

@@ -2,7 +2,8 @@ release v2.9.4
 Implement spec/orchestrator_gui.md section 67 (R-OG-67.1 to R-OG-67.5): the default model is the default
 model of the chosen provider, and every model is chosen from a list; section 68 (R-OG-68.1 to R-OG-68.5): the analysis of a run, who was
 invoked; section 69 (R-OG-69.1 to R-OG-69.8): the 3D view replays a real run and the declared flow;
-and nothing else. R-OG-58.6 locks the
+section 70 (R-OG-70.1 to R-OG-70.4): why a run differed from the
+declared flow; and nothing else. R-OG-58.6 locks the
 look of the header: keep it.
 Check each changed page on a console served from WSL from a copy of the repository on a free port (never
 8765, which the operator's console holds) and open the PNGs.

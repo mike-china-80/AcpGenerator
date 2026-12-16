@@ -2179,3 +2179,26 @@ réel et pour le flux déclaré. Cette section remplace R-OG-63.4.
   agent.
 - R-OG-69.7 Elle est dessinée sans bibliothèque externe (R-OG-47.4), et l'opérateur en voit un
   rendu avant la livraison. *Check* : le rendu est dans la note de tâche.
+
+### 70. Pourquoi un run s'est écarté du flux déclaré (R-OG-70)
+
+L'opérateur veut savoir non seulement ce qui a différé de la théorie mais pourquoi. Exemple : la
+demande dit que le run ne porte que sur l'UX ; l'analyse explique pourquoi l'architecte, le
+spécialiste DBA/DWH et les autres n'ont pas été consultés.
+
+- R-OG-70.1 L'analyse d'un run (R-OG-68) SHALL donner une raison à chaque écart avec le flux
+  déclaré : un rôle ou un lien déclaré et non utilisé, un autre utilisé sans être déclaré, une
+  phase sautée ou répétée. Chaque raison nomme sa source : la demande de l'opérateur, citée dans
+  les mots qui ont décidé ; une règle du projet, comme la règle de coût de `dev`, avec sa place ;
+  le plan ou le fichier de décisions du run ; ou un échec enregistré par le run. *Check* : un run
+  préparé dont la demande dit `UX only` montre l'architecte et le spécialiste DBA/DWH comme non
+  consultés, avec cette phrase.
+- R-OG-70.2 Pendant un run, le Project Lead SHALL enregistrer, pour chaque rôle déclaré qu'il ne
+  consulte pas et chaque étape qu'il répète, la raison et sa source, sous une forme que la console
+  lit. *Check* : un run avec des agents factices laisse une raison par rôle non consulté.
+- R-OG-70.3 Une raison SHALL ne jamais être devinée. Quand aucune n'a été enregistrée l'analyse dit
+  `no reason recorded` ; un run antérieur à cette section est lu dans son plan et son fichier de
+  décisions quand ils nomment le rôle, et le dit. *Check* : un jeu d'essai pour chacun.
+- R-OG-70.4 La raison SHALL être montrée dans l'analyse, dans le panneau du rejeu 3D (R-OG-69.4)
+  et, pendant le rejeu par-dessus le flux déclaré, à chaque rôle non utilisé. Un résumé compte les
+  écarts avec et sans raison. *Check* : les trois endroits donnent la même phrase.
