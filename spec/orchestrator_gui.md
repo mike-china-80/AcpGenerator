@@ -2089,3 +2089,24 @@ R-OG-62.
   counts only the lines the operator changed. *Check:* a default launch records no role pair.
 - R-OG-67.5 When a catalogue cannot be read, the list SHALL hold `Provider default` alone, say
   why, and offer `Refresh models`. *Check:* a stub agent whose reading fails still launches.
+
+### 68. Analyse a run: who was invoked (R-OG-68)
+
+The map of a run (R-OG-64.2) shows which links were used. The operator also wants to read, for one
+run, who was invoked.
+
+- R-OG-68.1 The page of a run SHALL offer an `Analysis` of that run, beside the link to its map:
+  one line per invocation, in time order, with who was invoked, by whom, the phase, the time, the
+  duration, the outcome, and the agent and model where they are recorded. *Check:* a seeded run
+  shows one line per record.
+- R-OG-68.2 The lines SHALL hold both the agent that ran each step, with each of its attempts, and
+  each delegation it made (R-OG-64.1), told apart by a word. No line holds what was said. *Check:*
+  a run with two steps and two delegations gives four lines.
+- R-OG-68.3 A summary SHALL give the number of invocations of each role with their total duration,
+  and SHALL name the roles declared for the phases run that were never invoked. *Check:* a seeded
+  run with one declared role left out names it.
+- R-OG-68.4 What the console cannot know SHALL be said in words, as in R-OG-64.3, never shown as
+  zero or as `not invoked`: a missing duration, an agent that reports no delegation, a transcript
+  that is gone. *Check:* one fixture for each.
+- R-OG-68.5 The analysis SHALL be readable at 390 px and by keyboard, with no link added to the
+  header (R-OG-58.6). *Check:* the renders at 390 and 1024 px.

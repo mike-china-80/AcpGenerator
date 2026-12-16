@@ -2120,3 +2120,25 @@ R-OG-62.
 - R-OG-67.5 Quand un catalogue ne peut pas être lu, la liste SHALL porter seulement
   `Provider default`, dire pourquoi, et offrir `Refresh models`. *Check* : un agent factice dont la
   lecture échoue se lance quand même.
+
+### 68. Analyser un run : qui a été invoqué (R-OG-68)
+
+La carte d'un run (R-OG-64.2) montre quels liens ont servi. L'opérateur veut aussi lire, pour un
+run, qui a été invoqué.
+
+- R-OG-68.1 La page d'un run SHALL offrir une `Analysis` de ce run, à côté du lien vers sa carte :
+  une ligne par invocation, dans l'ordre du temps, avec qui a été invoqué, par qui, la phase,
+  l'heure, la durée, l'issue, et l'agent et le modèle quand ils sont enregistrés. *Check* : un run
+  préparé montre une ligne par enregistrement.
+- R-OG-68.2 Les lignes SHALL porter à la fois l'agent qui a exécuté chaque étape, avec chacune de
+  ses tentatives, et chaque délégation qu'il a faite (R-OG-64.1), distingués par un mot. Aucune
+  ligne ne porte ce qui a été dit. *Check* : un run à deux étapes et deux délégations donne quatre
+  lignes.
+- R-OG-68.3 Un résumé SHALL donner le nombre d'invocations de chaque rôle avec leur durée totale,
+  et SHALL nommer les rôles déclarés pour les phases exécutées qui n'ont jamais été invoqués.
+  *Check* : un run préparé sans l'un des rôles déclarés le nomme.
+- R-OG-68.4 Ce que la console ne peut pas savoir SHALL être dit en mots, comme en R-OG-64.3, jamais
+  montré comme zéro ou comme `non invoqué` : une durée absente, un agent qui ne déclare aucune
+  délégation, une transcription disparue. *Check* : un jeu d'essai pour chacun.
+- R-OG-68.5 L'analyse SHALL se lire à 390 px et au clavier, sans lien ajouté à l'en-tête
+  (R-OG-58.6). *Check* : les rendus à 390 et 1024 px.

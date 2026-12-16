@@ -1,6 +1,7 @@
 release v2.9.4
 Implement spec/orchestrator_gui.md section 67 (R-OG-67.1 to R-OG-67.5): the default model is the default
-model of the chosen provider, and every model is chosen from a list; and nothing else. R-OG-58.6 locks the
+model of the chosen provider, and every model is chosen from a list; section 68 (R-OG-68.1 to R-OG-68.5): the analysis of a run, who was
+invoked; and nothing else. R-OG-58.6 locks the
 look of the header: keep it.
 Check each changed page on a console served from WSL from a copy of the repository on a free port (never
 8765, which the operator's console holds) and open the PNGs.
