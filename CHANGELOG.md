@@ -17,6 +17,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.9.3`, from `spec/orchestrator_gui.md` §59 to §66 (`R-OG-59` to `R-OG-66`), recorded as S1-65 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
+  - Consult any model from the console (`/consult`, `orchestration/consult.py`): the list of what leaves the machine is confirmed before anything is sent, the answer is data, and kept findings join the next bug-fix run with their source (`R-OG-59`).
+  - `agy` as an agent of the console over ACP, with its models read from the handshake and an allowance warning on Launch (`R-OG-60.1`, `R-OG-61`).
+  - Launch shows its defaults and offers one agent and model for all steps (`R-OG-62`).
+  - The `Map` page: the flow declared in a table of `docs/team-workflow.md` drawn in 2D with a list, then in 3D (`orchestration/flowmap.py`), and the delegations each run really made, recorded while the run ran or read from its transcripts, laid over it (`orchestration/delegations.py`, `R-OG-63`, `R-OG-64`).
+  - Runs sorted by column, newest created first (`R-OG-65`); the version in the footer of every page (`R-OG-66`).
+  - A profile is drawn, a run shows its request first, the Ollama page and its header agree, and the run search is on the Runs page only (`R-OG-60.2` to `R-OG-60.4`).
+  - `tests/test_consult.py`, `test_orchestration_agy.py`, `test_flowmap.py`, `test_delegations.py`, `test_web_sort.py`, `test_web_launch_defaults.py`, `test_web_review_screens.py`, `test_web_version_footer.py`.
+  - Changed: Earlier tests that pinned the older behaviour were changed, each with its reason in `docs/tasks/v2.9.3.md` (the route and control counts, the Download of an installed model, the run search on every page, the one scroll container).
+
+
 - Release `v2.9.2`, from `spec/orchestrator_gui.md` §54 to §58 (`R-OG-54` to `R-OG-58`), recorded as S1-64 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
   - Runs page: runs first, no question, ordered running or waiting, failed, completed, durations as `4 h 42 min`, each overview figure filters (`R-OG-54`).
   - Questions page: open questions only, grouped by run, numbered once (`R-OG-55`); answers from the page and `Launch bug-fix run`, which writes `spec/bugfix/<date>-<id>.md` on the new run's task branch (`R-OG-56`).
