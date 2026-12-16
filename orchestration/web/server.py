@@ -818,12 +818,16 @@ def tasks_block(run, tasks):
     )
 
 
-def render_run_page(store, run_id, authority, verdict, workspace=None):
+def render_run_page(store, run_id, authority, verdict, workspace=None, root=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
     detail = run_payload(store, run_id)
     run = detail["run"]
     rows = step_rows(run_id, detail["steps"])
+    resolved_workspace = workspace if workspace is not None else REPO_ROOT
+    # `R-OG-68`: the same three-case record `/map` already tells apart (recorded, reconstructed
+    # from a transcript, or no source at all), read once more for this run's own page.
+    overlay = run_overlay(store, root, run_id, flowmap.profile_ids(resolved_workspace)) if root else None
     # Brief "daily tasks": reading why a step failed is one link, first in `main`
     # (R2 "selected node": the failed node is the one to open). The slot is always
     # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
@@ -854,8 +858,10 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + inspection_block(run, detail)
         + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
+        + analysis_jump_link()
+        + analysis_block(overlay)
         + '<section class="card card-plan">'
-        + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
+        + plan_block(resolved_workspace, run_id)
         + "</section>"
         + questions_line(run_id, detail["open_questions"])
         + '<section class="card card-control">'
@@ -1028,6 +1034,47 @@ def role_pairs_block(detail):
         "</tr>\n</thead>\n<tbody>\n"
         + "\n".join(rows)
         + "\n</tbody>\n</table>"
+    )
+
+
+ANALYSIS_COLUMNS = (
+    ("phase", "Phase"), ("delegator", "Delegator"), ("target", "Role"),
+    ("started", "Started"), ("outcome", "Outcome"), ("source", "Source"),
+)
+
+
+def analysis_jump_link():
+    """The in-page link to the analysis section, served right before it (`R-OG-68.1`)."""
+
+    return '<p><a href="#run-analysis">Jump to the analysis of this run: who was invoked</a></p>'
+
+
+def analysis_block(overlay):
+    """Who really delegated to whom in this run, stacked below the role pairs (`R-OG-68`).
+
+    Reuses :func:`run_overlay`'s own record set and sentence - the same three cases the map
+    already tells apart (recorded, reconstructed from a transcript, or no source at all) - rather
+    than re-deriving them a second time (`R-OG-68.3`, `R-OG-68.4`, `R-OG-68.5`).
+    """
+
+    sentence = overlay["sentence"] if overlay is not None else NO_RUN_SENTENCE
+    records = overlay["records"] if overlay is not None else []
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{_escape(record[name])}</td>" for name, _label in ANALYSIS_COLUMNS)
+        + "</tr>"
+        for record in records
+    )
+    table = (
+        "\n<table class=\"analysis\">\n<thead>\n<tr>"
+        + "".join(f'<th scope="col">{label}</th>' for _name, label in ANALYSIS_COLUMNS)
+        + "</tr>\n</thead>\n<tbody>\n" + rows + "\n</tbody>\n</table>"
+        if records else ""
+    )
+    return (
+        '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
+        '<h2 id="analysis-title">Analysis: who was invoked</h2>'
+        f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
+        + table + "</section>"
     )
 
 
@@ -3763,7 +3810,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 elif target == "run":
                     body = render_run_page(
                         store, params["id"], self.server.authority, self.server.verdict,
-                        workspace=self.server.workspace,
+                        workspace=self.server.workspace, root=self.server.root,
                     )
                 elif target == "transcript":
                     body = render_transcript_page(
