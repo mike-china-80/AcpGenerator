@@ -106,6 +106,64 @@ class DrawingTests(unittest.TestCase):
         self.assertEqual(svg.count("(this run is here)"), 1)
 
 
+class ThreeDimensionTests(unittest.TestCase):
+    """`R-OG-63.4`: the 3D view holds what the 2D map holds, and is the optional one."""
+
+    def setUp(self):
+        self.flow = flowmap.parse(DOC, ROLES)
+        self.flat = server.map_svg(self.flow)
+        self.deep = server.map_3d(self.flow)
+
+    def test_2d_and_3d_hold_the_same_links_and_the_same_nodes(self):
+        flat_links = re.findall(r'<g class="link [^"]*" data-link="(\d+)" data-phase="([^"]+)" '
+                                r'data-from="([^"]+)" data-to="([^"]+)"', self.flat)
+        deep_links = re.findall(r'<g class="link3 [^"]*" data-link="(\d+)" data-phase="([^"]+)" '
+                                r'data-from="([^"]+)" data-to="([^"]+)"', self.deep)
+        self.assertEqual(flat_links, deep_links)
+        self.assertEqual(len(deep_links), len(self.flow["rows"]))
+        flat_nodes = {(role, phase) for _n, phase, a, b in flat_links for role in (a, b)}
+        deep_nodes = set(re.findall(r'data-node="([^"|]+)\|([^"]+)"', self.deep))
+        self.assertEqual(flat_nodes, deep_nodes)
+
+    def test_a_row_added_to_the_table_is_a_node_pair_and_a_link_of_the_3d_view(self):
+        more = flowmap.parse(with_row(DOC, "| validate | itso | developer | rejects back | planted |"), ROLES)
+        deep = server.map_3d(more)
+        self.assertEqual(deep.count('<g class="link3 '), len(more["rows"]))
+        self.assertIn('data-node="itso|validate"', deep)
+
+    def test_depth_is_the_model_a_run_recorded_for_the_phase(self):
+        flat = server.map_3d(self.flow)
+        deep = server.map_3d(self.flow, None, {"plan": "claude · sonnet", "implement": "agy · stub"})
+        zs = lambda svg: sorted(set(re.findall(r'data-node="[^"]+" data-role="[^"]+" data-phase="[^"]+" '
+                                              r'data-x="[^"]+" data-y="[^"]+" data-z="([^"]+)"', svg)))
+        self.assertEqual(len(zs(flat)), 1, "without a recorded model every node is at one depth")
+        self.assertGreater(len(zs(deep)), 1)
+
+    def test_the_page_offers_the_3d_view_beside_the_2d_one_which_stays_the_default(self):
+        running = fixtures.RunningServer(runs=1, running=True, questions=True)
+        self.addCleanup(running.close)
+        _s, _h, body = running.get("/map")
+        two = re.search(r'<div class="map-2d" id="map-2d"([^>]*)>', body)
+        self.assertNotIn("hidden", two.group(1), "2D is shown by default")
+        self.assertRegex(body, r'<svg class="flow-3d" id="map-3d-svg"[^>]*hidden>')
+        for ident in ("view-3d", "view-2d", "turn-left", "turn-right", "zoom-in", "zoom-out",
+                      "view-back", "view-reset"):
+            with self.subTest(control=ident):
+                self.assertIn(f'id="{ident}"', body)
+        # Nodes are focusable and named, so the keyboard reaches them.
+        self.assertIn('class="n3" tabindex="0" role="button"', body)
+
+    def test_the_script_stands_still_with_reduced_motion_and_uses_no_library(self):
+        script = (REPO_ROOT / "orchestration" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
+        css = (REPO_ROOT / "orchestration" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("prefers-reduced-motion: reduce", script)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn("reducedMotion", script)
+        for forbidden in ("import ", "require(", "three", "d3.", "http://", "https://"):
+            self.assertNotIn(forbidden, script[script.index("R-OG-63.4"):].replace(
+                "http://www.w3.org/2000/svg", ""))
+
+
 class ServedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

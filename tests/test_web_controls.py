@@ -125,8 +125,8 @@ EXPECTED = {
     # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
     # the dialog's two buttons, the theme and the search) is 15; a consultation with two
     # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
-    # v2.9.3 (R-OG-63.3): the run, phase and role filters and the theme picker.
-    "/map": 4,
+    # v2.9.3 (R-OG-63.3): the run, phase and role filters, the theme picker and the ten buttons of the 3D view.
+    "/map": 14,
     "/consult": 14,
     "/consult/{id}": 7,
 }
@@ -159,7 +159,10 @@ VERBS_BY_ROUTE = {
 #: the page already holds.
 SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-failed",
                   "filter-waiting", "sort-state", "sort-run", "sort-request", "sort-step",
-                  "sort-agent", "sort-blocker", "sort-created", "sort-duration")
+                  "sort-agent", "sort-blocker", "sort-created", "sort-duration",
+                  # v2.9.3 (R-OG-63.4): the 3D view's own controls act on the drawing in the page.
+                  "view-3d", "view-2d", "turn-left", "turn-right", "tilt-up", "tilt-down",
+                  "zoom-in", "zoom-out", "view-back", "view-reset")
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.

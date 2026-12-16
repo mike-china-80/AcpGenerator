@@ -2637,8 +2637,13 @@ def run_overlay(store, root, run_id, roles):
     outcomes = {}
     for item in found:
         outcomes[item["outcome"]] = outcomes.get(item["outcome"], 0) + 1
+    models = {}
+    for step in store.steps(run_id):
+        label = views_json.choice_text(step["agent"], step["model"]) if step["name"] != "approval" else None
+        if label and label != views_json.NOT_RECORDED:
+            models[step["name"]] = label
     return {"id": run_id, "records": found, "source": source, "sentence": sentence,
-            "outcomes": outcomes, "state": None}
+            "outcomes": outcomes, "state": None, "models": models}
 
 
 def map_run_picker(runs, chosen):
@@ -2770,6 +2775,99 @@ def map_filters(flow, runs=(), chosen=None):
         '<span id="map-count" role="status" aria-live="polite"></span></p>')
 
 
+MAP3D_LANE_ARC = 0.18
+MAP3D_DEPTH_STEP = 1.0
+
+
+def map_3d(flow, classes=None, models=None):
+    """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
+
+    A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
+    second axis the role, and the depth the model the run recorded for that phase (every phase at
+    depth 0 when no run is chosen or the run recorded none). Each link is an arc whose bulge is its
+    lane in the phase, so links of one phase do not lie on one another. The script only projects
+    these numbers; it adds no node and no link.
+    """
+
+    phases, roles = flow["phases"], flow["roles"]
+    models = models or {}
+    kinds = []
+    for label in models.values():
+        if label not in kinds:
+            kinds.append(label)
+    depth = {phase: (kinds.index(models[phase]) if phase in models else 0) * MAP3D_DEPTH_STEP
+             for phase in phases}
+    cx, cy = (len(phases) - 1) / 2, (len(roles) - 1) / 2
+    cz = (max(depth.values()) / 2) if depth else 0
+
+    def point(role, phase):
+        return (phases.index(phase) - cx, roles.index(role) - cy, depth[phase] - cz)
+
+    nodes, lanes, links = {}, {}, []
+    for row in flow["rows"]:
+        for end in (row["from"], row["to"]):
+            nodes.setdefault((end, row["phase"]), 0)
+            nodes[(end, row["phase"])] += 1
+        lane = lanes.get(row["phase"], 0)
+        lanes[row["phase"]] = lane + 1
+        links.append((row, lane))
+    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="-460 -300 920 600" role="group" '
+             'aria-label="3D view of the same flow: roles are nodes, links are arcs. Each node opens '
+             'its description." hidden>']
+    for (role, phase), count in nodes.items():
+        x, y, z = point(role, phase)
+        parts.append(
+            f'<g class="n3" tabindex="0" role="button" data-node="{_escape(role)}|{_escape(phase)}" '
+            f'data-role="{_escape(role)}" data-phase="{_escape(phase)}" '
+            f'data-x="{x:g}" data-y="{y:g}" data-z="{z:g}" '
+            f'aria-label="{_escape(role)} in {_escape(phase)}, {count} link{"" if count == 1 else "s"}. '
+            'Open its description."><circle r="5"/>'
+            f'<text class="n3-name">{_escape(role)}</text></g>')
+    for row, lane in links:
+        overlay = (classes or {}).get(row["n"], "")
+        x1, y1, z1 = point(row["from"], row["phase"])
+        x2, y2, z2 = point(row["to"], row["phase"])
+        mark = ""
+        if overlay == "used":
+            mark = '<circle class="ring3" r="7"/>'
+        elif overlay == "undeclared":
+            mark = '<rect class="box3" width="12" height="12"/>'
+        draw = KIND_DRAW[row["kind"]]
+        dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
+        parts.append(
+            f'<g class="link3 kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
+            f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
+            f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
+            f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
+            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
+            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}</desc>'
+            f'<path d="M0 0"{dash}/>{mark}</g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def map_3d_controls():
+    buttons = (
+        ("view-3d", "Show the 3D view", "view"),
+        ("view-2d", "Show the 2D map", "view"),
+        ("turn-left", "Turn left", "turn"),
+        ("turn-right", "Turn right", "turn"),
+        ("tilt-up", "Tilt up", "turn"),
+        ("tilt-down", "Tilt down", "turn"),
+        ("zoom-in", "Zoom in", "zoom"),
+        ("zoom-out", "Zoom out", "zoom"),
+        ("view-back", "Back to front", "turn"),
+        ("view-reset", "Reset the view", "turn"),
+    )
+    return ('<p class="map-3d-controls" id="map-3d-controls">'
+            + " ".join(
+                f'<button type="button" id="{ident}" data-map3d="{group}"'
+                + (' aria-pressed="true"' if ident == "view-2d" else (' aria-pressed="false"' if ident == "view-3d" else ""))
+                + (" hidden" if group != "view" else "") + f">{_escape(label)}</button>"
+                for ident, label, group in buttons)
+            + '</p><div class="card-note" id="node-detail" role="status" aria-live="polite" hidden></div>')
+
+
 def overlay_legend():
     items = (
         ("used", "a ring at the start of the arrow"),
@@ -2816,7 +2914,9 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + statement
             + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
             + (overlay_legend() if overlay is not None else "")
-            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div></section>'
+            + map_3d_controls()
+            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None)}</div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )

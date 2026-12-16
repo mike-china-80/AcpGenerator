@@ -2264,10 +2264,22 @@
       shown += keep ? 1 : 0;
       if (keep) { row.removeAttribute("hidden"); } else { row.setAttribute("hidden", ""); }
     });
-    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link]"), function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link], g.link3[data-link]"), function (node) {
       var keep = (!phase || node.getAttribute("data-phase") === phase) &&
         (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role);
       if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
+    });
+    /* A node of the 3D view stays only while one of its links does. */
+    var kept = {};
+    Array.prototype.forEach.call(document.querySelectorAll("g.link3[data-link]"), function (link) {
+      if (!link.hasAttribute("hidden")) {
+        kept[link.getAttribute("data-from") + "|" + link.getAttribute("data-phase")] = true;
+        kept[link.getAttribute("data-to") + "|" + link.getAttribute("data-phase")] = true;
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.n3"), function (node) {
+      if (kept[node.getAttribute("data-node")]) { node.removeAttribute("hidden"); }
+      else { node.setAttribute("hidden", ""); }
     });
     var count = document.getElementById("map-count");
     if (count) { text(count, shown + " of " + total + " links shown."); }
@@ -2282,4 +2294,165 @@
   [mapPhase, mapRole].forEach(function (select) {
     if (select) { select.addEventListener("change", applyMapFilter); }
   });
+
+  /* `R-OG-63.4`: the 3D view. The page carries the coordinates of every node and link as data
+   * (the same ones the 2D map draws); this code only projects them. 2D stays the default, there is
+   * no library, and nothing moves by itself: a turn is a step the person asked for, eased over a
+   * quarter of a second unless `prefers-reduced-motion` asks for none. */
+  var scene = document.getElementById("map-3d-svg");
+  if (scene) {
+    var SPACE = { x: 84, y: 22, z: 56 };
+    var HOME = { yaw: 0.35, pitch: 0.25, zoom: 1 };
+    var camera = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom };
+    var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
+    var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    var project = function (x, y, z) {
+      var px = x * SPACE.x;
+      var py = y * SPACE.y;
+      var pz = z * SPACE.z;
+      var cosYaw = Math.cos(camera.yaw);
+      var sinYaw = Math.sin(camera.yaw);
+      var rx = px * cosYaw + pz * sinYaw;
+      var rz = -px * sinYaw + pz * cosYaw;
+      var cosPitch = Math.cos(camera.pitch);
+      var sinPitch = Math.sin(camera.pitch);
+      var ry = py * cosPitch - rz * sinPitch;
+      var rz2 = py * sinPitch + rz * cosPitch;
+      var scale = 1800 / (1800 + rz2) * camera.zoom;
+      return { x: rx * scale, y: ry * scale, z: rz2, s: scale };
+    };
+
+    var num = function (node, name) { return parseFloat(node.getAttribute(name)); };
+
+    var drawScene = function () {
+      var ordered = [];
+      sceneNodes.forEach(function (node) {
+        var p = project(num(node, "data-x"), num(node, "data-y"), num(node, "data-z"));
+        node.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
+        node.firstChild.setAttribute("r", (5 * p.s).toFixed(1));
+        var label = node.lastChild;
+        label.setAttribute("x", (8 * p.s).toFixed(1));
+        label.setAttribute("y", (3 * p.s).toFixed(1));
+        label.setAttribute("font-size", (10 * p.s).toFixed(1));
+        ordered.push({ node: node, z: p.z });
+      });
+      sceneLinks.forEach(function (link) {
+        var a = project(num(link, "data-x1"), num(link, "data-y1"), num(link, "data-z1"));
+        var b = project(num(link, "data-x2"), num(link, "data-y2"), num(link, "data-z2"));
+        var bulge = num(link, "data-bulge");
+        var c = project((num(link, "data-x1") + num(link, "data-x2")) / 2,
+          (num(link, "data-y1") + num(link, "data-y2")) / 2,
+          (num(link, "data-z1") + num(link, "data-z2")) / 2 + bulge);
+        var path = link.querySelector("path");
+        path.setAttribute("d", "M" + a.x.toFixed(1) + " " + a.y.toFixed(1) + " Q" + c.x.toFixed(1) +
+          " " + c.y.toFixed(1) + " " + b.x.toFixed(1) + " " + b.y.toFixed(1));
+        var mid = { x: 0.25 * a.x + 0.5 * c.x + 0.25 * b.x, y: 0.25 * a.y + 0.5 * c.y + 0.25 * b.y };
+        var ring = link.querySelector(".ring3");
+        if (ring) { ring.setAttribute("cx", mid.x.toFixed(1)); ring.setAttribute("cy", mid.y.toFixed(1)); }
+        var box = link.querySelector(".box3");
+        if (box) { box.setAttribute("x", (mid.x - 6).toFixed(1)); box.setAttribute("y", (mid.y - 6).toFixed(1)); }
+        ordered.push({ node: link, z: (a.z + b.z) / 2 + 0.5 });
+      });
+      /* Far to near, so a near node is drawn over a far one. */
+      ordered.sort(function (left, right) { return right.z - left.z; });
+      ordered.forEach(function (item) { scene.appendChild(item.node); });
+    };
+
+    var tween = null;
+    var moveCamera = function (target) {
+      if (tween) { window.cancelAnimationFrame(tween); tween = null; }
+      if (reducedMotion || !window.requestAnimationFrame) {
+        camera = { yaw: target.yaw, pitch: target.pitch, zoom: target.zoom };
+        drawScene();
+        return;
+      }
+      var from = { yaw: camera.yaw, pitch: camera.pitch, zoom: camera.zoom };
+      var started = null;
+      var step = function (now) {
+        if (started === null) { started = now; }
+        var t = Math.min(1, (now - started) / 250);
+        var eased = t * (2 - t);
+        camera.yaw = from.yaw + (target.yaw - from.yaw) * eased;
+        camera.pitch = from.pitch + (target.pitch - from.pitch) * eased;
+        camera.zoom = from.zoom + (target.zoom - from.zoom) * eased;
+        drawScene();
+        tween = t < 1 ? window.requestAnimationFrame(step) : null;
+      };
+      tween = window.requestAnimationFrame(step);
+    };
+
+    var nudge = function (change) {
+      moveCamera({
+        yaw: camera.yaw + (change.yaw || 0),
+        pitch: Math.max(-1.2, Math.min(1.2, camera.pitch + (change.pitch || 0))),
+        zoom: Math.max(0.5, Math.min(3, camera.zoom * (change.zoom || 1)))
+      });
+    };
+
+    var show3d = function (on) {
+      var flat = document.getElementById("map-2d");
+      if (flat) { flat.hidden = on; }
+      scene.hidden = !on;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
+        function (button) { button.hidden = !on; });
+      var button3 = document.getElementById("view-3d");
+      var button2 = document.getElementById("view-2d");
+      if (button3) { button3.setAttribute("aria-pressed", on ? "true" : "false"); }
+      if (button2) { button2.setAttribute("aria-pressed", on ? "false" : "true"); }
+      if (on) { drawScene(); applyMapFilter(); }
+    };
+
+    var bind = function (id, action) {
+      var button = document.getElementById(id);
+      if (button) { button.addEventListener("click", action); }
+    };
+    bind("view-3d", function () { show3d(true); });
+    bind("view-2d", function () { show3d(false); });
+    bind("turn-left", function () { nudge({ yaw: -0.4 }); });
+    bind("turn-right", function () { nudge({ yaw: 0.4 }); });
+    bind("tilt-up", function () { nudge({ pitch: -0.25 }); });
+    bind("tilt-down", function () { nudge({ pitch: 0.25 }); });
+    bind("zoom-in", function () { nudge({ zoom: 1.25 }); });
+    bind("zoom-out", function () { nudge({ zoom: 0.8 }); });
+    bind("view-back", function () { nudge({ yaw: Math.PI }); });
+    bind("view-reset", function () { moveCamera(HOME); });
+
+    /* A node opens what the 2D map says of it: the links of that role in that phase, in words. */
+    var describeNode = function (node) {
+      var role = node.getAttribute("data-role");
+      var phase = node.getAttribute("data-phase");
+      var detail = document.getElementById("node-detail");
+      if (!detail) { return; }
+      detail.textContent = "";
+      detail.appendChild(element("p", "", role + " in " + phase + ":"));
+      var list = element("ul", "");
+      Array.prototype.forEach.call(document.querySelectorAll("tr.link[data-link]"), function (row) {
+        var matches = row.getAttribute("data-phase") === phase &&
+          (row.getAttribute("data-from") === role || row.getAttribute("data-to") === role);
+        if (matches) {
+          row.setAttribute("data-focus", "true");
+          var cells = row.children;
+          list.appendChild(element("li", "", cells[1].textContent + " " + cells[2].textContent + " " +
+            cells[3].textContent + " (declared in " + cells[4].textContent + ")"));
+        } else {
+          row.removeAttribute("data-focus");
+        }
+      });
+      detail.appendChild(list);
+      detail.hidden = false;
+    };
+    /* `/map#3d` opens the 3D view directly; any other address keeps the 2D map. */
+    if (window.location.hash === "#3d") { show3d(true); }
+    sceneNodes.forEach(function (node) {
+      node.addEventListener("click", function () { describeNode(node); });
+      node.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          describeNode(node);
+        }
+      });
+    });
+  }
 }());

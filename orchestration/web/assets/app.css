@@ -1911,3 +1911,25 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 .flow-map .link.unused, .flow-list tr.unused { opacity: 0.45; }
 .flow-map .link .ring, .flow-map .link .box { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
 .flow-list tr.undeclared td:last-child, .flow-list tr.used td:last-child { font-weight: 700; }
+
+/* v2.9.3 (R-OG-63.4): the 3D view, beside the 2D map, which stays the default. Nothing here
+ * animates: a turn is eased by the script only when motion is not reduced. */
+.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.map-3d-controls [hidden] { display: none; }
+.flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
+.flow-3d [hidden] { display: none; }
+.flow-3d .n3 circle { fill: currentColor; }
+.flow-3d .n3 text { fill: currentColor; }
+.flow-3d .n3:focus circle { stroke: currentColor; stroke-width: 3; }
+.flow-3d .link3 path { fill: none; stroke: var(--link, currentColor); stroke-width: 1.6; }
+.flow-3d .link3.used path { stroke-width: 3; }
+.flow-3d .link3.unused { opacity: 0.4; }
+.flow-3d .link3 .ring3, .flow-3d .link3 .box3 { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-list tr[data-focus="true"] { outline: 2px solid currentColor; }
+#node-detail { margin: 0.5rem 0; }
+@media (max-width: 40rem) {
+  .map-3d, .map-3d-controls { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-3d, .flow-3d * { transition: none; animation: none; }
+}
