@@ -4408,6 +4408,27 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
       verdict is re-issued at the new blobs before the next landing.
 
 
+65. **S1-65 - release `v2.9.3`.** The release version moves to `v2.9.3`; the version
+    table of `spec/orchestrator_gui.md` carries the row (`R-OG-25`, `S1-57`). The
+    request implements sections 59 to 66 of that specification: a consultation of any
+    model from the console (`R-OG-59`), the retained points of the Gemini review of the
+    other screens (`R-OG-60`), `agy` as an agent kind over ACP (`R-OG-61`), a Launch page
+    that shows its defaults (`R-OG-62`), the map of the declared flow in 2D then 3D
+    (`R-OG-63`), the record of the delegations of each run (`R-OG-64`), the runs sorted by
+    column (`R-OG-65`) and the version in the footer (`R-OG-66`). The pair is re-pinned in
+    its own commit after this write (`R-OG-25.2`).
+
+    End-of-run record (`AGENTS.md`, "End-of-run authority documentation"):
+
+    - The ACP flow is unchanged (§20 states it) and so are the twelve role profiles of
+      `agents/`, `operator_delegate` among them; the flow between them is declared in a
+      table of `docs/team-workflow.md` that the console reads (`R-OG-63.1`).
+    - The orchestrator console is Part D as before; it now consults a model on request
+      (`R-OG-59`), drives `agy acp` (`R-OG-61`), draws the declared flow and the recorded
+      delegations (`R-OG-63`, `R-OG-64`) and shows its version in the footer (`R-OG-66`).
+    - The release pair is written by this release, so its blob pin moves and the ITSO
+      verdict is re-issued at the new blobs before the next landing.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different
