@@ -78,6 +78,38 @@ class ServedDefaultsTests(unittest.TestCase):
         self.assertLess(summary, launch)
 
 
+class AllowanceWarningTests(unittest.TestCase):
+    """R-OG-60.1: a stub agent at 100 percent raises the warning, one below it does not."""
+
+    def served(self, percent):
+        window = {"name": "Current session", "percent": percent, "reset": "", "reset_at": "",
+                  "exhausted": percent >= 100, "refused": "", "in_range": True}
+        summary = {"windows": [window], "notices": [], "reason": "", "cli_version": "1",
+                   "source": "stub", "read_at": ""}
+        with mock.patch("orchestration.web.views_json.launch_agents", return_value=AGENTS), \
+                mock.patch("orchestration.web.views_json.usage_readings",
+                           return_value={"anthropic": {}}), \
+                mock.patch("orchestration.web.views_json.reading_summary",
+                           side_effect=lambda reading, slug: summary if slug == "anthropic" else None):
+            return server.render_launch_page("127.0.0.1:1", "OK", root="/nonexistent")
+
+    def test_an_agent_with_no_allowance_left_raises_the_warning(self):
+        body = self.served(100)
+        self.assertIn('data-allowance-full="claude"', body)
+        self.assertIn("Warning: claude has no allowance left in its current window.", body)
+        self.assertNotIn('data-allowance-warning role="status" hidden', body)
+
+    def test_an_agent_below_it_raises_none(self):
+        body = self.served(60)
+        self.assertIn('data-allowance-full=""', body)
+        self.assertIn('data-allowance-warning role="status" hidden', body)
+
+    def test_the_script_raises_it_for_a_chosen_agent_only(self):
+        script = APP_JS.read_text(encoding="utf-8")
+        self.assertIn('box.getAttribute("data-allowance-full")', script)
+        self.assertIn("function warnAllowance(box)", script)
+
+
 class SummaryWordsTests(unittest.TestCase):
     def test_equal_pairs_are_grouped(self):
         steps = [(step, "claude", "sonnet") for step in STEPS]

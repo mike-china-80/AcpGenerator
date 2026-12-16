@@ -20,12 +20,12 @@ from . import projects
 from . import textsafe
 from . import views
 from .backends import (
-    AGENT_KINDS, AGENT_STEPS, Claude, Codex, VibeAcp, agent_server_command,
+    AGENT_KINDS, AGENT_STEPS, AgyAcp, Claude, Codex, VibeAcp, agent_server_command,
     default_agent_kind, parse_outcome, step_prompt,
 )
 
 #: The kind a registered worker agent carries, by backend (`agents.SIGNATURES`).
-WORKER_KINDS = {"vibe": "vibe-acp", "codex": "codex-app-server", "claude": "claude"}
+WORKER_KINDS = {"vibe": "vibe-acp", "codex": "codex-app-server", "claude": "claude", "agy": "agy-acp"}
 
 from . import backends as backends_module
 from .mcp import serve
@@ -120,6 +120,9 @@ def parser():
     kinds.add_parser("codex").add_argument("request")
     kinds.add_parser(
         "claude", help="Create a run driven by the Claude Code CLI (headless stream-json).",
+    ).add_argument("request")
+    kinds.add_parser(
+        "agy", help="Create a run driven by Antigravity over ACP (`agy acp`).",
     ).add_argument("request")
     for kind_parser in kinds.choices.values():
         # `R-OG-24.1`: another git repository as the target; the console keeps its state.
@@ -495,7 +498,7 @@ def declared_tasks(workspace, run):
 def _task_turn(store, run, attempt_id, kind, path, prompt, label):
     """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it."""
 
-    backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
+    backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp}[kind]
     transcript = None
     try:
         transcript = TranscriptWriter(transcript_path(store.directory, run["id"], label, attempt_id))
@@ -570,10 +573,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
         if kind is None:
             return "failed", "No ACP agent server on PATH (vibe-acp or codex app-server).", []
         store.record_agent(attempt_id, kind)  # `R-OG-40.1`: the agent that runs it
-        if kind == "claude" and agent_server_command("claude") is None:
+        if kind in ("claude", "agy") and agent_server_command(kind) is None:
             # `R-OG-32.1`: no silent fallback to another agent.
             return "failed", (
-                "The step's agent claude is not installed on this machine. "
+                f"The step's agent {kind} is not installed on this machine. "
                 "No other agent was used."
             ), []
         if step["name"] == "implement":
@@ -599,7 +602,7 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 return "failed", refusal, []
         prompt = step_prompt(store, run, step, operator_answers, agent=kind)
         # Looked up at call time, by name, so a test double bound to one name is honoured.
-        backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude}[kind]
+        backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp}[kind]
         # OD-17 (spec section 19.1): a sandbox run's child works in the sandbox
         # worktree and gets the default-deny allowlist plus this run's display
         # grant, handed here and then to Popen's cwd and env; any other run keeps
@@ -1108,6 +1111,8 @@ def main(argv=None, workspace=None):
             raise WorkflowError("vibe runs require the vibe-acp executable on PATH.")
         if args.action == "create" and args.kind == "claude" and agent_server_command("claude") is None:
             raise WorkflowError("claude runs require the Claude Code CLI (claude) to be installed.")
+        if args.action == "create" and args.kind == "agy" and agent_server_command("agy") is None:
+            raise WorkflowError("agy runs require the agy executable (Antigravity) to be installed.")
         if args.action == "transcript":
             if args.external is not None:
                 if args.run is not None or args.step is not None or args.attempt is not None:

@@ -1,12 +1,12 @@
 {
-  "about": "Task budgets of the console (R-OG-38.4). `current` is what the served page costs today and may only go down; `target` is what the visual refresh aims for. The count is the focusable controls that come before the task's primary action in the served page, which is the keyboard cost and a floor for the pointer cost. Four daily tasks of docs/design/brief.md: see which run needs me, launch a run, read why a step failed, check my allowance and my agents. Measured at v2.8.0 by tests/test_web_journeys.py on the seeded console (one running run with an open question, one failed step). v2.9.1 (R-OG-51.2): each `current` rose by 1, the theme picker that moved from the footer into the header and now comes before every primary action; the Providers task rose by one more, the Auto-refresh toggle of R-OG-52.5 that sits above the page; no `target` moved.",
+  "about": "Task budgets of the console (R-OG-38.4). `current` is what the served page costs today and may only go down; `target` is what the visual refresh aims for. The count is the focusable controls that come before the task's primary action in the served page, which is the keyboard cost and a floor for the pointer cost. Four daily tasks of docs/design/brief.md: see which run needs me, launch a run, read why a step failed, check my allowance and my agents. Measured at v2.8.0 by tests/test_web_journeys.py on the seeded console (one running run with an open question, one failed step). v2.9.1 (R-OG-51.2): each `current` rose by 1, the theme picker that moved from the footer into the header and now comes before every primary action; the Providers task rose by one more, the Auto-refresh toggle of R-OG-52.5 that sits above the page; no `target` moved. v2.9.3 (R-OG-62.1): the launch task rose from 12 to 16, the agent select, the model field, its Refresh and the `Same model for all steps` box that now sit in the main part before the launch control; the closed `Advanced` section and the hidden per-step selectors are not counted, as a keyboard reaches neither.",
   "journeys": [
     {
       "id": "launch-a-typed-request",
       "task": "I want to launch a run from a request I type, so that the team starts on it.",
       "page": "/launch",
       "primary_action": "data-action=launch",
-      "controls_before": {"current": 12, "target": 11}
+      "controls_before": {"current": 16, "target": 11}
     },
     {
       "id": "see-which-run-needs-me",

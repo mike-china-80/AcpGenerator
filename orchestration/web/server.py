@@ -1146,7 +1146,14 @@ def steps_summary(choices):
                      for (agent, model), steps in groups.items())
 
 
-def launch_summary(steps_text, defaults):
+def allowance_warning(full, used):
+    """The sentence naming a chosen agent with no allowance left, or ``""`` (`R-OG-60.1`)."""
+
+    hit = [name for name in full if name in used]
+    return f"Warning: {', '.join(hit)} has no allowance left in its current window." if hit else ""
+
+
+def launch_summary(steps_text, defaults, full=(), used=()):
     """What will run, after `Advanced` and before the control that runs it (`R-OG-48.4`, `R-OG-60.1`).
 
     Every value is the form's own default or its current value; the script keeps them current
@@ -1166,9 +1173,12 @@ def launch_summary(steps_text, defaults):
     items = "".join(
         f'<dt>{_escape(label)}</dt><dd data-summary="{key}">{_escape(value)}</dd>'
         for label, value, key in rows)
-    return ('<div class="summary" data-launch-summary role="group" aria-label="What will run">'
+    warning = allowance_warning(full, used)
+    return ('<div class="summary" data-launch-summary role="group" aria-label="What will run"'
+            f' data-allowance-full="{_escape(",".join(full))}">'
             f'<h3>What will run</h3><dl>{items}</dl>'
-            '<p class="reason" data-allowance-warning role="status" hidden></p></div>')
+            f'<p class="reason" data-allowance-warning role="status"{"" if warning else " hidden"}>'
+            f"{_escape(warning)}</p></div>")
 
 
 #: The developers working at once when the field is left alone (`R-OG-23.2`, `R-OG-62.1`).
@@ -1450,7 +1460,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</details>"
         + service_note
         # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
-        + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL})
+        + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL},
+                         full=agents_without_allowance(agents, readings), used={default_kind})
         + launch_button
         + (
             ""
@@ -1772,6 +1783,22 @@ def usage_window_line(window):
         f"{marker}"
         f"{_reset_text(window)}</p>"
     )
+
+
+def agents_without_allowance(agents, readings):
+    """The agents whose most consumed window is at 100 percent or more (`R-OG-60.1`).
+
+    Read from the stored readings only: a load of the Launch page starts no child.
+    """
+
+    full = []
+    for name, _available, _reason in agents:
+        slug = views_json.AGENT_PROVIDER.get(name)
+        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
+        best = views_json.most_consumed_window(summary) if summary else None
+        if best is not None and best[1] >= 100:
+            full.append(name)
+    return full
 
 
 def agent_usage_panel(agents, readings):

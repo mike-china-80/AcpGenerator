@@ -119,9 +119,10 @@ class EveryPercentageHasItsBarTests(unittest.TestCase):
         self.reading("google", [self.window("Gemini Models Weekly Limit", 0)])
         self.reading("openai", [self.window("Monthly", 100)])
         self.reading("mistral", [self.window("Monthly allowance", 100)])
-        # Antigravity is no launch agent, so the launch panel draws three bars and Providers four.
+        # v2.9.3 (R-OG-61.5) changed this test: `agy` is now a launch agent, so the launch panel
+        # draws four bars like Providers (it drew three while Antigravity was no launch agent).
         for name, body, expected in (("providers", self.providers_page(), 4),
-                                     ("launch", self.launch_page(), 3)):
+                                     ("launch", self.launch_page(), 4)):
             with self.subTest(page=name):
                 lines = re.findall(r'<p class="usage[^"]*" data-window[^>]*>.*?</p>', body, re.S)
                 self.assertEqual(len(lines), expected)
@@ -131,6 +132,17 @@ class EveryPercentageHasItsBarTests(unittest.TestCase):
                 # No percentage outside a usage line, in option text or elsewhere.
                 rest = re.sub(r'<p class="usage[^"]*" data-window[^>]*>.*?</p>', "", body, flags=re.S)
                 self.assertNotRegex(rest, r"\d+% used")
+
+    def test_the_launch_page_shows_the_bar_of_agy_with_its_reading(self):
+        """R-OG-61.5: `agy` is listed beside the other agents with a bar per window of its reading."""
+
+        self.reading("google", [self.window("Gemini Models Weekly Limit", 42)])
+        body = self.launch_page()
+        usage = body[body.index("Usage of the agents"):]
+        line = re.search(r"<li[^>]*>(?:(?!</li>).)*<strong>agy</strong>.*?</li>", usage, re.S)
+        self.assertIsNotNone(line, "agy is listed in the usage panel")
+        self.assertIn("Gemini Models Weekly Limit", line.group(0))
+        self.assertIn('role="meter"', line.group(0))
 
     def test_the_four_providers_draw_their_bars_with_their_resets(self):
         self.reading("google", [self.window("Gemini Models Weekly Limit", 0)])

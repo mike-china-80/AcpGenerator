@@ -2182,6 +2182,10 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
         return _claude_listing_reading(
             spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
         )
+    if kind == "agy":
+        return _agy_listing_reading(
+            spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
+        )
     argv = AGENT_MODEL_COMMANDS.get(kind)
     if argv is None:
         return None, None, LISTING_NO_COMMAND
@@ -2261,6 +2265,63 @@ def _claude_models_of(output):
                 names.append(value.strip())
         return names
     return []
+
+
+#: `R-OG-61.2`: the models of `agy` are the ones its own session lists. The child gets the two
+#: requests of the handshake and then EOF - `initialize`, `session/new` - and never a prompt.
+def _agy_models_of(result):
+    """The model ids of the `session/new` result, projected by allowlist, or ``[]``.
+
+    Only ``models.availableModels[].modelId`` is read: the result also carries the account
+    tier and the session id, and none of that is kept.
+    """
+
+    listed = (result.get("models") or {}).get("availableModels") if isinstance(result, dict) else None
+    if not isinstance(listed, list):
+        return []
+    names = []
+    for entry in listed:
+        value = entry.get("modelId") if isinstance(entry, dict) else None
+        if isinstance(value, str) and value.strip() and value not in names:
+            names.append(value.strip())
+    return names
+
+
+def _agy_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,
+                         environ=None, home=None, command=None):
+    """``(models, exit_status, outcome)`` of the `agy` catalogue (`R-OG-61.2`).
+
+    The handshake of `agy acp` and nothing more: `initialize`, then, once it has answered,
+    `session/new`. A prompt is never sent. The two are sequential because the server answers
+    `session/new` with `Authentication required` when it arrives before `initialize` is done.
+    ``command`` is the test seam for a stub server.
+    """
+
+    from .acp import AcpClient, AcpTransport
+
+    if command is None:
+        resolver = resolve or (lambda name: executable_path(name, environ=environ, home=home))
+        executable = resolver("agy")
+        if not executable or not _spawnable(executable):
+            return None, None, LISTING_UNRESOLVED
+        command = [executable, "acp"]
+    scratch = tempfile.gettempdir()
+    try:
+        with AcpTransport(scratch, command, server_name="agy acp", env=_environment()) as transport:
+            client = AcpClient(transport)
+            client.request("initialize", {
+                "protocolVersion": 1,
+                "clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"},
+            }, timeout=timeout)
+            result = client.request("session/new", {"cwd": scratch, "mcpServers": []}, timeout=timeout)
+    except OSError:
+        return None, None, LISTING_FAILED
+    except WorkflowError as exc:
+        return None, None, LISTING_TIMEOUT if str(exc).startswith("Timed out") else LISTING_FAILED
+    models = _agy_models_of(result)
+    if not models:
+        return None, None, LISTING_EMPTY
+    return models, 0, LISTING_ANSWERED
 
 
 def _claude_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve=None,

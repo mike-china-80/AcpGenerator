@@ -308,6 +308,14 @@ def escaped(value):
 
 
 #: The state words of one run that the overview counts together (`R-OG-48.1`, D6).
+def backends_kinds():
+    """The agent kinds a run can be driven by, from the one closed set (`R-OG-40.1`)."""
+
+    from .. import backends
+
+    return backends.AGENT_KINDS
+
+
 ACTIVE_STATES = ("running", "stop requested")
 FAILED_STATES = ("failed", "needs inspection")
 WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
@@ -374,7 +382,7 @@ def run_facts(store, run):
         attempt = store.attempt(at["current_attempt"]) if at["current_attempt"] else None
         attempt = attempt or {}
         agent = attempt.get("agent") or _get(at, "agent") or (
-            run["kind"] if run["kind"] in ("vibe", "codex", "claude") else None)
+            run["kind"] if run["kind"] in backends_kinds() else None)
         model = attempt.get("model") or _get(at, "model") or attempt.get("model_resolved")
     questions = len(store.questions(run["id"]))
     step_name = at["name"] if at is not None else None
@@ -546,7 +554,7 @@ def activity_map(facts, selected_provider=None):
     for fact in facts:
         for step in fact["steps"]:
             agent = _get(step, "agent") or (
-                fact["kind"] if fact["kind"] in ("vibe", "codex", "claude") else None)
+                fact["kind"] if fact["kind"] in backends_kinds() else None)
             model = _get(step, "model")
             if not agent:
                 continue
@@ -768,7 +776,7 @@ def attempt_choice_text(attempt, step, run):
     """
 
     agent = attempt.get("agent") or step.get("agent") or (
-        run["kind"] if run is not None and run["kind"] in ("vibe", "codex", "claude") else None
+        run["kind"] if run is not None and run["kind"] in backends_kinds() else None
     )
     if not agent:
         return choice_text(None, attempt.get("model") or step.get("model"))
@@ -1061,7 +1069,7 @@ def od_report(store):
                 # `R-OG-48.5`: the step and the agent that asked, beside the question.
                 "step": attempt.get("step") or NOT_RECORDED_WORD,
                 "agent": attempt.get("agent") or (
-                    run["kind"] if run["kind"] in ("vibe", "codex", "claude") else NOT_RECORDED_WORD),
+                    run["kind"] if run["kind"] in backends_kinds() else NOT_RECORDED_WORD),
                 "ordinal": question["ordinal"],
                 "attempt_id": question["attempt_id"],
                 "text": question_text(question["text"]),
@@ -1420,7 +1428,7 @@ def reading_summary(reading, slug):
 #: The provider whose stored usage an agent of the launch window shows (`R-OG-36.6`).
 #: The three clients this console drives itself; an agent outside the map shows
 #: `usage not reported`.
-AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai"}
+AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
 #: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
 USAGE_WARNING_PERCENT = 80
 #: `R-OG-58.2`: at or above this a window reads `almost exhausted`, at 100 `exhausted`.

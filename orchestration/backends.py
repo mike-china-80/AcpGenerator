@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from queue import Empty
 import shutil
@@ -20,7 +21,7 @@ AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "valida
 #: The agents this console can drive itself (`R-OG-20.2`, `R-OG-20.4`). A step that
 #: names another one fails by name instead of being run by whichever backend happens
 #: to be on PATH, and the served launch form offers exactly these.
-AGENT_KINDS = ("vibe", "codex", "claude")
+AGENT_KINDS = ("vibe", "codex", "claude", "agy")
 
 #: The steps the launch form picks an agent and a model for (`R-OG-20.2`: plan,
 #: plan-review, implement, review and validate). `approval` is not a step an agent
@@ -36,7 +37,13 @@ LAUNCH_STEPS = tuple(step for step in AGENT_STEPS if step != "approval")
 #: installed CLI accepts them is **unverified** on this host (`RS-265`,
 #: `BLK-PROVIDER-CLI`), and a flag a CLI rejects fails the step visibly instead of
 #: being ignored.
-MODEL_ARGUMENT = {"vibe": "--model", "codex": "--model", "claude": "--model"}
+MODEL_ARGUMENT = {
+    "vibe": "--model", "codex": "--model", "claude": "--model",
+    # `R-OG-61.2`: `agy acp` takes no model flag; its model is chosen in the session, with this
+    # ACP method, among the models the session lists. The entry names the method, and `AgyAcp`
+    # never puts it on the command line.
+    "agy": "session/set_model",
+}
 
 
 def model_argument(kind, model):
@@ -885,6 +892,11 @@ def agent_server_command(kind):
 
         exe = spawnable_executable("claude")
         return [exe, *CLAUDE_HEADLESS] if exe else None
+    if kind == "agy":
+        from .bridge import spawnable_executable
+
+        exe = spawnable_executable("agy")
+        return [exe, "acp"] if exe else None
     return None
 
 
@@ -892,7 +904,7 @@ def default_agent_kind():
     """Preferred ACP backend: ACP_AGENT_BACKEND env override, else vibe-acp when
     on PATH, else codex app-server."""
     override = os.environ.get("ACP_AGENT_BACKEND", "").strip().lower()
-    if override in ("vibe", "codex", "claude"):
+    if override in AGENT_KINDS:
         return override
     if agent_server_command("vibe"):
         return "vibe"
@@ -967,6 +979,10 @@ class VibeAcp(Watched):
             return
         refuse_interactive(self.client.transport, message)
 
+    @staticmethod
+    def _prompt_error(error):
+        return f"session/prompt: {error.get('message', 'failed')}"
+
     def start_or_resume(self, previous_session, write):
         client = self.client
         client.request("initialize", {
@@ -1021,7 +1037,7 @@ class VibeAcp(Watched):
             clock.touch(vibe_doing(message))
             if message.get("id") == prompt_id:
                 if "error" in message:
-                    raise WorkflowError(f"session/prompt: {message['error'].get('message', 'failed')}")
+                    raise WorkflowError(self._prompt_error(message["error"]))
                 self.last_message = agent_message
                 status, result, self.last_questions = self._outcome(
                     (message.get("result") or {}).get("stopReason"), agent_message
@@ -1046,6 +1062,171 @@ class VibeAcp(Watched):
         outcome = parse_outcome(agent_message)
         if outcome is None:
             return "failed", "Vibe did not return a structured result.", []
+        return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)
+
+
+#: `R-OG-61.3`: the read-only mode of `agy acp`, which every step but `implement` runs in.
+AGY_READ_ONLY_MODE = "plan"
+AGY_WRITE_MODE = "accept-edits"
+AGY_SIGN_IN_WORDS = re.compile(
+    r"auth(?:entication|orization)?[ _-]?required|not (?:signed|logged) in|sign[ -]?in|log[ -]?in"
+    r"|unauthenticated|credentials", re.IGNORECASE)
+AGY_QUOTA_WORDS = re.compile(
+    r"quota|resource[_ ]exhausted|rate[ _-]?limit|too many requests|\b429\b|usage[ _]limit", re.IGNORECASE)
+AGY_SIGN_IN_SENTENCE = (
+    "agy is not signed in. Run `agy acp --login` on this machine, then run the step again. "
+    "No other agent was used."
+)
+AGY_QUOTA_SENTENCE = "You've hit your agy usage limit"
+AGY_RESET_AT = re.compile(
+    r"reset[_ ]?at\W{1,6}(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)",
+    re.IGNORECASE)
+
+
+def agy_failure(error):
+    """The sentence a refused `agy acp` request is reported with (`R-OG-61.4`).
+
+    A missing sign-in and an exhausted quota are each said as such. A quota notice keeps the
+    agent's own words after the sentence, so a reset time in them reaches R-OG-50's reader.
+    Any other error keeps the agent's message.
+    """
+
+    message = str((error or {}).get("message") or "") if isinstance(error, dict) else str(error or "")
+    code = (error or {}).get("code") if isinstance(error, dict) else None
+    if AGY_QUOTA_WORDS.search(message):
+        reset = AGY_RESET_AT.search(message)
+        if reset:
+            # The structured form `R-OG-50.2` reads: the reset instant comes with it.
+            return f'agy usage_limit: out of agy allowance, resetAt "{reset.group(1)}"'
+        return f"{AGY_QUOTA_SENTENCE}: {message}"[:600]
+    if code == -32000 or AGY_SIGN_IN_WORDS.search(message):
+        return AGY_SIGN_IN_SENTENCE
+    return f"agy: {message or 'failed'}"
+
+
+class AgyAcp(VibeAcp):
+    """Antigravity driven over ACP by `agy acp` (`R-OG-61.1`).
+
+    The session layer is the one of :class:`VibeAcp` (ACP protocol v1, `session/prompt`,
+    `session/cancel`); what differs is read from the session itself: the models it lists
+    (`models.availableModels`), the one it serves (`models.currentModelId`, kept as
+    :attr:`model_served` and recorded on the attempt, `R-OG-40`) and its modes. Nothing about
+    models is written here (`R-OG-61.2`). A step that does not write runs in the `plan` mode
+    (`R-OG-61.3`); `auto` is never selected. A permission request is refused in such a step.
+    """
+
+    interface = "acp adapter"
+    SERVER_NAME = "agy acp"
+
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
+                 idle_limit=None, on_activity=None):
+        if command is None:
+            command = agent_server_command("agy")
+        if command is None:
+            raise WorkflowError("The agy executable is not installed on this machine.")
+        self.workspace = workspace
+        self.command = command
+        self.model = model or None
+        self.transcript = transcript
+        self.env = env
+        self.idle_limit = idle_limit
+        self.on_activity = on_activity
+        self.client = None
+        self.last_questions = []
+        self.last_message = ""
+        self.model_served = None
+        self.models = []
+        self.write = False
+
+    def __enter__(self):
+        self.transport = AcpTransport(
+            self.workspace, self.command, self.transcript, server_name=self.SERVER_NAME,
+            env=self.env,
+        )
+        self.transport.__enter__()
+        self.client = AcpClient(self.transport)
+        self.client.on_request_handler = self._answer_server_request
+        return self
+
+    @staticmethod
+    def _prompt_error(error):
+        return agy_failure(error)
+
+    def _answer_server_request(self, message):
+        """A permission request is shown nowhere and answered by the step's mode (`R-OG-61.3`).
+
+        In a step that does not write, it is refused: the reject option when the agent offers
+        one, else a cancelled outcome. In the implement step the first option is taken, the
+        rule `VibeAcp` applies, and the mode `accept-edits` already constrains it. Any other
+        interactive request keeps the default refusal.
+        """
+
+        if message.get("method") != "session/request_permission":
+            refuse_interactive(self.client.transport, message)
+            return
+        options = (message.get("params") or {}).get("options") or []
+        if self.write:
+            option_id = options[0].get("optionId", "") if options else ""
+            outcome = {"outcome": "selected", "optionId": option_id}
+        else:
+            reject = next((option for option in options
+                           if str(option.get("kind", "")).startswith("reject")), None)
+            outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
+                       if reject else {"outcome": "cancelled"})
+        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
+
+    def start_or_resume(self, previous_session, write):
+        client = self.client
+        self.write = bool(write)
+        try:
+            client.request("initialize", {
+                "protocolVersion": 1,
+                "clientInfo": {"name": "acp_orchestrator", "version": "1.0.0"},
+            })
+            if previous_session:
+                client.request("session/load", {
+                    "sessionId": previous_session, "cwd": str(self.workspace), "mcpServers": [],
+                })
+                session_id = previous_session
+                result = {}
+            else:
+                result = client.request("session/new", {"cwd": str(self.workspace), "mcpServers": []})
+                session_id = result["sessionId"]
+        except WorkflowError as exc:
+            raise WorkflowError(agy_failure({"message": str(exc)})) from exc
+        listed = (result.get("models") or {}) if isinstance(result, dict) else {}
+        self.models = [str(entry.get("modelId")) for entry in listed.get("availableModels") or []
+                       if isinstance(entry, dict) and entry.get("modelId")]
+        current = listed.get("currentModelId")
+        self.model_served = str(current) if current else None
+        if self.model and self.model != self.model_served:
+            if self.models and self.model not in self.models:
+                raise WorkflowError(model_selection_refusal("agy", self.model))
+            try:
+                client.request("session/set_model", {"sessionId": session_id, "modelId": self.model})
+            except WorkflowError as exc:
+                raise WorkflowError(model_selection_refusal("agy", self.model)) from exc
+            self.model_served = self.model
+        mode = AGY_WRITE_MODE if write else AGY_READ_ONLY_MODE
+        try:
+            client.request("session/set_mode", {"sessionId": session_id, "modeId": mode})
+        except WorkflowError as exc:
+            if not write:
+                # A read-only step that cannot be put in `plan` mode does not run (`R-OG-61.3`).
+                raise WorkflowError(
+                    f"agy could not enter its {AGY_READ_ONLY_MODE} mode, so this read-only step did not run."
+                ) from exc
+        return session_id
+
+    @staticmethod
+    def _outcome(stop_reason, agent_message):
+        if stop_reason == "cancelled":
+            return "stopped", "agy confirmed cancellation. Resume to continue this session.", []
+        if stop_reason not in ("end_turn", None):
+            return "failed", f"agy ended the prompt with stopReason {stop_reason}.", []
+        outcome = parse_outcome(agent_message)
+        if outcome is None:
+            return "failed", "agy did not return a structured result.", []
         return ("passed" if outcome["ok"] else "failed"), outcome["summary"], outcome_questions(outcome)
 
 
