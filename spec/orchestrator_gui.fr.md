@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.4` | 2026-12-17 | La demande de la version v2.9.4 : un modèle par défaut pour le fournisseur choisi, et chaque modèle choisi dans une liste (R-OG-67), l'analyse d'un run montrant qui a été sollicité (R-OG-68), la vue 3D rejouant un run réel contre le flux déclaré (R-OG-69), une lecture du pourquoi un run a différé du flux déclaré (R-OG-70), choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71), et la liste de modèles de Consulter avec un lien Consulter dans le menu de chaque page (R-OG-72). L'en-tête reste inchangé (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | La demande de la version v2.9.3 : consulter n'importe quel modèle depuis la console et garder ce qui est retenu pour la prochaine spécification (R-OG-59), les points retenus de la revue Gemini des autres écrans (R-OG-60), `agy` comme agent de la console via ACP (R-OG-61), une page Lancer qui montre ses valeurs par défaut et offre un seul agent et modèle pour toutes les étapes (R-OG-62), la carte de qui parle à qui dans quelle phase, en 2D puis en 3D (R-OG-63), l'enregistrement de qui a réellement parlé à qui dans chaque run (R-OG-64), les runs triés par colonne, le plus récent d'abord (R-OG-65) et la version affichée dans le pied de page de chaque page (R-OG-66). L'amendement de cette version est `S1-65` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.2` | 2026-12-14 | La demande de la version v2.9.2 : la page Runs montre les runs et aucune question (R-OG-54), la page Questions ne garde que les questions ouvertes (R-OG-55), une question reçoit sa réponse depuis la page et les réponses lancent un run de correction (R-OG-56, qui amende la règle selon laquelle rien n'est répondu depuis la page), un run est marqué en échec (R-OG-57), et les points retenus de la revue Gemini des pages Runs et Fournisseurs (R-OG-58). L'amendement de cette version est `S1-64` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.1` | 2026-12-14 | La demande de la version v2.9.1 : le sélecteur de thème passe dans l'en-tête de chaque page (R-OG-51), des barres d'usage pour Claude, Antigravity, Codex et Vibe avec un rafraîchissement automatique de la page Fournisseurs (R-OG-52, qui amende R-OG-39), et une seule console par port avec une page qui correspond à son serveur (R-OG-53). L'amendement de cette version est `S1-63` de `old_spec/acpgen_and_monitor.spec`. |
@@ -2093,3 +2094,158 @@ L'opérateur veut voir quelle version la console exécute.
   modifié (R-OG-58.6). *Check* : les pages servies montrent la version de la première ligne.
 - R-OG-66.2 Quand la version ne peut pas être lue, le pied de page SHALL dire `Version unknown` et la
   console démarre quand même. *Check* : un jeu d'essai sans tableau des versions.
+
+### 67. Un modèle par défaut pour le fournisseur choisi, et chaque modèle choisi dans une liste (R-OG-67)
+
+Chaque champ de modèle de la console (la paire unique de Lancer, un sélecteur par étape, le
+sélecteur de Consulter) est aujourd'hui un champ de texte libre à côté de son `<select>` d'agent :
+rien n'empêche une faute de frappe ou un nom inventé d'atteindre un run. L'opérateur demande une
+valeur par défaut qui suit le fournisseur, et un modèle toujours choisi dans une liste.
+
+- R-OG-67.1 Chacun des sept fournisseurs (R-OG-12) SHALL avoir un modèle par défaut, déclaré une
+  seule fois dans le code comme une table indexée par le fournisseur, jamais dupliquée par page.
+  *Check* : les sept fournisseurs se résolvent chacun en exactement un modèle par défaut, lu dans
+  cette table unique.
+- R-OG-67.2 Quand l'opérateur choisit un agent, son champ de modèle SHALL être rempli avec le
+  modèle par défaut du fournisseur de cet agent, via la correspondance agent-fournisseur déjà
+  utilisée pour les cartes d'usage (R-OG-17). Ceci s'applique à la paire unique de Lancer, à
+  chaque sélecteur par étape, et au sélecteur de Consulter de la même façon. *Check* : choisir
+  chacun des quatre types d'agent remplit le champ de modèle avec le défaut de son fournisseur,
+  sur les trois sélecteurs.
+- R-OG-67.3 Chaque champ de modèle SHALL offrir seulement les modèles que la console peut nommer
+  pour cet agent : le catalogue mesuré quand il a été lu (R-OG-20.5), ainsi que le modèle par
+  défaut du fournisseur, de sorte que le champ n'est jamais vide quand rien n'a été mesuré. Une
+  valeur absente de cette liste SHALL être refusée à la soumission, jamais silencieusement
+  remplacée par la valeur par défaut ni ramenée au nom connu le plus proche. *Check* : une valeur
+  soumise absente de la liste est refusée et le run ne démarre pas ; le modèle par défaut du
+  fournisseur est toujours un choix valide même sans catalogue mesuré.
+- R-OG-67.4 Le refus de R-OG-67.3 SHALL nommer le champ et la valeur qu'il a refusée, et SHALL
+  s'appliquer de la même façon à Lancer, aux sélecteurs par étape et à Consulter : une seule
+  validation, pas trois. *Check* : les trois surfaces partagent un seul chemin de refus et une
+  seule forme de message.
+- R-OG-67.5 Un nom de modèle que la console stocke après avoir lu le catalogue d'un fournisseur
+  SHALL être vérifié avec la même syntaxe déjà imposée à un choix tapé par l'opérateur (R-OG-20),
+  avant d'être écrit, de sorte qu'une lecture de catalogue ne peut jamais introduire un nom qu'un
+  choix tapé à la main n'aurait pas pu introduire. *Check* : une entrée de catalogue simulée
+  portant un caractère interdit est rejetée avant d'être stockée.
+
+### 68. L'analyse d'un run : qui a été sollicité (R-OG-68)
+
+La page d'un run montre les paires de rôles déclarées (R-OG-40) mais pas qui a réellement délégué
+à qui, dans ce run précis. L'opérateur veut lire cet enregistrement sur la page du run elle-même,
+à côté des paires qu'elle montre déjà.
+
+- R-OG-68.1 La page d'un run SHALL porter une section d'analyse, empilée sous le bloc des paires
+  de rôles, avec un lien dans la page pour y sauter ; aucun contrôle à onglets n'est utilisé pour
+  elle. *Check* : la page de run servie porte la section et le lien, dans cet ordre.
+- R-OG-68.2 La section SHALL lister, pour ce run, chaque délégation enregistrée par R-OG-64.1 :
+  la phase, qui a délégué, le rôle sollicité, l'heure de début, son issue et sa source. *Check* :
+  un run ensemencé de trois délégations montre trois lignes avec ces cinq champs.
+- R-OG-68.3 Un run sans délégation enregistrée mais aux transcriptions lisibles SHALL montrer les
+  lignes reconstruites à partir d'elles, marquées `read from the transcript` (R-OG-64.3), avec sa
+  propre phrase, distincte de R-OG-68.4 et R-OG-68.5. *Check* : un run reconstruit seulement depuis
+  la transcription montre cette phrase et aucune autre des trois.
+- R-OG-68.4 Un run sans délégation enregistrée et sans transcription lisible SHALL montrer une
+  phrase disant qu'aucune source n'existe pour ce run, distincte de R-OG-68.3 et R-OG-68.5; elle
+  SHALL NOT être confondue avec la règle de R-OG-64.3 selon laquelle une carte vide ne vaut jamais
+  "personne n'a été consulté". *Check* : un run sans aucune des deux sources montre cette phrase et
+  aucune ligne.
+- R-OG-68.5 Un run avec une source enregistrée mais zéro délégation (une étape qui n'a consulté
+  personne) SHALL montrer une troisième phrase, disant que ce run a enregistré des délégations et
+  qu'aucune n'a été faite, distincte de R-OG-68.3 et R-OG-68.4. *Check* : les trois phrases de
+  R-OG-68.3, R-OG-68.4 et R-OG-68.5 sont des textes deux à deux distincts.
+
+### 69. La vue 3D rejoue un run et le flux déclaré (R-OG-69)
+
+Les cartes 2D et 3D de R-OG-63 et R-OG-64 dessinent une image statique du flux déclaré, du flux
+enregistré, ou des deux ensemble. L'opérateur veut regarder un run se dérouler dans le temps sur
+la vue 3D.
+
+- R-OG-69.1 La vue 3D SHALL offrir un contrôle de lecture, à côté de ses contrôles existants de
+  rotation/zoom/vue (R-OG-63.4), seulement là où un run est choisi (R-OG-64.2). *Check* : le
+  contrôle est présent sur la carte 3D d'un run et absent de la carte 3D du flux déclaré seul.
+- R-OG-69.2 La lecture SHALL se déplacer le long de l'axe de phase existant (la profondeur
+  temporelle de R-OG-63.4), une phase à la fois, en avant ou en arrière, et SHALL aussi pouvoir
+  être amenée directement à une phase choisie. *Check* : le contrôle expose la phase courante, la
+  déplace d'un pas par activation, et un saut direct amène à la phase demandée.
+- R-OG-69.3 Un lien enregistré avant ou à la phase courante de la lecture SHALL être dessiné ; un
+  lien enregistré après elle SHALL NOT être dessiné pour l'instant. *Check* : revenir à une phase
+  antérieure cache un lien enregistré seulement à une phase plus tardive.
+- R-OG-69.4 La superposition déclaré-contre-enregistré de R-OG-64.2 (déclaré et utilisé, déclaré
+  et non utilisé, utilisé et non déclaré) SHALL rester lisible pendant toute la lecture : les trois
+  sortes restent distinguées par mot et par forme à chaque phase montrée. *Check* : chaque phase
+  d'un run ensemencé garde les trois marquages distincts.
+- R-OG-69.5 La lecture SHALL offrir un contrôle lecture/pause qui avance d'une phase par intervalle
+  fixe pendant la lecture. *Check* : démarrer la lecture avance la phase sans autre saisie ; la
+  mettre en pause l'arrête.
+- R-OG-69.6 La lecture SHALL respecter `prefers-reduced-motion` de la même façon que la vue 3D
+  existante (R-OG-63.4) : le mouvement de caméra entre les phases est sauté, la vue va directement
+  à la phase choisie. *Check* : avec la préférence activée, aucune image de caméra intermédiaire
+  n'est dessinée entre deux phases.
+- R-OG-69.7 La lecture SHALL s'appliquer seulement à la vue 3D : la carte et la liste 2D
+  (R-OG-63.3) ne sont pas tenues de l'offrir, et la règle existante qui cache la vue 3D sous
+  640 px (R-OG-63.4) n'est pas changée par cette section. *Check* : à 390 px la vue 3D et son
+  contrôle de lecture restent cachés.
+- R-OG-69.8 Le comportement de cette section SHALL être couvert hors-ligne, avec un run ensemencé
+  d'au moins trois phases conduit à travers lecture, pause et un saut direct. *Check* : la suite
+  couvre les trois actions sans navigateur réel.
+
+### 70. Pourquoi un run a différé du flux déclaré (R-OG-70)
+
+R-OG-64.2 marque un lien comme déclaré-et-utilisé, déclaré-et-non-utilisé, ou utilisé-et-non-déclaré,
+mais ne dit rien du pourquoi. L'opérateur veut une lecture de cette différence, pas seulement son
+marquage.
+
+- R-OG-70.1 Chaque marquage de R-OG-64.2 SHALL se résoudre en une phrase parmi un ensemble fixe,
+  expliquant la différence dans les termes propres à ce marquage (par exemple : le lien déclaré
+  n'a pas été utilisé parce que l'étape à laquelle il appartient n'a pas tourné ; un lien
+  utilisé-et-non-déclaré est survenu parce que l'agent a rapporté une délégation que le tableau du
+  flux ne liste pas). *Check* : chaque sorte de marquage produite par un run ensemencé se résout en
+  une phrase de l'ensemble fixe.
+- R-OG-70.2 Un lien dont l'issue et la source enregistrées ne donnent à la console rien pour
+  raisonner SHALL se résoudre en sa propre phrase énoncée, `no recorded reason`, jamais laissée
+  vide et jamais confondue avec l'une des phrases de R-OG-70.1. *Check* : un lien ensemencé sans
+  issue ni source exploitable montre cette phrase.
+- R-OG-70.3 Cette section SHALL n'ajouter aucun champ à l'enregistrement de délégation (R-OG-64.1)
+  et aucune colonne à son stockage : chaque phrase est dérivée à la lecture depuis le marquage,
+  l'issue et la source que l'enregistrement porte déjà. *Check* : les champs stockés de
+  l'enregistrement de délégation restent inchangés par cette section.
+- R-OG-70.4 La phrase de R-OG-70.1 ou de R-OG-70.2 SHALL être la même quelle que soit la carte qui
+  la rend (2D, 3D, ou la section d'analyse de R-OG-68) : une seule fonction la dérive, pas une par
+  renderer. *Check* : un seul lien ensemencé montre la phrase identique sur un rendu 2D et sur la
+  section d'analyse.
+
+### 71. Choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71)
+
+Un run peut déjà cibler un autre projet git enregistré (R-OG-24), mais un projet s'ajoute au
+registre en dehors de la console. L'opérateur veut en ajouter un depuis la page Lancer.
+
+- R-OG-71.1 La page Lancer SHALL offrir un contrôle pour ajouter un projet git cible par son
+  chemin local : la console répète le chemin qu'elle a résolu avant de l'ajouter, et le projet
+  n'est ajouté qu'à une seconde confirmation explicite de cet écho. Un chemin donné sous forme
+  d'URL ou toute autre forme `scheme://` SHALL être refusé avant résolution, en nommant le refus ;
+  seul un chemin local est accepté. *Check* : un chemin local est répété puis ajouté seulement
+  après confirmation ; une valeur `scheme://` est refusée avant que l'écho soit montré.
+- R-OG-71.2 Deux ajouts soumis au même moment SHALL NOT corrompre ni perdre l'un ou l'autre : la
+  lecture-modification-écriture du registre SHALL être sérialisée de sorte que chaque ajout soit
+  lu, fusionné et sauvegardé à son tour. *Check* : deux ajouts quasi simultanés se retrouvent tous
+  deux enregistrés, et le registre s'analyse comme bien formé après les deux.
+
+### 72. La liste de modèles de Consulter, et Consulter dans le menu (R-OG-72)
+
+Consulter (R-OG-59) choisit son modèle dans un champ de texte libre aujourd'hui, et le lien vers
+Consulter ne vit que dans le texte du corps de la page Lancer. L'opérateur veut que le modèle de
+Consulter suive la même liste que chaque autre sélecteur (R-OG-67), et un lien vers Consulter
+offert depuis le menu de chaque page.
+
+- R-OG-72.1 Le champ de modèle de Consulter SHALL suivre R-OG-67.2 et R-OG-67.3 exactement comme
+  ceux de Lancer et des sélecteurs par étape : rempli avec le défaut de son fournisseur, limité au
+  catalogue mesuré plus ce défaut, et refusé, jamais ramené au plus proche, hors de cette liste.
+  *Check* : le sélecteur de Consulter est couvert par le même contrôle paramétré que les deux
+  autres sélecteurs.
+- R-OG-72.2 Un lien vers Consulter SHALL apparaître dans le pied de page de chaque page, en
+  premier parmi les autres contenus du pied de page, marqué comme page courante sur `/consult`.
+  C'est le pied de page (le `{{ASIDE}}` de R-OG-66.1), jamais la navigation de l'en-tête : R-OG-58.6
+  verrouille les liens de l'en-tête à `Map` seul, et ce placement est imposé par ce verrou, pas un
+  choix de style. *Check* : chaque page servie a dans son pied de page le lien Consulter avant ses
+  autres contenus, et l'en-tête de chaque page reste inchangé selon R-OG-58.6.
