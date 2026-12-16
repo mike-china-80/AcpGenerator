@@ -36,7 +36,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, pins, projects, textsafe, transcripts, views
+from .. import bridge, delivery, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -2001,8 +2001,29 @@ def aside_verdict(authority, verdict):
     return f"<p>Store verdict {_escape(verdict)}, bound to {_escape(authority)}.</p>"
 
 
+#: The release version the footer shows (`R-OG-66`), read once at start-up like the page files.
+VERSION_UNKNOWN = "Version unknown"
+_VERSION = {"text": None}
+
+
+def read_version(workspace=None):
+    """``Version vX.Y.Z`` from the first row of the version table, else ``Version unknown``."""
+
+    try:
+        found = delivery.spec_release(REPO_ROOT if workspace is None else workspace)
+    except (OSError, ValueError):
+        found = None
+    return f"Version {found}" if found else VERSION_UNKNOWN
+
+
+def version_text():
+    if _VERSION["text"] is None:
+        _VERSION["text"] = read_version()
+    return _VERSION["text"]
+
+
 def footer(aside):
-    return aside
+    return aside + f'<p class="version" id="version">{_escape(version_text())}</p>'
 
 
 #: The filter by state of the Runs page: its value, its label and the state words it keeps.
@@ -2273,7 +2294,7 @@ def render_page(store, authority, verdict, provider=None, query=""):
             " the next cycle (RS-01).",
         )
     )
-    return render_document(_template(), "/", body, aside)
+    return render_document(_template(), "/", body, footer(aside))
 
 
 def warning_lines(lines):
@@ -3058,6 +3079,7 @@ def build_server(root, port, allow_degraded=False, verbose=False, start_service=
     # `R-OG-53.2`: the template and the assets this process serves are the ones it starts
     # with, so a file replaced under it cannot be mixed with this code.
     pin_assets()
+    _VERSION["text"] = read_version()
     service = None
     if start_service:
         service = bridge.serve_in_thread(root)

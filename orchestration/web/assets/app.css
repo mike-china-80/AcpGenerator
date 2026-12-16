@@ -1800,3 +1800,8 @@ meter[data-level="critical"]::-moz-meter-bar {
   overflow-wrap: normal;
   word-break: keep-all;
 }
+
+footer .version {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
