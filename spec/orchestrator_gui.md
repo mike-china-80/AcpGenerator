@@ -2157,9 +2157,12 @@ others were not consulted.
   decided it; a rule of the project, such as the `dev` cost rule, with its place; the plan or the
   decisions file of the run; or a failure the run recorded. *Check:* a seeded run whose request says
   `UX only` shows the architect and the DBA/DWH specialist as not consulted, with that sentence.
-- R-OG-70.2 During a run, the Project Lead SHALL record, for each declared role it does not consult
-  and each step it repeats, the reason and its source, in a form the console reads. *Check:* a run
-  through stub agents leaves one reason per role not consulted.
+- R-OG-70.2 The analysis SHALL be provided by the Project Lead (`team_lead`), the console only
+  showing it, under that name. The Project Lead writes it when the run ends, delivered, stopped or
+  failed: for each difference the reason and its source, and a few sentences on why the run went
+  this way rather than as declared, in a form the console reads. A step the Project Lead cannot
+  finish says `analysis not provided`. *Check:* a run through stub agents ends with the Project
+  Lead's analysis, one reason per role not consulted.
 - R-OG-70.3 A reason SHALL never be guessed. Where none was recorded the analysis says
   `no reason recorded`; a run that predates this section is read from its plan and decisions
   files where they name the role, and says it was read from them. *Check:* one fixture of each.

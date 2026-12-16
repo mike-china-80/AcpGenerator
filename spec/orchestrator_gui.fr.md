@@ -2193,9 +2193,12 @@ spécialiste DBA/DWH et les autres n'ont pas été consultés.
   le plan ou le fichier de décisions du run ; ou un échec enregistré par le run. *Check* : un run
   préparé dont la demande dit `UX only` montre l'architecte et le spécialiste DBA/DWH comme non
   consultés, avec cette phrase.
-- R-OG-70.2 Pendant un run, le Project Lead SHALL enregistrer, pour chaque rôle déclaré qu'il ne
-  consulte pas et chaque étape qu'il répète, la raison et sa source, sous une forme que la console
-  lit. *Check* : un run avec des agents factices laisse une raison par rôle non consulté.
+- R-OG-70.2 L'analyse SHALL être fournie par le Project Lead (`team_lead`), la console ne faisant
+  que la montrer, sous ce nom. Le Project Lead l'écrit quand le run se termine, livré, arrêté ou en
+  échec : pour chaque écart la raison et sa source, et quelques phrases sur pourquoi le run s'est
+  passé ainsi plutôt que comme déclaré, sous une forme que la console lit. Une étape que le Project
+  Lead ne peut pas finir dit `analysis not provided`. *Check* : un run avec des agents factices se
+  termine avec l'analyse du Project Lead, une raison par rôle non consulté.
 - R-OG-70.3 Une raison SHALL ne jamais être devinée. Quand aucune n'a été enregistrée l'analyse dit
   `no reason recorded` ; un run antérieur à cette section est lu dans son plan et son fichier de
   décisions quand ils nomment le rôle, et le dit. *Check* : un jeu d'essai pour chacun.
