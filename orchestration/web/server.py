@@ -36,7 +36,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, delivery, flowmap, pins, projects, textsafe, transcripts, views
+from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -2533,6 +2533,123 @@ MAP_TOP = 44
 MAP_LANE = 22
 
 
+#: What `R-OG-64.2` draws over a declared link, by shape as well as by word: a ring at the start of a
+#: link that was used, a square at the start of a link used and not declared, and a faded link
+#: (nothing added) for one declared and not used.
+OVERLAY_MARK = {
+    "used": '<circle class="ring" cx="{x}" cy="{y}" r="7"/>',
+    "undeclared": '<rect class="box" x="{x}" y="{y}" width="12" height="12" transform="translate(-6 -6)"/>',
+}
+OVERLAY_WORDS = {
+    "used": "declared and used",
+    "unused": "declared, not used",
+    "undeclared": "used, not declared",
+}
+NO_RUN_SENTENCE = ("No run is chosen, so this map is the declared flow and nothing more: it says "
+                   "nothing about who talked in any run.")
+SENTENCE_RECORDED = "Recorded while this run ran: {n} delegation{s}."
+SENTENCE_TRANSCRIPT = ("Read from the transcript: this run predates the record of delegations, so "
+                       "{n} delegation{s} {were} read back from its transcripts.")
+SENTENCE_NONE_REPORTED = ("The agent of this run reported no delegation. That is what it reported, "
+                          "not proof that nobody was consulted.")
+SENTENCE_NO_SOURCE = ("This run predates the record of delegations and its transcripts are no longer "
+                      "present, so the map cannot say who was consulted.")
+SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report delegations, so the map "
+                           "cannot say who was consulted.")
+
+
+def overlay_flow(flow, records):
+    """The declared flow with a recorded run laid over it (`R-OG-64.2`).
+
+    Returns ``(flow, classes, counts)``: ``flow`` is a copy that also holds one row per link that
+    was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
+    ``undeclared``; ``counts`` maps a row number to how many records it matched. A record whose
+    role is not a role of the table is drawn on a row named ``unidentified``.
+    """
+
+    out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
+    declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
+    classes, counts, extra = {}, {}, {}
+    for record in records:
+        key = (record["phase"], record["delegator"], record["target"])
+        if key in declared:
+            number = declared[key]
+            classes[number] = "used"
+        else:
+            if key not in extra:
+                for end in (key[1], key[2]):
+                    if end not in out["roles"]:
+                        out["roles"].append(end)
+                if key[0] not in out["phases"]:
+                    out["phases"].append(key[0])
+                number = len(out["rows"]) + 1
+                out["rows"].append({"n": number, "phase": key[0], "from": key[1], "to": key[2],
+                                    "kind": "assigns", "source": "recorded in this run"})
+                extra[key] = number
+                classes[number] = "undeclared"
+            number = extra[key]
+        counts[number] = counts.get(number, 0) + 1
+    for row in out["rows"]:
+        classes.setdefault(row["n"], "unused")
+    return out, classes, counts
+
+
+def run_overlay(store, root, run_id, roles):
+    """What the map says of one run: the records, where they come from, and the sentence.
+
+    The three cases the operator must be able to tell apart: records kept while the run ran, records
+    read back from the transcripts of a run that predates them, and no records at all (the agent
+    reported none, or nothing remains to read). An empty map never stands for nobody was consulted.
+    """
+
+    try:
+        run = store.run(run_id)
+    except WorkflowError:
+        return None
+    kind = run["kind"]
+    found = store.delegations(run_id)
+    source, present = "recorded", False
+    if not found:
+        directory = Path(root)
+
+        def listing(identifier):
+            base = directory / "transcripts" / identifier
+            if not views_json._safe_component(identifier) or not base.is_dir():
+                return []
+            return [(step.name, path) for step in sorted(base.iterdir()) if step.is_dir()
+                    for path in sorted(step.glob("*.jsonl"))]
+
+        found, present = delegations.from_transcripts(
+            directory, run_id, roles, lambda path: transcripts.read_transcript(path), listing)
+        source = "transcript"
+    count = len(found)
+    plural = "" if count == 1 else "s"
+    if count and source == "recorded":
+        sentence = SENTENCE_RECORDED.format(n=count, s=plural)
+    elif count:
+        sentence = SENTENCE_TRANSCRIPT.format(n=count, s=plural, were="was" if count == 1 else "were")
+    elif not present:
+        sentence = SENTENCE_NO_SOURCE
+    elif kind != "claude":
+        sentence = SENTENCE_NO_REPORT_KIND.format(kind=kind)
+    else:
+        sentence = SENTENCE_NONE_REPORTED
+    outcomes = {}
+    for item in found:
+        outcomes[item["outcome"]] = outcomes.get(item["outcome"], 0) + 1
+    return {"id": run_id, "records": found, "source": source, "sentence": sentence,
+            "outcomes": outcomes, "state": None}
+
+
+def map_run_picker(runs, chosen):
+    options = '<option value="">No run: the declared flow</option>' + "".join(
+        f'<option value="{_escape(run["id"])}"{" selected" if run["id"] == chosen else ""}>'
+        f'{_escape(run["id"])} - {_escape(views_json.mask(run["request"] or "")[:50])}</option>'
+        for run in runs)
+    return ('<label for="map-run">Run</label> '
+            f'<select id="map-run">{options}</select> ')
+
+
 def map_geometry(flow):
     """Where each phase column and role row sits, computed from the flow and nothing else."""
 
@@ -2602,7 +2719,7 @@ def map_svg(flow, current=None, classes=None):
             f'data-kind="{_escape(row["kind"])}"><desc>{_escape(title)}</desc>'
             f'<circle class="start" cx="{x}" cy="{y1}" r="3"/>'
             f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{end}"{dash}/>{shape}'
-            '</g>')
+            + OVERLAY_MARK.get(overlay, "").format(x=x, y=y1) + '</g>')
     parts.append("</svg>")
     return "".join(parts)
 
@@ -2642,32 +2759,66 @@ def map_list(flow, classes=None, words=None):
             + "\n".join(lines) + "\n</tbody>\n</table>")
 
 
-def map_filters(flow):
+def map_filters(flow, runs=(), chosen=None):
     phases = "".join(f'<option value="{_escape(p)}">{_escape(p)}</option>' for p in flow["phases"])
     roles = "".join(f'<option value="{_escape(r)}">{_escape(r)}</option>' for r in flow["roles"])
     return (
-        '<p class="map-filters"><label for="map-phase">Phase</label> '
+        '<p class="map-filters">' + map_run_picker(runs, chosen) + '<label for="map-phase">Phase</label> '
         f'<select id="map-phase"><option value="">All phases</option>{phases}</select> '
         '<label for="map-role">Role</label> '
         f'<select id="map-role"><option value="">All roles</option>{roles}</select> '
         '<span id="map-count" role="status" aria-live="polite"></span></p>')
 
 
-def render_map_page(authority, verdict, flow=None, error=None):
-    """The map of the declared flow, in 2D, with the same content as a list (`R-OG-63`)."""
+def overlay_legend():
+    items = (
+        ("used", "a ring at the start of the arrow"),
+        ("unused", "the arrow is faded"),
+        ("undeclared", "a square at the start of the arrow"),
+    )
+    return ('<ul class="legend overlay-legend" aria-label="Declared and recorded">'
+            + "".join(f'<li class="over-{name}"><b>{_escape(OVERLAY_WORDS[name])}</b>: {_escape(shape)}</li>'
+                      for name, shape in items) + "</ul>")
+
+
+def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=None, current=None):
+    """The map of the declared flow, in 2D, with the same content as a list (`R-OG-63`).
+
+    With a run chosen, the records of that run are laid over the declared links (`R-OG-64.2`);
+    with none, the page says it is the declared flow and nothing more.
+    """
 
     if flow is None:
         body = ('<section class="card"><h2>The flow cannot be drawn</h2>'
                 f'<p class="reason">{_escape(error or flowmap.REFUSAL_NO_SECTION)}</p></section>')
     else:
+        classes = counts = words = None
+        shown = flow
+        if overlay is not None:
+            shown, classes, counts = overlay_flow(flow, overlay["records"])
+            words = {name: label for name, label in OVERLAY_WORDS.items()}
+        statement = (
+            f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
+            + (f'<p id="run-sentence" data-source="{_escape(overlay["source"])}">{_escape(overlay["sentence"])}</p>'
+               + ("<p id=\"run-outcomes\">" + _escape(", ".join(
+                   f"{n} {name}" for name, n in sorted(overlay["outcomes"].items()))) + ".</p>"
+                  if overlay["outcomes"] else "")
+               if overlay is not None else f'<p id="run-sentence">{_escape(NO_RUN_SENTENCE)}</p>'))
+        listing = map_list(shown, classes, words)
+        if counts:
+            for number, count in counts.items():
+                if count > 1:
+                    listing = listing.replace(
+                        f'data-link="{number}"', f'data-link="{number}" data-times="{count}"', 1)
         body = (
             '<section class="card card-map" aria-labelledby="map-title">'
             '<h2 id="map-title">Who talks to whom, in which phase</h2>'
-            f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
-            + map_filters(flow) + map_legend()
-            + f'<div class="map-2d" id="map-2d">{map_svg(flow)}</div></section>'
+            + statement
+            + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
+            + (overlay_legend() if overlay is not None else "")
+            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
-            + map_list(flow) + "</section>"
+            + listing + "</section>"
         )
     return render_document(_template(), "/map", body, footer(aside_verdict(authority, verdict)))
 
@@ -3378,6 +3529,31 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if store is not None:
                 store.close()
 
+    def _map_page(self, run_id):
+        """The map page; a chosen run lays its records over the declared flow (`R-OG-64.2`)."""
+
+        runs, overlay, current = [], None, None
+        try:
+            store = ReadOnlyStore(self.server.root)
+        except READ_FAILURES:
+            store = None
+        if store is not None:
+            try:
+                runs = list(reversed(store.list_runs()))[:50]
+                if run_id:
+                    roles = flowmap.profile_ids(self.server.workspace)
+                    overlay = run_overlay(store, self.server.root, run_id, roles)
+                    if overlay is not None:
+                        current = views.run_state(store, run_id)[1]
+                        current = current["name"] if current is not None else None
+            except READ_FAILURES + (WorkflowError,):
+                overlay, current = None, None
+            finally:
+                store.close()
+        return render_map_page(
+            self.server.authority, self.server.verdict, flow=FLOW["flow"], error=FLOW["error"],
+            runs=runs, overlay=overlay, current=current)
+
     def _serve_page(self, row, params):
         """One document of the seven, with the navigation's state set for this request."""
 
@@ -3421,9 +3597,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             ))
             return
         if target == "map":
-            self._send(200, render_map_page(
-                self.server.authority, self.server.verdict,
-                flow=FLOW["flow"], error=FLOW["error"]))
+            self._send(200, self._map_page(parse_query(self.path).get("run")))
             return
         if target in ("consult", "consult_one"):
             try:

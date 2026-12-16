@@ -528,7 +528,7 @@ class OpenerShapeTests(unittest.TestCase):
         (R-OG-56.2); it reads and writes nothing."""
 
         self.assertEqual(self.public_names(), set(reader.PUBLIC_NAMES))
-        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 18)
+        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 19)
 
     def test_the_connection_is_private(self):
         self.assertFalse(hasattr(self.store, "db"))

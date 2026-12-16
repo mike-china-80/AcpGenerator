@@ -1907,3 +1907,7 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 .phase-strip { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0; margin: 0.5rem 0; }
 .phase-strip li { padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 1rem; opacity: 0.75; }
 .phase-strip li.current { opacity: 1; font-weight: 700; border-width: 3px; }
+/* v2.9.3 (R-OG-64.2): a recorded run over the declared flow. */
+.flow-map .link.unused, .flow-list tr.unused { opacity: 0.45; }
+.flow-map .link .ring, .flow-map .link .box { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-list tr.undeclared td:last-child, .flow-list tr.used td:last-child { font-weight: 700; }

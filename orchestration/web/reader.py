@@ -56,6 +56,7 @@ READ_NAMES = (
     "consultation",
     "consultations",
     "current",
+    "delegations",
     "directory",
     "history",
     "list_agents",
@@ -261,6 +262,13 @@ class ReadOnlyStore:
         from .. import consult
 
         return consult.pending_findings(self._db)
+
+    def delegations(self, run_id):
+        """One run's recorded delegations (`R-OG-64.1`); none for a store of an earlier release."""
+
+        from .. import delegations
+
+        return delegations.rows(self._db, run_id)
 
     def consultations(self):
         from .. import consult

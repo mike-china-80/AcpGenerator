@@ -2272,6 +2272,13 @@
     var count = document.getElementById("map-count");
     if (count) { text(count, shown + " of " + total + " links shown."); }
   }
+  /* `R-OG-64.2`: choosing a run lays its records over the declared flow; choosing none is the declared flow. */
+  var mapRun = document.getElementById("map-run");
+  if (mapRun) {
+    mapRun.addEventListener("change", function () {
+      window.location.assign(mapRun.value ? "/map?run=" + encodeURIComponent(mapRun.value) : "/map");
+    });
+  }
   [mapPhase, mapRole].forEach(function (select) {
     if (select) { select.addEventListener("change", applyMapFilter); }
   });

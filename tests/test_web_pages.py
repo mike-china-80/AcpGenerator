@@ -498,7 +498,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 # R-OG-65.3 (v2.9.3): the Runs page adds the phone's sort picker.
                 # R-OG-63.3 (v2.9.3): the map adds its phase and role filters.
                 expected = (1 + body.count('<article class="card" ')
-                            if pattern == "/providers" else (3 if pattern in ("/", "/map") else 1))
+                            if pattern == "/providers" else (3 if pattern == "/" else (4 if pattern == "/map" else 1)))
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")

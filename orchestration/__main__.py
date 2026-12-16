@@ -13,6 +13,8 @@ from . import __version__
 from . import agents as agents_module
 from . import control
 from . import delivery as delivery_module
+from . import delegations as delegations_module
+from . import flowmap as flowmap_module
 from . import sandbox as sandbox_module
 from . import implementation
 from . import parallel
@@ -635,6 +637,12 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 endpoint=json.dumps(agent.command),
                 kind=WORKER_KINDS[kind],
             )
+            tracker = None
+            if kind == "claude":
+                # `R-OG-64.1`: each delegation the agent reports is recorded as it ends.
+                tracker = delegations_module.step_tracker(
+                    store.db, run_id, step["name"], flowmap_module.profile_ids(workspace))
+                agent.on_message = tracker.feed
             try:
                 previous_session = step["thread_id"] if step["status"] == "stopped" else None
                 session_id = agent.start_or_resume(previous_session, write=step["name"] == "implement")
@@ -666,6 +674,8 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                             child_workspace, run, step["name"], result)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
+                if tracker is not None:
+                    tracker.finish()
                 _record_interface(store, attempt_id, agent)  # now with the served model
                 store.clear_worker_agent(worker_agent)
     except (WorkflowError, OSError, KeyError, ValueError) as exc:

@@ -385,6 +385,7 @@ orchestration/projects.py
 orchestration/testrun.py
 orchestration/consult.py
 orchestration/flowmap.py
+orchestration/delegations.py
 ```
 
 Any deviation between a generated file and this list is a defect: the run must

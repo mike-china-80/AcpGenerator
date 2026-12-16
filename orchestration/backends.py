@@ -1261,6 +1261,7 @@ class Claude(Watched):
     """
 
     interface = CLAUDE_INTERFACE
+    on_message = None
 
     def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
                  write=False, idle_limit=None, on_activity=None):
@@ -1357,6 +1358,8 @@ class Claude(Watched):
                     return held  # the stream ended: the last result is the answer
                 raise
             clock.touch(claude_doing(message))
+            if self.on_message is not None:
+                self.on_message(message)  # `R-OG-64.1`: the delegation tracker reads each record
             kind = message.get("type")
             if kind == "system" and message.get("subtype") == "init":
                 self.model_served = message.get("model") or self.model_served
