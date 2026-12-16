@@ -281,7 +281,8 @@ class MissionControlTests(unittest.TestCase):
                     self.assertIn(f">{label}", body)
                 self.assertIn('class="env"', body)
                 self.assertIn('aria-label="Health"', body)
-                self.assertIn('id="find"', body)
+                # v2.9.3 (R-OG-60.4): the run search is on the Runs page only.
+                self.assertEqual('id="find"' in body, path == "/")
                 self.assertIn("Mission control", body)
 
     def test_the_questions_that_wait_are_counted_beside_the_entry(self):

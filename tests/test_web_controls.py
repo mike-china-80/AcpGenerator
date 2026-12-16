@@ -100,29 +100,32 @@ EXPECTED = {
     # next bug-fix run, `Launch bug-fix run` and the dialog's two buttons (R-OG-56).
     # v2.9.3 (R-OG-65.2): `/` 14 -> 23: the eight sortable column headers are buttons and the
     # phone's sort picker is one select.
+    # v2.9.3 (R-OG-60.4): the run search is on the Runs page only, so every other page loses
+    # the one search field of the navigation: -1 on each row below.
     "/": 23,
-    "/runs/{id}": 8,
-    "/runs/{id}/steps/{step}": 2,
-    "/questions": 10,
-    "/profiles": 2,
-    "/profiles/{id}": 2,
+    "/runs/{id}": 7,
+    "/runs/{id}/steps/{step}": 1,
+    "/questions": 9,
+    "/profiles": 1,
+    "/profiles/{id}": 1,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
     # R-OG-52.5: the Auto-refresh toggle joins the page (26 + 1).
     # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
     # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
     # for seven installed providers; `expected_count` adds the installed ones.
-    "/providers": 6,
-    "/ollama": 5,
+    "/providers": 5,
+    # v2.9.3 (R-OG-60.3/60.4): -1 search, +2 for the name field and the one Download.
+    "/ollama": 6,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
     # and one model field for each of the twelve profiles, R-OG-33.1).
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
     # v2.9.3 (R-OG-62.1): the form's one agent select, its model field and its Refresh join: 56.
-    "/launch": 56,
+    "/launch": 55,
     # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
     # the dialog's two buttons, the theme and the search) is 15; a consultation with two
     # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
-    "/consult": 15,
-    "/consult/{id}": 8,
+    "/consult": 14,
+    "/consult/{id}": 7,
 }
 
 #: The routes a control's `data-route` must resolve to: the mutating rows of

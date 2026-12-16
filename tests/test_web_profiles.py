@@ -138,7 +138,13 @@ class ProfileBodyTests(unittest.TestCase):
 
         _status, _headers, body = self.running.get("/profiles/developer")
         self.assertIn("Developer", body)
-        self.assertIn("<pre>", body)
+        # v2.9.3 (R-OG-60.2) changed this test: a profile is rendered, with its name as title
+        # and a way back, and none of its Markdown source (`**`, `##`) is shown.
+        self.assertIn("<h2>Developer</h2>", body)
+        self.assertIn('id="profiles-back" href="/profiles"', body)
+        self.assertNotIn("**", body)
+        self.assertNotRegex(body, r"(?m)^#{1,6} ")
+        self.assertIn("<strong>", body)
         # v2.9.0 (R-OG-47.3, D10): the navigation carries one search field on every page;
         # it is the shell's, not the profile's, so the scan reads the page without it.
         body = re.sub(r'<div class="finder".*?</div>', "", body, flags=re.S)

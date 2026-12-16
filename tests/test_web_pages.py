@@ -485,9 +485,10 @@ class NoAnswerPathTests(unittest.TestCase):
                 self.assertNotIn("<textarea", body)
                 # v2.9.0 (R-OG-47.3): the navigation's one search field is the only input;
                 # it asks nothing of the operator and answers nothing.
-                self.assertEqual(body.count('<input type="search" id="find"'), 1)
+                # v2.9.3 (R-OG-60.4): the run search is on the Runs page only.
+                self.assertEqual(body.count('<input type="search" id="find"'), 1 if pattern == "/" else 0)
                 # The Runs page adds the filter of its executions (R-OG-48.1): a search field.
-                self.assertEqual(body.count("<input"), 2 if pattern == "/" else 1,
+                self.assertEqual(body.count("<input"), 2 if pattern == "/" else (1 if pattern == "/ollama" else 0),  # the Ollama page's one model-name field (R-OG-60.3)
                                  "the search fields and no other input")
                 # One theme picker, plus the seven mode choices of `R-OG-22.1` on
                 # `/providers` - a mode is a provider choice, never an answer.

@@ -1859,3 +1859,15 @@ footer .version {
 .finding h3 { font-size: 1rem; }
 .finding textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 ol.findings { padding-left: 1.25rem; }
+
+/* v2.9.3 (R-OG-60): a destructive action is marked by colour and by its sentence; a
+ * profile is drawn; the tabs hold on one scrolling row on a phone. */
+button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--danger, #b3261e); }
+.profile-text h3 { margin-block: 1.25rem 0.5rem; }
+.profile-text h4, .profile-text h5 { margin-block: 1rem 0.4rem; }
+.card-request pre.request { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+@media (max-width: 40rem) {
+  /* The tabs are the one scroll row other than the page (`R-OG-60.4`). */
+  nav ul { flex-wrap: nowrap; overflow-x: scroll; scroll-snap-type: x proximity; }
+  nav li { flex: 0 0 auto; scroll-snap-align: start; }
+}

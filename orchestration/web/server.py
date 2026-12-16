@@ -538,8 +538,10 @@ def health_block(shell):
         ("Providers", "idle" if not providers or not providers[0] else "passed",
          NOT_RECORDED if not providers else f"{providers[0]} of {providers[1]} installed"),
         # Not probed on every page: a ring, and the figure the console recorded.
-        ("Ollama", "idle",
-         NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded"),
+        # `R-OG-60.3`: the Ollama page measures the state, and the header says what the page says.
+        ("Ollama", "idle" if shell.get("ollama_state") != "Enabled" else "passed",
+         shell["ollama_state"].lower() if shell.get("ollama_state") else
+         (NOT_RECORDED if ollama_models is None else f"{ollama_models} models recorded")),
     )
     rows = "".join(
         f'<li><span class="chip-shape" data-status="{status}"></span>'
@@ -639,7 +641,7 @@ def render_document(template, current, main, aside=""):
         template.replace("{{PAGE}}", _escape(PAGE_TITLES[current]))
         .replace("{{ENV}}", environment_block(SHELL.get()))
         .replace("{{HEALTH}}", health_block(SHELL.get()))
-        .replace("{{FINDER}}", finder_block())
+        .replace("{{FINDER}}", finder_block() if current == "/" else "")
         .replace("{{NAV}}", nav_block(current, SHELL.get()))
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
@@ -834,7 +836,9 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + branch_line(run)
         + resume_line(detail)
         + "</section>"
-        '<section class="card card-steps" aria-labelledby="steps-title">'
+        # `R-OG-60.2`: the request comes before the steps.
+        + request_card(run)
+        + '<section class="card card-steps" aria-labelledby="steps-title">'
         '<h2 id="steps-title">Steps</h2>\n<table>\n<thead>\n<tr>'
         '<th scope="col">Step</th><th scope="col">Status</th>'
         '<th scope="col">Attempts</th><th scope="col">Duration</th>'
@@ -855,6 +859,23 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+REQUEST_SHOWN_CHARS = 4000
+
+
+def request_card(run):
+    """The run's request, masked and escaped, before its steps (`R-OG-60.2`)."""
+
+    text = views_json.mask(run.get("request") or "") or ""
+    more = ""
+    if len(text) > REQUEST_SHOWN_CHARS:
+        text, more = text[:REQUEST_SHOWN_CHARS], '<p class="note">The request continues; this is its start.</p>'
+    return (
+        '<section class="card card-request" aria-labelledby="request-title">'
+        '<h2 id="request-title">Request</h2>'
+        f'<pre class="request" data-field="request">{_escape(text)}</pre>{more}</section>'
+    )
 
 
 def questions_line(run_id, count):
@@ -1824,14 +1845,122 @@ def render_profiles_page(directory, authority, verdict, authority_file=None):
     )
 
 
+INLINE_MARKDOWN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*")
+
+
+def markdown_inline(text):
+    """Escaped text with `code`, **bold** and *italic* drawn; every other character is text."""
+
+    out, last = [], 0
+    for match in INLINE_MARKDOWN.finditer(text):
+        out.append(_escape(text[last:match.start()]))
+        code, bold, italic = match.groups()
+        if code is not None:
+            out.append(f"<code>{_escape(code)}</code>")
+        elif bold is not None:
+            out.append(f"<strong>{_escape(bold)}</strong>")
+        else:
+            out.append(f"<em>{_escape(italic)}</em>")
+        last = match.end()
+    out.append(_escape(text[last:]))
+    return "".join(out)
+
+
+def markdown_blocks(text, first_level=3):
+    """The profile's Markdown as safe HTML: headings, paragraphs, lists, tables and code.
+
+    No link, image or raw HTML is drawn: a line the grammar does not know is a paragraph of
+    escaped text. The page keeps its heading order (`first_level` is the level of `##`).
+    """
+
+    lines, out, paragraph, items, kind, code = text.splitlines(), [], [], [], None, None
+    table = []
+
+    def flush():
+        nonlocal paragraph, items, kind, table
+        if paragraph:
+            out.append("<p>" + markdown_inline(" ".join(paragraph)) + "</p>")
+        if items:
+            out.append(f"<{kind}>" + "".join(f"<li>{markdown_inline(i)}</li>" for i in items) + f"</{kind}>")
+        if table:
+            rows = [[c.strip() for c in row.strip().strip("|").split("|")] for row in table]
+            rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r if c)]
+            if rows:
+                head, body = rows[0], rows[1:]
+                out.append(
+                    "<table>\n<thead>\n<tr>" + "".join(f'<th scope="col">{markdown_inline(c)}</th>' for c in head)
+                    + "</tr>\n</thead>\n<tbody>\n"
+                    + "\n".join("<tr>" + "".join(f"<td>{markdown_inline(c)}</td>" for c in row) + "</tr>"
+                                for row in body) + "\n</tbody>\n</table>")
+        paragraph, items, kind, table = [], [], None, []
+
+    for line in lines:
+        if code is not None:
+            if line.strip().startswith("```"):
+                out.append("<pre><code>" + _escape("\n".join(code)) + "</code></pre>")
+                code = None
+            else:
+                code.append(line)
+            continue
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            flush()
+            code = []
+            continue
+        heading = re.match(r"^(#{2,6})\s+(.*\S)\s*$", stripped)
+        if heading:
+            flush()
+            level = min(6, first_level + len(heading.group(1)) - 2)
+            out.append(f"<h{level}>{markdown_inline(heading.group(2))}</h{level}>")
+            continue
+        bullet = re.match(r"^(?:[-*]|\d{1,3}[.)])\s+(.*\S)\s*$", stripped)
+        if bullet:
+            if paragraph or table:
+                flush()
+            want = "ol" if re.match(r"^\d", stripped) else "ul"
+            if kind not in (None, want):
+                flush()
+            kind = want
+            items.append(bullet.group(1))
+            continue
+        if stripped.startswith("|"):
+            if paragraph or items:
+                flush()
+            table.append(stripped)
+            continue
+        if not stripped:
+            flush()
+            continue
+        if items and line.startswith(" "):
+            items[-1] += " " + stripped
+            continue
+        if table or items:
+            flush()
+        paragraph.append(stripped)
+    if code is not None:
+        out.append("<pre><code>" + _escape("\n".join(code)) + "</code></pre>")
+    flush()
+    return "\n".join(out)
+
+
 def render_profile_page(directory, profile_id, authority, verdict, authority_file=None):
-    """One profile's full text, escaped, with no control of any kind (`R-OG-7.2`, `7.5`)."""
+    """One profile, rendered: its name as title, a way back, its text as Markdown (`R-OG-60.2`).
+
+    The text is escaped before it is drawn and nothing in it is a control (`R-OG-7.2`, `7.5`).
+    """
 
     profile = views_json.profile_text(directory, profile_id)
+    text = profile["text"]
+    title = profile["id"]
+    first = re.match(r"^\s*#\s+(.*\S)\s*$", text.splitlines()[0]) if text.strip() else None
+    if first:
+        title = first.group(1)
+        text = "\n".join(text.splitlines()[1:])
     body = (
-        f"<h2>{_escape(profile['id'])}</h2>"
+        '<p><a id="profiles-back" href="/profiles">Back to the profiles</a></p>'
+        f"<h2>{_escape(title)}</h2>"
         f"<p>Gates the {_escape(profile['dimension'])} dimension.</p>"
-        f"<pre>{_escape(profile['text'])}</pre>"
+        f'<div class="profile-text">{markdown_blocks(text)}</div>'
     )
     return render_document(
         _template(), "/profiles/{id}", body,
@@ -1893,7 +2022,7 @@ def action_route(kind, name, scope="provider"):
     return ""
 
 
-def action_control(kind, name, label, service, size="", scope="provider"):
+def action_control(kind, name, label, service, size="", scope="provider", destructive=False):
     """One provider or model control: a button that acts, or a disabled one.
 
     A control that cannot act is a disabled `<button>` followed by its reason in
@@ -1907,7 +2036,7 @@ def action_control(kind, name, label, service, size="", scope="provider"):
     state, reason = service
     size_attr = f' data-size="{_escape(size)}"' if size else ""
     attributes = (
-        f' class="action" data-action="{_escape(kind)}"'
+        f' class="action" data-action="{_escape(kind)}"{" data-destructive=" + chr(34) + "true" + chr(34) if destructive else ""}'
         f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
         f' data-route="{_escape(action_route(kind, name, scope))}"'
     )
@@ -2223,16 +2352,44 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
     service = SERVICE_DISABLED if service is None else service
     card = views_json.ollama(snapshot, measured, probe)
     gate = ollama_gate(service, card)
+    # `R-OG-60.3`: the header's Ollama item is the page's own state, not the recorded count.
+    shell = dict(SHELL.get() or {})
+    shell["ollama_state"] = "Enabled" if card["enabled"] else "Disabled"
+    token = SHELL.set(shell)
+    try:
+        return _render_ollama(card, gate, authority, verdict)
+    finally:
+        SHELL.reset(token)
+
+
+def pull_control(gate):
+    """Download a model that is not installed yet, by the name typed (`R-OG-60.3`)."""
+
+    state, reason = gate
+    disabled = "" if state == SERVICE_AVAILABLE else " disabled"
+    note = "" if state == SERVICE_AVAILABLE else f'<span class="reason">Disabled: {_escape(reason)}</span>'
+    return (
+        '<p><label for="model-pull-name">Download a model that is not installed</label> '
+        '<input type="text" id="model-pull-name" placeholder="name:tag" maxlength="200"> '
+        '<button type="button" class="action" data-action="download" data-scope="model"'
+        ' data-name="" data-name-from="model-pull-name"'
+        f' data-route="{_escape(action_route("download", "{name}", "model"))}"{disabled}>'
+        f"Download</button>{note}</p>"
+    )
+
+
+def _render_ollama(card, gate, authority, verdict):
     rows = []
     for model in card["models"]:
-        controls = " ".join((
+        # `R-OG-60.3`: a model Ollama reports is installed, so it offers no Download; one
+        # recorded earlier and not reported on this load keeps the control.
+        controls = " ".join(part for part in (
             action_control("measure", model["name"], "Measure", gate, scope="model"),
-            action_control(
-                "download", model["name"], "Download", gate, model["size"],
-                scope="model",
-            ),
-            action_control("uninstall", model["name"], "Uninstall", gate, scope="model"),
-        ))
+            None if card["enabled"] else action_control(
+                "download", model["name"], "Download", gate, model["size"], scope="model"),
+            action_control("uninstall", model["name"], "Uninstall", gate, scope="model",
+                           destructive=True),
+        ) if part)
         rows.append(
             "<tr>"
             f"<td>{_escape(model['name'])}</td>"
@@ -2265,7 +2422,7 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
         f'data-name="ollama" data-route="{_escape(action_route("stop", "ollama", "model"))}"'
         ' disabled>Stop</button>'
         '<span class="reason">Disabled: stopping the local model needs a live '
-        "container, deferred with R-OG-14.5 (RS-01); the models are kept.</span></p>"
+        "container, which this build does not manage; the models are kept.</span></p>"
         "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
         '<th scope="col">Model</th><th scope="col">Size</th>'
         '<th scope="col">Quantization</th><th scope="col">Scope</th>'
@@ -2273,7 +2430,10 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
         "</tr>\n</thead>\n<tbody>\n"
         + ("\n".join(rows) or '<tr><td colspan="6">No model reported.</td></tr>')
         + "\n</tbody>\n</table>"
-        '<p class="model-result" id="model-result"></p>'
+        '<p class="note">Uninstall deletes the model from this machine; Measure and the '
+        "other actions change nothing on disk.</p>"
+        + pull_control(gate)
+        + '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
         "<p>A model that answers with a native tool call can serve agent runs through "
         "OpenCode. A model that answers in text is limited to Discussions and cannot be "

@@ -1057,12 +1057,18 @@
       return;
     }
     trigger = button;
+    var from = button.getAttribute("data-name-from");
+    var fromField = from ? document.getElementById(from) : null;
+    if (from && (!fromField || !fromField.value.trim())) {
+      announce(["Type the name of the model to download first."]);
+      return;
+    }
     pending = {
       run: button.getAttribute("data-run"),
       verb: button.getAttribute("data-action"),
       step: button.getAttribute("data-step"),
       scope: button.getAttribute("data-scope"),
-      name: button.getAttribute("data-name"),
+      name: fromField ? fromField.value.trim() : button.getAttribute("data-name"),
       size: button.getAttribute("data-size"),
       attempt: button.getAttribute("data-attempt"),
       ordinal: button.getAttribute("data-ordinal"),
@@ -1093,6 +1099,10 @@
     } else if (pending.verb === "mode") {
       text(copy, "Confirm the authentication mode " + pending.mode +
         " for provider " + pending.name + "?");
+    } else if (pending.scope === "model" && pending.verb === "uninstall") {
+      /* `R-OG-60.3`: the destructive action says what it destroys. */
+      text(copy, "Confirm uninstall of model " + pending.name +
+        "? This deletes the model from this machine.");
     } else if (pending.scope && pending.name) {
       /* The confirmation names the model and, for a download, its gigabytes
        * (`R-OG-13.3`). Nothing acts without it. */
