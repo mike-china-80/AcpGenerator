@@ -2252,6 +2252,16 @@
   /* `R-OG-63.3`: the map and its list are filtered together by phase and by role. */
   var mapPhase = document.getElementById("map-phase");
   var mapRole = document.getElementById("map-role");
+  /* `R-OG-69.2`/`R-OG-69.3`: the 3D view's own playback cutoff, by phase index along the existing
+   * time axis. `null` means no run is chosen to replay, so nothing is held back by it. Composes
+   * with the phase/role filter above rather than replacing it - the 3D view only, never the 2D
+   * map or list (`R-OG-69.7`). */
+  var phaseOrder = [];
+  var playbackLimit = null;
+  function phaseIndexOf(name) {
+    var at = phaseOrder.indexOf(name);
+    return at === -1 ? Infinity : at;
+  }
   function applyMapFilter() {
     var phase = mapPhase ? mapPhase.value : "";
     var role = mapRole ? mapRole.value : "";
@@ -2264,9 +2274,15 @@
       shown += keep ? 1 : 0;
       if (keep) { row.removeAttribute("hidden"); } else { row.setAttribute("hidden", ""); }
     });
-    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link], g.link3[data-link]"), function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link]"), function (node) {
       var keep = (!phase || node.getAttribute("data-phase") === phase) &&
         (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role);
+      if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.link3[data-link]"), function (node) {
+      var keep = (!phase || node.getAttribute("data-phase") === phase) &&
+        (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role) &&
+        (playbackLimit === null || phaseIndexOf(node.getAttribute("data-phase")) <= playbackLimit);
       if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
     });
     /* A node of the 3D view stays only while one of its links does. */
@@ -2307,6 +2323,60 @@
     var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
     var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
     var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* `R-OG-69`: playback of a chosen run along the phase axis. `prefers-reduced-motion` governs
+     * camera motion only (`moveCamera`, below), exactly as it already does for a turn - playback
+     * itself is an instant show/hide per phase, with no tween of its own to skip. */
+    var playback = document.getElementById("map-3d-playback");
+    if (playback) {
+      phaseOrder = (playback.getAttribute("data-phases") || "").split(",").filter(function (name) {
+        return name !== "";
+      });
+      var scrub = document.getElementById("map-3d-scrub");
+      var stepBack = document.getElementById("map-3d-step-back");
+      var stepForward = document.getElementById("map-3d-step-forward");
+      var playButton = document.getElementById("map-3d-play");
+      var phaseLabel = document.getElementById("map-3d-phase-label");
+      var playTimer = null;
+
+      var stopPlay = function () {
+        if (playTimer) { window.clearInterval(playTimer); playTimer = null; }
+        if (playButton) { playButton.textContent = "Play"; playButton.setAttribute("aria-pressed", "false"); }
+      };
+
+      var setPhase = function (index) {
+        index = Math.max(0, Math.min(phaseOrder.length - 1, index));
+        playbackLimit = index;
+        if (scrub) { scrub.value = String(index); }
+        if (phaseLabel) { text(phaseLabel, phaseOrder[index] || ""); }
+        applyMapFilter();
+        if (index === phaseOrder.length - 1) { stopPlay(); }
+      };
+
+      var startPlay = function () {
+        if (playTimer || phaseOrder.length < 2) { return; }
+        if (playbackLimit === null || playbackLimit >= phaseOrder.length - 1) { setPhase(0); }
+        if (playButton) { playButton.textContent = "Pause"; playButton.setAttribute("aria-pressed", "true"); }
+        playTimer = window.setInterval(function () { setPhase(playbackLimit + 1); }, 900);
+      };
+
+      if (scrub) {
+        scrub.addEventListener("input", function () { stopPlay(); setPhase(parseInt(scrub.value, 10)); });
+      }
+      if (stepBack) {
+        stepBack.addEventListener("click", function () { stopPlay(); setPhase(playbackLimit - 1); });
+      }
+      if (stepForward) {
+        stepForward.addEventListener("click", function () { stopPlay(); setPhase(playbackLimit + 1); });
+      }
+      if (playButton) {
+        playButton.addEventListener("click", function () {
+          if (playTimer) { stopPlay(); } else { startPlay(); }
+        });
+      }
+      /* Starts at the last phase: everything declared or recorded is shown until scrubbed back. */
+      setPhase(phaseOrder.length - 1);
+    }
 
     var project = function (x, y, z) {
       var px = x * SPACE.x;

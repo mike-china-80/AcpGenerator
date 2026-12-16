@@ -1914,8 +1914,10 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 
 /* v2.9.3 (R-OG-63.4): the 3D view, beside the 2D map, which stays the default. Nothing here
  * animates: a turn is eased by the script only when motion is not reduced. */
-.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; align-items: center; }
 .map-3d-controls [hidden] { display: none; }
+/* v2.9.4 (R-OG-69): playback of a chosen run along the existing phase axis. */
+.map-3d-playback { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
 .flow-3d [hidden] { display: none; }
 .flow-3d .n3 circle { fill: currentColor; }
