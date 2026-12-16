@@ -2142,3 +2142,30 @@ run, qui a été invoqué.
   délégation, une transcription disparue. *Check* : un jeu d'essai pour chacun.
 - R-OG-68.5 L'analyse SHALL se lire à 390 px et au clavier, sans lien ajouté à l'en-tête
   (R-OG-58.6). *Check* : les rendus à 390 et 1024 px.
+
+### 69. Une vue 3D lisible (R-OG-69)
+
+La vue 3D de R-OG-63.4 est vue de face, donc plate : aucune phase n'est nommée, les noms des rôles
+sont répétés à chaque colonne et les liens se recouvrent. Cette section remplace sa disposition.
+
+- R-OG-69.1 Les phases SHALL être des étages empilés dans l'ordre du run, chacun un disque portant
+  le nom de sa phase. Les rôles SHALL se tenir sur un anneau, à la même place à chaque étage, pour
+  qu'un rôle se lise comme une colonne. Un étage ne porte que les rôles qui agissent dans cette
+  phase. *Check* : chaque étage est nommé, et un rôle a la même place sur chacun.
+- R-OG-69.2 Elle SHALL s'ouvrir vue d'en haut en biais, pour que les étages soient séparés au
+  premier regard, et remplir la largeur de sa carte sans bande vide. Chaque nom de rôle est écrit
+  une fois, à côté de sa colonne, et aucun nom n'en recouvre un autre à l'ouverture. *Check* : les
+  rendus à 1024 et 1707 px.
+- R-OG-69.3 Un lien SHALL être un arc sur son étage avec une flèche qui montre son sens, son type
+  dit par la couleur et le trait. Ce qui est proche est plus grand et plus marqué que ce qui est
+  loin. *Check* : les rendus montrent le sens de chaque lien.
+- R-OG-69.4 Désigner ou mettre au focus un rôle ou un étage SHALL garder ses liens et estomper les
+  autres, et dire en mots ce qui est montré. *Check* : `developer` au focus, seuls ses liens
+  ressortent.
+- R-OG-69.5 La vue SHALL tourner en glissant et zoomer à la molette, les boutons restant pour le
+  clavier ; un bouton `Play phases` allume les étages l'un après l'autre, et ne bouge pas avec
+  `prefers-reduced-motion`. *Check* : glisser, molette et clavier changent chacun la vue.
+- R-OG-69.6 Sur un run, les étages et les liens que le run a utilisés SHALL ressortir, dits par un
+  mot et une forme (R-OG-64.2). Elle reste dessinée sans bibliothèque externe (R-OG-47.4).
+  L'opérateur en voit un rendu avant la livraison. *Check* : le rendu d'un run préparé est dans la
+  note de tâche.

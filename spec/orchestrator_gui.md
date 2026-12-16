@@ -2110,3 +2110,27 @@ run, who was invoked.
   that is gone. *Check:* one fixture for each.
 - R-OG-68.5 The analysis SHALL be readable at 390 px and by keyboard, with no link added to the
   header (R-OG-58.6). *Check:* the renders at 390 and 1024 px.
+
+### 69. A 3D view that can be read (R-OG-69)
+
+The 3D view of R-OG-63.4 is seen from the front, so it is flat: no phase is named, the role names
+are repeated in every column and the links cover one another. This section replaces its layout.
+
+- R-OG-69.1 The phases SHALL be floors stacked one above the other in run order, each a disc
+  carrying the name of its phase. The roles SHALL stand on a ring, at the same place on every
+  floor, so a role reads as one column. A floor holds only the roles that act in that phase.
+  *Check:* every floor is named, and a role has the same place on each.
+- R-OG-69.2 It SHALL open seen from above at an angle, so the floors are apart at first sight, and
+  fill the width of its card with no empty band. Each role name is written once, beside its
+  column, and no two names overlap in the opening view. *Check:* the renders at 1024 and 1707 px.
+- R-OG-69.3 A link SHALL be an arc on its floor with an arrow that shows its direction, its kind
+  told by colour and line. What is near is larger and stronger than what is far. *Check:* the
+  renders show the direction of each link.
+- R-OG-69.4 Pointing at or focusing a role or a floor SHALL keep its links and dim the others,
+  and say in words what it shows. *Check:* with `developer` focused, only its links stand out.
+- R-OG-69.5 The view SHALL turn by dragging and zoom by the wheel, the buttons staying for the
+  keyboard; a `Play phases` button lights the floors one after the other, and does not move with
+  `prefers-reduced-motion`. *Check:* drag, wheel and keyboard each change the view.
+- R-OG-69.6 On a run, the floors and links the run used SHALL stand out, told by a word and a
+  shape (R-OG-64.2). It is still drawn with no external library (R-OG-47.4). The operator is shown
+  a render of it before the delivery. *Check:* the render of a seeded run is in the task note.
