@@ -2147,13 +2147,18 @@ run, qui a été invoqué.
 
 Le problème de la vue 3D de R-OG-63.4 est son usage plus que son dessin : elle s'ouvre à plat, ne
 répond à aucune question et laisse l'opérateur la tourner à la main. Décision de l'opérateur :
-garder la 3D, pilotée par la console, pour répondre d'abord à `que s'est-il passé dans ce run ?`.
-Cette section remplace R-OG-63.4.
+garder la 3D, pilotée par la console, pour répondre d'abord à `que se passe-t-il ?`, pour un run
+réel et pour le flux déclaré. Cette section remplace R-OG-63.4.
 
 - R-OG-69.1 La vue SHALL s'ouvrir sur un run, le dernier quand aucun n'est choisi, et porter ses
   invocations (R-OG-68.2) dans l'ordre du temps. L'une est courante, et une phrase la dit : son
   numéro sur le total, la phase, qui a invoqué qui, l'heure, la durée et l'issue. *Check* : un run
   préparé s'ouvre sur sa première invocation avec cette phrase.
+- R-OG-69.8 L'opérateur SHALL choisir ce qui est rejoué : un run (le réel) ou le flux déclaré de
+  R-OG-63 (le théorique), la vue disant lequel en mots. Le flux déclaré est rejoué lien par lien
+  dans l'ordre des phases, avec les mêmes commandes, vues et panneau, sans heure, durée ni issue.
+  Un run peut être rejoué par-dessus le flux déclaré, en distinguant déclaré et utilisé, déclaré
+  et non utilisé, utilisé et non déclaré (R-OG-64.2). *Check* : un rendu de chacun des trois.
 - R-OG-69.2 `Previous`, `Next`, `Play`, `Pause` et un curseur SHALL parcourir les invocations. Le
   lien courant ressort avec une flèche, les passés restent estompés, les suivants ne sont pas
   dessinés. Un échec ou un retour est marqué par un mot et une forme. Avec

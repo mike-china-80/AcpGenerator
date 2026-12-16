@@ -2115,12 +2115,18 @@ run, who was invoked.
 
 The problem of the 3D view of R-OG-63.4 is its use more than its drawing: it opens flat, answers no
 question and leaves the operator to turn it by hand. The operator's decision: keep the 3D, driven
-by the console, to answer first `what happened in this run?`. This section replaces R-OG-63.4.
+by the console, to answer first `what happened?`, for a real run and for the declared flow. This
+section replaces R-OG-63.4.
 
 - R-OG-69.1 The view SHALL open on a run, the latest when none is chosen, and hold its invocations
   (R-OG-68.2) in time order. One is current, and one sentence says it: its number out of the
   total, the phase, who invoked whom, the time, the duration and the outcome. *Check:* a seeded run
   opens on its first invocation with that sentence.
+- R-OG-69.8 The operator SHALL choose what is replayed: a run (the real) or the declared flow of
+  R-OG-63 (the theory), the view saying which in words. The declared flow is replayed link by link
+  in phase order, with the same controls, views and panel, and no time, duration or outcome. A run
+  can be replayed over the declared flow, telling apart declared and used, declared and not used,
+  used and not declared (R-OG-64.2). *Check:* one render of each of the three.
 - R-OG-69.2 `Previous`, `Next`, `Play`, `Pause` and a slider SHALL move through the invocations.
   The current link stands out with an arrow, past ones stay faint, later ones are not drawn.
   A failure or a return is marked by a word and a shape. With `prefers-reduced-motion` nothing
