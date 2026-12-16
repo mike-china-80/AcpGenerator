@@ -2081,3 +2081,14 @@ Cette section amende l'ordre de R-OG-54.2 : l'opérateur veut le run le plus ré
 - R-OG-65.3 Le tri choisi SHALL tenir à travers les filtres et l'Auto-refresh, un nouveau run y
   prenant sa place, et être offert à 390 px où il n'y a pas d'en-têtes de colonnes. *Check* : un
   run ajouté sous une page chargée et triée par Duration apparaît à sa place.
+
+### 66. La version affichée dans la page web (R-OG-66)
+
+L'opérateur veut voir quelle version la console exécute.
+
+- R-OG-66.1 Chaque page de la console SHALL montrer dans son pied de page la version du code qui la
+  sert, sous la forme `Version vX.Y.Z`, lue dans la première ligne du tableau des versions
+  (R-OG-25) une seule fois, au démarrage, comme les fichiers de page (R-OG-53.2). L'en-tête n'est pas
+  modifié (R-OG-58.6). *Check* : les pages servies montrent la version de la première ligne.
+- R-OG-66.2 Quand la version ne peut pas être lue, le pied de page SHALL dire `Version unknown` et la
+  console démarre quand même. *Check* : un jeu d'essai sans tableau des versions.

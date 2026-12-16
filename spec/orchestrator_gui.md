@@ -2053,3 +2053,14 @@ This section amends the order of R-OG-54.2: the operator wants the newest run fi
 - R-OG-65.3 The chosen sort SHALL stay through the filters and the Auto-refresh, a new run taking
   its place in it, and be offered at 390 px where there are no column headers. *Check:* a run
   added under a loaded page sorted by Duration appears in its place.
+
+### 66. The version shown in the web page (R-OG-66)
+
+The operator wants to see which version the console runs.
+
+- R-OG-66.1 Every page of the console SHALL show in its footer the release version of the code that
+  serves it, as `Version vX.Y.Z`, read from the first row of the version table (R-OG-25) once, at
+  start-up, like the page files (R-OG-53.2). The header is not changed (R-OG-58.6). *Check:* the
+  served pages show the version of the first row.
+- R-OG-66.2 When the version cannot be read, the footer SHALL say `Version unknown` and the console
+  still starts. *Check:* a fixture with no version table.
