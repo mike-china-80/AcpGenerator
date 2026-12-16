@@ -2093,3 +2093,30 @@ L'opérateur veut voir quelle version la console exécute.
   modifié (R-OG-58.6). *Check* : les pages servies montrent la version de la première ligne.
 - R-OG-66.2 Quand la version ne peut pas être lue, le pied de page SHALL dire `Version unknown` et la
   console démarre quand même. *Check* : un jeu d'essai sans tableau des versions.
+
+### 67. Le modèle par défaut du fournisseur, choisi dans une liste (R-OG-67)
+
+Sur la page Launch un modèle est un champ libre, et `Models per role` montre chaque rôle avec un
+agent qui n'est pas celui choisi pour le run. Cette section amende R-OG-20.5, R-OG-20.6 et
+R-OG-62.
+
+- R-OG-67.1 Le modèle par défaut SHALL être le modèle par défaut du fournisseur choisi en haut du
+  formulaire, tel que ce fournisseur le déclare, jamais un nom écrit dans le code. Il est rempli et
+  marqué `(default)`. Quand le fournisseur n'en déclare aucun, le choix dit `Provider default`,
+  aucun modèle n'est envoyé, et le modèle servi est enregistré sur la tentative (R-OG-40).
+  *Check* : avec un catalogue factice dont le défaut est le deuxième modèle, ce modèle est
+  sélectionné.
+- R-OG-67.2 Tout champ de modèle de la console SHALL être une liste, jamais un champ libre : le
+  run, chaque étape, chaque rôle et une consultation (R-OG-59). La liste porte le catalogue mesuré
+  de l'agent de la même ligne et change avec cet agent. *Check* : aucune page servie ne porte un
+  champ texte pour un modèle, et le service refuse une valeur hors liste.
+- R-OG-67.3 Chaque étape et chaque rôle SHALL partir de la paire choisie en haut et la suivre
+  quand elle change, tant que l'opérateur n'a pas modifié cette ligne. Une ligne modifiée garde son
+  choix et peut revenir au défaut. *Check* : changer le fournisseur en haut : les lignes intactes
+  suivent, la ligne modifiée non.
+- R-OG-67.4 Un rôle laissé au défaut SHALL n'envoyer aucune paire propre, et `Models per role`
+  ne compte que les lignes modifiées par l'opérateur. *Check* : un lancement par défaut
+  n'enregistre aucune paire de rôle.
+- R-OG-67.5 Quand un catalogue ne peut pas être lu, la liste SHALL porter seulement
+  `Provider default`, dire pourquoi, et offrir `Refresh models`. *Check* : un agent factice dont la
+  lecture échoue se lance quand même.

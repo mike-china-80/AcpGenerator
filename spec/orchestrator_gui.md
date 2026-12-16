@@ -2065,3 +2065,27 @@ The operator wants to see which version the console runs.
   served pages show the version of the first row.
 - R-OG-66.2 When the version cannot be read, the footer SHALL say `Version unknown` and the console
   still starts. *Check:* a fixture with no version table.
+
+### 67. The provider's default model, chosen from a list (R-OG-67)
+
+On the Launch page a model is a free text field, and `Models per role` shows each role with an
+agent that is not the one chosen for the run. This section amends R-OG-20.5, R-OG-20.6 and
+R-OG-62.
+
+- R-OG-67.1 The default model SHALL be the default model of the provider chosen at the top of the
+  form, as that provider reports it, never a name written in the code. It is filled in and marked
+  `(default)`. When the provider reports none, the choice reads `Provider default`, no model is
+  sent, and the model served is recorded on the attempt (R-OG-40). *Check:* with a stub
+  catalogue whose default is its second model, that model is selected.
+- R-OG-67.2 Every model field of the console SHALL be a list, never a free text field: the run,
+  each step, each role and a consultation (R-OG-59). It holds the measured catalogue of the agent
+  of the same line, and changes with that agent. *Check:* no served page holds a text input for a
+  model, and a value outside the list is refused by the service.
+- R-OG-67.3 Each step and each role SHALL start from the pair chosen at the top and follow it
+  when it changes, until the operator changes that line. A line the operator changed keeps its
+  choice and can be put back to the default. *Check:* change the top provider: the untouched
+  lines follow, the changed one does not.
+- R-OG-67.4 A role left at the default SHALL send no pair of its own, and `Models per role`
+  counts only the lines the operator changed. *Check:* a default launch records no role pair.
+- R-OG-67.5 When a catalogue cannot be read, the list SHALL hold `Provider default` alone, say
+  why, and offer `Refresh models`. *Check:* a stub agent whose reading fails still launches.
