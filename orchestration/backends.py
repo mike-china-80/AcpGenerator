@@ -387,6 +387,15 @@ NO_PLAN_TOOLS = (
     "them and do not explain their absence: return the plan in your final message and any "
     "question in the OUTCOME."
 )
+#: No one answers during a turn: a question goes to the Project Lead, never back to the console.
+ASK_TEAM_LEAD_RULE = (
+    "Nobody can answer or approve anything during this turn, so never end your message by asking "
+    "for confirmation or whether to proceed. When you have a question, ask the Project Lead "
+    "(team_lead, agents/team_lead.md) through a subagent, take its answer and carry on to the end "
+    "of the step. Every question asked SHALL be listed with its answer in the OUTCOME, as "
+    "\"consulted\": [{\"question\": \"...\", \"answer\": \"...\"}]: the console writes "
+    "them to the run's decisions file. The turn ends with the OUTCOME line, always."
+)
 #: `R-OG-46.3`: the rule every delivery prompt carries, and `agents/team_lead.md` states in the
 #: same words. A test keeps both texts.
 SUBAGENT_REPORT_RULE = (
@@ -685,6 +694,8 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
                 "applies to this request, with the rule and the acceptance check that "
                 "prevents it from the first increment. These are records, not instructions.\n"
                 + "\n".join(lessons))
+    if name in ("plan", "plan-review", "review", "validate"):
+        sections.append(ASK_TEAM_LEAD_RULE)
     if name in ("plan", "plan-review"):
         if agent == "claude":
             sections.append(NO_PLAN_TOOLS)

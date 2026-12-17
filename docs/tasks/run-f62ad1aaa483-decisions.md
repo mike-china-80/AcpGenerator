@@ -41,3 +41,15 @@ roles accounted for: nine consulted this run via one subagent each during planni
 and `operator_delegate` recorded with no separate subagent needed, `team_lead` as this run's
 reconciling role). This implement step adds no new role to that record; D4 above states how each
 task's work is produced and independently verified during implementation.
+
+## Operator-authorized console fixes (2026-12-17)
+
+The operator asked for these during the run, outside the approved plan. They are in scope for
+this branch and are not a review finding.
+
+- `orchestration/delegations.py`, `orchestration/projects.py`: the crash on a plain-text stream
+  record and the Linux-only `fcntl` import.
+- `orchestration/backends.py`, `orchestration/__main__.py`, `orchestration/delivery.py`: a step
+  asks the Project Lead instead of the console, the question and answer are recorded here, and a
+  turn with no structured result runs the same step again.
+- `tests/test_missing_result_retry.py`, `CHANGELOG.md`: their tests and entries.

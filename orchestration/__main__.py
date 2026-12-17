@@ -46,6 +46,17 @@ FIX_LOOP_TARGET = {"review": "implement"}
 REMAINING_PREFIX = "Increments still to deliver: "
 
 
+def retry_fix_target(name, result):
+    """The step that fixes a failed ``name``, or ``None`` to run ``name`` itself again.
+
+    A turn that ended with no structured result judged nothing, so there is nothing for the
+    fixer to correct: the same step runs again.
+    """
+    if (result or "").strip().endswith("did not return a structured result."):
+        return None
+    return FIX_LOOP_TARGET.get(name)
+
+
 def remaining_increments(result):
     """The increments a stored `validate` result still owes, or an empty list."""
     first = (result or "").partition("\n")[0]
@@ -662,6 +673,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                         child_workspace, run, step["name"], status,
                         getattr(agent, "last_message", ""),
                     )
+                if step["name"] != "implement" and status != "stopped":
+                    outcome = parse_outcome(getattr(agent, "last_message", ""))
+                    delivery_module.record_consultations(
+                        child_workspace, run, step["name"], (outcome or {}).get("consulted"))
                 if step["name"] == "validate":
                     status, result = with_remaining(
                         status, result, getattr(agent, "last_message", ""))
@@ -986,7 +1001,7 @@ def run_steps(store, workspace, args):
                                 ask_operator(questions) if prompting
                                 else [(q["question"], None) for q in questions]
                             )
-                        fix_target = FIX_LOOP_TARGET.get(step["name"])
+                        fix_target = retry_fix_target(step["name"], result)
                         store.retry(run_id, fix_target or step["name"], True)
                         if fix_target:
                             print(

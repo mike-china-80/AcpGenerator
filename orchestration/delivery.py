@@ -557,6 +557,39 @@ def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
     return relative
 
 
+def record_consultations(workspace, run, step, entries, git_fn=None, log=print):
+    """Append the questions a step asked the Project Lead, with the answers, to the run's
+    decisions file. ``entries`` is the OUTCOME's ``consulted`` list; anything else is ignored."""
+
+    if not isinstance(entries, list):
+        return
+    lines = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        question = " ".join(str(entry.get("question") or "").split())
+        answer = " ".join(str(entry.get("answer") or "").split())
+        if question:
+            lines.append(f"- Question: {question}\n  Answer: {answer or 'not recorded'}")
+    if not lines:
+        return
+    relative = Path("docs") / "tasks" / f"run-{run['id']}-decisions.md"
+    name = relative.as_posix()
+    git = git_fn or default_git
+    try:
+        path = Path(workspace) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(transcripts.redact_text(
+                f"\n## Questions to the Project Lead: {step}\n\n" + "\n".join(lines) + "\n"))
+        log(f"{step}: {len(lines)} question(s) to the Project Lead recorded in {name}")
+        if current_task_branch(workspace, git):
+            git(workspace, "add", "--", name)
+            git(workspace, "commit", "-m", f"docs(run): questions of {step}", "--", name)
+    except (DeliveryError, OSError) as exc:
+        log(f"{step}: questions not recorded ({exc})")
+
+
 def record_reservation(workspace, run, step, result, git_fn=None, log=print):
     """Append findings accepted in dev to the run's decisions file (§11.8)."""
     relative = Path("docs") / "tasks" / f"run-{run['id']}-decisions.md"
