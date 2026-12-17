@@ -147,13 +147,14 @@ class RouteShapeTests(unittest.TestCase):
                 "/api/consult",
                 "/api/flows",
                 "/api/ollama/models/{name}/action",
+                "/api/projects",
                 "/api/providers/{id}/action",
                 "/api/providers/{id}/usage",
                 "/api/runs/{id}/control",
                 "/api/transcripts/rotate",
             ],
         )
-        self.assertEqual(len(mutating), 8)
+        self.assertEqual(len(mutating), 9)
 
     def test_every_hub_row_is_a_read(self):
         for row in server.ROUTE_TABLE:
@@ -190,14 +191,16 @@ class RouteShapeTests(unittest.TestCase):
         writes stayed at six: the launch posts to the row that already existed, so
         no new mutating surface was added with the new page. `v2.7.1` adds one read,
         the favicon route `/favicon/{name}` of `R-OG-34.5`, which serves three files
-        from a closed allow-list and no other path; the writes do not move.
+        from a closed allow-list and no other path; the writes do not move. `v2.9.4`
+        (`R-OG-71.1`) adds one write, `/api/projects`, for adding a target project
+        from the Launch page.
         """
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(len(writes), 8)
+        self.assertEqual(len(writes), 9)
         self.assertEqual(len(reads), 30)
-        self.assertEqual(len(server.ROUTE_TABLE), 38)
+        self.assertEqual(len(server.ROUTE_TABLE), 39)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)
@@ -850,6 +853,38 @@ class MutatingRouteTests(unittest.TestCase):
         self.assertEqual(called.call_count, 1)
         payload = json.loads(body)
         self.assertEqual(payload["code"], bridge.OK)
+
+    def test_a_project_preview_and_a_confirmed_add_reach_the_page_over_http(self):
+        """`R-OG-71.1`: `preview` and `project` are forwarded, not dropped.
+
+        The forwarding list above `F13`-style silently blanks any key the service
+        answers that this row does not name - the defect `F13` itself was, for
+        `catalogue`. `preview` and `project` are `project_action`'s own two reply
+        keys (`bridge.project_action`), so a route that forwarded only the older
+        keys would send the page `{"code": "ok"}` with no path to echo and no
+        project to add, while every unit test of `projects.py`/`bridge.handle`
+        stayed green, since none of them cross this HTTP boundary.
+        """
+
+        with mock.patch(
+            "orchestration.web.client.request",
+            return_value={"code": bridge.OK, "preview": {"path": "/tmp/x", "digest": "abc"}},
+        ):
+            status, _headers, body = self.post(
+                "/api/projects", json.dumps({"verb": "preview", "path": "/tmp/x"})
+            )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["preview"], {"path": "/tmp/x", "digest": "abc"})
+        with mock.patch(
+            "orchestration.web.client.request",
+            return_value={"code": bridge.OK, "project": "/tmp/x"},
+        ):
+            status, _headers, body = self.post(
+                "/api/projects",
+                json.dumps({"verb": "add", "confirm": True, "path": "/tmp/x", "digest": "abc"}),
+            )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["project"], "/tmp/x")
 
     def test_the_clause_query_shape_reaches_the_service_over_http(self):
         """`R-OG-5.7`: `POST /api/transcripts/rotate?max_bytes=1&dry_run=1`.

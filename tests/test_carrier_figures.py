@@ -1176,7 +1176,7 @@ class RecordedRunnerFigureTests(unittest.TestCase):
 
     def test_a_carrier_stating_the_old_count_reddens_the_row(self):
         text = read(NOTE_DOCUMENT)
-        planted = text.replace("`Ran 75`", "`Ran 74`", 1)
+        planted = text.replace("`Ran 83`", "`Ran 74`", 1)
         self.assertNotEqual(planted, text, "the plant must change the note")
         shipped = self.stated(text)
         old = self.stated(planted)

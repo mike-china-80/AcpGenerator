@@ -61,6 +61,16 @@ class TrackerTests(unittest.TestCase):
         tracker.finish()
         return out
 
+    def test_a_record_whose_message_is_plain_text_is_ignored(self):
+        """A `system` record can carry `message` as a string: the step must not crash."""
+
+        out = []
+        tracker = delegations.Tracker(ROLES, lambda *item: out.append(item))
+        tracker.feed({"type": "system", "message": "Retrying after an error"})
+        tracker.feed({"type": "user", "message": "plain text"})
+        tracker.finish()
+        self.assertEqual(out, [])
+
     def test_a_stub_stream_of_delegations_gives_one_record_each_and_none_of_their_text(self):
         """R-OG-64.1."""
 

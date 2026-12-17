@@ -148,7 +148,12 @@ class DocumentMatrixTests(unittest.TestCase):
             with self.subTest(document=pattern):
                 _path, body = self.body(pattern)
                 self.assertEqual(body.count('<nav aria-label="Main">'), 1)
-                self.assertEqual(body.count('aria-current="page"'), 1)
+                # `R-OG-72.2`: the footer's Consult link is marked current only on
+                # `/consult` itself, never on `/consult/{id}` - a consultation's own
+                # record, not the form the link opens - and that page has no nav item
+                # either (`R-OG-58.6`), so it is the one document with no marker at all.
+                expected = 0 if pattern == "/consult/{id}" else 1
+                self.assertEqual(body.count('aria-current="page"'), expected)
                 self.assertEqual(body.count("<main "), 1)
                 self.assertIn('lang="en"', body)
 
@@ -156,8 +161,16 @@ class DocumentMatrixTests(unittest.TestCase):
         for pattern, _title, _refresh in live_documents():
             with self.subTest(document=pattern):
                 _path, body = self.body(pattern)
+                if pattern == "/consult/{id}":
+                    self.assertNotIn('aria-current="page"', body,
+                                     "a consultation record names no current page (R-OG-72.2)")
+                    continue
                 href = fill(server.NAV_CURRENT.get(pattern, pattern), self.run_id)
-                marked = re.search(r'<a href="([^"]+)" aria-current="page"', body)
+                # Order-independent: the footer's Consult link (`R-OG-72.2`) carries
+                # `id="consult-link"` before `href`, unlike a nav `<a>`.
+                marked = re.search(
+                    r'<a\b[^>]*\bhref="([^"]+)"[^>]*\baria-current="page"', body
+                )
                 self.assertIsNotNone(marked, "no aria-current marker")
                 self.assertEqual(marked.group(1), href)
 
@@ -522,6 +535,13 @@ class NoAnswerPathTests(unittest.TestCase):
         self.assertNotIn("Disabled: a typed request", body)
         self.assertIn('<input type="checkbox" id="launch-deliver" checked>', body)
         self.assertIn('<select id="launch-project">', body)
+        # `R-OG-71.1`: adding a project echoes the resolved path before it is added,
+        # in its own `aria-live="polite"` status strip - never the shared `dialog_block()`.
+        self.assertIn('<input type="text" id="project-path"', body)
+        self.assertIn('data-action="preview" data-scope="project" data-route="/api/projects"',
+                      body)
+        self.assertRegex(body, r'id="project-add"[^>]*hidden')
+        self.assertIn('id="project-listing" role="status" aria-live="polite" hidden', body)
 
     def test_a_launch_field_that_loses_its_label_reddens_the_row(self):
         """The paired control: the same page with one label removed fails."""
@@ -570,6 +590,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 "/api/ollama/models/{name}/action",
                 "/api/catalogue/{id}/action",
                 "/api/consult",
+                "/api/projects",
             ],
         )
         for pattern in mutating:

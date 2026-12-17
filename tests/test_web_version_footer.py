@@ -17,9 +17,12 @@ from orchestration import delivery  # noqa: E402
 from orchestration.web import server  # noqa: E402
 
 PAGES = ("/", "/run/{id}", "/questions", "/profiles", "/profiles/developer", "/providers",
-         "/ollama", "/launch")
+         "/ollama", "/launch", "/map", "/consult", "/consult/{id}")
 HEADER = re.compile(r"<header class=\"topbar\">.*?</header>", re.S)
+FOOTER = re.compile(r"<footer>(.*?)</footer>", re.S)
 VERSION = re.compile(r'<footer>.*<p class="version" id="version">([^<]*)</p>.*</footer>', re.S)
+#: The one link to Consult, which R-OG-72.2 puts first in every footer.
+CONSULT_LINK_PREFIX = '<p class="note"><a id="consult-link" href="/consult"'
 
 
 class VersionFooterTests(unittest.TestCase):
@@ -34,7 +37,10 @@ class VersionFooterTests(unittest.TestCase):
 
     def pages(self):
         for pattern in PAGES:
-            path = pattern.replace("/run/{id}", f"/runs/{self.run_id}")
+            path = (
+                pattern.replace("/run/{id}", f"/runs/{self.run_id}")
+                .replace("/consult/{id}", f"/consult/{fixtures.CONSULTATION_ID}")
+            )
             status, _headers, body = self.running.get(path)
             self.assertEqual(status, 200, path)
             yield path, body
@@ -79,6 +85,32 @@ class VersionFooterTests(unittest.TestCase):
             self.assertIn('<p class="version" id="version">Version unknown</p>', html)
         finally:
             server._VERSION.update(saved)
+
+    def test_the_consult_link_leads_every_footer_and_is_current_only_on_consult(self):
+        """`R-OG-72.2`: the Consult link is first in every footer, marked current
+
+        only on `/consult` itself - never on `/consult/{id}`, a step page or any
+        other document (`R-OG-58.6` ties this to fix #2: the nav's own fallback no
+        longer names `/consult`, so the page carries exactly one current marker).
+        """
+
+        for path, body in self.pages():
+            with self.subTest(page=path):
+                footer_body = FOOTER.search(body).group(1)
+                self.assertTrue(
+                    footer_body.lstrip().startswith(CONSULT_LINK_PREFIX),
+                    "the Consult link is not first in the footer",
+                )
+                if path == "/consult":
+                    self.assertEqual(
+                        body.count('aria-current="page"'), 1,
+                        "/consult carries exactly one current-page marker",
+                    )
+                else:
+                    self.assertEqual(
+                        footer_body.count('aria-current="page"'), 0,
+                        "only /consult marks the Consult link current",
+                    )
 
     def test_the_version_is_read_once_not_per_request(self):
         first = server.version_text()

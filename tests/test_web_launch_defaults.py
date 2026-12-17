@@ -44,7 +44,7 @@ class ServedDefaultsTests(unittest.TestCase):
         self.assertEqual(self.body.count('id="model-all"'), 1)
         self.assertLess(self.body.index('id="agent-all"'), self.body.index('id="launch-advanced"'))
         self.assertIn('<option value="claude" selected>claude (default)</option>', self.body)
-        self.assertIn("Default: claude · model chosen by claude (default).", self.body)
+        self.assertIn("Default: claude · claude-sonnet-5-5 (default).", self.body)
 
     def test_every_other_default_is_named_without_opening_advanced(self):
         summary = self.body[self.body.index("data-launch-summary"):]
@@ -63,7 +63,7 @@ class ServedDefaultsTests(unittest.TestCase):
         self.assertNotIn("Apply to all five steps", self.body)
 
     def test_the_summary_names_the_pair_and_never_a_count_of_choices(self):
-        self.assertIn("all five steps: claude · model chosen by claude", self.body)
+        self.assertIn("all five steps: claude · claude-sonnet-5-5", self.body)
         self.assertNotIn("choices set", self.body)
         self.assertNotIn("the defaults of each step", self.body)
         self.assertNotRegex(self.body, r"\d+ choices?")

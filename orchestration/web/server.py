@@ -120,6 +120,7 @@ ROUTE_TABLE = (
     ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
     ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
     ("/api/consult", ("POST",), "mutate:consult", JSON_TYPE),
+    ("/api/projects", ("POST",), "mutate:project", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -427,9 +428,9 @@ NAV_ITEMS = (
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 
 # A detail page marks its own section in the navigation.
-# `R-OG-58.6` keeps the navigation as it is, so a consultation is reached from the Launch page.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles",
-               "/consult": "/launch", "/consult/{id}": "/launch"}
+# `R-OG-58.6` keeps the navigation as it is: Consult has no nav item. Its current-page
+# marking now comes from the footer's Consult link (`R-OG-72.2`), not from this table.
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
@@ -649,7 +650,7 @@ def render_document(template, current, main, aside=""):
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
-        .replace("{{ASIDE}}", aside)
+        .replace("{{ASIDE}}", consult_link(current) + aside)
     )
 
 
@@ -1362,11 +1363,15 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # value outside the list.
         kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
-        models = measured["models"] if measured else []
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
+        # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
+        # default, and the list it may be chosen from is that default together with
+        # whatever catalogue was measured - never empty, never a value outside the list.
+        step_default = views_json.default_model(kind)
+        step_choices = views_json.model_choices(root, kind)
         step_rows = "".join(
             f'<option value="{_escape(model)}"></option>'
-            for model in models
+            for model in step_choices
         )
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
@@ -1379,8 +1384,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f"{agent_options(kind)}</select></p>"
             f'<p><label for="model-{_escape(step)}">Model</label> '
             f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-choice="model" list="models-{_escape(step)}"'
-            f' value="{_escape(models[0]) if len(models) == 1 else ""}"></p>'
+            f' data-choice="model" data-catalogue-model="{_escape(step)}"'
+            f' list="models-{_escape(step)}"'
+            f' value="{_escape(step_default)}"></p>'
             f'<datalist id="models-{_escape(step)}">{step_rows}</datalist>'
             f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
@@ -1407,10 +1413,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     )
     default_kind = views_json.step_agent(None, None, agents=agents)
     default_catalogue = views_json.catalogue(root, default_kind) if (default_kind and root) else None
-    default_models = default_catalogue["models"] if default_catalogue else []
     default_read = (default_catalogue["read_at"]
                     if default_catalogue and default_catalogue["measured"] else "")
-    default_value = default_models[0] if len(default_models) == 1 else ""
+    # `R-OG-67.2`/`R-OG-67.3`: filled with the agent's provider's default, offered from
+    # that default together with whatever catalogue was measured.
+    default_value = views_json.default_model(default_kind)
+    default_choices = views_json.model_choices(root, default_kind)
     pair_field = (
         '<fieldset class="agent-pair" id="agent-pair">'
         "<legend>Agent and model</legend>"
@@ -1428,11 +1436,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         )
         + "</select></p>"
         '<p><label for="model-all">Model</label> '
-        '<input type="text" id="model-all" data-pair="model" list="models-all"'
+        '<input type="text" id="model-all" data-pair="model" data-catalogue-model="all"'
+        ' list="models-all"'
         f' value="{_escape(default_value)}"'
         f' placeholder="chosen by {_escape(default_kind or "the agent")}"></p>'
         f'<datalist id="models-all">'
-        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_models)
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_choices)
         + "</datalist>"
         '<p class="catalogue" data-catalogue-for="all">'
         + (
@@ -1539,6 +1548,18 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             for path in (_listed_projects(root))
         )
         + "</select></p>"
+        # `R-OG-71.1`: a local path only, echoed back before it is added, and added
+        # only on a second, explicit confirmation of that echo - never the shared
+        # `dialog_block()`, reserved for destructive run-control verbs.
+        '<p><label for="project-path">Add a target git project</label> '
+        '<input type="text" id="project-path" placeholder="/path/to/repository"></p>'
+        '<p class="card-action"><button type="button" class="project" id="project-preview" '
+        'data-action="preview" data-scope="project" data-route="/api/projects">List this path'
+        '</button> '
+        '<button type="button" class="project" id="project-add" data-action="add" '
+        'data-scope="project" data-route="/api/projects" hidden>Add this project</button></p>'
+        '<div class="summary" id="project-listing" role="status" aria-live="polite" hidden></div>'
+        '<p id="project-result" class="result" role="status"></p>'
         # `R-OG-23.2`: the number of developers working at once; empty means the default.
         '<p><label for="launch-max-parallel">Developers at once</label> '
         f'<input type="number" id="launch-max-parallel" min="1" value="{LAUNCH_MAX_PARALLEL}"></p>'
@@ -1562,7 +1583,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
         + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL},
                          full=agents_without_allowance(agents, readings), used={default_kind})
-        + launch_button + consult_link()
+        + launch_button
         + (
             ""
             if measured else
@@ -1731,9 +1752,16 @@ CONSULT_LEDE = (
     "in a scratch folder in its read-only mode and writes nothing in the checkout; its answer "
     "is kept as text and nothing in it is run."
 )
-def consult_link():
-    return ('<p class="note"><a id="consult-link" href="/consult">Consult a model about the '
-            "console</a></p>")
+def consult_link(current=None):
+    """The one link to Consult, first in the footer of every page (`R-OG-72.2`).
+
+    Marked `aria-current="page"` only on `/consult` itself - never on `/consult/{id}`, which is a
+    consultation's own record, not the form this link opens.
+    """
+
+    marker = ' aria-current="page"' if current == "/consult" else ""
+    return (f'<p class="note"><a id="consult-link" href="/consult"{marker}>Consult a model about '
+            "the console</a></p>")
 
 
 def render_consult_page(store, authority, verdict, root=None, service=None):
@@ -1743,7 +1771,12 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
 
     agents = views_json.launch_agents()
     default_kind = views_json.step_agent(None, None, agents=agents)
-    models = (views_json.launch_models(default_kind)[0] or []) if default_kind else []
+    # `R-OG-72.1`: Consult's picker follows R-OG-67.2/67.3 exactly like Launch's and the
+    # per-step pickers - the same `default_model`/`model_choices` functions, not a second
+    # derivation (`launch_models` alone would always be empty: `available_models` is `None`
+    # on this host).
+    default_value = views_json.default_model(default_kind)
+    models = views_json.model_choices(root, default_kind) if default_kind else []
     agent_options = "".join(
         f'<option value="{_escape(name)}"' + ("" if available else " disabled")
         + (" selected" if name == default_kind and available else "")
@@ -1771,11 +1804,12 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         f'<p class="lede">{_escape(CONSULT_LEDE)}</p>'
         '<fieldset class="consult-form" id="consult-form"><legend>Question</legend>'
         '<p><label for="consult-agent">Agent</label> '
-        f'<select id="consult-agent">{agent_options}</select></p>'
+        f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
-        '<input type="text" id="consult-model" list="consult-models" value="" '
+        f'<input type="text" id="consult-model" data-catalogue-model="consult"'
+        f' list="models-consult" value="{_escape(default_value)}" '
         f'placeholder="chosen by {_escape(default_kind or "the agent")}">'
-        '<datalist id="consult-models">'
+        '<datalist id="models-consult">'
         + "".join(f'<option value="{_escape(model)}"></option>' for model in models)
         + "</datalist></p>"
         '<p><label for="consult-question">Question</label> '
@@ -4015,6 +4049,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # explicit Refresh. The kind is the path's own segment.
             request["kind"] = params["id"]
             request["verb"] = payload.get("verb") or "refresh"
+        elif target == "project":
+            # `R-OG-71.1`: the verb, the typed path and, on the confirming call, the
+            # digest of the echo the operator read.
+            request["verb"] = payload.get("verb")
+            request["path"] = payload.get("path")
+            if "digest" in payload:
+                request["digest"] = payload.get("digest")
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")
@@ -4060,7 +4101,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # service did not answer is absent, so a page never reads a guessed
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
-                        "catalogue", "kind", "run", "phase", "plan", "consultation"):
+                        "catalogue", "kind", "run", "phase", "plan", "consultation",
+                        "preview", "project"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

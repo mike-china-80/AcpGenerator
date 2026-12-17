@@ -507,7 +507,8 @@ nav a:hover {
   color: var(--ink);
 }
 
-nav a[aria-current="page"] {
+nav a[aria-current="page"],
+footer a[aria-current="page"] {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
@@ -1851,6 +1852,9 @@ footer .version {
 /* v2.9.3 (R-OG-59): the consultation form. A hidden Send stays hidden whatever its button
  * class sets, and the fields never run wider than the card on a phone. */
 .card-consult [hidden], .card-consult button[hidden] { display: none !important; }
+/* `R-OG-71.1`: the same rule for Launch's "Add this project" - hidden until a path is
+ * previewed, whatever the generic `button` rule otherwise sets for `display`. */
+.card-launch button[hidden] { display: none !important; }
 .card-consult fieldset { min-width: 0; }
 .card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
 .card-consult textarea { width: 100%; }

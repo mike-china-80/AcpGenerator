@@ -853,32 +853,16 @@ def step_agent(step, chosen=None, agents=None):
     return rows[0][0] if rows else ""
 
 
-def launch_models(kind):
-    """``(models, reason)`` for one agent's model picker.
-
-    ``models`` is ``None`` when this build cannot ask the agent for its catalogue
-    (`RS-265`), and the picker then renders one disabled option with ``reason``
-    instead of a list it would be inventing. An empty list is a measured "this
-    agent lists nothing", which is a different answer from "not measured".
-    """
-
-    from .. import backends
-
-    listing = backends.available_models(kind)
-    if listing is None:
-        return None, (
-            f"the {kind} agent's model catalogue is not measured on this machine"
-        )
-    return list(listing), ""
-
-
 def catalogue(root, kind):
     """`GET /api/catalogue/{kind}`: one agent's measured catalogue (`R-OG-20.5`).
 
     The combo box is filled from this projection and never from a list a builder
     typed. ``models`` is the measured list - possibly empty - and ``measured`` is
     false when no catalogue was read at all, in which case the field offers the
-    agent's default model and states ``reason``.
+    agent's default model and states ``reason``. ``default`` is that agent's
+    provider's own default model (`default_model`, `R-OG-67.2`): the browser-side
+    change handler fills the model field with it on every agent change, on all
+    three pickers alike.
 
     `R-A-62`: the kind is one of the closed set of agents this console drives,
     checked here **and** at the store's own path constructor, so a `..\\..\\` kind
@@ -889,6 +873,7 @@ def catalogue(root, kind):
 
     if kind not in backends.CATALOGUE_KINDS:
         raise ValueError("Unknown agent.")
+    default = default_model(kind)
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {
@@ -898,6 +883,7 @@ def catalogue(root, kind):
             "source": "",
             "read_at": "",
             "reason": bridge.REFUSAL_NO_CATALOGUE,
+            "default": default,
         }
     return {
         "kind": kind,
@@ -906,6 +892,7 @@ def catalogue(root, kind):
         "source": mask(str(payload.get("source") or "")),
         "read_at": mask(str(payload.get("read_at") or "")),
         "reason": mask(str(payload.get("reason") or "")),
+        "default": default,
     }
 
 
@@ -1438,6 +1425,42 @@ def reading_summary(reading, slug):
 #: The three clients this console drives itself; an agent outside the map shows
 #: `usage not reported`.
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
+
+
+def default_model(kind):
+    """The default model `kind`'s model field fills with (`R-OG-67.2`): its provider's own.
+
+    Every one of the three pickers (Launch's single pair, a per-step picker, Consult's) calls
+    this one function rather than re-deriving the provider from `AGENT_PROVIDER` itself, so the
+    default can never read differently on one picker than another (`R-OG-67.4`). An agent kind
+    outside `AGENT_PROVIDER` (none exist today, but a picker must not crash on one) resolves to
+    no default.
+    """
+
+    from .. import bridge
+
+    provider = AGENT_PROVIDER.get(kind)
+    return bridge.provider_default_model(provider) if provider else ""
+
+
+def model_choices(root, kind):
+    """The model names `kind`'s field offers and may submit (`R-OG-67.3`): catalogue ∪ default.
+
+    The measured catalogue (`catalogue`, the same projection Launch's per-step pickers already
+    read, keyed on `root` rather than `launch_models`'s always-unmeasured
+    `backends.available_models`) together with the provider's own default (`default_model`), so
+    the set returned here is never empty even when nothing was measured - the one property
+    `R-OG-67.3` requires of every picker, and the one function all three share (`R-OG-67.4`).
+    """
+
+    measured = catalogue(root, kind) if (kind and root) else None
+    choices = list(measured["models"]) if measured and measured["measured"] else []
+    default = default_model(kind)
+    if default and default not in choices:
+        choices.append(default)
+    return choices
+
+
 #: At or above this percentage the launch line carries a warning in text (`R-OG-36.6`).
 USAGE_WARNING_PERCENT = 80
 #: `R-OG-58.2`: at or above this a window reads `almost exhausted`, at 100 `exhausted`.

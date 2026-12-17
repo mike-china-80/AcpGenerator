@@ -210,6 +210,27 @@ def default_reload_gap(source):
     return gap
 
 
+#: What `fillCatalogue` must carry so the model field tracks the chosen agent's own
+#: provider default on every change (`R-OG-67.2`): the field it writes and the write
+#: itself. The plant removes the write, which is the defect a field that never
+#: tracked the chosen agent would have.
+FILL_DEFAULT_TOKENS = (
+    'document.querySelector(\'[data-catalogue-model="\' + step + \'"]\')',
+    "field.value = payload.default;",
+)
+
+
+def fill_default_gap(source):
+    """Why `fillCatalogue` does not fill the model field from `payload.default`, or ``[]``.
+
+    Read from `fillCatalogue`'s own body, the way `default_reload_gap` reads
+    `toggleSameModel`'s - so the plant drives the same predicate the defect would.
+    """
+
+    body = function_body(source, "fillCatalogue")
+    return [token for token in FILL_DEFAULT_TOKENS if token not in body]
+
+
 class LaunchLinkTests(unittest.TestCase):
     """`R-OG-20.1`: one link, one browsing context, no script in the gesture."""
 
@@ -271,19 +292,21 @@ class LaunchSpawnTests(unittest.TestCase):
         return fake, calls
 
     def test_the_pickers_become_one_flag_per_step(self):
+        # `R-OG-67.3`: with no catalogue measured, each model must be its agent's
+        # provider's default - the one choice an unmeasured picker always accepts.
         fake, calls = self.spawn(None)
         reply = bridge.handle(self.root, {
             "action": "launch", "confirm": True, "spec": "spec/flow.md", "phase": "dev",
             "choices": {
-                "plan": {"agent": "vibe", "model": "large"},
-                "implement": {"agent": "codex", "model": "fast"},
+                "plan": {"agent": "vibe", "model": "mistral-large-latest"},
+                "implement": {"agent": "codex", "model": "gpt-5.1-codex"},
             },
         }, workspace=self.workspace, spawn=fake)
         self.assertEqual(reply["code"], bridge.OK, reply)
         argv = calls[0][0]
         self.assertIn("--choice", argv)
-        self.assertIn("plan:vibe:large", argv)
-        self.assertIn("implement:codex:fast", argv)
+        self.assertIn("plan:vibe:mistral-large-latest", argv)
+        self.assertIn("implement:codex:gpt-5.1-codex", argv)
         self.assertNotIn("review::", argv, "a step with no choice is not passed at all")
 
     def test_a_refused_literal_creates_no_child(self):
@@ -376,15 +399,29 @@ class LaunchSpawnTests(unittest.TestCase):
         self.assertIn("gpt-9", reply["reason"])
         self.assertEqual(calls, [])
 
-    def test_a_model_with_no_catalogue_measured_refuses_nothing(self):
-        # `RS-265`: *not measured* is never *nothing available*.
+    def test_an_unmeasured_catalogue_still_accepts_the_providers_default(self):
+        # `RS-265`: *not measured* is never *nothing available* - but `R-OG-67.3` makes the
+        # provider's default the one choice an unmeasured catalogue always accepts, not
+        # every arbitrary name (see the next test).
+        fake, calls = self.spawn(None)
+        reply = bridge.handle(self.root, {
+            "action": "launch", "confirm": True, "spec": "spec/flow.md",
+            "choices": {"plan": {"agent": "vibe", "model": "mistral-large-latest"}},
+        }, workspace=self.workspace, spawn=fake)
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(len(calls), 1)
+
+    def test_an_unmeasured_catalogue_refuses_a_name_outside_the_default(self):
+        """`R-OG-67.3`: the list is never empty, so a name outside it is refused by name."""
+
         fake, calls = self.spawn(None)
         reply = bridge.handle(self.root, {
             "action": "launch", "confirm": True, "spec": "spec/flow.md",
             "choices": {"plan": {"agent": "vibe", "model": "unmeasured-1"}},
         }, workspace=self.workspace, spawn=fake)
-        self.assertEqual(reply["code"], bridge.OK, reply)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertIn("unmeasured-1", reply["reason"])
+        self.assertEqual(calls, [])
 
     def test_an_unconfirmed_launch_spawns_nothing(self):
         fake, calls = self.spawn(None)
@@ -515,30 +552,151 @@ class ApplyToAllTests(unittest.TestCase):
         The paired control is the surface's own rule: a picker is disabled only when
         it says why. Both bodies are rendered from a declared agent list - one
         unable to act with its reason, one able - so a machine that happens to carry
-        an agent installs nothing into the result.
+        an agent installs nothing into the result. `render_launch_page` reads each
+        step's catalogue through `views_json.catalogue` (`R-OG-67.2`/`R-OG-67.3`),
+        not through the long-dead `launch_models` this test used to mock.
         """
 
-        with mock.patch(
-            "orchestration.web.views_json.launch_agents",
-            return_value=[("vibe", False, "the vibe executable is not on PATH")],
-        ), mock.patch(
-            "orchestration.web.views_json.launch_models",
-            return_value=([], "this agent's catalogue could not be read"),
-        ):
-            blocked = server.render_launch_page("127.0.0.1:1", "OK")
-        self.assertIn("disabled", blocked, "an agent that cannot act says so")
-        self.assertIn("the vibe executable is not on PATH", blocked)
-        with mock.patch(
-            "orchestration.web.views_json.launch_agents",
-            return_value=[("vibe", True, "")],
-        ), mock.patch(
-            "orchestration.web.views_json.launch_models",
-            return_value=(["measured-model"], ""),
-        ):
-            measured = server.render_launch_page("127.0.0.1:1", "OK")
-        self.assertNotIn('data-choice="model" disabled', measured)
-        self.assertEqual(measured.count("data-choice=\"agent\""), 5)
-        self.assertNotIn("data-choice=\"agent\" disabled", measured)
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "state"
+            root.mkdir()
+            unreadable = {
+                "kind": "vibe", "measured": False, "models": [], "source": "",
+                "read_at": "", "reason": "this agent's catalogue could not be read",
+                "default": "mistral-large-latest",
+            }
+            with mock.patch(
+                "orchestration.web.views_json.launch_agents",
+                return_value=[("vibe", False, "the vibe executable is not on PATH")],
+            ), mock.patch(
+                "orchestration.web.views_json.catalogue", return_value=unreadable,
+            ):
+                blocked = server.render_launch_page("127.0.0.1:1", "OK", root=root)
+            self.assertIn("disabled", blocked, "an agent that cannot act says so")
+            self.assertIn("the vibe executable is not on PATH", blocked)
+            # The apostrophe is escaped (`_escape`), so the substring checked stays after it.
+            self.assertIn("catalogue could not be read", blocked)
+
+            readable = {
+                "kind": "vibe", "measured": True, "models": ["measured-model"],
+                "source": "listing command", "read_at": "2026-12-09T10:00:00Z",
+                "reason": "", "default": "mistral-large-latest",
+            }
+            with mock.patch(
+                "orchestration.web.views_json.launch_agents",
+                return_value=[("vibe", True, "")],
+            ), mock.patch(
+                "orchestration.web.views_json.catalogue", return_value=readable,
+            ):
+                shown = server.render_launch_page("127.0.0.1:1", "OK", root=root)
+            self.assertNotIn('data-choice="model" disabled', shown)
+            self.assertIn("measured-model", shown)
+            self.assertEqual(shown.count("data-choice=\"agent\""), 5)
+            self.assertNotIn("data-choice=\"agent\" disabled", shown)
+
+
+class DefaultFillOnChangeTests(unittest.TestCase):
+    """`R-OG-67.2`: choosing an agent fills its model field with its provider's default.
+
+    On Launch's single pair, every per-step picker and Consult's picker alike - the
+    one `fillCatalogue` every `select[data-catalogue]` change handler calls
+    (`loadCatalogue`), so one script change covers all three.
+    """
+
+    def test_fill_catalogue_writes_the_field_from_the_payload_s_default(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(fill_default_gap(script), [],
+                         "fillCatalogue does not fill the model field from payload.default")
+
+    def test_a_planted_removal_of_the_write_reddens_the_same_check(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        planted = script.replace(
+            "    if (field && payload.default) {\n"
+            "      field.value = payload.default;\n"
+            "    }\n",
+            "",
+        )
+        self.assertNotEqual(planted, script, "the plant removed the write")
+        self.assertIn("field.value = payload.default;", fill_default_gap(planted))
+
+
+#: What `addProject` must carry so a successful add reaches the Launch page's own
+#: picker (`R-OG-71.1`) without a reload: the reply's own path and the element it writes.
+PROJECT_ADD_TOKENS = ('reply.project', 'select.appendChild(option)')
+
+
+def project_add_gap(source):
+    """Why a successful `addProject` leaves the picker unchanged, or ``[]``.
+
+    Read from `addProject`'s own body, the way `fill_default_gap` reads
+    `fillCatalogue`'s - so the plant drives the same predicate the defect would.
+    """
+
+    body = function_body(source, "addProject")
+    return [token for token in PROJECT_ADD_TOKENS if token not in body]
+
+
+class AddProjectScriptTests(unittest.TestCase):
+    """`R-OG-71.1`: a project added from the Launch page joins its own picker."""
+
+    def test_a_successful_add_writes_the_launch_picker_from_the_reply(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(project_add_gap(script), [],
+                         "addProject does not write the launch-project picker from the reply")
+
+    def test_a_planted_removal_of_the_picker_write_reddens_the_same_check(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        planted = script.replace(
+            '        var select = document.getElementById("launch-project");\n'
+            '        if (select && !select.querySelector(\'option[value="\' + reply.project + \'"]\')) {\n'
+            '          var option = element("option", "", reply.project);\n'
+            '          option.setAttribute("value", reply.project);\n'
+            '          select.appendChild(option);\n'
+            '        }\n',
+            "",
+        )
+        self.assertNotEqual(planted, script, "the plant removed the picker update")
+        self.assertIn('select.appendChild(option)', project_add_gap(planted))
+
+
+class ProjectRefusalDisplayTests(unittest.TestCase):
+    """`R-OG-71.1`: a refusal's own sentence reaches the page, not a generic one.
+
+    The wire reply of a refused mutation carries `error` (`server.py`'s
+    `_serve_mutation`, which never sends a `reason` key), so reading `reply.reason`
+    - the shape Consult's own pre-existing `consultResult` calls already carry,
+    copied into this new code - always reads `undefined` and falls back to the
+    generic sentence, silently dropping the specific refusal `R-OG-71.1` requires
+    ("naming the refusal") for the one case this section adds: a `scheme://` path.
+    """
+
+    def test_a_preview_refusal_reads_the_wire_s_own_error_key(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        body = function_body(script, "showProjectPreview")
+        self.assertIn("reply.error", body)
+        self.assertNotIn("reply.reason", body)
+
+    def test_an_add_refusal_reads_the_wire_s_own_error_key(self):
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        body = function_body(script, "addProject")
+        self.assertIn("reply.error", body)
+        self.assertNotIn("reply.reason", body)
+
+    def test_the_undelivered_key_reddens_both_checks(self):
+        # Red-first plant: the shape this code actually shipped with, before the fix.
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        planted = script.replace(
+            'projectResult(reply.error || "The path could not be listed.");',
+            'projectResult(reply.reason || "The path could not be listed.");',
+        ).replace(
+            'projectResult(reply.error || "The project was refused.");',
+            'projectResult(reply.reason || "The project was refused.");',
+        )
+        self.assertNotEqual(planted, script, "the plant must change the script")
+        self.assertIn("reply.reason", function_body(planted, "showProjectPreview"))
+        self.assertIn("reply.reason", function_body(planted, "addProject"))
 
 
 class CatalogueTests(unittest.TestCase):
@@ -673,13 +831,15 @@ class CatalogueTests(unittest.TestCase):
                          "every step's controls name the agent it shows")
         second = bindings["plan-review"]
         self.assertEqual(second["agent"], "codex")
-        self.assertEqual(second["models"], ["gpt-5", "gpt-5-mini"])
+        # `R-OG-67.3`: the list is the measured catalogue together with the provider's
+        # default (`openai`'s `gpt-5.1-codex`), appended since it is not already measured.
+        self.assertEqual(second["models"], ["gpt-5", "gpt-5-mini", "gpt-5.1-codex"])
         self.assertIn("2026-12-09T11:30:00Z", second["note"],
                       "the reading time is that agent's own")
         self.assertEqual(second["route"], "/api/catalogue/codex/action")
         first = bindings["plan"]
         self.assertEqual(first["agent"], "vibe")
-        self.assertEqual(first["models"], ["large-1", "fast-2"])
+        self.assertEqual(first["models"], ["large-1", "fast-2", "mistral-large-latest"])
         self.assertIn("2026-12-09T10:00:00Z", first["note"])
         self.assertEqual(len({row["agent"] for row in bindings.values()}), 2,
                          "the two agents the form offers are both in use")
@@ -721,8 +881,12 @@ class CatalogueTests(unittest.TestCase):
     def test_an_unreadable_catalogue_states_its_reason(self):
         body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
         self.assertIn("model catalogue could not be read on this machine", body)
-        self.assertEqual(body.count("<datalist id=\"models-plan\"></datalist>"), 1,
-                         "an unreadable catalogue offers no model entry")
+        # `R-OG-67.3`: the field is never empty of valid choices - an unreadable catalogue
+        # still offers the agent's provider's default (`vibe` is the first pickable agent
+        # here, so `mistral`'s default).
+        self.assertIn(
+            '<datalist id="models-plan"><option value="mistral-large-latest"></option></datalist>',
+            body)
 
     def test_a_model_outside_the_measured_list_is_refused_by_name(self):
         from orchestration import backends

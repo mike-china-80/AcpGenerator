@@ -86,7 +86,8 @@ from .backends import (
     read_catalogue,
 )
 from .state import (
-    Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of, token_prefix,
+    CHOICE_PATTERN, Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of,
+    token_prefix,
 )
 from .web import gate, reader, views_json
 
@@ -120,7 +121,8 @@ STATE_FILE_NAME = "state.sqlite3"
 #: Every action the served tier may ask for (`R-OG-10.6`, amended by `S1-45`):
 #: the three run-control families of v2.4.0, then the usage probe, the provider
 #: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
-ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult")
+ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult",
+           "project")
 
 #: The verbs run control admits (`R-OG-14.3`, and `fail` of `R-OG-57`).
 CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer")
@@ -247,6 +249,28 @@ PROVIDER_DATA_FILES = {
 PROVIDER_MODEL_COMMANDS = {
     slug: (views_json.PROVIDER_EXECUTABLES[slug], "models") for slug in PROVIDERS
 }
+
+#: One default model per provider (`R-OG-67.1`), declared once and never duplicated per page.
+#: Keyed by the same seven names as :data:`PROVIDERS`. A name here is a default, not a claim
+#: that this host can reach it: `available_models` still answers `None` until a catalogue is
+#: measured, and the operator may revise any of these seven literals without a code change
+#: elsewhere, since every reader goes through this one table.
+PROVIDER_DEFAULT_MODEL = {
+    "anthropic": "claude-sonnet-5-5",
+    "google": "gemini-3-pro",
+    "openai": "gpt-5.1-codex",
+    "mistral": "mistral-large-latest",
+    "openrouter": "openrouter/auto",
+    "qwen": "qwen3-coder-plus",
+    "kimi": "kimi-k2-0905",
+}
+
+
+def provider_default_model(provider):
+    """The one default model of ``provider``, or ``None`` for a provider this table does not name."""
+
+    return PROVIDER_DEFAULT_MODEL.get(provider)
+
 
 #: The four usage windows of `R-OG-12.4`, in the order a card renders them.
 USAGE_WINDOWS = ("session", "weekly_all", "seven_day", "monthly")
@@ -663,7 +687,12 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
             return {"code": BAD_REQUEST, "reason": "Unknown action."}
         # The usage read and the listing of a consultation spend nothing and send nothing, so
         # they run without a click (`S1-50`, `R-OG-59.1`).
-        unconfirmed = action == "usage" or (action == "consult" and request.get("verb") == "plan")
+        unconfirmed = (
+            action == "usage"
+            or (action == "consult" and request.get("verb") == "plan")
+            # `R-OG-71.1`: the echo itself spends and writes nothing.
+            or (action == "project" and request.get("verb") == "preview")
+        )
         if not unconfirmed and request.get("confirm") is not True:
             return {"code": DECLINED, "reason": "This action needs an explicit confirmation."}
         refusal = state_refusal(root)
@@ -684,6 +713,8 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
             return catalogue_action(root, request, spawn=spawn, resolve=resolve)
         if action == "consult":
             return consult_action(root, request, _workspace(workspace, root), spawn=spawn)
+        if action == "project":
+            return project_action(_workspace(workspace, root), request)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -886,21 +917,25 @@ def _gzip_into(source, archive):
 
 
 def catalogue_refusal(root, choices, role_choices=None):
-    """The first model a measured catalogue does not carry, or ``""`` (`R-OG-20.5`).
+    """The first model outside the list this agent may be given, or ``""`` (`R-OG-20.5`, `R-OG-67.3`).
 
     A pair that names no model chooses nothing. A pair that names a model and no
     agent names no catalogue to check it against, so nothing is refused here - the
-    agent's own attempt-start refusal covers that case. A pair whose agent's
-    catalogue this build has not measured refuses nothing either (`RS-265`): *not
-    measured* is never *nothing available*.
+    agent's own attempt-start refusal covers that case. The list a model is checked
+    against is :func:`orchestration.web.views_json.model_choices`'s own: the
+    measured catalogue (`RS-265`: *not measured* is never *nothing available*)
+    together with the agent's provider's default model (`R-OG-67.1`) - the same
+    function the three pickers render from, so Launch, a per-step picker and
+    Consult (`consult.catalogue_refusal_for`) share one refusal path and message
+    shape (`R-OG-67.4`) rather than each re-deriving the list.
     """
 
     pairs = list((choices or {}).values()) + list((role_choices or {}).values())
     for agent, model in pairs:
         if not model or not agent:
             continue
-        available = catalogue_models(root, agent)
-        if available is not None and model not in available:
+        listing = views_json.model_choices(root, agent)
+        if listing and model not in listing:
             return model_selection_refusal(agent, model)
     return ""
 
@@ -1032,6 +1067,34 @@ def launch(root, request, workspace, spawn=None):
     return {"code": OK, "run": run_id, "phase": phase}
 
 
+PROJECT_VERBS = ("preview", "add")
+
+
+def project_action(workspace, request):
+    """The two verbs of adding a target project from the Launch page (`R-OG-71.1`).
+
+    ``preview`` resolves and echoes a path, writing nothing. ``add`` adds it only
+    when the digest of the echo the operator confirmed is the digest of the path
+    as it stands, serialised against a concurrent addition (`R-OG-71.2`). The
+    allow-list is kept at the console's own workspace, the same root
+    :func:`projects.resolve` already reads it from for a launch's own
+    ``--project`` (this function's `root` would be its nested state directory).
+    """
+
+    from . import projects
+
+    verb = request.get("verb")
+    if verb not in PROJECT_VERBS:
+        return {"code": BAD_REQUEST, "reason": "Unknown project verb."}
+    try:
+        if verb == "preview":
+            return {"code": OK, "preview": projects.preview(request.get("path"))}
+        text = projects.add_confirmed(workspace, request.get("path"), request.get("digest"))
+        return {"code": OK, "project": text}
+    except WorkflowError as exc:
+        return {"code": BAD_REQUEST, "reason": str(exc)}
+
+
 CONSULT_VERBS = ("plan", "send", "finding")
 
 
@@ -1051,7 +1114,7 @@ def consult_action(root, request, workspace, spawn=None):
         return {"code": BAD_REQUEST, "reason": "Unknown consultation verb."}
     try:
         if verb == "plan":
-            listed = consult.plan(workspace, request)
+            listed = consult.plan(workspace, request, root=root)
             return {"code": OK, "plan": {k: listed[k] for k in
                                          ("agent", "model", "provider", "items", "digest", "summary")}}
         if verb == "send":
@@ -1060,7 +1123,7 @@ def consult_action(root, request, workspace, spawn=None):
                 return {"code": BAD_REQUEST, "reason": consult.REFUSAL_AUTHORITY}
             store = Store(Path(root))
             try:
-                consult_id = consult.create(store.db, workspace, request)
+                consult_id = consult.create(store.db, workspace, request, root=root)
             finally:
                 store.close()
             spawn = subprocess.Popen if spawn is None else spawn
@@ -2484,6 +2547,11 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
         source = CATALOGUE_SOURCE_CONFIG
         if not models:
             return _kept_catalogue(root, kind, previous, status, REFUSAL_NO_CATALOGUE)
+    # `R-OG-67.5`: a name the console did not type itself is checked against the same
+    # syntax an operator-typed choice must already pass (`state.CHOICE_PATTERN`), before
+    # it is written - a catalogue read can never introduce a name a hand-typed choice
+    # could not.
+    models = [model for model in models if CHOICE_PATTERN.match(str(model))]
     payload = {
         "version": CATALOGUE_VERSION,
         "kind": kind,

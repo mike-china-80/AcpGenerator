@@ -684,7 +684,8 @@ class CarrierTests(unittest.TestCase):
         self.assertEqual(bridge.CONTROL_VERBS,
                          ("stop", "resume", "retry", "fail", "answer", "unanswer"))
         self.assertEqual(bridge.ACTIONS,
-                         ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult"),
+                         ("control", "rotate", "launch", "usage", "provider", "model", "catalogue",
+                          "consult", "project"),
                          "the answers and the launch use the existing actions and routes")
 
 

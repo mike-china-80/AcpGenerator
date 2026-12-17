@@ -125,7 +125,10 @@ class Tracker:
     def feed(self, message, when=None):
         if not isinstance(message, dict):
             return
-        content = (message.get("message") or {}).get("content")
+        inner = message.get("message")
+        if not isinstance(inner, dict):
+            return  # some records carry their message as plain text: no tool call in it
+        content = inner.get("content")
         if not isinstance(content, list):
             return
         kind = message.get("type")
