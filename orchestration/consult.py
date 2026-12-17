@@ -53,9 +53,10 @@ PAGES = (
     ("Profiles", "/profiles"), ("Providers", "/providers"), ("Ollama", "/ollama"),
 )
 #: The agents that take an image in their prompt: `agy acp` says so in its `initialize`.
-IMAGE_AGENTS = ("agy",)
+IMAGE_AGENTS = ("agy", "ollama")
 #: Who receives what is sent, by agent: the provider the operator is asked to confirm.
-PROVIDER_NAMES = {"claude": "Anthropic", "vibe": "Mistral", "codex": "OpenAI", "agy": "Google"}
+PROVIDER_NAMES = {"claude": "Anthropic", "vibe": "Mistral", "codex": "OpenAI", "agy": "Google",
+                  "ollama": "the local model"}
 MAX_FILES = 20
 MAX_FILE_BYTES = 200_000
 MAX_QUESTION_CHARS = 8000
@@ -174,7 +175,10 @@ def plan(workspace, request, root=None):
     return {
         "agent": agent, "model": model, "provider": provider, "question": question,
         "items": items, "digest": digest, "allow_commands": request.get("allow_commands") is True,
-        "summary": (f"This leaves this machine for {provider}, through {agent}: the question "
+        "summary": (("This stays on this machine, for the local model: the question "
+                     if agent == "ollama" else
+                     f"This leaves this machine for {provider}, through {agent}: the question ")
+                    +
                     f"({len(question)} characters) and {shown}."),
     }
 
@@ -253,7 +257,8 @@ def build_agent(kind, scratch, model, transcript=None):
     """One backend of this console, working in ``scratch`` and never in the checkout."""
 
     classes = {"vibe": backends.VibeAcp, "codex": backends.Codex,
-               "claude": backends.Claude, "agy": backends.AgyAcp}
+               "claude": backends.Claude, "agy": backends.AgyAcp,
+               "ollama": backends.OllamaAcp}
     arguments = {"transcript": transcript, "env": None}
     if model:
         arguments["model"] = model

@@ -35,6 +35,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
@@ -3820,6 +3821,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _shell(self):
         """The values of the persistent navigation for this one page, read-only (`R-OG-47.3`)."""
 
+        shell = self._recorded_shell()
+        # `R-OG-60.3`: the header says what the Ollama page says, on every page.
+        if bridge.ollama_probe(*self.server.ollama_endpoint) is not None:
+            shell["ollama_state"] = "Enabled"
+        return shell
+
+    def _recorded_shell(self):
         store = None
         try:
             store = ReadOnlyStore(self.server.root)
@@ -4073,7 +4081,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if target == "provider" and payload.get("mode") is not None:
                 request["mode"] = payload.get("mode")
         elif target == "model":
-            request["model"] = params["name"]
+            # The page sends the name percent-encoded: `qwen%3A35b` is `qwen:35b`.
+            request["model"] = unquote(params["name"])
             request["verb"] = payload.get("verb")
         elif target == "consult":
             # `R-OG-59`: the verb and its operands; the console's own address is added here,

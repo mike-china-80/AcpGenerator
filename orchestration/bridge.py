@@ -1796,6 +1796,8 @@ def _probe_models(reply):
             "size": _size_text(entry.get("size")),
             "quantization": quantization if isinstance(quantization, str) else None,
         })
+        if "vision" in (entry.get("capabilities") or []):
+            rows[-1]["vision"] = True
     return rows[:200]
 
 
@@ -2316,6 +2318,13 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
         return _claude_listing_reading(
             spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,
         )
+    if kind == "ollama":
+        # The installed models, as Ollama on loopback lists them.
+        probe = ollama_probe(interval=0)
+        if probe is None:
+            return None, None, LISTING_FAILED
+        names = [row["name"] for row in probe["models"]]
+        return (names, 0, LISTING_ANSWERED) if names else (None, None, LISTING_EMPTY)
     if kind == "agy":
         return _agy_listing_reading(
             spawn=spawn, timeout=timeout, resolve=resolve, environ=environ, home=home,

@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.5` | 2026-12-17 | La demande de l'opérateur après la v2.9.4 : un modèle de l'Ollama de cette machine est un agent de la console, dans Consulter et dans les runs, et les actions de la page Ollama agissent sur les grands modèles (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | La demande de la version v2.9.4 : un modèle par défaut pour le fournisseur choisi, et chaque modèle choisi dans une liste (R-OG-67), l'analyse d'un run montrant qui a été sollicité (R-OG-68), la vue 3D rejouant un run réel contre le flux déclaré (R-OG-69), une lecture du pourquoi un run a différé du flux déclaré (R-OG-70), choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71), et la liste de modèles de Consulter avec un lien Consulter dans le menu de chaque page (R-OG-72). L'en-tête reste inchangé (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | La demande de la version v2.9.3 : consulter n'importe quel modèle depuis la console et garder ce qui est retenu pour la prochaine spécification (R-OG-59), les points retenus de la revue Gemini des autres écrans (R-OG-60), `agy` comme agent de la console via ACP (R-OG-61), une page Lancer qui montre ses valeurs par défaut et offre un seul agent et modèle pour toutes les étapes (R-OG-62), la carte de qui parle à qui dans quelle phase, en 2D puis en 3D (R-OG-63), l'enregistrement de qui a réellement parlé à qui dans chaque run (R-OG-64), les runs triés par colonne, le plus récent d'abord (R-OG-65) et la version affichée dans le pied de page de chaque page (R-OG-66). L'amendement de cette version est `S1-65` de `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.2` | 2026-12-14 | La demande de la version v2.9.2 : la page Runs montre les runs et aucune question (R-OG-54), la page Questions ne garde que les questions ouvertes (R-OG-55), une question reçoit sa réponse depuis la page et les réponses lancent un run de correction (R-OG-56, qui amende la règle selon laquelle rien n'est répondu depuis la page), un run est marqué en échec (R-OG-57), et les points retenus de la revue Gemini des pages Runs et Fournisseurs (R-OG-58). L'amendement de cette version est `S1-64` de `old_spec/acpgen_and_monitor.spec`. |
@@ -2249,3 +2250,28 @@ offert depuis le menu de chaque page.
   verrouille les liens de l'en-tête à `Map` seul, et ce placement est imposé par ce verrou, pas un
   choix de style. *Check* : chaque page servie a dans son pied de page le lien Consulter avant ses
   autres contenus, et l'en-tête de chaque page reste inchangé selon R-OG-58.6.
+
+### 73. Le modèle local comme agent de la console (R-OG-73)
+
+Cette section remplace, pour les modèles locaux, le passage par OpenCode de R-OG-13.4 : ils sont
+pilotés par `vibe-acp`, déjà un agent de la console.
+
+- R-OG-73.1 `ollama` SHALL être un agent de la console, dans Consulter, dans Lancer et en ligne de
+  commande. Il SHALL exécuter le client Vibe ACP sur une configuration à lui, une par modèle, dont le
+  seul fournisseur est Ollama en boucle locale ; les réglages et les clés Vibe de l'opérateur SHALL
+  n'être ni lus ni modifiés. *Check* : la configuration écrite nomme le modèle et l'adresse locale,
+  et aucun autre fournisseur.
+- R-OG-73.2 Sa liste de modèles SHALL être celle des modèles qu'Ollama déclare installés, sans
+  Actualiser ; sans choix, le premier est pris, et un modèle absent SHALL faire échouer l'étape en le
+  nommant. *Check* : une liste factice donne les noms des sélecteurs et le refus.
+- R-OG-73.3 Une consultation d'`ollama` SHALL dire que ce qui est montré reste sur cette machine, et
+  les outils web du client SHALL être désactivés. *Check* : la phrase de confirmation et la
+  configuration écrite.
+- R-OG-73.4 Un run `ollama` SHALL faire travailler un développeur à la fois et SHALL n'accepter aucun
+  modèle par rôle. *Check* : un plan déclarant plusieurs tâches les exécute une par une.
+- R-OG-73.5 « Measure », « Download » et « Uninstall » SHALL répondre aussitôt et se poursuivre ; la
+  page SHALL montrer l'état en cours, puis le résultat ou la raison de l'échec, avec les mots
+  d'Ollama. Le nom du modèle SHALL parvenir à Ollama tel qu'écrit, `:` compris. *Check* : un
+  simulacre qui répond tard, et un nom encodé envoyé à la route.
+- R-OG-73.6 L'en-tête de chaque page SHALL dire « enabled » tant qu'Ollama répond. *Check* : une
+  page autre que la page Ollama, avec un simulacre qui répond.

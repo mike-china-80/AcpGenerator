@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Ollama page's model actions send the real model name (`qwen4:35b-a3b`, no longer `qwen4%3A35b-a3b`), and the header says Ollama is enabled on every page.
 - The Ollama page's "Measure", "Download" and "Uninstall" work with large models: they no longer give up after 10 seconds, they run in the background while the page shows their state, a delete that answers with an empty body counts as done, and a failure shows what Ollama said.
 - A `review` or `validate` step no longer waits for an approval nobody can give: its prompt sends any question to the Project Lead, the console records the question and answer in the run's decisions file, the `OUTCOME` line is required, and a turn that ends with no structured result runs the same step again instead of `implement`.
 - The console no longer crashes on a stream record whose `message` is plain text, and imports again on Windows (`fcntl` is loaded only on Linux).
@@ -21,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release `v2.9.5` (`R-OG-73`): a local Ollama model is an agent of the console (`ollama`), in Consult, in Launch and as `create ollama`, driven by `vibe-acp` on its own configuration; nothing leaves the machine.
 - A target git project can be added from the Launch page: the console echoes back the resolved local path, refuses a `scheme://` form before resolution, and adds it only on a second, explicit confirmation of that echo; two near-simultaneous additions are serialised so neither is lost (`R-OG-71`).
 - A run's page carries an analysis section naming who was invoked in each phase (`R-OG-68`); the `/map` page replays a chosen run's phases in 3D along the same timeline as the declared flow (`R-OG-69`); and every map and the analysis section state, in one shared sentence, why a run's delegation differed from the declared flow (`R-OG-70`).
 - A default model per provider and every model field chosen from a list, never free text: Launch's single pair, every per-step picker and Consult's picker alike fill with the chosen agent's provider default and refuse a submitted value outside the measured catalogue plus that default, by name, through one shared refusal path (`R-OG-67`). A link to Consult now appears first in the footer of every page, marked current on `/consult` (`R-OG-72`).
