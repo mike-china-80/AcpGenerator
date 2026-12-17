@@ -531,6 +531,32 @@ class LocalModelActionTests(unittest.TestCase):
         models = bridge.read_measurements(self.root)
         self.assertIn("qwen2.5:7b", models)
 
+    def test_an_empty_body_is_a_successful_delete(self):
+        connection = mock.Mock()
+        connection.getresponse.return_value.status = 200
+        connection.getresponse.return_value.read.return_value = b""
+        with mock.patch.object(bridge.http.client, "HTTPConnection", return_value=connection):
+            reply = bridge.model_action(self.root, {"model": "llama3:8b", "verb": "uninstall"})
+        self.assertEqual(reply["record"]["state"], "uninstalled")
+
+    def test_a_started_action_answers_at_once_and_records_its_end(self):
+        release = threading.Event()
+
+        def slow(port, path, host, method, payload, timeout):
+            release.wait(5)
+            return None, "Ollama refused the action: out of memory"
+
+        with mock.patch.object(bridge, "_ollama_call", slow):
+            reply = bridge.start_model_action(self.root, {"model": "big:35b", "verb": "measure"})
+            self.assertEqual(reply["record"]["activity"], "running")
+            release.set()
+            for thread in threading.enumerate():
+                if thread.name == "model-action":
+                    thread.join(5)
+        record = bridge.read_measurements(self.root)["big:35b"]
+        self.assertEqual(record["activity"], "failed")
+        self.assertIn("out of memory", record["error"])
+
     def test_an_answer_with_no_interface_states_no_value(self):
         reply = bridge.model_action(
             self.root, {"model": "llama3:8b", "verb": "measure"},

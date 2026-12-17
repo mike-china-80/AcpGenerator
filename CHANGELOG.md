@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Ollama page's "Measure", "Download" and "Uninstall" work with large models: they no longer give up after 10 seconds, they run in the background while the page shows their state, a delete that answers with an empty body counts as done, and a failure shows what Ollama said.
 - A `review` or `validate` step no longer waits for an approval nobody can give: its prompt sends any question to the Project Lead, the console records the question and answer in the run's decisions file, the `OUTCOME` line is required, and a turn that ends with no structured result runs the same step again instead of `implement`.
 - The console no longer crashes on a stream record whose `message` is plain text, and imports again on Windows (`fcntl` is loaded only on Linux).
 - The web header no longer crushes the project and phase into letter fragments: from 1440 px it takes two clean rows, and the search and theme fields are no longer cut at 390 and 1024 px (`R-OG-58.1`).

@@ -158,6 +158,11 @@ MAX_REQUEST_BYTES = 8192
 #: (`R-OG-8.6`, `RD-68`).
 SOCKET_TIMEOUT_SECONDS = 10.0
 
+#: How long Ollama may take to finish each model action. Loading a large model
+#: takes minutes and a download hours, so these actions run off the request.
+MODEL_TIMEOUT_SECONDS = {"measure": 1800.0, "download": 21600.0, "uninstall": 120.0}
+_MEASUREMENTS_LOCK = threading.Lock()
+
 REFUSAL_FAMILY = (
     "The host-side write service is unavailable: this host has no AF_UNIX. "
     "Start the console from WSL, where it does."
@@ -708,7 +713,7 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
         if action == "provider":
             return provider_action(root, request, spawn=spawn, resolve=resolve)
         if action == "model":
-            return model_action(root, request)
+            return start_model_action(root, request)
         if action == "catalogue":
             return catalogue_action(root, request, spawn=spawn, resolve=resolve)
         if action == "consult":
@@ -2731,7 +2736,94 @@ def read_measurements(root):
     return models if isinstance(models, dict) else {}
 
 
-def model_action(root, request, endpoint=None, timeout=SOCKET_TIMEOUT_SECONDS):
+def _ollama_call(port, path, host, method, payload, timeout):
+    """One model request: ``(answer, "")``, or ``(None, reason)``.
+
+    A success with an empty body, which is how Ollama answers a delete, is ``{}``.
+    """
+
+    # Reaching Ollama is quick or not at all; only its work may take long.
+    connection = http.client.HTTPConnection(
+        host, port, timeout=min(timeout, SOCKET_TIMEOUT_SECONDS))
+    try:
+        try:
+            connection.connect()
+        except OSError:
+            return None, REFUSAL_NO_OLLAMA
+        connection.sock.settimeout(timeout)
+        connection.request(
+            method, path, body=json.dumps(payload, ensure_ascii=True),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        status = response.status
+        raw = response.read(1_048_576)
+    except socket.timeout:
+        return None, f"Ollama did not finish within {timeout / 60:.0f} minutes."
+    except (OSError, http.client.HTTPException):
+        return None, REFUSAL_NO_OLLAMA
+    finally:
+        connection.close()
+    try:
+        answer = json.loads(raw.decode("utf-8")) if raw.strip() else {}
+    except (UnicodeDecodeError, ValueError):
+        answer = None
+    error = answer.get("error") if isinstance(answer, dict) else None
+    if status != 200 or error:
+        return None, f"Ollama refused the action: {str(error or status)[:300]}"
+    if not isinstance(answer, dict):
+        return None, REFUSAL_NO_OLLAMA
+    return answer, ""
+
+
+def _record_model(root, name, changes):
+    """Merge ``changes`` into one model's record and return the record."""
+
+    with _MEASUREMENTS_LOCK:
+        models = read_measurements(root)
+        models[name] = dict(models.get(name, {})) | changes
+        write_json_owner_only(measurements_path(root), {"models": models})
+        return models[name]
+
+
+def start_model_action(root, request, endpoint=None):
+    """Start a model action on its own thread and answer at once.
+
+    The record reads ``running`` until :func:`model_action` ends, then carries its
+    result or the reason it failed. A model already busy starts nothing more.
+    """
+
+    name, verb = request.get("model"), request.get("verb")
+    if not isinstance(name, str) or not name.strip() or verb not in OLLAMA_MODEL_VERBS:
+        return model_action(root, request, endpoint=endpoint)
+    current = read_measurements(root).get(name, {})
+    if current.get("activity") == "running":
+        return {"code": OK, "model": name, "verb": verb, "record": current}
+    record = _record_model(root, name, {"activity": "running", "action": verb, "error": ""})
+
+    def work():
+        try:
+            reply = model_action(root, request, endpoint=endpoint)
+            reason = "" if reply["code"] == OK else reply["reason"]
+        except Exception:  # noqa: BLE001 - a record must never stay "running"
+            reason = "The console could not finish the action."
+        _record_model(root, name, {"activity": "failed" if reason else "", "error": reason})
+
+    threading.Thread(target=work, name="model-action", daemon=True).start()
+    return {"code": OK, "model": name, "verb": verb, "record": record}
+
+
+def close_interrupted_model_actions(root):
+    """An action left ``running`` by a service that stopped did not finish."""
+
+    for name, record in read_measurements(root).items():
+        if isinstance(record, dict) and record.get("activity") == "running":
+            _record_model(root, name, {
+                "activity": "failed", "error": "The console stopped before the action ended.",
+            })
+
+
+def model_action(root, request, endpoint=None, timeout=None):
     """Measure, download or uninstall one local model (`R-OG-13.3`, `R-OG-13.4`).
 
     The three verbs are the clause's own, each acts once, and each needs the
@@ -2753,27 +2845,25 @@ def model_action(root, request, endpoint=None, timeout=SOCKET_TIMEOUT_SECONDS):
         host, port = endpoint
     if loopback_refusal(host) is not None:
         return {"code": BAD_REQUEST, "reason": REFUSAL_EGRESS}
+    if timeout is None:
+        timeout = MODEL_TIMEOUT_SECONDS[verb]
     if verb == "measure":
-        answer = loopback_json(
-            port, "/api/chat", host=host, method="POST", timeout=timeout,
-            payload={
-                "model": name,
-                "stream": False,
-                "messages": [{"role": "user", "content": "list the time"}],
-                "tools": [{
-                    "type": "function",
-                    "function": {
-                        "name": "clock",
-                        "description": "the current time",
-                        "parameters": {"type": "object", "properties": {}},
-                    },
-                }],
-            },
-        )
+        answer, reason = _ollama_call(port, "/api/chat", host, "POST", {
+            "model": name,
+            "stream": False,
+            "messages": [{"role": "user", "content": "list the time"}],
+            "tools": [{
+                "type": "function",
+                "function": {
+                    "name": "clock",
+                    "description": "the current time",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }],
+        }, timeout)
         if answer is None:
-            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
-        tool_calls = ((answer or {}).get("message") or {}).get("tool_calls")
-        native = bool(tool_calls)
+            return {"code": NO_VALUE, "reason": reason}
+        native = bool((answer.get("message") or {}).get("tool_calls"))
         record = {
             "native_tools": native,
             "verdict": OLLAMA_AGENT_VERDICT if native else OLLAMA_DISCUSSION_VERDICT,
@@ -2781,29 +2871,22 @@ def model_action(root, request, endpoint=None, timeout=SOCKET_TIMEOUT_SECONDS):
             "progress": "",
         }
     elif verb == "download":
-        answer = loopback_json(
-            port, "/api/pull", host=host, method="POST", timeout=timeout,
-            payload={"model": name, "stream": False},
-        )
+        answer, reason = _ollama_call(
+            port, "/api/pull", host, "POST", {"model": name, "stream": False}, timeout)
         if answer is None:
-            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
+            return {"code": NO_VALUE, "reason": reason}
         record = {"state": "downloaded", "progress": "unmeasured"}
     else:
-        answer = loopback_json(
-            port, "/api/delete", host=host, method="DELETE", timeout=timeout,
-            payload={"model": name},
-        )
+        answer, reason = _ollama_call(
+            port, "/api/delete", host, "DELETE", {"model": name}, timeout)
         if answer is None:
-            return {"code": NO_VALUE, "reason": REFUSAL_NO_OLLAMA}
+            return {"code": NO_VALUE, "reason": reason}
         record = {"state": "uninstalled"}
-    models = read_measurements(root)
-    models[name] = dict(models.get(name, {})) | record
-    write_json_owner_only(measurements_path(root), {"models": models})
     return {
         "code": OK,
         "model": name,
         "verb": verb,
-        "record": models[name],
+        "record": _record_model(root, name, record),
     }
 
 
@@ -2930,6 +3013,7 @@ class ServiceThread:
             self.stopped.set()
             return
         try:
+            close_interrupted_model_actions(self.root)
             self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
             while not self.stopped.is_set():
                 try:

@@ -1661,6 +1661,21 @@ def measurements(root):
     return models if isinstance(models, dict) else {}
 
 
+def _model_activity(record):
+    """What a model action is doing, or why it failed, in words."""
+
+    state = record.get("activity")
+    verb = str(record.get("action") or "")
+    if state == "running":
+        text = {"measure": "Measuring", "download": "Downloading",
+                "uninstall": "Uninstalling"}.get(verb, "Working")
+        return {"busy": True, "activity": f"{text}\u2026 this can take several minutes."}
+    if state == "failed":
+        return {"busy": False, "activity": mask(
+            f"{verb.capitalize()} failed: {record.get('error') or 'no reason recorded'}")}
+    return {"busy": False, "activity": ""}
+
+
 def ollama(snapshot, measured=None, probe=None):
     """`GET /api/ollama`: the local model card and the delivered selection rule.
 
@@ -1714,6 +1729,7 @@ def ollama(snapshot, measured=None, probe=None):
             "state": mask(record.get("state") or "") or "present",
             "verdict": mask(record.get("verdict") or "") or "not measured",
             "progress": mask(record.get("progress") or ""),
+            **_model_activity(record),
         })
     image = mask(entry.get("image") or "") if entry.get("container") else ""
     return {
@@ -1727,6 +1743,13 @@ def ollama(snapshot, measured=None, probe=None):
         "api": OLLAMA_API_TEXT,
         "models": models,
         "selectable": [model["name"] for model in models if model["selectable"]],
+        # A download of a model not listed yet has no row: it is reported apart.
+        "pending": [
+            {"name": mask(name), **_model_activity(record)}
+            for name, record in sorted(measured.items())
+            if isinstance(record, dict) and record.get("activity")
+            and name not in {model.get("name") for model in listed}
+        ],
         "stop_is_deferred": True,
     }
 
