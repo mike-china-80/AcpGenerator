@@ -875,6 +875,11 @@ def catalogue(root, kind):
     if kind not in backends.CATALOGUE_KINDS:
         raise ValueError("Unknown agent.")
     default = default_model(kind)
+    if kind == "ollama":
+        # The local list is read live: it costs nothing and needs no Refresh.
+        installed = [mask(name) for name in _installed_local_models()]
+        return {"kind": kind, "measured": bool(installed), "models": installed,
+                "source": "Ollama", "read_at": "", "reason": "", "default": default}
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {

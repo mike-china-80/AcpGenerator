@@ -1809,17 +1809,6 @@
    * default is meant to track the chosen agent on every change, not just the
    * page's first render. */
   function fillCatalogue(step, payload) {
-    var list = document.getElementById("models-" + step);
-    if (list) {
-      while (list.firstChild) {
-        list.removeChild(list.firstChild);
-      }
-      (payload.models || []).forEach(function (model) {
-        var option = document.createElement("option");
-        option.value = model;
-        list.appendChild(option);
-      });
-    }
     var slot = document.querySelector('[data-catalogue-for="' + step + '"]');
     if (slot) {
       text(slot, payload.read_at && payload.measured
@@ -1827,9 +1816,38 @@
         : (payload.reason || ""));
     }
     var field = document.querySelector('[data-catalogue-model="' + step + '"]');
-    if (field && payload.default) {
-      field.value = payload.default;
+    if (field) {
+      fillModels(field, payload);
     }
+  }
+
+  /* The model drop-down of one field, rebuilt for the agent just chosen: the catalogue
+   * and the provider's default. A role's list starts on "the step's model". */
+  function fillModels(field, payload) {
+    var models = (payload.models || []).slice();
+    var chosen = payload.default || "";
+    if (chosen && models.indexOf(chosen) === -1) {
+      models.push(chosen);
+    }
+    var role = field.getAttribute("data-role");
+    while (field.firstChild) {
+      field.removeChild(field.firstChild);
+    }
+    function add(value, words) {
+      var option = document.createElement("option");
+      option.value = value;
+      option.textContent = words;
+      field.appendChild(option);
+    }
+    if (role) {
+      add("", "the step's model");
+    } else if (!models.length) {
+      add("", "chosen by the agent");
+    }
+    models.forEach(function (model) {
+      add(model, model);
+    });
+    field.value = role ? "" : chosen;
   }
 
   function loadCatalogue(step, kind) {

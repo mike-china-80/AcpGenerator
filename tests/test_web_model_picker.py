@@ -61,7 +61,8 @@ class ProviderDefaultTests(unittest.TestCase):
     def test_each_of_the_four_agent_kinds_resolves_its_providers_default(self):
         """`R-OG-67.2`: the agent-to-provider map already used for the usage cards."""
 
-        for kind in backends.AGENT_KINDS:
+        # `ollama` has no provider: its default is the first installed model (`R-OG-73.2`).
+        for kind in (k for k in backends.AGENT_KINDS if k != "ollama"):
             with self.subTest(kind=kind):
                 provider = views_json.AGENT_PROVIDER.get(kind)
                 self.assertIsNotNone(provider, f"{kind} has no provider mapping")
@@ -114,8 +115,7 @@ class PickerDefaultFillTests(unittest.TestCase):
         default_kind = views_json.step_agent(None, None, agents=views_json.launch_agents())
         expected = views_json.default_model(default_kind)
         self.assertIn(
-            'id="model-all" data-pair="model" data-catalogue-model="all" list="models-all"'
-            f' value="{expected}"',
+            f'<option value="{expected}" selected>',
             body,
         )
 
@@ -130,12 +130,8 @@ class PickerDefaultFillTests(unittest.TestCase):
         for step, kind in step_agents.items():
             with self.subTest(step=step, kind=kind):
                 expected = views_json.default_model(kind)
-                self.assertIn(
-                    f'id="model-{step}" data-step="{step}" data-choice="model"'
-                    f' data-catalogue-model="{step}" list="models-{step}"'
-                    f' value="{expected}"',
-                    body,
-                )
+                field = body.split(f'<select id="model-{step}"', 1)[1].split("</select>", 1)[0]
+                self.assertIn(f'<option value="{expected}" selected>', field)
 
     def test_consults_picker_fills_with_the_default_agent_s_default(self):
         """`R-OG-72.1`: Consult follows `R-OG-67.2` exactly like Launch's pickers."""
@@ -151,11 +147,8 @@ class PickerDefaultFillTests(unittest.TestCase):
             store.close()
         default_kind = views_json.step_agent(None, None, agents=views_json.launch_agents())
         expected = views_json.default_model(default_kind)
-        self.assertIn(
-            'id="consult-model" data-catalogue-model="consult" list="models-consult"'
-            f' value="{expected}"',
-            body,
-        )
+        field = body.split('<select id="consult-model"', 1)[1].split("</select>", 1)[0]
+        self.assertIn(f'<option value="{expected}" selected>', field)
 
 
 class RejectNotClampTests(unittest.TestCase):

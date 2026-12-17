@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Every model field is a real drop-down again listing all the models (Launch, each step, each role, Consult): since v2.9.4 the pre-filled text field offered only the one model it already held, and the role fields had no list (`R-OG-67.3`). "Measure" no longer reports "The action could not act: ok.".
 - The Ollama page's model actions send the real model name (`qwen4:35b-a3b`, no longer `qwen4%3A35b-a3b`), and the header says Ollama is enabled on every page.
 - The Ollama page's "Measure", "Download" and "Uninstall" work with large models: they no longer give up after 10 seconds, they run in the background while the page shows their state, a delete that answers with an empty body counts as done, and a failure shows what Ollama said.
 - A `review` or `validate` step no longer waits for an approval nobody can give: its prompt sends any question to the Project Lead, the console records the question and answer in the run's decisions file, the `OUTCOME` line is required, and a turn that ends with no structured result runs the same step again instead of `implement`.

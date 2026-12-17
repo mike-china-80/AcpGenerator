@@ -77,7 +77,7 @@ class EncodedNameTests(unittest.TestCase):
         thread.start()
         self.addCleanup(console.server_close)
         self.addCleanup(console.shutdown)
-        with mock.patch.object(server.client, "request", return_value={"code": "ok"}) as sent:
+        with mock.patch.object(server.client, "request", return_value={"code": "ok", "record": {"activity": "running"}}) as sent:
             connection = http.client.HTTPConnection("127.0.0.1", console.server_address[1], timeout=10)
             try:
                 connection.request(
@@ -85,10 +85,13 @@ class EncodedNameTests(unittest.TestCase):
                     body=json.dumps({"verb": "measure", "confirm": True}),
                     headers={"Host": console.authority, "Content-Type": "application/json",
                              "Origin": f"http://{console.authority}"})
-                status = connection.getresponse().status
+                response = connection.getresponse()
+                status, answer = response.status, json.loads(response.read())
             finally:
                 connection.close()
         self.assertEqual(status, 200)
+        # The page reloads on `record`; without it the click reads "could not act: ok".
+        self.assertEqual(answer["record"], {"activity": "running"})
         self.assertEqual(sent.call_args[0][1]["model"], "qwen4:35b-a3b")
 
     def test_the_header_of_another_page_says_ollama_is_enabled(self):

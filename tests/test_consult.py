@@ -329,8 +329,7 @@ class ServedPageTests(unittest.TestCase):
         _status, _headers, body = self.running.get("/consult")
         self.assertIn('<select id="consult-agent" data-catalogue="consult">', body)
         self.assertIn('data-catalogue-model="consult"', body)
-        self.assertIn('list="models-consult"', body)
-        self.assertIn('<datalist id="models-consult">', body)
+        self.assertIn('<select id="consult-model"', body)
 
     def test_the_answer_is_shown_as_text_and_never_as_markup(self):
         store = Store(self.running.root)
