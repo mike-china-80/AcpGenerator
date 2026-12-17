@@ -2234,3 +2234,9 @@ This section replaces the route through OpenCode of R-OG-13.4 for local models: 
   name posted to the route.
 - R-OG-73.6 The header of every page SHALL say "enabled" while Ollama answers. *Check:* a page other
   than the Ollama page, with a stub answering.
+- R-OG-73.7 The console SHALL create its own Ollama container, `acpgen-ollama`, with
+  `tools/ollama_container.sh`: a pinned image, the models in a volume that survives it, the port on
+  loopback only, one request at a time and a compressed context cache. *Check:* the script names the
+  image, the volume and `127.0.0.1:11434`.
+- R-OG-73.8 The agent SHALL give its client the context length Ollama serves the model with.
+  *Check:* the written configuration carries it.

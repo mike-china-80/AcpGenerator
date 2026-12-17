@@ -31,6 +31,9 @@ class AgentTests(unittest.TestCase):
         patcher = mock.patch.object(bridge, "ollama_probe", return_value=PROBE)
         patcher.start()
         self.addCleanup(patcher.stop)
+        context = mock.patch.object(bridge, "ollama_context", return_value=65536)
+        context.start()
+        self.addCleanup(context.stop)
 
     def enter(self, model):
         agent = backends.OllamaAcp(
@@ -44,6 +47,7 @@ class AgentTests(unittest.TestCase):
         self.assertIn('name = "qwen4:35b-a3b"', config)
         self.assertIn('api_base = "http://127.0.0.1:11434/v1"', config)
         self.assertIn("supports_images = true", config)
+        self.assertIn("max_context_length = 65536", config)
         self.assertIn('disabled_tools = ["web_search", "web_fetch"]', config)
 
     def test_no_model_takes_the_first_installed(self):

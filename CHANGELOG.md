@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The console's own Ollama container, `acpgen-ollama` (`tools/ollama_container.sh`), with a compressed context cache; the `ollama` agent tells its client the real context length.
 - Release `v2.9.5` (`R-OG-73`): a local Ollama model is an agent of the console (`ollama`), in Consult, in Launch and as `create ollama`, driven by `vibe-acp` on its own configuration; nothing leaves the machine.
 - A target git project can be added from the Launch page: the console echoes back the resolved local path, refuses a `scheme://` form before resolution, and adds it only on a second, explicit confirmation of that echo; two near-simultaneous additions are serialised so neither is lost (`R-OG-71`).
 - A run's page carries an analysis section naming who was invoked in each phase (`R-OG-68`); the `/map` page replays a chosen run's phases in 3D along the same timeline as the declared flow (`R-OG-69`); and every map and the analysis section state, in one shared sentence, why a run's delegation differed from the declared flow (`R-OG-70`).

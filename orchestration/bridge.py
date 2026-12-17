@@ -1801,6 +1801,23 @@ def _probe_models(reply):
     return rows[:200]
 
 
+def ollama_context(model, host=OLLAMA_HOST, port=OLLAMA_PORT):
+    """The context length Ollama really serves ``model`` with, or ``None``.
+
+    Only the loaded model says it, so it is loaded first (an empty generate), then read.
+    """
+
+    if loopback_json(port, "/api/generate", host=host, method="POST",
+                     payload={"model": model, "stream": False},
+                     timeout=MODEL_TIMEOUT_SECONDS["measure"]) is None:
+        return None
+    loaded = loopback_json(port, "/api/ps", host=host)
+    for row in (loaded or {}).get("models") or []:
+        if row.get("name") == model and isinstance(row.get("context_length"), int):
+            return row["context_length"]
+    return None
+
+
 def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, interval=None):
     """What the Ollama on loopback reports, or ``None`` when it does not answer (`R-OG-35.1`).
 

@@ -90,7 +90,7 @@ class KindTableTests(unittest.TestCase):
     def test_agy_is_a_kind_beside_the_other_three_in_every_table(self):
         """R-OG-61.1."""
 
-        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy"))
+        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy", "ollama"))
         self.assertIn("agy", MODEL_ARGUMENT)
         self.assertIn("agy", CATALOGUE_KINDS)
         self.assertIn("agy", state.RUN_AGENT_KINDS)

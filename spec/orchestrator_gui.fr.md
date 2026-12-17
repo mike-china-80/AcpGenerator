@@ -2275,3 +2275,9 @@ pilotés par `vibe-acp`, déjà un agent de la console.
   simulacre qui répond tard, et un nom encodé envoyé à la route.
 - R-OG-73.6 L'en-tête de chaque page SHALL dire « enabled » tant qu'Ollama répond. *Check* : une
   page autre que la page Ollama, avec un simulacre qui répond.
+- R-OG-73.7 La console SHALL créer son propre conteneur Ollama, `acpgen-ollama`, avec
+  `tools/ollama_container.sh` : une image figée, les modèles dans un volume qui lui survit, le port
+  en boucle locale seulement, une requête à la fois et un cache de contexte compressé. *Check* : le
+  script nomme l'image, le volume et `127.0.0.1:11434`.
+- R-OG-73.8 L'agent SHALL donner à son client la taille de contexte avec laquelle Ollama sert le
+  modèle. *Check* : la configuration écrite la porte.

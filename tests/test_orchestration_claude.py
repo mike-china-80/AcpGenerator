@@ -77,7 +77,7 @@ def drive(program, prompt="hello", model=None, write=False, stopped=lambda: Fals
 class KindTests(unittest.TestCase):
     def test_the_kind_is_offered_beside_the_two_others(self):
         # v2.9.3 (R-OG-61.1) changed this test: `agy` joins the three kinds it listed.
-        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy"))
+        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy", "ollama"))
         self.assertEqual(set(MODEL_ARGUMENT), set(AGENT_KINDS))
 
     def test_without_the_cli_there_is_no_command_and_no_fallback(self):

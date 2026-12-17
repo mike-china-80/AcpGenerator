@@ -35,7 +35,6 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import unquote
 
 from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
@@ -2499,6 +2498,16 @@ def model_options(choices, selected, blank=None):
         for model in choices)
 
 
+def percent_decoded(value):
+    """``value`` with its `%XX` escapes read as UTF-8 (no `urllib` under `orchestration/`)."""
+
+    return re.sub(
+        r"(?:%[0-9A-Fa-f]{2})+",
+        lambda found: bytes.fromhex(found.group(0).replace("%", "")).decode("utf-8", "replace"),
+        value,
+    )
+
+
 def pull_control(gate):
     """Download a model that is not installed yet, by the name typed (`R-OG-60.3`)."""
 
@@ -3837,7 +3846,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
         shell = self._recorded_shell()
         # `R-OG-60.3`: the header says what the Ollama page says, on every page.
-        if bridge.ollama_probe(*self.server.ollama_endpoint) is not None:
+        # Short, and remembered: this server takes one request at a time.
+        if bridge.ollama_probe(*self.server.ollama_endpoint, timeout=0.3, interval=10.0) is not None:
             shell["ollama_state"] = "Enabled"
         return shell
 
@@ -4096,7 +4106,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 request["mode"] = payload.get("mode")
         elif target == "model":
             # The page sends the name percent-encoded: `qwen%3A35b` is `qwen:35b`.
-            request["model"] = unquote(params["name"])
+            request["model"] = percent_decoded(params["name"])
             request["verb"] = payload.get("verb")
         elif target == "consult":
             # `R-OG-59`: the verb and its operands; the console's own address is added here,

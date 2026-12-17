@@ -1122,10 +1122,14 @@ def agy_failure(error):
     return f"agy: {message or 'failed'}"
 
 
-def ollama_vibe_config(model, vision):
+def ollama_vibe_config(model, vision, context=None):
     """The Vibe configuration of one local model: Ollama on loopback and nothing else."""
 
     quoted = json.dumps(model)
+    # Without these, Vibe assumes a larger context than Ollama serves and the start of a
+    # long prompt is dropped without a word.
+    limits = "" if not context else (
+        f"max_context_length = {context}\nauto_compact_threshold = {context * 4 // 5}\n")
     return f"""active_model = "local"
 enable_telemetry = false
 enable_update_checks = false
@@ -1141,7 +1145,7 @@ name = {quoted}
 provider = "ollama"
 alias = "local"
 supports_images = {"true" if vision else "false"}
-"""
+{limits}"""
 
 
 class OllamaAcp(VibeAcp):
@@ -1164,7 +1168,7 @@ class OllamaAcp(VibeAcp):
         self.model_served = None
 
     def __enter__(self):
-        from .bridge import ollama_probe
+        from .bridge import ollama_context, ollama_probe
 
         probe = ollama_probe(interval=0)
         installed = {row["name"]: row for row in (probe or {}).get("models") or []}
@@ -1177,7 +1181,8 @@ class OllamaAcp(VibeAcp):
         home = Path(self.home or Path.home() / ".cache" / "acpgen" / "ollama-vibe") / slug
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.toml").write_text(
-            ollama_vibe_config(model, installed[model].get("vision")), encoding="utf-8")
+            ollama_vibe_config(model, installed[model].get("vision"), ollama_context(model)),
+            encoding="utf-8")
         self.env = dict(os.environ if self.env is None else self.env, VIBE_HOME=str(home))
         self.model_served = model
         return super().__enter__()
