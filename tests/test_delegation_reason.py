@@ -5,6 +5,7 @@ own outcome and source - nothing new is stored, and every caller reads the same 
 """
 
 import inspect
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -15,7 +16,10 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support  # noqa: E402,F401
+from support import web_fixtures as fixtures  # noqa: E402
 from orchestration import delegations  # noqa: E402
+from orchestration.state import Store  # noqa: E402
 from orchestration.web import server  # noqa: E402
 
 
@@ -115,6 +119,51 @@ class SchemaUnchangedTests(unittest.TestCase):
             ["db", "run_id", "phase", "delegator", "target", "started", "outcome", "source"],
         )
         self.assertEqual(signature.parameters["source"].default, "recorded")
+
+
+class WiredIntoEveryRendererTests(unittest.TestCase):
+    """R-OG-70.1/70.4: the sentence is operator-visible, identically, on `/map` (2D and 3D) and on
+    a run's own analysis section (`R-OG-68`) - not just derivable in isolation.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        cls.run_id = cls.running.run_ids[0]
+        store = Store(cls.running.root)
+        try:
+            # "implement"/"team_lead"/"developer" is a declared link (shared with
+            # tests.test_delegations.ServedTests), so this record classifies as "used".
+            delegations.record(store.db, cls.run_id, "implement", "team_lead", "developer",
+                               "2026-12-17T09:00:00+00:00", "answered")
+        finally:
+            store.close()
+        cls.expected = server.explain_difference("used", "answered", "recorded")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_the_map_page_shows_it_in_both_the_2d_and_the_3d_view(self):
+        _status, _headers, body = self.running.get(f"/map?run={self.run_id}")
+        map2d = re.search(r'<div class="map-2d" id="map-2d">(.*?)</div>', body, re.S).group(1)
+        map3d = re.search(r'<div class="map-3d" id="map-3d">(.*?)</div></section>', body, re.S).group(1)
+        self.assertIn(self.expected, map2d)
+        self.assertIn(self.expected, map3d)
+
+    def test_the_run_s_analysis_section_shows_the_identical_sentence(self):
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        section = re.search(r'<section class="card card-analysis".*?</section>', body, re.S).group(0)
+        self.assertIn(self.expected, section)
+
+    def test_no_run_chosen_offers_no_reason_to_disagree_about(self):
+        """The declared-only map (no run) carries no reason sentence at all: there is no
+        delegation to read one from yet (`R-OG-70.3`: nothing is derived beyond what a chosen
+        run's own records carry).
+        """
+
+        _status, _headers, body = self.running.get("/map")
+        self.assertNotIn(self.expected, body)
 
 
 if __name__ == "__main__":

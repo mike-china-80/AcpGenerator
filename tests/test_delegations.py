@@ -181,7 +181,7 @@ class OverlayTests(unittest.TestCase):
             {"phase": "implement", "delegator": "team_lead", "target": "developer"},   # declared, used
             {"phase": "validate", "delegator": "developer", "target": "itso"},         # not declared
         ]
-        shown, classes, counts = server.overlay_flow(self.flow, records)
+        shown, classes, counts, _reasons = server.overlay_flow(self.flow, records)
         used = [n for n, c in classes.items() if c == "used"]
         undeclared = [n for n, c in classes.items() if c == "undeclared"]
         unused = [n for n, c in classes.items() if c == "unused"]
@@ -201,7 +201,7 @@ class OverlayTests(unittest.TestCase):
         """R-OG-64.4: every drawn link is declared or recorded."""
 
         records = [{"phase": "implement", "delegator": "team_lead", "target": "developer"}]
-        shown, classes, _counts = server.overlay_flow(self.flow, records)
+        shown, classes, _counts, _reasons = server.overlay_flow(self.flow, records)
         declared = {(r["phase"], r["from"], r["to"]) for r in self.flow["rows"]}
         recorded = {(r["phase"], r["delegator"], r["target"]) for r in records}
         self.assertEqual(self.drawn_without_basis(shown, classes, declared, recorded), [])

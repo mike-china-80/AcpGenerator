@@ -860,7 +860,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
         + analysis_jump_link()
-        + analysis_block(overlay)
+        + analysis_block(overlay, FLOW["flow"])
         + '<section class="card card-plan">'
         + plan_block(resolved_workspace, run_id)
         + "</section>"
@@ -1050,24 +1050,40 @@ def analysis_jump_link():
     return '<p><a href="#run-analysis">Jump to the analysis of this run: who was invoked</a></p>'
 
 
-def analysis_block(overlay):
+def analysis_block(overlay, flow=None):
     """Who really delegated to whom in this run, stacked below the role pairs (`R-OG-68`).
 
     Reuses :func:`run_overlay`'s own record set and sentence - the same three cases the map
     already tells apart (recorded, reconstructed from a transcript, or no source at all) - rather
-    than re-deriving them a second time (`R-OG-68.3`, `R-OG-68.4`, `R-OG-68.5`).
+    than re-deriving them a second time (`R-OG-68.3`, `R-OG-68.4`, `R-OG-68.5`). ``flow`` is the
+    declared flow (`FLOW["flow"]`); each record is classified against it the same way
+    :func:`overlay_flow` classifies a map row (declared or not) and the matching
+    :func:`explain_difference` sentence (`R-OG-70`) is read into its own "Why" column - the same
+    sentence the map already shows for that link, never a second derivation of it (`R-OG-70.4`).
+    With no flow to classify against, the sentence is :data:`NO_RECORDED_REASON`.
     """
 
     sentence = overlay["sentence"] if overlay is not None else NO_RUN_SENTENCE
     records = overlay["records"] if overlay is not None else []
+    declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]} if flow is not None else None
+
+    def why(record):
+        if declared is None:
+            return NO_RECORDED_REASON
+        key = (record["phase"], record["delegator"], record["target"])
+        classification = "used" if key in declared else "undeclared"
+        return explain_difference(classification, record.get("outcome"), record.get("source"))
+
     rows = "".join(
         "<tr>" + "".join(f"<td>{_escape(record[name])}</td>" for name, _label in ANALYSIS_COLUMNS)
+        + f'<td data-field="analysis-why">{_escape(why(record))}</td>'
         + "</tr>"
         for record in records
     )
     table = (
         "\n<table class=\"analysis\">\n<thead>\n<tr>"
         + "".join(f'<th scope="col">{label}</th>' for _name, label in ANALYSIS_COLUMNS)
+        + '<th scope="col">Why</th>'
         + "</tr>\n</thead>\n<tbody>\n" + rows + "\n</tbody>\n</table>"
         if records else ""
     )
@@ -2642,15 +2658,18 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
 def overlay_flow(flow, records):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
-    Returns ``(flow, classes, counts)``: ``flow`` is a copy that also holds one row per link that
-    was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
-    ``undeclared``; ``counts`` maps a row number to how many records it matched. A record whose
-    role is not a role of the table is drawn on a row named ``unidentified``.
+    Returns ``(flow, classes, counts, reasons)``: ``flow`` is a copy that also holds one row per
+    link that was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
+    ``undeclared``; ``counts`` maps a row number to how many records it matched; ``reasons`` maps a
+    row number to :func:`explain_difference`'s own sentence for that marking (`R-OG-70.4`), read
+    from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
+    - the same single source of truth the 2D map, the 3D player and the analysis section each read.
+    A record whose role is not a role of the table is drawn on a row named ``unidentified``.
     """
 
     out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
     declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
-    classes, counts, extra = {}, {}, {}
+    classes, counts, reasons, extra = {}, {}, {}, {}
     for record in records:
         key = (record["phase"], record["delegator"], record["target"])
         if key in declared:
@@ -2670,9 +2689,12 @@ def overlay_flow(flow, records):
                 classes[number] = "undeclared"
             number = extra[key]
         counts[number] = counts.get(number, 0) + 1
+        reasons.setdefault(
+            number, explain_difference(classes[number], record.get("outcome"), record.get("source")))
     for row in out["rows"]:
         classes.setdefault(row["n"], "unused")
-    return out, classes, counts
+        reasons.setdefault(row["n"], explain_difference("unused"))
+    return out, classes, counts, reasons
 
 
 #: `R-OG-70`: one fixed sentence per `overlay_flow` marking, read at render time - never stored.
@@ -2813,12 +2835,14 @@ def map_geometry(flow):
     return columns, rows, x, MAP_TOP + len(flow["roles"]) * MAP_ROW_HEIGHT + 8
 
 
-def map_svg(flow, current=None, classes=None):
+def map_svg(flow, current=None, classes=None, reasons=None):
     """The 2D map: phases left to right, roles top to bottom, one arrow per declared row.
 
     ``classes`` maps a row number to its overlay class (`R-OG-64.2`); a row without one is drawn as
     declared. The kind is drawn by a dash pattern and an end shape (named in the legend and in the
-    arrow's own title) as well as by a colour class; nothing is told by colour alone.
+    arrow's own title) as well as by a colour class; nothing is told by colour alone. ``reasons``
+    maps a row number to :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`),
+    read into the same arrow title a sighted or assistive-tech reader already finds the kind in.
     """
 
     columns, rows, width, height = map_geometry(flow)
@@ -2849,6 +2873,7 @@ def map_svg(flow, current=None, classes=None):
         y1, y2 = rows[row["from"]], rows[row["to"]]
         draw = KIND_DRAW[row["kind"]]
         overlay = (classes or {}).get(row["n"], "")
+        reason = (reasons or {}).get(row["n"], "")
         direction = 1 if y2 > y1 else -1
         end = y2 - direction * 2
         dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
@@ -2858,7 +2883,8 @@ def map_svg(flow, current=None, classes=None):
             "tick": f'<path class="end tick" d="M{x - 5} {end - direction * 6} l4 {direction * 4} l7 {-direction * 9}"/>',
             "cross": f'<path class="end cross" d="M{x - 4} {end - direction * 10} l8 {direction * 8} m-8 0 l8 {-direction * 8}"/>',
         }[draw["end"]]
-        title = flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+        title = (flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+                 + (f" {reason}" if reason else ""))
         parts.append(
             f'<g class="link kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
             f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" '
@@ -2921,14 +2947,16 @@ MAP3D_LANE_ARC = 0.18
 MAP3D_DEPTH_STEP = 1.0
 
 
-def map_3d(flow, classes=None, models=None):
+def map_3d(flow, classes=None, models=None, reasons=None):
     """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
 
     A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
     second axis the role, and the depth the model the run recorded for that phase (every phase at
     depth 0 when no run is chosen or the run recorded none). Each link is an arc whose bulge is its
     lane in the phase, so links of one phase do not lie on one another. The script only projects
-    these numbers; it adds no node and no link.
+    these numbers; it adds no node and no link. ``reasons`` maps a row number to
+    :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`), read into the same
+    ``<desc>`` the 2D map's own title comes from, so the two never disagree (`R-OG-70.4`).
     """
 
     phases, roles = flow["phases"], flow["roles"]
@@ -2967,6 +2995,7 @@ def map_3d(flow, classes=None, models=None):
             f'<text class="n3-name">{_escape(role)}</text></g>')
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
+        reason = (reasons or {}).get(row["n"], "")
         x1, y1, z1 = point(row["from"], row["phase"])
         x2, y2, z2 = point(row["to"], row["phase"])
         mark = ""
@@ -2982,7 +3011,8 @@ def map_3d(flow, classes=None, models=None):
             f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
             f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
             f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
-            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}</desc>'
+            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}'
+            f'{" " + _escape(reason) if reason else ""}</desc>'
             f'<path d="M0 0"{dash}/>{mark}</g>')
     parts.append("</svg>")
     return "".join(parts)
@@ -3054,10 +3084,10 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
         body = ('<section class="card"><h2>The flow cannot be drawn</h2>'
                 f'<p class="reason">{_escape(error or flowmap.REFUSAL_NO_SECTION)}</p></section>')
     else:
-        classes = counts = words = None
+        classes = counts = words = reasons = None
         shown = flow
         if overlay is not None:
-            shown, classes, counts = overlay_flow(flow, overlay["records"])
+            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"])
             words = {name: label for name, label in OVERLAY_WORDS.items()}
         statement = (
             f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
@@ -3079,8 +3109,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
             + (overlay_legend() if overlay is not None else "")
             + map_3d_controls(shown["phases"] if overlay is not None else None)
-            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None)}</div></section>'
+            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}</div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )
