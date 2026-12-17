@@ -2500,6 +2500,15 @@ def pull_control(gate):
     )
 
 
+def _model_note(model):
+    """The line under a verdict while an action runs or after it failed."""
+
+    if not model.get("activity"):
+        return ""
+    busy = " data-model-busy" if model["busy"] else ""
+    return f'<span class="reason" role="status"{busy}>{_escape(model["activity"])}</span>'
+
+
 def _render_ollama(card, gate, authority, verdict):
     rows = []
     for model in card["models"]:
@@ -2518,7 +2527,7 @@ def _render_ollama(card, gate, authority, verdict):
             f"<td>{_escape(model['size'])}</td>"
             f"<td>{_escape(model['quantization'])}</td>"
             f"<td>{_escape(model['scope'])}</td>"
-            f"<td>{_escape(model['verdict'])}</td>"
+            f"<td>{_escape(model['verdict'])}{_model_note(model)}</td>"
             f'<td class="model-actions">{controls}</td>'
             "</tr>"
         )
@@ -2555,6 +2564,7 @@ def _render_ollama(card, gate, authority, verdict):
         '<p class="note">Uninstall deletes the model from this machine; Measure and the '
         "other actions change nothing on disk.</p>"
         + pull_control(gate)
+        + "".join(f"<p>{_escape(row['name'])} {_model_note(row)}</p>" for row in card["pending"])
         + '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
         "<p>A model that answers with a native tool call can serve agent runs through "

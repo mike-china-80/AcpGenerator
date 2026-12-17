@@ -1275,6 +1275,11 @@
     announce(["The provider action answered " + reply.code + "."]);
   }
 
+  /* A model action runs on after its reply: the page is read again until none is busy. */
+  if (document.querySelector("[data-model-busy]")) {
+    window.setTimeout(function () { window.location.reload(); }, 5000);
+  }
+
   function reportModel(reply) {
     var slot = document.getElementById("model-result");
     if (reply.code === "ok" && reply.record) {
@@ -1284,7 +1289,8 @@
       return;
     }
     if (slot) {
-      text(slot, "The action could not act: " + (reply.error || reply.code) + ".");
+      text(slot, "The action could not act: " +
+        String(reply.error || reply.code).replace(/\.+$/, "") + ".");
     }
     announce(["The model action answered " + reply.code + "."]);
   }
