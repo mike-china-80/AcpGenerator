@@ -91,3 +91,8 @@ No scope was added beyond this run's own approved plan and the already-authorize
 the two lines above are a defect fix inside `R-OG-69`, the kind rule 10 and AGENTS.md's "a defect
 that implement can fix still fails review" ask for, not a new feature. Full suite re-run after
 both fixes: see the commit message for the count.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 6 returns:
+Blocking defect: R-OG-70's explain_difference() is implemented and unit-tested in isolation but never called from map_svg, map_3d, or analysis_block — no operator-visible surface shows why a run differed, so R-OG-70.1/.2/.4 are unmet. Everything else (R-OG-67.1-4, 68, 69.1-4/.7/.8, 71, 72, R-OG-58.6 header) verified implemented and genuinely tested by independent tester/ITSO subagents; ITSO found no blocking security issues. Secondary non-blocking gap: R-OG-67.5 has no regression test. This session's plan-mode restriction blocked all test/browser execution and all file writes (no exit tool, no approval surface), so findings could not be committed to the decisions file as required — no file was modified this turn.
