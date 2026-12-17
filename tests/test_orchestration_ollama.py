@@ -91,6 +91,26 @@ class EncodedNameTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(sent.call_args[0][1]["model"], "qwen4:35b-a3b")
 
+    def test_the_header_of_another_page_says_ollama_is_enabled(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name) / "state"
+        seeder.seed(root, runs=1, running=False, questions=False)
+        console = server.build_server(root, 0, allow_degraded=True)
+        thread = threading.Thread(target=console.serve_forever, daemon=True)
+        with mock.patch.object(bridge, "ollama_probe", return_value=PROBE):
+            thread.start()
+            self.addCleanup(console.server_close)
+            self.addCleanup(console.shutdown)
+            connection = http.client.HTTPConnection("127.0.0.1", console.server_address[1], timeout=10)
+            try:
+                connection.request("GET", "/consult", headers={"Host": console.authority})
+                body = connection.getresponse().read().decode("utf-8")
+            finally:
+                connection.close()
+        self.assertIn("Ollama enabled", body)
+        self.assertIn('<option value="ollama"', body)
+
 
 if __name__ == "__main__":
     unittest.main()

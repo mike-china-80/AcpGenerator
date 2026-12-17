@@ -824,7 +824,8 @@ def launch_agents():
         rows.append((
             kind,
             command is not None,
-            "" if command is not None else f"the {kind} executable is not on PATH",
+            "" if command is not None else
+            f"the {'vibe-acp' if kind == 'ollama' else kind} executable is not on PATH",
         ))
     return rows
 
