@@ -1923,6 +1923,7 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 /* v2.9.4 (R-OG-69): playback of a chosen run along the existing phase axis. */
 .map-3d-playback { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
+.flow-3d[hidden] { display: none !important; }
 .flow-3d [hidden] { display: none; }
 .flow-3d .n3 circle { fill: currentColor; }
 .flow-3d .n3 text { fill: currentColor; }

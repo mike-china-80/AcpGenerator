@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `review` or `validate` step no longer waits for an approval nobody can give: its prompt sends any question to the Project Lead, the console records the question and answer in the run's decisions file, the `OUTCOME` line is required, and a turn that ends with no structured result runs the same step again instead of `implement`.
 - The console no longer crashes on a stream record whose `message` is plain text, and imports again on Windows (`fcntl` is loaded only on Linux).
 - The web header no longer crushes the project and phase into letter fragments: from 1440 px it takes two clean rows, and the search and theme fields are no longer cut at 390 and 1024 px (`R-OG-58.1`).
+- "Show the 3D view" on `/map` (`R-OG-69`) actually shows it: the toggle set the `hidden` property on an `<svg>`, which Chrome does not reflect onto the attribute, so the view never opened; and the `<svg>` itself stayed laid out at full size with overlapping node labels while `hidden`, because an author CSS rule outranked the user-agent's `[hidden]` rule, the same cascade bug already patched once for `.card-consult`/`.card-launch` buttons. Found by rendering `/map` in a real browser, not by the unit suite.
 
 ### Added
 

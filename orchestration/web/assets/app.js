@@ -2548,7 +2548,10 @@
     var show3d = function (on) {
       var flat = document.getElementById("map-2d");
       if (flat) { flat.hidden = on; }
-      scene.hidden = !on;
+      /* `scene` is an <svg>: Chrome does not reflect the `hidden` IDL property onto an SVG
+       * element's attribute, so a plain property assignment here would silently never hide or
+       * show it. `toggleAttribute` acts on the attribute directly and works on both. */
+      scene.toggleAttribute("hidden", !on);
       Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
         function (button) { button.hidden = !on; });
       var button3 = document.getElementById("view-3d");

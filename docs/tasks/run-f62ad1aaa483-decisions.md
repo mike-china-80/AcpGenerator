@@ -53,3 +53,41 @@ this branch and are not a review finding.
   asks the Project Lead instead of the console, the question and answer are recorded here, and a
   turn with no structured result runs the same step again.
 - `tests/test_missing_result_retry.py`, `CHANGELOG.md`: their tests and entries.
+
+## D15: this implement invocation found the plan already delivered; one browser-only defect fixed, one recorded as a reservation
+
+This step was entered a second time on an existing invocation of `implement` for this run. By the
+time it started, `git log` already showed sections 67-72 (Tasks 0, B, C, D, A, E) committed
+through `420c861`, the CHANGELOG's "Added" section already named every `R-OG-67`..`R-OG-72`
+clause, and the operator-authorized console fixes above were already committed at `a38dd2d` -
+confirmed by reading `docs/tasks/run-f62ad1aaa483-decisions.md` (D1-D14) and the plan/plan-review
+files before touching anything, rather than re-implementing work already on the branch.
+
+The operator's request for this run also asks, verbatim, to check each changed page from a WSL
+console copy on a free port and open the PNGs. That verification was re-run anyway (not merely
+read from D14's earlier record), from a fresh `git archive HEAD` copy served on port `18420`
+(confirmed free, never the operator's own `8765`), seeded via `tests/support/seed_orchestration`,
+screenshotted with Playwright/Chromium. It found a real defect R-OG-69's own task note had flagged
+as an exposure (`docs/tasks/v2.9.4-3d-playback.md`, "no automated check drives a real browser
+frame"): `/map`'s 3D view both reserved ~700px of dead space with garbled overlapping labels while
+supposedly `hidden`, and could not be opened at all from its own button, for two independent
+reasons - `.flow-3d { display: block }` out-ranking the user-agent's `[hidden]` rule (the same
+cascade class as D13's `.card-launch button[hidden]`), and `scene.hidden = !on` being a silent
+no-op because Chrome does not reflect the `hidden` IDL property onto an `<svg>` element's
+attribute. Both are fixed in `orchestration/web/assets/app.css` and `app.js`; the fix is reversible
+single-line-each, directly affects an `R-OG-69` clause this release delivers, and was verified
+visually before and after in the same browser pass, per `docs/tasks/v2.9.4-3d-playback.md`.
+
+**Reservation, not fixed:** `patchMap()`'s own `svg.hidden = map.nodes.length === 0` in `app.js`
+(the Home/Runs page's "Agent Activity Map", pre-existing since `v2.9.3`, `R-OG-63`/`R-OG-64`, not
+one of this run's six tasks) carries the identical `hidden`-on-`<svg>` no-op. Server-rendered
+markup is unaffected (it sets the attribute directly), so this only misfires on a live auto-refresh
+transition where the node count crosses zero while the page is open - narrower and lower severity
+than the `/map` defect above, and outside "sections 67-72 and nothing else." Renumbered `RS-565`:
+owner `developer`/`ui_designer` on a future run touching that map, reopens if an operator reports
+the activity map failing to hide or show itself after an auto-refresh.
+
+No scope was added beyond this run's own approved plan and the already-authorized console fixes:
+the two lines above are a defect fix inside `R-OG-69`, the kind rule 10 and AGENTS.md's "a defect
+that implement can fix still fails review" ask for, not a new feature. Full suite re-run after
+both fixes: see the commit message for the count.
