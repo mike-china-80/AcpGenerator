@@ -120,6 +120,7 @@ ROUTE_TABLE = (
     ("/api/ollama/models/{name}/action", ("POST",), "mutate:model", JSON_TYPE),
     ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
     ("/api/consult", ("POST",), "mutate:consult", JSON_TYPE),
+    ("/api/projects", ("POST",), "mutate:project", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -427,9 +428,9 @@ NAV_ITEMS = (
 REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 
 # A detail page marks its own section in the navigation.
-# `R-OG-58.6` keeps the navigation as it is, so a consultation is reached from the Launch page.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles",
-               "/consult": "/launch", "/consult/{id}": "/launch"}
+# `R-OG-58.6` keeps the navigation as it is: Consult has no nav item. Its current-page
+# marking now comes from the footer's Consult link (`R-OG-72.2`), not from this table.
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
@@ -649,7 +650,7 @@ def render_document(template, current, main, aside=""):
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
         .replace("{{MAIN}}", main)
-        .replace("{{ASIDE}}", aside)
+        .replace("{{ASIDE}}", consult_link(current) + aside)
     )
 
 
@@ -818,12 +819,16 @@ def tasks_block(run, tasks):
     )
 
 
-def render_run_page(store, run_id, authority, verdict, workspace=None):
+def render_run_page(store, run_id, authority, verdict, workspace=None, root=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
     detail = run_payload(store, run_id)
     run = detail["run"]
     rows = step_rows(run_id, detail["steps"])
+    resolved_workspace = workspace if workspace is not None else REPO_ROOT
+    # `R-OG-68`: the same three-case record `/map` already tells apart (recorded, reconstructed
+    # from a transcript, or no source at all), read once more for this run's own page.
+    overlay = run_overlay(store, root, run_id, flowmap.profile_ids(resolved_workspace)) if root else None
     # Brief "daily tasks": reading why a step failed is one link, first in `main`
     # (R2 "selected node": the failed node is the one to open). The slot is always
     # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
@@ -854,8 +859,10 @@ def render_run_page(store, run_id, authority, verdict, workspace=None):
         + inspection_block(run, detail)
         + tasks_block(store.run(run_id), detail["tasks"])
         + role_pairs_block(detail)
+        + analysis_jump_link()
+        + analysis_block(overlay, FLOW["flow"])
         + '<section class="card card-plan">'
-        + plan_block(workspace if workspace is not None else REPO_ROOT, run_id)
+        + plan_block(resolved_workspace, run_id)
         + "</section>"
         + questions_line(run_id, detail["open_questions"])
         + '<section class="card card-control">'
@@ -1028,6 +1035,63 @@ def role_pairs_block(detail):
         "</tr>\n</thead>\n<tbody>\n"
         + "\n".join(rows)
         + "\n</tbody>\n</table>"
+    )
+
+
+ANALYSIS_COLUMNS = (
+    ("phase", "Phase"), ("delegator", "Delegator"), ("target", "Role"),
+    ("started", "Started"), ("outcome", "Outcome"), ("source", "Source"),
+)
+
+
+def analysis_jump_link():
+    """The in-page link to the analysis section, served right before it (`R-OG-68.1`)."""
+
+    return '<p><a href="#run-analysis">Jump to the analysis of this run: who was invoked</a></p>'
+
+
+def analysis_block(overlay, flow=None):
+    """Who really delegated to whom in this run, stacked below the role pairs (`R-OG-68`).
+
+    Reuses :func:`run_overlay`'s own record set and sentence - the same three cases the map
+    already tells apart (recorded, reconstructed from a transcript, or no source at all) - rather
+    than re-deriving them a second time (`R-OG-68.3`, `R-OG-68.4`, `R-OG-68.5`). ``flow`` is the
+    declared flow (`FLOW["flow"]`); each record is classified against it the same way
+    :func:`overlay_flow` classifies a map row (declared or not) and the matching
+    :func:`explain_difference` sentence (`R-OG-70`) is read into its own "Why" column - the same
+    sentence the map already shows for that link, never a second derivation of it (`R-OG-70.4`).
+    With no flow to classify against, the sentence is :data:`NO_RECORDED_REASON`.
+    """
+
+    sentence = overlay["sentence"] if overlay is not None else NO_RUN_SENTENCE
+    records = overlay["records"] if overlay is not None else []
+    declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]} if flow is not None else None
+
+    def why(record):
+        if declared is None:
+            return NO_RECORDED_REASON
+        key = (record["phase"], record["delegator"], record["target"])
+        classification = "used" if key in declared else "undeclared"
+        return explain_difference(classification, record.get("outcome"), record.get("source"))
+
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{_escape(record[name])}</td>" for name, _label in ANALYSIS_COLUMNS)
+        + f'<td data-field="analysis-why">{_escape(why(record))}</td>'
+        + "</tr>"
+        for record in records
+    )
+    table = (
+        "\n<table class=\"analysis\">\n<thead>\n<tr>"
+        + "".join(f'<th scope="col">{label}</th>' for _name, label in ANALYSIS_COLUMNS)
+        + '<th scope="col">Why</th>'
+        + "</tr>\n</thead>\n<tbody>\n" + rows + "\n</tbody>\n</table>"
+        if records else ""
+    )
+    return (
+        '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
+        '<h2 id="analysis-title">Analysis: who was invoked</h2>'
+        f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
+        + table + "</section>"
     )
 
 
@@ -1315,11 +1379,15 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # value outside the list.
         kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
-        models = measured["models"] if measured else []
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
+        # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
+        # default, and the list it may be chosen from is that default together with
+        # whatever catalogue was measured - never empty, never a value outside the list.
+        step_default = views_json.default_model(kind)
+        step_choices = views_json.model_choices(root, kind)
         step_rows = "".join(
             f'<option value="{_escape(model)}"></option>'
-            for model in models
+            for model in step_choices
         )
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
@@ -1332,8 +1400,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f"{agent_options(kind)}</select></p>"
             f'<p><label for="model-{_escape(step)}">Model</label> '
             f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-choice="model" list="models-{_escape(step)}"'
-            f' value="{_escape(models[0]) if len(models) == 1 else ""}"></p>'
+            f' data-choice="model" data-catalogue-model="{_escape(step)}"'
+            f' list="models-{_escape(step)}"'
+            f' value="{_escape(step_default)}"></p>'
             f'<datalist id="models-{_escape(step)}">{step_rows}</datalist>'
             f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
@@ -1360,10 +1429,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     )
     default_kind = views_json.step_agent(None, None, agents=agents)
     default_catalogue = views_json.catalogue(root, default_kind) if (default_kind and root) else None
-    default_models = default_catalogue["models"] if default_catalogue else []
     default_read = (default_catalogue["read_at"]
                     if default_catalogue and default_catalogue["measured"] else "")
-    default_value = default_models[0] if len(default_models) == 1 else ""
+    # `R-OG-67.2`/`R-OG-67.3`: filled with the agent's provider's default, offered from
+    # that default together with whatever catalogue was measured.
+    default_value = views_json.default_model(default_kind)
+    default_choices = views_json.model_choices(root, default_kind)
     pair_field = (
         '<fieldset class="agent-pair" id="agent-pair">'
         "<legend>Agent and model</legend>"
@@ -1381,11 +1452,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         )
         + "</select></p>"
         '<p><label for="model-all">Model</label> '
-        '<input type="text" id="model-all" data-pair="model" list="models-all"'
+        '<input type="text" id="model-all" data-pair="model" data-catalogue-model="all"'
+        ' list="models-all"'
         f' value="{_escape(default_value)}"'
         f' placeholder="chosen by {_escape(default_kind or "the agent")}"></p>'
         f'<datalist id="models-all">'
-        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_models)
+        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_choices)
         + "</datalist>"
         '<p class="catalogue" data-catalogue-for="all">'
         + (
@@ -1492,6 +1564,18 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             for path in (_listed_projects(root))
         )
         + "</select></p>"
+        # `R-OG-71.1`: a local path only, echoed back before it is added, and added
+        # only on a second, explicit confirmation of that echo - never the shared
+        # `dialog_block()`, reserved for destructive run-control verbs.
+        '<p><label for="project-path">Add a target git project</label> '
+        '<input type="text" id="project-path" placeholder="/path/to/repository"></p>'
+        '<p class="card-action"><button type="button" class="project" id="project-preview" '
+        'data-action="preview" data-scope="project" data-route="/api/projects">List this path'
+        '</button> '
+        '<button type="button" class="project" id="project-add" data-action="add" '
+        'data-scope="project" data-route="/api/projects" hidden>Add this project</button></p>'
+        '<div class="summary" id="project-listing" role="status" aria-live="polite" hidden></div>'
+        '<p id="project-result" class="result" role="status"></p>'
         # `R-OG-23.2`: the number of developers working at once; empty means the default.
         '<p><label for="launch-max-parallel">Developers at once</label> '
         f'<input type="number" id="launch-max-parallel" min="1" value="{LAUNCH_MAX_PARALLEL}"></p>'
@@ -1515,7 +1599,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # `R-OG-60.1`: `Advanced` comes before the summary and the control that launches.
         + launch_summary(steps_text, {"max_parallel": LAUNCH_MAX_PARALLEL},
                          full=agents_without_allowance(agents, readings), used={default_kind})
-        + launch_button + consult_link()
+        + launch_button
         + (
             ""
             if measured else
@@ -1684,9 +1768,16 @@ CONSULT_LEDE = (
     "in a scratch folder in its read-only mode and writes nothing in the checkout; its answer "
     "is kept as text and nothing in it is run."
 )
-def consult_link():
-    return ('<p class="note"><a id="consult-link" href="/consult">Consult a model about the '
-            "console</a></p>")
+def consult_link(current=None):
+    """The one link to Consult, first in the footer of every page (`R-OG-72.2`).
+
+    Marked `aria-current="page"` only on `/consult` itself - never on `/consult/{id}`, which is a
+    consultation's own record, not the form this link opens.
+    """
+
+    marker = ' aria-current="page"' if current == "/consult" else ""
+    return (f'<p class="note"><a id="consult-link" href="/consult"{marker}>Consult a model about '
+            "the console</a></p>")
 
 
 def render_consult_page(store, authority, verdict, root=None, service=None):
@@ -1696,7 +1787,12 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
 
     agents = views_json.launch_agents()
     default_kind = views_json.step_agent(None, None, agents=agents)
-    models = (views_json.launch_models(default_kind)[0] or []) if default_kind else []
+    # `R-OG-72.1`: Consult's picker follows R-OG-67.2/67.3 exactly like Launch's and the
+    # per-step pickers - the same `default_model`/`model_choices` functions, not a second
+    # derivation (`launch_models` alone would always be empty: `available_models` is `None`
+    # on this host).
+    default_value = views_json.default_model(default_kind)
+    models = views_json.model_choices(root, default_kind) if default_kind else []
     agent_options = "".join(
         f'<option value="{_escape(name)}"' + ("" if available else " disabled")
         + (" selected" if name == default_kind and available else "")
@@ -1724,11 +1820,12 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         f'<p class="lede">{_escape(CONSULT_LEDE)}</p>'
         '<fieldset class="consult-form" id="consult-form"><legend>Question</legend>'
         '<p><label for="consult-agent">Agent</label> '
-        f'<select id="consult-agent">{agent_options}</select></p>'
+        f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
-        '<input type="text" id="consult-model" list="consult-models" value="" '
+        f'<input type="text" id="consult-model" data-catalogue-model="consult"'
+        f' list="models-consult" value="{_escape(default_value)}" '
         f'placeholder="chosen by {_escape(default_kind or "the agent")}">'
-        '<datalist id="consult-models">'
+        '<datalist id="models-consult">'
         + "".join(f'<option value="{_escape(model)}"></option>' for model in models)
         + "</datalist></p>"
         '<p><label for="consult-question">Question</label> '
@@ -2561,15 +2658,18 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
 def overlay_flow(flow, records):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
-    Returns ``(flow, classes, counts)``: ``flow`` is a copy that also holds one row per link that
-    was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
-    ``undeclared``; ``counts`` maps a row number to how many records it matched. A record whose
-    role is not a role of the table is drawn on a row named ``unidentified``.
+    Returns ``(flow, classes, counts, reasons)``: ``flow`` is a copy that also holds one row per
+    link that was used and not declared; ``classes`` maps a row number to ``used``, ``unused`` or
+    ``undeclared``; ``counts`` maps a row number to how many records it matched; ``reasons`` maps a
+    row number to :func:`explain_difference`'s own sentence for that marking (`R-OG-70.4`), read
+    from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
+    - the same single source of truth the 2D map, the 3D player and the analysis section each read.
+    A record whose role is not a role of the table is drawn on a row named ``unidentified``.
     """
 
     out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
     declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
-    classes, counts, extra = {}, {}, {}
+    classes, counts, reasons, extra = {}, {}, {}, {}
     for record in records:
         key = (record["phase"], record["delegator"], record["target"])
         if key in declared:
@@ -2589,9 +2689,73 @@ def overlay_flow(flow, records):
                 classes[number] = "undeclared"
             number = extra[key]
         counts[number] = counts.get(number, 0) + 1
+        reasons.setdefault(
+            number, explain_difference(classes[number], record.get("outcome"), record.get("source")))
     for row in out["rows"]:
         classes.setdefault(row["n"], "unused")
-    return out, classes, counts
+        reasons.setdefault(row["n"], explain_difference("unused"))
+    return out, classes, counts, reasons
+
+
+#: `R-OG-70`: one fixed sentence per `overlay_flow` marking, read at render time - never stored.
+#: `"unused"` names no delegation, so it carries no outcome; `"used"`/`"undeclared"` each pair with
+#: one of `delegations.OUTCOMES`. Keyed by `(classification, outcome)` so the set stays literal
+#: and finite rather than generated prose.
+DIFFERENCE_SENTENCES = {
+    ("unused", None): (
+        "This link is declared, but no delegation in this run used it: the phase it belongs to "
+        "ran without it."
+    ),
+    ("used", "answered"): (
+        "This link is declared, and the delegation it describes happened and was answered."
+    ),
+    ("used", "failed"): (
+        "This link is declared, and the delegation it describes happened but failed."
+    ),
+    ("used", "never answered"): (
+        "This link is declared, and the delegation it describes started but never answered."
+    ),
+    ("undeclared", "answered"): (
+        "This delegation happened and was answered, but the flow table does not declare this link."
+    ),
+    ("undeclared", "failed"): (
+        "This delegation happened and failed, but the flow table does not declare this link."
+    ),
+    ("undeclared", "never answered"): (
+        "This delegation started and never answered, and the flow table does not declare this "
+        "link either."
+    ),
+}
+#: `R-OG-70.2`: the one sentence a marking resolves to when its outcome or source give nothing to
+#: reason from - never blank, never one of `DIFFERENCE_SENTENCES`.
+NO_RECORDED_REASON = (
+    "No recorded reason: this run's own records give nothing to read this difference from."
+)
+#: The delegation record's own `source` values (`delegations.py`'s `SCHEMA` CHECK), named here so
+#: `explain_difference` can tell a usable source from a missing or malformed one without a second
+#: literal copy of the constraint.
+DELEGATION_SOURCES = ("recorded", "transcript")
+
+
+def explain_difference(classification, outcome=None, source=None):
+    """One fixed sentence for one `overlay_flow` marking (`R-OG-70`).
+
+    `classification` is `overlay_flow`'s own `"used"`, `"unused"` or `"undeclared"`; `outcome` and
+    `source` are the matching delegation's own fields (`delegations.OUTCOMES`,
+    :data:`DELEGATION_SOURCES`) - `None` when the marking is `"unused"`, which names no delegation
+    to read them from. Every call with the same arguments returns the same literal sentence: this
+    is the one place the 2D map, the 3D player and the run analysis section (`R-OG-68`) each read
+    it from, so none of them can drift from the others (`R-OG-70.4`). No field or column is read or
+    written beyond what `overlay_flow` and `delegations.rows` already carry (`R-OG-70.3`).
+    """
+
+    if classification == "unused":
+        return DIFFERENCE_SENTENCES[("unused", None)]
+    if classification in ("used", "undeclared") and outcome in delegations.OUTCOMES and (
+        source in DELEGATION_SOURCES
+    ):
+        return DIFFERENCE_SENTENCES[(classification, outcome)]
+    return NO_RECORDED_REASON
 
 
 def run_overlay(store, root, run_id, roles):
@@ -2671,12 +2835,14 @@ def map_geometry(flow):
     return columns, rows, x, MAP_TOP + len(flow["roles"]) * MAP_ROW_HEIGHT + 8
 
 
-def map_svg(flow, current=None, classes=None):
+def map_svg(flow, current=None, classes=None, reasons=None):
     """The 2D map: phases left to right, roles top to bottom, one arrow per declared row.
 
     ``classes`` maps a row number to its overlay class (`R-OG-64.2`); a row without one is drawn as
     declared. The kind is drawn by a dash pattern and an end shape (named in the legend and in the
-    arrow's own title) as well as by a colour class; nothing is told by colour alone.
+    arrow's own title) as well as by a colour class; nothing is told by colour alone. ``reasons``
+    maps a row number to :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`),
+    read into the same arrow title a sighted or assistive-tech reader already finds the kind in.
     """
 
     columns, rows, width, height = map_geometry(flow)
@@ -2707,6 +2873,7 @@ def map_svg(flow, current=None, classes=None):
         y1, y2 = rows[row["from"]], rows[row["to"]]
         draw = KIND_DRAW[row["kind"]]
         overlay = (classes or {}).get(row["n"], "")
+        reason = (reasons or {}).get(row["n"], "")
         direction = 1 if y2 > y1 else -1
         end = y2 - direction * 2
         dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
@@ -2716,7 +2883,8 @@ def map_svg(flow, current=None, classes=None):
             "tick": f'<path class="end tick" d="M{x - 5} {end - direction * 6} l4 {direction * 4} l7 {-direction * 9}"/>',
             "cross": f'<path class="end cross" d="M{x - 4} {end - direction * 10} l8 {direction * 8} m-8 0 l8 {-direction * 8}"/>',
         }[draw["end"]]
-        title = flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+        title = (flowmap.sentence(row) + (f" ({overlay})" if overlay else "")
+                 + (f" {reason}" if reason else ""))
         parts.append(
             f'<g class="link kind-{row["kind"].replace(" ", "-")}{" " + overlay if overlay else ""}" '
             f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" '
@@ -2779,14 +2947,16 @@ MAP3D_LANE_ARC = 0.18
 MAP3D_DEPTH_STEP = 1.0
 
 
-def map_3d(flow, classes=None, models=None):
+def map_3d(flow, classes=None, models=None, reasons=None):
     """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
 
     A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
     second axis the role, and the depth the model the run recorded for that phase (every phase at
     depth 0 when no run is chosen or the run recorded none). Each link is an arc whose bulge is its
     lane in the phase, so links of one phase do not lie on one another. The script only projects
-    these numbers; it adds no node and no link.
+    these numbers; it adds no node and no link. ``reasons`` maps a row number to
+    :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`), read into the same
+    ``<desc>`` the 2D map's own title comes from, so the two never disagree (`R-OG-70.4`).
     """
 
     phases, roles = flow["phases"], flow["roles"]
@@ -2825,6 +2995,7 @@ def map_3d(flow, classes=None, models=None):
             f'<text class="n3-name">{_escape(role)}</text></g>')
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
+        reason = (reasons or {}).get(row["n"], "")
         x1, y1, z1 = point(row["from"], row["phase"])
         x2, y2, z2 = point(row["to"], row["phase"])
         mark = ""
@@ -2840,13 +3011,21 @@ def map_3d(flow, classes=None, models=None):
             f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
             f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
             f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
-            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}</desc>'
+            f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}'
+            f'{" " + _escape(reason) if reason else ""}</desc>'
             f'<path d="M0 0"{dash}/>{mark}</g>')
     parts.append("</svg>")
     return "".join(parts)
 
 
-def map_3d_controls():
+def map_3d_controls(phases=None):
+    """The 3D view's own controls: turn/zoom/view always, playback only with a run chosen (`R-OG-69.1`).
+
+    ``phases`` is the chosen run's phase order (``None`` or empty for the declared-only map), so the
+    playback control (step, scrub, play/pause) is omitted outright rather than rendered disabled -
+    nothing for the script to wire up when no run is there to replay.
+    """
+
     buttons = (
         ("view-3d", "Show the 3D view", "view"),
         ("view-2d", "Show the 2D map", "view"),
@@ -2859,12 +3038,27 @@ def map_3d_controls():
         ("view-back", "Back to front", "turn"),
         ("view-reset", "Reset the view", "turn"),
     )
+    playback = ""
+    if phases:
+        last = len(phases) - 1
+        playback = (
+            '<span class="map-3d-playback" id="map-3d-playback" data-map3d="play" hidden'
+            f' data-phases="{_escape(",".join(phases))}">'
+            '<button type="button" id="map-3d-step-back">Earlier phase</button>'
+            f'<input type="range" id="map-3d-scrub" min="0" max="{last}" value="{last}" step="1"'
+            ' aria-label="Phase shown by the 3D view">'
+            '<button type="button" id="map-3d-step-forward">Later phase</button>'
+            '<button type="button" id="map-3d-play" aria-pressed="false">Play</button>'
+            f'<output id="map-3d-phase-label" for="map-3d-scrub">{_escape(phases[-1])}</output>'
+            "</span>"
+        )
     return ('<p class="map-3d-controls" id="map-3d-controls">'
             + " ".join(
                 f'<button type="button" id="{ident}" data-map3d="{group}"'
                 + (' aria-pressed="true"' if ident == "view-2d" else (' aria-pressed="false"' if ident == "view-3d" else ""))
                 + (" hidden" if group != "view" else "") + f">{_escape(label)}</button>"
                 for ident, label, group in buttons)
+            + playback
             + '</p><div class="card-note" id="node-detail" role="status" aria-live="polite" hidden></div>')
 
 
@@ -2890,10 +3084,10 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
         body = ('<section class="card"><h2>The flow cannot be drawn</h2>'
                 f'<p class="reason">{_escape(error or flowmap.REFUSAL_NO_SECTION)}</p></section>')
     else:
-        classes = counts = words = None
+        classes = counts = words = reasons = None
         shown = flow
         if overlay is not None:
-            shown, classes, counts = overlay_flow(flow, overlay["records"])
+            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"])
             words = {name: label for name, label in OVERLAY_WORDS.items()}
         statement = (
             f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
@@ -2914,9 +3108,9 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + statement
             + map_filters(shown, runs, overlay["id"] if overlay else None) + map_legend()
             + (overlay_legend() if overlay is not None else "")
-            + map_3d_controls()
-            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None)}</div></section>'
+            + map_3d_controls(shown["phases"] if overlay is not None else None)
+            + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}</div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )
@@ -3763,7 +3957,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 elif target == "run":
                     body = render_run_page(
                         store, params["id"], self.server.authority, self.server.verdict,
-                        workspace=self.server.workspace,
+                        workspace=self.server.workspace, root=self.server.root,
                     )
                 elif target == "transcript":
                     body = render_transcript_page(
@@ -3885,6 +4079,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # explicit Refresh. The kind is the path's own segment.
             request["kind"] = params["id"]
             request["verb"] = payload.get("verb") or "refresh"
+        elif target == "project":
+            # `R-OG-71.1`: the verb, the typed path and, on the confirming call, the
+            # digest of the echo the operator read.
+            request["verb"] = payload.get("verb")
+            request["path"] = payload.get("path")
+            if "digest" in payload:
+                request["digest"] = payload.get("digest")
         else:
             request["spec"] = payload.get("spec")
             request["phase"] = payload.get("phase", "dev")
@@ -3930,7 +4131,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # service did not answer is absent, so a page never reads a guessed
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
-                        "catalogue", "kind", "run", "phase", "plan", "consultation"):
+                        "catalogue", "kind", "run", "phase", "plan", "consultation",
+                        "preview", "project"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

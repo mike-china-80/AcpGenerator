@@ -13,10 +13,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A `review` or `validate` step no longer waits for an approval nobody can give: its prompt sends any question to the Project Lead, the console records the question and answer in the run's decisions file, the `OUTCOME` line is required, and a turn that ends with no structured result runs the same step again instead of `implement`.
+- The console no longer crashes on a stream record whose `message` is plain text, and imports again on Windows (`fcntl` is loaded only on Linux).
 - The web header no longer crushes the project and phase into letter fragments: from 1440 px it takes two clean rows, and the search and theme fields are no longer cut at 390 and 1024 px (`R-OG-58.1`).
+- "Show the 3D view" on `/map` (`R-OG-69`) actually shows it: the toggle set the `hidden` property on an `<svg>`, which Chrome does not reflect onto the attribute, so the view never opened; and the `<svg>` itself stayed laid out at full size with overlapping node labels while `hidden`, because an author CSS rule outranked the user-agent's `[hidden]` rule, the same cascade bug already patched once for `.card-consult`/`.card-launch` buttons. Found by rendering `/map` in a real browser, not by the unit suite.
 
 ### Added
 
+- A target git project can be added from the Launch page: the console echoes back the resolved local path, refuses a `scheme://` form before resolution, and adds it only on a second, explicit confirmation of that echo; two near-simultaneous additions are serialised so neither is lost (`R-OG-71`).
+- A run's page carries an analysis section naming who was invoked in each phase (`R-OG-68`); the `/map` page replays a chosen run's phases in 3D along the same timeline as the declared flow (`R-OG-69`); and every map and the analysis section state, in one shared sentence, why a run's delegation differed from the declared flow (`R-OG-70`).
+- A default model per provider and every model field chosen from a list, never free text: Launch's single pair, every per-step picker and Consult's picker alike fill with the chosen agent's provider default and refuse a submitted value outside the measured catalogue plus that default, by name, through one shared refusal path (`R-OG-67`). A link to Consult now appears first in the footer of every page, marked current on `/consult` (`R-OG-72`).
 - Release `v2.9.3`, from `spec/orchestrator_gui.md` §59 to §66 (`R-OG-59` to `R-OG-66`), recorded as S1-65 of `old_spec/acpgen_and_monitor.spec`, run in phase `dev`.
   - Consult any model from the console (`/consult`, `orchestration/consult.py`): the list of what leaves the machine is confirmed before anything is sent, the answer is data, and kept findings join the next bug-fix run with their source (`R-OG-59`).
   - `agy` as an agent of the console over ACP, with its models read from the handshake and an allowance warning on Launch (`R-OG-60.1`, `R-OG-61`).
@@ -535,7 +541,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `render_launch_page` at `orchestration/web/server.py:744`, the picker group at
   `:854`, the phase select at `:908` and the answer node at `:935`, where the record
   carried `:670`, `:722`, `:744` and `:767`, and its served half now prints
-  `Ran 75` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
+  `Ran 83` for `python3 -m unittest tests.test_web_launch tests.test_web_controls`;
   every figure of that record is read back from the tree by
   `tests/test_design_asbuilt.FigureClaimTests`, which reddens on a moved line or a
   count the runner does not collect (`F22`);

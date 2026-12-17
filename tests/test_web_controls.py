@@ -121,7 +121,9 @@ EXPECTED = {
     # and one model field for each of the twelve profiles, R-OG-33.1).
     # v2.8.0: the closed "Advanced" section adds its one `<summary>` (R-OG-38.1).
     # v2.9.3 (R-OG-62.1): the form's one agent select, its model field and its Refresh join: 56.
-    "/launch": 55,
+    # v2.9.4 (R-OG-71.1): adding a target project joins Advanced - the path field, "List this
+    # path" and "Add this project" (55 -> 58).
+    "/launch": 58,
     # v2.9.3 (R-OG-59): the form (agent, model, six page boxes, the command box, plan, Send and
     # the dialog's two buttons, the theme and the search) is 15; a consultation with two
     # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
@@ -149,6 +151,8 @@ VERBS_BY_ROUTE = {
     "/api/catalogue/{id}/action": ("refresh",),
     # v2.9.3 (R-OG-59): list what leaves, send it once confirmed, keep or drop one finding.
     "/api/consult": ("plan", "send", "finding"),
+    # v2.9.4 (R-OG-71.1): echo the resolved path, then add it once that echo is confirmed.
+    "/api/projects": ("preview", "add"),
 }
 
 #: The script's own toggles, exempt by a declared reason (`RS-401`): the effect of each is

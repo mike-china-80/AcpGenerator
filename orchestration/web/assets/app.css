@@ -507,7 +507,8 @@ nav a:hover {
   color: var(--ink);
 }
 
-nav a[aria-current="page"] {
+nav a[aria-current="page"],
+footer a[aria-current="page"] {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
@@ -1851,6 +1852,9 @@ footer .version {
 /* v2.9.3 (R-OG-59): the consultation form. A hidden Send stays hidden whatever its button
  * class sets, and the fields never run wider than the card on a phone. */
 .card-consult [hidden], .card-consult button[hidden] { display: none !important; }
+/* `R-OG-71.1`: the same rule for Launch's "Add this project" - hidden until a path is
+ * previewed, whatever the generic `button` rule otherwise sets for `display`. */
+.card-launch button[hidden] { display: none !important; }
 .card-consult fieldset { min-width: 0; }
 .card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
 .card-consult textarea { width: 100%; }
@@ -1914,9 +1918,12 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 
 /* v2.9.3 (R-OG-63.4): the 3D view, beside the 2D map, which stays the default. Nothing here
  * animates: a turn is eased by the script only when motion is not reduced. */
-.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; align-items: center; }
 .map-3d-controls [hidden] { display: none; }
+/* v2.9.4 (R-OG-69): playback of a chosen run along the existing phase axis. */
+.map-3d-playback { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
+.flow-3d[hidden] { display: none !important; }
 .flow-3d [hidden] { display: none; }
 .flow-3d .n3 circle { fill: currentColor; }
 .flow-3d .n3 text { fill: currentColor; }

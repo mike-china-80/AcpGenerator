@@ -61,6 +61,16 @@ class TrackerTests(unittest.TestCase):
         tracker.finish()
         return out
 
+    def test_a_record_whose_message_is_plain_text_is_ignored(self):
+        """A `system` record can carry `message` as a string: the step must not crash."""
+
+        out = []
+        tracker = delegations.Tracker(ROLES, lambda *item: out.append(item))
+        tracker.feed({"type": "system", "message": "Retrying after an error"})
+        tracker.feed({"type": "user", "message": "plain text"})
+        tracker.finish()
+        self.assertEqual(out, [])
+
     def test_a_stub_stream_of_delegations_gives_one_record_each_and_none_of_their_text(self):
         """R-OG-64.1."""
 
@@ -171,7 +181,7 @@ class OverlayTests(unittest.TestCase):
             {"phase": "implement", "delegator": "team_lead", "target": "developer"},   # declared, used
             {"phase": "validate", "delegator": "developer", "target": "itso"},         # not declared
         ]
-        shown, classes, counts = server.overlay_flow(self.flow, records)
+        shown, classes, counts, _reasons = server.overlay_flow(self.flow, records)
         used = [n for n, c in classes.items() if c == "used"]
         undeclared = [n for n, c in classes.items() if c == "undeclared"]
         unused = [n for n, c in classes.items() if c == "unused"]
@@ -191,7 +201,7 @@ class OverlayTests(unittest.TestCase):
         """R-OG-64.4: every drawn link is declared or recorded."""
 
         records = [{"phase": "implement", "delegator": "team_lead", "target": "developer"}]
-        shown, classes, _counts = server.overlay_flow(self.flow, records)
+        shown, classes, _counts, _reasons = server.overlay_flow(self.flow, records)
         declared = {(r["phase"], r["from"], r["to"]) for r in self.flow["rows"]}
         recorded = {(r["phase"], r["delegator"], r["target"]) for r in records}
         self.assertEqual(self.drawn_without_basis(shown, classes, declared, recorded), [])

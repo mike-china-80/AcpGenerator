@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.4` | 2026-12-17 | The request of release v2.9.4: the default model of the chosen provider, and every model chosen from a list (R-OG-67), the analysis of a run showing who was invoked (R-OG-68), the 3D view replaying a real run against the declared flow (R-OG-69), a reading of why a run differed from the declared flow (R-OG-70), choosing and adding a target git project from the Launch page (R-OG-71), and Consult's model list and a Consult link in the menu of every page (R-OG-72). The header is unchanged (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | The request of release v2.9.3: consult any model from the console and keep what is retained for the next specification (R-OG-59), the retained points of the Gemini review of the other screens (R-OG-60), `agy` as an agent of the console over ACP (R-OG-61), a Launch page that shows its defaults and offers one agent and model for all steps (R-OG-62), the map of who talks to whom in which phase, in 2D then 3D (R-OG-63), the record of who really talked to whom in each run (R-OG-64), the runs sorted by column with the newest created first (R-OG-65) and the version shown in the footer of every page (R-OG-66). The amendment of this release is `S1-65` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.2` | 2026-12-14 | The request of release v2.9.2: the Runs page shows the runs and no question (R-OG-54), the Questions page holds open questions only (R-OG-55), a question is answered from the page and the answers launch a bug-fix run (R-OG-56, amending the rule that nothing is answered from the page), a run is marked failed (R-OG-57), and the retained points of the Gemini review of the Runs and Providers pages (R-OG-58). The amendment of this release is `S1-64` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.1` | 2026-12-14 | The request of release v2.9.1: the theme picker moves to the header of every page (R-OG-51), usage bars for Claude, Antigravity, Codex and Vibe with an Auto-refresh on the Providers page (R-OG-52, amending R-OG-39), and one console per port with a page that matches its server (R-OG-53). The amendment of this release is `S1-63` of `old_spec/acpgen_and_monitor.spec`. |
@@ -2065,3 +2066,146 @@ The operator wants to see which version the console runs.
   served pages show the version of the first row.
 - R-OG-66.2 When the version cannot be read, the footer SHALL say `Version unknown` and the console
   still starts. *Check:* a fixture with no version table.
+
+### 67. A default model for the chosen provider, and every model chosen from a list (R-OG-67)
+
+Every model field of the console (Launch's single pair, a per-step picker, Consult's picker) is
+today a free-text field beside its agent `<select>`: nothing stops a typo or an invented name from
+reaching a run. The operator asks for a default that follows the provider, and a model that is
+always chosen from a list.
+
+- R-OG-67.1 Each of the seven providers (R-OG-12) SHALL have one default model, declared once in
+  the code as a table keyed on the provider, never duplicated per page. *Check:* the seven
+  providers each resolve to exactly one default model, read from that one table.
+- R-OG-67.2 When the operator chooses an agent, its model field SHALL be filled with the default
+  model of that agent's provider, through the agent-to-provider map already used for the usage
+  cards (R-OG-17). This applies to Launch's single pair, every per-step picker, and Consult's
+  picker alike. *Check:* choosing each of the four agent kinds fills the model field with its
+  provider's default, on all three pickers.
+- R-OG-67.3 Every model field SHALL offer only the models the console can name for that agent: the
+  measured catalogue when one was read (R-OG-20.5), together with the provider's default model,
+  so the field is never empty when nothing was measured. A value outside that list SHALL be
+  refused at submission, never silently replaced by the default or clamped to the nearest known
+  name. *Check:* a submitted value absent from the list is refused and the run does not start; the
+  provider's default model is always a valid choice even with no measured catalogue.
+- R-OG-67.4 The refusal of R-OG-67.3 SHALL name the field and the value it refused, and SHALL
+  apply the same way to Launch, the per-step pickers and Consult: one validation, not three.
+  *Check:* the three surfaces share one refusal path and one message shape.
+- R-OG-67.5 A model name the console stores after reading a provider's catalogue SHALL be checked
+  against the same syntax already enforced on an operator-typed choice (R-OG-20), before it is
+  written, so a catalogue read can never introduce a name a hand-typed choice could not. *Check:* a
+  stub catalogue entry with a disallowed character is rejected before it is stored.
+
+### 68. The analysis of a run: who was invoked (R-OG-68)
+
+A run's page shows the declared role pairs (R-OG-40) but not which role actually delegated to
+which, in that one run. The operator wants that record read on the run's own page, beside the
+pairs it already shows.
+
+- R-OG-68.1 A run's page SHALL carry an analysis section, stacked below the role-pairs block, with
+  an in-page link to jump to it; no tab control is used for it. *Check:* the served run page holds
+  the section and the jump link, in that order.
+- R-OG-68.2 The section SHALL list, for that run, every delegation recorded by R-OG-64.1: phase,
+  who delegated, the role it went to, when it started, and its outcome and source. *Check:* a run
+  seeded with three delegations shows three rows with those five fields.
+- R-OG-68.3 A run with no recorded delegation but readable transcripts SHALL show the rows
+  reconstructed from them, marked `read from the transcript` (R-OG-64.3), with its own sentence,
+  distinct from R-OG-68.4 and R-OG-68.5. *Check:* a transcript-only run shows that sentence and no
+  other of the three.
+- R-OG-68.4 A run with no recorded delegation and no readable transcript SHALL show a sentence
+  saying no source exists for this run, distinct from R-OG-68.3 and R-OG-68.5; it SHALL NOT be
+  confused with R-OG-64.3's rule that an empty map never stands for "nobody was consulted".
+  *Check:* a run with neither source shows that sentence and no row.
+- R-OG-68.5 A run with a recorded source but zero delegations (a step that consulted nobody) SHALL
+  show a third sentence, saying this run recorded delegations and none were made, distinct from
+  R-OG-68.3 and R-OG-68.4. *Check:* the three sentences of R-OG-68.3, R-OG-68.4 and R-OG-68.5 are
+  pairwise distinct text.
+
+### 69. The 3D view replays a run and the declared flow (R-OG-69)
+
+The 2D and 3D maps of R-OG-63 and R-OG-64 draw one static picture of the declared flow, the
+recorded flow, or both together. The operator wants to watch a run unfold over time on the 3D
+view.
+
+- R-OG-69.1 The 3D view SHALL offer a playback control, beside its existing turn/zoom/view
+  controls (R-OG-63.4), only where a run is chosen (R-OG-64.2). *Check:* the control is present on
+  a run's 3D map and absent from the declared-only 3D map.
+- R-OG-69.2 Playback SHALL move along the existing phase axis (R-OG-63.4's time depth), one phase
+  at a time, forward or back, and SHALL also be scrubbed directly to a chosen phase. *Check:* the
+  control exposes the current phase, moves it one step per activation, and a direct scrub jumps to
+  the phase asked.
+- R-OG-69.3 A link recorded before or at the current phase of playback SHALL be drawn; one recorded
+  after it SHALL NOT be drawn yet. *Check:* scrubbing to an earlier phase hides a link recorded
+  only at a later phase.
+- R-OG-69.4 The declared-versus-recorded overlay of R-OG-64.2 (declared and used, declared and not
+  used, used and not declared) SHALL stay legible throughout playback: the three kinds remain
+  told apart by word and shape at every phase shown. *Check:* each phase of a seeded run keeps the
+  three markings distinct.
+- R-OG-69.5 Playback SHALL offer a play/pause control that advances one phase per fixed interval
+  while playing. *Check:* starting play advances the phase without further input; pausing stops
+  it.
+- R-OG-69.6 Playback SHALL respect `prefers-reduced-motion` the same way the existing 3D view does
+  (R-OG-63.4): camera motion between phases is skipped, the view jumps directly to the chosen
+  phase. *Check:* with the preference set, no intermediate camera frame is drawn between two
+  phases.
+- R-OG-69.7 Playback SHALL apply only to the 3D view: the 2D map and list (R-OG-63.3) are not
+  required to offer it, and the existing sub-640 px rule that hides the 3D view (R-OG-63.4) is
+  unchanged by this section. *Check:* at 390 px the 3D view and its playback control stay hidden.
+- R-OG-69.8 The behaviour of this section SHALL be covered offline, with a seeded run of at least
+  three phases driven through play, pause and a direct scrub. *Check:* the suite covers all three
+  actions without a live browser.
+
+### 70. Why a run differed from the declared flow (R-OG-70)
+
+R-OG-64.2 marks a link as declared-and-used, declared-and-not-used, or used-and-not-declared, but
+says nothing of why. The operator wants a reading of that difference, not only its marking.
+
+- R-OG-70.1 Each marking of R-OG-64.2 SHALL resolve to one sentence out of a fixed set, explaining
+  the difference in that marking's own terms (for example: the declared link was not used because
+  the step it belongs to did not run; a used-and-not-declared link happened because the agent
+  reported a delegation the flow table does not list). *Check:* every marking kind produced by a
+  seeded run resolves to a sentence from the fixed set.
+- R-OG-70.2 A link whose recorded outcome and source give the console nothing to reason from SHALL
+  resolve to a stated sentence of its own, `no recorded reason`, never left blank and never
+  confused with one of the sentences of R-OG-70.1. *Check:* a link seeded with no usable outcome or
+  source shows that sentence.
+- R-OG-70.3 This section SHALL add no field to the delegation record (R-OG-64.1) and no column to
+  its storage: every sentence is derived at read time from the marking, the outcome and the source
+  the record already carries. *Check:* the delegation record's stored fields are unchanged by this
+  section.
+- R-OG-70.4 The sentence of R-OG-70.1 or R-OG-70.2 SHALL be the same whichever map renders it (2D,
+  3D, or the analysis section of R-OG-68): one function derives it, not one per renderer. *Check:*
+  a single seeded link shows the identical sentence on both a 2D render and the analysis section.
+
+### 71. Choose and add a target git project from the Launch page (R-OG-71)
+
+A run can already target another registered git project (R-OG-24), but a project is added to the
+register outside the console. The operator wants to add one from the Launch page.
+
+- R-OG-71.1 The Launch page SHALL offer a control to add a target git project by its local path:
+  the console echoes back the path it resolved before adding it, and the project is only added on
+  a second, explicit confirmation of that echo. A path given as a URL or any other
+  `scheme://` form SHALL be refused before resolution, naming the refusal; only a local path is
+  accepted. *Check:* a local path is echoed then added only after confirmation; a `scheme://` value
+  is refused before the echo is shown.
+- R-OG-71.2 Two additions submitted for the same moment SHALL NOT corrupt or lose either one: the
+  register's read-modify-write SHALL be serialised so each addition is read, merged and saved in
+  turn. *Check:* two near-simultaneous additions both end up registered, and the register parses
+  as well-formed after both.
+
+### 72. Consult's model list, and Consult in the menu (R-OG-72)
+
+Consult (R-OG-59) picks its model from a free-text field today, and the Consult link lives only
+inside the Launch page's body text. The operator wants Consult's model held to the same list as
+every other picker (R-OG-67), and a link to Consult offered from the menu of every page.
+
+- R-OG-72.1 Consult's model field SHALL follow R-OG-67.2 and R-OG-67.3 exactly like Launch's and
+  the per-step pickers: filled with its provider's default, limited to the measured catalogue plus
+  that default, and refused, not clamped, outside that list. *Check:* Consult's picker is covered
+  by the same parametrized check as the other two pickers.
+- R-OG-72.2 A link to Consult SHALL appear in the footer of every page, first among the footer's
+  other contents, marked as the current page on `/consult`. This is the footer (R-OG-66.1's
+  `{{ASIDE}}`), never the header navigation: R-OG-58.6 locks the header's links to `Map` alone, and
+  this placement is required by that lock, not a style choice. *Check:* every served page's footer
+  holds the Consult link before its other contents, and the header of every page is unchanged from
+  R-OG-58.6.

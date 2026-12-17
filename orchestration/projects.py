@@ -16,6 +16,7 @@ its ``VERSION`` file (`R-OG-24.5`).
 Standard library only at import time, and UTF-8 at every text boundary (`R-OG-30`).
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -26,6 +27,8 @@ from .state import WorkflowError
 
 #: The allow-list of the console, relative to its state root.
 REGISTRY = Path(".acp-orchestrator") / "projects.json"
+#: A path offered as a URL or any other `scheme://` form is refused before resolution (`R-OG-71.1`).
+SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 #: The root file of a target project that names its release (`R-OG-24.5`).
 VERSION_FILE = "VERSION"
 #: What a target's ``VERSION`` file may say: ``vX.Y.Z`` or ``X.Y.Z``, nothing else.
@@ -53,6 +56,8 @@ def _normal(raw):
     text = str(raw)
     if not text.strip():
         raise WorkflowError("The project path is empty.")
+    if SCHEME_RE.match(text.strip()):
+        raise WorkflowError(f"Only a local path is accepted, not a URL: {text!r}.")
     if ".." in re.split(r"[\\/]", text):
         raise WorkflowError(f"The project path may not contain '..': {text!r}.")
     return Path(os.path.abspath(text))
@@ -60,6 +65,58 @@ def _normal(raw):
 
 def registry_path(console_root):
     return Path(console_root) / REGISTRY
+
+
+@contextlib.contextmanager
+def _locked(console_root):
+    """Serialise a load-mutate-save cycle on the registry (`R-OG-71.2`).
+
+    An OS file lock on a sibling `.lock` file (`flock`, or `msvcrt.locking` on Windows),
+    held across the whole cycle, so two
+    additions submitted for the same moment are read, merged and saved in turn
+    rather than racing each other's read with the other's save.
+    """
+
+    path = registry_path(console_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(path.name + ".lock")
+    with open(lock_path, "a+b") as handle:
+        _lock(handle)
+        try:
+            yield
+        finally:
+            _unlock(handle)
+
+
+def _lock(handle):
+    """Block until this process holds the exclusive lock of ``handle``."""
+
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        while True:
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)  # retries for 10 s, then raises
+                return
+            except OSError:
+                continue
+    else:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+
+
+def _unlock(handle):
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def load(console_root):
@@ -135,11 +192,12 @@ def add(console_root, raw):
     candidate = _normal(raw)
     _refuse_link(candidate, raw)
     check_repository(candidate)
-    entries = load(console_root)
-    text = str(candidate)
-    if text not in entries:
-        entries.append(text)
-        _save(console_root, entries)
+    with _locked(console_root):
+        entries = load(console_root)
+        text = str(candidate)
+        if text not in entries:
+            entries.append(text)
+            _save(console_root, entries)
     return text
 
 
@@ -147,11 +205,38 @@ def remove(console_root, raw):
     """Take ``raw`` off the allow-list. The project itself is never touched."""
 
     text = str(_normal(raw))
-    entries = load(console_root)
-    if text not in entries:
-        raise WorkflowError(f"The project is not on the allow-list: {raw}.")
-    _save(console_root, [entry for entry in entries if entry != text])
+    with _locked(console_root):
+        entries = load(console_root)
+        if text not in entries:
+            raise WorkflowError(f"The project is not on the allow-list: {raw}.")
+        _save(console_root, [entry for entry in entries if entry != text])
     return text
+
+
+def preview(raw):
+    """What adding ``raw`` would resolve to, before anything is checked or read (`R-OG-71.1`).
+
+    Nothing is written and the path is not yet required to be listed, a repository
+    or clean - :func:`add_confirmed` runs every such check itself, after the
+    operator confirms this echo. Returns ``{"path", "digest"}``; the digest covers
+    the resolved path, so a confirmation sent against a since-changed echo is
+    refused by :func:`add_confirmed` rather than silently adding a different path.
+    """
+
+    candidate = _normal(raw)
+    _refuse_link(candidate, raw)
+    text = str(candidate)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return {"path": text, "digest": digest}
+
+
+def add_confirmed(console_root, raw, digest):
+    """Add ``raw`` after its echoed digest is confirmed unchanged (`R-OG-71.1`, `R-OG-71.2`)."""
+
+    echoed = preview(raw)
+    if digest != echoed["digest"]:
+        raise WorkflowError("The project path changed since it was echoed; echo it again and confirm.")
+    return add(console_root, raw)
 
 
 def key(project_path):

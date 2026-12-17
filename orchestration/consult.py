@@ -122,18 +122,30 @@ def _read_file(workspace, name):
     return relative, text
 
 
-def plan(workspace, request):
+def plan(workspace, request, root=None):
     """What a consultation would send, as data; nothing is sent and nothing is written.
 
     Returns ``{"agent", "model", "provider", "question", "items", "digest", "summary"}``.
     Each item is ``{"kind": "page" | "file", "name", "detail"}``. The digest covers the agent,
     the model, the question and every item, so a send that carries another digest is refused.
+
+    `R-OG-72.1`: a model is checked the same way Launch and a per-step picker check theirs -
+    against :func:`orchestration.web.views_json.model_choices`'s own list (the measured
+    catalogue, together with the agent's provider's default) - and refused with the shared
+    message :func:`orchestration.backends.model_selection_refusal` builds, so the three
+    pickers share one refusal path and one message shape (`R-OG-67.4`).
     """
+
+    from .web import views_json
 
     agent = request.get("agent")
     if agent not in backends.AGENT_KINDS:
         raise ConsultRefusal(REFUSAL_AGENT)
     model = validate_choice(request.get("model"))
+    if model:
+        listing = views_json.model_choices(root, agent)
+        if listing and model not in listing:
+            raise ConsultRefusal(backends.model_selection_refusal(agent, model))
     question = request.get("question")
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_CHARS:
         raise ConsultRefusal(REFUSAL_QUESTION)
@@ -171,10 +183,10 @@ def new_id():
     return os.urandom(6).hex()
 
 
-def create(db, workspace, request):
+def create(db, workspace, request, root=None):
     """Store one consultation as queued, after the confirmed digest matches (`R-OG-59.1`)."""
 
-    listed = plan(workspace, request)
+    listed = plan(workspace, request, root=root)
     if request.get("digest") != listed["digest"]:
         raise ConsultRefusal(REFUSAL_DIGEST)
     ensure_schema(db)

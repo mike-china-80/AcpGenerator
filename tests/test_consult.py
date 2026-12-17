@@ -5,6 +5,7 @@ a model, a network or an account. What the stub received is compared with what w
 """
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -312,7 +313,24 @@ class ServedPageTests(unittest.TestCase):
         self.assertIn('id="consult-plan"', body)
         self.assertRegex(body, r'id="consult-send"[^>]*hidden')
         self.assertIn("Nothing is sent until you have read", body)
-        self.assertNotIn('aria-current="page">Consult', body, "no navigation link (R-OG-58.6)")
+        # `R-OG-58.6`: the header's nav stays `Map`-only; Consult's `aria-current="page"`
+        # (`R-OG-72.2`) is legitimate in the footer, never in the header.
+        header = re.search(r"<header class=\"topbar\">.*?</header>", body, re.S).group(0)
+        self.assertNotIn("Consult", header, "no navigation link in the header (R-OG-58.6)")
+
+    def test_the_agent_picker_is_wired_into_the_shared_catalogue_handler(self):
+        """`R-OG-67.2`/`R-OG-72.1`: Consult's picker goes through the same
+
+        `select[data-catalogue]` change handler as Launch's pickers, so choosing an
+        agent reloads its catalogue and fills its model field with its provider's
+        default the same way on all three surfaces.
+        """
+
+        _status, _headers, body = self.running.get("/consult")
+        self.assertIn('<select id="consult-agent" data-catalogue="consult">', body)
+        self.assertIn('data-catalogue-model="consult"', body)
+        self.assertIn('list="models-consult"', body)
+        self.assertIn('<datalist id="models-consult">', body)
 
     def test_the_answer_is_shown_as_text_and_never_as_markup(self):
         store = Store(self.running.root)

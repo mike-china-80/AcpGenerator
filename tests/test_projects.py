@@ -5,19 +5,24 @@ refusal is checked by byte: the console's registry and the target's status are
 compared before and after, and the target carries no console path.
 """
 
+import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
+import support.seed_orchestration as seeder
 from orchestration import __main__ as cli
-from orchestration import implementation, projects
+from orchestration import bridge, implementation, projects
 from orchestration.state import WorkflowError
 
 GIT = shutil.which("git") or "git"
@@ -59,7 +64,13 @@ class Fixture(unittest.TestCase):
         git(path, "add", "-A")
         git(path, "commit", "-q", "-m", "base")
         if origin:
-            git(path, "remote", "add", "origin", str(self.origin))
+            remote = self.origin
+            if name != "target":
+                # Its own origin: two repos pushing to one collide unless their commits are
+                # byte-identical, which only happens within the same second.
+                remote = self.directory / f"{name}.git"
+                git(self.directory, "init", "-q", "--bare", str(remote))
+            git(path, "remote", "add", "origin", str(remote))
             git(path, "push", "-q", "origin", "main")
         return path
 
@@ -125,6 +136,149 @@ class AllowListTests(Fixture):
         projects.remove(self.console, str(self.target))
         self.assertEqual(projects.load(self.console), [])
         self.assertEqual(self.target_status(self.target), before)
+
+
+class PreviewAndConfirmTests(Fixture):
+    """`R-OG-71.1`: the console echoes the resolved path and adds it only on a
+    second, explicit confirmation of that echo."""
+
+    def test_preview_echoes_the_resolved_path_and_writes_nothing(self):
+        before = self.registry_bytes()
+        echoed = projects.preview(str(self.target))
+        self.assertEqual(echoed["path"], str(self.target))
+        self.assertTrue(echoed["digest"])
+        self.assertEqual(self.registry_bytes(), before)
+        self.assertFalse(projects.registry_path(self.console).exists())
+
+    def test_add_confirmed_adds_when_the_digest_matches_the_echo(self):
+        echoed = projects.preview(str(self.target))
+        added = projects.add_confirmed(self.console, str(self.target), echoed["digest"])
+        self.assertEqual(added, str(self.target))
+        self.assertEqual(projects.load(self.console), [str(self.target)])
+
+    def test_add_confirmed_refuses_a_digest_that_does_not_match(self):
+        before = self.registry_bytes()
+        with self.assertRaisesRegex(WorkflowError, "changed since it was echoed"):
+            projects.add_confirmed(self.console, str(self.target), "not-the-echoed-digest")
+        self.assertEqual(self.registry_bytes(), before)
+
+    def test_a_url_is_refused_before_resolution_not_added(self):
+        before = self.registry_bytes()
+        with self.assertRaisesRegex(WorkflowError, "Only a local path"):
+            projects.preview("https://example.invalid/repo.git")
+        with self.assertRaisesRegex(WorkflowError, "Only a local path"):
+            projects.add(self.console, "https://example.invalid/repo.git")
+        self.assertEqual(self.registry_bytes(), before)
+
+
+class ConcurrentAdditionTests(Fixture):
+    """`R-OG-71.2`: two additions submitted for the same moment lose neither."""
+
+    def two_targets(self):
+        return self.make_repo("project-a"), self.make_repo("project-b")
+
+    @staticmethod
+    def _delayed(original):
+        def slow(console_root):
+            data = original(console_root)
+            time.sleep(0.05)
+            return data
+        return slow
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _unlocked(console_root):
+        yield
+
+    def run_concurrently(self, a, b):
+        t1 = threading.Thread(target=projects.add, args=(self.console, str(a)))
+        t2 = threading.Thread(target=projects.add, args=(self.console, str(b)))
+        t1.start()
+        t2.start()
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+
+    def test_without_the_lock_a_near_simultaneous_pair_loses_one(self):
+        """Red-first plant (`Lesson 6`): removing the lock reproduces the race."""
+
+        a, b = self.two_targets()
+        original_load = projects.load
+        with mock.patch.object(projects, "load", self._delayed(original_load)), \
+             mock.patch.object(projects, "_locked", self._unlocked):
+            self.run_concurrently(a, b)
+        entries = projects.load(self.console)
+        self.assertNotEqual(sorted(entries), sorted([str(a), str(b)]),
+                            "removing the lock was expected to lose one addition")
+
+    def test_with_the_lock_both_near_simultaneous_additions_are_kept(self):
+        a, b = self.two_targets()
+        original_load = projects.load
+        with mock.patch.object(projects, "load", self._delayed(original_load)):
+            self.run_concurrently(a, b)
+        entries = projects.load(self.console)
+        self.assertEqual(sorted(entries), sorted([str(a), str(b)]))
+        # The register parses as well-formed after both (`R-OG-71.2`).
+        json.loads(projects.registry_path(self.console).read_text(encoding="utf-8"))
+
+
+class ProjectActionTests(Fixture):
+    """`R-OG-71.1`/`R-OG-71.2` through the write service, as the Launch page calls it.
+
+    `root` is the state directory, never the console's own workspace
+    (`projects.resolve`'s own root) - `bridge.handle`'s `_workspace` derives the
+    workspace from it, the same way the existing `--project` launch path does.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.state = self.console / ".acp-orchestrator"
+        seeder.seed(self.state, runs=1, running=False, questions=False)
+
+    def test_preview_is_unconfirmed_and_writes_nothing(self):
+        reply = bridge.handle(self.state, {"action": "project", "verb": "preview",
+                                           "path": str(self.target)})
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(reply["preview"]["path"], str(self.target))
+        self.assertEqual(projects.load(self.console), [])
+
+    def test_add_without_confirm_is_declined(self):
+        echoed = bridge.handle(self.state, {"action": "project", "verb": "preview",
+                                            "path": str(self.target)})["preview"]
+        reply = bridge.handle(self.state, {
+            "action": "project", "verb": "add", "path": str(self.target),
+            "digest": echoed["digest"],
+        })
+        self.assertEqual(reply["code"], bridge.DECLINED, reply)
+        self.assertEqual(projects.load(self.console), [])
+
+    def test_add_confirmed_adds_the_previewed_path(self):
+        echoed = bridge.handle(self.state, {"action": "project", "verb": "preview",
+                                            "path": str(self.target)})["preview"]
+        reply = bridge.handle(self.state, {
+            "action": "project", "verb": "add", "confirm": True, "path": str(self.target),
+            "digest": echoed["digest"],
+        })
+        self.assertEqual(reply["code"], bridge.OK, reply)
+        self.assertEqual(reply["project"], str(self.target))
+        self.assertEqual(projects.load(self.console), [str(self.target)])
+
+    def test_a_changed_path_refuses_the_stale_digest(self):
+        echoed = bridge.handle(self.state, {"action": "project", "verb": "preview",
+                                            "path": str(self.target)})["preview"]
+        other = self.make_repo("project-other")
+        reply = bridge.handle(self.state, {
+            "action": "project", "verb": "add", "confirm": True, "path": str(other),
+            "digest": echoed["digest"],
+        })
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertEqual(projects.load(self.console), [])
+
+    def test_a_scheme_is_refused_before_the_echo(self):
+        reply = bridge.handle(self.state, {"action": "project", "verb": "preview",
+                                           "path": "https://example.invalid/repo.git"})
+        self.assertEqual(reply["code"], bridge.BAD_REQUEST, reply)
+        self.assertIn("URL", reply["reason"])
+        self.assertEqual(projects.load(self.console), [])
 
 
 class CommandRefusalTests(Fixture):

@@ -155,7 +155,7 @@ reddens instead of drifting.
 | `test_web_choices` | 7 OK | collects and passes | n/a |
 | `test_web_controls` | 19 OK | `+6` for the one census function and its plants (`F9`) | n/a |
 | `test_web_hygiene` | 48 OK | collects and passes; the planted `nowrap` now runs the scan (`F9`) | n/a |
-| `test_web_launch` | 56 OK | `+6` for the combo box's rows, the refusal by name and the four listing-child outcomes; `+4` in the fourth attempt for the per-step catalogue pair and the two `F23` sentence rows; `+1` in this attempt for the one default, which reloads the list and retargets the Refresh of every step it writes (`F24`) | n/a |
+| `test_web_launch` | 64 OK | `+6` for the combo box's rows, the refusal by name and the four listing-child outcomes; `+4` in the fourth attempt for the per-step catalogue pair and the two `F23` sentence rows; `+1` in this attempt for the one default, which reloads the list and retargets the Refresh of every step it writes (`F24`); net `+8` at v2.9.4's default-model-and-project landing (`R-OG-67`, `R-OG-71`): one renamed to assert the provider default is accepted rather than refused, and eight new for reject-not-clamp across the three pickers, the catalogue payload's own default, and the add-project echo/confirm flow | n/a |
 | `test_web_limbs` | 14 OK | collects and passes | n/a |
 | `test_web_pages` | 39 OK | collects and passes | n/a |
 | `test_web_profiles` | 24 OK | collects and passes | n/a |
@@ -244,7 +244,7 @@ environment is not handed to it (`RS-463`).
 is re-measured against this build: `render_launch_page` at
 `orchestration/web/server.py:744`, the picker group `id="step-picker"` at `:854`,
 `id="launch-phase"` at `:908` and `id="launch-result"` at `:935`, where the record
-had `:670`, `:722`, `:744` and `:767`; its shipped half now prints `Ran 75` for
+had `:670`, `:722`, `:744` and `:767`; its shipped half now prints `Ran 83` for
 `python3 -m unittest tests.test_web_launch tests.test_web_controls`, where the row
 it replaced printed a figure for a different module pair
 (`tests.test_web_launch tests.test_web_themes`) that the increments have since
@@ -328,7 +328,7 @@ renumbered.
 | `F26` | `F22` (c), `W10` | `AttributionTests` scanned a **line** for the word "never", and the release document's corrected sentence and the second attempt's defect share one: restoring the wrong attribution left the row green. | the scan judges the clause beside the module: an attribution is a module followed by a parenthesised clause list holding the id, or a module named after the id, and a mention a negation governs is the only exempt one (`tests/test_carrier_figures.py:914` for the attribution, `:950` for the scan). | the same class's plant now restores the historical attribution **with** its denial intact, on both documents that state the correction, and reddens. |
 
 The figures this change moves are re-stated in the same commit: the two module
-counts of the census below (`test_web_launch` 56, `test_carrier_figures` 49), the
+counts of the census below (`test_web_launch` 61, `test_carrier_figures` 49), the
 same two in the release document, the as-built record's `Ran 75 tests` - and the
 two carriers that quote it, the third instance of that class being one the
 documentalist found and `tests/test_carrier_figures.RecordedRunnerFigureTests` now

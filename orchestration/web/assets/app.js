@@ -1795,9 +1795,13 @@
   }
 
   /* `R-OG-20.5`: the model field is a combo box fed by the chosen agent's own
-   * catalogue. Changing the agent reloads the list from that agent's sidecar, and
-   * a catalogue the service could not read leaves the field with the agent's
-   * default and the reason. Nothing here ever clears a value a person typed. */
+   * catalogue. Changing the agent reloads the list from that agent's sidecar.
+   * `R-OG-67.2`: choosing an agent also fills its model field with that agent's
+   * provider's default, on Launch's single pair, every per-step picker and
+   * Consult's picker alike - a deliberate change from this field's earlier
+   * "never overwrite a typed value" stance, which R-OG-67.2 supersedes: the
+   * default is meant to track the chosen agent on every change, not just the
+   * page's first render. */
   function fillCatalogue(step, payload) {
     var list = document.getElementById("models-" + step);
     if (list) {
@@ -1815,6 +1819,10 @@
       text(slot, payload.read_at && payload.measured
         ? "Read from " + payload.source + " at " + payload.read_at + "."
         : (payload.reason || ""));
+    }
+    var field = document.querySelector('[data-catalogue-model="' + step + '"]');
+    if (field && payload.default) {
+      field.value = payload.default;
     }
   }
 
@@ -2220,6 +2228,82 @@
     });
   }
 
+  /* `R-OG-71.1`: adding a target git project from the Launch page. "List this path" sends
+   * nothing but the path and writes nothing; "Add this project" appears only for a path that
+   * was echoed, and carries the echo's own digest so a path that changed since is refused. */
+  var projectEcho = null;
+
+  function projectResult(sentence) {
+    var node = document.getElementById("project-result");
+    if (node) { text(node, sentence); }
+  }
+
+  function showProjectPreview(reply) {
+    var listing = document.getElementById("project-listing");
+    var add = document.getElementById("project-add");
+    if (!reply.preview) {
+      projectEcho = null;
+      if (add) { add.hidden = true; }
+      projectResult(reply.error || "The path could not be listed.");
+      return;
+    }
+    projectEcho = reply.preview;
+    if (listing) {
+      text(listing, "This resolves to: " + projectEcho.path);
+      listing.hidden = false;
+    }
+    if (add) { add.hidden = false; add.setAttribute("data-digest", projectEcho.digest); }
+    projectResult("Read the resolved path, then Add this project.");
+  }
+
+  function addProject() {
+    if (!projectEcho) { return; }
+    var pathField = document.getElementById("project-path");
+    post("/api/projects", {
+      verb: "add", path: pathField ? pathField.value : "",
+      digest: projectEcho.digest, confirm: true
+    }).then(function (reply) {
+      if (reply.project) {
+        projectEcho = null;
+        var add = document.getElementById("project-add");
+        if (add) { add.hidden = true; }
+        var listing = document.getElementById("project-listing");
+        if (listing) { listing.hidden = true; }
+        var select = document.getElementById("launch-project");
+        if (select && !select.querySelector('option[value="' + reply.project + '"]')) {
+          var option = element("option", "", reply.project);
+          option.setAttribute("value", reply.project);
+          select.appendChild(option);
+        }
+        if (select) { select.value = reply.project; }
+        if (pathField) { pathField.value = ""; }
+        projectResult("Added: " + reply.project);
+        return;
+      }
+      projectResult(reply.error || "The project was refused.");
+    }).catch(function () { projectResult("The project could not be added."); });
+  }
+
+  var projectPreviewButton = document.getElementById("project-preview");
+  if (projectPreviewButton) {
+    projectPreviewButton.addEventListener("click", function () {
+      var pathField = document.getElementById("project-path");
+      post("/api/projects", { verb: "preview", path: pathField ? pathField.value : "" })
+        .then(showProjectPreview)
+        .catch(function () { projectResult("The path could not be listed."); });
+    });
+    var projectAddButton = document.getElementById("project-add");
+    if (projectAddButton) { projectAddButton.addEventListener("click", addProject); }
+    /* A changed path is a changed echo: Add waits for a new one. */
+    var projectPathField = document.getElementById("project-path");
+    if (projectPathField) {
+      projectPathField.addEventListener("input", function () {
+        projectEcho = null;
+        if (projectAddButton) { projectAddButton.hidden = true; }
+      });
+    }
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll("button.consult[data-ordinal]"), function (button) {
     button.addEventListener("click", function () {
       var item = button.closest("li.finding");
@@ -2252,6 +2336,16 @@
   /* `R-OG-63.3`: the map and its list are filtered together by phase and by role. */
   var mapPhase = document.getElementById("map-phase");
   var mapRole = document.getElementById("map-role");
+  /* `R-OG-69.2`/`R-OG-69.3`: the 3D view's own playback cutoff, by phase index along the existing
+   * time axis. `null` means no run is chosen to replay, so nothing is held back by it. Composes
+   * with the phase/role filter above rather than replacing it - the 3D view only, never the 2D
+   * map or list (`R-OG-69.7`). */
+  var phaseOrder = [];
+  var playbackLimit = null;
+  function phaseIndexOf(name) {
+    var at = phaseOrder.indexOf(name);
+    return at === -1 ? Infinity : at;
+  }
   function applyMapFilter() {
     var phase = mapPhase ? mapPhase.value : "";
     var role = mapRole ? mapRole.value : "";
@@ -2264,9 +2358,15 @@
       shown += keep ? 1 : 0;
       if (keep) { row.removeAttribute("hidden"); } else { row.setAttribute("hidden", ""); }
     });
-    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link], g.link3[data-link]"), function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("g.link[data-link]"), function (node) {
       var keep = (!phase || node.getAttribute("data-phase") === phase) &&
         (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role);
+      if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("g.link3[data-link]"), function (node) {
+      var keep = (!phase || node.getAttribute("data-phase") === phase) &&
+        (!role || node.getAttribute("data-from") === role || node.getAttribute("data-to") === role) &&
+        (playbackLimit === null || phaseIndexOf(node.getAttribute("data-phase")) <= playbackLimit);
       if (keep) { node.removeAttribute("hidden"); } else { node.setAttribute("hidden", ""); }
     });
     /* A node of the 3D view stays only while one of its links does. */
@@ -2307,6 +2407,60 @@
     var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
     var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
     var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* `R-OG-69`: playback of a chosen run along the phase axis. `prefers-reduced-motion` governs
+     * camera motion only (`moveCamera`, below), exactly as it already does for a turn - playback
+     * itself is an instant show/hide per phase, with no tween of its own to skip. */
+    var playback = document.getElementById("map-3d-playback");
+    if (playback) {
+      phaseOrder = (playback.getAttribute("data-phases") || "").split(",").filter(function (name) {
+        return name !== "";
+      });
+      var scrub = document.getElementById("map-3d-scrub");
+      var stepBack = document.getElementById("map-3d-step-back");
+      var stepForward = document.getElementById("map-3d-step-forward");
+      var playButton = document.getElementById("map-3d-play");
+      var phaseLabel = document.getElementById("map-3d-phase-label");
+      var playTimer = null;
+
+      var stopPlay = function () {
+        if (playTimer) { window.clearInterval(playTimer); playTimer = null; }
+        if (playButton) { playButton.textContent = "Play"; playButton.setAttribute("aria-pressed", "false"); }
+      };
+
+      var setPhase = function (index) {
+        index = Math.max(0, Math.min(phaseOrder.length - 1, index));
+        playbackLimit = index;
+        if (scrub) { scrub.value = String(index); }
+        if (phaseLabel) { text(phaseLabel, phaseOrder[index] || ""); }
+        applyMapFilter();
+        if (index === phaseOrder.length - 1) { stopPlay(); }
+      };
+
+      var startPlay = function () {
+        if (playTimer || phaseOrder.length < 2) { return; }
+        if (playbackLimit === null || playbackLimit >= phaseOrder.length - 1) { setPhase(0); }
+        if (playButton) { playButton.textContent = "Pause"; playButton.setAttribute("aria-pressed", "true"); }
+        playTimer = window.setInterval(function () { setPhase(playbackLimit + 1); }, 900);
+      };
+
+      if (scrub) {
+        scrub.addEventListener("input", function () { stopPlay(); setPhase(parseInt(scrub.value, 10)); });
+      }
+      if (stepBack) {
+        stepBack.addEventListener("click", function () { stopPlay(); setPhase(playbackLimit - 1); });
+      }
+      if (stepForward) {
+        stepForward.addEventListener("click", function () { stopPlay(); setPhase(playbackLimit + 1); });
+      }
+      if (playButton) {
+        playButton.addEventListener("click", function () {
+          if (playTimer) { stopPlay(); } else { startPlay(); }
+        });
+      }
+      /* Starts at the last phase: everything declared or recorded is shown until scrubbed back. */
+      setPhase(phaseOrder.length - 1);
+    }
 
     var project = function (x, y, z) {
       var px = x * SPACE.x;
@@ -2394,7 +2548,10 @@
     var show3d = function (on) {
       var flat = document.getElementById("map-2d");
       if (flat) { flat.hidden = on; }
-      scene.hidden = !on;
+      /* `scene` is an <svg>: Chrome does not reflect the `hidden` IDL property onto an SVG
+       * element's attribute, so a plain property assignment here would silently never hide or
+       * show it. `toggleAttribute` acts on the attribute directly and works on both. */
+      scene.toggleAttribute("hidden", !on);
       Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
         function (button) { button.hidden = !on; });
       var button3 = document.getElementById("view-3d");
