@@ -1355,6 +1355,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         (name, "" if available and not role_pair_refusal(name)
          else (role_pair_refusal(name) or reason))
         for name, available, reason in agents
+        # A local model has no second model to give a role (`R-OG-73.4`).
+        if name != "ollama"
     ]
     role_agent_options = "".join(
         f'<option value="{_escape(name)}"'
@@ -1385,10 +1387,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # whatever catalogue was measured - never empty, never a value outside the list.
         step_default = views_json.default_model(kind)
         step_choices = views_json.model_choices(root, kind)
-        step_rows = "".join(
-            f'<option value="{_escape(model)}"></option>'
-            for model in step_choices
-        )
+        step_rows = model_options(step_choices, step_default)
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
             f'<fieldset class="one-step" id="step-{_escape(step)}"'
@@ -1399,11 +1398,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f' data-catalogue="{_escape(step)}" data-choice="agent">'
             f"{agent_options(kind)}</select></p>"
             f'<p><label for="model-{_escape(step)}">Model</label> '
-            f'<input type="text" id="model-{_escape(step)}" data-step="{_escape(step)}"'
-            f' data-choice="model" data-catalogue-model="{_escape(step)}"'
-            f' list="models-{_escape(step)}"'
-            f' value="{_escape(step_default)}"></p>'
-            f'<datalist id="models-{_escape(step)}">{step_rows}</datalist>'
+            f'<select id="model-{_escape(step)}" data-step="{_escape(step)}"'
+            f' data-choice="model" data-catalogue-model="{_escape(step)}">'
+            f'{step_rows}</select></p>'
             f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
                 f"Read from {_escape(measured['source'])} at {_escape(read_at)}."
@@ -1452,13 +1449,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         )
         + "</select></p>"
         '<p><label for="model-all">Model</label> '
-        '<input type="text" id="model-all" data-pair="model" data-catalogue-model="all"'
-        ' list="models-all"'
-        f' value="{_escape(default_value)}"'
-        f' placeholder="chosen by {_escape(default_kind or "the agent")}"></p>'
-        f'<datalist id="models-all">'
-        + "".join(f'<option value="{_escape(model)}"></option>' for model in default_choices)
-        + "</datalist>"
+        '<select id="model-all" data-pair="model" data-catalogue-model="all">'
+        + model_options(default_choices, default_value)
+        + "</select></p>"
         '<p class="catalogue" data-catalogue-for="all">'
         + (
             f"Read from {_escape(default_catalogue['source'])} at {_escape(default_read)}."
@@ -1486,15 +1479,22 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     # `open`, whose `<summary>` is the control the keyboard reaches, carrying the
     # count of roles already set. No choice is required, so a launch that never
     # opens it is a complete launch.
+    role_kind = next((name for name, refusal in role_agents if not refusal), None)
+    role_model_options = model_options(
+        views_json.model_choices(root, role_kind) if role_kind else [], "", blank=ROLE_BLANK)
     role_rows = "".join(
         f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
         f"{_escape(role)}</label> "
         f'<select id="role-agent-{_escape(role)}" data-role="{_escape(role)}"'
-        f' data-role-part="agent">{role_agent_options}</select> '
+        f' data-role-part="agent" data-catalogue="role-{_escape(role)}">'
+        f'{role_agent_options}</select> '
         f'<label for="role-model-{_escape(role)}">Model</label> '
-        f'<input type="text" id="role-model-{_escape(role)}"'
-        f' data-role="{_escape(role)}" data-role-part="model" value=""'
+        f'<select id="role-model-{_escape(role)}"'
+        f' data-role="{_escape(role)}" data-role-part="model"'
+        f' data-catalogue-model="role-{_escape(role)}"'
         + (" disabled>" if role_blocked else ">")
+        + role_model_options
+        + "</select>"
         + (
             f'<span class="reason">Disabled: {_escape(role_blocked)}</span>'
             if role_blocked else ""
@@ -1822,12 +1822,9 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         '<p><label for="consult-agent">Agent</label> '
         f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
-        f'<input type="text" id="consult-model" data-catalogue-model="consult"'
-        f' list="models-consult" value="{_escape(default_value)}" '
-        f'placeholder="chosen by {_escape(default_kind or "the agent")}">'
-        '<datalist id="models-consult">'
-        + "".join(f'<option value="{_escape(model)}"></option>' for model in models)
-        + "</datalist></p>"
+        '<select id="consult-model" data-catalogue-model="consult">'
+        + model_options(models, default_value)
+        + "</select></p>"
         '<p><label for="consult-question">Question</label> '
         '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
         "</fieldset>"
@@ -2482,6 +2479,33 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
         return _render_ollama(card, gate, authority, verdict)
     finally:
         SHELL.reset(token)
+
+
+#: The first choice of a role's model list: the role keeps the pair of its step.
+ROLE_BLANK = "the step's model"
+
+
+def model_options(choices, selected, blank=None):
+    """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`)."""
+
+    if blank is None and not choices:
+        blank = "chosen by the agent"
+    first = "" if blank is None else f'<option value="">{_escape(blank)}</option>'
+    return first + "".join(
+        f'<option value="{_escape(model)}"'
+        + (" selected" if model == selected else "")
+        + f">{_escape(model)}</option>"
+        for model in choices)
+
+
+def percent_decoded(value):
+    """``value`` with its `%XX` escapes read as UTF-8 (no `urllib` under `orchestration/`)."""
+
+    return re.sub(
+        r"(?:%[0-9A-Fa-f]{2})+",
+        lambda found: bytes.fromhex(found.group(0).replace("%", "")).decode("utf-8", "replace"),
+        value,
+    )
 
 
 def pull_control(gate):
@@ -3820,6 +3844,14 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _shell(self):
         """The values of the persistent navigation for this one page, read-only (`R-OG-47.3`)."""
 
+        shell = self._recorded_shell()
+        # `R-OG-60.3`: the header says what the Ollama page says, on every page.
+        # Short, and remembered: this server takes one request at a time.
+        if bridge.ollama_probe(*self.server.ollama_endpoint, timeout=0.3, interval=10.0) is not None:
+            shell["ollama_state"] = "Enabled"
+        return shell
+
+    def _recorded_shell(self):
         store = None
         try:
             store = ReadOnlyStore(self.server.root)
@@ -4073,7 +4105,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if target == "provider" and payload.get("mode") is not None:
                 request["mode"] = payload.get("mode")
         elif target == "model":
-            request["model"] = params["name"]
+            # The page sends the name percent-encoded: `qwen%3A35b` is `qwen:35b`.
+            request["model"] = percent_decoded(params["name"])
             request["verb"] = payload.get("verb")
         elif target == "consult":
             # `R-OG-59`: the verb and its operands; the console's own address is added here,
@@ -4142,7 +4175,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # value.
             for key in ("count", "reading", "spawned", "provider", "selected", "mode",
                         "catalogue", "kind", "run", "phase", "plan", "consultation",
-                        "preview", "project"):
+                        "preview", "project", "record"):
                 if key in reply:
                     body[key] = reply[key]
         self._read_line(status)

@@ -824,7 +824,8 @@ def launch_agents():
         rows.append((
             kind,
             command is not None,
-            "" if command is not None else f"the {kind} executable is not on PATH",
+            "" if command is not None else
+            f"the {'vibe-acp' if kind == 'ollama' else kind} executable is not on PATH",
         ))
     return rows
 
@@ -874,6 +875,11 @@ def catalogue(root, kind):
     if kind not in backends.CATALOGUE_KINDS:
         raise ValueError("Unknown agent.")
     default = default_model(kind)
+    if kind == "ollama":
+        # The local list is read live: it costs nothing and needs no Refresh.
+        installed = [mask(name) for name in _installed_local_models()]
+        return {"kind": kind, "measured": bool(installed), "models": installed,
+                "source": "Ollama", "read_at": "", "reason": "", "default": default}
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {
@@ -1427,6 +1433,15 @@ def reading_summary(reading, slug):
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
 
 
+def _installed_local_models():
+    """The names Ollama on loopback lists now, or none."""
+
+    from .. import bridge
+
+    probe = bridge.ollama_probe()
+    return [row["name"] for row in probe["models"]] if probe else []
+
+
 def default_model(kind):
     """The default model `kind`'s model field fills with (`R-OG-67.2`): its provider's own.
 
@@ -1439,6 +1454,9 @@ def default_model(kind):
 
     from .. import bridge
 
+    if kind == "ollama":
+        installed = _installed_local_models()
+        return installed[0] if installed else ""
     provider = AGENT_PROVIDER.get(kind)
     return bridge.provider_default_model(provider) if provider else ""
 
@@ -1455,6 +1473,9 @@ def model_choices(root, kind):
 
     measured = catalogue(root, kind) if (kind and root) else None
     choices = list(measured["models"]) if measured and measured["measured"] else []
+    if kind == "ollama":
+        # Read live: the local list costs nothing and needs no Refresh.
+        choices += [name for name in _installed_local_models() if name not in choices]
     default = default_model(kind)
     if default and default not in choices:
         choices.append(default)
@@ -1748,6 +1769,8 @@ def ollama(snapshot, measured=None, probe=None):
             {"name": mask(name), **_model_activity(record)}
             for name, record in sorted(measured.items())
             if isinstance(record, dict) and record.get("activity")
+            # A record kept under an encoded name (`%3A`) names no model.
+            and "%" not in name
             and name not in {model.get("name") for model in listed}
         ],
         "stop_is_deferred": True,

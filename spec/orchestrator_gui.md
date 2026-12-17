@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | The request of release v2.9.4: the default model of the chosen provider, and every model chosen from a list (R-OG-67), the analysis of a run showing who was invoked (R-OG-68), the 3D view replaying a real run against the declared flow (R-OG-69), a reading of why a run differed from the declared flow (R-OG-70), choosing and adding a target git project from the Launch page (R-OG-71), and Consult's model list and a Consult link in the menu of every page (R-OG-72). The header is unchanged (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | The request of release v2.9.3: consult any model from the console and keep what is retained for the next specification (R-OG-59), the retained points of the Gemini review of the other screens (R-OG-60), `agy` as an agent of the console over ACP (R-OG-61), a Launch page that shows its defaults and offers one agent and model for all steps (R-OG-62), the map of who talks to whom in which phase, in 2D then 3D (R-OG-63), the record of who really talked to whom in each run (R-OG-64), the runs sorted by column with the newest created first (R-OG-65) and the version shown in the footer of every page (R-OG-66). The amendment of this release is `S1-65` of `old_spec/acpgen_and_monitor.spec`. |
 | `v2.9.2` | 2026-12-14 | The request of release v2.9.2: the Runs page shows the runs and no question (R-OG-54), the Questions page holds open questions only (R-OG-55), a question is answered from the page and the answers launch a bug-fix run (R-OG-56, amending the rule that nothing is answered from the page), a run is marked failed (R-OG-57), and the retained points of the Gemini review of the Runs and Providers pages (R-OG-58). The amendment of this release is `S1-64` of `old_spec/acpgen_and_monitor.spec`. |
@@ -2209,3 +2210,33 @@ every other picker (R-OG-67), and a link to Consult offered from the menu of eve
   this placement is required by that lock, not a style choice. *Check:* every served page's footer
   holds the Consult link before its other contents, and the header of every page is unchanged from
   R-OG-58.6.
+
+### 73. The local model as an agent of the console (R-OG-73)
+
+This section replaces the route through OpenCode of R-OG-13.4 for local models: they are driven by
+`vibe-acp`, already an agent of the console.
+
+- R-OG-73.1 `ollama` SHALL be an agent of the console, in Consult, in Launch and on the command line.
+  It SHALL run the Vibe ACP client on a configuration of its own, one per model, whose only provider
+  is Ollama on loopback; the operator's Vibe settings and keys SHALL be neither read nor changed.
+  *Check:* the written configuration names the model and the loopback address, and no other provider.
+- R-OG-73.2 Its model list SHALL be the models Ollama reports installed, without a Refresh; with no
+  model chosen the first one is taken, and a model not installed SHALL fail the step by name.
+  *Check:* a stub list gives the pickers' names and the refusal.
+- R-OG-73.3 A consultation of `ollama` SHALL say that what is shown stays on this machine, and the
+  web tools of the client SHALL be disabled. *Check:* the confirmation sentence and the written
+  configuration.
+- R-OG-73.4 An `ollama` run SHALL work one developer at a time and SHALL take no per-role model.
+  *Check:* a plan declaring several tasks runs them one by one.
+- R-OG-73.5 "Measure", "Download" and "Uninstall" SHALL answer at once and run on; the page SHALL
+  show the running state, then the result or the reason it failed, in Ollama's own words. The model
+  name SHALL reach Ollama as written, `:` included. *Check:* a stub answering late, and an encoded
+  name posted to the route.
+- R-OG-73.6 The header of every page SHALL say "enabled" while Ollama answers. *Check:* a page other
+  than the Ollama page, with a stub answering.
+- R-OG-73.7 The console SHALL create its own Ollama container, `acpgen-ollama`, with
+  `tools/ollama_container.sh`: a pinned image, the models in a volume that survives it, the port on
+  loopback only, one request at a time and a compressed context cache. *Check:* the script names the
+  image, the volume and `127.0.0.1:11434`.
+- R-OG-73.8 The agent SHALL give its client the context length Ollama serves the model with.
+  *Check:* the written configuration carries it.

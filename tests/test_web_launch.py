@@ -67,8 +67,9 @@ ONE_STEP = re.compile(
     r"</fieldset>",
     re.S,
 )
-#: The entries of one step's datalist.
-ONE_MODEL = re.compile(r'<option value="([^"]*)"></option>')
+#: The model drop-down of one step, and its entries.
+ONE_MODEL_LIST = re.compile(r'<select id="model-[a-z-]+"[^>]*>(.*?)</select>', re.S)
+ONE_MODEL = re.compile(r'<option value="([^"]+)"(?: selected)?>')
 #: The option one step's picker shows as chosen.
 ONE_SELECTED = re.compile(r'<option value="([^"]*)" selected>')
 #: The step's own Refresh, with the agent and the route it names.
@@ -113,7 +114,7 @@ def catalogue_bindings(body):
         found[step] = {
             "agent": agent,
             "selected": selected[0] if selected else "",
-            "models": ONE_MODEL.findall(inner),
+            "models": ONE_MODEL.findall("".join(ONE_MODEL_LIST.findall(inner))),
             "note": notes.get(step, ""),
             "refresh": name,
             "route": route,
@@ -214,10 +215,8 @@ def default_reload_gap(source):
 #: provider default on every change (`R-OG-67.2`): the field it writes and the write
 #: itself. The plant removes the write, which is the defect a field that never
 #: tracked the chosen agent would have.
-FILL_DEFAULT_TOKENS = (
-    'document.querySelector(\'[data-catalogue-model="\' + step + \'"]\')',
-    "field.value = payload.default;",
-)
+FILL_DEFAULT_TOKENS = ('fillModels(field, payload);', 'var chosen = payload.default || "";',
+                      'field.value = role ? "" : chosen;')
 
 
 def fill_default_gap(source):
@@ -227,7 +226,7 @@ def fill_default_gap(source):
     `toggleSameModel`'s - so the plant drives the same predicate the defect would.
     """
 
-    body = function_body(source, "fillCatalogue")
+    body = function_body(source, "fillCatalogue") + function_body(source, "fillModels")
     return [token for token in FILL_DEFAULT_TOKENS if token not in body]
 
 
@@ -613,13 +612,11 @@ class DefaultFillOnChangeTests(unittest.TestCase):
     def test_a_planted_removal_of_the_write_reddens_the_same_check(self):
         script = (ASSETS / "app.js").read_text(encoding="utf-8")
         planted = script.replace(
-            "    if (field && payload.default) {\n"
-            "      field.value = payload.default;\n"
-            "    }\n",
+            '    field.value = role ? "" : chosen;\n',
             "",
         )
         self.assertNotEqual(planted, script, "the plant removed the write")
-        self.assertIn("field.value = payload.default;", fill_default_gap(planted))
+        self.assertIn('field.value = role ? "" : chosen;', fill_default_gap(planted))
 
 
 #: What `addProject` must carry so a successful add reaches the Launch page's own
@@ -793,9 +790,9 @@ class CatalogueTests(unittest.TestCase):
         body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
         for model in ("large-1", "fast-2", "flash-3"):
             with self.subTest(model=model):
-                self.assertIn(f'<option value="{model}">', body)
+                self.assertIn(f'<option value="{model}">{model}</option>', body)
         self.assertIn("2026-12-09T10:00:00Z", body, "the reading states its time")
-        self.assertEqual(body.count("<datalist"), 6, "one list per step and the form's own")
+        self.assertEqual(body.count('<select id="model-'), 6, "one list per step and the form's own")
 
     def test_a_second_agent_s_catalogue_is_a_different_list(self):
         self.write("vibe", ["large-1", "fast-2", "flash-3"])
@@ -851,12 +848,6 @@ class CatalogueTests(unittest.TestCase):
                          'data-name="vibe" data-step="plan-review"')
                 .replace('data-route="/api/catalogue/codex/action"',
                          'data-route="/api/catalogue/vibe/action"')
-                .replace('<datalist id="models-plan-review">'
-                         '<option value="gpt-5"></option>'
-                         '<option value="gpt-5-mini"></option></datalist>',
-                         '<datalist id="models-plan-review">'
-                         '<option value="large-1"></option>'
-                         '<option value="fast-2"></option></datalist>')
         )
         self.assertNotEqual(planted, body, "the plant changed the body")
         self.assertEqual(misdirected(catalogue_bindings(planted)), ["plan-review"],
@@ -885,7 +876,7 @@ class CatalogueTests(unittest.TestCase):
         # still offers the agent's provider's default (`vibe` is the first pickable agent
         # here, so `mistral`'s default).
         self.assertIn(
-            '<datalist id="models-plan"><option value="mistral-large-latest"></option></datalist>',
+            '<option value="mistral-large-latest" selected>mistral-large-latest</option></select>',
             body)
 
     def test_a_model_outside_the_measured_list_is_refused_by_name(self):
@@ -1379,7 +1370,7 @@ class RoleSectionTests(unittest.TestCase):
         """The section closed and untouched is a complete launch (the clause's own limb)."""
 
         body = self.body()
-        self.assertEqual(body.count('data-role-part="model" value=""'), len(self.PROFILES))
+        self.assertEqual(body.count('data-catalogue-model="role-'), len(self.PROFILES))
         script = (ASSETS / "app.js").read_text(encoding="utf-8")
         self.assertIn("roles: roleChoices()", script)
         self.assertIn("if (!roles[role].model)", script)
@@ -1401,7 +1392,7 @@ class RoleSectionTests(unittest.TestCase):
         from orchestration import state
 
         shipped = self.body()
-        self.assertNotIn('data-role-part="model" value="" disabled', shipped)
+        self.assertNotIn('data-catalogue-model="role-analyst" disabled', shipped)
         self.assertNotIn("cannot run a role on a model", shipped)
         incapable = [("qwen", True, "")]
         with mock.patch.object(views_json, "launch_agents", return_value=incapable):
@@ -1413,7 +1404,7 @@ class RoleSectionTests(unittest.TestCase):
             "cannot run a role on a model other than its session", body
         )
         self.assertIn(
-            'data-role="analyst" data-role-part="model" value="" disabled', body
+            'data-catalogue-model="role-analyst" disabled', body
         )
         self.assertEqual(body.count("<span class=\"reason\">Disabled: The qwen client"),
                          1, "one sentence, on the role's own controls")

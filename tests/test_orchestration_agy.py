@@ -90,11 +90,12 @@ class KindTableTests(unittest.TestCase):
     def test_agy_is_a_kind_beside_the_other_three_in_every_table(self):
         """R-OG-61.1."""
 
-        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy"))
+        self.assertEqual(AGENT_KINDS, ("vibe", "codex", "claude", "agy", "ollama"))
         self.assertIn("agy", MODEL_ARGUMENT)
         self.assertIn("agy", CATALOGUE_KINDS)
         self.assertIn("agy", state.RUN_AGENT_KINDS)
-        self.assertEqual(set(state.ROLE_PAIR_CAPABLE), set(MODEL_ARGUMENT))
+        # A local model has no second model to give a role: it takes no role pair.
+        self.assertEqual(set(state.ROLE_PAIR_CAPABLE), set(MODEL_ARGUMENT) - {"ollama"})
 
     def test_the_command_is_agy_acp_and_nothing_else_without_the_executable(self):
         with mock.patch("orchestration.bridge.spawnable_executable", return_value="/x/agy"):

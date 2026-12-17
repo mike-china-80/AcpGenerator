@@ -21,7 +21,7 @@ AGENT_STEPS = ("plan", "plan-review", "approval", "implement", "review", "valida
 #: The agents this console can drive itself (`R-OG-20.2`, `R-OG-20.4`). A step that
 #: names another one fails by name instead of being run by whichever backend happens
 #: to be on PATH, and the served launch form offers exactly these.
-AGENT_KINDS = ("vibe", "codex", "claude", "agy")
+AGENT_KINDS = ("vibe", "codex", "claude", "agy", "ollama")
 
 #: The steps the launch form picks an agent and a model for (`R-OG-20.2`: plan,
 #: plan-review, implement, review and validate). `approval` is not a step an agent
@@ -43,6 +43,8 @@ MODEL_ARGUMENT = {
     # ACP method, among the models the session lists. The entry names the method, and `AgyAcp`
     # never puts it on the command line.
     "agy": "session/set_model",
+    # The local model is named in the configuration `OllamaAcp` writes, never on the argv.
+    "ollama": "active_model",
 }
 
 
@@ -903,6 +905,10 @@ def agent_server_command(kind):
 
         exe = spawnable_executable("claude")
         return [exe, *CLAUDE_HEADLESS] if exe else None
+    if kind == "ollama":
+        # The local models run through the Vibe ACP client, pointed at Ollama. Ollama
+        # may live in a container with no command here: its API is asked at run time.
+        return agent_server_command("vibe")
     if kind == "agy":
         from .bridge import spawnable_executable
 
@@ -1114,6 +1120,72 @@ def agy_failure(error):
     if code == -32000 or AGY_SIGN_IN_WORDS.search(message):
         return AGY_SIGN_IN_SENTENCE
     return f"agy: {message or 'failed'}"
+
+
+def ollama_vibe_config(model, vision, context=None):
+    """The Vibe configuration of one local model: Ollama on loopback and nothing else."""
+
+    quoted = json.dumps(model)
+    # Without these, Vibe assumes a larger context than Ollama serves and the start of a
+    # long prompt is dropped without a word.
+    limits = "" if not context else (
+        f"max_context_length = {context}\nauto_compact_threshold = {context * 4 // 5}\n")
+    return f"""active_model = "local"
+enable_telemetry = false
+enable_update_checks = false
+disabled_tools = ["web_search", "web_fetch"]
+
+[[providers]]
+name = "ollama"
+api_base = "http://127.0.0.1:11434/v1"
+api_key_env_var = ""
+
+[[models]]
+name = {quoted}
+provider = "ollama"
+alias = "local"
+supports_images = {"true" if vision else "false"}
+{limits}"""
+
+
+class OllamaAcp(VibeAcp):
+    """A model of this machine's Ollama, driven over ACP by `vibe-acp`.
+
+    Vibe supplies the agent loop and the tools. It runs on its own `VIBE_HOME`, one per
+    model, so the operator's Vibe settings and keys are neither read nor changed.
+    """
+
+    def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
+                 idle_limit=None, on_activity=None, home=None):
+        if command is None:
+            command = agent_server_command("ollama")
+        if command is None:
+            raise WorkflowError("ollama runs need the vibe-acp executable on PATH.")
+        super().__init__(workspace, command=command, transcript=transcript, env=env,
+                         idle_limit=idle_limit, on_activity=on_activity)
+        self.model = model or None
+        self.home = home
+        self.model_served = None
+
+    def __enter__(self):
+        from .bridge import ollama_context, ollama_probe
+
+        probe = ollama_probe(interval=0)
+        installed = {row["name"]: row for row in (probe or {}).get("models") or []}
+        if not installed:
+            raise WorkflowError("Ollama did not answer, or has no model installed.")
+        model = self.model or next(iter(installed))
+        if model not in installed:
+            raise WorkflowError(model_selection_refusal("ollama", model))
+        slug = re.sub(r"[^A-Za-z0-9._-]", "_", model)
+        home = Path(self.home or Path.home() / ".cache" / "acpgen" / "ollama-vibe") / slug
+        home.mkdir(parents=True, exist_ok=True)
+        (home / "config.toml").write_text(
+            ollama_vibe_config(model, installed[model].get("vision"), ollama_context(model)),
+            encoding="utf-8")
+        self.env = dict(os.environ if self.env is None else self.env, VIBE_HOME=str(home))
+        self.model_served = model
+        return super().__enter__()
 
 
 class AgyAcp(VibeAcp):
