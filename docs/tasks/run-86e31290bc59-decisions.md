@@ -61,3 +61,5 @@ Reservations (owner; reopen condition):
 - RS-8. Lazy helper processes still count as running commands (developer; a hung turn is seen).
 - RS-9. The short "Measure" probe may pass a model that fails a long step (developer; such a failure).
 - RS-10. `old_spec/acpgen_and_monitor.spec` is not yet amended for v2.9.4 to v2.9.6 (documentalist; the `S1-66` item at L10).
+
+- OP-1 (developer, L1). `test_design_asbuilt` line anchors of `launch-surface.md` fail at `71245f2`, before L0; this is one failure more than the four the request names. Question to the operator: none, fix it in L1.
