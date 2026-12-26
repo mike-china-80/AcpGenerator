@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.7, 70.1, 70.3, 73 and 73.2. |
 | `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | The request of release v2.9.4: the default model of the chosen provider, and every model chosen from a list (R-OG-67), the analysis of a run showing who was invoked (R-OG-68), the 3D view replaying a real run against the declared flow (R-OG-69), a reading of why a run differed from the declared flow (R-OG-70), choosing and adding a target git project from the Launch page (R-OG-71), and Consult's model list and a Consult link in the menu of every page (R-OG-72). The header is unchanged (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | The request of release v2.9.3: consult any model from the console and keep what is retained for the next specification (R-OG-59), the retained points of the Gemini review of the other screens (R-OG-60), `agy` as an agent of the console over ACP (R-OG-61), a Launch page that shows its defaults and offers one agent and model for all steps (R-OG-62), the map of who talks to whom in which phase, in 2D then 3D (R-OG-63), the record of who really talked to whom in each run (R-OG-64), the runs sorted by column with the newest created first (R-OG-65) and the version shown in the footer of every page (R-OG-66). The amendment of this release is `S1-65` of `old_spec/acpgen_and_monitor.spec`. |
@@ -410,6 +411,9 @@ served through the read-only opener of R-OG-14.4.
   "Test" at a provider (R-OG-17), and the model actions (R-OG-13.3, R-OG-13.4).
   *Check:* each is refused when the token is withheld and when the confirmation
   is declined, and acts exactly once when both are given.
+  Amended in v2.9.6: a client update is such an action (R-OG-79). The automatic
+  catalogue refresh of R-OG-80.6 goes through the write service and is the one exception to the
+  confirmation.
 - R-OG-8.2 The UI SHALL never initiate a process kill or an autonomous stop.
   *Check:* a scan of `orchestration/web/` finds zero `os.kill`, `signal.` and
   `control.` call, and the same scan finds a planted `os.kill(` in a copy of one
@@ -531,6 +535,7 @@ NOT be shared with a common project.
 - R-OG-12.6 A "Test" button SHALL report the number of models detected, through
   the write service. *Check:* a stub provider answering three models renders `3`;
   an unreachable one renders its state and one sanitized `Error: ` line.
+  Amended in v2.9.6 by R-OG-78: "Test" also reads the models and stores them.
 - R-OG-12.7 For an agent not yet connected (Qwen Code, Kimi Code), the page SHALL
   show how to sign in from a WSL terminal: `qwen`, then `kimi login --region
   global`, or the optional host script `./host_bridge/agent_clis_setup.sh`, which
@@ -555,6 +560,8 @@ NOT be shared with a common project.
   text SHALL be limited to Discussions. *Check:* a stub answering with a tool
   call and one answering in text give the two verdicts, and the text-only model
   cannot be selected for a run.
+  Amended in v2.9.6 by R-OG-75: the OpenCode route and the two-verdict rule are superseded.
+  Only "Discussions only" bars a model from a run.
 - R-OG-13.5 A control that cannot act on this host SHALL render disabled with the
   reason in text, and SHALL NOT look usable. *Check:* with the write service
   unreachable every action control is disabled and states why, and none of
@@ -774,6 +781,8 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   release. *Check:* a stub agent with three models fills the combo box with three
   entries, typing filters them, a value outside the list is refused, and an agent
   with an unreadable catalogue shows its reason and its default only.
+  Amended in v2.9.6 by R-OG-80: a model absent from the stored catalogue is judged again after
+  a refresh before it is refused.
 - R-OG-20.6 Under the five steps, a section "Models per role", **closed by
   default** and reachable from the keyboard, SHALL let the operator give any of
   the roles of `agents/` its own agent and model, for example a GLM model for the
@@ -1373,6 +1382,7 @@ makes the card read Ollama itself.
   measured" before. *Check:* a stub reply of two models renders two rows with their
   size and quantization and "not measured"; after "Measure" the verdict appears on
   its row only.
+  Amended in v2.9.6: the verdicts are those of R-OG-75.
 - R-OG-35.3 While Ollama answers, "Measure", "Download" and "Uninstall" SHALL be
   enabled and SHALL act after the confirmation of R-OG-13.3, and the list SHALL be
   read again after each action. They SHALL be disabled with their reason in text
@@ -1658,6 +1668,8 @@ every minute.
   change) SHALL be ended and the step retried, with the reason recorded and fed to the next
   attempt. A long command that is still running is work and is not ended. *Check:* a stub agent
   that waits for ever is ended at the limit and retried; a stub running a long command is not.
+  Amended in v2.9.6 by R-OG-74.6: processes that already run when the turn starts do not count
+  as a running child command.
 - R-OG-46.2 The heartbeat line and the run page SHALL say what the step is doing and the time
   since its last activity, never only `still running`. *Check:* both show the age of the last
   activity.
@@ -2029,6 +2041,8 @@ of the repository (`AGENTS.md` "Team workflow", `docs/team-workflow.md`, the pro
   front view, and a node opens what the 2D map says of it. It is drawn with no external library
   (R-OG-47.4), stands still with `prefers-reduced-motion`, and is delivered only after the 2D map
   passes its checks. *Check:* 2D and 3D hold the same nodes and links.
+  Amended in v2.9.6 by R-OG-76: the 3D view is offered below 640 px too, on request, and 2D
+  stays the default.
 
 ### 64. Who really talked to whom in a run (R-OG-64)
 
@@ -2088,6 +2102,8 @@ always chosen from a list.
 - R-OG-67.1 Each of the seven providers (R-OG-12) SHALL have one default model, declared once in
   the code as a table keyed on the provider, never duplicated per page. *Check:* the seven
   providers each resolve to exactly one default model, read from that one table.
+  Amended in v2.9.6 by R-OG-78.5: for vibe, the catalogue's recommended model comes before the
+  table.
 - R-OG-67.2 When the operator chooses an agent, its model field SHALL be filled with the default
   model of that agent's provider, through the agent-to-provider map already used for the usage
   cards (R-OG-17). This applies to Launch's single pair, every per-step picker, and Consult's
@@ -2099,6 +2115,8 @@ always chosen from a list.
   refused at submission, never silently replaced by the default or clamped to the nearest known
   name. *Check:* a submitted value absent from the list is refused and the run does not start; the
   provider's default model is always a valid choice even with no measured catalogue.
+  Amended in v2.9.6 by R-OG-80: a value outside the list is refused only after the refresh of
+  R-OG-80.1, and an impossible refresh does not refuse (R-OG-80.3).
 - R-OG-67.4 The refusal of R-OG-67.3 SHALL name the field and the value it refused, and SHALL
   apply the same way to Launch, the per-step pickers and Consult: one validation, not three.
   *Check:* the three surfaces share one refusal path and one message shape.
@@ -2162,6 +2180,8 @@ view.
 - R-OG-69.7 Playback SHALL apply only to the 3D view: the 2D map and list (R-OG-63.3) are not
   required to offer it, and the existing sub-640 px rule that hides the 3D view (R-OG-63.4) is
   unchanged by this section. *Check:* at 390 px the 3D view and its playback control stay hidden.
+  Amended in v2.9.6 by R-OG-76.6: the rule that hides the 3D view below 640 px is superseded,
+  and so is the check above. At 390 px the 3D view and its playback are offered on request.
 - R-OG-69.8 The behaviour of this section SHALL be covered offline, with a seeded run of at least
   three phases driven through play, pause and a direct scrub. *Check:* the suite covers all three
   actions without a live browser.
@@ -2176,6 +2196,7 @@ says nothing of why. The operator wants a reading of that difference, not only i
   the step it belongs to did not run; a used-and-not-declared link happened because the agent
   reported a delegation the flow table does not list). *Check:* every marking kind produced by a
   seeded run resolves to a sentence from the fixed set.
+  Amended in v2.9.6 by R-OG-77: the sentences of an omission are those of R-OG-77.2.
 - R-OG-70.2 A link whose recorded outcome and source give the console nothing to reason from SHALL
   resolve to a stated sentence of its own, `no recorded reason`, never left blank and never
   confused with one of the sentences of R-OG-70.1. *Check:* a link seeded with no usable outcome or
@@ -2184,6 +2205,8 @@ says nothing of why. The operator wants a reading of that difference, not only i
   its storage: every sentence is derived at read time from the marking, the outcome and the source
   the record already carries. *Check:* the delegation record's stored fields are unchanged by this
   section.
+  Amended in v2.9.6 by R-OG-77: no column is added, and the reason MAY also be read from the run
+  records, the transcripts and the run's decisions and plan files.
 - R-OG-70.4 The sentence of R-OG-70.1 or R-OG-70.2 SHALL be the same whichever map renders it (2D,
   3D, or the analysis section of R-OG-68): one function derives it, not one per renderer. *Check:*
   a single seeded link shows the identical sentence on both a 2D render and the analysis section.
@@ -2226,6 +2249,9 @@ every other picker (R-OG-67), and a link to Consult offered from the menu of eve
 This section replaces the route through OpenCode of R-OG-13.4 for local models: they are driven by
 `vibe-acp`, already an agent of the console.
 
+Amended in v2.9.6 by R-OG-75: the measurement of a local model, its verdicts and the agent's
+environment.
+
 - R-OG-73.1 `ollama` SHALL be an agent of the console, in Consult, in Launch and on the command line.
   It SHALL run the Vibe ACP client on a configuration of its own, one per model, whose only provider
   is Ollama on loopback; the operator's Vibe settings and keys SHALL be neither read nor changed.
@@ -2233,6 +2259,8 @@ This section replaces the route through OpenCode of R-OG-13.4 for local models: 
 - R-OG-73.2 Its model list SHALL be the models Ollama reports installed, without a Refresh; with no
   model chosen the first one is taken, and a model not installed SHALL fail the step by name.
   *Check:* a stub list gives the pickers' names and the refusal.
+  Amended in v2.9.6: a model judged "Discussions only" cannot be selected for a run (R-OG-75.4),
+  and a model not installed ends the step without a retry (R-OG-74.3).
 - R-OG-73.3 A consultation of `ollama` SHALL say that what is shown stays on this machine, and the
   web tools of the client SHALL be disabled. *Check:* the confirmation sentence and the written
   configuration.
@@ -2250,3 +2278,217 @@ This section replaces the route through OpenCode of R-OG-13.4 for local models: 
   image, the volume and `127.0.0.1:11434`.
 - R-OG-73.8 The agent SHALL give its client the context length Ollama serves the model with.
   *Check:* the written configuration carries it.
+
+### 74. An operator interrupt is never retried (R-OG-74)
+
+Source: request of release v2.9.6, item 2. Attempts 380 to 428 of one run were 49 attempts
+ending `worker was interrupted` within about 25 seconds. This section amends section 46.
+
+- R-OG-74.1 Ctrl+C or Ctrl+Break (SIGINT, SIGBREAK) on a run SHALL stop the run at the current
+  step and SHALL NOT be retried, whatever `--max-retries` and `--acknowledge-uncertain` say. No
+  usage wait, increment chaining, escalation, later task or delivery operation SHALL start after
+  it. The signal decides, even when a child process dies first with another error. *Check:* with a
+  stub child, `--max-retries 50 --acknowledge-uncertain` and one interrupt, the step holds exactly
+  one attempt and the exit code is 130; the same holds for a parallel wave and for declared tasks.
+- R-OG-74.2 The console SHALL print, at once: `Interrupt received: stopping at step <step> (attempt
+  <n>) and recording it. Press Ctrl+C again after 2 seconds to force exit.` Once recorded it SHALL
+  print: `<step>: interrupted by the operator (attempt <n>). Not retried. Check for partial work,
+  then run: python -m orchestration retry <RUN_ID> <step> --acknowledge-uncertain`, then exit 130.
+  It SHALL NOT offer `resume`. Between steps it SHALL print `Interrupted before step <step>. To
+  continue: python -m orchestration start <RUN_ID>`. In a usage wait it SHALL print the `retry`
+  command without `--acknowledge-uncertain`. *Check:* each of the three situations prints its
+  line, and the printed command continues the seeded run.
+- R-OG-74.3 A stop asked on the web page, a turn interrupt of an agent client and a refused model
+  (R-OG-80.4) SHALL end the step without a retry too. *Check:* each gives exactly one attempt.
+- R-OG-74.4 A further signal within 2 seconds of the first SHALL be ignored, and the record of the
+  attempt SHALL NOT be cut short by it. A later one SHALL force exit, try to record, and print
+  `Forced exit: attempt <n> may not be recorded. Check: python -m orchestration status <RUN_ID>`.
+  *Check:* a burst of signals gives one record; a signal after 2 seconds gives the forced line.
+- R-OG-74.5 The attempt SHALL be recorded as `uncertain`, and the run page SHALL say `Interrupted
+  by the operator at step <step>; not retried. Check for partial work before retrying.` An
+  interrupted consultation SHALL be recorded as `failed`. *Check:* the served run page holds the
+  sentence.
+- R-OG-74.6 A crash and an idle end (R-OG-46.1) SHALL keep their retries. The idle limit SHALL
+  take the set of descendant processes after the handshake and before the prompt (Codex, Vibe) or
+  at `system/init` (claude). Those processes SHALL NOT count as a running command. A process
+  started later SHALL count. When the turn brings no record, no child SHALL count. *Check:* a
+  crash and a silent stub are retried up to the limit; a command started during the turn is not
+  ended; a launcher child that runs before the prompt does not keep a silent stub alive.
+
+### 75. What a local model can do (R-OG-75)
+
+Source: request of release v2.9.6, item 3. A model passed "Measure" and then failed its plan step
+8 times: it called tools and ended the turn with an empty message. This section amends R-OG-13.4,
+R-OG-35.2 and section 73.
+
+- R-OG-75.1 "Measure" SHALL first probe a native tool call. A model that makes none SHALL be judged
+  `Discussions only`, and no second probe runs. *Check:* a stub answering in text gets that
+  verdict.
+- R-OG-75.2 For a model that passes, "Measure" SHALL run one real turn of the `ollama` agent in a
+  scratch folder holding one seeded file, read-only, with a time limit. The prompt asks the model
+  to read the file and to end with `OUTCOME: {"ok": true, "summary": "<token>"}`. A tool call
+  followed by a final message that the console's outcome reader accepts with the token SHALL give
+  `can hold a step`. Every other result, a timeout included, SHALL give `tools only: its steps are
+  likely to fail`. A probe that could not run SHALL give `not measured`. *Check:* a stub ACP server
+  gives each of the three results, and a missing client gives `not measured`.
+- R-OG-75.3 The Ollama page and the model pickers SHALL show the verdict in those words. A picker
+  option reads `<name> — <verdict>` and its value stays the bare model name. The warning of `tools
+  only` SHALL show under the field. A record made before this release SHALL read `not measured`.
+  *Check:* the served pages show each verdict and the submitted value has no suffix.
+- R-OG-75.4 Only `Discussions only` SHALL bar a model from a run: at creation on the page and the
+  command line, and at step start, by one function, without a retry. Its option is disabled in run
+  pickers only. Consult SHALL accept every installed model. *Check:* the route and the command line
+  refuse it and write nothing; `tools only` and `not measured` are accepted.
+- R-OG-75.5 The environment of the `ollama` agent SHALL carry no provider key, and its endpoint
+  SHALL be a loopback address. *Check:* a planted key is absent from the child's environment, and
+  a non-loopback endpoint is refused.
+
+### 76. The 3D view is a three-dimensional graphic (R-OG-76)
+
+Source: request of release v2.9.6, item 5. This section amends R-OG-63.4 and R-OG-69.7.
+
+- R-OG-76.1 The 3D view SHALL be drawn in SVG with a perspective projection over the three axes
+  (phase, role, model), with no library and no inline style. A far node SHALL be smaller, more
+  transparent and closer to the paper colour than a near one, and so SHALL a far arc. *Check:* two
+  seeded nodes at different depths differ in radius, opacity and colour.
+- R-OG-76.2 A node SHALL be drawn as a shaded sphere (radial gradient) with a floor shadow and a
+  drop line to a floor grid. An arc SHALL be a curve in three dimensions, drawn far to near, and
+  SHALL keep the end marks of the 2D map. *Check:* a screenshot after a turn shows curved arcs.
+- R-OG-76.3 A label SHALL be at least 12 px with a halo of the paper colour and SHALL never be
+  faded. Of two overlapping labels one is hidden; the label of the focused node always shows.
+  *Check:* a screenshot shows no overlapping labels.
+- R-OG-76.4 A drag of 6 px or more SHALL turn the view. The wheel SHALL zoom only when the graphic
+  is focused or Ctrl is held. The arrow keys, `+`, `-`, `0` and Esc SHALL act, the buttons SHALL be
+  at least 44 px, and a vertical touch swipe SHALL still scroll the page. *Check:* each input acts
+  in a real browser, or the report states which was not tested.
+- R-OG-76.5 With `prefers-reduced-motion` the view SHALL move without a tween. The filters and the
+  playback of R-OG-69 SHALL be kept. The 2D map and the list SHALL stay the default and the
+  authoritative view. *Check:* 2D, list and 3D hold the same nodes and links.
+- R-OG-76.6 The 3D view SHALL be usable at 390, 1024 and 1440 px without sideways scroll, and SHALL
+  be offered below 640 px on request. *Check:* screenshots at the three widths.
+- R-OG-76.7 The view SHALL work offline, request nothing outside the console, and leave the content
+  security policy unchanged. *Check:* no external address appears in the served page or script,
+  and the policy header is the previous one.
+
+### 77. Why a step or a link was left out (R-OG-77)
+
+Source: request of release v2.9.6, item 6. This section amends R-OG-70.1 and R-OG-70.3.
+
+- R-OG-77.1 One function SHALL return, for each omitted step or link, its sentence, its evidence
+  (step, attempt, file, line) and a link. The 2D list and detail, the 3D detail and the run
+  analysis section SHALL use it. The section SHALL hold a table `Omitted links and steps` with the
+  columns `Item`, `Phase`, `Why`, `Evidence`, and SHALL say `Nothing was left out.` when empty.
+  *Check:* a seeded case shows the identical sentence on the three surfaces.
+- R-OG-77.2 The first case that applies SHALL be told, in this order:
+  1. `The step <step> was never reached: the run <stopped|failed|is still running> at <step>.`
+  2. `The delegation to <role> was made but failed (<outcome>).` or `The delegation to <role> was
+     made but never answered.`
+  3. `Phase dev: <role> was not consulted: "<recorded line>".`
+  4. `Nothing was recorded for this attempt.`
+  5. `The agent <agent> does not report delegations.`
+  6. `The step <step> passed with no delegation reported.`
+  7. `No recorded reason: this run's own records give nothing to read this difference from.`
+
+  A phase that is not a console step (framing, clarification, approval, delivery) reads `The phase
+  <phase> is not a console step: the console records no delegation for it.` A link whose records
+  all failed SHALL NOT be marked as used without that failure. *Check:* one seeded run per case.
+- R-OG-77.3 Case 4 SHALL apply only when the run has no delegation record, the step has no
+  transcript and the attempt started before the store's first recorded delegation. Declared tasks
+  SHALL record delegations like a step. *Check:* a newer run without records does not get case 4.
+- R-OG-77.4 The "no impact" line SHALL be quoted verbatim, only from a line holding both the exact
+  role id and `no impact`, in the decisions or plan file of that run, in that run's project. A file
+  that is gone SHALL read `evidence no longer present`, with no link. *Check:* a line naming
+  another role or a longer role id is not quoted.
+- R-OG-77.5 `?attempt=N` on a step's page SHALL show that attempt. `GET
+  /runs/{id}/evidence/plan` and `/evidence/decisions` SHALL show the file with an anchor `L<n>` per
+  line. These routes SHALL read those two files of that run only, contained in the project,
+  size-capped, masked and escaped. *Check:* a hostile line is inert text, and a symbolic link or a
+  `..` path is refused.
+
+### 78. "Test" reads the models and the usage of each provider (R-OG-78)
+
+Source: request of release v2.9.6, item 7. This section amends R-OG-12.6 and R-OG-67.
+
+- R-OG-78.1 "Test" SHALL read the models through the client's own source and SHALL store them as
+  that agent's catalogue, as "Refresh models" does: claude and agy by their listing, vibe from
+  `~/.vibe/model_catalog_cache.json`, codex from `~/.codex/models_cache.json` (entries of
+  visibility `list`), opencode by `opencode models`, qwen and kimi only from a file that names
+  models. No unverified `models` command SHALL be started. *Check:* one fixture per source.
+- R-OG-78.2 A reader SHALL open fixed files only, SHALL bound their size, and SHALL accept only
+  names of the syntax of R-OG-67.5. It SHALL NOT read a credential file and SHALL show no identity
+  field. *Check:* missing, oversized, malformed and bad-name sources give a named failure.
+- R-OG-78.3 For vibe the newest cache entry (`stored_at_timestamp`) SHALL be read, a model SHALL be
+  offered by its id and its aliases SHALL NOT be offered twice. The source and its date SHALL be
+  shown. *Check:* fixtures of the outputs of vibe 3.2.2 and 3.2.9.
+- R-OG-78.4 The card SHALL say `<n> models detected.`, `<n>` being the length of the stored list,
+  which "Details of the report" lists. Launch, the step pickers and Consult SHALL offer that list
+  after one "Test". A failed read SHALL name the source and the reason, keep the old list with its
+  date and not count as a success. openrouter SHALL say `No agent of this console uses this list.`
+  qwen and kimi SHALL say `Not installed`, or `no agent; no verified model source; nothing
+  stored`. *Check:* count, list and pickers agree on a stub.
+- R-OG-78.5 The default model of vibe SHALL be the first model marked recommended, else the table
+  entry when the catalogue lists it, else the first of the catalogue. The table alone applies only
+  without a catalogue. The recommended model reads `(recommended)`. *Check:* the three cases.
+- R-OG-78.6 The card SHALL show `Authentication: api_key.` (or its mode) together with `Plan:
+  <title>.` and `Pay-as-you-go: on.` or `Pay-as-you-go: off.` when `vibe-app-server` reports them,
+  and `not reported` otherwise. *Check:* a fixture with a plan and one without.
+
+### 79. "Test" can update the client (R-OG-79)
+
+Source: request of release v2.9.6, item 8. This section amends R-OG-8.1.
+
+- R-OG-79.1 The update commands SHALL come from a table on the server, with no request data and no
+  shell: `claude update`, `codex update`, `agy update`; vibe `uv tool upgrade mistral-vibe` for a
+  POSIX uv tool install only, else the card says to run `vibe update` in a terminal; opencode, qwen
+  and kimi the client's own update command when it is installed and has one, else `This client has
+  no update command.` `vibe update` itself is not run: it prompts and has no flag that answers yes;
+  accepting it runs the `uv` command above. *Check:* request data changes no argument.
+- R-OG-79.2 A confirmation SHALL name the client, its path and the exact command, and SHALL offer,
+  in this order, `Cancel` (focused), `Test only`, `Update and test`. No page load, "Read usage" or
+  other action SHALL update a client. *Check:* a stub client runs only after `Update and test`.
+- R-OG-79.3 An update SHALL be refused while a run, a consultation or another update is active:
+  `An update is refused while a run, a consultation or another update is active.` A launch during
+  an update SHALL be refused: `Launch is refused while a client update is running.` The check and
+  the reservation SHALL be one step. *Check:* two concurrent requests start one update.
+- R-OG-79.4 The updater SHALL get only `PATH` (absolute entries), `HOME`, `LANG`, `SYSTEMROOT` and
+  the proxy and certificate variables: no `PYTHONPATH`, key or token. It SHALL run in the home
+  directory, off the request thread, in its own process group, with standard input closed.
+  *Check:* a stub prints its environment and folder.
+- R-OG-79.5 After 600 seconds the updater SHALL be terminated, then its process group killed. The
+  result SHALL read `The update did not finish within 600 seconds and may be incomplete.` and SHALL
+  NOT be retried. *Check:* a stub with a grandchild leaves no process.
+- R-OG-79.6 Every other start of a client SHALL set `AGY_CLI_DISABLE_AUTO_UPDATE=1` and
+  `DISABLE_AUTOUPDATER=1`. *Check:* a stub client sees both.
+- R-OG-79.7 The result SHALL read `Updated: <before> to <after>.`, `Nothing to update:
+  <version>.` or `Update failed: <message>`, where `<message>` is one masked, bounded line of the
+  client. No raw updater output SHALL be stored or shown; the action SHALL write one audit row.
+  Then the console SHALL read the models and the usage again. *Check:* stubs for done, nothing to
+  update and failure.
+
+### 80. A model the catalogue does not know (R-OG-80)
+
+Source: request of release v2.9.6, item 9. A run failed at its first step, 10 attempts in 1
+second, because a 16-day-old catalogue did not list its model. This section amends R-OG-20.5,
+R-OG-67.3 and R-OG-8.1.
+
+- R-OG-80.1 One function SHALL judge a model at Launch, `create` on the command line, step start
+  (declared tasks and their conflict turn included) and Consult creation. It judges the stored
+  catalogue plus the provider default. When the model is absent it SHALL refresh that catalogue
+  once, within a time limit, and judge again. Consult checks at creation only. *Check:* a stale
+  stub catalogue followed by a fresh one passes.
+- R-OG-80.2 A model still absent after a successful refresh SHALL end the step once: `The model
+  <model> is not in the <agent> catalogue (source <source>, read <date>).` *Check:* one attempt.
+- R-OG-80.3 When the refresh is impossible, the step SHALL start and the console SHALL print:
+  `Warning: the catalogue of <agent> (source <source>, read <date>) does not list <model> and could
+  not be refreshed: <error>. The step starts.` *Check:* a stub whose refresh fails.
+- R-OG-80.4 A refusal of the model by the client SHALL end the step without a retry, whatever
+  `--max-retries` says. A client wording the console cannot verify is recorded as a reservation.
+  *Check:* a fixture of each verified wording gives one attempt.
+- R-OG-80.5 A refresh SHALL use listing sources only (R-OG-78.1), one at a time per agent, within
+  a time limit. A failed refresh SHALL keep the old list and widen nothing. No `GET` SHALL start a
+  client. *Check:* serving `GET /launch` starts no process.
+- R-OG-80.6 When Launch shows a list older than 24 hours, its script SHALL send one `POST` per
+  agent through the write service, without a confirmation, keep the chosen model and say `The model
+  list of <agent> was older than 24 hours and was refreshed.` or `The model list of <agent> is
+  older than 24 hours and could not be refreshed: <error>. It shows the list of <date>.` *Check:*
+  a seeded stale list gives one request and one of the two sentences.

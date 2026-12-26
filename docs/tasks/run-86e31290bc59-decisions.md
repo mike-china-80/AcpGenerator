@@ -38,3 +38,26 @@
   Answer: A stopping line, then a not-retried line with the retry command (not resume), exit 130; a second signal after 2 s forces exit.
 - Question: ui_designer: how do items 3, 6, 7 and 8 look?
   Answer: Existing chips, tables and confirm dialog, no new tokens, stacked tables below 40rem; add the missing dialog CSS.
+
+## L0 decisions and reservations (spec_specialist)
+
+Each entry is applied by the specification of v2.9.6 and waits for no answer (phase dev).
+
+- OD-1. When a catalogue refresh is impossible, the step starts with a warning and stale data does not refuse (`R-OG-80`). Reason: absence of a model is not established by an old list. Question to the operator: should an impossible refresh fail the step instead?
+- OD-2. The second probe of "Measure" is a real `vibe-acp` turn (`R-OG-75`). Reason: a plain API call does not reproduce the empty final message. Question: is the cost of one real turn per "Measure" accepted?
+- OD-3. Omission reasons follow the order never reached, delegation failed, dev "no impact", predates the record, agent does not report, passed with no delegation, no recorded reason (`R-OG-77`). Reason: the earlier cause explains the later ones. Question: is another order wanted?
+- OD-4. A further Ctrl+C within 2 s is ignored (`R-OG-74`). Reason: a held key sends many signals and must not force exit before the record is written. Question: is 2 s the wanted delay?
+- OD-5. vibe is updated with `uv tool upgrade mistral-vibe`, the command its own prompt runs, for a POSIX uv install only (`R-OG-79`). Reason: `vibe update` prompts and has no yes flag. Question: is running that command from the console accepted?
+
+Reservations (owner; reopen condition):
+
+- RS-1. The newest vibe cache entry may belong to another credential (developer; a wrong list is seen).
+- RS-2. v2.9.4 draft differences are not ported: role totals, reasons written by the Project Lead, project removal, Consult link in the header, provider-reported default (spec_specialist; operator request).
+- RS-3. No ITSO verdict, vulnerability feed or dependency audit at planning (ITSO; L10).
+- RS-4. Updates install unverified latest code (ITSO; accepted since the operator starts them).
+- RS-5. The `ollama_container.sh` image is pinned by tag and its volume accepts a host path (developer; L10).
+- RS-6. The UI contract has no rendered specimen or computed contrast (ui_designer; L4-L8 screenshots).
+- RS-7. `agents kill` is retried like a crash (architect; operator request).
+- RS-8. Lazy helper processes still count as running commands (developer; a hung turn is seen).
+- RS-9. The short "Measure" probe may pass a model that fails a long step (developer; such a failure).
+- RS-10. `old_spec/acpgen_and_monitor.spec` is not yet amended for v2.9.4 to v2.9.6 (documentalist; the `S1-66` item at L10).
