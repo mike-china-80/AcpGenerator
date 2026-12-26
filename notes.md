@@ -356,7 +356,13 @@ Rules for the whole run
 - The confirmation names the exact command for each client before anything runs. After the run show the version before and after, or the client's own message when it fails or has nothing to update. Then re-read the models and the usage with the new version.
 - Never update silently, never from a page load, never while a run is running. A client with no update command says so. ITSO review of this surface (it runs installers on the operator's machine). Offline tests with stub clients: update done, nothing to update, failure, run in progress.
 
-Done means: all eight items delivered or explained, the full suite green on Windows and WSL (or each remaining failure named with its cause), screenshots of items 3, 5, 6 and 7 read and described in the task note, the version v2.9.6 integrated into main with --no-ff, and the release note written.
+9. A model the catalogue does not know must never fail a run
+- Seen: run b40d6a500f54 failed at its first step, 10 attempts in 1 second, with "The step's model claude-sonnet-5-5 cannot be selected by the claude agent on this machine": the stored catalogue of claude was 16 days old and did not list it.
+- Before a run is created and before each step starts, when the step's model is not in the agent's stored catalogue, the console refreshes that catalogue itself (the same measurement as "Refresh models", bounded in time) and judges the model against the fresh list. Only a model still absent after the refresh fails, with a reason that names the catalogue, its date and its source.
+- A refusal of the model is not retried: it ends the step at once, whatever --max-retries says (same rule as item 2). The Launch page also refreshes a catalogue older than a day when it is shown, and says so.
+- Spec clause, test with a stub catalogue (stale then fresh; absent after refresh; refresh impossible), and a note in the task file.
+
+Done means: all nine items delivered or explained, the full suite green on Windows and WSL (or each remaining failure named with its cause), screenshots of items 3, 5, 6 and 7 read and described in the task note, the version v2.9.6 integrated into main with --no-ff, and the release note written.
 ```
 
 ## Kill every web frontend
