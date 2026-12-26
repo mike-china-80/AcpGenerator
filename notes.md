@@ -300,6 +300,53 @@ python -m orchestration start "$RUN_ID" --max-retries 50 2>&1 | tee build/launch
 
 After the delivery, restart the web console: `python -m orchestration web --port 8765`.
 
+## Launch v2.9.6 (open points of v2.9.4 and v2.9.5) from the orchestrator GUI
+
+Prerequisites: `main` is up to date (`v2.9.5`), the console was restarted after the delivery, no
+other run is `running`, the checkout is clean. A run may stop on a usage limit and resume by
+itself: let it loop.
+
+In **New run**:
+
+- Branch: `task/v2.9.6`. Phase: `dev`. Agent: `claude` (a local Ollama model cannot hold a plan
+  step: see item 3 of the request). "Deliver at the end" stays checked.
+- Typed request:
+
+```
+Release v2.9.6: finish what v2.9.4 and v2.9.5 left open. Work in phase dev. This request may loop across several usage-limit stops: resume after each one and carry on until every item below is done or proven impossible. Nothing blocks in dev: record open decisions in docs/tasks/run-<RUN_ID>-decisions.md and go on.
+
+Rules for the whole run
+- Spec first: the spec_specialist writes the new clauses (R-OG-74 and following) in spec/orchestrator_gui.md AND spec/orchestrator_gui.fr.md, then the pin procedure of AGENTS.md (own commit, re-pin orchestration/pins.py, version row v2.9.6 first in both tables).
+- This time RUN THE TESTS: the full suite, on Windows and from WSL. Report the real result of each run. Never claim a test passed that was not run.
+- Anything visual or scripted (3D view, drop-downs, header, Ollama page) is verified in a real browser with tools/shoot.py and by reading the screenshots, not only by unit tests: the 3D toggle and the model fields both passed their unit tests and were broken in Chrome.
+- Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.6.md up to date.
+
+1. Tests and independent review
+- Find the cause of the 4 tests that fail on main without any change of this release and fix them (not the tests' expectations unless they are wrong): test_idle_watchdog (TurnTests x3, PlantTests x1) and test_web_v292 (test_a_number_the_text_carries_is_written_once: an sqlite file still open when the temp folder is removed on Windows). If a failure is only Windows-specific, say so and fix the cause or make the test portable.
+- A tester and an ITSO, in separate sessions, review the delivered v2.9.4 and v2.9.5 and this release at the same synchronized commit: tester on the acceptance checks of R-OG-67 to R-OG-73, ITSO on the new surfaces (the ollama agent and its VIBE_HOME configuration, the model actions that now run on a thread, tools/ollama_container.sh, the loopback-only port). Re-issue the specification and ITSO verdicts at the new blobs of the pair. Record findings; fix the blocking ones.
+
+2. Ctrl+C starts dozens of retries (defect to confirm, then fix)
+- Seen once: attempts 380 to 428 of a run were 49 "implement" attempts ending "worker was interrupted" within about 25 seconds, with --max-retries 50 --acknowledge-uncertain. Reproduce it with a stub child (SIGINT / KeyboardInterrupt during a step) and find the cause.
+- Fix: an interrupt requested by the operator stops the run at that step and is never retried automatically, whatever --max-retries or --acknowledge-uncertain say. A genuine crash keeps its retries. Add a spec clause and a test for both.
+
+3. "Measure" says "agent runs" for a model that cannot hold a plan step
+- Today Measure only checks that the model answers a request with a native tool call. qwen3.5:9b passes it, yet its plan steps fail 8 times in a row with "Vibe did not return a structured result": it calls tools, then ends the turn with an empty message.
+- Extend Measure to a short second probe: after a tool result the model must end its turn with a final message carrying the OUTCOME line of the console (see backends.parse_outcome). Verdicts: tool calls and final line ("can hold a step"), tool calls only ("tools only: its steps are likely to fail"), neither ("Discussions only"). Show the verdict as such on the Ollama page and in the pickers, and keep the "cannot be selected for a run" rule coherent with R-OG-13.4 (amend it through the spec). Test with stubs for the three outcomes.
+
+4. Bring what is missing from the old branches into main
+- task/v2.7.1 (1 commit: notes), task/orchestrator-gui-v2.7.0 (1 commit: about 90 lines on the claude agent, its interface, models and requested versus served model) and task/v2.9.4-spec (13 commits: spec and notes history of v2.9.4). For each: git diff main...<branch>, decide what is still true and not already in main, port only that (docs/design, docs/, notes.md), and list what was left out and why in the task note. Do not merge the branches, do not delete them.
+
+5. The 3D view of the map is not a real 3D graphic
+- Today map_3d (orchestration/web/server.py) emits an SVG whose nodes and arcs are projected by a script: flat circles, no depth cue, no lighting. Make the 3D view of /map a convincing 3D graphic: perspective, depth-based size/opacity/fog, nodes drawn as shaded spheres, arcs with a visible third dimension, labels that stay readable, drag to turn, wheel to zoom, the existing controls and the playback of R-OG-69 kept, prefers-reduced-motion respected, usable on a phone, keyboard reachable. It must work offline and without a network request: no CDN, no remote asset. Vendoring a small library is allowed only if its licence is recorded and it is served from the console itself; plain canvas or SVG is preferred. Keep the 2D map and the list authoritative (R-OG-63.4). Check it in a real browser at 390, 1024 and 1440 px.
+
+6. Explain much better why a step or a link was left out
+- R-OG-70 gives one generic sentence for a declared link that was not used. The operator needs the real reason for each omission, on the 2D map, the 3D view and the run analysis section, from one function so they never differ (R-OG-70.4).
+- Derive the reason from what the console already records, and say which: the step was never reached (the run stopped, failed or is still running at an earlier step); the run is in phase dev, which consults only the specialists the request touches and records the others as "no impact" in docs/tasks/run-<RUN_ID>-decisions.md or the plan (read those lines and quote the recorded reason); the role's step passed with no delegation reported; the agent of the run does not report delegations; the delegation was made but failed (name the outcome); the run predates the record. When nothing can be said, say exactly that.
+- Show for every omitted step: the sentence, the evidence (step, attempt, file and line it comes from) and a link to it. Add the clauses, the tests with seeded runs of each case, and a screenshot of each on the run page.
+
+Done means: all six items delivered or explained, the full suite green on Windows and WSL (or each remaining failure named with its cause), screenshots of items 3, 5 and 6 read and described in the task note, the version v2.9.6 integrated into main with --no-ff, and the release note written.
+```
+
 ## Kill every web frontend
 
 Stops every `python -m orchestration web` server, on any port. Runs (`start`) are not touched.
