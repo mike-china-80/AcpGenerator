@@ -1,6 +1,6 @@
 # Plan of run 86e31290bc59
 
-Written by the orchestration console from the `plan` step (passed), phase dev.
+Written by the orchestration console from the `plan-review` step (passed), phase dev.
 
 ## Request
 
@@ -57,9 +57,7 @@ Done means: all nine items delivered or explained, the full suite green on Windo
 
 ## Plan
 
-Plan mode was on for this step, so I ran no tests, committed nothing and did not write the decisions file. The implement step writes the decisions listed below before anything else. The only file I wrote is the harness copy of this plan.
-
-# Plan: release v2.9.6 (run 86e31290bc59, phase dev)
+# Plan: release v2.9.6 (run 86e31290bc59, phase dev), revised at plan-review
 
 ## Context
 v2.9.6 finishes what v2.9.4 and v2.9.5 left open:
@@ -68,65 +66,67 @@ v2.9.6 finishes what v2.9.4 and v2.9.5 left open:
 - an Ollama "Measure" that is too weak;
 - content never ported from old branches;
 - a flat "3D" map and a generic omission reason;
-- stale provider catalogues, and clients that change under the console;
+- stale or unread provider catalogues, and clients that change under the console;
 - runs failing on a model the stored catalogue does not know.
 
-The outcome is the nine items delivered or explained, the suite run on Windows and WSL, and v2.9.6 on `main` with `--no-ff`.
+The outcome is all nine items delivered or explained, the full suite run on Windows and WSL, and v2.9.6 on `main` with `--no-ff`. This run delivers every increment and defers none.
 
 ## Reconnaissance
 
 ### Spec (`spec/orchestrator_gui.md`, mirror `.fr.md`; the last section is 73)
-- **Actions, providers, Ollama:** "### 8" R-OG-8.1 and 8.4; "### 12" R-OG-12.6 (Test), R-OG-13.3 and 13.4 (Ollama actions, Measure).
-- **Models and retries:** R-OG-20.3 to 20.5 (model choice and refusal); R-OG-31.2 and 31.6; R-OG-46 (retries, idle limit); R-OG-50 (usage limit).
-- **Map, models, Ollama agent:** "### 63" R-OG-63.4; "### 67" R-OG-67.1, 67.3, 67.5; "### 69" R-OG-69.1 to 69.8; "### 70" R-OG-70.1 to 70.4; "### 73" R-OG-73.1 to 73.8.
-- **Pins:** `orchestration/pins.py` (`PINNED_COMMIT` fd7a823; EN 2252 lines, FR 2294). The version row goes first in both "## Version and changelog" tables.
+- "### 8" R-OG-8.1 and 8.4. "### 12" R-OG-12.6 (Test), 13.3 and 13.4 (Ollama actions, Measure).
+- R-OG-20.3 to 20.5 (model choice and refusal); R-OG-31.2 and 31.6; R-OG-46 (retries, idle limit); R-OG-50 (usage limit).
+- "### 63" R-OG-63.4; "### 67" R-OG-67.1, 67.3, 67.5; "### 69" R-OG-69.1 to 69.8; "### 70" R-OG-70.1 to 70.4; "### 73" R-OG-73.1 to 73.8.
+- Pins are in `orchestration/pins.py` (`PINNED_COMMIT` fd7a823). The version row goes first in both "## Version and changelog" tables.
 
-### Code
-- **Steps and retries:**
-  - `orchestration/__main__.py`: `execute_step` (about lines 568-706; `KeyboardInterrupt` becomes "uncertain" at 705), retry loop in `run_steps` (about 936-1026), `run_declared_tasks` (542), top-level `KeyboardInterrupt` → 130 (about 1403).
-  - Also `state.py` `_retry` (about 1730), and `parallel.py` and `implementation.py` for the waves.
-- **Models:**
-  - `backends.py`: `model_selection_refusal` (60), `catalogue_models` (126), `select_model` (139), `parse_outcome` (512).
-  - Step check: `__main__.py` 613-627.
-  - `bridge.py`: `catalogue_refusal` (924), `launch` (972), `agent_catalogue` (2537), `listing_reading` (2311), `_agy_listing_reading` (2450), `_claude_listing_reading` (2487), `AGENT_MODEL_COMMANDS` and `AGENT_MODEL_FILES` (345-361), `PROVIDER_DEFAULT_MODEL` (263), `provider_action` (2699).
-  - `consult.py` about 145; `views_json.py`: `default_model` (1445), `model_choices` (1464).
-- **Usage and plan:** `bridge.py` `usage_reading` (1969) and `parse_vibe` (1529, which reads only `usagePercentage` and `resetAt`).
-- **Ollama:**
-  - `bridge.py`: `model_action` (2852-2916), `_record_model` (2805), verdict literals (411-412).
-  - `views_json.py`: 139-140, `ollama()` (1700-1777), `selectable_for_run` (1780, called only by tests).
-  - The Ollama page is in `web/server.py` (about 2470-2600); `OllamaAcp` is in `backends.py` (about 1186).
-- **Map:**
-  - `web/server.py`: `analysis_block` (1053, called at 862), `overlay_flow` (2692), `DIFFERENCE_SENTENCES` and `explain_difference` (2738-2792), `map_svg` (2872), `map_3d` (2984), `map_3d_controls` (3055), `render_map_page` (3110), `_map_page` (3868).
-  - `assets/app.js` about 2363-2560 (`drawScene`, about 2538, re-appends nodes).
-  - `assets/app.css` about 1928-1937 (the 40rem rule hides 3D).
-  - The CSP is at `server.py` 47-62 and stays unchanged.
-- **Delegations:**
-  - `delegations.py`: table `delegations` with run_id, phase, delegator, target, started, outcome (`answered`, `failed` or `never answered`) and source. Only `claude` reports delegations.
-  - `steps` and `attempts` are in `state.py` 560-580. Nothing reads the decisions file today.
-- **Routes:** table at `server.py` about 80-130. Write actions need `confirm: true` and an Origin header.
+### Code (all under `orchestration/`)
+- **Steps and retries**
+  - `__main__.py`: `execute_step` (568; `KeyboardInterrupt` becomes "uncertain" at 705-706), retry loop in `run_steps` (about 936-1058), `run_declared_tasks` (542), `_task_turn` (521), top-level exit 130 (about 1403).
+  - `state.py`: `_resume` 1481 (refuses a failed or uncertain step, and a run that is not paused), `_retry` about 1730.
+  - `parallel.py` 248-269 submits a whole wave and does not cancel queued futures. Check `testrun.py`'s shard pool too.
+  - `consult.py` 355-378 does not catch `KeyboardInterrupt`.
+  - Stops already not retried: web Stop (`paused` becomes `stopped`), Codex `turn/interrupt`, Vibe `session/cancel` (`backends.py` 852-879, 1047).
+  - The idle watchdog returns `failed` with no signal (`backends.py` 370-380).
+  - `control.py` 80-112: `agents kill` acts from another process.
+- **Models**
+  - `backends.py`: `model_selection_refusal` 60, `catalogue_models` 126, `select_model` 139, `parse_outcome` 512. agy and Ollama refuse inside the backend (1178, 1286-1292).
+  - `__main__.py` 607-627: **declared tasks return before the model check, and `_task_turn` passes no model at all.**
+  - `bridge.py`: `catalogue_refusal` 924 (called only from `launch` 982), `AGENT_MODEL_COMMANDS` and `AGENT_MODEL_FILES` 345-361, `PROVIDER_DEFAULT_MODEL` 263, `listing_reading` 2311, `_agy_listing_reading` 2450, `_claude_listing_reading` 2487, `agent_catalogue` 2537, `provider_action` 2699.
+  - `consult.py` 147-149 has its own check. CLI `start` has none.
+- **Providers**
+  - There are seven cards (`bridge.py` 215): anthropic/claude, google/agy, openai/codex, mistral/vibe, openrouter, qwen, kimi. The last three have no agent.
+  - `ollama` has no card, only `/ollama`, and its catalogue is the live list.
+  - `provider_action` runs `<exe> models` for all seven (254-256, 2718). codex and vibe read that word as a prompt (226-228).
+- **Usage:** `bridge.py` `parse_vibe` 1529 (reads only `usagePercentage` and `resetAt`), `usage_reading` 1969.
+- **Ollama**
+  - `bridge.py`: `_record_model` 2805, `model_action` 2852-2916 (native `/api/chat`), verdict literals 411-412.
+  - `views_json.py`: 139, `ollama()` 1700-1777, `selectable_for_run` 1780 (used by tests only).
+  - The agent runs `vibe-acp` against `/v1` (`backends.py` 1129-1187).
+- **Map**
+  - `web/server.py`: `analysis_block` 1053, `overlay_flow` 2692, `DIFFERENCE_SENTENCES` and `explain_difference` 2738-2792, `map_svg` 2872, `map_3d` 2984, `map_3d_controls` 3055, `render_map_page` 3110; CSP at 47-62.
+  - `assets/app.js` about 2363-2560; `assets/app.css` 1928-1937 (the 40rem rule hides 3D). `app.css` has no `dialog` rule.
+- **Delegations and evidence**
+  - `delegations.py` table: run_id, phase, delegator, target, started, outcome, source. Only claude reports. Declared tasks attach no tracker.
+  - `/runs/{id}/steps/{step}` shows only the latest attempt (`server.py` 1115). No route serves the plan or decisions files.
+  - `views.resolve_transcript_attempt` (`views.py` 411) takes an attempt number.
+  - The agent column dates from 12-13 and delegations from 12-16. The store records no upgrade time.
 
-### Facts later steps need
-- **Hosts.** The operator's console runs in WSL. Clients in `/home/mike/.local/bin`: claude 2.1.341, vibe 3.2.9 (uv tool), codex 0.177.4, agy 1.6.4. Windows has only claude.
-- **Test interpreters.**
-  - Windows: `.venv\Scripts\python.exe` (3.14.7).
-  - WSL: `~/.venvs/acpgen/bin/python` (3.14.10, no pytest, so use unittest). The system `python3` 3.11.16 is the floor check.
-  - Browsers: Chrome 158 on Windows, `chromium` in WSL.
-- **Watchdog cause.** On Windows the venv launcher starts the real interpreter as a child. `Watched._child_running` (`backends.py` 348) counts it as a running command, so a waiting agent is never ended. This is a production defect too. It explains 3 of the 4 idle-watchdog failures; the fourth (one `TurnTests`) is not identified.
-- **sqlite failure.** `tests/test_web_v292.py:213` passes `reader.ReadOnlyStore(...)` inline and never closes it (Windows only).
-- **Ctrl+C.** In run f62ad1aaa483, attempts 380 to 428 ran in one process (claude, WSL), each with a new session and ending "uncertain". With attempt 379 they used exactly 50 retries. The store does not say whether there was one signal or many.
-- **Vibe catalogue.** `~/.vibe/model_catalog_cache.json` is `{credential-hash: {stored_at_timestamp, payload: {models: [{id, label, aliases, capabilities, max_context_length, recommended}]}}}`. WSL has two entries with 7 models; `mistral-large-4-0` is recommended.
-- **Vibe account.** `account.plan {kind,name,title}` and `account.budget {usagePercentage, resetAt, paygEnabled, windows}`. This comes from vibe's source; a fixture should confirm the wire names.
-- **Other catalogues.**
-  - codex: `~/.codex/models_cache.json` (`models[].slug`, `visibility` is `list` or `hide`). `AGENT_MODEL_FILES` points at a `config.json` that does not exist.
-  - agy: an `agy acp` session, or `agy models` (`id<TAB>label`).
-  - claude: the existing listing.
-- **Update commands.** `claude update`, `codex update`, `agy update`. `vibe update` prompts.
-- **Guard tests.**
+### Facts
+- **Hosts.** The operator's console runs in WSL. Clients in `/home/mike/.local/bin`: claude 2.1.341, vibe 3.2.9 (uv tool), codex 0.177.4, agy 1.6.4. opencode, qwen and kimi are not installed. Windows has only claude.
+- **Interpreters.** Windows `.venv\Scripts\python.exe` (3.14.7); WSL `~/.venvs/acpgen/bin/python` (3.14.10, unittest); floor `python3` 3.11.16. Browsers: Chrome 158, WSL `chromium`.
+- **Watchdog.** On Windows the venv launcher starts the real interpreter as a child, which `Watched._child_running` (`backends.py` 348) counts as a command. This is a production defect. It explains three failures (`TurnTests` x2, `PlantTests` x1).
+- **sqlite.** `tests/test_web_v292.py:213` never closes a `reader.ReadOnlyStore`. With the three above this makes the four failures of `docs/releases/v2.9.5.md:30-31`. The request's "TurnTests x3" would make five, so the baseline run decides.
+- **Ctrl+C.** Attempts 380-428 of run f62ad1aaa483 each ended "uncertain" in one process. Only `except KeyboardInterrupt` writes that text, so each took its own interrupt. The likely cause, not reproduced, is repeated or held Ctrl+C with each press retried at once.
+- **Vibe cache.** `~/.vibe/model_catalog_cache.json` is `{credential-hash: {stored_at_timestamp, payload: {models: [{id, label, aliases, capabilities, max_context_length, recommended}]}}}`; `mistral-large-4-0` is recommended.
+- **Vibe account.** `account.plan {kind,name,title}` and `account.budget {usagePercentage, resetAt, paygEnabled, windows}`, read from source; a fixture should confirm them.
+- **Other catalogues.** codex: `~/.codex/models_cache.json` (`models[].slug`, `visibility`); its `AGENT_MODEL_FILES` entry names a missing file. agy: `agy acp` or `agy models`. claude: the existing listing.
+- **Updaters.** `claude update`, `codex update` and `agy update` exist. `vibe update` prompts and has no yes flag; accepting runs `uv tool upgrade mistral-vibe`. agy can update itself on launch (`AGY_CLI_DISABLE_AUTO_UPDATE`).
+- **Guards**
   - `v2.9.5` is hard-coded at `tests/test_release_docs.py:142`, `test_orchestration_phase_migration.py:298` and `test_orchestration_delivery.py:34`.
-  - EN and FR need the same `R-OG` id set, and an id cited in code or tests must exist in EN.
-  - A new `orchestration/*.py` module changes declared counts and `old_spec`, so add none.
-  - `test_web_map3d_player.py:120` asserts the 640 px rule, `test_delegation_reason.py` asserts the sentences, and `test_design_asbuilt` anchors `server.py` lines.
-  - Tests are flat `tests/test_*.py`, unittest, standard library only.
+  - EN and FR need the same `R-OG` id set.
+  - A new `orchestration/*.py` module changes declared counts, so add none.
+  - `test_web_map3d_player.py:120` asserts the 640 px rule, `test_delegation_reason.py` the sentences, and `test_design_asbuilt` anchors `server.py` lines.
+  - Tests are flat `tests/test_*.py`, standard library only.
 
 ## Lessons from earlier reviews
 
@@ -134,147 +134,201 @@ The outcome is the nine items delivered or explained, the suite run on Windows a
 |---|---|---|
 | A function is unit-tested but no surface calls it (`explain_difference`; today `selectable_for_run`) | Each clause is proved on the served page or CLI | Every feature test asserts on rendered HTML, a route reply or CLI output |
 | Work is judged with tests and browser never run | An unrun check is "not run" | Each result states host, interpreter, command and SHA |
-| A turn is lost to a usage limit or a missing OUTCOME | Increments can be resumed | Commit and push each increment; the task note lists what is done; the last line is OUTCOME |
-| A check cannot fail | Red first | Each new test is run against the pre-change code and the failure recorded |
-| Stated counts, line numbers or blobs do not reproduce | No hand-copied figure | Figures only with their command and SHA; cite headings; one place per figure |
-| Notes or release claims contradict the code | Documentalist checks each claim | A claim-to-test list before L10 |
-| Flaky gate: unjoined threads, open stores, leftover temp files | Join and close everything | Full suite run twice per host at the final SHA |
+| Findings are lost to plan mode, a usage limit or a missing OUTCOME | Increments can be resumed and are recorded | Commit and push each increment; the task note lists what is done; findings go in the decisions file; the last line is OUTCOME |
+| A check cannot fail | Red first | Each new test is run on the pre-change code and the failure recorded |
+| Figures, line numbers or blobs do not reproduce | No hand-copied figure | Figures carry their command and SHA; cite headings; one place per figure |
+| Notes claim what the code does not do | The documentalist checks each claim | A claim-to-test list before L10 |
+| Flaky gate: unjoined threads, open stores, leftover files | Join and close everything | Full suite twice per host at the final SHA |
 | Unbounded child process or request | Total deadline, kill the whole tree | A hanging stub with a grandchild leaves no process |
-| A refusal writes something, or leaks a path or traceback | A refusal changes nothing | File snapshot before and after; sentinel secrets absent from output |
-| An assertion is weakened to pass | Expectations change only when wrong | Each changed expectation is justified in the task note |
-| The pin moves together with the write | The pin has its own commit | `test_spec_blob_pin` passes after the pin commit |
+| A refusal writes something, or leaks a path or traceback | A refusal changes nothing | File snapshot before and after; sentinel secrets absent |
+| An assertion is weakened to pass | Expectations change only when wrong | Each change is justified in the task note |
+| The pin moves together with the write | The pin has its own commit | `test_spec_blob_pin` passes after it |
 
-## Spec clauses (L0, spec_specialist, EN and FR, each with a *Check:*)
+## Spec clauses (L0; spec_specialist; EN and FR; each with a *Check:* and its labels and sentences)
 
-| New | Content | Amends |
-|---|---|---|
-| R-OG-74 | An operator interrupt stops the run at that step and is never retried, whatever the flags; a crash keeps its retries | R-OG-46.1 |
-| R-OG-75 | Two-probe Measure, three verdicts plus "not measured", run eligibility | 13.4, 35.2, section 73 intro, 73.2 |
-| R-OG-76 | 3D rendering, input, accessibility, offline, usable below 640 px | 63.4, 69.7 |
-| R-OG-77 | Omission cases, precedence, evidence and link | 70.1, 70.3 (still no new field or column; may read run records and files) |
-| R-OG-78 | Test reads and stores catalogues; vibe cache; default is the recommended model; plan and pay-as-you-go | 12.6, 67.1, 67.3 |
-| R-OG-79 | Client update: closed command table, confirmation, limits | 8.1 |
-| R-OG-80 | Unknown model: refresh then judge; a refusal is not retried; Launch refreshes a catalogue older than 24 h by a POST from the page script, never on GET | 20.5, 67.3, 8.1 (stated exemption from confirmation) |
+| New | Content | Amends | ITSO-296 |
+|---|---|---|---|
+| R-OG-74 | Ctrl+C or Ctrl+Break stops the run at that step and is never retried; web Stop and `turn/interrupt` likewise; a watchdog end and a crash stay retryable; the watchdog baseline rule | 46 | |
+| R-OG-75 | Two-probe Measure, three verdicts plus "not measured", eligibility; Ollama agent environment has no provider key, loopback only | 13.4, 35.2, section 73 intro, 73.2 | 09 |
+| R-OG-76 | 3D rendering, input, accessibility, offline, usable below 640 px | 63.4, 69.7 | 10 |
+| R-OG-77 | Omission cases, precedence, evidence, link, routes | 70.1, 70.3 (no new column; may read run records and files) | 11 |
+| R-OG-78 | Test reads and stores catalogues; bounded readers; vibe cache; recommended default; plan and pay-as-you-go | 12.6, 67.1, 67.3 | 05, 06 (readers) |
+| R-OG-79 | Client update: closed command table, confirmation, limits, no silent self-update | 8.1 | 01-06 |
+| R-OG-80 | Unknown model: refresh then judge; a refusal is not retried; Launch refreshes a catalogue older than 24 h by a script POST, never on GET, exempt from confirmation; Consult checks at creation only | 20.5, 67.3, 8.1 | 07, 08 |
 
-**Security rules to pin (ITSO-296-01 to 11):**
-- **01, 02:**
-  - The update command comes from a server-side table, with no request data and no shell.
-  - An update is refused while a run or consultation is active or another update runs.
-  - Launch is refused during an update.
-- **03, 04:**
-  - The updater gets an allowlisted environment: `PATH` with absolute entries, `HOME`, `LANG`, `SYSTEMROOT`, proxy and CA variables. No `PYTHONPATH`, keys or tokens.
-  - Its working directory is the home directory.
-  - It runs off the request thread, in its own process group, with stdin closed and a 600 s limit, then terminate and kill the group.
-  - A timeout reports "may be incomplete" and is not retried.
-- **05, 06:**
-  - No raw updater output is stored or shown, only a masked, bounded line, plus an audit row.
-  - Client readers open fixed files only, with a size limit, and names must match `CHOICE_PATTERN`.
-  - Credential files are never read and no identity field is shown.
-- **07, 08:**
-  - No GET starts a client.
-  - Automatic refresh uses listing commands only, one at a time per agent, with a time limit.
-  - A failure keeps the old file and widens nothing.
-- **09:** the `OllamaAcp` environment carries no provider key, and the endpoint stays on loopback.
-- **10, 11:**
-  - The CSP is unchanged and no library is added.
-  - Only this run's decisions and plan files can be read, contained in their folder, size-capped, masked and escaped.
+**Security rules to pin**
+- **01-02:** update commands come from a server-side table, with no request data and no shell. An update is refused while a run, consultation or other update is active, and Launch is refused during an update.
+- **03-04:** the updater environment is allowlisted: `PATH` with absolute entries, `HOME`, `LANG`, `SYSTEMROOT`, proxy and CA variables; no `PYTHONPATH`, keys or tokens.
+  - It runs in the home directory, off the request thread, in its own process group, with stdin closed.
+  - After 600 s it is terminated, then the group is killed. A timeout says "may be incomplete" and is not retried.
+  - Every non-update spawn sets `AGY_CLI_DISABLE_AUTO_UPDATE=1` and `DISABLE_AUTOUPDATER=1`.
+- **05-06:** no raw updater output is stored or shown, only a masked, bounded line plus an audit row (existing table). Readers open fixed files only, size-bounded, and names match `CHOICE_PATTERN`. Credential files are never read and no identity field is shown.
+- **07-08:** no GET starts a client. Automatic refresh uses listing commands only, one at a time per agent, within a time limit. A failure keeps the old list and widens nothing.
+- **09:** the `OllamaAcp` environment carries no provider key, and the endpoint is loopback only.
+- **10-11:** the CSP is unchanged and no library is added. Only this run's decisions and plan files are read, contained, size-capped, masked and escaped.
 
 ## Increments
-One developer writes at a time on `task/v2.9.6-86e31290bc59` and pushes each increment. Order: L0, L1, L2, L4a, L3, L4, L5, L6, L7, L8, L9, L10. L4a is the vibe catalogue reader, which L3 needs.
+One developer writes at a time on `task/v2.9.6-86e31290bc59`, commits and pushes each increment, and updates the task note, CHANGELOG and release note with it. Order is as listed.
+
+| Inc. | Item | Depends on | Preview: how to try, expected |
+|---|---|---|---|
+| L0 spec and pins | all | none | pin, parity and release tests pass |
+| L1 failing tests | 1 | L0 | the failing tests pass on both hosts |
+| L1b `shoot.py` | run rules | L0 | screenshot of `/map#3d` with width reported |
+| L2 Ctrl+C | 2 | L0 | stub run, Ctrl+C: one attempt, exit 130 |
+| L4a readers | 7, 9 | L0 | fixtures read for each provider |
+| L3 unknown model | 9 | L2, L4a | stale stub catalogue: run passes |
+| L4 Test and usage | 7 | L4a, L1b | Test on `/providers`: count equals the Launch list |
+| L5 client update | 8 | L4 | stub client: versions before and after |
+| L6 Measure | 3 | L2, L3, L1b | `/ollama` shows the three verdicts |
+| L7 omissions | 6 | L1b | seeded run page: each reason with its evidence |
+| L8 3D | 5 | L1b | `/map?run={run}#3d` |
+| L9 old branches | 4 | L0 | ported and left-out table |
+| L10 review and release | 1 | all | verdicts on one SHA |
+
+Owner is the developer, except L0 (spec_specialist), L9 and release documents (documentalist), and L10 reviews (tester, ITSO).
 
 **L0. Spec and pins.**
-- Write the clauses and the `v2.9.6` rows, commit, then re-pin in a separate commit.
+- Read `run-86e31290bc59-decisions.md` first (operator answers are binding), then append the entries listed at the end of this plan.
+- Write the clauses and the `v2.9.6` rows, commit, then re-pin in a separate commit. Record HEAD, sha256 and line counts of both files before and after. Any later `spec/` write repeats this.
 - Move the three `v2.9.5` literals and re-run the spec gate. `__version__` stays 1.17.0.
 - *Check:* pin, EN/FR parity and release tests pass.
 
 **L1. Failing tests (item 1).**
-- Record the baseline on both hosts first.
-- Watchdog, fixed in production: exclude the descendants already present when the turn's first record arrives. Add a test that a command started later still counts, and cover a stub that emits no record.
-- sqlite: add `addCleanup(store.close)` in the test.
-- Reproduce the fourth failure and fix its own cause.
-- *Check:* the five named tests pass on both hosts.
+- Record the baseline on both hosts first. The task note names each failure, its cause and whether it is Windows-only. Fix any further failure the baseline shows.
+- Fix the watchdog in production:
+  - take the baseline of descendants after the handshake and before the prompt (Codex, Vibe), or at `system/init` (claude);
+  - if no record arrives in the turn, children never count;
+  - record lazy MCP helpers as a reservation.
+- sqlite: `addCleanup(store.close)`.
+- *Check:* a silent stub is ended; a command started later still counts; one already running at the first record is covered; the failing tests pass on both hosts.
+
+**L1b. Screenshot tool.** In `tools/shoot.py`, add `--extra-js` (through the existing proxy), `--dump-dom` and reduced motion, and fix `?theme=` being added after `#`. Report `window.innerWidth`; if headless Chrome clamps 390, use standard-library CDP emulation. *Check:* a test of the URL and options, and one screenshot read.
 
 **L2. Ctrl+C (item 2).**
-- Add one "terminal outcome" concept (operator interrupt, model refused): a `str` subclass with a reason, returned by `execute_step`. `run_steps` handles it right after `store.finish`, with no retry, usage wait, increment chaining or escalation.
-- `run_steps` installs a SIGINT/SIGBREAK latch (the handler sets an Event, then raises). The latch decides: a child that dies first with `OSError` is still an interrupt. Wait about 0.5 s on the latch before any auto-retry.
-- Check the latch between attempts, in `ask_operator`, in the usage wait, at parallel waves and merges, and in delivery (stop between git operations).
-- A second Ctrl+C forces exit. Agents get no new process group.
-- The console exits 130, records the attempt once, and `resume` or `retry` restarts that step.
-- Reproduce first with a stub and `--max-retries 50 --acknowledge-uncertain`: raise; call the handler then raise `OSError`; declared tasks. Also send one real SIGINT to a stub-backed console in WSL. Record whether one signal can cause many attempts; if it does not reproduce, say so.
-- *Check:* an interrupt gives exactly one attempt (fails today); a crashing stub still retries to the limit.
+- Add one terminal outcome (operator interrupt, model refused): a `str` subclass with a reason, returned by `execute_step`. `run_steps` handles it after `store.finish`, with no retry, usage wait, increment chaining or escalation.
+- Add a SIGINT/SIGBREAK latch in `run_steps` (the handler sets an Event, then raises). The latch decides, so a child dying first with `OSError` is still an interrupt. Wait about 0.5 s on it before any auto-retry.
+- Check the latch between attempts, in `ask_operator`, in the usage wait, in delivery (between git operations) and at the start of `parallel.py`'s `tracked`. Use `shutdown(cancel_futures=True)` and check `testrun.py`'s pool the same way.
+- Further signals within 2 s are ignored and `store.finish` is shielded. A later signal forces exit and still tries to record.
+- CLI lines:
+  - At once: `Interrupt received: stopping at step <step> (attempt <n>) and recording it. Press Ctrl+C again after 2 seconds to force exit.`
+  - Once recorded: `<step>: interrupted by the operator (attempt <n>). Not retried. Check for partial work, then run: python -m orchestration retry <RUN_ID> <step> --acknowledge-uncertain`, then exit 130. `resume` is not offered.
+  - On forced exit: `Forced exit: attempt <n> may not be recorded. Check: python -m orchestration status <RUN_ID>`.
+  - Between steps: `Interrupted before step <step>. To continue: python -m orchestration start <RUN_ID>` (verify that `start` continues a pending step). In a usage wait, print the `retry` command without the flag.
+- Run page: the attempt is `uncertain`, with "Interrupted by the operator at step <step>; not retried. Check for partial work before retrying."
+- An interrupted consultation is marked `failed`. Ctrl+C on the web console's terminal interrupts the runs it launched; record this as intended. `agents kill` is out of scope (reservation).
+- Reproduce first with a stub and `--max-retries 50 --acknowledge-uncertain`: a raise, a handler then `OSError`, declared tasks, repeated signals, and one real SIGINT in WSL. If the burst does not reproduce, the note says the cause is not established and lists what was ruled out.
+- *Check:* one interrupt gives exactly one attempt (fails today), also through web Stop and `agents interrupt`. A crash and a watchdog end still retry to the limit and do not set the latch.
 
-**L4a and L3. Unknown model (item 9).**
-- One `model_refusal(root, kind, model)` used by Launch, create, step start and Consult.
+**L4a. Catalogue readers (items 7 and 9).**
+- Sources:
+  - vibe: its cache (newest entry, chosen by id, aliases not offered);
+  - codex: `models_cache.json` (`visibility: list`);
+  - agy and claude: their listings;
+  - opencode: `opencode models`;
+  - qwen and kimi: only a file that names models.
+- Each reader is bounded and name-checked, and returns list, source and date, or a named failure. No unverified `models` command is ever spawned.
+- *Check:* one fixture per reader, plus missing, oversized, malformed and bad-name sources.
+
+**L3. Unknown model (item 9).**
+- One `model_refusal(root, kind, model)` serves Launch, CLI create, step start and Consult creation.
+- Declared tasks: check before the branch and pass the model into `_task_turn`, conflict turn included.
 - It judges the stored catalogue plus the provider default. If the model is absent, it refreshes once within a time limit and judges again. Ollama uses the live list.
-- The reason names the catalogue, date, source and any refresh error. A step refusal is a terminal outcome.
-- The Launch page marks stale lists with `data-stale`; `app.js` POSTs once per kind, keeps the chosen model and says what happened.
-- *Check:* stale then fresh passes; absent after refresh fails once; refresh impossible fails once; `GET /launch` starts nothing.
+- Absent after a successful refresh: one terminal failure naming the catalogue, date and source.
+- **Refresh impossible:** absence is not established, so stale data does not refuse. The step starts with a warning naming the catalogue, date, source and error.
+- A refusal by the client is terminal. Each backend raises `ModelRefused` (a `WorkflowError`), with a fixture of its wording; a wording that cannot be verified is a reservation.
+- Launch marks stale lists with `data-stale`. `app.js` POSTs once per kind, keeps the chosen model and says what happened.
+- *Check:* stale then fresh passes; absent after refresh fails once; refresh impossible starts with the warning and a client refusal is not retried; a declared task receives the model; `GET /launch` starts nothing; the stale notice is seen in a browser.
 
 **L4. Test and usage (item 7).**
-- "Test" calls `agent_catalogue(refresh=True)` for claude, vibe, codex and agy (live list for ollama). The count equals the list length, and "Details of the report" lists every model with the recommended one marked. Providers without an agent keep today's count.
-- A failed read names the source and reason, keeps the old list with its date, and is not reported as success.
-- Vibe: use the newest cache entry and choose by id, without offering aliases. The default is the first `recommended` model, else the table entry if listed, else the first; the table alone applies only when there is no catalogue.
-- Card: plan name, pay-as-you-go on or off, and "Authentication: api_key" beside the plan; "not reported" when absent.
-- *Check:* synthetic 3.2.2 and 3.2.9 fixtures; oversized, malformed and bad-name caches; screenshots of the card and of Launch after a Test.
+- "Test" calls `agent_catalogue(refresh=True)` for claude, vibe, codex and agy, and stores the result like "Refresh models".
+- openrouter stores the `opencode` list and says no agent of this console uses it.
+- qwen and kimi show "Not installed", or "no agent; no verified model source; nothing stored". `ollama` has no card.
+- The count equals the list length, and "Details of the report" lists every model. A failed read names source and reason, keeps the old list with its date, and is not reported as success.
+- vibe default: the first `recommended` model, else the table entry if listed, else the first. The table alone applies only without a catalogue.
+- Card: "Plan: <title>." and "Pay-as-you-go: on|off." beside "Authentication: api_key."; "not reported" when absent.
+- *Check:* synthetic vibe 3.2.2 and 3.2.9 fixtures; after one Test, Launch, the per-step pickers and Consult list the same models; screenshots of the card and of Launch.
 
 **L5. Client update on Test (item 8).**
-- Command table: `claude update`, `codex update`, `agy update`. For vibe, `uv tool upgrade mistral-vibe` only when it is a uv tool install, else "run `vibe update` in a terminal". The spec records why.
-- Dialog: "Update and test", "Test only", "Cancel" (focused), naming the exact command and resolved path per client. Never from a page load or "Read usage".
-- Run on a daemon thread using the model-action `activity` pattern, fixing its check-then-set race.
-- Show the version before and after, or the client's masked message when it fails or has nothing to update. Then re-read models and usage.
-- *Check, with stub clients only:* done, nothing to update, failure, timeout with a grandchild, run in progress, no command, environment. No real updater is run in verification.
+- Command table:
+  - `claude update`, `codex update`, `agy update`;
+  - vibe: `uv tool upgrade mistral-vibe` for a POSIX uv install only (the command its own prompt runs), else "run `vibe update` in a terminal";
+  - opencode, qwen, kimi: the client's own command if it is installed and has one, else the card says so.
+- The spec records why.
+- Never silent, never from a page load or "Read usage", never while a run is running.
+- Run it on a daemon thread using the model-action `activity` pattern, fixing its check-then-set race.
+- Show the version before and after, or the client's masked message, then re-read models and usage.
+- *Check (stub clients only, no real updater):* done, nothing to update, failure, timeout with a grandchild, run in progress, no command, environment; the dialog and result are seen in a browser.
 
 **L6. Measure (item 3).**
-- Send a second `/api/chat` after the tool result and judge the final message with `parse_outcome`. Store `structured_outcome` in `models.json`; old or failed probes read "not measured".
-- Verdicts: both probes pass = "can hold a step"; tool call only = "tools only: its steps are likely to fail"; no tool call = "Discussions only".
-- Only "Discussions only" is refused for a run (creation, CLI and step start, through one function). The others are selectable with their warning, and Consult accepts all.
-- Show the verdict on the Ollama page and in picker options, and replace the OpenCode wording.
-- *Check:* three stubs; refusal on the route and the CLI; screenshots.
+- Probe 1 is today's native call. No tool call means "Discussions only".
+- Probe 2 runs only if probe 1 passes. It is one real `OllamaAcp` turn in a scratch folder with a seeded file, read-only, with a hard time limit.
+  - The prompt: read the file, then end with `OUTCOME: {"ok": true, "summary": "<token>"}`.
+  - A tool call and a final message that `parse_outcome` accepts with the token give "can hold a step".
+  - Anything else (empty, unparsable, timeout, no tool call) gives "tools only: its steps are likely to fail".
+  - No `vibe-acp`, or a probe that could not run, gives "not measured".
+- Store `structured_outcome` in `models.json`; old records read "not measured".
+- Only "Discussions only" is barred from runs (creation, CLI and step start, through `model_refusal`, terminal). Consult accepts all.
+- *Check:* a stub ACP server for the three outcomes; refusal on the route and the CLI; a sentinel key is absent from the child and a non-loopback endpoint is refused; screenshots. Measure `qwen3.5:9b` for real if Ollama is reachable, else "not run".
+- Reservation: a short probe does not reproduce a long step prompt.
 
 **L7. Omission reasons (item 6).**
 - One function returns sentence, evidence (step, attempt, file, line) and link. It feeds the 2D list and detail, the 3D detail, and an "Omitted links and steps" table in the run analysis, omitted steps included.
 - Precedence:
-  1. The run predates the record (the attempt has no recorded agent).
-  2. The step was never reached (stopped, failed or still running earlier).
-  3. The agent does not report delegations.
-  4. The delegation failed or was never answered.
-  5. Phase dev, with a recorded "no impact" line.
+  1. The step was never reached.
+  2. The delegation failed or was never answered.
+  3. Phase dev with a recorded "no impact" line.
+  4. The run predates the record.
+  5. The agent does not report delegations.
   6. The step passed with no delegation.
   7. "No recorded reason".
-- A link whose records all failed is classed "used" by `overlay_flow` today; it must show the failure reason.
-- "No impact": quote verbatim only a line holding the exact role id and "no impact", from the run's decisions or plan file, escaped, masked and capped. If the file is gone, say "evidence no longer present" with no dead link.
-- *Check:* one seeded case per reason, identical on all three surfaces; a hostile quote, a symlink and path traversal are inert; a screenshot of each case on the run page.
+- Report "predates" only when the run has no delegation rows, the step has no transcript and the attempt started before the store's first `source='recorded'` row. Word it "nothing was recorded for this attempt".
+- Phases that are not steps (framing, clarification, approval, delivery) get their own wording. Attach the delegation tracker in `_task_turn` for declared tasks.
+- A link whose records all failed is classed "used" by `overlay_flow` today; it must show the failure.
+- "No impact": quote only a line holding the exact role id and "no impact", from the run's decisions or plan file in the run's project. A missing file reads "evidence no longer present", with no link.
+- Routes: `?attempt=N` on the step page, and `GET /runs/{id}/evidence/{plan|decisions}` with `id="L<n>"` lines.
+- *Check:* one seeded case per reason, identical on the three surfaces; a hostile quote, a symlink and path traversal are inert; a screenshot of each case on the run page.
 
 **L8. 3D view (item 5).**
 - Keep SVG in `map_3d` and `app.js`, with no library and no inline style.
-- Projection: `viewBox` from the CSS size; x = phase, y = role, z = model; yaw ψ and pitch θ; `p = D/(D+z2)` with `D = 3R`; fit computed at Home and Reset.
-- Spheres: one `radialGradient` (highlight at .35/.3, theme-token ***REDACTED*** radius `clamp(6, 9p, 16)`, 12 px hit circle; floor grid, drop lines and floor shadows.
-- Depth: node opacity `1 - 0.25t`; arc width `2.4·(1.35 - 0.6t)`, ×1.6 when used.
+- Projection: `viewBox` from the CSS size; x = phase, y = role, z = model; yaw and pitch; `p = D/(D+z2)` with `D = 3R`; fit at Home and Reset.
+- Spheres: one `radialGradient` (highlight at .35/.3, colours from theme variables), radius `clamp(6, 9p, 16)`, 12 px hit circle; floor grid, drop lines and floor shadows.
+- Depth: node opacity `1 - 0.25t`; arc width `2.4(1.35 - 0.6t)`, times 1.6 when used. **Fog: far nodes and arcs blend toward the paper colour.**
 - Arcs: 3D quadratic Bézier, 24 samples in 6 chunks, sorted far to near with focus restored; the 2D end glyphs stay.
-- Labels: 12 or 13 px with a paper halo, never faded, overlaps hidden, the focused one always shown.
-- Input: drag (6 px tap threshold); wheel zooms only when focused or with Ctrl; arrows, `+`, `-`, `0`, Esc; 44 px buttons; `touch-action: pan-y` and pinch zoom.
+- Labels: 12-13 px with a paper halo, never faded, overlaps hidden, the focused one shown.
+- Input: drag (6 px tap threshold); wheel zooms only when focused or with Ctrl; arrows, `+`, `-`, `0`, Esc; 44 px buttons; `touch-action: pan-y` and pinch.
 - No tween under reduced motion. Playback and filters are kept.
-- Remove the 40rem hide rule and the CSS overrides of fill and stroke width. 2D stays the default.
-- `tools/shoot.py`: add `--extra-js` (through the existing proxy), `--dump-dom` and a reduced-motion flag, and fix `?theme=` being added after `#`.
-- Report `window.innerWidth`. If headless Chrome clamps 390, use standard-library CDP emulation. Test real drag, wheel and touch through CDP, or mark them "not tested".
+- Remove the 40rem hide rule and the fill and stroke-width overrides. 2D stays the default and, with the list, authoritative.
+- *Check:* at 390, 1024 and 1440: perspective, depth size, opacity and fog, shaded spheres, arcs curved after turning, readable labels, keyboard, playback, reduced motion, no off-console request, no sideways scroll. Test real drag, wheel and touch through CDP, else mark them "not tested".
+
+**UI contract for L4-L7** (reuse tokens and components; wording follows the spec)
+- State is a word plus `.chip`: "can hold a step" uses `passed`, "tools only" `waiting`, "Discussions only" and "not measured" `idle`.
+- Pickers: the label is `name — <verdict>` and the value stays the bare id. Barred options are `disabled` in run pickers only. The "tools only" warning shows under the select. Replace the OpenCode "Selection rule" text.
+- Omissions: an `h3` and a table Item, Phase, Why, Evidence in `.card-analysis`, with descriptive link names and "Nothing was left out." when empty. Detail uses `.inspect`. Drop the opacity on unused list rows and mark them "unused".
+- Card rows are plain `<p>`; the report list sits in `details.usage-notes` with "(recommended)" in text; the stale notice sits in `p.catalogue` with `role="status"`.
+- The update dialog reuses `#confirm` with a detail list (client, path, command). Order: Cancel (focused), "Test only", "Update and test". Add the missing `dialog` CSS from tokens. The result is a `role="status"` line.
+- Below 40rem, the Ollama and omissions tables stack with column labels.
 
 **L9. Old branches (item 4).**
-- Port `docs/claude-agent.md`, corrected, and index it: v2.7.0; drop the two limits since resolved; several `result` events; served model from `modelUsage`; separate catalogue environment; delegation tracking; provider default; item 9 wording.
+- Port `docs/claude-agent.md`, corrected, and index it: drop the two resolved limits; several `result` events; served model from `modelUsage`; separate catalogue environment; delegation tracking; provider default; item 9 wording.
 - Port `docs/design/v2.9.4-request.txt`.
 - Leave out the `task/v2.7.1` notes (superseded), and the v2.9.4 spec pair, pins, `spec-v2.9.4.md` and runbook.
-- Put a ported/left-out table with reasons in the task note. No merge and no deletion.
+- No merge and no deletion.
+- *Check:* a ported or left-out row with its reason for every file of each `git diff main...<branch>`; the three branches still exist.
 
 **L10. Review and release.**
-- Commit the docs first and merge `origin/main`. Tester and ITSO then review one SHA in separate sessions.
+- Commit the docs and merge `origin/main`. Tester and ITSO then review one SHA in separate sessions.
 - Tester: one row per check of R-OG-67 to 80 (pass, fail or not tested), with the browser for 69.5 and 69.6, real concurrency for 71.2 and a late stub for 73.5.
-- ITSO: the ollama agent and `VIBE_HOME`, threaded model actions, `tools/ollama_container.sh`, the loopback port, the update runner and file quoting. Re-issue the verdicts at the new blobs.
-- Fix blocking findings, record the rest, then merge into `main` with `--no-ff`.
+- ITSO: the ollama agent and `VIBE_HOME`, threaded model actions, `tools/ollama_container.sh`, the loopback port, the update runner and file quoting.
+- The spec_specialist and ITSO re-issue their verdicts at the final blobs.
+- Fix blocking findings, have both re-approve the new SHA, and record the rest.
+- Run the full suite on Windows and WSL at the final SHA; put results, or failing ids with causes, in the task note.
+- Implement ends on the task branch. The console merges with `--no-ff`, pushes and creates `v2.9.6`; delivery verifies the merge commit on `main`.
 
 ## Documentation
-- `docs/tasks/v2.9.6.md`: pins, real test results, screenshot descriptions for items 3, 5, 6 and 7, and the branch table.
+- `docs/tasks/v2.9.6.md`: pins, real test results, the item 9 note, screenshot descriptions for items 3, 5, 6 and 7, the branch table, and calls per model with cost (or "not measurable").
 - `docs/releases/v2.9.6.md`: states that v2.9.5 shipped without independent review.
-- `CHANGELOG.md`: entries under Unreleased, including the missing one for `fd7a823`.
-- `README.md` and `docs/orchestration.md`.
+- `CHANGELOG.md` entries under Unreleased, including the missing one for `fd7a823`. Update `README.md` and `docs/orchestration.md`.
 - One `S1-66` item in `old_spec/acpgen_and_monitor.spec` covering v2.9.4 to v2.9.6 (flow, twelve roles, console). Then run `test_spec_blob_pin`, `test_spec_truthup`, `test_spec_authority` and `test_orchestration_component_version`.
 
 ## Verification
@@ -282,44 +336,49 @@ One developer writes at a time on `task/v2.9.6-86e31290bc59` and pushes each inc
 - **WSL:** `wsl -e bash -lc 'cd /mnt/c/DEV/AcpGenerator && ~/.venvs/acpgen/bin/python -m unittest discover -s tests -v'`, then the same with `python3` (3.11.16).
 - **Reporting:** run the hosts one after the other on a clean checkout. Report SHA, interpreter, ran, failed, errors, skipped, and each failing id with its cause. `python -m orchestration test` is for iteration only.
 - **Browser:**
-  - `tools/shoot.py` at 390, 1024 and 1440, light and dark, on `/map?run={run}#3d`, the run page, `/providers`, `/launch` and `/ollama`; read every screenshot.
-  - Check: no sideways scroll, a near sphere is larger, arcs stay curved after turning, no overlapping labels, visible focus, no CSP error.
+  - Run `tools/shoot.py` at 320, 390, 768, 1024, 1440 and 2560 px, light and dark, on `/map?run={run}#3d`, the run page, `/providers`, `/launch`, `/ollama` and Consult.
+  - Read every screenshot, header included. Inspect drop-downs opened (`--extra-js` sets `size`) or through `--dump-dom`.
+  - Check there is no sideways scroll, focus is visible and there is no CSP error.
 
-## Decisions to write in `docs/tasks/run-86e31290bc59-decisions.md` (first act of implement)
-These are Project Lead choices, each reversible and open for the operator to change:
-1. Only "Discussions only" is barred from runs.
-2. vibe is updated with `uv tool upgrade`, not `vibe update`.
-3. Test offers "Test only".
-4. Wheel zoom needs focus or Ctrl.
-5. 3D is allowed below 640 px.
-6. "No impact" lines are quoted only on an exact role id match.
-7. No `wsl.exe` bridge.
-8. The newest vibe cache entry is used. Reservation: it may belong to another credential.
-9. The v2.9.4 draft spec is not ported. Reservations: role totals, reasons written by the Project Lead, project removal, Consult link in the header, provider-reported default. Owner spec_specialist; reopen on operator request.
-10. `__version__` stays 1.17.0.
-11. The watchdog is fixed in production.
+## Decisions to append to `docs/tasks/run-86e31290bc59-decisions.md`
+The eleven planning answers are already there. Add these, each with its reason and a question for the operator:
+1. When a catalogue refresh is impossible, start with a warning and do not refuse on stale data.
+2. Measure's second probe is a real `vibe-acp` turn.
+3. Omission precedence as in L7.
+4. A further Ctrl+C within 2 s is ignored.
+5. vibe is updated with `uv tool upgrade`, the command its own prompt runs.
 
-**Other reservations:**
-- No ITSO verdict was issued at planning, with no vulnerability feed or dependency audit (owner itso; reopen at L10).
-- Updates install unverified latest code (accepted, since the operator starts them).
-- The `ollama_container.sh` image is pinned by tag and its volume accepts a host path (owner developer).
-- The UI design has no rendered specimen (owner ui_designer; reopen at the L8 screenshots).
+Reservations (owner; reopen condition):
+- The newest vibe cache entry may belong to another credential (developer; a wrong list is seen).
+- v2.9.4 draft differences: role totals, reasons written by the Project Lead, project removal, Consult link in the header, provider-reported default (spec_specialist; operator request).
+- No ITSO verdict, vulnerability feed or dependency audit at planning (ITSO; L10).
+- Updates install unverified latest code (ITSO; accepted since the operator starts them).
+- The `ollama_container.sh` image is pinned by tag and its volume accepts a host path (developer; L10).
+- The UI contract has no rendered specimen or computed contrast (ui_designer; L4-L8 screenshots).
+- `agents kill` is retried like a crash (architect; operator request).
+- Lazy helper processes still count as running commands (developer; a hung turn is seen).
+- The short Measure probe may pass a model that fails a long step (developer; such a failure).
+
+## What plan-review checked and changed
+- **Checked:** each request item against an increment and a check; clauses against the recorded decisions; order; role records; and, in the code and release note, the declared-task model bypass and the four-failure count.
+- **Changed:** added the L4a body and L1b; covered every provider; reordered the omission precedence; defined the refresh-impossible behaviour; tightened the watchdog baseline; added the Ctrl+C waves, repeated signals and messages; made the second Measure probe real; added evidence routes, the ITSO-296 mapping, the review loop and merge ownership.
+- **Not done:** no test, server or screenshot was run. Plan mode was on, so no repository file was edited, nothing was committed and the decisions file was not appended (L0 does it). The only file written is the harness copy of this plan.
 
 ## Role contributions
 
 | Role | Contribution |
 |---|---|
-| team_lead | Settled 11 choices; flagged that L3 needs L4's reader, docs come before reviews, and L8 may slip |
-| analyst | Acceptance gaps, order of reasons, increment order |
-| architect | Interrupt latch, terminal outcome, refresh-then-judge, SVG |
-| spec_specialist | Clause map R-OG-74 to 80, guard tests, pin steps |
-| itso | ITSO-296-01 to 11 and advisories |
-| developer | Test failure causes, client commands, catalogue sources |
-| tester | Run commands, red-first checks, `shoot.py` gaps |
-| documentalist | Branch port list, documents, version carriers |
-| ux_analyst | Flow contract for items 3 and 5 to 9 |
-| ui_designer | 3D visual specification |
-| dba_dwh_specialist | No impact: no schema or pipeline change (R-OG-70.3 forbids a new column) |
-| operator_delegate | No impact at planning: the Project Lead answered and no operator-decision block was raised |
+| team_lead | Planning choices; plan-review findings B1-B7 and non-blocking corrections, folded in |
+| analyst | Acceptance gaps, order of reasons, increments (planning, reused) |
+| architect | Latch and terminal outcome, SVG; follow-up on interrupt paths, precedence, routes, watchdog, model bypasses |
+| spec_specialist | Clause map, guard tests, pin steps (reused) |
+| itso | ITSO-296-01 to 11 (reused; verdict due at L10) |
+| developer | Causes, commands, sources; follow-up on failures, providers, updaters, Measure |
+| tester | Run commands, red-first checks, `shoot.py` gaps (reused) |
+| documentalist | Branch port list and documents (reused) |
+| ux_analyst | Flows for items 3 and 5-9 (reused); follow-up adds item 2 |
+| ui_designer | 3D view (reused); follow-up adds items 3, 6, 7, 8 |
+| dba_dwh_specialist | No impact: no schema or pipeline change |
+| operator_delegate | No impact: no operator-decision block was raised |
 
 No required role is missing and no subagent was interrupted.
