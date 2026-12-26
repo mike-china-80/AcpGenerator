@@ -4260,7 +4260,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
 
 #: The largest request body a mutating row accepts: one JSON object, nothing more.
-MAX_BODY_BYTES = 4096
+MAX_BODY_BYTES = 72 * 1024
 
 #: The status each protocol code answers (`R-OG-8.6`, `R-OG-14.2`). A code this
 #: table does not name is a `502`, because a surface that guessed `200` would

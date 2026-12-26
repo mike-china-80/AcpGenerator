@@ -1199,6 +1199,16 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   reason. *Check:* the census lists those controls from the served markup and
   reddens when one is inert or disabled without a reason.
 
+- R-OG-31.6 The limits on the size of a typed request SHALL agree along the whole
+  path: the page accepts a launch body of at least 72 KiB, the host-side service
+  accepts a request line of at least 512 KiB (the line is ASCII-escaped, so one
+  character can take six bytes), and the typed request itself stays at most 64 KiB
+  (R-OG-31.1). A typed request within 64 KiB SHALL never be refused for the size of
+  the body or of the line, and a longer one SHALL be refused with the reason naming
+  64 KiB. *Check:* with a stub service a typed request of about 9,000 characters,
+  and one of 64 KiB made of accented letters, create a run; one of 64 KiB plus one
+  byte is refused with that reason.
+
 ### 32. Claude as an agent that runs steps (R-OG-32)
 
 - R-OG-32.1 `claude` SHALL be an agent kind beside `vibe` and `codex`: a run, a step

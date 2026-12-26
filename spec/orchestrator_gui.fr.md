@@ -1146,6 +1146,17 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   contrôles depuis le balisage servi et rougit quand l'un est inerte ou désactivé
   sans raison.
 
+- R-OG-31.6 Les limites de taille d'une demande saisie SHALL concorder sur tout le
+  chemin : la page accepte un corps de lancement d'au moins 72 Kio, le service
+  côté hôte accepte une ligne de requête d'au moins 512 Kio (la ligne est échappée
+  en ASCII, donc un caractère peut prendre six octets), et la demande saisie
+  elle-même reste d'au plus 64 Kio (R-OG-31.1). Une demande saisie de 64 Kio ou
+  moins SHALL ne jamais être refusée pour la taille du corps ou de la ligne, et une
+  demande plus longue SHALL être refusée avec une raison qui nomme 64 Kio. *Check* :
+  avec un service factice, une demande saisie d'environ 9 000 caractères, et une de
+  64 Kio faite de lettres accentuées, créent un run ; une de 64 Kio plus un octet
+  est refusée avec cette raison.
+
 ### 32. Claude comme agent qui exécute des étapes (R-OG-32)
 
 - R-OG-32.1 `claude` SHALL être un type d'agent à côté de `vibe` et `codex` : un run,

@@ -150,7 +150,7 @@ CODES = (
 )
 
 #: One request line, one reply line, both bounded.
-MAX_REQUEST_BYTES = 8192
+MAX_REQUEST_BYTES = 512 * 1024
 
 #: A wedged peer must not hold a served thread forever: both ends carry a
 #: timeout, and the resulting `socket.timeout` is an `OSError`, so the caller
