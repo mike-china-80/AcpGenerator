@@ -221,3 +221,90 @@ the commit of this step; logs `build/final_suite_wsl.txt`, `build/final_suite_wi
   OK (skipped=7), exit 0**.
 - Windows (interop): `.venv/Scripts/python.exe -m unittest discover -s tests` → **Ran 2163 tests
   in 392 s — OK (skipped=11), exit 0**.
+
+## Review step 3 (run 54c9b6d78d59, commit fe2c87f) — no blocking findings
+
+Independent tester and ITSO subagent reviews plus the primary thread's diff review are recorded
+in `docs/tasks/review3-run-54c9b6d78d59.md`. Verdict: **ok=true, no blocking findings**; all ten
+increments of the approved plan are delivered; B1/B2/C and R-1/R-a/R-3 stay closed; the R-OG-83.5
+ITSO verdict on the git child environment is issued by the round-3 ITSO review (conforms). No
+test could be executed in the review environment (approval callback denies interpreter
+execution); all pass claims rest on recorded evidence.
+
+### Reservations recorded by this step (owner, reopen condition)
+
+- **N-1 (minor, pre-existing doc drift)**: `docs/design/as-built/launch-surface.md` cites
+  `def new_run_link():` "at line 1619" in prose; the function is at line 1766 (already at 94b551a;
+  the W2 diff touches no server.py line before 3497). The as-built anchor test only re-derives
+  `` `NNN:literal` `` anchors, so prose citations are untested. **Owner: documentalist. Reopen:
+  at integration review** (update to 1766 or convert to the checked anchor format).
+- **N-2 (evidence anchoring)**: the final-suite logs `build/final_suite_wsl.txt` /
+  `build/final_suite_windows.txt` carry no command or commit header, so the green runs cannot be
+  anchored to fe2c87f from the logs alone. **Owner: VERIFY-full-suite. Reopen: at integration
+  review** (re-run at the integration commit with command and SHA in the log header).
+
+All other reservations stand as recorded above (OD-1/OD-2, OD-4, OD-8 operator question, the
+PlanError edge, cosmetic grammar, 390 px nav, R-2/RES-2, RES-1, RES-3, RES-4, RES-5, R-g, and the
+W2-carried reservations).
+
+## Validate step (run 54c9b6d78d59, after review round 3 at fe2c87f)
+
+Evidence verified read-only by the primary thread. No test was executed in the validate
+environment (the approval callback denies interpreter execution); all pass claims rest on
+the recorded evidence, exactly as in review round 3.
+
+- Spec authority: `v2.9.7` is the first version row of both mirrors; clauses R-OG-81 to
+  R-OG-84 are present in both; the measured pins reproduce exactly against `PINS` in
+  `orchestration/pins.py` (EN `3b1e57a0…d09d9` / 2602 lines, FR `63ba5741…aff2` / 2680
+  lines; measured with `sha256sum` and `wc -l` on the working tree).
+- Code spot-checks per request item: `parallel.validate_plan_coverage` (R-OG-81.2) and the
+  `acp-tasks` prompts in `orchestration/backends.py`, `agents/team_lead.md` and
+  `agents/developer.md`; `orchestration/delegations.py` helper labelling with the additive
+  `subagent_type` column and the `helper, type not recorded` reading;
+  `orchestration/state.py` additive `runs.delivery_error` deriving `delivery failed`;
+  `orchestration/delivery.py` closed allowlist plus `GIT_TERMINAL_PROMPT=0` and
+  `sanitize_reason`; `orchestration/__main__.py` prints
+  `python -m orchestration deliver --release`; `orchestration/web/server.py` serves the
+  four R-OG-81.4 explanation strings and the three camera-preset buttons;
+  `orchestration/web/assets/app.js` carries the WebGL2 closure (`ensureGL`, null-checked
+  `getContext("webgl2")`, `gl-live` added only inside the guard).
+- Tests present: `tests/test_plan_tasks_validation.py`, `WebGL2SceneTests`
+  (`tests/test_web_map3d_player.py`), `ManualDeliverTests` and
+  `DeliveryFailedServedTests` (`tests/test_orchestration_state.py`), helper-label cases in
+  `tests/test_delegations.py`.
+- Docs present: CHANGELOG `## [Unreleased]` v2.9.7 entries, `docs/releases/v2.9.7.md`
+  (section 4 marks R-OG-84 delivered), all ten task notes of the plan, this decisions
+  file.
+- Artifacts on disk: 42 screenshots in `build/previews/v297-shots/` (the four
+  serial/parallel explanation kinds — noplan, shared, limit1, parallel — plus helper,
+  delivery and runs-list, at 390/1024/1440 px, light and dark) and 24 in
+  `build/shots/w2/` (WebGL2 scene, stage clips, presets, CDP input, fallback); the
+  final-suite logs end `Ran 2161 tests in 431.265s — OK (skipped=7) — WSL_EXIT=0` and
+  `Ran 2163 tests in 391.558s — OK (skipped=11) — WIN_EXIT=0`.
+
+- **V-1 (reservation)**: `docs/tasks/VERIFY-full-suite.md` is stale at `fe2c87f` — its
+  per-task table still reads `W2-webgl2-scene | Not implemented (OD-6)` and its
+  confirmation runs anchor `4b35d34`, while the final-tree green runs (WSL 2161 OK,
+  Windows 2163 OK) are recorded in `docs/tasks/W2-webgl2-scene.md`, in this file
+  (primary-thread confirmation runs) and in `build/final_suite_wsl.txt` /
+  `build/final_suite_windows.txt`. The note under-claims (older counts, older anchor); it
+  is documentation drift, not a fabricated pass claim — the distinction from round-1
+  finding B1. **Owner**: VERIFY-full-suite / documentalist. **Reopen condition**: at
+  integration review — update the per-task table and re-anchor the confirmation runs
+  (folds into N-2: re-run at the integration commit with command and SHA in the log
+  header). In `prod` this contradiction between committed records would have to be
+  reconciled before integration; dev defers it, it does not erase it.
+- The review-round-3 record (`docs/tasks/review3-run-54c9b6d78d59.md` and the
+  decisions-file update above) was left uncommitted by the review environment (write
+  operations denied). The Project Lead consultation of this validate step ruled that it
+  be committed docs-only on `task/v2.9.7` — the reviewed code commit `fe2c87f` stays
+  unchanged in content, the spec blob pins and the round-3 verdict are unaffected. This
+  validate step commits it; the console handles the push, the merge into the default
+  branch and the release branch.
+
+## Questions to the Project Lead: validate
+
+- Question: Should the validate step commit the uncommitted review-round-3 record (docs/tasks/review3-run-54c9b6d78d59.md plus the decisions-file update) as a docs-only commit on task/v2.9.7, or leave it for the console/operator?
+  Answer: Project Lead: yes — commit docs-only on task/v2.9.7 with the Mistral Vibe trailer (reviewed code commit fe2c87f unchanged in content, spec pins and round-3 verdict unaffected, no spec-gate re-run), then push; if the environment denies the write, do not bypass the denial — leave the files uncommitted, say so plainly in the OUTCOME and hand them to the console/operator. Validate attempted the commit; git add was denied twice by the approval callback, so the files remain uncommitted and are handed over with the exact command.
+- Question: Does the stale docs/tasks/VERIFY-full-suite.md at fe2c87f (per-task table still reads 'W2-webgl2-scene | Not implemented (OD-6)', confirmation runs anchored at 4b35d34 while the final-tree green runs WSL 2161 / Windows 2163 are recorded in the W2 note, decisions file and on-disk logs) force validate ok=false as missing mandatory evidence, or is it a dev-phase reservation with ok=true and remaining=[]?
+  Answer: Project Lead: ok=true with remaining=[] — VERIFY-full-suite is delivered in substance (the suite really ran green on both hosts at the final tree, evidence recorded in the W2 note, decisions file and build/final_suite_*.txt); the stale note under-claims, which is documentation drift, not a fabricated pass claim (the distinction from round-1 finding B1); record it as an explicit reservation, owner VERIFY-full-suite/documentalist, reopen condition at integration review (folds into N-2's re-run with command and SHA in the log header). Honesty conditions: validate must state it executed no test itself and rests on recorded evidence, and in prod this contradiction between committed records would have to be reconciled before integration — dev defers it, it does not erase it.
