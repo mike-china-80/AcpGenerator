@@ -110,12 +110,14 @@ class MaskTests(unittest.TestCase):
 
     def test_credentials_are_masked_with_and_without_a_scheme(self):
         for line in ("cannot reach http://bob:hunter2@proxy:3128", "proxy bob:hunter2@proxy:3128",
-                     "proxy bob:hun@hunter2@proxy.local"):
+                     "proxy bob:hun@hunter2@proxy.local",
+                     "proxy bob:hunter2@10.0.0.1", "proxy bob:hunter2@10.0.0.1/x.",
+                     "proxy bob:hunter2@1.proxy.example", "proxy bob:hunter2@[::1]:3128"):
             with self.subTest(line):
                 self.assertNotIn("hunter2", bridge.update_message(line))
 
     def test_an_address_without_a_password_is_kept(self):
-        for line in ("run: npm i pkg@1.2.3", "installed npm:claude-code@2.0.1"):
+        for line in ("run: npm i pkg@1.2.3", "installed npm:claude-code@2.0.1", "now npm:claude-code@2.0.1."):
             with self.subTest(line):
                 self.assertEqual(bridge.update_message(line), line)
 

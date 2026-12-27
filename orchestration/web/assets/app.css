@@ -840,13 +840,13 @@ details.card > summary {
 .card-analysis h3 { margin-block-start: var(--sp-4); }
 /* The delegation table keeps its words whole where it has the room; a narrower screen wraps
  * them rather than cut the table off. */
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
   table.analysis th,
   table.analysis td:not([data-field="analysis-why"]) { overflow-wrap: normal; }
 }
 
 /* Narrower than that, its seven headings do not fit: each delegation becomes a labelled block. */
-@media (max-width: 47.99rem) {
+@media (max-width: 63.99rem) {
   table.analysis thead { display: none; }
   table.analysis, table.analysis tbody, table.analysis tr, table.analysis td { display: block; }
   table.analysis tr { padding: var(--sp-2) 0; border-bottom: 1px solid var(--hairline); }
