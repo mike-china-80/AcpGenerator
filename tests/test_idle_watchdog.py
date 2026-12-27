@@ -241,7 +241,7 @@ class PromptRuleTests(unittest.TestCase):
 class PlantTests(unittest.TestCase):
     """`R-OG-46.4`: with the limit removed the waiting stub is never ended, so the check reddens."""
 
-    def waiting_stub_status(self, limit, give_up_after=3.0):
+    def waiting_stub_status(self, limit, give_up_after=15.0):  # outlasts two process scans
         started = monotonic()
         with tempfile.TemporaryDirectory() as scratch:
             agent = backends.Claude(
