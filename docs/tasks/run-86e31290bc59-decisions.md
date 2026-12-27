@@ -213,3 +213,8 @@ F3). Recorded:
   Not changed, same question (developer; the operator asks).
 - RS-44. The narrowed password pattern keeps what follows `@` when it reads as a version, so a password
   before a host written as one to three numbers is shown (ITSO-2, ITSO-3; no real proxy is so named).
+
+- RS-45. At 390 px some words of the map list split mid-word (tester at `a0603dc`; the phone rules are
+  unchanged by the last diff) (ux_analyst; an operator request).
+- RS-46. No test covers the narrow-screen breakpoints, the Ollama probe's earlier-clock case or the
+  write service's quick stop (tester; a regression is seen).
