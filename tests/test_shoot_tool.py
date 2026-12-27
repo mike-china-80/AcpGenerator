@@ -1,14 +1,32 @@
 """`R-OG-38.3`, `R-OG-38.6`: the images a design owes, and the plant that removes one."""
 
+import contextlib
+import http.server
 import importlib.util
+import os
+import subprocess
+import sys
+import threading
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "tests"))
+
+from support import hermetic  # noqa: E402  (the hermetic base, `R-OG-45.4`)
+
 _SPEC = importlib.util.spec_from_file_location("shoot_tool", REPO_ROOT / "tools" / "shoot.py")
 shoot = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(shoot)
+
+
+def host_browser():
+    """The host's browser: the hermetic base hides the home and variables that name it."""
+
+    with mock.patch.dict(os.environ, hermetic.original_environment()):
+        return shoot.find_browser()
 
 
 class OwedImagesTests(unittest.TestCase):
@@ -64,6 +82,78 @@ class OwedImagesTests(unittest.TestCase):
                 upstream.shutdown()
         self.assertIn("a{}", body)
         self.assertIn("--x:1", body)
+
+    @unittest.skipUnless(host_browser(), "no Chrome, Edge or Chromium on this host")
+    def test_the_command_renders_a_fragment_page_at_phone_width(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "tools" / "shoot.py"), "--pages", "/map#3d",
+                 "--widths", "390", "--themes", "system", "--out", tmp],
+                env=hermetic.original_environment(), cwd=str(REPO_ROOT),
+                capture_output=True, text=True, encoding="utf-8", timeout=180)
+            self.assertEqual(done.returncode, 0, done.stderr[-500:])
+            self.assertIn("(window.innerWidth 390)", done.stdout)
+
+    def test_the_theme_query_goes_before_the_fragment(self):
+        self.assertEqual(shoot.themed("http://x/map#3d", "paper"), "http://x/map?theme=paper#3d")
+        self.assertEqual(shoot.themed("http://x/map?run=r#3d", "paper"),
+                         "http://x/map?run=r&theme=paper#3d")
+
+    def test_reduced_motion_and_the_scheme_are_emulated_media(self):
+        self.assertEqual(shoot.media_features("dark", True), [
+            {"name": "prefers-color-scheme", "value": "dark"},
+            {"name": "prefers-reduced-motion", "value": "reduce"}])
+        self.assertEqual(shoot.media_features("light", False)[1]["value"], "no-preference")
+
+    @unittest.skipUnless(host_browser(), "no Chrome, Edge or Chromium on this host")
+    def test_a_phone_width_is_not_clamped_and_the_dom_is_written(self):
+        page = (b"<!doctype html><meta name=viewport content='width=device-width'><body>"
+                b"<script src=/app.js></script>")
+        script = (b"document.body.dataset.seen = window.innerWidth + ' ' +"
+                  b" matchMedia('(prefers-reduced-motion: reduce)').matches;")
+        # A browser needs the host's own variables (`LOCALAPPDATA` on Windows) to start at all.
+        with mock.patch.dict(os.environ, hermetic.original_environment()), \
+                _serving({"/": ("text/html", page), "/app.js": ("text/javascript", b"")}) as upstream, \
+                tempfile.TemporaryDirectory() as tmp:
+            js = Path(tmp) / "extra.js"
+            js.write_bytes(script)
+            proxy, origin = shoot.start_proxy(upstream, js_path=js)
+            try:
+                target = Path(tmp) / "shot.png"
+                seen = shoot.shoot(host_browser(), origin + "/", target, 390, "light", 800,
+                                   reduced_motion=True, dump_dom=True)
+            finally:
+                proxy.shutdown()
+                proxy.server_close()
+            self.assertEqual(seen, 390)
+            self.assertTrue(target.read_bytes().startswith(b"\x89PNG"))
+            self.assertIn('data-seen="390 true"',
+                          target.with_suffix(".html").read_text(encoding="utf-8"))
+
+
+@contextlib.contextmanager
+def _serving(routes):
+    """A loopback server of fixed replies; yields its origin."""
+
+    class Upstream(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            kind, body = routes.get(self.path.split("?")[0], ("text/plain", b""))
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == "__main__":

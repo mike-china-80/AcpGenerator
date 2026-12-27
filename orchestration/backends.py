@@ -340,16 +340,34 @@ class Watched:
     on_activity = None
     scan = staticmethod(iter_processes)
     terminate = staticmethod(control._terminate_tree)
+    #: Pids already below the agent when the turn began (`R-OG-74.6`); ``None`` until taken.
+    _baseline = None
+    _heard = False
+
+    def _descendants(self):
+        process = self.process
+        return [] if process is None else descendant_pids(process.pid, self.scan())
+
+    def _take_baseline(self):
+        """Note what already runs: an agent's own helpers and launcher are not commands."""
+
+        self._baseline = frozenset(self._descendants())
+        self._heard = False
+
+    def _hear(self, clock, doing):
+        """One record of the turn: only a turn that has spoken can be running a command."""
+
+        self._heard = True
+        clock.touch(doing)
 
     def _start_clock(self):
         limit = self.idle_limit if self.idle_limit is not None else IDLE_LIMIT_SECONDS_DEFAULT
         return ActivityClock(limit, children_alive=self._child_running, on_activity=self.on_activity)
 
     def _child_running(self):
-        process = self.process
-        if process is None:
+        if self._baseline is None or not self._heard:
             return False
-        return bool(descendant_pids(process.pid, self.scan()))
+        return bool(set(self._descendants()) - self._baseline)
 
     def _end_tree(self):
         """Kill the turn's process tree (`SEC-46a`): children by pid, then the own handle."""
@@ -829,6 +847,7 @@ class Codex(Watched):
     def run(self, thread_id, prompt, stopped, record_turn):
         client = self.client
         client.notifications.clear()
+        self._take_baseline()
         response = client.request("turn/start", {
             "threadId": thread_id, "input": [{"type": "text", "text": prompt}],
             "outputSchema": OUTCOME_SCHEMA,
@@ -859,7 +878,7 @@ class Codex(Watched):
             except Empty:
                 continue
             params = message.get("params", {})
-            clock.touch(codex_doing(message))  # any thread: a subagent's record is work too
+            self._hear(clock, codex_doing(message))  # any thread: a subagent's record is work too
             if params.get("threadId") != thread_id:
                 continue
             method = message.get("method")
@@ -1023,6 +1042,7 @@ class VibeAcp(Watched):
     def run(self, session_id, prompt, stopped, record_turn):
         client = self.client
         client.notifications.clear()
+        self._take_baseline()
         # `R-OG-59.1`: a consultation puts its images and captions before the text.
         prompt_id = client.submit("session/prompt", {
             "sessionId": session_id,
@@ -1052,7 +1072,7 @@ class VibeAcp(Watched):
                 message = client.notifications.popleft() if client.notifications else client.receive(0.25)
             except Empty:
                 continue
-            clock.touch(vibe_doing(message))
+            self._hear(clock, vibe_doing(message))
             if message.get("id") == prompt_id:
                 if "error" in message:
                     raise WorkflowError(self._prompt_error(message["error"]))
@@ -1440,11 +1460,14 @@ class Claude(Watched):
                 if held is not None:
                     return held  # the stream ended: the last result is the answer
                 raise
-            clock.touch(claude_doing(message))
+            kind = message.get("type")
+            initialised = kind == "system" and message.get("subtype") == "init"
+            if initialised and self._baseline is None:
+                self._take_baseline()
+            self._hear(clock, claude_doing(message))
             if self.on_message is not None:
                 self.on_message(message)  # `R-OG-64.1`: the delegation tracker reads each record
-            kind = message.get("type")
-            if kind == "system" and message.get("subtype") == "init":
+            if initialised:
                 self.model_served = message.get("model") or self.model_served
             elif kind == "assistant":
                 for block in (message.get("message") or {}).get("content") or []:

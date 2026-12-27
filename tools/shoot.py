@@ -6,25 +6,35 @@
 A synthetic console (the suite's seeded fixture, no real run, no provider, no secret) is
 started on loopback and each page is rendered with the headless Chrome or Edge the host
 already has: no browser driver and no package to install. One file per page, theme and
-width: ``<out>/<page>-<theme>-<width>.png``. The theme is chosen with ``?theme=<id>`` when
-the page script reads it, so the tool also writes the choice into the page through
-``--force-dark-mode`` for the two system schemes. A named palette is chosen by the
+width: ``<out>/<page>-<theme>-<width>.png``. The browser is driven over the DevTools
+protocol with the standard library, because headless Chrome does not open a window
+narrower than about 500 px: the width is emulated, and the ``window.innerWidth`` the page
+saw is printed beside each file. The two system schemes (and reduced motion, with
+``--reduced-motion``) are emulated media features. A named palette is chosen by the
 page's own ``?theme=<id>`` query (the picker's ids), which a screenshot cannot click.
 A palette that is offered and not adopted (``agentos``) is rendered with
-``--extra-css``: a tiny loopback proxy serves the console's own pages and appends that
-file to ``app.css``, so nothing under ``orchestration/`` changes. ``{run}`` in a page
+``--extra-css``, and a script that sets up what a screenshot cannot reach (an opened
+list, a clicked button) with ``--extra-js``: a tiny loopback proxy serves the console's
+own pages and appends those files to ``app.css`` and ``app.js``, so nothing under
+``orchestration/`` changes. ``--dump-dom`` also writes each page's DOM. ``{run}`` in a page
 stands for the first seeded run. The capture is full height (``--height 0``, the
 default) by width, so nothing below the fold is left out of the image.
 """
 
 import argparse
+import base64
 import http.server
+import json
 import os
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -37,8 +47,6 @@ HEIGHT = 1600
 HEIGHT_BY_WIDTH = {320: 5200, 768: 3200, 1024: 2600, 1440: 2000, 2560: 1600}
 DEFAULT_PAGES = ("/", "/launch", "/questions", "/providers", "/ollama", "/runs/{run}")
 CANDIDATES = (
-    str(Path.home() / ".local" / "bin" / "chromium"),
-    os.environ.get("CHROME"),
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     "google-chrome", "chromium", "chromium-browser", "microsoft-edge",
@@ -48,7 +56,8 @@ CANDIDATES = (
 def find_browser():
     """The first headless-capable browser this host has, or ``None``."""
 
-    for candidate in CANDIDATES:
+    mine = (str(Path.home() / ".local" / "bin" / "chromium"), os.environ.get("CHROME"))
+    for candidate in mine + CANDIDATES:
         if candidate and (Path(candidate).is_file() or shutil.which(candidate)):
             return candidate
     return None
@@ -75,18 +84,23 @@ def page_height(width, override=0):
 
 
 def themed(url, theme):
-    """``url`` with the picker's ``?theme=`` for a named palette, unchanged for system/dark."""
+    """``url`` with the picker's ``?theme=`` for a named palette, unchanged for system/dark.
+
+    The query goes before the fragment: after a ``#`` the page would never receive it.
+    """
 
     if theme in ("system", "dark"):
         return url
-    return url + ("&" if "?" in url else "?") + "theme=" + theme
+    parts = urllib.parse.urlsplit(url)
+    query = parts.query + ("&" if parts.query else "") + "theme=" + theme
+    return urllib.parse.urlunsplit(parts._replace(query=query))
 
 
 class _Proxy(http.server.BaseHTTPRequestHandler):
-    """Forward GETs to the console; append ``extra_css`` to the stylesheet."""
+    """Forward GETs to the console; append the extra text to the stylesheet and the script."""
 
     upstream = ""
-    extra_css = ""
+    extra: dict = {}
 
     def do_GET(self):  # noqa: N802 - the stdlib's name
         request = urllib.request.Request(self.upstream + self.path)
@@ -95,8 +109,9 @@ class _Proxy(http.server.BaseHTTPRequestHandler):
             status = reply.status
             kind = reply.headers.get("Content-Type", "application/octet-stream")
             csp = reply.headers.get("Content-Security-Policy")
-        if self.path.split("?")[0].endswith("app.css") and self.extra_css:
-            body = body + b"\n" + self.extra_css.encode("utf-8")
+        name = self.path.split("?")[0].rsplit("/", 1)[-1]
+        if self.extra.get(name):
+            body = body + b"\n" + self.extra[name].encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", kind)
         if csp:
@@ -109,35 +124,201 @@ class _Proxy(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def start_proxy(upstream, css_path):
+def start_proxy(upstream, css_path="", js_path=""):
     """A loopback proxy in a thread; ``(server, origin)``. The caller closes it."""
 
-    handler = type("Proxy", (_Proxy,), {
-        "upstream": upstream,
-        "extra_css": Path(css_path).read_text(encoding="utf-8"),
-    })
+    extra = {name: Path(path).read_text(encoding="utf-8")
+             for name, path in (("app.css", css_path), ("app.js", js_path)) if path}
+    handler = type("Proxy", (_Proxy,), {"upstream": upstream, "extra": extra})
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
-def shoot(browser, url, target, width, scheme, height=HEIGHT):
-    """One screenshot; the browser's exit status and the written file decide success."""
+class DevTools:
+    """One DevTools protocol session over a WebSocket (RFC 6455), standard library only.
+
+    Args:
+        url: the ``webSocketDebuggerUrl`` of a page target on loopback.
+        timeout: seconds any single read may take.
+
+    Raises:
+        OSError: the browser closed the connection, refused it or did not answer in time.
+        RuntimeError: the browser answered a command with an error.
+    """
+
+    def __init__(self, url, timeout=30):
+        parts = urllib.parse.urlsplit(url)
+        self.socket = socket.create_connection((parts.hostname, parts.port), timeout=timeout)
+        self.stream = self.socket.makefile("rb")
+        self.events = []
+        self.last_id = 0
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        self.socket.sendall((
+            f"GET {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
+            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n").encode("ascii"))
+        status = self.stream.readline()
+        while self.stream.readline() not in (b"\r\n", b""):
+            pass
+        if b" 101 " not in status:
+            self.close()
+            raise OSError(f"the browser refused the DevTools socket: {status!r}")
+
+    def close(self):
+        self.stream.close()
+        self.socket.close()
+
+    def _read(self, size):
+        data = self.stream.read(size)
+        if len(data) != size:
+            raise OSError("the browser closed the DevTools socket")
+        return data
+
+    def _write_frame(self, opcode, payload):
+        """One final, masked frame, as a client must send it."""
+
+        size = len(payload)
+        if size < 126:
+            head = struct.pack("!BB", 0x80 | opcode, 0x80 | size)
+        elif size < 1 << 16:
+            head = struct.pack("!BBH", 0x80 | opcode, 0x80 | 126, size)
+        else:
+            head = struct.pack("!BBQ", 0x80 | opcode, 0x80 | 127, size)
+        mask = os.urandom(4)
+        masked = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+        self.socket.sendall(head + mask + masked)
+
+    def _read_message(self):
+        """The next text message, fragments joined, pings answered."""
+
+        message = b""
+        while True:
+            first, second = self._read(2)
+            opcode, size = first & 0x0F, second & 0x7F
+            if size == 126:
+                size = struct.unpack("!H", self._read(2))[0]
+            elif size == 127:
+                size = struct.unpack("!Q", self._read(8))[0]
+            payload = self._read(size)
+            if opcode == 0x8:
+                raise OSError("the browser closed the DevTools socket")
+            if opcode == 0x9:
+                self._write_frame(0xA, payload)
+            elif opcode in (0x0, 0x1):
+                message += payload
+                if first & 0x80:
+                    return json.loads(message)
+
+    def call(self, method, **params):
+        """Send one command and return its result; events seen meanwhile are kept."""
+
+        self.last_id += 1
+        self._write_frame(0x1, json.dumps(
+            {"id": self.last_id, "method": method, "params": params}).encode("utf-8"))
+        while True:
+            message = self._read_message()
+            if message.get("id") == self.last_id:
+                if "error" in message:
+                    raise RuntimeError(f"{method}: {message['error'].get('message')}")
+                return message.get("result", {})
+            self.events.append(message)
+
+    def wait_for(self, event):
+        """Block until ``event`` has been received."""
+
+        while not any(message.get("method") == event for message in self.events):
+            self.events.append(self._read_message())
+        self.events.clear()
+
+    def evaluate(self, expression):
+        """The value of a JavaScript ``expression``; a promise is awaited."""
+
+        reply = self.call("Runtime.evaluate", expression=expression,
+                          awaitPromise=True, returnByValue=True)
+        return reply["result"].get("value")
+
+
+def debugger_url(profile, deadline=30):
+    """The page target's socket of the browser that writes its port into ``profile``."""
+
+    port_file = Path(profile) / "DevToolsActivePort"
+    end = time.monotonic() + deadline
+    while time.monotonic() < end:
+        lines = port_file.read_text(encoding="ascii").split() if port_file.is_file() else []
+        if lines:
+            with urllib.request.urlopen(f"http://127.0.0.1:{lines[0]}/json/list", timeout=10) as reply:
+                for target in json.load(reply):
+                    if target.get("type") == "page":
+                        return target["webSocketDebuggerUrl"]
+        time.sleep(0.1)
+    raise OSError("the browser did not open its DevTools port")
+
+
+def media_features(scheme, reduced_motion):
+    """The emulated media features of one capture."""
+
+    return [{"name": "prefers-color-scheme", "value": scheme},
+            {"name": "prefers-reduced-motion",
+             "value": "reduce" if reduced_motion else "no-preference"}]
+
+
+def render(page, url, target, width, scheme, height, reduced_motion, dump_dom):
+    """Load ``url`` in ``page`` at an emulated width and write the PNG (and DOM).
+
+    Returns the ``window.innerWidth`` the page saw.
+    """
+
+    page.call("Emulation.setDeviceMetricsOverride",
+              width=width, height=height, deviceScaleFactor=1, mobile=False)
+    page.call("Emulation.setEmulatedMedia", features=media_features(scheme, reduced_motion))
+    page.call("Page.enable")
+    page.call("Page.navigate", url=url)
+    page.wait_for("Page.loadEventFired")
+    # Scripts that fill the page after `load` get the time the console's refresh needs.
+    page.evaluate("new Promise(done => setTimeout(done, 1500))")
+    inner_width = page.evaluate("window.innerWidth")
+    image = page.call("Page.captureScreenshot", format="png")["data"]
+    Path(target).write_bytes(base64.b64decode(image))
+    if dump_dom:
+        Path(target).with_suffix(".html").write_text(
+            page.evaluate("document.documentElement.outerHTML"), encoding="utf-8")
+    return inner_width
+
+
+def shoot(browser, url, target, width, scheme, height=HEIGHT, reduced_motion=False, dump_dom=False,
+          environment=None):
+    """One screenshot, the browser started with ``environment`` (``None``: this process's).
+
+    Returns the ``window.innerWidth`` of the page, or ``None`` when no image could be
+    written; the reason is printed on stderr.
+    """
 
     profile = tempfile.mkdtemp(prefix="acp-shoot-")
+    process = None
     try:
-        command = [
-            browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-            f"--user-data-dir={profile}", f"--window-size={width},{height}",
-            f"--screenshot={target}", "--virtual-time-budget=3000",
-        ]
-        if scheme == "dark":
-            command.append("--force-dark-mode")
-        subprocess.run(command + [url], check=False, timeout=60,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        process = subprocess.Popen([
+            browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+            f"--user-data-dir={profile}", "--remote-debugging-port=0", "about:blank",
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)
+        page = DevTools(debugger_url(profile))
+        try:
+            inner_width = render(page, url, target, width, scheme, height, reduced_motion, dump_dom)
+            page.call("Browser.close")
+        finally:
+            page.close()
+        return inner_width
+    except (OSError, RuntimeError) as exc:
+        print(f"Error: {url}: {exc}", file=sys.stderr)
+        return None
     finally:
+        if process is not None:
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
         shutil.rmtree(profile, ignore_errors=True)
-    return Path(target).is_file() and Path(target).stat().st_size > 0
 
 
 def main(argv=None):
@@ -149,6 +330,11 @@ def main(argv=None):
     parser.add_argument("--out", default=str(ROOT / "build" / "shots"))
     parser.add_argument("--extra-css", default="",
                         help="a stylesheet appended to app.css (a theme offered, not adopted)")
+    parser.add_argument("--extra-js", default="",
+                        help="a script appended to app.js (to reach what a screenshot cannot)")
+    parser.add_argument("--dump-dom", action="store_true", help="write each page's DOM too")
+    parser.add_argument("--reduced-motion", action="store_true",
+                        help="emulate prefers-reduced-motion: reduce")
     parser.add_argument("--height", type=int, default=0,
                         help="capture height in px; 0 is full height by width")
     args = parser.parse_args(argv)
@@ -157,6 +343,8 @@ def main(argv=None):
         print("Error: no Chrome, Edge or Chromium found; set CHROME to its path.", file=sys.stderr)
         return 1
 
+    # The fixtures' hermetic base empties the environment, which a browser needs to start.
+    environment = dict(os.environ)
     import support.web_fixtures as fixtures
 
     out = Path(args.out).resolve()
@@ -165,8 +353,8 @@ def main(argv=None):
     failed = []
     proxy = None
     origin = running.origin
-    if args.extra_css:
-        proxy, origin = start_proxy(running.origin, args.extra_css)
+    if args.extra_css or args.extra_js:
+        proxy, origin = start_proxy(running.origin, args.extra_css, args.extra_js)
     try:
         for page in args.pages.split(","):
             served = page.replace("{run}", running.run_ids[0])
@@ -174,11 +362,13 @@ def main(argv=None):
                 for width in map(int, args.widths.split(",")):
                     target = out / file_name(page.replace("{run}", "run"), theme, width)
                     scheme = "dark" if theme == "dark" else "light"
-                    if shoot(browser, themed(origin + served, theme), target, width, scheme,
-                             page_height(width, args.height)):
-                        print(target)
-                    else:
+                    seen = shoot(browser, themed(origin + served, theme), target, width, scheme,
+                                 page_height(width, args.height), args.reduced_motion,
+                                 args.dump_dom, environment)
+                    if seen is None:
                         failed.append(str(target))
+                    else:
+                        print(f"{target} (window.innerWidth {seen})")
     finally:
         if proxy is not None:
             proxy.shutdown()

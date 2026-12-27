@@ -34,9 +34,44 @@ PREAMBLE = (
     "TASK = {'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'name': 'Task', 'id': 'a'}]}}\n"
 )
 WAITS_FOR_EVER = PREAMBLE + "emit(TASK)\ntime.sleep(600)\n"
+# A real agent starts a command after `init`, and names it in a record first: the console has
+# taken its baseline of processes by then.
 LONG_COMMAND = PREAMBLE + (
-    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(3)'])\n"
+    "time.sleep(3)\n"
+    "emit(TASK)\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(7)'])\n"
     "child.wait()\nemit(OK)\n"
+)
+#: A helper that is already running when the turn starts (`R-OG-74.6`); it ends by itself.
+HELPER = (
+    "helper = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], "
+    "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+)
+HELPER_BEFORE_INIT = PREAMBLE.replace("emit({'type': 'system'", HELPER + "emit({'type': 'system'", 1) + (
+    "emit(TASK)\ntime.sleep(600)\n"
+)
+NO_RECORD = "import subprocess, sys, time\n" + HELPER + "time.sleep(600)\n"
+#: A silent ACP server (Codex and Vibe) with a helper started before the prompt; on the prompt
+#: it sends one record, then either starts a command and answers, or says nothing more.
+ACP_SERVER = (
+    "import json, subprocess, sys, time\n"
+    "def emit(o):\n"
+    "    print(json.dumps(o), flush=True)\n"
+    + HELPER +
+    "for line in sys.stdin:\n"
+    "    request = json.loads(line)\n"
+    "    if request['method'] == 'initialize':\n"
+    "        emit({'id': request['id'], 'result': {}})\n"
+    "    elif request['method'] == 'session/new':\n"
+    "        emit({'id': request['id'], 'result': {'sessionId': 's'}})\n"
+    "    elif request['method'] == 'session/prompt':\n"
+    "        emit({'method': 'session/update', 'params': {'sessionId': 's', 'update': "
+    "{'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', "
+    "'text': 'OUTCOME: {\"ok\": true, \"summary\": \"fine\"}'}}}})\n"
+    "        if 'RUNS_COMMAND' in sys.argv:\n"
+    "            time.sleep(1)\n"
+    "            subprocess.run([sys.executable, '-c', 'import time; time.sleep(8)'])\n"
+    "            emit({'id': request['id'], 'result': {'stopReason': 'end_turn'}})\n"
 )
 RESTARTS_SUBAGENT = PREAMBLE + (
     "emit(TASK)\n"
@@ -46,7 +81,8 @@ RESTARTS_SUBAGENT = PREAMBLE + (
     "emit({'type': 'user', 'message': {'content': [{'type': 'tool_result', 'content': 'report'}]}})\n"
     "emit(OK)\n"
 )
-SLOW_THEN_DONE = PREAMBLE + "emit(TASK)\ntime.sleep(1.2)\nemit(OK)\n"
+# Long enough to outlast the baseline scan of processes taken at `init` (1.5 s on Windows).
+SLOW_THEN_DONE = PREAMBLE + "emit(TASK)\ntime.sleep(4)\nemit(OK)\n"
 
 
 def run_stub(program, idle_limit=1, **kwargs):
@@ -130,7 +166,7 @@ class TurnTests(unittest.TestCase):
         self.assertNotIn(secret, result)
 
     def test_a_long_command_is_work_and_is_not_ended(self):
-        status, result, _, _ = run_stub(LONG_COMMAND, idle_limit=1)
+        status, result, _, _ = run_stub(LONG_COMMAND, idle_limit=5)
         self.assertEqual(status, "passed", result)
 
     def test_an_interrupted_subagent_is_restarted_not_waited_on(self):
@@ -148,6 +184,47 @@ class TurnTests(unittest.TestCase):
             status, result, _, _ = run_stub(SLOW_THEN_DONE, idle_limit=30)
         self.assertEqual(status, "passed", result)
         self.assertRegex(out.getvalue(), r"still running \(\d+s elapsed\), last activity \d+s ago \(waiting on subagent\)")
+
+
+class BaselineTests(unittest.TestCase):
+    """`R-OG-74.6`: processes that run before the turn do not count as a running command."""
+
+    def claude_status(self, program, give_up_after=10.0):
+        started = monotonic()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+            agent = backends.Claude(
+                Path(scratch), command=[sys.executable, "-c", program], env={}, idle_limit=1)
+            with agent:
+                session = agent.start_or_resume(None, write=False)
+                status, _ = agent.run(
+                    session, "go", stopped=lambda: monotonic() - started > give_up_after,
+                    record_turn=lambda t: None)
+        return status
+
+    def vibe_status(self, *arguments, give_up_after=15.0):
+        started = monotonic()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+            agent = backends.VibeAcp(
+                Path(scratch), command=[sys.executable, "-c", ACP_SERVER, *arguments],
+                idle_limit=3)
+            with agent:
+                session = agent.start_or_resume(None, write=False)
+                status, _ = agent.run(
+                    session, "go", stopped=lambda: monotonic() - started > give_up_after,
+                    record_turn=lambda t: None)
+        return status
+
+    def test_a_helper_running_at_init_does_not_keep_a_silent_turn_alive(self):
+        self.assertEqual(self.claude_status(HELPER_BEFORE_INIT), "failed")
+
+    def test_no_child_counts_in_a_turn_that_brings_no_record(self):
+        self.assertEqual(self.claude_status(NO_RECORD), "failed")
+
+    def test_a_helper_running_before_the_prompt_does_not_keep_an_acp_turn_alive(self):
+        self.assertEqual(self.vibe_status(), "failed")
+
+    def test_a_command_an_acp_turn_starts_is_work(self):
+        self.assertEqual(self.vibe_status("RUNS_COMMAND"), "passed")
 
 
 class PromptRuleTests(unittest.TestCase):

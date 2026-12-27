@@ -210,7 +210,9 @@ class QuestionsPageTests(unittest.TestCase):
 
         from orchestration.web import server
 
-        page = server.render_questions_page(reader.ReadOnlyStore(self.root), "x", "OK")
+        store = reader.ReadOnlyStore(self.root)
+        self.addCleanup(store.close)  # Windows: an open database blocks the removal
+        page = server.render_questions_page(store, "x", "OK")
         self.assertIn("<h4>Q1 Is the plan right?</h4>", page)
         self.assertIn("<h4>Q2 Which agent?</h4>", page)
         self.assertIn("<h4>Q3 Plain text?</h4>", page)
