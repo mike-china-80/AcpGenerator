@@ -1981,7 +1981,27 @@ ol.evidence li:target { outline: 2px solid currentColor; }
 /* `R-OG-76`: the stage. Widths and opacities of what is drawn are attributes the script sets. */
 .flow-3d { inline-size: 100%; block-size: clamp(24rem, 72vh, 42rem); display: block;
   touch-action: pan-y; user-select: none; cursor: grab; border: 1px solid var(--hairline);
-  border-radius: 0.5rem; background: var(--paper); }
+  border-radius: 0.5rem; background: var(--paper); position: relative; }
+/* `R-OG-84.1`: the WebGL2 canvas the script paints the scene on, beneath the SVG layer that
+ * keeps the labels, the hit areas and the focus. It is inset by the SVG's own border so the
+ * two content boxes coincide exactly; the script sizes its drawing buffer in attributes. */
+.map-3d { position: relative; }
+.flow-3d-gl { position: absolute; inset-block-start: 1px; inset-inline-start: 1px;
+  inline-size: calc(100% - 2px); block-size: calc(clamp(24rem, 72vh, 42rem) - 2px);
+  border-radius: calc(0.5rem - 1px); display: block; pointer-events: none; }
+/* Added by the script only when a WebGL2 context exists: the SVG keeps its shapes in the
+ * accessibility tree and its hit areas, but stops painting them (opacity, never display). */
+.map-3d.gl-live .flow-3d { background: transparent; }
+.map-3d.gl-live .flow-3d .ball3,
+.map-3d.gl-live .flow-3d .fog3,
+.map-3d.gl-live .flow-3d .shadow3,
+.map-3d.gl-live .flow-3d .drop3,
+.map-3d.gl-live .flow-3d .plate3,
+.map-3d.gl-live .flow-3d .rail3,
+.map-3d.gl-live .flow-3d .arc3,
+.map-3d.gl-live .flow-3d .end3,
+.map-3d.gl-live .flow-3d .ring3,
+.map-3d.gl-live .flow-3d .box3 { opacity: 0; }
 .flow-3d:active { cursor: grabbing; }
 .flow-3d[hidden] { display: none !important; }
 .flow-3d [hidden] { display: none; }
@@ -2014,6 +2034,9 @@ ol.evidence li:target { outline: 2px solid currentColor; }
   paint-order: stroke; font-size: 13px; pointer-events: none; }
 .flow-3d .labels3 .phase3 { font-weight: 600; }
 .flow-3d .labels3 .phase3[data-current="true"] { fill: var(--accent); text-decoration: underline; }
+/* `R-OG-84.4`: the leader line from a displaced label to its node, and the axes gizmo's names. */
+.flow-3d .labels3 .leader3 { stroke: var(--muted); stroke-width: 1; fill: none; pointer-events: none; }
+.flow-3d .labels3 .gizmo3 { fill: var(--muted); font-size: 11px; font-weight: 600; }
 .map-3d p[data-map3d] { margin: 0.4rem 0 0; }
 .card-map[data-view="3d"] .legend { display: flex; }
 .flow-list tr[data-focus="true"] { outline: 2px solid currentColor; }
@@ -2021,6 +2044,7 @@ ol.evidence li:target { outline: 2px solid currentColor; }
 @media (max-width: 40rem) {
   .map-3d-controls button { flex: 1 1 7rem; }
   .flow-3d { block-size: 34rem; }
+  .flow-3d-gl { block-size: calc(34rem - 2px); }
   .flow-3d .labels3 text { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

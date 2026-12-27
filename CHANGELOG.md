@@ -28,6 +28,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A failed delivery marks the run `delivery failed` in the run list and on the run page, and the
   console prints `python -m orchestration deliver --release` plus the waiting commit
   (`R-OG-83`, `spec/orchestrator_gui.md`).
+- The 3D view of `/map` is now drawn in plain WebGL2 by the console's own `app.js`, with the SVG
+  view kept as the fallback when WebGL2 is unavailable (`R-OG-84.1`); no library, no remote
+  asset, no external address, CSP unchanged, works offline (`R-OG-84.2`); the 2D map and the list
+  stay authoritative (`R-OG-84.3`). The scene (`R-OG-84.4`): diffuse + specular lighting from one
+  world-fixed light, soft floor shadows, shaded tube arcs with capped ends and arrowheads, depth
+  fog, atmospheric colour by phase, an axes gizmo labelled `phase`/`role`/`model`, inertial
+  rotation with damping, double-click focus and camera fly, `Front view`/`Top view`/`Side view`
+  presets beside `Reset the view`, labels that never overlap with leader lines, hover/focus
+  highlight, and the used/omitted/failed distinction (ring, faded tube, square, red-tinted tube
+  with a cross via `data-failed`). Touch (one finger turns, two fingers pinch-zoom) and keyboard
+  per `R-OG-84.5`, `prefers-reduced-motion` respected (`spec/orchestrator_gui.md`,
+  `docs/tasks/W2-webgl2-scene.md`).
 
 ### Fixed (v2.9.7, run 54c9b6d78d59)
 
@@ -49,6 +61,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stale carriers regenerated: the frozen release literals moved to `v2.9.7`, the v2.6.0 census
   note's drifted rows joined the published-figures skip list, and 24 drifted line anchors of
   `docs/design/as-built/launch-surface.md` were re-derived from the tree.
+- The carrier updates the R-OG-84.4 camera presets required, applied by the primary thread (OD-8,
+  plan gap): the `/map` controls census `EXPECTED["/map"]` 14 → 17 with `SCRIPT_TOGGLES` extended
+  by `view-front`, `view-top`, `view-side` (`tests/test_web_controls.py`), and the two stale
+  as-built line citations in `docs/design/as-built/launch-surface.md` moved to the preset
+  buttons' new lines in `orchestration/web/server.py` (4455 → 4465 and 3941 → 3951)
+  (`docs/tasks/W2-webgl2-scene.md`, `docs/tasks/run-54c9b6d78d59-decisions.md`).
 
 ### Security (v2.9.7, run 54c9b6d78d59)
 

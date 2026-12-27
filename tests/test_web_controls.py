@@ -132,7 +132,8 @@ EXPECTED = {
     # the dialog's two buttons, the theme and the search) is 15; a consultation with two
     # findings has Keep, Drop and Save text each (6) and the page's two navigation controls.
     # v2.9.3 (R-OG-63.3): the run, phase and role filters, the theme picker and the ten buttons of the 3D view.
-    "/map": 14,
+    # v2.9.7 (R-OG-84.4): the three camera presets (front, top, side) join the 3D view's controls: 14 -> 17.
+    "/map": 17,
     "/consult": 14,
     "/consult/{id}": 7,
 }
@@ -170,7 +171,9 @@ SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-f
                   "sort-agent", "sort-blocker", "sort-created", "sort-duration",
                   # v2.9.3 (R-OG-63.4): the 3D view's own controls act on the drawing in the page.
                   "view-3d", "view-2d", "turn-left", "turn-right", "tilt-up", "tilt-down",
-                  "zoom-in", "zoom-out", "view-back", "view-reset")
+                  "zoom-in", "zoom-out", "view-back", "view-reset",
+                  # v2.9.7 (R-OG-84.4): the camera presets act on the drawing too.
+                  "view-front", "view-top", "view-side")
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.

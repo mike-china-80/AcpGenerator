@@ -177,3 +177,47 @@ The review returned three blocking findings (B1, B2, C) and implement-owned rese
   Answer: Project Lead: ok=true with W2 in remaining. Rule 10 (nothing blocks in dev) overrides blocking rules in dev; OD-6 is correctly recorded with choice, reason, operator question and owner; the second review classified it as an open decision, not a finding; the deferral is documented honestly in release note and CHANGELOG. The console continues with implement and the OD stays visible for the operator batch.
 - Question: Should the missing docs/tasks/DOC-release.md task note put DOC-release in the remaining list, or is DOC-release delivered in substance with the note recorded only as a gap?
   Answer: Project Lead: delivered in substance — CHANGELOG, docs/releases/v2.9.7.md and the decisions file exist and are consistent, second reviewer marked Pass (static). The missing note is a documentation gap against the plan's declared file ownership: record as a reservation (owner documentalist, reopen/close before the version branch or next landing), not in remaining; flag that AGENTS.md requires the note before delivery.
+
+## Implement step 3 (run 54c9b6d78d59) — W2-webgl2-scene delivered
+
+The console's implement step resumed with the previous validate finding's remaining list
+(`["W2-webgl2-scene"]`). The primary thread delegated the increment to a generic developer
+subagent (role profile `agents/developer.md`, scoped to the plan's W2 file ownership); the
+subagent implemented the WebGL2 scene, ran the suites and the browser checks, and wrote
+`docs/tasks/W2-webgl2-scene.md`. Evidence and per-screenshot descriptions are in that note.
+
+- **OD-6 CLOSED**: item 4 (WebGL2 3D view, R-OG-84) is delivered in this step. The operator
+  question attached to OD-6 (schedule W2 as a dedicated follow-up run?) is answered by events:
+  no follow-up run is needed. The release note and CHANGELOG deferral wording is superseded by
+  the DOC-release update of this step.
+- **OD-8 (plan gap, recorded per dev rule 10)**: the approved plan's acp-tasks block assigned W2
+  no ownership of `tests/test_web_controls.py` or `docs/design/as-built/launch-surface.md`, yet
+  the R-OG-84.4 camera presets mechanically move both carriers (controls census `EXPECTED["/map"]`
+  14 → 17 and `SCRIPT_TOGGLES`; two stale as-built line citations 4455 → 4465, 3941 → 3951).
+  **Choice taken**: the primary thread applied exactly those mechanical updates itself (the
+  repo's own documented carrier procedure), keeping the full suite green on both hosts; W2 did
+  not edit either file. **Reason**: in phase dev nothing blocks; the alternative (ok=false for a
+  file-ownership gap) would stall a delivered, specced requirement. **Question for the operator**:
+  should the plan template assign the carrier files (controls census, as-built citations) to the
+  task that moves them, so a future implement step owns its own carrier updates?
+- **Validate reservations addressed by this step**: real drag, wheel, one-finger and two-finger
+  touch through CDP were tried by W2 (results in `docs/tasks/W2-webgl2-scene.md`; what could not
+  be tested is marked "not tested" there); the missing `docs/tasks/DOC-release.md` note is
+  written by the DOC-release update of this step (owner: documentalist).
+- **Reservations W2 leaves open** (owner, reopen condition): browser evidence is SwiftShader
+  software GL in headless Chromium on WSL — no hardware GPU, no Firefox/Safari, no physical
+  phone, synthetic CDP touch only (owner: VERIFY-full-suite; reopen: when such a host is
+  available); inertia damping is per-frame, so frame-rate dependent (owner: developer; reopen: if
+  the feel is reported wrong); an undeclared link whose only record failed shows as undeclared
+  with the outcome in its description text, the failed cross/tint marking declared links via
+  `data-failed` (owner: ux_analyst; reopen: if the operator wants failed undeclared links marked
+  too); `tools/shoot.py` default flags yield no WebGL2 on this host, so its own `/map` captures
+  show the SVG fallback (owner: developer; reopen: when the tool gains a GL flag).
+
+**Primary-thread confirmation runs at the final tree** (after the DOC-release doc edits, before
+the commit of this step; logs `build/final_suite_wsl.txt`, `build/final_suite_windows.txt`):
+
+- WSL: `~/.venvs/acpgen/bin/python -m unittest discover -s tests` → **Ran 2161 tests in 431 s —
+  OK (skipped=7), exit 0**.
+- Windows (interop): `.venv/Scripts/python.exe -m unittest discover -s tests` → **Ran 2163 tests
+  in 392 s — OK (skipped=11), exit 0**.

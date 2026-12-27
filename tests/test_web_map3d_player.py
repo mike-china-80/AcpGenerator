@@ -157,6 +157,100 @@ class StageTests(unittest.TestCase):
                       self.script)
 
 
+class WebGL2SceneTests(unittest.TestCase):
+    """`R-OG-84`: the 3D view is a real WebGL2 scene drawn by the console's own script.
+
+    Static and structural only - the suite carries no browser driver; the real scene is
+    checked in a browser with `tools/shoot.py` and read into the task note
+    (`docs/tasks/W2-webgl2-scene.md`). What is proved here is what the script and the
+    stylesheet must contain for that scene to exist at all, and that the SVG painter
+    stays the fallback when no WebGL2 context is had (`R-OG-84.1`).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        assets = REPO_ROOT / "orchestration" / "web" / "assets"
+        cls.script = (assets / "app.js").read_text(encoding="utf-8")
+        cls.css = (assets / "app.css").read_text(encoding="utf-8")
+
+    def test_the_script_draws_the_scene_in_plain_webgl2_on_its_own_canvas(self):
+        """`R-OG-84.1`/`R-OG-84.2`: one same-origin script, one canvas, no library."""
+
+        self.assertIn('createElement("canvas")', self.script)
+        self.assertIn('getContext("webgl2")', self.script)
+        tail = self.script[self.script.index("R-OG-63.4"):]
+        for forbidden in ("http://", "https://", "import ", "require(", "three", "d3."):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, tail.replace("http://www.w3.org/2000/svg", ""))
+
+    def test_the_svg_painter_stays_the_fallback_when_webgl2_is_missing(self):
+        """`R-OG-84.1`: the GL path activates only behind a null-checked context.
+
+        The suppression class is added only inside that guard, so with
+        `getContext("webgl2")` returning null the SVG paints exactly as before, and a
+        lost context hands the stage back to the SVG painter.
+        """
+
+        self.assertRegex(self.script, r'var gl = canvas\.getContext\("webgl2"\);')
+        guard = self.script.index("if (gl)")
+        self.assertLess(guard, self.script.index('"gl-live"'),
+                        "the suppression class is added only once a context exists")
+        self.assertIn("webglcontextlost", self.script)
+
+    def test_the_canvas_layer_and_the_suppression_class_are_in_the_stylesheet(self):
+        for rule in (".flow-3d-gl", ".map-3d.gl-live", ".leader3"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, self.css)
+
+    def test_the_camera_presets_are_served_and_wired(self):
+        """`R-OG-84.4`: front, top and side presets beside the existing reset."""
+
+        markup = server.map_3d_controls(["plan", "review"])
+        for ident in ("view-front", "view-top", "view-side"):
+            with self.subTest(control=ident):
+                self.assertIn(f'id="{ident}"', markup)
+                self.assertIn(f'"{ident}"', self.script, "the script wires the button")
+
+    def test_the_axes_gizmo_is_labelled_phase_role_and_model(self):
+        """`R-OG-84.4`: the gizmo names its three axes in words, not by colour alone."""
+
+        for word in ("phase", "role", "model"):
+            with self.subTest(axis=word):
+                self.assertIn(f'gizmoLabel("{word}"', self.script)
+
+    def test_a_failed_omission_is_marked_on_its_3d_link(self):
+        """`R-OG-84.4`: used, omitted and failed stay distinct on the served markup."""
+
+        flow = {"phases": ["plan"], "roles": ["team_lead", "developer"], "rows": [
+            {"n": 1, "phase": "plan", "from": "team_lead", "to": "developer", "kind": "assigns",
+             "source": "AGENTS.md"}]}
+        omissions = {"links": {1: {"item": "team_lead assigns developer", "phase": "plan",
+                                   "key": ("plan", "team_lead", "developer"),
+                                   "why": "The delegation to developer was made but failed (failed).",
+                                   "evidence": {"step": "plan"}, "failed": "failed"}},
+                     "steps": []}
+        marked = server.map_3d(flow, {1: "unused"}, None, None, omissions)
+        self.assertIn('data-failed="failed"', marked)
+        self.assertNotIn("data-failed", server.map_3d(flow))
+        self.assertNotIn("data-failed", server.map_3d(flow, {1: "unused"}))
+
+    def test_the_scene_turns_with_inertia_and_flies_to_a_double_clicked_node(self):
+        """`R-OG-84.4`: inertial rotation with damping, double-click focus and fly."""
+
+        self.assertIn("dblclick", self.script)
+        self.assertIn("inertia", self.script)
+
+    def test_the_scene_keeps_the_script_hygiene_rules(self):
+        """The WebGL path adds no second reduced-motion read and no forbidden shape."""
+
+        self.assertEqual(self.script.count("prefers-reduced-motion: reduce"), 1)
+        self.assertNotRegex(self.script, r"\.style\b|setAttribute\(\"style\"")
+        for forbidden in ("http://", "https://", "eval(", "document.write", "exec",
+                          "child_process", "os.kill", "innerHTML"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, self.script)
+
+
 class ScriptCompositionTests(unittest.TestCase):
     """The script stays inside the one 3D closure and reuses `reducedMotion`, not a second copy."""
 

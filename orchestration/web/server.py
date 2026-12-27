@@ -3497,10 +3497,11 @@ MAP3D_SPHERE = ('<defs><radialGradient id="sphere3" cx="0.35" cy="0.3" r="0.75">
                 '<stop class="shine3" offset="0"/><stop class="body3" offset="0.55"/>'
                 '<stop class="edge3" offset="1"/></radialGradient></defs>')
 MAP3D_NOTE = ("Left to right: phase. Back to front: role. Height: the model the run recorded. Drag to "
-              "turn; with the graphic focused, or with Ctrl held, the wheel zooms.")
+              "turn; with the graphic focused, or with Ctrl held, the wheel zooms. Double-click a node "
+              "to fly to it; the view buttons set the front, top and side presets.")
 
 
-def map_3d(flow, classes=None, models=None, reasons=None):
+def map_3d(flow, classes=None, models=None, reasons=None, omissions=None):
     """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
 
     A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
@@ -3510,6 +3511,9 @@ def map_3d(flow, classes=None, models=None, reasons=None):
     these numbers; it adds no node and no link. ``reasons`` maps a row number to
     :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`), read into the same
     ``<desc>`` the 2D map's own title comes from, so the two never disagree (`R-OG-70.4`).
+    ``omissions`` is :func:`explain_omissions`' result (`R-OG-77`): a link whose delegation was
+    made but failed or never answered carries ``data-failed`` with that outcome word, so the 3D
+    scene can tell a failed link from a used or an omitted one (`R-OG-84.4`).
     """
 
     phases, roles = flow["phases"], flow["roles"]
@@ -3550,6 +3554,8 @@ def map_3d(flow, classes=None, models=None, reasons=None):
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
         reason = (reasons or {}).get(row["n"], "")
+        omission = (omissions or {}).get("links", {}).get(row["n"]) or {}
+        failed = omission.get("failed") or ""
         x1, y1, z1 = point(row["from"], row["phase"])
         x2, y2, z2 = point(row["to"], row["phase"])
         mark = ""
@@ -3564,7 +3570,8 @@ def map_3d(flow, classes=None, models=None, reasons=None):
             f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
             f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
             f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
-            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
+            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}"'
+            + (f' data-failed="{_escape(failed)}"' if failed else "") + '>'
             f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}'
             f'{" " + _escape(reason) if reason else ""}</desc>'
             f'<path d="M0 0"{dash}/>{mark}</g>')
@@ -3590,6 +3597,9 @@ def map_3d_controls(phases=None):
         ("zoom-in", "Zoom in", "zoom"),
         ("zoom-out", "Zoom out", "zoom"),
         ("view-back", "Back to front", "turn"),
+        ("view-front", "Front view", "turn"),
+        ("view-top", "Top view", "turn"),
+        ("view-side", "Side view", "turn"),
         ("view-reset", "Reset the view", "turn"),
     )
     playback = ""
@@ -3666,7 +3676,7 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + (overlay_legend() if overlay is not None else "")
             + map_3d_controls(shown["phases"] if overlay is not None else None)
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons, overlay.get("omissions") if overlay else None)}'
             f'<p class="card-note" data-map3d="note" hidden>{_escape(MAP3D_NOTE)}</p></div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
