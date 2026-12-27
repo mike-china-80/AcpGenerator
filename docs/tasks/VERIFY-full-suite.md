@@ -79,3 +79,15 @@ Not run: real drag, wheel and touch through CDP (no interactive driver in this s
 | G2-delivery-state | `test_orchestration_state` | 27 tests green, incl. `ManualDeliverTests` + `DeliveryFailedServedTests` |
 | Review fixes | all of the above + `test_web_v292`, `test_web_mission_control`, carriers | green (final runs) |
 | W2-webgl2-scene | Not implemented (OD-6) | — |
+
+## Confirmation run at the committed SHA
+
+After commit `4b35d34aef8263c5c70b1230a5c661d63b713fcc` (this step's changes), the full suite
+was run a second time per host at that exact SHA:
+
+- WSL: `~/.venvs/acpgen/bin/python -m unittest discover -s tests` — **2153 tests, OK
+  (7 skipped)**, 494.1 s, exit 0.
+- Windows: `.venv/Scripts/python.exe -m unittest discover -s tests` — **2155 tests, OK
+  (11 skipped)**, 406.2 s, exit 0.
+
+Two full passes per host at the final state, both green.
