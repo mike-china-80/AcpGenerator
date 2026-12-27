@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A typed Launch request over 4 KiB is no longer refused: the page accepts a body of 72 KiB and the host-side service a line of 512 KiB, the request itself staying at most 64 KiB (`R-OG-31.6`, `spec/orchestrator_gui.md`, commit `fd7a823`).
 - A vibe or codex run with a chosen model starts again: vibe-acp 3.2.9 and codex app-server 0.177.4 exit on `--model`. The console now sets the model in the vibe session (`session/set_config_option`, else `session/set_model`) and with the codex thread, and a model either client does not know ends the step without a retry (v2.9.6, run 86e31290bc59, OP-3; `R-OG-20.3`, `R-OG-80.4`, `spec/orchestrator_gui.md`).
 - A model the stored catalogue does not list no longer fails a run: the console refreshes that catalogue once and judges again, at Launch, `create`, a step's start and Consult; still absent, the step fails once; an impossible refresh starts the step with a warning. Declared tasks now receive the chosen model, a refusal of the model by claude is not retried, and Launch refreshes a list older than 24 hours and says so (v2.9.6, item 9, `R-OG-80`, `spec/orchestrator_gui.md`).
 - Launch at phone width: the agent and model fields no longer overflow the screen.

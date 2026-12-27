@@ -729,7 +729,6 @@ class WorkingSpecFigureTests(unittest.TestCase):
         an amendment set the tree had outgrown.
         """
 
-        last = f"S1-{contracts.LAST_S1_ITEM:02d}"
         for name, text in (
             ("spec/orchestrator_gui.md", self.english),
             ("spec/orchestrator_gui.fr.md", self.french),
@@ -741,7 +740,9 @@ class WorkingSpecFigureTests(unittest.TestCase):
                 self.assertIn("`S1-48`", row[0])
                 current = [line for line in text.splitlines() if line.startswith("| `v2.9.3`")]
                 self.assertEqual(len(current), 1, "one row for the current release")
-                self.assertIn(f"`{last}`", current[0])
+                # `S1-65` is the item of v2.9.3; `S1-66` records later releases and
+                # amends nothing in this row.
+                self.assertIn("`S1-65`", current[0])
 
     def test_a_row_naming_a_superseded_set_reddens_the_same_check(self):
         # The paired control: the pre-`RF-16` sentence is the red row, rebuilt by
