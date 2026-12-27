@@ -85,3 +85,50 @@ Visual design for the delivery-failed display delivered. Key points folded into 
   Answer: Pin ALL: R-OG-85.1-85.10, 86.1-86.8, 87.1-87.4, renumbering as needed; disposal only with a recorded reason (team_lead Q3).
 - Question: Which test is the designated red-on-v2.9.7 carrier for T1?
   Answer: The planted-Windows-env assertion test; the bare-repo push and ls-remote limbs are integration/regression checks expected green on both trees (ruling R5, owner tester).
+
+## Plan-review round 2 (this turn; read-only review with team_lead, ux_analyst, ui_designer + targeted follow-ups)
+
+### Consultations this round
+- team_lead review subagent: R-OG-81.2 structure PASS (one acp-tasks block, 8 task-id-headed sections, all 8 shared files named with matching task sets, serial order enforced, T1 parallel T2 disjoint); Reconnaissance spot-check PASS (~30 citations verified against the tree, all correct; the launch-selector root-mismatch claim corroborated but not fully traced, not flagged wrong); request scope PASS. Rulings on Q1-Q3 below.
+- ux_analyst scope-match subagent: PASS on all five UX-affecting tasks (S0-spec, T3, T4, T5, T6); two minor findings (thin durable record for items 2/3/4; flow-note persistence unscheduled).
+- ui_designer scope-match subagent: S0-spec FAIL (major: follow-up findings R-OG-83.7/83.8/83.9 not enumerated in S0-spec, contradicting Q2/Q3); T3 PASS; T4 PASS with a minor width observation; T5 FAIL (major: contribution by finding ID only); T6 FAIL (major: contribution by finding ID only).
+- Targeted follow-ups (same subagents, turn 2): ui_designer delivered the item-3 and item-4 design content as new findings R-OG-86.9-86.13 and R-OG-87.5-87.8 plus a screenshot-width recommendation; ux_analyst confirmed the flow-note scheduling and the wave-1 attribution note.
+
+### Rulings and corrections applied to the revised plan
+- C1 (major; team_lead Q2 + ui_designer): S0-spec pins R-OG-83.7/83.8/83.9 as section-83 amendments (triangle chip + exact-match data-status selector; run-page detail block vs <=200-char list excerpt; same-landing update of all state-word comparisons). Satisfies Q2's reopen condition and Q3's pin-ALL.
+- C2: S0-spec also pins the ui_designer follow-up findings R-OG-86.9-86.13 and R-OG-87.5-87.8, reconciled against the wave-3 drafts 86.1-86.8 / 87.1-87.4 under Q3 (duplicates merged; disposal only with a recorded reason).
+- C3 (team_lead R10): ADR subjects mapped - D-85a = D8/T4 (playhead playback design), D-85b = D10 (opt-in paged JSON shape), D-85c = D5 (additive schema); the bare ADR labels are dropped. Reopen: before the S0-spec commit.
+- C4 (team_lead R9): A1-A3 added to this file (below); the round-1 claim "(Done in this edit)" was false.
+- C5 (team_lead R7): task-id to note-file mapping recorded here: S0-spec -> docs/tasks/S0-spec-v2.9.8.md; T1-delivery-env -> docs/tasks/G3-delivery-env-windows.md; T2-playback-schema -> docs/tasks/W1-playback-schema.md; T3-delivery-failed-display -> docs/tasks/G4-delivery-failed-display.md; T4-playback-view -> docs/tasks/W3-3d-whole-run-playback.md; T5-transcript-pagination -> docs/tasks/T1-transcript-pagination.md; T6-projects-e2e -> docs/tasks/P3-project-e2e.md; T7-docs-release -> docs/tasks/DOC-release-v2.9.8.md.
+- C6 (team_lead R8): per-task owners stated in the plan - S0-spec: spec_specialist; T1-T6: developer (dba_dwh_specialist on the T2/T5 schema seams; ui_designer post-implementation review on T4; ITSO on the T1/T3/T6 security seams); T7-docs-release: documentalist.
+- C7 (ux_analyst follow-up): flow notes for items 2/3/4 scheduled in T7's file list - docs/design/flows/replay-a-run.md (new, whole-run playback), docs/design/flows/read-a-step-transcript.md (new, transcript pagination), docs/design/flows/launch-a-run.md (amendment, cross-project launch and project selector), plus journeys.json rows. Do NOT record "no flow notes produced for items 2/3/4" as a fact (not verifiable first-hand; no such notes exist on disk today).
+- C8 (ux_analyst follow-up, minor 1): wave-1 ux_analyst attribution for items 2/3/4 recorded here - flow contracts delivered in consultation, proposed sections 85/86/87, open questions Q1-Q5 adopted as D5-D9.
+- C9 (ui_designer follow-up): screenshot width rule - where the operator request names widths, the task note records both the requested set and the five-width review set 320/768/1024/1440/2560 light and dark; T4 = 320/390/768/1024/1440/2560 px light and dark; T5 = each state at 320/768/1024/1440/2560 px light and dark plus a 390 px phone check; a requested width outside the review set is recorded as a decision, never silently dropped.
+- C10 (team_lead R11): reservation - owner console/team_lead; reopen condition: at plan approval verify the emitted plan file is narration-free (the round-1 plan file embedded session narration).
+- C11 (ID hygiene): the "documentalist R7" citation (ten-vs-twelve profiles) is renamed reservation DC-1 to avoid colliding with decisions-file R7; the ITSO reservations R-0.1/R-0.2/R-1.3/R-2.1 are recorded here; R4 is added to the plan's reservations list.
+- OD-FRAG re-confirmed by team_lead this round (Q1): open decision owned by the operator; the freeze holds (no declared task owns orchestration/bridge.py; T1/D1 keep LAUNCH_ENV_KEYS and _environment() untouched, delivery-only); blocks nothing in dev (rule 10).
+
+### A1-A3 (rule-10 record, team_lead R9 ruling)
+- A1: the spec-affecting rulings (D1, D2, D3, D5, D10) are pinned by S0-spec before any implement task runs on the changed spec.
+- A2: D1-D14 are recorded as auto-resolved (recommended, team_lead) - not posed to the operator.
+- A3: the D4/D11/D13 limitations carry owner and reopen condition here - D4: owner team_lead, reopen when the operator asks for a --project flag on deliver; D11: owner developer, reopen when the item-4 end-to-end run fails on prompt paths; D13: owner tester, reopen when shoot.py can drive the CDP Input domain.
+
+### Questions asked this round and answers (also carried in the step OUTCOME as "consulted")
+- Q1 (to team_lead): disposition of the stray French line "-corriges le usage de vide dans provider + launch" (OD-FRAG) under this turn's constraints -> confirmed: recorded open decision owned by the operator with a reopen condition; provider/launch env surface frozen; blocks nothing in dev.
+- Q2 (to team_lead): does the draft plan pass R-OG-81.2 as it stands? -> PASS as it stands; not approval-ready until corrections C1-C11 are applied (applied in the revised plan).
+- Q3 (to team_lead): is every recorded disagreement reconciled? -> No; rulings C3 (ADR mapping), C4 (A1-A3 into this file), C10 (R11 reservation) and C1 (S0-spec pins 83.7-83.9) applied.
+- Q4 (to ui_designer follow-up): deliver the item-3/item-4 design content and recommend screenshot widths -> delivered as R-OG-86.9-86.13 / R-OG-87.5-87.8 and the C9 width rule.
+- Q5 (to ux_analyst follow-up): flow notes for items 2/3/4 and the durable record -> C7 (T7 scheduling) and C8 (attribution note above).
+
+## Questions to the Project Lead: plan-review
+
+- Question: Team_lead Q1: under this turn's constraints (phase dev, rule 10, no operator available), confirm the disposition of the stray French line '-corriges le usage de vide dans provider + launch' (OD-FRAG)?
+  Answer: Confirmed: keep OD-FRAG as a recorded open decision owned by the operator with a reopen condition; no task may touch the provider/launch env surface (bridge.LAUNCH_ENV_KEYS, bridge._environment) until the operator answers; blocks nothing in dev.
+- Question: Team_lead Q2: does the draft plan pass R-OG-81.2 as it stands?
+  Answer: PASS as it stands (one acp-tasks block, 8 ta***REDACTED*** sections, all shared files named, serial order enforced, T1 parallel T2 disjoint); not approval-ready until corrections C1-C11 are applied - major: S0-spec must also pin R-OG-83.7/83.8/83.9; all corrections applied in the revised plan.
+- Question: Team_lead Q3: is every recorded disagreement reconciled?
+  Answer: No - rulings applied: ADR subjects mapped (D-85a = D8/T4, D-85b = D10, D-85c = D5, bare labels dropped); A1-A3 added to the decisions file; R11 carried as a reservation (owner console/team_lead, reopen at plan approval); S0-spec pins 83.7-83.9.
+- Question: UI Designer follow-up: deliver the item-3 (T5) and item-4 (T6) design content, state whether findings 86.1-86.8/87.1-87.4 cover it or issue new IDs, and recommend screenshot widths.
+  Answer: Delivered: T5 design content as new findings R-OG-86.9-86.13 (paging controls bar, per-message anchors resolved server-side, show-all dialog with a spec'd cap above which the control is disabled, phone layout, nine per-state mocks); T6 design content as R-OG-87.5-87.8 (native registry-fed selector, Run-cell project label, run-page Project: line with three honest cases, states evidence); widths: T4 at 320/390/768/1024/1440/2560 px light and dark, T5 each state at 320/768/1024/1440/2560 plus a 390 px phone check.
+- Question: UX Analyst follow-up: did wave-1 produce flow notes for items 2/3/4 that T7 should persist, and is the consultations table an acceptable durable record?
+  Answer: No flow notes for items 2/3/4 exist on disk; ruling: schedule them in T7's file list (replay-a-run.md, read-a-step-transcript.md, launch-a-run.md amendment, journeys.json rows) and do not record 'no notes produced' as fact; the table row is acceptable for the plan but a wave-1 attribution note was added to the decisions file.
