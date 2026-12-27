@@ -47,6 +47,7 @@ PAGES = (
     "/",
     "/runs/{id}",
     "/runs/{id}/steps/{step}",
+    "/runs/{id}/evidence/{name}",
     "/questions",
     "/profiles",
     "/profiles/{id}",
@@ -106,6 +107,8 @@ EXPECTED = {
     "/": 23,
     "/runs/{id}": 7,
     "/runs/{id}/steps/{step}": 1,
+    # v2.9.6 (R-OG-77.5): a run's plan or decisions file, read-only: the theme picker alone.
+    "/runs/{id}/evidence/{name}": 1,
     "/questions": 9,
     "/profiles": 1,
     "/profiles/{id}": 1,
@@ -114,7 +117,8 @@ EXPECTED = {
     # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
     # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
     # for seven installed providers; `expected_count` adds the installed ones.
-    "/providers": 5,
+    # v2.9.6 (R-OG-79.2): the dialog of this page adds its "Test only" button (5 -> 6).
+    "/providers": 6,
     # v2.9.3 (R-OG-60.3/60.4): -1 search, +2 for the name field and the one Download.
     "/ollama": 6,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
@@ -170,7 +174,7 @@ SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-f
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.
-DIALOG_CONTROLS = ("confirm-cancel", "confirm-accept")
+DIALOG_CONTROLS = ("confirm-cancel", "confirm-accept", "confirm-alt")
 
 #: The page documents the census walks: a pattern and the path a seeded root fills
 #: it with.
@@ -184,7 +188,7 @@ def fill(pattern, run_id):
         return "/consult/c0ffee000001"
     if pattern.startswith("/profiles/"):
         return pattern.replace("{id}", DEVELOPER)
-    return pattern.replace("{id}", run_id).replace("{step}", "plan")
+    return pattern.replace("{id}", run_id).replace("{step}", "plan").replace("{name}", "plan")
 
 
 def controls(body):

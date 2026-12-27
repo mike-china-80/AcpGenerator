@@ -4432,6 +4432,67 @@ The closed module list of §4 gains `orchestration/textsafe.py` (the one
     - The release pair is written by this release, so its blob pin moves and the ITSO
       verdict is re-issued at the new blobs before the next landing.
 
+66. **S1-66 - releases `v2.9.4` to `v2.9.6`.** The release version moves to `v2.9.6`;
+    the version table of `spec/orchestrator_gui.md` carries the rows `v2.9.4`, `v2.9.5`
+    and `v2.9.6` (`R-OG-25`, `S1-57`). `v2.9.4` implements sections 67 to 72 (default
+    model and model lists, `R-OG-67`; run analysis, `R-OG-68`; replay in the 3D view,
+    `R-OG-69`; why a run differed, `R-OG-70`; adding a target project, `R-OG-71`;
+    Consult, `R-OG-72`), `v2.9.5` section 73 (`ollama` as an agent, `R-OG-73`) and
+    `v2.9.6` sections 74 to 80 (`R-OG-74` to `R-OG-80`). The pair is re-pinned in its
+    own commit after each write (`R-OG-25.2`).
+
+    End-of-run record (`AGENTS.md`, "End-of-run authority documentation"):
+
+    - **ACP flow.** The operator hands the request to the Project Lead; the
+      `spec_specialist` frames it read-only; the `analyst` lists the open questions as
+      multiple choice, the Project Lead takes them to the operator and back until none
+      is left; the specification comes first, then the steps plan, plan-review,
+      approval, implement, review, validate and delivery. In a `dev` run open decisions
+      are recorded and block nothing, and only the specialists the request touches are
+      consulted. A delegated specialist may, as sub-task lead, fan independent
+      sub-sub-tasks out to agents of its own profile, one level deep. An operator
+      interrupt stops the run and is never retried (`R-OG-74`).
+    - **Role profiles.** The twelve profiles of `agents/`:
+      - `team_lead`: Project Lead; takes the request, delegates, coordinates delivery
+        and governs execution. Gates delivery governance.
+      - `analyst`: clarifies requirements, rules and acceptance criteria as small
+        testable increments, read-only. Gates requirement quality.
+      - `architect`: reviews architecture, interfaces and integration for durability,
+        read-only. Gates architecture quality.
+      - `spec_specialist`: writes the request into structured, testable specification
+        files under `spec/`. Gates specification quality.
+      - `itso`: reviews security, dependencies, access and data protection, fail-closed.
+        Gates security and compliance.
+      - `dba_dwh_specialist`: reviews databases, pipelines, schema and data quality.
+        Gates data integrity and platform reliability.
+      - `ux_analyst`: analyses the user's flows from the application as it is and hands
+        over a flow contract. Gates flows, states and wording.
+      - `ui_designer`: specifies every screen as a measured, accessible design. Gates
+        visual and interaction quality.
+      - `developer`: implements the approved changes in clear, reusable code. Gates
+        implementation quality.
+      - `tester`: defines acceptance checks, writes the tests and verifies
+        independently. Gates verification and release readiness.
+      - `documentalist`: reviews task notes and writes the release documentation. Gates
+        documentation.
+      - `operator_delegate`: answers batched operator decisions in the operator's
+        place, taking the recommended option. It gates no dimension.
+    - **Orchestrator console.** `python -m orchestration` creates, starts, follows,
+      stops, resumes, retries and approves runs for the agents `vibe`, `codex`,
+      `claude`, `agy` and `ollama`, controls local agents and sandboxes, and serves the
+      web page and the MCP server of Part D and Part A. Since `v2.9.4`: every model is
+      chosen from a list and a run page analyses who was invoked. Since `v2.9.5`: a
+      local Ollama model is an agent and the Ollama page downloads, uninstalls and
+      measures models. In `v2.9.6`: "Measure" says whether a local model can hold a
+      step (`R-OG-75`), the 3D view is a three-dimensional graphic (`R-OG-76`), each
+      omitted step or link says why, with its evidence (`R-OG-77`), "Test" reads and
+      stores each provider's models and usage (`R-OG-78`) and can update the client
+      after a confirmation (`R-OG-79`), and a model the stored catalogue does not list
+      is refused only after a refresh (`R-OG-80`).
+    - The release pair is written by these releases, so its blob pin moves and the
+      specification and ITSO verdicts are re-issued at the new blobs before the next
+      landing.
+
 Two consequences worth stating once, because they are easy to lose:
 
 - The release version and the two component versions are three different

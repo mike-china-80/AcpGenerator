@@ -26,11 +26,13 @@ the same redaction. The ten tools this surface does not mirror are not route
 rows at all - `/api/mcp/<other>` answers `404`.
 """
 
+import calendar
 import datetime
 import html
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from .. import pins, views
@@ -136,8 +138,11 @@ PROVIDER_SIGN_IN = {
 OLLAMA_API_TEXT = "127.0.0.1:11434/v1"
 
 #: The two scope words of `R-OG-13.4`.
-OLLAMA_AGENT_SCOPE = "agent runs through OpenCode"
-OLLAMA_DISCUSSION_SCOPE = "Discussions only"
+#: What "Measure" says of a local model, in the words of `R-OG-75`.
+VERDICT_STEP = "can hold a step"
+VERDICT_TOOLS = "tools only: its steps are likely to fail"
+VERDICT_DISCUSSION = "Discussions only"
+VERDICT_UNMEASURED = "not measured"
 
 #: The reading sidecars (`RD-273`): one directory, one file per provider, and the
 #: version a file must carry to be a reading of this build rather than a forgery.
@@ -874,12 +879,13 @@ def catalogue(root, kind):
 
     if kind not in backends.CATALOGUE_KINDS:
         raise ValueError("Unknown agent.")
-    default = default_model(kind)
+    default = default_model(kind, root)
     if kind == "ollama":
         # The local list is read live: it costs nothing and needs no Refresh.
         installed = [mask(name) for name in _installed_local_models()]
         return {"kind": kind, "measured": bool(installed), "models": installed,
-                "source": "Ollama", "read_at": "", "reason": "", "default": default}
+                "source": "Ollama", "read_at": "", "reason": "", "default": default,
+                "stale": False, "verdicts": local_verdicts(root, installed)}
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {
@@ -890,16 +896,33 @@ def catalogue(root, kind):
             "read_at": "",
             "reason": bridge.REFUSAL_NO_CATALOGUE,
             "default": default,
+            "stale": False,
         }
     return {
         "kind": kind,
         "measured": payload.get("source") != bridge.NO_CATALOGUE,
         "models": [mask(str(model)) for model in payload.get("models") or []],
         "source": mask(str(payload.get("source") or "")),
+        "recommended": [mask(str(model)) for model in payload.get("recommended") or []],
         "read_at": mask(str(payload.get("read_at") or "")),
         "reason": mask(str(payload.get("reason") or "")),
         "default": default,
+        "stale": _older_than_a_day(payload.get("read_at")),
     }
+
+
+#: A list older than this is refreshed by the Launch page's script (`R-OG-80.6`).
+CATALOGUE_STALE_SECONDS = 24 * 3600
+
+
+def _older_than_a_day(read_at):
+    """Whether a catalogue read at ``read_at`` is stale; a list never read is not one."""
+
+    try:
+        read = calendar.timegm(time.strptime(str(read_at), "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        return False
+    return time.time() - read > CATALOGUE_STALE_SECONDS
 
 
 def step_duration(step):
@@ -931,6 +954,45 @@ def plan_text(workspace, run_id):
     except OSError:
         return ""
     return mask(text)
+
+
+#: The two files of a run that hold the "no impact" reasons (`R-OG-77.5`), and no other.
+EVIDENCE_FILES = {
+    "plan": "docs/plans/run-{}-plan.md",
+    "decisions": "docs/tasks/run-{}-decisions.md",
+}
+#: The most of one evidence file that is read.
+EVIDENCE_LIMIT = 512 * 1024
+
+
+def evidence_lines(project, run_id, name):
+    """``(status, lines, truncated)`` for one evidence file of one run (`R-OG-77.5`).
+
+    ``status`` is ``"ok"``, ``"missing"`` or ``"refused"``. The file is one of
+    :data:`EVIDENCE_FILES` under ``project``; a run id that is not one segment, an
+    unknown name and a path that a link takes elsewhere are refused unread. At most
+    :data:`EVIDENCE_LIMIT` bytes are read and the text is masked before it is split.
+    """
+
+    root = _as_path(project)
+    if root is None or name not in EVIDENCE_FILES or not _safe_component(str(run_id)):
+        return "refused", [], False
+    try:
+        root = root.resolve()
+        path = root / EVIDENCE_FILES[name].format(run_id)
+        if path.resolve() != path:
+            return "refused", [], False
+        if not path.is_file():
+            return "missing", [], False
+        with path.open("rb") as handle:
+            data = handle.read(EVIDENCE_LIMIT + 1)
+    except OSError:
+        return "missing", [], False
+    text = mask(data[:EVIDENCE_LIMIT].decode("utf-8", errors="replace"))
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    if lines and not lines[-1]:
+        lines.pop()
+    return "ok", lines, len(data) > EVIDENCE_LIMIT
 
 
 #: The console's six steps, in the order `R-OG-19.1` names them.
@@ -1391,6 +1453,8 @@ def reading_summary(reading, slug):
             "source": "",
             "read_at": "",
             "reason": NO_READING,
+            "plan": "",
+            "payg": "",
         }
     from_cli = reading.get("source") == CLI_SOURCE
     windows = []
@@ -1424,6 +1488,8 @@ def reading_summary(reading, slug):
         "source": mask(reading.get("source") or ""),
         "read_at": mask(reading.get("read_at") or ""),
         "reason": "" if (windows or notices) else NO_READING,
+        "plan": mask(reading.get("plan") or ""),
+        "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
 
 
@@ -1442,8 +1508,11 @@ def _installed_local_models():
     return [row["name"] for row in probe["models"]] if probe else []
 
 
-def default_model(kind):
+def default_model(kind, root=None):
     """The default model `kind`'s model field fills with (`R-OG-67.2`): its provider's own.
+
+    For vibe with a stored catalogue under ``root`` (`R-OG-78.5`): the first model marked
+    recommended, else the table entry when listed, else the first of the list.
 
     Every one of the three pickers (Launch's single pair, a per-step picker, Consult's) calls
     this one function rather than re-deriving the provider from `AGENT_PROVIDER` itself, so the
@@ -1458,7 +1527,13 @@ def default_model(kind):
         installed = _installed_local_models()
         return installed[0] if installed else ""
     provider = AGENT_PROVIDER.get(kind)
-    return bridge.provider_default_model(provider) if provider else ""
+    table = bridge.provider_default_model(provider) if provider else ""
+    stored = bridge.read_catalogue(root, kind) if (kind == "vibe" and root) else None
+    listed = stored["models"] if stored else []
+    if not listed:
+        return table
+    recommended = [name for name in stored.get("recommended") or [] if name in listed]
+    return recommended[0] if recommended else (table if table in listed else listed[0])
 
 
 def model_choices(root, kind):
@@ -1476,7 +1551,7 @@ def model_choices(root, kind):
     if kind == "ollama":
         # Read live: the local list costs nothing and needs no Refresh.
         choices += [name for name in _installed_local_models() if name not in choices]
-    default = default_model(kind)
+    default = default_model(kind, root)
     if default and default not in choices:
         choices.append(default)
     return choices
@@ -1587,7 +1662,15 @@ def provider_choices(root):
     return {"provider": selection, "modes": modes}
 
 
-def providers(snapshot, readings=None, choices=None):
+def provider_catalogues(root):
+    """The stored model list of each provider's client, by provider slug (`R-OG-78.4`)."""
+
+    from .. import bridge
+
+    return {slug: catalogue(root, bridge.PROVIDER_CATALOGUE_KINDS[slug]) for slug in PROVIDER_SLUGS}
+
+
+def providers(snapshot, readings=None, choices=None, catalogues=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
@@ -1601,6 +1684,7 @@ def providers(snapshot, readings=None, choices=None):
     """
 
     readings = readings or {}
+    catalogues = catalogues or {}
     choices = choices or {"provider": "", "modes": {}}
     modes = choices.get("modes") or {}
     selected = choices.get("provider") or ""
@@ -1654,6 +1738,7 @@ def providers(snapshot, readings=None, choices=None):
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
             "usage": usage,
             "estimate": estimate(snapshot, slug),
+            "catalogue": catalogues.get(slug),
         }
         cards.append(card)
     return {"count": len(cards), "providers": cards, "selected": selected}
@@ -1682,6 +1767,41 @@ def measurements(root):
     return models if isinstance(models, dict) else {}
 
 
+def model_verdict(record):
+    """The verdict of one model's record (`R-OG-75.1` to `75.3`).
+
+    A record without ``structured_outcome`` was made before the second probe, or holds no
+    measurement at all, and reads ``not measured``.
+    """
+
+    if not isinstance(record, dict) or "structured_outcome" not in record:
+        return VERDICT_UNMEASURED
+    if not record.get("native_tools"):
+        return VERDICT_DISCUSSION
+    if record["structured_outcome"] is None:
+        return VERDICT_UNMEASURED
+    return VERDICT_STEP if record["structured_outcome"] else VERDICT_TOOLS
+
+
+def local_verdicts(root, names):
+    """``{name: verdict}`` of the local models ``names`` measured under ``root``."""
+
+    measured = measurements(root)
+    return {name: model_verdict(measured.get(name)) for name in names}
+
+
+def run_default_model(kind, root=None):
+    """The model a run picker fills with: the default, unless it is barred (`R-OG-75.4`)."""
+
+    default = default_model(kind, root)
+    if kind != "ollama":
+        return default
+    choices = model_choices(root, kind)
+    verdicts = local_verdicts(root, choices)
+    allowed = [name for name in choices if verdicts[name] != VERDICT_DISCUSSION]
+    return default if default in allowed else next(iter(allowed), "")
+
+
 def _model_activity(record):
     """What a model action is doing, or why it failed, in words."""
 
@@ -1708,9 +1828,9 @@ def ollama(snapshot, measured=None, probe=None):
     from the seeded snapshot's models or version any more: a card states what is
     measured, and says `not reported` for the rest (`R-OG-35.4`). The image comes
     only from the console's own container record, and the GPU from nowhere the
-    console measures. A model is `Discussions only` unless its native tool calls
-    are measured (`R-OG-13.4`), and the verdict is shown when it is measured and
-    `not measured` before (`R-OG-35.2`).
+    console measures. Each model carries the verdict of its record
+    (:func:`model_verdict`), and only `Discussions only` bars it from a run
+    (`R-OG-75.4`).
     """
 
     measured = measured or {}
@@ -1731,24 +1851,16 @@ def ollama(snapshot, measured=None, probe=None):
         name = mask(model.get("name") or "")
         record = measured.get(model.get("name")) if isinstance(measured, dict) else None
         record = record if isinstance(record, dict) else {}
-        # The tool-call verdict is a measurement: the service's record when there is
-        # one, the seeded host state's otherwise (`R-OG-13.4`, `RD-273`). The list
-        # itself is never read from the seeded state.
-        native = (
-            bool(record["native_tools"])
-            if "native_tools" in record
-            else bool((seeded.get(model.get("name")) or {}).get("native_tools"))
-        )
+        verdict = model_verdict(record)
         models.append({
             "name": name,
             "size": mask(model.get("size") or "") or NOT_REPORTED,
             "quantization": mask(model.get("quantization") or "") or NOT_REPORTED,
-            "native_tools": native,
-            # A run can use a model only while Ollama answers (`R-OG-13.4`).
-            "selectable": native and answering,
-            "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
+            "native_tools": bool(record.get("native_tools")),
+            # A run can use a model only while Ollama answers (`R-OG-75.4`).
+            "selectable": answering and verdict != VERDICT_DISCUSSION,
             "state": mask(record.get("state") or "") or "present",
-            "verdict": mask(record.get("verdict") or "") or "not measured",
+            "verdict": verdict,
             "progress": mask(record.get("progress") or ""),
             **_model_activity(record),
         })
@@ -1778,12 +1890,9 @@ def ollama(snapshot, measured=None, probe=None):
 
 
 def selectable_for_run(snapshot, model_name, measured=None, probe=None):
-    """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
+    """May ``model_name`` serve a run? `R-OG-75.4`, read from the card.
 
-    A model the snapshot does not name, and a model whose native tool calls are
-    not measured, are both refused: the page renders that refusal as
-    `Discussions only`, and the check calls this function rather than reading the
-    rendering so the rule is one decision and not a formatting detail.
+    A model the card does not list, and a model judged `Discussions only`, are both refused.
     """
 
     for model in ollama(snapshot, measured, probe)["models"]:

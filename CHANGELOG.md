@@ -11,8 +11,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Security
+
+- A step that does not write now refuses every permission request of a `vibe` or `ollama` agent, as `agy` did; a model misled by repository text can no longer run a command during plan, review or validate (v2.9.6, `R-OG-73.9`, `spec/orchestrator_gui.md`).
+- A proxy password written without a URL scheme is masked in an update's message.
+
 ### Fixed
 
+- The per-role model choices of the Launch page reach the run; they were dropped. An `ollama` run refuses them (`R-OG-73.4`).
+- A project can be added while the register is being read on Windows; a write service stopped at once no longer crashes its thread.
+- At 390 px the "What will run" box of Launch and the model fields fit the screen; the analysis table no longer breaks words and stacks below 1024 px.
+- The list under the map stacks below 1280 px, so the map page no longer scrolls sideways or splits words on a tablet.
+- On Python 3.11 with `pytest` in the user site, the two runner-parity tests pass.
+- A vibe model cache dated beyond the clock is reported as unreadable instead of raising.
+- The console imports on Python 3.11 again: three f-strings of the web pages needed 3.12.
+- `tools/shoot.py` captures a page with a query on Windows.
+- A typed Launch request over 4 KiB is no longer refused: the page accepts a body of 72 KiB and the host-side service a line of 512 KiB, the request itself staying at most 64 KiB (`R-OG-31.6`, `spec/orchestrator_gui.md`, commit `fd7a823`).
+- A vibe or codex run with a chosen model starts again: vibe-acp 3.2.9 and codex app-server 0.177.4 exit on `--model`. The console now sets the model in the vibe session (`session/set_config_option`, else `session/set_model`) and with the codex thread, and a model either client does not know ends the step without a retry (v2.9.6, run 86e31290bc59, OP-3; `R-OG-20.3`, `R-OG-80.4`, `spec/orchestrator_gui.md`).
+- A model the stored catalogue does not list no longer fails a run: the console refreshes that catalogue once and judges again, at Launch, `create`, a step's start and Consult; still absent, the step fails once; an impossible refresh starts the step with a warning. Declared tasks now receive the chosen model, a refusal of the model by claude is not retried, and Launch refreshes a list older than 24 hours and says so (v2.9.6, item 9, `R-OG-80`, `spec/orchestrator_gui.md`).
+- Launch at phone width: the agent and model fields no longer overflow the screen.
+- Ctrl+C or Ctrl+Break on a run now stops it at the current step and is never retried: one `uncertain` attempt, the command that continues the run, exit code 130. A web stop, a turn interrupt and a refused model are not retried either (v2.9.6, item 2, `R-OG-74`, `spec/orchestrator_gui.md`).
+- A declared task's turn no longer reads the store from its worker thread, which sqlite refuses.
+- The idle watchdog no longer takes a process that was running before the turn (the Windows virtual environment launcher's child, an agent's helper) for a running command, so a silent turn is ended (`R-OG-74.6`).
+- `tools/shoot.py` renders phone widths (headless Chrome clamps a window to about 500 px, so the width is emulated) and keeps `?theme=` before a `#` fragment.
+- Tests: the database a Windows test left open, the locale decoding of Node's output, and the line anchors of `docs/design/as-built/launch-surface.md` (v2.9.6, item 1).
 - Every model field is a real drop-down again listing all the models (Launch, each step, each role, Consult): since v2.9.4 the pre-filled text field offered only the one model it already held, and the role fields had no list (`R-OG-67.3`). "Measure" no longer reports "The action could not act: ok.".
 - The Ollama page's model actions send the real model name (`qwen4:35b-a3b`, no longer `qwen4%3A35b-a3b`), and the header says Ollama is enabled on every page.
 - The Ollama page's "Measure", "Download" and "Uninstall" work with large models: they no longer give up after 10 seconds, they run in the background while the page shows their state, a delete that answers with an empty body counts as done, and a failure shows what Ollama said.
@@ -23,6 +45,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The 3D view of `/map` is a three-dimensional graphic: a floor with phases from left to right and roles from back to front, models as height, lit spheres with shadows and drop lines, arches with the 2D end marks, and size, opacity and fog that follow depth. Drag, pinch, wheel (graphic focused or Ctrl), arrows, `+`, `-`, `0` and Esc act; the view is offered below 640 px too. 2D stays the default; playback and filters are kept; no library, no inline style, no request (v2.9.6, item 5, `R-OG-76`, `spec/orchestrator_gui.md`).
+- Every omitted step or declared link of a run says why, with its evidence and a link: on the map (list, 2D, 3D) and in a new "Omitted links and steps" table of the run page, from one function. A step page takes `?attempt=N`; `/runs/{id}/evidence/plan` and `/evidence/decisions` show the two files a dev "no impact" line is quoted from. Declared tasks now record their delegations (`R-OG-77`, spec/orchestrator_gui.md).
+- "Measure" tells whether a local model can hold a step: after the native tool call it runs one real turn of the `ollama` agent (read a seeded file, end with the outcome), and the Ollama page and every model picker show `can hold a step`, `tools only: its steps are likely to fail`, `Discussions only` or `not measured`. Only `Discussions only` bars a model from a run (page, command line, step start); Consult accepts every model. The `ollama` agent now gets an allowlisted environment and a loopback endpoint only (v2.9.6, item 3, `R-OG-75`, `spec/orchestrator_gui.md`).
+- "Test" can update the provider's client: the confirmation names the client, its path and the exact command (`Cancel`, `Test only`, `Update and test`); claude, codex and agy run their own `update`, a uv-installed vibe `uv tool upgrade mistral-vibe`. The updater gets an allowlisted environment, its own process group and 600 seconds; the card shows the version before and after or one masked line. Refused while a run, a consultation or another update is active, and a launch is refused during an update. Every other client start now disables self-updating (v2.9.6, item 8, `R-OG-79`, `spec/orchestrator_gui.md`).
+- "Test" on a provider card reads that client's model list, stores it as the agent's catalogue and shows the count and the list; Launch, the step pickers and Consult offer it at once. A failed read names its source and keeps the old list with its date. vibe's default model is the recommended one of its list, and the Mistral card shows the plan and pay-as-you-go state the client reports (v2.9.6, item 7, `R-OG-12.6`, `R-OG-78`, `spec/orchestrator_gui.md`).
+- The model lists of vibe and codex are read from the clients' own caches (`~/.vibe/model_catalog_cache.json`, `~/.codex/models_cache.json`), bounded and name-checked; "Refresh models" lists them without starting a client (v2.9.6, items 7 and 9, `R-OG-78.1` to `78.3`, `spec/orchestrator_gui.md`).
+- Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`).
+- `tools/shoot.py`: `--extra-js`, `--dump-dom`, `--reduced-motion`, and the page's `window.innerWidth` printed beside each image (v2.9.6, run 86e31290bc59).
 - The console's own Ollama container, `acpgen-ollama` (`tools/ollama_container.sh`), with a compressed context cache; the `ollama` agent tells its client the real context length.
 - Release `v2.9.5` (`R-OG-73`): a local Ollama model is an agent of the console (`ollama`), in Consult, in Launch and as `create ollama`, driven by `vibe-acp` on its own configuration; nothing leaves the machine.
 - A target git project can be added from the Launch page: the console echoes back the resolved local path, refuses a `scheme://` form before resolution, and adds it only on a second, explicit confirmation of that echo; two near-simultaneous additions are serialised so neither is lost (`R-OG-71`).

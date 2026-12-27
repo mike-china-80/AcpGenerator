@@ -9,6 +9,7 @@ when a submitted value is outside it, never a silent clamp (`R-OG-67.4`, `R-OG-7
 
 import sys
 import tempfile
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,6 +22,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from support.listing_stub import refresh_lists  # noqa: E402
 from orchestration import backends, bridge, consult  # noqa: E402
 from orchestration.state import WorkflowError  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
@@ -131,7 +133,7 @@ class PickerDefaultFillTests(unittest.TestCase):
             with self.subTest(step=step, kind=kind):
                 expected = views_json.default_model(kind)
                 field = body.split(f'<select id="model-{step}"', 1)[1].split("</select>", 1)[0]
-                self.assertIn(f'<option value="{expected}" selected>', field)
+                self.assertRegex(field, f'<option value="{re.escape(expected)}"[^>]* selected>')
 
     def test_consults_picker_fills_with_the_default_agent_s_default(self):
         """`R-OG-72.1`: Consult follows `R-OG-67.2` exactly like Launch's pickers."""
@@ -171,6 +173,8 @@ class RejectNotClampTests(unittest.TestCase):
             "agent": "agy", "model": "", "question": "What is unclear?",
             "pages": ["Launch"], "files": [],
         }
+        # `R-OG-80.1`: a name outside the list is refused after a refresh that does not list it.
+        refresh_lists(self, "listed-only")
 
     def launch(self, choices):
         spawn, calls = fake_spawn()

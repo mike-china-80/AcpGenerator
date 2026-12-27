@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from time import monotonic, time as wall_time
 
-from .acp import AcpClient, AcpTransport, refuse_interactive
+from .acp import AcpClient, AcpTransport, refuse_interactive, client_environment
 from . import control
 from .agents import iter_processes
 from .state import WorkflowError
@@ -28,33 +28,32 @@ AGENT_KINDS = ("vibe", "codex", "claude", "agy", "ollama")
 #: runs, so it is not picked for - derived here from the six, never restated.
 LAUNCH_STEPS = tuple(step for step in AGENT_STEPS if step != "approval")
 
-#: How each agent's own command line selects a model (`R-OG-20.3`, `R-A-60`). One
-#: seam: the console stores a validated literal, this table says where the literal
-#: goes, and a kind the table does not carry answers ``None`` - which fails the step
-#: naming the model rather than running a different one (`R-OG-20.4`).
+#: How each agent is told the model of a step (`R-OG-20.3`, `R-A-60`): a command-line flag, or
+#: the request of its own protocol. A kind the table does not carry answers ``None`` - which
+#: fails the step naming the model rather than running a different one (`R-OG-20.4`).
 #:
-#: The flags are the documented per-agent spellings as of this release; whether an
-#: installed CLI accepts them is **unverified** on this host (`RS-265`,
-#: `BLK-PROVIDER-CLI`), and a flag a CLI rejects fails the step visibly instead of
-#: being ignored.
+#: Checked against the installed clients: claude 2.1.341 takes ``--model``; vibe-acp 3.2.9 and
+#: codex app-server 0.177.4 exit on it, and take the model in the session or with the thread.
 MODEL_ARGUMENT = {
-    "vibe": "--model", "codex": "--model", "claude": "--model",
-    # `R-OG-61.2`: `agy acp` takes no model flag; its model is chosen in the session, with this
-    # ACP method, among the models the session lists. The entry names the method, and `AgyAcp`
-    # never puts it on the command line.
+    "claude": "--model",
+    # Session only: the operator's saved default is not changed (vibe-acp 3.2.9).
+    "vibe": "session/set_config_option",
+    "codex": "thread/start",
+    # `R-OG-61.2`: among the models the session lists.
     "agy": "session/set_model",
-    # The local model is named in the configuration `OllamaAcp` writes, never on the argv.
+    # The local model is named in the configuration `OllamaAcp` writes.
     "ollama": "active_model",
 }
 
 
 def model_argument(kind, model):
-    """The argv that runs ``model`` on ``kind``, or ``None`` when unverified."""
+    """The argv that runs ``model`` on ``kind``: ``()`` when the model is set over the
+    protocol, ``None`` when this agent cannot be told or no model is named."""
 
-    flag = MODEL_ARGUMENT.get(kind)
-    if flag is None or not model:
+    how = MODEL_ARGUMENT.get(kind)
+    if how is None or not model:
         return None
-    return (flag, str(model))
+    return (how, str(model)) if how.startswith("--") else ()
 
 
 def model_selection_refusal(kind, model):
@@ -87,12 +86,11 @@ def available_models(kind):
 CATALOGUE_DIRECTORY = "catalogue"
 CATALOGUE_VERSION = 1
 
-#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): the
-#: two the console drives itself plus `opencode`, the one agent whose listing
-#: command is verified here (`RS-391`). A **closed set** either way: the kind
+#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): those the
+#: console drives, plus the clients "Test" reads that have no agent here (`R-OG-78.1`). A **closed set** either way: the kind
 #: arrives as a URL segment, so it is matched against this tuple and never
 #: interpolated into a file name (`R-A-62`, `F10`).
-CATALOGUE_KINDS = AGENT_KINDS + ("opencode",)
+CATALOGUE_KINDS = AGENT_KINDS + ("opencode", "qwen", "kimi")
 
 
 def catalogue_path(root, kind):
@@ -168,6 +166,8 @@ CLAUDE_HEADLESS = (
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 )
 CLAUDE_INTERFACE = "headless stream-json"
+#: How claude 2.1.341 words its refusal of ``--model``: the turn's result, ``is_error``.
+CLAUDE_MODEL_REFUSAL = "There's an issue with the selected model"
 
 # Long turns print a heartbeat line at this interval so the client stream never
 # goes silent (clients cut connections with no output after ~12 minutes).
@@ -333,6 +333,10 @@ def claude_doing(message):
     return {"user": "reading a tool result", "system": "starting"}.get(kind, str(kind))
 
 
+class ModelRefused(WorkflowError):
+    """The agent cannot be given the model the step names: a retry cannot help."""
+
+
 class Watched:
     """What the three turn loops share for the watchdog (`R-OG-46.1`, `R-OG-46.2`)."""
 
@@ -340,16 +344,34 @@ class Watched:
     on_activity = None
     scan = staticmethod(iter_processes)
     terminate = staticmethod(control._terminate_tree)
+    #: Pids already below the agent when the turn began (`R-OG-74.6`); ``None`` until taken.
+    _baseline = None
+    _heard = False
+
+    def _descendants(self):
+        process = self.process
+        return [] if process is None else descendant_pids(process.pid, self.scan())
+
+    def _take_baseline(self):
+        """Note what already runs: an agent's own helpers and launcher are not commands."""
+
+        self._baseline = frozenset(self._descendants())
+        self._heard = False
+
+    def _hear(self, clock, doing):
+        """One record of the turn: only a turn that has spoken can be running a command."""
+
+        self._heard = True
+        clock.touch(doing)
 
     def _start_clock(self):
         limit = self.idle_limit if self.idle_limit is not None else IDLE_LIMIT_SECONDS_DEFAULT
         return ActivityClock(limit, children_alive=self._child_running, on_activity=self.on_activity)
 
     def _child_running(self):
-        process = self.process
-        if process is None:
+        if self._baseline is None or not self._heard:
             return False
-        return bool(descendant_pids(process.pid, self.scan()))
+        return bool(set(self._descendants()) - self._baseline)
 
     def _end_tree(self):
         """Kill the turn's process tree (`SEC-46a`): children by pid, then the own handle."""
@@ -774,9 +796,7 @@ class Codex(Watched):
             raise WorkflowError("The Codex CLI is not on PATH.")
         self.workspace = workspace
         self.command = command or [executable, "app-server", "--stdio"]
-        if model:
-            # `R-OG-20.3`: the step's own model, on this agent's command line.
-            self.command = [*self.command, *model_argument("codex", model)]
+        self.model = model or None
         self.transcript = transcript
         self.env = env
         self.idle_limit = idle_limit
@@ -819,6 +839,8 @@ class Codex(Watched):
             "cwd": str(self.workspace), "approvalPolicy": "never",
             "sandbox": "workspace-write" if write else "read-only",
         }
+        if self.model:
+            settings["model"] = self.model  # `R-OG-20.3`: the step's own model
         if previous_thread:
             settings.update(threadId=previous_thread, excludeTurns=True)
             response = client.request("thread/resume", settings)
@@ -829,6 +851,7 @@ class Codex(Watched):
     def run(self, thread_id, prompt, stopped, record_turn):
         client = self.client
         client.notifications.clear()
+        self._take_baseline()
         response = client.request("turn/start", {
             "threadId": thread_id, "input": [{"type": "text", "text": prompt}],
             "outputSchema": OUTCOME_SCHEMA,
@@ -859,7 +882,7 @@ class Codex(Watched):
             except Empty:
                 continue
             params = message.get("params", {})
-            clock.touch(codex_doing(message))  # any thread: a subagent's record is work too
+            self._hear(clock, codex_doing(message))  # any thread: a subagent's record is work too
             if params.get("threadId") != thread_id:
                 continue
             method = message.get("method")
@@ -879,6 +902,9 @@ class Codex(Watched):
             return "stopped", "Codex confirmed interruption. Resume to continue this thread.", []
         if status != "completed":
             error = turn.get("error") or {}
+            if error.get("codexErrorInfo") == "modelNotFound":
+                # `R-OG-80.4`: codex 0.177.4 accepts any name with the thread and refuses here.
+                raise ModelRefused(str(error.get("message") or "Codex does not know the model."))
             return "failed", error.get("message", f"Codex ended the turn with status {status}."), []
         outcome = parse_outcome(agent_message)
         if outcome is None:
@@ -949,9 +975,7 @@ class VibeAcp(Watched):
             raise WorkflowError("The vibe-acp executable is not on PATH.")
         self.workspace = workspace
         self.command = command
-        if model:
-            # `R-OG-20.3`: the step's own model, on this agent's command line.
-            self.command = [*self.command, *model_argument("vibe", model)]
+        self.session_model = model or None
         self.transcript = transcript
         self.env = env
         self.idle_limit = idle_limit
@@ -963,6 +987,9 @@ class VibeAcp(Watched):
     @property
     def process(self):
         return self.client.transport.process
+
+    #: Until a step says it writes, every permission request is refused.
+    write = False
 
     @property
     def notifications(self):
@@ -982,25 +1009,34 @@ class VibeAcp(Watched):
         self.transport.__exit__(*exc)
 
     def _answer_server_request(self, message):
-        # The console drives this session headlessly, so a permission prompt
-        # must not kill the turn: auto-select the first offered option (the
-        # session mode already constrains what the agent may do). Any other
-        # interactive request keeps the default refusal.
-        if message.get("method") == "session/request_permission":
-            options = (message.get("params") or {}).get("options") or []
-            option_id = options[0].get("optionId", "") if options else ""
-            self.client.transport.send({
-                "id": message["id"],
-                "result": {"outcome": {"outcome": "selected", "optionId": option_id}},
-            })
+        """A permission request is shown nowhere and answered by the step's mode (`R-OG-61.3`, `R-OG-73.9`).
+
+        In a step that does not write, it is refused: the reject option when the agent offers
+        one, else a cancelled outcome. In the implement step the first option is taken, and
+        the mode `accept-edits` already constrains it. Any other
+        interactive request keeps the default refusal.
+        """
+
+        if message.get("method") != "session/request_permission":
+            refuse_interactive(self.client.transport, message)
             return
-        refuse_interactive(self.client.transport, message)
+        options = (message.get("params") or {}).get("options") or []
+        if self.write:
+            option_id = options[0].get("optionId", "") if options else ""
+            outcome = {"outcome": "selected", "optionId": option_id}
+        else:
+            reject = next((option for option in options
+                           if str(option.get("kind", "")).startswith("reject")), None)
+            outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
+                       if reject else {"outcome": "cancelled"})
+        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
 
     @staticmethod
     def _prompt_error(error):
         return f"session/prompt: {error.get('message', 'failed')}"
 
     def start_or_resume(self, previous_session, write):
+        self.write = write
         client = self.client
         client.request("initialize", {
             "protocolVersion": 1,
@@ -1010,9 +1046,11 @@ class VibeAcp(Watched):
             client.request("session/load", {
                 "sessionId": previous_session, "cwd": str(self.workspace), "mcpServers": [],
             })
+            self._set_session_model(previous_session)
             return previous_session
         result = client.request("session/new", {"cwd": str(self.workspace), "mcpServers": []})
         session_id = result["sessionId"]
+        self._set_session_model(session_id)
         if write:
             try:
                 client.request("session/set_mode", {"sessionId": session_id, "modeId": "accept-edits"})
@@ -1020,9 +1058,39 @@ class VibeAcp(Watched):
                 pass  # server without session/set_mode: its default mode applies
         return session_id
 
+    def _set_session_model(self, session_id):
+        """Give the session the step's model (`R-OG-20.3`), or refuse: no other model is used.
+
+        ``session/set_model`` is tried for a server without config options. Raises
+        ``ModelRefused`` when the server does not know the model or has neither request.
+        """
+
+        model = self.session_model
+        if not model:
+            return
+        requests = (
+            ("session/set_config_option", {"configId": "model", "value": model}),
+            ("session/set_model", {"modelId": model}),
+        )
+        for method, params in requests:
+            try:
+                self.client.request(method, {"sessionId": session_id, **params})
+                return
+            except WorkflowError as exc:
+                if "Method not found" in str(exc):
+                    continue
+                if "Unknown model" in str(exc):  # vibe-acp 3.2.9's wording (`R-OG-80.4`)
+                    raise ModelRefused(
+                        f"{model_selection_refusal('vibe', model)} {exc}"[:600]) from exc
+                raise
+        raise ModelRefused(model_selection_refusal("vibe", model))
+
     def run(self, session_id, prompt, stopped, record_turn):
         client = self.client
         client.notifications.clear()
+        self._take_baseline()
+        #: The answer text since the last tool call; ``None`` while no tool was called.
+        self.message_after_tool = None
         # `R-OG-59.1`: a consultation puts its images and captions before the text.
         prompt_id = client.submit("session/prompt", {
             "sessionId": session_id,
@@ -1052,7 +1120,7 @@ class VibeAcp(Watched):
                 message = client.notifications.popleft() if client.notifications else client.receive(0.25)
             except Empty:
                 continue
-            clock.touch(vibe_doing(message))
+            self._hear(clock, vibe_doing(message))
             if message.get("id") == prompt_id:
                 if "error" in message:
                     raise WorkflowError(self._prompt_error(message["error"]))
@@ -1066,10 +1134,14 @@ class VibeAcp(Watched):
             params = message.get("params", {})
             if message.get("method") == "session/update" and params.get("sessionId") == session_id:
                 update = params.get("update", {})
+                if update.get("sessionUpdate") == "tool_call":
+                    self.message_after_tool = ""
                 if update.get("sessionUpdate") == "agent_message_chunk":
                     content = update.get("content", {})
                     if content.get("type") == "text":
                         agent_message += content.get("text", "")
+                        if self.message_after_tool is not None:
+                            self.message_after_tool += content.get("text", "")
 
     @staticmethod
     def _outcome(stop_reason, agent_message):
@@ -1122,7 +1194,7 @@ def agy_failure(error):
     return f"agy: {message or 'failed'}"
 
 
-def ollama_vibe_config(model, vision, context=None):
+def ollama_vibe_config(model, vision, context=None, host="127.0.0.1", port=11434):
     """The Vibe configuration of one local model: Ollama on loopback and nothing else."""
 
     quoted = json.dumps(model)
@@ -1137,7 +1209,7 @@ disabled_tools = ["web_search", "web_fetch"]
 
 [[providers]]
 name = "ollama"
-api_base = "http://127.0.0.1:11434/v1"
+api_base = "http://{f"[{host}]" if ":" in host else host}:{port}/v1"
 api_key_env_var = ""
 
 [[models]]
@@ -1152,11 +1224,13 @@ class OllamaAcp(VibeAcp):
     """A model of this machine's Ollama, driven over ACP by `vibe-acp`.
 
     Vibe supplies the agent loop and the tools. It runs on its own `VIBE_HOME`, one per
-    model, so the operator's Vibe settings and keys are neither read nor changed.
+    model, so the operator's Vibe settings and keys are neither read nor changed. The child gets
+    an allowlisted environment, so no provider key reaches it, and the endpoint is loopback only
+    (`R-OG-75.5`).
     """
 
     def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
-                 idle_limit=None, on_activity=None, home=None):
+                 idle_limit=None, on_activity=None, home=None, endpoint=None):
         if command is None:
             command = agent_server_command("ollama")
         if command is None:
@@ -1165,25 +1239,35 @@ class OllamaAcp(VibeAcp):
                          idle_limit=idle_limit, on_activity=on_activity)
         self.model = model or None
         self.home = home
+        self.endpoint = endpoint
         self.model_served = None
 
     def __enter__(self):
-        from .bridge import ollama_context, ollama_probe
+        from .bridge import (OLLAMA_HOST, OLLAMA_PORT, loopback_refusal, ollama_context,
+                             ollama_probe)
+        from .sandbox import DISPLAY_VARIABLES  # lazy: the sandbox imports this module
 
-        probe = ollama_probe(interval=0)
+        host, port = self.endpoint or (OLLAMA_HOST, OLLAMA_PORT)
+        if loopback_refusal(host) is not None:
+            raise WorkflowError(f"The ollama endpoint {host} is not a loopback address.")
+        probe = ollama_probe(host=host, port=port, interval=0)
         installed = {row["name"]: row for row in (probe or {}).get("models") or []}
         if not installed:
             raise WorkflowError("Ollama did not answer, or has no model installed.")
         model = self.model or next(iter(installed))
         if model not in installed:
-            raise WorkflowError(model_selection_refusal("ollama", model))
+            raise ModelRefused(model_selection_refusal("ollama", model))
         slug = re.sub(r"[^A-Za-z0-9._-]", "_", model)
         home = Path(self.home or Path.home() / ".cache" / "acpgen" / "ollama-vibe") / slug
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.toml").write_text(
-            ollama_vibe_config(model, installed[model].get("vision"), ollama_context(model)),
+            ollama_vibe_config(model, installed[model].get("vision"),
+                               ollama_context(model, host=host, port=port), host, port),
             encoding="utf-8")
-        self.env = dict(os.environ if self.env is None else self.env, VIBE_HOME=str(home))
+        allowed = CLAUDE_ENV_ALLOWED + (() if self.env is None else DISPLAY_VARIABLES)
+        source = os.environ if self.env is None else self.env
+        self.env = {key: source[key] for key in allowed if key in source}
+        self.env["VIBE_HOME"] = str(home)
         self.model_served = model
         return super().__enter__()
 
@@ -1236,29 +1320,6 @@ class AgyAcp(VibeAcp):
     def _prompt_error(error):
         return agy_failure(error)
 
-    def _answer_server_request(self, message):
-        """A permission request is shown nowhere and answered by the step's mode (`R-OG-61.3`).
-
-        In a step that does not write, it is refused: the reject option when the agent offers
-        one, else a cancelled outcome. In the implement step the first option is taken, the
-        rule `VibeAcp` applies, and the mode `accept-edits` already constrains it. Any other
-        interactive request keeps the default refusal.
-        """
-
-        if message.get("method") != "session/request_permission":
-            refuse_interactive(self.client.transport, message)
-            return
-        options = (message.get("params") or {}).get("options") or []
-        if self.write:
-            option_id = options[0].get("optionId", "") if options else ""
-            outcome = {"outcome": "selected", "optionId": option_id}
-        else:
-            reject = next((option for option in options
-                           if str(option.get("kind", "")).startswith("reject")), None)
-            outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
-                       if reject else {"outcome": "cancelled"})
-        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
-
     def start_or_resume(self, previous_session, write):
         client = self.client
         self.write = bool(write)
@@ -1285,11 +1346,11 @@ class AgyAcp(VibeAcp):
         self.model_served = str(current) if current else None
         if self.model and self.model != self.model_served:
             if self.models and self.model not in self.models:
-                raise WorkflowError(model_selection_refusal("agy", self.model))
+                raise ModelRefused(model_selection_refusal("agy", self.model))
             try:
                 client.request("session/set_model", {"sessionId": session_id, "modelId": self.model})
             except WorkflowError as exc:
-                raise WorkflowError(model_selection_refusal("agy", self.model)) from exc
+                raise ModelRefused(model_selection_refusal("agy", self.model)) from exc
             self.model_served = self.model
         mode = AGY_WRITE_MODE if write else AGY_READ_ONLY_MODE
         try:
@@ -1366,7 +1427,7 @@ class Claude(Watched):
             extra += list(model_argument("claude", model))
         self.command = [*command, *extra]
         self.transcript = transcript
-        self.env = claude_environment() if env is None else env
+        self.env = client_environment(claude_environment() if env is None else env)
         self.idle_limit = idle_limit
         self.on_activity = on_activity
         self.transport = None
@@ -1440,11 +1501,14 @@ class Claude(Watched):
                 if held is not None:
                     return held  # the stream ended: the last result is the answer
                 raise
-            clock.touch(claude_doing(message))
+            kind = message.get("type")
+            initialised = kind == "system" and message.get("subtype") == "init"
+            if initialised and self._baseline is None:
+                self._take_baseline()
+            self._hear(clock, claude_doing(message))
             if self.on_message is not None:
                 self.on_message(message)  # `R-OG-64.1`: the delegation tracker reads each record
-            kind = message.get("type")
-            if kind == "system" and message.get("subtype") == "init":
+            if initialised:
                 self.model_served = message.get("model") or self.model_served
             elif kind == "assistant":
                 for block in (message.get("message") or {}).get("content") or []:
@@ -1465,6 +1529,8 @@ class Claude(Watched):
 
     @staticmethod
     def _outcome(message, text):
+        if message.get("is_error") and str(message.get("result", "")).startswith(CLAUDE_MODEL_REFUSAL):
+            raise ModelRefused(message["result"])  # `R-OG-80.4`: a retry cannot help
         if message.get("is_error") or str(message.get("subtype", "success")) != "success":
             reason = text.strip() if isinstance(text, str) and text.strip() else (
                 f"Claude ended the turn with {message.get('subtype', 'an error')}.")

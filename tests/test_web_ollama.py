@@ -59,13 +59,13 @@ def enabled_actions(body):
 
 
 def model_rows(body):
-    """``{name: [size, quantization, scope, verdict]}`` read from the served table."""
+    """``{name: [size, quantization, verdict, actions]}``, the verdict without markup read from the served table."""
 
     rows = {}
     for row in re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL):
         cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)
         if len(cells) >= 5:
-            rows[cells[0]] = cells[1:5]
+            rows[cells[0]] = cells[1:3] + [re.sub(r"<[^>]*>", "", cells[3]), cells[4]]
     return rows
 
 
@@ -167,16 +167,16 @@ class CardTests(unittest.TestCase):
     def test_each_row_reads_not_measured_until_a_measure_lands(self):
         body = self.render(probe=self.live)
         for name in LIVE_NAMES:
-            self.assertEqual(model_rows(body)[name][3], "not measured")
+            self.assertEqual(model_rows(body)[name][2], "not measured")
 
     def test_a_measured_verdict_appears_on_its_own_row_only(self):
         measured = {"gemma:2b-live": {"native_tools": True,
-                                      "verdict": bridge.OLLAMA_AGENT_VERDICT,
+                                      "structured_outcome": True,
                                       "state": "present"}}
         body = self.render(probe=self.live, measured=measured)
         rows = model_rows(body)
-        self.assertEqual(rows["gemma:2b-live"][3], bridge.OLLAMA_AGENT_VERDICT)
-        self.assertEqual(rows["phi3:mini-live"][3], "not measured")
+        self.assertEqual(rows["gemma:2b-live"][2], views_json.VERDICT_STEP)
+        self.assertEqual(rows["phi3:mini-live"][2], "not measured")
 
     def test_a_closed_port_reads_disabled_with_its_reason_in_text(self):
         body = self.render(probe=None)

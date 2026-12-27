@@ -24,6 +24,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .control import INTERRUPT
+
 #: The console's repository root, from which ``tests/`` is found.
 REPOSITORY = Path(__file__).resolve().parent.parent
 TESTS = REPOSITORY / "tests"
@@ -145,6 +147,10 @@ def merge(reports, expected):
 def run_shard(shard, timeout=1800, tests=TESTS, root=REPOSITORY):
     """Run one shard's modules in a child process with its own environment (`R-OG-26.2`)."""
 
+    if INTERRUPT.requested:
+        return ShardReport(shard=shard.index, modules=shard.modules, returncode=None,
+                           reason="interrupted before the shard started")
+
     environment = dict(os.environ)
     environment.update({
         "TMPDIR": shard.temporary, "TEMP": shard.temporary, "TMP": shard.temporary,
@@ -192,7 +198,12 @@ def run(jobs, tests=TESTS, log=print, root=REPOSITORY):
         prepare(shards, root)
         started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(shards)) as pool:
-            reports = list(pool.map(lambda shard: run_shard(shard, tests=Path(tests), root=Path(root)), shards))
+            try:
+                reports = list(pool.map(
+                    lambda shard: run_shard(shard, tests=Path(tests), root=Path(root)), shards))
+            except KeyboardInterrupt:
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
         for report in sorted(reports, key=lambda item: item.shard):
             state = report.result or "NO REPORT"
             log(f"shard {report.shard + 1}/{len(shards)}: {len(report.modules)} modules, "

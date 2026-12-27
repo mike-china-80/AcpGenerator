@@ -1,8 +1,10 @@
 """Local console for the Codex and ACP workflows."""
 
 import argparse
+import contextlib
 import datetime
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -12,6 +14,7 @@ from time import sleep
 from . import __version__
 from . import agents as agents_module
 from . import control
+from .control import INTERRUPT, MODEL_REFUSED, OPERATOR_INTERRUPT, OPERATOR_STOP, TerminalStatus
 from . import delivery as delivery_module
 from . import delegations as delegations_module
 from . import flowmap as flowmap_module
@@ -474,6 +477,19 @@ def run_choices(args, steps):
     return choices
 
 
+def _refuse_unknown_models(root, default_agent, choices, role_choices):
+    """`R-OG-80.1`: `create` judges every chosen model before a run or a branch exists."""
+
+    state.refuse_local_role_pairs(default_agent, choices, role_choices)
+    from .bridge import catalogue_refusal  # lazy: the service module is a heavy import
+
+    steps = {step: (agent or default_agent, model) for step, (agent, model) in choices.items()}
+    # With no choice at all the run's own agent still runs a model (`R-OG-75.4`).
+    refusal = catalogue_refusal(root, steps or {"": (default_agent, None)}, role_choices)
+    if refusal:
+        raise WorkflowError(refusal)
+
+
 def _chosen(row, column):
     """One stored choice from a row that may predate the column (`R-OG-20.3`)."""
 
@@ -518,40 +534,79 @@ def declared_tasks(workspace, run):
     return parallel.parse_tasks(text)
 
 
-def _task_turn(store, run, attempt_id, kind, path, prompt, label):
-    """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it."""
+def _stop_requested(directory, run_id):
+    """Whether this process was interrupted or the run stopped; safe from a worker thread."""
+
+    if INTERRUPT.requested:
+        return True
+    with contextlib.closing(sqlite3.connect(directory / "state.sqlite3", timeout=5)) as db:
+        row = db.execute("SELECT paused FROM runs WHERE id = ?", (run_id,)).fetchone()
+    return bool(row and row[0])
+
+
+def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons, model=None):
+    """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it.
+
+    A turn the agent client interrupted, and a refused model, are added to
+    ``reasons``: they end the whole step without a retry (`R-OG-74.3`).
+    """
 
     backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp, "ollama": OllamaAcp}[kind]
     transcript = None
     try:
-        transcript = TranscriptWriter(transcript_path(store.directory, run["id"], label, attempt_id))
+        transcript = TranscriptWriter(transcript_path(directory, run["id"], label, attempt_id))
     except WorkflowError:
         transcript = None
     arguments = {"transcript": transcript, "env": None}
     if kind == "claude":
         arguments["write"] = True
-    with backend(path, **arguments) as agent:
-        session_id = agent.start_or_resume(None, write=True)
-        status, result = agent.run(
-            session_id, prompt, stopped=lambda: store.run(run["id"])["paused"],
-            record_turn=lambda turn_id: None,
-        )
+    if model:
+        arguments["model"] = model
+    database = tracker = None
+    try:
+        with backend(path, **arguments) as agent:
+            if kind == "claude":
+                # `R-OG-77.3`: a declared task's delegations are recorded like a step's.
+                # This runs in a worker thread, so it takes its own connection.
+                database = sqlite3.connect(directory / "state.sqlite3", timeout=5)
+                tracker = delegations_module.step_tracker(
+                    database, run["id"], "implement", flowmap_module.profile_ids(path))
+                agent.on_message = tracker.feed
+            session_id = agent.start_or_resume(None, write=True)
+            try:
+                status, result = agent.run(
+                    session_id, prompt, stopped=lambda: _stop_requested(directory, run["id"]),
+                    record_turn=lambda turn_id: None,
+                )
+            finally:
+                if tracker is not None:
+                    tracker.finish()
+                    database.close()
+    except backends_module.ModelRefused:
+        reasons.append(MODEL_REFUSED)
+        raise
+    if status == "stopped":
+        reasons.append(OPERATOR_STOP)
     return status == "passed", result
 
 
-def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks):
+def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks, model=None):
     """The implement step of a plan that declares tasks: parallel, merged, recorded (`R-OG-23`)."""
 
     limit = parallel.parse_max_parallel(run["max_parallel"] if "max_parallel" in run.keys() else None)
     if kind == "ollama":
         limit = 1  # one local model serves one developer at a time
     print(f"implement: {len(tasks)} declared tasks, at most {limit} at once", flush=True)
+    directory, reasons = store.directory, []
+    chosen = {"model": model} if model else {}
 
     def turn(path, task, prompt):
-        return _task_turn(store, run, attempt_id, kind, path, prompt, f"implement-{task.id}")
+        return _task_turn(directory, run, attempt_id, kind, path, prompt, f"implement-{task.id}",
+                          reasons, **chosen)
 
     def conflict_turn(prompt):
-        return _task_turn(store, run, attempt_id, kind, Path(workspace), prompt, "implement-merge")
+        return _task_turn(directory, run, attempt_id, kind, Path(workspace), prompt,
+                          "implement-merge", reasons, **chosen)
 
     status, result = implementation.run_implementation(
         store, workspace, run, tasks, limit, turn, conflict_turn,
@@ -562,6 +617,8 @@ def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks):
         status, result = implementation.full_suite_gate(
             store, workspace, run, limit, log=lambda text: print(f"implement: {text}", flush=True),
         )
+    if status != "passed" and reasons:
+        status = TerminalStatus(status, reasons[0])
     return status, result, []
 
 
@@ -604,27 +661,33 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 f"The step's agent {kind} is not installed on this machine. "
                 "No other agent was used."
             ), []
+        if kind == "ollama":
+            from .bridge import run_model_refusal  # lazy: the service module is a heavy import
+
+            refusal = run_model_refusal(store.directory, kind, model_choice)
+            if refusal:
+                return TerminalStatus("failed", MODEL_REFUSED), refusal, []
+        if model_choice:
+            # `R-OG-20.4`: a model this agent cannot be told to use, or one a fresh catalogue
+            # does not list, fails the step by name, with no other model in its place. It is
+            # judged before a declared task starts (`R-OG-80.1`).
+            _argv, refusal = backends_module.select_model(kind, model_choice)
+            warning = ""
+            if refusal is None:
+                from .bridge import judge_model  # lazy: the service module is a heavy import
+
+                refusal, warning = judge_model(store.directory, kind, model_choice)
+            if refusal:
+                return TerminalStatus("failed", MODEL_REFUSED), refusal, []
+            if warning:
+                print(warning, flush=True)
         if step["name"] == "implement":
             # `R-OG-23.1`: a plan that declares tasks runs them in parallel (one developer
             # per task, its own worktree); a plan that declares none runs as before.
             tasks = declared_tasks(workspace, run)
             if tasks:
-                return run_declared_tasks(store, workspace, run, attempt_id, kind, tasks)
-        if model_choice:
-            # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
-            # model it no longer carries, by name. A catalogue this build has not
-            # measured is ``None`` and refuses nothing (`RS-265`), so an unmeasured
-            # console never blocks a choice it cannot check.
-            _argv, refusal = backends_module.select_model(
-                kind, model_choice,
-                available=backends_module.catalogue_models(store.directory, kind),
-            )
-            if refusal is not None:
-                # `R-OG-20.4`: a model this agent cannot be told to use - or no
-                # longer lists - fails the step by name; falling back to the
-                # agent's own default would be the silent substitution the clause
-                # forbids.
-                return "failed", refusal, []
+                return run_declared_tasks(store, workspace, run, attempt_id, kind, tasks,
+                                          model=model_choice)
         prompt = step_prompt(store, run, step, operator_answers, agent=kind)
         # Looked up at call time, by name, so a test double bound to one name is honoured.
         backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp, "ollama": OllamaAcp}[kind]
@@ -700,10 +763,19 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     tracker.finish()
                 _record_interface(store, attempt_id, agent)  # now with the served model
                 store.clear_worker_agent(worker_agent)
+    except backends_module.ModelRefused as exc:
+        return TerminalStatus("failed", MODEL_REFUSED), str(exc), []
     except (WorkflowError, OSError, KeyError, ValueError) as exc:
         return ("uncertain" if started else "failed"), str(exc), []
     except KeyboardInterrupt:
-        return "uncertain", "The worker was interrupted. Check for partial work before retrying.", []
+        return TerminalStatus("uncertain", OPERATOR_INTERRUPT), interrupted_result(step["name"]), []
+
+
+def interrupted_result(step):
+    """What an interrupted attempt records and the run page shows (`R-OG-74.5`)."""
+
+    return (f"Interrupted by the operator at step {step}; not retried. "
+            "Check for partial work before retrying.")
 
 
 def ask_operator(questions):
@@ -716,6 +788,7 @@ def ask_operator(questions):
     """
     answers = []
     for index, question in enumerate(questions, 1):
+        INTERRUPT.check()
         text = question["question"]
         choices = question["choices"]
         write_block(f"\nOperator decision {index}/{len(questions)}: {text}")
@@ -870,6 +943,7 @@ def wait_out_usage_limit(store, run_id, step, result, args, clock=None, sleeper=
     store.set_waiting(run_id, reset)
     try:
         while True:
+            INTERRUPT.check()
             row = store.run(run_id)
             if row["paused"]:
                 log(f"{step['name']}: stop requested while waiting; the step is not run again.")
@@ -895,7 +969,79 @@ def wait_out_usage_limit(store, run_id, step, result, args, clock=None, sleeper=
     return "resumed"
 
 
+def continuation(store, run_id):
+    """The line that says how to go on after an interrupt outside an attempt (`R-OG-74.2`)."""
+
+    current = store.current(run_id)
+    if current is not None and current["status"] in ("failed", "uncertain"):
+        flag = " --acknowledge-uncertain" if current["status"] == "uncertain" else ""
+        return (f"Interrupted at step {current['name']}. To continue: python -m orchestration "
+                f"retry {run_id} {current['name']}{flag}")
+    step = current["name"] if current is not None else "delivery"
+    return f"Interrupted before step {step}. To continue: python -m orchestration start {run_id}"
+
+
+def record_attempt(store, run_id, step, attempt_id, status, result):
+    """Finish an attempt so that a signal cannot cut the record; return what was recorded.
+
+    The latch decides: a step that did not pass in an interrupted process was
+    interrupted, whatever its child reported first (`R-OG-74.1`).
+    """
+
+    with INTERRUPT.shielded():
+        if status in ("failed", "uncertain") and (INTERRUPT.requested or INTERRUPT.settle()):
+            status = TerminalStatus("uncertain", OPERATOR_INTERRUPT)
+            result = interrupted_result(step)
+        elif (status in ("failed", "uncertain") and not remaining_increments(result)
+              and store.run(run_id)["paused"]):
+            # A stop asked on the web page (`R-OG-74.3`).
+            status = TerminalStatus(status, getattr(status, "reason", OPERATOR_STOP))
+        store.finish(run_id, attempt_id, status, result)
+    return status, result
+
+
 def run_steps(store, workspace, args):
+    """Drive the run's steps under the interrupt latch; exit 130 on an interrupt."""
+
+    run_id = args.run
+    with INTERRUPT.listening(run_id):
+        try:
+            code = _drive_steps(store, workspace, args)
+            INTERRUPT.check()
+            return code
+        except KeyboardInterrupt:
+            with INTERRUPT.shielded():
+                _record_interrupt(store, run_id)
+            return 130
+
+
+def _record_interrupt(store, run_id):
+    """Record the attempt the interrupt left open, and say how to continue."""
+
+    INTERRUPT.attempting(None, None)
+    current = store.current(run_id)
+    if current is not None and current["status"] == "running":
+        attempt = store.attempt(current["current_attempt"])
+        # Another process's beating worker keeps its attempt (`R-OG-16.4`).
+        if attempt["owner"] != state.owner_token():
+            return
+        store.finish(run_id, attempt["id"], "uncertain", interrupted_result(current["name"]))
+        current = store.current(run_id)
+    if current is not None and current["status"] == "uncertain":
+        history = store.history(run_id, current["name"])
+        if history and history[-1]["result"] == interrupted_result(current["name"]):
+            print(interrupted_line(run_id, current["name"], history[-1]["id"]), flush=True)
+            return
+    print(continuation(store, run_id), flush=True)
+
+
+def interrupted_line(run_id, step, attempt_id):
+    return (f"{step}: interrupted by the operator (attempt {attempt_id}). Not retried. Check for "
+            "partial work, then run: python -m orchestration retry "
+            f"{run_id} {step} --acknowledge-uncertain")
+
+
+def _drive_steps(store, workspace, args):
     run_id = args.run
     recorded = store.run(run_id)
     recorded_project = recorded["project"] if "project" in recorded.keys() else None
@@ -904,6 +1050,7 @@ def run_steps(store, workspace, args):
         # git repository is refused, naming it.
         workspace = projects.still_a_repository(recorded_project)
     with store.lock(run_id):
+        state.refuse_during_client_update(store.directory)
         store.recover(run_id)
         # `R-OG-21.3`: a resume continues the run's own work, which is the tree of
         # the branch it began on; a checkout on another branch is refused before the
@@ -942,8 +1089,13 @@ def run_steps(store, workspace, args):
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
         while True:
-            while claimed := store.claim(run_id):
+            while True:
+                INTERRUPT.check()
+                claimed = store.claim(run_id)
+                if not claimed:
+                    break
                 step, attempt_id = claimed
+                INTERRUPT.attempting(step["name"], attempt_id)
                 if step["name"] != escalated_for:
                     escalated_for = None
                 print(f"{step['name']}: running (attempt {attempt_id})", flush=True)
@@ -956,8 +1108,18 @@ def run_steps(store, workspace, args):
                         store, workspace, run, step, attempt_id, operator_answers
                     )
                 operator_answers = None
-                store.finish(run_id, attempt_id, status, result)
+                status, result = record_attempt(
+                    store, run_id, step["name"], attempt_id, status, result)
+                INTERRUPT.attempting(None, None)
+                reason = getattr(status, "reason", None)
+                if reason == OPERATOR_INTERRUPT:
+                    print(interrupted_line(run_id, step["name"], attempt_id), flush=True)
+                    return 130
                 print(f"{step['name']}: {status}. {result}", flush=True)
+                INTERRUPT.check()
+                if reason:
+                    print(f"{step['name']}: {reason}; not retried.", flush=True)
+                    return 0 if status == "stopped" else 1
                 left = remaining_increments(result) if step["name"] == "validate" else []
                 if left:
                     # §11.7: go on with the next increment. A cycle that shortens
@@ -1185,7 +1347,8 @@ def main(argv=None, workspace=None):
 
             store = Store(workspace / ".acp-orchestrator")
             try:
-                print(consult.execute(store.db, workspace, args.consultation, args.authority))
+                with store.consultation_lock(args.consultation):
+                    print(consult.execute(store.db, workspace, args.consultation, args.authority))
             finally:
                 store.close()
             return 0
@@ -1224,6 +1387,9 @@ def main(argv=None, workspace=None):
         if getattr(args, "project", None) and (
                 args.action == "create" or (args.action == "start" and Path(args.run).is_file())):
             target = projects.resolve(workspace, args.project)
+        if args.action in ("start", "create", "resume", "retry"):
+            # `R-OG-79.3`: refused before a store, a branch or a run exists.
+            state.refuse_during_client_update(workspace / ".acp-orchestrator")
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])
@@ -1235,6 +1401,7 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
+                _refuse_unknown_models(store.directory, "vibe", choices, role_choices)
                 # `R-OG-21.1`: the branch exists before the first step, and its id
                 # is minted first so a taken name can be suffixed with it.
                 run_id = state.mint_run_id()
@@ -1269,6 +1436,7 @@ def main(argv=None, workspace=None):
                         print(f"Existing run(s) for this request: {ids}")
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
+                    _refuse_unknown_models(store.directory, args.kind, choices, role_choices)
                     new_id = state.mint_run_id()
                     where = target or workspace
                     branch = begin_task_branch(
@@ -1406,4 +1574,9 @@ def main(argv=None, workspace=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    exit_code = main()
+    if INTERRUPT.forced:
+        # A forced exit must not wait for the worker threads of a parallel step.
+        sys.stdout.flush()
+        os._exit(exit_code)
+    sys.exit(exit_code)

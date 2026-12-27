@@ -1,0 +1,25 @@
+{
+  "0000000000000000000000000000000000000000000000000000000000000000": {
+    "stored_at_timestamp": 1798000000,
+    "payload": {
+      "models": [
+        {
+          "id": "mistral-large-latest",
+          "label": "Mistral Large",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        },
+        {
+          "id": "devstral-latest",
+          "label": "Devstral",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        }
+      ]
+    }
+  }
+}

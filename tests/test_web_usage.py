@@ -55,6 +55,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import acp  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
@@ -266,7 +267,9 @@ class ProbeEnvironmentTests(unittest.TestCase):
         ):
             bridge.cli_reading("anthropic", spawn=spawn)
         _argv, kwargs = spawn.calls[0]
-        self.assertEqual(set(kwargs["env"]), set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
+        # `R-OG-79.6`: a client start also switches the client's self-update off.
+        self.assertEqual(set(kwargs["env"]), (set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
+                         | set(acp.NO_SELF_UPDATE))
         self.assertNotIn("ANTHROPIC_API_KEY", kwargs["env"])
         self.assertNotIn("sk-ant-planted", json.dumps(kwargs["env"]))
         self.assertEqual(kwargs["stdin"], bridge.subprocess.DEVNULL)
@@ -431,17 +434,13 @@ class ProviderActionTests(unittest.TestCase):
         self.directory.cleanup()
 
     def test_a_stub_listing_three_models_answers_three(self):
-        spawn = StubSpawn(b"opus\nsonnet\nhaiku\n")
-        reply = bridge.provider_action(
-            self.root, {"provider": "anthropic", "verb": "test"}, spawn=spawn
-        )
-        self.assertEqual(reply["code"], bridge.OK)
+        with mock.patch.object(bridge, "listing_reading", return_value=(
+                ["opus", "sonnet", "haiku"], 0, bridge.LISTING_ANSWERED)):
+            reply = bridge.provider_action(
+                self.root, {"provider": "anthropic", "verb": "test"},
+                resolve=lambda _name: sys.executable)
+        self.assertEqual(reply["code"], bridge.OK, reply)
         self.assertEqual(reply["count"], 3)
-        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
-        self.assertEqual(
-            spawn.calls[0][0], [sys.executable] + command[1:],
-            "`F16`: the resolved executable, then the command's own operands",
-        )
 
     def test_an_unresolvable_cli_is_refused_before_any_spawn(self):
         """`F16`: "cannot be run" covers "not on this machine", with one sentence."""
@@ -458,10 +457,11 @@ class ProviderActionTests(unittest.TestCase):
     def test_an_unreachable_cli_states_one_sentence(self):
         reply = bridge.provider_action(
             self.root, {"provider": "anthropic", "verb": "test"},
-            spawn=StubSpawn(error=OSError("absent")),
+            spawn=StubSpawn(error=OSError("absent")), resolve=lambda _name: sys.executable,
         )
         self.assertEqual(reply["code"], bridge.NO_VALUE)
-        self.assertEqual(reply["reason"], bridge.REFUSAL_NO_PROVIDER_CLI)
+        self.assertEqual(reply["reason"],
+                         f"claude model listing: {bridge.REFUSAL_LISTING_NOT_STARTED}")
         self.assertNotIn("\n", reply["reason"])
 
     def test_an_unknown_verb_is_refused(self):
@@ -486,15 +486,16 @@ class LocalModelActionTests(unittest.TestCase):
     def test_measure_records_the_native_tool_verdict(self):
         stub = fixtures.LoopbackOllama({"/api/chat": {"message": {"tool_calls": [{"id": "1"}]}}})
         try:
-            reply = bridge.model_action(
-                self.root, {"model": "llama3:8b", "verb": "measure"},
-                endpoint=("127.0.0.1", stub.port), timeout=5.0,
-            )
+            with mock.patch.object(bridge, "structured_outcome_probe", return_value=True):
+                reply = bridge.model_action(
+                    self.root, {"model": "llama3:8b", "verb": "measure"},
+                    endpoint=("127.0.0.1", stub.port), timeout=5.0,
+                )
         finally:
             stub.close()
         self.assertEqual(reply["code"], bridge.OK)
         self.assertTrue(reply["record"]["native_tools"])
-        self.assertEqual(reply["record"]["verdict"], bridge.OLLAMA_AGENT_VERDICT)
+        self.assertEqual(reply["record"]["verdict"], views_json.VERDICT_STEP)
         self.assertEqual(len(stub.requests), 1)
         self.assertEqual(stub.requests[0][0], "POST")
 
@@ -508,7 +509,7 @@ class LocalModelActionTests(unittest.TestCase):
         finally:
             stub.close()
         self.assertFalse(reply["record"]["native_tools"])
-        self.assertEqual(reply["record"]["verdict"], bridge.OLLAMA_DISCUSSION_VERDICT)
+        self.assertEqual(reply["record"]["verdict"], views_json.VERDICT_DISCUSSION)
 
     def test_download_and_uninstall_act_once_and_are_recorded(self):
         stub = fixtures.LoopbackOllama({"/api/pull": {"status": "success"},
@@ -1085,7 +1086,7 @@ class DisabledControlTests(unittest.TestCase):
         writer.write_json_owner_only(
             writer.measurements_path(self.root),
             {"models": {"mistral:7b-text": {"native_tools": True,
-                                            "verdict": bridge.OLLAMA_AGENT_VERDICT,
+                                            "structured_outcome": True,
                                             "state": "present"}}},
         )
         card = views_json.ollama(
@@ -1095,7 +1096,7 @@ class DisabledControlTests(unittest.TestCase):
         measured = [model for model in card["models"] if model["name"] == "mistral:7b-text"]
         self.assertEqual(len(measured), 1)
         self.assertTrue(measured[0]["selectable"])
-        self.assertEqual(measured[0]["verdict"], bridge.OLLAMA_AGENT_VERDICT)
+        self.assertEqual(measured[0]["verdict"], views_json.VERDICT_STEP)
 
 
 class PageLoadTests(unittest.TestCase):
@@ -1146,7 +1147,7 @@ class ClosedSetTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 self.assertIn(slug, bridge.PROVIDER_STATUS_COMMANDS)
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
-                self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
+                self.assertIn(slug, bridge.PROVIDER_CATALOGUE_KINDS)
                 self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "agy", "codex", "vibe", "none", "unverified"))
                 # Changed for R-OG-52: three forms are now read (the table pinned the old five).
 
@@ -1167,7 +1168,6 @@ class ClosedSetTests(unittest.TestCase):
                 # that ships beside `vibe`, so its status row names that sibling.
                 expected = bridge.VIBE_APP_SERVER if slug == "mistral" else shared
                 self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], expected)
-                self.assertEqual(bridge.PROVIDER_MODEL_COMMANDS[slug][0], shared)
                 self.assertIn(shared, views_json.PROVIDER_CLI_NAMES[slug],
                               "detection searches the name the probe spawns")
                 self.assertEqual(views_json.PROVIDER_CLI_NAMES[slug][0], shared)

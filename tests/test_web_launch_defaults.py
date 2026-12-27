@@ -176,7 +176,7 @@ class ScriptChoiceTests(unittest.TestCase):
             harness = Path(scratch) / "harness.js"
             harness.write_text(HARNESS, encoding="utf-8")
             done = subprocess.run([find_node(), str(harness), str(APP_JS), json.dumps(payload)],
-                                  capture_output=True, text=True, timeout=60)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr[-500:])
         return json.loads(done.stdout)
 

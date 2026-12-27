@@ -52,6 +52,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
         sys.path.insert(0, str(_entry))
 
 import support  # noqa: F401  (the hermetic base, `R-OG-45.4`)
+from orchestration.acp import NO_SELF_UPDATE  # noqa: E402
 from orchestration import __main__ as main_module  # noqa: E402
 from orchestration import mcp, sandbox  # noqa: E402
 from orchestration.backends import AGENT_STEPS, Codex  # noqa: E402
@@ -167,7 +168,8 @@ class ChildEnvironmentTests(unittest.TestCase):
         parent = parent_environment()
         env = sandbox.spawn_env(None, parent)
         child = child_environment(env)
-        expected = {name for name in parent if name in sandbox.ENV_ALLOWLIST}
+        # `R-OG-79.6`: every client start also switches the client's self-update off.
+        expected = {name for name in parent if name in sandbox.ENV_ALLOWLIST} | set(NO_SELF_UPDATE)
         self.assertEqual(
             set(child), expected, "the child must inherit the allowlist and nothing else"
         )
@@ -184,7 +186,8 @@ class ChildEnvironmentTests(unittest.TestCase):
             grant, {"DISPLAY": ":0", "XAUTHORITY": "/home/operator/.Xauthority"}
         )
         child = child_environment(sandbox.spawn_env(grant, parent))
-        expected = {name for name in parent if name in sandbox.ENV_ALLOWLIST} | set(grant)
+        expected = ({name for name in parent if name in sandbox.ENV_ALLOWLIST} | set(grant)
+                    | set(NO_SELF_UPDATE))
         self.assertEqual(
             set(child),
             expected,

@@ -1,0 +1,61 @@
+{
+  "0000000000000000000000000000000000000000000000000000000000000000": {
+    "stored_at_timestamp": 1798329600,
+    "payload": {
+      "models": [
+        {
+          "id": "mistral-large-4-0",
+          "label": "Mistral Large 4",
+          "aliases": [
+            "mistral-large-4"
+          ],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": true
+        },
+        {
+          "id": "mistral-5-0-flash",
+          "label": "Mistral 5 Flash (Preview)",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        },
+        {
+          "id": "mistral-5-0-nano",
+          "label": "Mistral 5 Nano (Preview)",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        },
+        {
+          "id": "zai-glm-5-3",
+          "label": "GLM 5.3",
+          "aliases": [
+            "glm-5-3"
+          ],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        },
+        {
+          "id": "zai-glm-5-3-flash",
+          "label": "GLM 5.3 Flash",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        },
+        {
+          "id": "deepseek-v4-1-flash-1017",
+          "label": "DeepSeek V4.1 Flash",
+          "aliases": [],
+          "capabilities": [],
+          "max_context_length": 131072,
+          "recommended": false
+        }
+      ]
+    }
+  }
+}

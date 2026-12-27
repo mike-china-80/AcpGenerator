@@ -33,10 +33,12 @@ import html
 import re
 import sys
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
+from ..backends import AGENT_KINDS
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -85,6 +87,7 @@ ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
     ("/runs/{id}/steps/{step}", ("HEAD", "GET"), "page:transcript", HTML_TYPE),
+    ("/runs/{id}/evidence/{name}", ("HEAD", "GET"), "page:evidence", HTML_TYPE),
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
@@ -430,13 +433,15 @@ REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 # A detail page marks its own section in the navigation.
 # `R-OG-58.6` keeps the navigation as it is: Consult has no nav item. Its current-page
 # marking now comes from the footer's Consult link (`R-OG-72.2`), not from this table.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/",
+               "/runs/{id}/evidence/{name}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
     "/": "Runs",
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
+    "/runs/{id}/evidence/{name}": "Run evidence",
     "/launch": "Launch a run",
     "/map": "Map",
     "/consult": "Consult a model",
@@ -730,7 +735,7 @@ def step_rows(run_id, steps):
             f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
             f'{_escape(step["name"])}</a> '
             f'<span class="current" data-field="current">{marker}</span></td>'
-            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step['status'])}">'
+            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step["status"])}">'
             f"{_escape(step['status'])}</td>"
             f'<td data-field="attempts">{_escape(step.get("attempt_count", 0))} ({_escape(attempt)})</td>'
             f'<td data-field="duration">{_escape(duration_text(step.get("duration")))}</td>'
@@ -829,6 +834,9 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
     # `R-OG-68`: the same three-case record `/map` already tells apart (recorded, reconstructed
     # from a transcript, or no source at all), read once more for this run's own page.
     overlay = run_overlay(store, root, run_id, flowmap.profile_ids(resolved_workspace)) if root else None
+    if overlay is not None and FLOW["flow"] is not None:
+        overlay["omissions"] = explain_omissions(
+            store, root, resolved_workspace, run_id, FLOW["flow"], overlay["records"])
     # Brief "daily tasks": reading why a step failed is one link, first in `main`
     # (R2 "selected node": the failed node is the one to open). The slot is always
     # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
@@ -1017,13 +1025,14 @@ def role_pairs_block(detail):
     pairs = detail.get("role_pairs") or []
     if not pairs:
         return ""
+    own_agent, own_model = "the step's agent", "the step's model"
     rows = []
     for pair in pairs:
         rows.append(
             f'<tr data-role="{_escape(pair["role"])}">'
             f'<td>{_escape(pair["role"])}</td>'
-            f'<td>{_escape(pair["agent"] or "the step\'s agent")}</td>'
-            f'<td>{_escape(pair["model"] or "the step\'s model")}</td></tr>'
+            f'<td>{_escape(pair["agent"] or own_agent)}</td>'
+            f'<td>{_escape(pair["model"] or own_model)}</td></tr>'
         )
     return (
         "<h2>Models per role</h2>"
@@ -1066,11 +1075,15 @@ def analysis_block(overlay, flow=None):
     sentence = overlay["sentence"] if overlay is not None else NO_RUN_SENTENCE
     records = overlay["records"] if overlay is not None else []
     declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]} if flow is not None else None
+    omissions = overlay.get("omissions") if overlay is not None else None
+    omitted = {o["key"]: o["why"] for o in omissions["links"].values()} if omissions else {}
 
     def why(record):
         if declared is None:
             return NO_RECORDED_REASON
         key = (record["phase"], record["delegator"], record["target"])
+        if key in omitted:  # every record of this declared link failed (`R-OG-77.2`)
+            return omitted[key]
         classification = "used" if key in declared else "undeclared"
         return explain_difference(classification, record.get("outcome"), record.get("source"))
 
@@ -1091,11 +1104,37 @@ def analysis_block(overlay, flow=None):
         '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
         '<h2 id="analysis-title">Analysis: who was invoked</h2>'
         f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
-        + table + "</section>"
+        + table + (omissions_table(omissions) if omissions else "") + "</section>"
     )
 
 
-def render_transcript_page(store, run_id, step, authority, verdict):
+def render_evidence_page(store, run_id, name, workspace, authority, verdict):
+    """The plan or the decisions file of one run, one anchored line each (`R-OG-77.5`).
+
+    ``None`` when the name is not one of the two, or the file is refused.
+    """
+
+    run = store.run(run_id)
+    project = Path((run["project"] if "project" in run.keys() else None) or workspace)
+    status, lines, truncated = views_json.evidence_lines(project, run_id, name)
+    if status == "refused":
+        return None
+    path = views_json.EVIDENCE_FILES[name].format(run_id)
+    if status == "missing":
+        content = f"<p>{_escape(path)}: {EVIDENCE_GONE}.</p>"
+    else:
+        content = ('<ol class="evidence">'
+                   + "".join(f'<li id="L{n}">{_escape(line)}</li>' for n, line in enumerate(lines, 1))
+                   + "</ol>"
+                   + ("<p>The file is longer than what is shown here.</p>" if truncated else ""))
+    body = (f"<h2>{_escape(path)}</h2>{content}"
+            f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>')
+    return render_document(
+        _template(), "/runs/{id}/evidence/{name}", body, footer(aside_verdict(authority, verdict))
+    )
+
+
+def render_transcript_page(store, run_id, step, authority, verdict, attempt=None):
     """One step's transcript, readable, with the raw view one click away (`19.2`).
 
     The records come from the read-only opener's resolved path and are masked with
@@ -1104,15 +1143,21 @@ def render_transcript_page(store, run_id, step, authority, verdict):
     projection and appends what arrived, so a running step is followed live. A
     step the run does not carry is a `404`; a step that has no attempt or no
     transcript yet is a `200` saying so, because the step exists and the operator
-    asked for it.
+    asked for it. ``attempt`` shows that attempt instead of the current one
+    (`R-OG-77.5`), and an attempt the step does not have is a `404`; an earlier
+    attempt is not followed live.
     """
 
-    if step not in {row["name"] for row in store.steps(run_id)}:
+    current = {row["name"]: row["current_attempt"] for row in store.steps(run_id)}
+    if step not in current:
         raise views.WorkflowError(f"Run {run_id} has no step {step}.")
+    if attempt is not None and attempt not in {row["id"] for row in store.history(run_id, step)}:
+        raise views.WorkflowError(f"Unknown attempt {attempt} for step {step}.")
+    earlier = attempt is not None and attempt != current[step]
     entries = []
-    attempt_id = None
+    attempt_id = attempt
     try:
-        attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
+        attempt_id = views.resolve_transcript_attempt(store, run_id, step, attempt)
         path = store.transcript_path(run_id, step, attempt_id)
         details = transcripts.read_transcript_details(path)
     except views.WorkflowError:
@@ -1138,6 +1183,8 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         if details["present"] else
         "<p>The raw view appears once this attempt has a transcript.</p>"
     )
+    if earlier:
+        raw_link = "<p>This is an earlier attempt. The raw view shows the current one only.</p>"
     produced = interface = views_json.NOT_RECORDED
     if attempt_id is not None:
         try:
@@ -1155,8 +1202,9 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         + "</h2>"
         f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
         f"Produced by: {_escape(produced)}<br>{_escape(interface)}</p>"
-        f'<div class="transcript" id="transcript" data-transcript-for="'
-        f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
+        '<div class="transcript" id="transcript" data-transcript-for="'
+        f'{"" if earlier else _escape(run_id) + "/" + _escape(step)}" '
+        f'data-transcript-count="{_escape(len(entries))}">'
         f"{markup}{absent}</div>"
         f"{raw_link}"
         f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
@@ -1166,7 +1214,7 @@ def render_transcript_page(store, run_id, step, authority, verdict):
     )
 
 
-def dialog_block():
+def dialog_block(update=False):
     """The one confirmation dialog every acting page binds to (`R-OG-8.1`).
 
     One factory, one literal: a page that emits a control emits the dialog that
@@ -1176,13 +1224,22 @@ def dialog_block():
     `form-action 'none'`, so the POST is the script's.
     """
 
+    detail = alternative = ""
+    if update:
+        # `R-OG-79.2`: the client, its path and the exact command; `Test only` sits between
+        # `Cancel` and `Update and test`.
+        detail = '<dl id="confirm-detail" class="confirm-detail" hidden></dl>'
+        alternative = '<button type="button" id="confirm-alt" hidden>Test only</button>'
     return (
         '<dialog id="confirm" aria-labelledby="confirm-title">'
         '<h2 id="confirm-title">Confirm this action</h2>'
         '<p id="confirm-copy">Confirm this action?</p>'
+        + detail +
+        '<div class="confirm-actions">'
         '<button type="button" id="confirm-cancel">Cancel</button>'
+        + alternative +
         '<button type="button" id="confirm-accept">Confirm</button>'
-        "</dialog>"
+        "</div></dialog>"
     )
 
 
@@ -1371,6 +1428,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         else "No agent client is available, so no role can be given its own pair."
     )
     measured = any(available for _name, available, _reason in agents)
+    stale = set()
     chosen = dict(step_agents or {})
     rows = []
     for step in views_json.launch_steps():
@@ -1382,12 +1440,16 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
+        if measured and measured.get("stale"):
+            stale.add(kind)
         # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
         # default, and the list it may be chosen from is that default together with
         # whatever catalogue was measured - never empty, never a value outside the list.
-        step_default = views_json.default_model(kind)
+        step_default = views_json.run_default_model(kind, root)
         step_choices = views_json.model_choices(root, kind)
-        step_rows = model_options(step_choices, step_default)
+        step_verdicts = local_verdicts_of(root, kind, step_choices)
+        step_rows = model_options(step_choices, step_default, recommended=recommended_of(measured),
+                                  verdicts=step_verdicts, barred=True)
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
             f'<fieldset class="one-step" id="step-{_escape(step)}"'
@@ -1401,7 +1463,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f'<select id="model-{_escape(step)}" data-step="{_escape(step)}"'
             f' data-choice="model" data-catalogue-model="{_escape(step)}">'
             f'{step_rows}</select></p>'
-            f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
+            + model_warning(f"model-{step}", step_default, step_verdicts)
+            + f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
                 f"Read from {_escape(measured['source'])} at {_escape(read_at)}."
                 if read_at else _escape(model_note)
@@ -1430,8 +1493,13 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
                     if default_catalogue and default_catalogue["measured"] else "")
     # `R-OG-67.2`/`R-OG-67.3`: filled with the agent's provider's default, offered from
     # that default together with whatever catalogue was measured.
-    default_value = views_json.default_model(default_kind)
+    if default_catalogue and default_catalogue.get("stale"):
+        stale.add(default_kind)
+    # `R-OG-80.6`: the script refreshes each of these once; a GET starts no client.
+    stale_mark = f' data-stale="{_escape(" ".join(sorted(stale)))}"' if stale else ""
+    default_value = views_json.run_default_model(default_kind, root)
     default_choices = views_json.model_choices(root, default_kind)
+    default_verdicts = local_verdicts_of(root, default_kind, default_choices)
     pair_field = (
         '<fieldset class="agent-pair" id="agent-pair">'
         "<legend>Agent and model</legend>"
@@ -1450,9 +1518,12 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</select></p>"
         '<p><label for="model-all">Model</label> '
         '<select id="model-all" data-pair="model" data-catalogue-model="all">'
-        + model_options(default_choices, default_value)
+        + model_options(default_choices, default_value,
+                        recommended=recommended_of(default_catalogue),
+                        verdicts=default_verdicts, barred=True)
         + "</select></p>"
-        '<p class="catalogue" data-catalogue-for="all">'
+        + model_warning("model-all", default_value, default_verdicts)
+        + '<p class="catalogue" data-catalogue-for="all">'
         + (
             f"Read from {_escape(default_catalogue['source'])} at {_escape(default_read)}."
             if default_read else
@@ -1465,6 +1536,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f' data-route="/api/catalogue/{_escape(default_kind)}/action">Refresh models'
             "</button></p>" if default_kind else ""
         )
+        + f'<p class="catalogue" role="status" data-stale-notice{stale_mark}></p>'
         + '<p class="reason" data-default-pair>Default: '
         + _escape(pair_words(default_kind or "the agent", default_value))
         + " (default).</p>"
@@ -1481,7 +1553,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     # opens it is a complete launch.
     role_kind = next((name for name, refusal in role_agents if not refusal), None)
     role_model_options = model_options(
-        views_json.model_choices(root, role_kind) if role_kind else [], "", blank=ROLE_BLANK)
+        views_json.model_choices(root, role_kind) if role_kind else [], "", blank=ROLE_BLANK,
+        recommended=recommended_of(views_json.catalogue(root, role_kind)
+                                   if (role_kind and root) else None))
     role_rows = "".join(
         f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
         f"{_escape(role)}</label> "
@@ -1791,8 +1865,10 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
     # per-step pickers - the same `default_model`/`model_choices` functions, not a second
     # derivation (`launch_models` alone would always be empty: `available_models` is `None`
     # on this host).
-    default_value = views_json.default_model(default_kind)
+    default_value = views_json.default_model(default_kind, root)
     models = views_json.model_choices(root, default_kind) if default_kind else []
+    listed = views_json.catalogue(root, default_kind) if (default_kind and root) else None
+    verdicts = local_verdicts_of(root, default_kind, models)
     agent_options = "".join(
         f'<option value="{_escape(name)}"' + ("" if available else " disabled")
         + (" selected" if name == default_kind and available else "")
@@ -1823,8 +1899,11 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
         '<select id="consult-model" data-catalogue-model="consult">'
-        + model_options(models, default_value)
+        + model_options(models, default_value, recommended=recommended_of(listed),
+                        verdicts=verdicts)
         + "</select></p>"
+        + model_warning("consult-model", default_value, verdicts)
+        +
         '<p><label for="consult-question">Question</label> '
         '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
         "</fieldset>"
@@ -1908,6 +1987,7 @@ def render_consultation_page(store, consult_id, authority, verdict):
     findings = "".join(
         finding_block(found["id"], f, consult.finding_ref(found["id"], f["ordinal"]) in launched)
         for f in found["findings"])
+    empty = '<li class="empty">No finding.</li>'
     body = (
         f'<p><a href="/consult">Back to the consultations</a></p>'
         f'<section class="card" aria-labelledby="one-title"><h2 id="one-title">Consultation '
@@ -1924,7 +2004,7 @@ def render_consultation_page(store, consult_id, authority, verdict):
         '<section class="card" aria-labelledby="findings-title"><h2 id="findings-title">Findings</h2>'
         '<p class="lede">Keep or drop each finding and edit its text. Kept findings join the next '
         'bug-fix run, listed on the <a href="/questions">Questions</a> page with the answers.</p>'
-        f'<ol class="findings">{findings or "<li class=\"empty\">No finding.</li>"}</ol>'
+        f'<ol class="findings">{findings or empty}</ol>'
         '<p class="note" role="status" data-action-status></p></section>'
     )
     return render_document(_template(), "/consult/{id}", body, footer(aside_verdict(authority, verdict)))
@@ -2141,7 +2221,8 @@ def action_route(kind, name, scope="provider"):
     return ""
 
 
-def action_control(kind, name, label, service, size="", scope="provider", destructive=False):
+def action_control(kind, name, label, service, size="", scope="provider", destructive=False,
+                   detail=""):
     """One provider or model control: a button that acts, or a disabled one.
 
     A control that cannot act is a disabled `<button>` followed by its reason in
@@ -2158,6 +2239,7 @@ def action_control(kind, name, label, service, size="", scope="provider", destru
         f' class="action" data-action="{_escape(kind)}"{" data-destructive=" + chr(34) + "true" + chr(34) if destructive else ""}'
         f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
         f' data-route="{_escape(action_route(kind, name, scope))}"'
+        + detail
     )
     if state == SERVICE_AVAILABLE:
         return f'<button type="button"{attributes}>{_escape(label)}</button>'
@@ -2260,7 +2342,29 @@ def agent_usage_panel(agents, readings):
     )
 
 
-def usage_block(card, service):
+def update_attributes(update):
+    """What the Test button hands the confirmation dialog (`R-OG-79.2`)."""
+
+    if update is None or not update.path:
+        return ""
+    return (f' data-client="{_escape(update.client)}" data-path="{_escape(update.path)}"'
+            f' data-command="{_escape(" ".join(update.argv))}" data-note="{_escape(update.note)}"')
+
+
+def update_lines(slug, update, record):
+    """The card's sentence about updating its client, and the last update's result."""
+
+    lines = []
+    if update is not None and update.note:
+        lines.append(f'<p class="update-note">{_escape(update.note)}</p>')
+    if record:
+        busy = " data-update-busy" if record["state"] == "running" else ""
+        lines.append(f'<p class="update-result" role="status" data-update-result="{_escape(slug)}"'
+                     f'{busy}>{_escape(record["result"])}</p>')
+    return lines
+
+
+def usage_block(card, service, update=None, record=None):
     """One card's usage half: the CLI version, the notices, a gauge per window (`R-OG-36`).
 
     `R-OG-12.4` wants the percentage, its reset, the source and the time. The
@@ -2287,15 +2391,24 @@ def usage_block(card, service):
         )
     for notice in usage["notices"]:
         notes.append(f'<p class="usage-notice">{_escape(notice)}</p>')
-    if usage["windows"] or usage["notices"]:
+    listed = card["catalogue"]
+    models = listed["models"] if listed else []
+    if usage["windows"] or usage["notices"] or models:
         lines.append(
             '<details class="usage-notes"><summary>Details of the report</summary>'
-            + "".join(notes) + "</details>"
+            + "".join(notes) + model_report(listed) + "</details>"
         )
     else:
         # Nothing to collapse: the version stands alone, so the card adds no control.
         lines.extend(notes)
     lines.append("</div>")
+    if card["id"] == "mistral":
+        # `R-OG-78.6`: only `vibe-app-server` reports these; the script updates them.
+        payg = usage["payg"] or "not reported"
+        lines.append(
+            f'<p class="plan" data-plan-for="mistral">Plan: {_escape(usage["plan"] or "not reported")}. '
+            f'Pay-as-you-go: {_escape(payg)}.</p>'
+        )
     estimate = card["estimate"]
     if estimate is not None:
         lines.append(
@@ -2307,11 +2420,12 @@ def usage_block(card, service):
         )
     lines.append(
         '<p class="test">'
-        + action_control("test", card["id"], "Test", service)
-        + '<span class="test-count" data-count-for="'
+        + action_control("test", card["id"], "Test", service, detail=update_attributes(update))
+        + '<span class="test-count" role="status" data-count-for="'
         + _escape(card["id"])
-        + '"></span></p>'
+        + '">' + _escape(model_count(card["id"], models)) + '</span></p>'
     )
+    lines.extend(update_lines(card["id"], update, record))
     # `S1-50`: the load-time read's own outcome. The page loads the stored reading
     # above and the script fills this slot from the read it starts, so a person
     # sees the time of the reading and the source that answered without a click.
@@ -2319,6 +2433,29 @@ def usage_block(card, service):
         '<p class="usage-state" data-usage-for="' + _escape(card["id"]) + '"></p>'
     )
     return "\n".join(lines)
+
+
+def model_count(slug, models):
+    """What the card says beside "Test" (`R-OG-78.4`), or nothing without a stored list."""
+
+    if not models:
+        return ""
+    note = " No agent of this console uses this list." if slug in bridge.NO_AGENT_PROVIDERS else ""
+    return f" {len(models)} models detected.{note}"
+
+
+def model_report(listed):
+    """The stored models of one card, inside "Details of the report" (`R-OG-78.3`, `78.4`)."""
+
+    if not listed or not listed["models"]:
+        return ""
+    items = "".join(
+        f'<li>{_escape(name)}{" (recommended)" if name in listed["recommended"] else ""}</li>'
+        for name in listed["models"])
+    return (
+        f'<div class="model-report" data-models-list><p>Models from {_escape(listed["source"])}, '
+        f'read {time_cell(listed["read_at"])}.</p><ul>{items}</ul></div>'
+    )
 
 
 def mode_control(card, service):
@@ -2363,8 +2500,15 @@ def mode_control(card, service):
     )
 
 
+def provider_updates(root):
+    """``{slug: (what an update would run, the last update's record)}``; no child is started."""
+
+    return {slug: (bridge.client_update(slug), bridge.read_update(root, slug))
+            for slug in bridge.PROVIDERS}
+
+
 def render_providers_page(snapshot, readings, authority, verdict, service=None,
-                          choices=None):
+                          choices=None, catalogues=None, updates=None):
     """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
 
     The five `not in this build` rows v2.4.0 carried are retired (`S1-46`): each of
@@ -2381,7 +2525,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
     """
 
     service = SERVICE_DISABLED if service is None else service
-    report = views_json.providers(snapshot, readings, choices)
+    report = views_json.providers(snapshot, readings, choices, catalogues)
     cards = []
     for card in report["providers"]:
         key_area = ""
@@ -2415,11 +2559,11 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             f'<h3>{_escape(card["label"])}{in_use}</h3>'
             f'<p>State <span class="chip" data-status="passed">'
             f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
-            f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<p>Authentication: {_escape(card["auth"])}.</p>'
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
-            f"{usage_block(card, service)}"
+            f"{usage_block(card, service, *(updates or {}).get(card['id'], (None, None)))}"
             '<p class="selected-provider" data-selected-for="'
             f'{_escape(card["id"])}"></p>'
             "</article>"
@@ -2435,7 +2579,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
         '<div class="card-grid">'
         + "\n".join(cards)
         + "</div>"
-        + dialog_block()
+        + dialog_block(update=True)
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
 
@@ -2485,17 +2629,53 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
 ROLE_BLANK = "the step's model"
 
 
-def model_options(choices, selected, blank=None):
-    """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`)."""
+def model_options(choices, selected, blank=None, recommended=(), verdicts=None, barred=False):
+    """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`).
+
+    A model of ``recommended`` reads ``(recommended)`` and a local model of ``verdicts``
+    reads its verdict (`R-OG-75.3`); its value stays the bare name. In a ``barred`` picker,
+    one that fills a run, a model judged `Discussions only` is disabled (`R-OG-75.4`).
+    """
 
     if blank is None and not choices:
         blank = "chosen by the agent"
     first = "" if blank is None else f'<option value="">{_escape(blank)}</option>'
-    return first + "".join(
-        f'<option value="{_escape(model)}"'
-        + (" selected" if model == selected else "")
-        + f">{_escape(model)}</option>"
-        for model in choices)
+    verdicts = verdicts or {}
+
+    def option(model):
+        verdict = verdicts.get(model)
+        return (
+            f'<option value="{_escape(model)}"'
+            + (f' data-verdict="{_escape(verdict)}"' if verdict else "")
+            + (" disabled" if barred and verdict == views_json.VERDICT_DISCUSSION else "")
+            + (" selected" if model == selected else "")
+            + f">{_escape(model)}"
+            + (" (recommended)" if model in recommended else "")
+            + (f" \u2014 {_escape(verdict)}" if verdict else "")
+            + "</option>"
+        )
+
+    return first + "".join(option(model) for model in choices)
+
+
+def local_verdicts_of(root, kind, choices):
+    """The verdicts a picker of agent ``kind`` shows: none but the local model's."""
+
+    return views_json.local_verdicts(root, choices) if kind == "ollama" and root else {}
+
+
+def model_warning(field, selected, verdicts):
+    """The line under the model field ``field``: the warning of `tools only` (`R-OG-75.3`)."""
+
+    warning = verdicts.get(selected) if verdicts else None
+    text = warning if warning == views_json.VERDICT_TOOLS else ""
+    return f'<p class="reason" role="status" data-warning-for="{_escape(field)}">{_escape(text)}</p>'
+
+
+def recommended_of(catalogue):
+    """The recommended names of one catalogue projection, none without a list."""
+
+    return (catalogue or {}).get("recommended", ())
 
 
 def percent_decoded(value):
@@ -2533,6 +2713,10 @@ def _model_note(model):
     return f'<span class="reason" role="status"{busy}>{_escape(model["activity"])}</span>'
 
 
+#: The chip of each verdict: the word says it, the colour only repeats it.
+_VERDICT_CHIPS = {views_json.VERDICT_STEP: "passed", views_json.VERDICT_TOOLS: "waiting"}
+
+
 def _render_ollama(card, gate, authority, verdict):
     rows = []
     for model in card["models"]:
@@ -2547,12 +2731,13 @@ def _render_ollama(card, gate, authority, verdict):
         ) if part)
         rows.append(
             "<tr>"
-            f"<td>{_escape(model['name'])}</td>"
-            f"<td>{_escape(model['size'])}</td>"
-            f"<td>{_escape(model['quantization'])}</td>"
-            f"<td>{_escape(model['scope'])}</td>"
-            f"<td>{_escape(model['verdict'])}{_model_note(model)}</td>"
-            f'<td class="model-actions">{controls}</td>'
+            f'<td data-label="Model">{_escape(model["name"])}</td>'
+            f'<td data-label="Size">{_escape(model["size"])}</td>'
+            f'<td data-label="Quantization">{_escape(model["quantization"])}</td>'
+            f'<td data-label="Verdict"><span class="chip" data-status="'
+            f'{_VERDICT_CHIPS.get(model["verdict"], "idle")}">{_escape(model["verdict"])}</span>'
+            f"{_model_note(model)}</td>"
+            f'<td class="model-actions" data-label="Actions">{controls}</td>'
             "</tr>"
         )
     enabled = "Enabled" if card["enabled"] else "Disabled"
@@ -2578,12 +2763,12 @@ def _render_ollama(card, gate, authority, verdict):
         ' disabled>Stop</button>'
         '<span class="reason">Disabled: stopping the local model needs a live '
         "container, which this build does not manage; the models are kept.</span></p>"
-        "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
+        '<h2>Models</h2>\n<table class="models">\n<thead>\n<tr>'
         '<th scope="col">Model</th><th scope="col">Size</th>'
-        '<th scope="col">Quantization</th><th scope="col">Scope</th>'
+        '<th scope="col">Quantization</th>'
         '<th scope="col">Verdict</th><th scope="col">Actions</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="6">No model reported.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="5">No model reported.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="note">Uninstall deletes the model from this machine; Measure and the '
         "other actions change nothing on disk.</p>"
@@ -2591,9 +2776,10 @@ def _render_ollama(card, gate, authority, verdict):
         + "".join(f"<p>{_escape(row['name'])} {_model_note(row)}</p>" for row in card["pending"])
         + '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
-        "<p>A model that answers with a native tool call can serve agent runs through "
-        "OpenCode. A model that answers in text is limited to Discussions and cannot be "
-        "selected for a run.</p>"
+        "<p>Measure asks the model for a native tool call, then runs one short turn that reads "
+        "a file. A model judged Discussions only makes no tool call and cannot be selected for "
+        "a run. A model judged tools only, or not measured, can be selected. Consult accepts "
+        "every installed model.</p>"
         f"<p>Selectable for a run: {_escape(', '.join(card['selectable']) or 'none')}.</p>"
         + dialog_block()
     )
@@ -2689,7 +2875,7 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
                            "cannot say who was consulted.")
 
 
-def overlay_flow(flow, records):
+def overlay_flow(flow, records, omissions=None):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
     Returns ``(flow, classes, counts, reasons)``: ``flow`` is a copy that also holds one row per
@@ -2699,6 +2885,7 @@ def overlay_flow(flow, records):
     from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
     - the same single source of truth the 2D map, the 3D player and the analysis section each read.
     A record whose role is not a role of the table is drawn on a row named ``unidentified``.
+    ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
     """
 
     out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
@@ -2728,18 +2915,15 @@ def overlay_flow(flow, records):
     for row in out["rows"]:
         classes.setdefault(row["n"], "unused")
         reasons.setdefault(row["n"], explain_difference("unused"))
+    for number, omission in (omissions or {}).get("links", {}).items():
+        reasons[number] = omission["why"]
     return out, classes, counts, reasons
 
 
-#: `R-OG-70`: one fixed sentence per `overlay_flow` marking, read at render time - never stored.
-#: `"unused"` names no delegation, so it carries no outcome; `"used"`/`"undeclared"` each pair with
-#: one of `delegations.OUTCOMES`. Keyed by `(classification, outcome)` so the set stays literal
-#: and finite rather than generated prose.
+#: `R-OG-70`: one fixed sentence per marking that names a delegation, read at render time - never
+#: stored. `"used"`/`"undeclared"` each pair with one of `delegations.OUTCOMES`; the sentences of an
+#: omission are :func:`explain_omissions`' (`R-OG-77`).
 DIFFERENCE_SENTENCES = {
-    ("unused", None): (
-        "This link is declared, but no delegation in this run used it: the phase it belongs to "
-        "ran without it."
-    ),
     ("used", "answered"): (
         "This link is declared, and the delegation it describes happened and was answered."
     ),
@@ -2776,20 +2960,245 @@ def explain_difference(classification, outcome=None, source=None):
 
     `classification` is `overlay_flow`'s own `"used"`, `"unused"` or `"undeclared"`; `outcome` and
     `source` are the matching delegation's own fields (`delegations.OUTCOMES`,
-    :data:`DELEGATION_SOURCES`) - `None` when the marking is `"unused"`, which names no delegation
-    to read them from. Every call with the same arguments returns the same literal sentence: this
+    :data:`DELEGATION_SOURCES`). An `"unused"` link names no delegation: its reason is
+    :func:`explain_omissions`' (`R-OG-77`), and without the run's records it is the last case. Every call with the same arguments returns the same literal sentence: this
     is the one place the 2D map, the 3D player and the run analysis section (`R-OG-68`) each read
     it from, so none of them can drift from the others (`R-OG-70.4`). No field or column is read or
     written beyond what `overlay_flow` and `delegations.rows` already carry (`R-OG-70.3`).
     """
 
-    if classification == "unused":
-        return DIFFERENCE_SENTENCES[("unused", None)]
     if classification in ("used", "undeclared") and outcome in delegations.OUTCOMES and (
         source in DELEGATION_SOURCES
     ):
         return DIFFERENCE_SENTENCES[(classification, outcome)]
     return NO_RECORDED_REASON
+
+
+#: The phases that are console steps the console records delegations for (`R-OG-77.2`).
+DELEGATING_STEPS = tuple(name for name in views_json.AGENT_STEP_ORDER if name != "approval")
+#: A link of these kinds goes back to the delegator: the role asked is the one it leaves from.
+REPLY_KINDS = ("answers", "approves", "rejects back")
+#: The most of a quoted "no impact" line that a sentence carries.
+QUOTE_LIMIT = 500
+NOTHING_LEFT_OUT = "Nothing was left out."
+EVIDENCE_GONE = "evidence no longer present"
+
+
+def _instant(text):
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _before(first, second):
+    """Whether the time ``first`` is earlier than ``second``; false when either cannot be read."""
+
+    first, second = _instant(first), _instant(second)
+    try:
+        return first is not None and second is not None and first < second
+    except TypeError:  # one carries a zone and the other none
+        return False
+
+
+def _attempt_evidence(run_id, step, attempt, detail=""):
+    """The evidence that is one attempt of one step, or the step itself when it has none."""
+
+    base = f"/runs/{run_id}/steps/{step}"
+    number = None if attempt is None else attempt["id"]
+    return {
+        "step": step, "attempt": number, "file": None, "line": None,
+        "href": base if number is None else f"{base}?attempt={number}",
+        "label": f"Step {step}, no attempt" if number is None else f"Attempt {number} of {step}",
+        "detail": detail,
+    }
+
+
+def _no_evidence(label):
+    return {"step": None, "attempt": None, "file": None, "line": None, "href": None,
+            "label": label, "detail": ""}
+
+
+def _no_impact_line(files, role):
+    """``(name, number, line)`` of the first line holding the role id and "no impact", or ``None``."""
+
+    word = re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(role)}(?![A-Za-z0-9_-])")
+    for name in ("decisions", "plan"):
+        for number, line in enumerate(files[name][1], 1):
+            if "no impact" in line.lower() and word.search(line):
+                return name, number, line.strip()
+    return None
+
+
+def explain_omissions(store, root, workspace, run_id, flow, records):
+    """Why each step and link of one run was left out (`R-OG-77`), for every surface.
+
+    Returns ``{"links": {row number: omission}, "steps": [omission]}``. An omission is the
+    ``item``, its ``phase``, the sentence ``why`` and the ``evidence`` (step, attempt, file,
+    line, link). The 2D map, its list, the 3D view and the run analysis all read this one result.
+
+    Args:
+        store: the read-only store.
+        root: the console's state directory.
+        workspace: the console's own checkout, used when the run names no project.
+        run_id: the run.
+        flow: the declared flow.
+        records: the run's delegations, recorded or read from its transcripts.
+    """
+
+    run = store.run(run_id)
+    state, current = views.run_state(store, run_id)
+    steps = {row["name"]: row for row in store.steps(run_id)}
+    history = {name: [dict(row) for row in store.history(run_id, name)] for name in steps}
+    project = Path((run["project"] if "project" in run.keys() else None) or workspace)
+    dev = "phase" in run.keys() and run["phase"] == "dev"
+    files = ({name: views_json.evidence_lines(project, run_id, name)
+              for name in views_json.EVIDENCE_FILES} if dev else {})
+    # The plan step writes the plan file, so its absence after that step passed is a lost file.
+    plan_gone = bool(dev and files["plan"][0] == "missing"
+                     and "plan" in steps and steps["plan"]["status"] == "passed")
+    first_recorded = store.first_delegation()
+
+    def unreached(name):
+        step = steps.get(name)
+        if step is None or history[name] or step["status"] == "passed":
+            return False
+        return not (current is not None and current["name"] == name
+                    and state in ("running", "awaiting approval"))
+
+    def latest(name):
+        attempts = history.get(name)
+        return attempts[-1] if attempts else None
+
+    def never_reached(name):
+        where = current["name"] if current is not None else name
+        if state == "failed":
+            verb = "failed"
+        elif state in ("stopped", "needs inspection", "pending", "awaiting approval"):
+            verb = "stopped"
+        else:
+            verb = "is still running"
+        return (f"The step {name} was never reached: the run {verb} at {where}.",
+                _attempt_evidence(run_id, where, latest(where)))
+
+    def has_transcript(name):
+        for attempt in history[name]:
+            try:
+                if store.transcript_path(run_id, name, attempt["id"]).is_file():
+                    return True
+            except WorkflowError:
+                return True  # present but refused: it cannot be said that none exists
+        if name != "implement" or not views_json._safe_component(str(run_id)):
+            return False
+        return any(Path(root, "transcripts", run_id).glob("implement-*/*.jsonl"))
+
+    def reason(row):
+        phase = row["phase"]
+        role = row["from"] if row["kind"] in REPLY_KINDS else row["to"]
+        if phase not in DELEGATING_STEPS:
+            return (f"The phase {phase} is not a console step: the console records no "
+                    "delegation for it.", _no_evidence("Not a console step"))
+        step = steps.get(phase)
+        if unreached(phase):
+            return never_reached(phase)
+        attempt = latest(phase) if step is not None else None
+        in_phase = [r for r in records if r["phase"] == phase]
+        link = [r for r in in_phase
+                if (r["delegator"], r["target"]) == (row["from"], row["to"])]
+        asked = [r for r in in_phase if r["target"] == role]
+        related = link or asked
+        if related and all(r["outcome"] != "answered" for r in related):
+            last = related[-1]
+            made = [a for a in history.get(phase, ())
+                    if not _before(last["started"], a["started"])]
+            evidence = _attempt_evidence(run_id, phase, made[-1] if made else attempt)
+            if last["outcome"] == "failed":
+                return f"The delegation to {role} was made but failed (failed).", evidence
+            return f"The delegation to {role} was made but never answered.", evidence
+        if dev:
+            found = _no_impact_line(files, role)
+            if found:
+                name, number, line = found
+                if len(line) > QUOTE_LIMIT:
+                    line = line[:QUOTE_LIMIT] + "..."
+                path = views_json.EVIDENCE_FILES[name].format(run_id)
+                return (f'Phase dev: {role} was not consulted: "{line}".', {
+                    "step": phase, "attempt": None if attempt is None else attempt["id"],
+                    "file": path, "line": number,
+                    "href": f"/runs/{run_id}/evidence/{name}#L{number}",
+                    "label": f"Line {number} of {path}",
+                    "detail": f"step {phase}" + ("" if attempt is None
+                                                 else f", attempt {attempt['id']}"),
+                })
+        evidence = _attempt_evidence(run_id, phase, attempt)
+        if plan_gone:
+            path = views_json.EVIDENCE_FILES["plan"].format(run_id)
+            evidence = dict(_no_evidence(f"{path}: {EVIDENCE_GONE}"), step=phase,
+                            attempt=evidence["attempt"], file=path)
+        if step is None or attempt is None:
+            return NO_RECORDED_REASON, evidence
+        if (not records and first_recorded and not has_transcript(phase)
+                and _before(attempt["started"], first_recorded)):
+            return "Nothing was recorded for this attempt.", evidence
+        agent = attempt.get("agent") or run["kind"]
+        if agent in AGENT_KINDS and agent != "claude":
+            return f"The agent {agent} does not report delegations.", evidence
+        if step["status"] == "passed" and not asked:
+            if evidence["href"]:
+                count = len(in_phase)
+                evidence["detail"] = (f"{count} delegation{'' if count == 1 else 's'} reported "
+                                      f"in this step, none to {role}")
+            return f"The step {phase} passed with no delegation reported.", evidence
+        return NO_RECORDED_REASON, evidence
+
+    declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]}
+    links = {}
+    for row in flow["rows"]:
+        mine = [r for r in records
+                if (r["phase"], r["delegator"], r["target"]) == (row["phase"], row["from"], row["to"])]
+        if any(r["outcome"] == "answered" for r in mine):
+            continue
+        why, evidence = reason(row)
+        links[row["n"]] = {
+            "item": f'{row["from"]} {row["kind"]} {row["to"]}', "phase": row["phase"],
+            "key": (row["phase"], row["from"], row["to"]), "why": why, "evidence": evidence,
+            "failed": mine[-1]["outcome"] if mine else None,
+        }
+    assert all(links[n]["key"] in declared for n in links)
+    left = []
+    for name in steps:
+        if unreached(name):
+            why, evidence = never_reached(name)
+            left.append({"item": f"step {name}", "phase": name, "why": why, "evidence": evidence})
+    return {"links": links, "steps": left}
+
+
+def evidence_markup(evidence):
+    """One evidence cell: the descriptive link, or the words when there is nothing to open."""
+
+    label = _escape(evidence["label"])
+    if evidence["href"]:
+        label = f'<a href="{_escape(evidence["href"])}">{label}</a>'
+    return label + (f' <span class="evidence-detail">({_escape(evidence["detail"])})</span>'
+                    if evidence["detail"] else "")
+
+
+def omissions_table(omissions):
+    """The table "Omitted links and steps" of the run analysis (`R-OG-77.1`)."""
+
+    title = "<h3>Omitted links and steps</h3>"
+    entries = omissions["steps"] + list(omissions["links"].values())
+    if not entries:
+        return title + f"<p>{NOTHING_LEFT_OUT}</p>"
+    rows = "".join(
+        f'<tr><td data-label="Item">{_escape(entry["item"])}</td>'
+        f'<td data-label="Phase">{_escape(entry["phase"])}</td>'
+        f'<td data-label="Why" data-field="omission-why">{_escape(entry["why"])}</td>'
+        f'<td data-label="Evidence">{evidence_markup(entry["evidence"])}</td></tr>'
+        for entry in entries)
+    head = "".join(f'<th scope="col">{label}</th>' for label in ("Item", "Phase", "Why", "Evidence"))
+    return (title + f'\n<table class="omissions">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
+            + rows + "\n</tbody>\n</table>")
 
 
 def run_overlay(store, root, run_id, roles):
@@ -2944,13 +3353,28 @@ def map_legend():
     return '<ul class="legend" aria-label="Kinds of link">' + "".join(items) + "</ul>"
 
 
-def map_list(flow, classes=None, words=None):
-    """The same content as a list: one line per row of the table (`R-OG-63.3`)."""
+def map_list(flow, classes=None, words=None, reasons=None, omissions=None):
+    """The same content as a list: one line per row of the table (`R-OG-63.3`).
+
+    With a run chosen each row also says why (``reasons``), and an omitted link names its
+    evidence (``omissions``, :func:`explain_omissions`).
+    """
+
+    omitted = (omissions or {}).get("links", {})
 
     lines = []
     for row in flow["rows"]:
         overlay = (classes or {}).get(row["n"], "")
         word = (words or {}).get(overlay, "")
+        omission = omitted.get(row["n"])
+        if omission and omission["failed"]:
+            word += f' ({omission["failed"]})'
+        why = ""
+        if words is not None:
+            why = f'<td class="why"><span data-why>{_escape((reasons or {}).get(row["n"], ""))}</span>'
+            if omission:
+                why += f' <span data-evidence>{evidence_markup(omission["evidence"])}</span>'
+            why += "</td>"
         lines.append(
             f'<tr class="link{" " + overlay if overlay else ""}" data-link="{row["n"]}" '
             f'data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
@@ -2958,10 +3382,11 @@ def map_list(flow, classes=None, words=None):
             f'<td>{_escape(row["phase"])}</td><td>{_escape(row["from"])}</td>'
             f'<td>{_escape(row["kind"])}</td><td>{_escape(row["to"])}</td>'
             f'<td>{_escape(row["source"])}</td>'
-            + (f'<td>{_escape(word)}</td>' if words is not None else "") + "</tr>")
+            + (f'<td>{_escape(word)}</td>' if words is not None else "") + why + "</tr>")
     head = ("<th scope=\"col\">Phase</th><th scope=\"col\">From</th><th scope=\"col\">Link</th>"
             "<th scope=\"col\">To</th><th scope=\"col\">Declared in</th>"
-            + ('<th scope="col">In this run</th>' if words is not None else ""))
+            + ('<th scope="col">In this run</th><th scope="col">Why</th>' if words is not None
+               else ""))
     return (f'<table class="flow-list" id="flow-list">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
             + "\n".join(lines) + "\n</tbody>\n</table>")
 
@@ -2979,6 +3404,12 @@ def map_filters(flow, runs=(), chosen=None):
 
 MAP3D_LANE_ARC = 0.18
 MAP3D_DEPTH_STEP = 1.0
+#: The light of the spheres; the stylesheet colours the stops from the theme (`R-OG-76.2`).
+MAP3D_SPHERE = ('<defs><radialGradient id="sphere3" cx="0.35" cy="0.3" r="0.75">'
+                '<stop class="shine3" offset="0"/><stop class="body3" offset="0.55"/>'
+                '<stop class="edge3" offset="1"/></radialGradient></defs>')
+MAP3D_NOTE = ("Left to right: phase. Back to front: role. Height: the model the run recorded. Drag to "
+              "turn; with the graphic focused, or with Ctrl held, the wheel zooms.")
 
 
 def map_3d(flow, classes=None, models=None, reasons=None):
@@ -3015,9 +3446,10 @@ def map_3d(flow, classes=None, models=None, reasons=None):
         lane = lanes.get(row["phase"], 0)
         lanes[row["phase"]] = lane + 1
         links.append((row, lane))
-    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="-460 -300 920 600" role="group" '
+    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="0 0 920 600" role="group" tabindex="0" '
              'aria-label="3D view of the same flow: roles are nodes, links are arcs. Each node opens '
-             'its description." hidden>']
+             'its description. Arrows turn, plus and minus zoom, 0 resets." hidden>',
+             MAP3D_SPHERE]
     for (role, phase), count in nodes.items():
         x, y, z = point(role, phase)
         parts.append(
@@ -3025,7 +3457,7 @@ def map_3d(flow, classes=None, models=None, reasons=None):
             f'data-role="{_escape(role)}" data-phase="{_escape(phase)}" '
             f'data-x="{x:g}" data-y="{y:g}" data-z="{z:g}" '
             f'aria-label="{_escape(role)} in {_escape(phase)}, {count} link{"" if count == 1 else "s"}. '
-            'Open its description."><circle r="5"/>'
+            'Open its description."><circle class="ball3" r="5" fill="url(#sphere3)"/>'
             f'<text class="n3-name">{_escape(role)}</text></g>')
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
@@ -3121,7 +3553,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
         classes = counts = words = reasons = None
         shown = flow
         if overlay is not None:
-            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"])
+            omissions = overlay.get("omissions")
+            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"], omissions)
             words = {name: label for name, label in OVERLAY_WORDS.items()}
         statement = (
             f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
@@ -3130,7 +3563,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
                    f"{n} {name}" for name, n in sorted(overlay["outcomes"].items()))) + ".</p>"
                   if overlay["outcomes"] else "")
                if overlay is not None else f'<p id="run-sentence">{_escape(NO_RUN_SENTENCE)}</p>'))
-        listing = map_list(shown, classes, words)
+        listing = map_list(shown, classes, words, reasons,
+                           overlay.get("omissions") if overlay is not None else None)
         if counts:
             for number, count in counts.items():
                 if count > 1:
@@ -3144,7 +3578,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + (overlay_legend() if overlay is not None else "")
             + map_3d_controls(shown["phases"] if overlay is not None else None)
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}</div></section>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}'
+            f'<p class="card-note" data-map3d="note" hidden>{_escape(MAP3D_NOTE)}</p></div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )
@@ -3880,6 +4315,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     roles = flowmap.profile_ids(self.server.workspace)
                     overlay = run_overlay(store, self.server.root, run_id, roles)
                     if overlay is not None:
+                        if FLOW["flow"] is not None:
+                            overlay["omissions"] = explain_omissions(
+                                store, self.server.root, self.server.workspace, run_id,
+                                FLOW["flow"], overlay["records"])
                         current = views.run_state(store, run_id)[1]
                         current = current["name"] if current is not None else None
             except READ_FAILURES + (WorkflowError,):
@@ -3968,6 +4407,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
                 choices=views_json.provider_choices(self.server.root),
+                catalogues=views_json.provider_catalogues(self.server.root),
+                updates=provider_updates(self.server.root),
             ))
             return
         if target == "ollama":
@@ -4002,10 +4443,24 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                         workspace=self.server.workspace, root=self.server.root,
                     )
                 elif target == "transcript":
+                    asked = parse_query(self.path).get("attempt")
+                    if asked is not None and not (asked.isascii() and asked.isdigit()
+                                                  and len(asked) < 19):
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                     body = render_transcript_page(
                         store, params["id"], params["step"],
                         self.server.authority, self.server.verdict,
+                        attempt=None if asked is None else int(asked),
                     )
+                elif target == "evidence":
+                    body = render_evidence_page(
+                        store, params["id"], params["name"], self.server.workspace,
+                        self.server.authority, self.server.verdict,
+                    )
+                    if body is None:
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                 else:
                     body = render_questions_page(
                         store, self.server.authority, self.server.verdict
@@ -4164,6 +4619,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         body = {"code": code}
         if sentence:
             body["error"] = str(sentence)
+            # `R-OG-78.4`: a failed "Test" keeps the old list, and the card says its date.
+            if reply.get("read_at"):
+                body["read_at"] = reply["read_at"]
         else:
             # The service's own operand for the outcome, forwarded whole for the
             # keys the page reads: the count "Test" found (`R-OG-12.6`), the
@@ -4172,8 +4630,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # kind it belongs to (`R-OG-20.5`, `F13`: without `catalogue` the
             # Refresh click blanked the list it was meant to fill). A key the
             # service did not answer is absent, so a page never reads a guessed
-            # value.
-            for key in ("count", "reading", "spawned", "provider", "selected", "mode",
+            # value. "Test" also answers its list and its source (`R-OG-78.4`).
+            for key in ("models", "recommended", "source", "read_at", "count", "reading", "spawned", "provider", "selected", "mode",
                         "catalogue", "kind", "run", "phase", "plan", "consultation",
                         "preview", "project", "record"):
                 if key in reply:

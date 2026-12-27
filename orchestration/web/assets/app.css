@@ -837,6 +837,29 @@ details.card > summary {
   border-color: var(--err);
 }
 
+.card-analysis h3 { margin-block-start: var(--sp-4); }
+/* The delegation table keeps its words whole where it has the room; a narrower screen wraps
+ * them rather than cut the table off. */
+@media (min-width: 64rem) {
+  table.analysis th,
+  table.analysis td:not([data-field="analysis-why"]) { overflow-wrap: normal; }
+}
+
+/* Narrower than that, its seven headings do not fit: each delegation becomes a labelled block. */
+@media (max-width: 63.99rem) {
+  table.analysis thead { display: none; }
+  table.analysis, table.analysis tbody, table.analysis tr, table.analysis td { display: block; }
+  table.analysis tr { padding: var(--sp-2) 0; border-bottom: 1px solid var(--hairline); }
+  table.analysis td { padding: 0; border: 0; }
+  table.analysis td:nth-child(1)::before { content: "Phase: "; }
+  table.analysis td:nth-child(2)::before { content: "Delegator: "; }
+  table.analysis td:nth-child(3)::before { content: "Role: "; }
+  table.analysis td:nth-child(4)::before { content: "Started: "; }
+  table.analysis td:nth-child(5)::before { content: "Outcome: "; }
+  table.analysis td:nth-child(6)::before { content: "Source: "; }
+  table.analysis td:nth-child(7)::before { content: "Why: "; }
+}
+
 td[data-state-for] {
   display: table-cell;
 }
@@ -1408,7 +1431,7 @@ td.act {
 
 .summary dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--sp-1) var(--sp-4);
   margin: 0;
 }
@@ -1420,6 +1443,7 @@ td.act {
 .summary dd {
   margin: 0;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 /* Focus, motion. */
@@ -1856,6 +1880,14 @@ footer .version {
  * previewed, whatever the generic `button` rule otherwise sets for `display`. */
 .card-launch button[hidden] { display: none !important; }
 .card-consult fieldset { min-width: 0; }
+/* Launch at phone width: a fieldset may be narrower than its widest option or file path. */
+#launch-form fieldset, fieldset.agent-pair, fieldset.step-picker, fieldset.one-step { min-width: 0; }
+fieldset.agent-pair select, fieldset.one-step select { max-width: 100%; }
+p.catalogue { overflow-wrap: anywhere; }
+/* A model label with its mark or verdict takes the whole row of a phone. */
+@media (max-width: 40rem) {
+  fieldset.agent-pair select, fieldset.one-step select { inline-size: 100%; }
+}
 .card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
 .card-consult textarea { width: 100%; }
 .card-consult ul.checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
@@ -1899,7 +1931,10 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 .flow-list tr[hidden] { display: none; }
 @media (max-width: 40rem) {
   .map-2d, .card-map .legend { display: none; }
-  /* The list is the phone's map: one line per link, "phase: from kind to". */
+}
+/* The list stacks below 80rem: its five columns and the reason do not fit a narrower screen. */
+@media (max-width: 79.99rem) {
+  /* One line per link, "phase: from kind to": the phone's map. */
   .flow-list thead, .flow-list td:nth-child(5) { display: none; }
   .flow-list, .flow-list tbody { display: block; }
   .flow-list tr { display: block; padding: 0.4rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
@@ -1907,36 +1942,140 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
   .flow-list td { display: inline; padding: 0 0.25rem 0 0; border: 0; }
   .flow-list td:nth-child(1)::after { content: ":"; }
   .flow-list td:nth-child(3) { font-weight: 700; }
+  .flow-list td.why { display: block; }
 }
 .phase-strip { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0; margin: 0.5rem 0; }
 .phase-strip li { padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 1rem; opacity: 0.75; }
 .phase-strip li.current { opacity: 1; font-weight: 700; border-width: 3px; }
 /* v2.9.3 (R-OG-64.2): a recorded run over the declared flow. */
-.flow-map .link.unused, .flow-list tr.unused { opacity: 0.45; }
+.flow-map .link.unused { opacity: 0.45; }
+/* v2.9.6 (R-OG-77): an omitted row says why in words, so it is not faded. */
+.flow-list td.why, table.omissions td[data-field="omission-why"] { overflow-wrap: anywhere; }
+@media (min-width: 40.01rem) {
+  table.omissions td[data-label="Phase"] { overflow-wrap: normal; word-break: normal; }
+}
+@media (min-width: 80rem) {
+  .flow-list td:not(.why) { overflow-wrap: normal; word-break: normal; }
+  .flow-list td.why { min-inline-size: 18rem; }
+}
+.evidence-detail { font-size: 0.9em; }
+ol.evidence li { white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; }
+ol.evidence li:target { outline: 2px solid currentColor; }
+@media (max-width: 40rem) {
+  table.omissions, table.omissions tbody, table.omissions tr, table.omissions td { display: block; }
+  table.omissions thead { display: none; }
+  table.omissions tr { padding: 0.4rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+  table.omissions td { border: 0; padding: 0.1rem 0; }
+  table.omissions td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; }
+}
 .flow-map .link .ring, .flow-map .link .box { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
-.flow-list tr.undeclared td:last-child, .flow-list tr.used td:last-child { font-weight: 700; }
+.flow-list tr.undeclared td:nth-child(6), .flow-list tr.used td:nth-child(6) { font-weight: 700; }
 
 /* v2.9.3 (R-OG-63.4): the 3D view, beside the 2D map, which stays the default. Nothing here
  * animates: a turn is eased by the script only when motion is not reduced. */
 .map-3d-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; align-items: center; }
-.map-3d-controls [hidden] { display: none; }
-/* v2.9.4 (R-OG-69): playback of a chosen run along the existing phase axis. */
+.map-3d-controls [hidden], .map-3d [hidden] { display: none; }
+.map-3d-controls button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
 .map-3d-playback { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-.flow-3d { inline-size: 100%; block-size: auto; display: block; max-block-size: 70vh; }
+.map-3d-playback input { min-block-size: 2.75rem; }
+/* `R-OG-76`: the stage. Widths and opacities of what is drawn are attributes the script sets. */
+.flow-3d { inline-size: 100%; block-size: clamp(24rem, 72vh, 42rem); display: block;
+  touch-action: pan-y; user-select: none; cursor: grab; border: 1px solid var(--hairline);
+  border-radius: 0.5rem; background: var(--paper); }
+.flow-3d:active { cursor: grabbing; }
 .flow-3d[hidden] { display: none !important; }
 .flow-3d [hidden] { display: none; }
-.flow-3d .n3 circle { fill: currentColor; }
-.flow-3d .n3 text { fill: currentColor; }
-.flow-3d .n3:focus circle { stroke: currentColor; stroke-width: 3; }
-.flow-3d .link3 path { fill: none; stroke: var(--link, currentColor); stroke-width: 1.6; }
-.flow-3d .link3.used path { stroke-width: 3; }
-.flow-3d .link3.unused { opacity: 0.4; }
+.flow-3d .plate3 { fill: var(--surface); stroke: var(--rule); stroke-opacity: 0.5; }
+.flow-3d .rail3 { fill: none; stroke: var(--rule); stroke-opacity: 0.28; }
+.flow-3d .rail3[data-current="true"] { stroke: var(--accent); stroke-opacity: 1; stroke-width: 3; }
+.flow-3d .shadow3 { fill: light-dark(#14181d, #000000); }
+.flow-3d .drop3 { stroke: var(--muted); stroke-width: 1; }
+.flow-3d .shine3 { stop-color: color-mix(in srgb, var(--accent) 20%, #ffffff); }
+.flow-3d .body3 { stop-color: var(--accent); }
+.flow-3d .edge3 { stop-color: color-mix(in srgb, var(--accent) 45%, #000000); }
+.flow-3d .n3 { cursor: pointer; }
+.flow-3d .hit3 { fill: transparent; }
+.flow-3d .fog3 { fill: var(--paper); }
+.flow-3d .kind-consults { --link: light-dark(#2563a8, #6aaaf0); }
+.flow-3d .kind-assigns { --link: light-dark(#1d6f42, #55c98a); }
+.flow-3d .kind-answers { --link: light-dark(#7a4fa3, #bd93e6); }
+.flow-3d .kind-approves { --link: light-dark(#8a6100, #e0b23c); }
+.flow-3d .kind-rejects-back { --link: light-dark(#b3261e, #ff8078); }
+.flow-3d .n3:focus .hit3 { stroke: var(--focus); stroke-width: 3; }
+.flow-3d .arc3 { fill: none; stroke: var(--link, currentColor); stroke-linecap: butt; pointer-events: none; }
+.flow-3d .end3 { fill: var(--link, currentColor); stroke: var(--link, currentColor); stroke-width: 1; }
+.flow-3d .end3.open3 { fill: none; stroke-width: 2.2; }
+.flow-3d .arc3.d3, .flow-3d .end3.d3 { stroke: color-mix(in srgb, var(--link) 86%, var(--paper)); }
+.flow-3d .arc3.d4, .flow-3d .end3.d4 { stroke: color-mix(in srgb, var(--link) 72%, var(--paper)); }
+.flow-3d .arc3.d5, .flow-3d .end3.d5 { stroke: color-mix(in srgb, var(--link) 58%, var(--paper)); }
+.flow-3d .link3.unused { opacity: 0.45; }
 .flow-3d .link3 .ring3, .flow-3d .link3 .box3 { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-3d .labels3 text { fill: var(--ink); stroke: var(--paper); stroke-width: 3; stroke-linejoin: round;
+  paint-order: stroke; font-size: 13px; pointer-events: none; }
+.flow-3d .labels3 .phase3 { font-weight: 600; }
+.flow-3d .labels3 .phase3[data-current="true"] { fill: var(--accent); text-decoration: underline; }
+.map-3d p[data-map3d] { margin: 0.4rem 0 0; }
+.card-map[data-view="3d"] .legend { display: flex; }
 .flow-list tr[data-focus="true"] { outline: 2px solid currentColor; }
 #node-detail { margin: 0.5rem 0; }
 @media (max-width: 40rem) {
-  .map-3d, .map-3d-controls { display: none; }
+  .map-3d-controls button { flex: 1 1 7rem; }
+  .flow-3d { block-size: 34rem; }
+  .flow-3d .labels3 text { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flow-3d, .flow-3d * { transition: none; animation: none; }
+}
+
+/* The confirmation dialog: the theme's own paper, ink and boundary (`R-OG-79.2`). */
+dialog {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: var(--sp-6);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-3);
+}
+
+dialog::backdrop {
+  background: var(--ink);
+  opacity: 0.5;
+}
+
+.confirm-detail dt {
+  font-weight: 600;
+}
+
+.confirm-detail dd {
+  margin: 0 0 var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.confirm-actions [hidden],
+.confirm-detail[hidden] {
+  display: none;
+}
+
+.update-result,
+.update-note {
+  overflow-wrap: anywhere;
+}
+
+/* `R-OG-75.3`: below 40rem the local model table is a stack of labelled rows. */
+table.models .chip { white-space: normal; }
+@media (max-width: 40rem) {
+  table.models thead { display: none; }
+  table.models, table.models tbody, table.models tr, table.models td { display: block; }
+  table.models tr { border-block-end: 1px solid var(--hairline); padding-block: var(--sp-2); }
+  table.models td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ink-muted, var(--ink));
+  }
 }

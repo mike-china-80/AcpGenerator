@@ -35,6 +35,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from support.listing_stub import refresh_lists  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
@@ -268,6 +269,8 @@ class LaunchSpawnTests(unittest.TestCase):
         (self.workspace / "spec" / "flow.md").write_text("# flow\n", encoding="utf-8")
         self.root = self.workspace / "state"
         seeder.seed(self.root, runs=1, running=False, questions=False)
+        # `R-OG-80.1`: a name outside the list is refused after a refresh that does not list it.
+        refresh_lists(self, "listed-only")
 
     def spawn(self, reply):
         """A stub spawn answering ``reply`` on its first stdout line."""
@@ -790,7 +793,9 @@ class CatalogueTests(unittest.TestCase):
         body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
         for model in ("large-1", "fast-2", "flash-3"):
             with self.subTest(model=model):
-                self.assertIn(f'<option value="{model}">{model}</option>', body)
+                # `R-OG-78.5`: with a vibe catalogue and no table entry in it, the first is chosen.
+                chosen = " selected" if model == "large-1" else ""
+                self.assertIn(f'<option value="{model}"{chosen}>{model}</option>', body)
         self.assertIn("2026-12-09T10:00:00Z", body, "the reading states its time")
         self.assertEqual(body.count('<select id="model-'), 6, "one list per step and the form's own")
 
@@ -836,7 +841,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(second["route"], "/api/catalogue/codex/action")
         first = bindings["plan"]
         self.assertEqual(first["agent"], "vibe")
-        self.assertEqual(first["models"], ["large-1", "fast-2", "mistral-large-latest"])
+        # `R-OG-78.5`: vibe's catalogue carries its own default, so the table entry is not added.
+        self.assertEqual(first["models"], ["large-1", "fast-2"])
         self.assertIn("2026-12-09T10:00:00Z", first["note"])
         self.assertEqual(len({row["agent"] for row in bindings.values()}), 2,
                          "the two agents the form offers are both in use")
@@ -1079,11 +1085,13 @@ class CatalogueTests(unittest.TestCase):
         import tempfile as temp
 
         with temp.TemporaryDirectory() as home:
-            target = Path(home) / ".vibe" / "config.json"
+            target = Path(home) / ".qwen" / "settings.json"
             target.parent.mkdir(parents=True)
             target.write_text(json.dumps({"models": ["cfg-1", {"id": "cfg-2"}]}), encoding="utf-8")
-            self.assertEqual(bridge.config_models("vibe", home=home), ["cfg-1", "cfg-2"])
-        self.assertEqual(bridge.config_models("vibe", home="/nonexistent-home"), [])
+            with mock.patch.object(bridge.subprocess, "Popen", side_effect=AssertionError("spawn")):
+                reading = bridge.read_model_file("qwen", home)
+            self.assertEqual(reading.models, ["cfg-1", "cfg-2"])
+        self.assertEqual(bridge.read_model_file("qwen", "/nonexistent-home").models, [])
 
 
 class ListingChildTests(unittest.TestCase):

@@ -41,7 +41,14 @@ python -m orchestration start RUN_ID
 Replace `RUN_ID` with the ID printed by `create`. The step sequence is `plan`,
 `plan-review`, `approval`, `implement`, `review`, `validate`. The console pauses
 at `approval`: only the operator approves the reviewed plan. Every step runs
-read-only except `implement`, which gets workspace-write access.
+read-only except `implement`, which gets workspace-write access. In a read-only
+step, a permission request of `agy`, `vibe` or `ollama` is refused (`R-OG-73.9`).
+
+Ctrl+C or Ctrl+Break stops the run at the current step, is never retried and
+prints the command that continues it. On the web page, "Measure" (`/ollama`)
+says whether a local model can hold a step, "Test" (`/providers`) reads a
+provider's models and can update its client after a confirmation, and a run page
+lists under "Omitted links and steps" why each link or step was left out.
 
 - `status RUN_ID --watch` monitors the active step in a second terminal.
 - `stop RUN_ID` requests a stop; the active turn is interrupted over ACP

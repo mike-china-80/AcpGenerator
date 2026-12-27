@@ -309,7 +309,7 @@ class ReferenceScanTests(unittest.TestCase):
         patterns = [row[0] for row in server.ROUTE_TABLE if row[2].startswith("page")]
         self.assertTrue(patterns)
         for pattern in patterns:
-            path = pattern.replace("{id}", self.run_id)
+            path = pattern.replace("{id}", self.run_id).replace("{name}", "plan")
             _status, _headers, body = self.running.get(path)
             for reference in references(body):
                 with self.subTest(document=path, reference=reference):
@@ -368,13 +368,14 @@ class ScriptDisciplineTests(unittest.TestCase):
                 self.assertNotIn(forbidden, SCRIPT)
 
     def test_the_refresh_moves_no_focus(self):
-        """`.focus(` belongs to the confirmation, which must return it (`R-OG-8.1`)."""
+        """`.focus(` belongs to the confirmation, which must return it (`R-OG-8.1`), and to the
+        3D view, which keeps the focus of a node it redraws and takes it on Esc (`R-OG-76.4`)."""
 
         refresh = SCRIPT.split("function refresh()", 1)[1].split("function start()", 1)[0]
         self.assertNotIn(".focus(", refresh)
         self.assertIn("trigger.focus();", SCRIPT)
         self.assertIn("cancel.focus();", SCRIPT, "the safe choice takes the focus")
-        self.assertEqual(SCRIPT.count(".focus("), 3)
+        self.assertEqual(SCRIPT.count(".focus("), 5)
 
 
 class ServedMarkupTests(unittest.TestCase):

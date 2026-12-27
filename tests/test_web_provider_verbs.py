@@ -195,7 +195,7 @@ class ModeVerbTests(ProviderVerbFixture):
         self.assertEqual(stored["mode"], "api_key")
         self.assertEqual(self.audit_actions(), ["provider:mode"])
         self.assertEqual(self.card("anthropic")["auth"], "api_key")
-        self.assertIn("Authentication api_key.", self.body())
+        self.assertIn("Authentication: api_key.", self.body())
 
     def test_the_subscription_mode_is_stored_too(self):
         """`F20`: the served page renders the change, not only the projection."""
@@ -209,8 +209,8 @@ class ModeVerbTests(ProviderVerbFixture):
         self.assertEqual(len(self.audit_actions()), 1)
         after = self.body()
         self.assertNotEqual(before, after, "the served card renders the stored mode")
-        self.assertIn("Authentication subscription.", after)
-        self.assertIn("Authentication api_key.", before)
+        self.assertIn("Authentication: subscription.", after)
+        self.assertIn("Authentication: api_key.", before)
 
     def test_a_subscription_only_cli_refuses_the_key_mode(self):
         reply = self.ask(provider="openai", verb="mode", mode="api_key")
@@ -241,32 +241,21 @@ class ModeVerbTests(ProviderVerbFixture):
 class TestVerbTests(ProviderVerbFixture):
     """`R-OG-12.6`: "Test" reports the count, and one sentence when nothing answers."""
 
+    def ask_test(self, outcome, models=None):
+        with mock.patch.object(bridge, "listing_reading", return_value=(models, 0, outcome)), \
+                mock.patch.object(bridge, "spawnable_executable", return_value=sys.executable):
+            return self.ask(provider="anthropic", verb="test")
+
     def test_three_models_answer_three_and_write_no_choice(self):
-        spawn = StubSpawn(b"opus\nsonnet\nhaiku\n", 0)
-        reply = bridge.handle(
-            self.root,
-            {"action": "provider", "provider": "anthropic", "verb": "test", "confirm": True},
-            workspace=self.workspace, spawn=spawn,
-        )
+        reply = self.ask_test(bridge.LISTING_ANSWERED, ["opus", "sonnet", "haiku"])
         self.assertEqual(reply["code"], bridge.OK, reply)
         self.assertEqual(reply["count"], 3)
-        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
-        self.assertEqual(
-            spawn.calls[0][0], [sys.executable] + command[1:],
-            "`F16`: the resolved executable, then the command's own operands",
-        )
         self.assertEqual(self.audit_actions(), [], "a read writes no row")
         self.assertFalse(views_json.selection_path(self.root).exists())
 
     def test_a_missing_cli_answers_no_value_with_one_sentence(self):
-        spawn = StubSpawn(error=OSError("absent"))
-        reply = bridge.handle(
-            self.root,
-            {"action": "provider", "provider": "anthropic", "verb": "test", "confirm": True},
-            workspace=self.workspace, spawn=spawn,
-        )
+        reply = self.ask_test(bridge.LISTING_FAILED)
         self.assertEqual(reply["code"], bridge.NO_VALUE)
-        self.assertEqual(reply["reason"], bridge.REFUSAL_NO_PROVIDER_CLI)
         self.assertEqual(len(reply["reason"].splitlines()), 1)
         self.assertIsNone(PATH_SHAPED.search(reply["reason"]))
 

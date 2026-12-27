@@ -117,11 +117,44 @@ class PlaybackOverRunTests(unittest.TestCase):
         self.assertIn('class="ring3"', body)
         self.assertIn('class="box3"', body)
 
-    def test_the_640px_hide_rule_is_unchanged(self):
-        """R-OG-69.7: the sub-640px hide rule for the whole 3D view, playback included."""
+    def test_the_3d_view_is_offered_below_640px_too(self):
+        """R-OG-69.7 as amended by R-OG-76.6: no rule hides the 3D view on a narrow screen."""
 
         css = (REPO_ROOT / "orchestration" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
-        self.assertIn(".map-3d, .map-3d-controls { display: none; }", css)
+        self.assertNotIn(".map-3d, .map-3d-controls { display: none; }", css)
+
+
+class StageTests(unittest.TestCase):
+    """What the server, the stylesheet and the script owe the 3D view (`R-OG-76`), offline.
+
+    Depth, labels and input are drawn and read by the browser; they are checked there (task note).
+    """
+
+    def setUp(self):
+        assets = REPO_ROOT / "orchestration" / "web" / "assets"
+        self.css = (assets / "app.css").read_text(encoding="utf-8")
+        self.script = (assets / "app.js").read_text(encoding="utf-8")
+        flow = {"phases": ["plan", "implement"], "roles": ["team_lead", "developer"], "rows": [
+            {"n": 1, "phase": "plan", "from": "team_lead", "to": "developer", "kind": "assigns",
+             "source": "AGENTS.md"}]}
+        self.markup = server.map_3d(flow)
+
+    def test_the_stage_is_focusable_lit_from_a_gradient_and_holds_no_inline_style(self):
+        self.assertIn('tabindex="0"', self.markup)
+        self.assertIn('<radialGradient id="sphere3"', self.markup)
+        for part in (self.markup, server.map_3d_controls(["plan"])):
+            self.assertNotIn("style=", part)
+            self.assertNotIn("http", part)
+        self.assertNotRegex(self.script, r"\.style\b|setAttribute\(\"style\"")
+
+    def test_the_colours_come_from_the_theme_and_a_vertical_swipe_stays_with_the_page(self):
+        for rule in (".flow-3d .shine3", "touch-action: pan-y", ".flow-3d .fog3 { fill: var(--paper); }",
+                     "min-block-size: 2.75rem", ".flow-3d .labels3 text"):
+            self.assertIn(rule, self.css)
+
+    def test_the_wheel_zooms_only_when_focused_or_with_ctrl(self):
+        self.assertIn("if (!event.ctrlKey && !scene.contains(document.activeElement)) { return; }",
+                      self.script)
 
 
 class ScriptCompositionTests(unittest.TestCase):

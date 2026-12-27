@@ -1,0 +1,19 @@
+{
+  "id": 3,
+  "result": {
+    "account": {
+      "status": "signed_in",
+      "plan": {
+        "kind": "chat",
+        "name": "PRO",
+        "title": "Vibe Pro"
+      },
+      "budget": {
+        "usagePercentage": 0.0,
+        "resetAt": "2027-01-01T00:00:00Z",
+        "paygEnabled": false
+      },
+      "organizationId": "sentinel-identity-4711"
+    }
+  }
+}

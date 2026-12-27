@@ -47,6 +47,7 @@ DOCUMENTS = (
     ("/", "Runs", True),  # v2.9.2 (R-OG-54.3): the page is titled `Runs`
     ("/runs/{id}", "Run detail", True),
     ("/runs/{id}/steps/{step}", "Step transcript", False),
+    ("/runs/{id}/evidence/{name}", "Run evidence", False),
     ("/questions", "Open questions", True),
     ("/profiles", "Role profiles", False),
     ("/profiles/{id}", "Role profile", False),
@@ -98,7 +99,7 @@ def fill(pattern, run_id):
 
     return (
         pattern.replace("{id}", "developer" if pattern.startswith("/profiles/") else run_id)
-        .replace("{step}", "plan")
+        .replace("{step}", "plan").replace("{name}", "plan")
     )
 
 
@@ -121,7 +122,7 @@ class DocumentMatrixTests(unittest.TestCase):
         return path, body
 
     def test_the_matrix_has_one_row_per_page_route(self):
-        self.assertEqual(len(DOCUMENTS), 12)
+        self.assertEqual(len(DOCUMENTS), 13)
         self.assertGreaterEqual(len(live_documents()), 1)
         self.assertEqual(sorted(page_rows()), sorted(row[0] for row in live_documents()))
 
@@ -700,7 +701,9 @@ class TableParityTests(unittest.TestCase):
     def test_the_run_page_names_the_pair_under_its_own_header(self):
         _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
         self.assertIn('<th scope="col">Agent and model</th>', body)
-        self.assertEqual(body.count('<th scope="col">'), 7, "one header per step column")
+        # The steps card only: the analysis section has its own tables (`R-OG-77.1`).
+        steps = body.split('class="card card-steps"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(steps.count('<th scope="col">'), 7, "one header per step column")
         self.assertIn(f'data-choice-for="{self.run_id}/', body)
 
     def test_a_header_removed_from_the_same_page_reddens_the_scan(self):

@@ -76,6 +76,14 @@ def rows(db, run_id):
         " WHERE run_id = ? ORDER BY id", (str(run_id),))]
 
 
+def first_recorded(db):
+    """The start of the store's oldest delegation recorded while a step ran, or ``None``."""
+
+    if not has_table(db):
+        return None
+    return db.execute("SELECT MIN(started) FROM delegations WHERE source = 'recorded'").fetchone()[0]
+
+
 def identify(arguments, roles):
     """The role a delegation went to, from the tool call's own fields, else ``unidentified``.
 

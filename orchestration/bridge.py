@@ -64,6 +64,7 @@ import http.client
 import json
 import os
 import re
+import secrets
 import socket
 import stat
 import struct
@@ -74,20 +75,31 @@ import threading
 import time
 from contextlib import ExitStack
 from pathlib import Path
+from typing import NamedTuple
 
 from . import parallel, projects, textsafe
+from .acp import client_environment
+from .control import run_bounded, updater_environment
 from .backends import (
     CATALOGUE_KINDS,
     CATALOGUE_VERSION,
     LAUNCH_STEPS,
     catalogue_models,
     catalogue_path,
-    model_selection_refusal,
     read_catalogue,
+    OllamaAcp,
+    agent_server_command,
+    parse_outcome,
 )
 from .state import (
-    CHOICE_PATTERN, Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of,
-    token_prefix,
+    REFUSAL_LAUNCH_DURING_UPDATE,
+    REFUSAL_UPDATE_ACTIVE,
+    client_update_running,
+    reserve_client_update,
+    work_is_active,
+    CHOICE_PATTERN, Store, WorkflowError, refuse_local_role_pairs, resolve_choices,
+    resolve_role_choices, roles_of,
+    token_prefix, validate_choice,
 )
 from .web import gate, reader, views_json
 
@@ -248,12 +260,17 @@ PROVIDER_DATA_FILES = {
     "kimi": ".kimi/usage.json",
 }
 
-#: The model-listing argv of each CLI, for `R-OG-12.6`'s "Test". The executable is
-#: the shared literal, so the card that reads "installed" and the child that counts
-#: the models name the same client (`F18`).
-PROVIDER_MODEL_COMMANDS = {
-    slug: (views_json.PROVIDER_EXECUTABLES[slug], "models") for slug in PROVIDERS
+#: The catalogue "Test" reads for each provider (`R-OG-78.1`): the agent kind of its client.
+PROVIDER_CATALOGUE_KINDS = {
+    **{provider: kind for kind, provider in views_json.AGENT_PROVIDER.items()},
+    "openrouter": "opencode", "qwen": "qwen", "kimi": "kimi",
 }
+#: What a failed listing is named by; a file reader names its own file (`R-OG-78.4`).
+LISTING_SOURCE_NAMES = {"claude": "claude model listing", "agy": "agy acp", "opencode": "opencode models"}
+#: The providers whose client no agent of this console drives, and what their card says.
+NO_AGENT_PROVIDERS = ("openrouter", "qwen", "kimi")
+REFUSAL_NOT_INSTALLED = "Not installed."
+REFUSAL_NO_MODEL_SOURCE = "no agent; no verified model source; nothing stored"
 
 #: One default model per provider (`R-OG-67.1`), declared once and never duplicated per page.
 #: Keyed by the same seven names as :data:`PROVIDERS`. A name here is a default, not a claim
@@ -329,11 +346,10 @@ USAGE_STAMP_VERSION = 1
 #: One agent's measured model catalogue, read back from the layout
 #: :mod:`orchestration.backends` states once (`R-OG-20.5`, `S1-53`): this module is
 #: the only writer, and the console is a reader.
-#: The two sources of a catalogue, in the clause's own order: the agent's listing
-#: command, then its configuration on this machine. `NO_CATALOGUE` means neither
-#: answered, and the field then offers that agent's default and its reason.
+#: A catalogue comes from the agent's listing command, or from the file the agent keeps its
+#: models in (:data:`AGENT_MODEL_FILES`), whose path is then the source. `NO_CATALOGUE` means
+#: none answered, and the field then offers that agent's default and its reason.
 CATALOGUE_SOURCE_LISTING = "listing command"
-CATALOGUE_SOURCE_CONFIG = "agent configuration"
 NO_CATALOGUE = "no catalogue read"
 REFUSAL_NO_CATALOGUE = "This agent's model catalogue could not be read on this machine."
 #: A catalogue kind outside the closed set, in one sentence that echoes no operand
@@ -348,17 +364,16 @@ AGENT_MODEL_COMMANDS = {
 #: A listing child is bounded like a status command: one constant argv, no stdin,
 #: the minimal environment, and a wait that ends it.
 CATALOGUE_TIMEOUT_SECONDS = 10.0
-#: The configuration files an agent keeps its models in, by kind (`R-OG-20.5`'s
-#: "its configuration" limb). Read on load, never executed: no egress.
+#: The one fixed file each of these agents keeps its models in (`R-OG-78.1`, `R-OG-78.2`):
+#: no other file is opened, none of them is a credential file, and no command is started.
 AGENT_MODEL_FILES = {
-    "vibe": (".vibe", "config.json"),
-    "claude": (".claude", "settings.json"),
-    "codex": (".codex", "config.json"),
+    "vibe": (".vibe", "model_catalog_cache.json"),
+    "codex": (".codex", "models_cache.json"),
     "qwen": (".qwen", "settings.json"),
     "kimi": (".kimi", "config.json"),
-    "opencode": (".config", "opencode", "opencode.json"),
-    "antigravity": (".antigravity", "config.json"),
 }
+#: The largest model file a reader takes; the codex cache is under 200 KiB.
+MODEL_FILE_LIMIT = 2 * 1024 * 1024
 
 #: A status command is bounded: a CLI that never answers is killed and the card
 #: says so (`R-OG-17.3`), never a probe that holds the service.
@@ -408,8 +423,9 @@ OLLAMA_HOST = "127.0.0.1"
 OLLAMA_PORT = 11434
 OLLAMA_MODEL_VERBS = ("measure", "download", "uninstall")
 OLLAMA_MEASUREMENTS = "ollama"
-OLLAMA_AGENT_VERDICT = "native tools: agent runs through OpenCode"
-OLLAMA_DISCUSSION_VERDICT = "text only: Discussions only"
+#: The time the second probe of "Measure" gives one real turn (`R-OG-75.2`).
+PROBE_TURN_SECONDS = 600.0
+PROBE_FILE = "notes.txt"
 
 #: What a probe that may leave the machine is allowed to reach (`R-A-59`, `RS-259`).
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
@@ -921,27 +937,66 @@ def _gzip_into(source, archive):
         os.fsync(raw.fileno())
 
 
+#: One refresh of one agent's catalogue at a time in this process (`R-OG-80.5`).
+_REFRESH_LOCKS = {kind: threading.Lock() for kind in CATALOGUE_KINDS}
+
+
+def judge_model(root, kind, model):
+    """``(refusal, warning)`` for one model on one agent (`R-OG-80.1` to `80.3`), both ``""`` if known.
+
+    The one judgement of Launch, `create`, a step's start and Consult. A model outside the stored
+    catalogue and the provider's default is judged again after one refresh, from listing sources
+    only. Still absent after a successful refresh, it is refused; when the refresh is impossible
+    nothing is established, so it is not refused and the warning says why.
+    """
+
+    if not model or kind not in CATALOGUE_KINDS or model in views_json.model_choices(root, kind):
+        return "", ""
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True)
+    if model in views_json.model_choices(root, kind):
+        return "", ""
+    listed = f"source {payload['source']}, read {payload['read_at'] or 'never'}"
+    if payload["reason"]:
+        return "", (f"Warning: the catalogue of {kind} ({listed}) does not list {model} and could "
+                    f"not be refreshed: {payload['reason'].rstrip('.')}. The step starts.")
+    return f"The model {model} is not in the {kind} catalogue ({listed}).", ""
+
+
+def run_model_refusal(root, kind, model):
+    """``""``, or why ``model`` of agent ``kind`` may not run a step (`R-OG-75.4`).
+
+    Only a local model judged `Discussions only` is barred. With no model named the local
+    agent takes the first installed one (`R-OG-73.2`), so that one is judged.
+    """
+
+    if kind != "ollama":
+        return ""
+    if not model:
+        rows = (ollama_probe() or {}).get("models") or []
+        if not rows:
+            return ""  # the step itself says that Ollama did not answer
+        model = rows[0]["name"]
+    if views_json.local_verdicts(root, [model])[model] != views_json.VERDICT_DISCUSSION:
+        return ""
+    return (f"The model {model} is judged {views_json.VERDICT_DISCUSSION} and cannot be "
+            "selected for a run.")
+
+
 def catalogue_refusal(root, choices, role_choices=None):
-    """The first model outside the list this agent may be given, or ``""`` (`R-OG-20.5`, `R-OG-67.3`).
+    """The first model refused for the agent it is paired with, or ``""`` (`R-OG-67.3`, `R-OG-80`).
 
     A pair that names no model chooses nothing. A pair that names a model and no
     agent names no catalogue to check it against, so nothing is refused here - the
-    agent's own attempt-start refusal covers that case. The list a model is checked
-    against is :func:`orchestration.web.views_json.model_choices`'s own: the
-    measured catalogue (`RS-265`: *not measured* is never *nothing available*)
-    together with the agent's provider's default model (`R-OG-67.1`) - the same
-    function the three pickers render from, so Launch, a per-step picker and
-    Consult (`consult.catalogue_refusal_for`) share one refusal path and message
-    shape (`R-OG-67.4`) rather than each re-deriving the list.
+    step's start covers that case.
     """
 
     pairs = list((choices or {}).values()) + list((role_choices or {}).values())
     for agent, model in pairs:
-        if not model or not agent:
-            continue
-        listing = views_json.model_choices(root, agent)
-        if listing and model not in listing:
-            return model_selection_refusal(agent, model)
+        if agent:
+            refusal = judge_model(root, agent, model)[0] or run_model_refusal(root, agent, model)
+            if refusal:
+                return refusal
     return ""
 
 
@@ -955,6 +1010,8 @@ def launch(root, request, workspace, spawn=None):
     waits on the child (`R-OG-11.3`).
     """
 
+    if client_update_running(root):
+        return {"code": DECLINED, "reason": REFUSAL_LAUNCH_DURING_UPDATE}
     phase = request.get("phase", "dev")
     if phase not in ("dev", "prod"):
         return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
@@ -974,6 +1031,7 @@ def launch(root, request, workspace, spawn=None):
         # profiles this workspace carries - an unknown role is refused here rather
         # than stored and ignored.
         role_choices = resolve_role_choices(request.get("roles"), roles_of(workspace))
+        refuse_local_role_pairs(None, choices, role_choices)
     except WorkflowError as exc:
         return {"code": BAD_REQUEST, "reason": str(exc)}
     # `R-OG-20.5`: the field accepts no value outside the agent's measured
@@ -1043,6 +1101,9 @@ def launch(root, request, workspace, spawn=None):
     for step, (agent, model) in choices.items():
         if agent or model:
             argv.extend(["--choice", f"{step}:{agent or ''}:{model or ''}"])
+    # `R-OG-20.6`/`R-OG-20.7`: a role's pair reaches the run as the command line's own option.
+    for role, (agent, model) in role_choices.items():
+        argv.extend(["--role", f"{role}:{agent or ''}:{model or ''}"])
     environment = _environment()
     try:
         child = spawn(
@@ -1123,6 +1184,8 @@ def consult_action(root, request, workspace, spawn=None):
             return {"code": OK, "plan": {k: listed[k] for k in
                                          ("agent", "model", "provider", "items", "digest", "summary")}}
         if verb == "send":
+            if client_update_running(root):
+                return {"code": DECLINED, "reason": REFUSAL_LAUNCH_DURING_UPDATE}
             authority = request.get("authority")
             if not isinstance(authority, str) or not consult.AUTHORITY_PATTERN.match(authority):
                 return {"code": BAD_REQUEST, "reason": consult.REFUSAL_AUTHORITY}
@@ -1531,12 +1594,22 @@ def parse_vibe(reply):
 
     result = reply.get("result") if isinstance(reply, dict) else None
     account = result.get("account") if isinstance(result, dict) else None
-    budget = account.get("budget") if isinstance(account, dict) else None
+    account = account if isinstance(account, dict) else {}
+    budget = account.get("budget")
+    plan = account.get("plan") if isinstance(account.get("plan"), dict) else {}
+    title = plan.get("title") or plan.get("name")
+    payg = budget.get("paygEnabled") if isinstance(budget, dict) else None
+    # `R-OG-78.6`: the plan and pay-as-you-go state, when the server reports them. No
+    # identity field of the account is read.
+    stated = {
+        "plan": title[:80] if isinstance(title, str) else "",
+        "payg": ("on" if payg else "off") if isinstance(payg, bool) else "",
+    }
     if not isinstance(budget, dict):
-        return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."]}
+        return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."], **stated}
     used = budget.get("usagePercentage")
     if isinstance(used, bool) or not isinstance(used, (int, float)):
-        return {"windows": [], "notices": []}
+        return {"windows": [], "notices": [], **stated}
     reset = budget.get("resetAt")
     return {"windows": [{
         "name": "Monthly allowance",
@@ -1545,7 +1618,7 @@ def parse_vibe(reply):
         "reset_at": reset if isinstance(reset, str) else "",
         "exhausted": False,
         "refused": "",
-    }], "notices": []}
+    }], "notices": [], **stated}
 
 
 class _RpcChild:
@@ -1567,7 +1640,7 @@ class _RpcChild:
         try:
             self.child = spawn(
                 list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, env=_environment(),
+                stderr=subprocess.DEVNULL, env=client_environment(_environment()),
             )
         except OSError:
             self.child = None
@@ -1836,7 +1909,8 @@ def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, int
     key = (host, port)
     clock = time.monotonic() if now is None else float(now)
     remembered = _PROBE_MEMORY.get(key)
-    if remembered is not None and clock - remembered[0] < gap:
+    # An entry stamped later than this clock is not fresh: a caller's ``now`` may run behind.
+    if remembered is not None and 0 <= clock - remembered[0] < gap:
         return remembered[1]
     version = loopback_json(port, "/api/version", host=host, timeout=wait)
     result = None
@@ -1912,7 +1986,7 @@ def _cli_child(slug, arguments, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, reso
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None
@@ -1985,6 +2059,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
     )
     status = cli_reading(slug, spawn=spawn, timeout=timeout, resolve=resolve, now=when)
     version = cli_version(slug, spawn=spawn, timeout=timeout, resolve=resolve)
+    account = {key: status.get(key, "") for key in ("plan", "payg")}
     sources = (
         (SOURCE_CLI, status["windows"]),
         (SOURCE_DISK, disk_reading(slug, home=home)),
@@ -2006,6 +2081,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
                 "notices": status["notices"] if source == SOURCE_CLI else [],
                 "cli_version": version,
                 "reason": "",
+                **account,
             }
     return {
         "version": READING_VERSION,
@@ -2016,6 +2092,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
         "notices": status["notices"],
         "cli_version": version,
         "reason": REFUSAL_NO_READING,
+        **account,
     }
 
 
@@ -2104,7 +2181,9 @@ def probe_usage(root, request, spawn=None, home=None, interface=None,
     clock = time.time() if now is None else float(now)
     if not confirmed:
         last = _last_read(root, slug)
-        if last is not None and clock - last < USAGE_INTERVAL_SECONDS:
+        # A load never starts a client that is being replaced (`R-OG-79`).
+        if client_update_running(root) or (
+                last is not None and clock - last < USAGE_INTERVAL_SECONDS):
             reading = _reading_payload(root, slug)
             if reading is not None:
                 return {
@@ -2153,28 +2232,87 @@ def _reading_payload(root, slug):
     return payload if isinstance(payload.get("windows"), list) else None
 
 
-def count_models(text):
-    """The number of model names a listing report carries (`R-OG-12.6`)."""
+class ModelFile(NamedTuple):
+    """One agent's model file read: its names, or ``failure`` naming the file and the reason."""
 
-    return len([line for line in str(text).splitlines() if line.strip()])
+    models: list
+    recommended: list
+    source: str
+    failure: str
 
 
-def config_models(kind, home=None):
-    """The models an agent's own configuration names, read and never executed.
+def read_model_file(kind, home=None):
+    """The models named by ``kind``'s own file (`R-OG-78.1` to `R-OG-78.3`), read, never executed.
 
-    `R-OG-20.5`'s second form: the catalogue the CLI keeps on this machine. A file
-    that is absent or unparsable names nothing, which is not an error - the listing
-    command has already been tried.
+    Only names of the syntax an operator may type are kept (`R-OG-67.5`), each once. The source
+    carries the date the client stored its list, when the file says one. No other field of the
+    file is returned, so no identity or account value leaves this function.
     """
 
-    relative = AGENT_MODEL_FILES.get(kind)
-    if relative is None:
-        return []
-    base = Path(home) if home else Path.home()
+    relative = AGENT_MODEL_FILES[kind]
+    label = "~/" + "/".join(relative)
+
+    def failed(reason):
+        return ModelFile([], [], label, f"{label} {reason}.")
+
+    path = (Path(home) if home else Path.home()).joinpath(*relative)
     try:
-        payload = json.loads((base.joinpath(*relative)).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return failed("is not a file")
+        with path.open("rb") as handle:
+            data = handle.read(MODEL_FILE_LIMIT + 1)
+    except FileNotFoundError:
+        return failed("was not found")
+    except OSError:
+        return failed("could not be read")
+    if len(data) > MODEL_FILE_LIMIT:
+        return failed("is too large and was not read")
+    try:
+        payload = json.loads(data.decode("utf-8"))
+        names, recommended, dated = _MODEL_FILE_READERS.get(kind, _named_models)(payload)
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, OverflowError,
+            RecursionError):
+        return failed("is not a readable model list")
+    names = list(dict.fromkeys(name for name in names if _model_name(name)))
+    if not names:
+        return failed("names no model")
+    source = f"{label} (dated {dated})" if dated else label
+    return ModelFile(names, [name for name in names if name in recommended], source, "")
+
+
+def _model_name(value):
+    try:
+        return isinstance(value, str) and validate_choice(value) is not None
+    except WorkflowError:
+        return False
+
+
+def _vibe_models(payload):
+    """The newest entry of vibe's cache, by id: the aliases are never offered (`R-OG-78.3`)."""
+
+    entry = max(
+        (item for item in payload.values() if isinstance(item, dict)),
+        key=lambda item: item.get("stored_at_timestamp") or 0,
+    )
+    models = [model for model in entry["payload"]["models"] if isinstance(model, dict)]
+    recommended = [model.get("id") for model in models if model.get("recommended") is True]
+    stamp = entry.get("stored_at_timestamp")
+    dated = (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp))
+             if isinstance(stamp, (int, float)) else "")
+    return [model.get("id") for model in models], recommended, dated
+
+
+def _codex_models(payload):
+    models = [model.get("slug") for model in payload["models"]
+              if isinstance(model, dict) and model.get("visibility") == "list"]
+    fetched = payload.get("fetched_at")
+    matched = isinstance(fetched, str) and re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", fetched)
+    return models, [], matched.group(0) + "Z" if matched else ""
+
+
+def _named_models(payload):
+    """The entries of every ``models`` list of a settings file (qwen, kimi)."""
+
     found = []
 
     def walk(node):
@@ -2182,19 +2320,17 @@ def config_models(kind, home=None):
             models = node.get("models")
             if isinstance(models, list):
                 for entry in models:
-                    if isinstance(entry, str) and entry.strip():
-                        found.append(entry.strip())
-                    elif isinstance(entry, dict) and entry.get("id"):
-                        found.append(str(entry["id"]))
-            for value in node.values():
-                if isinstance(value, (dict, list)):
-                    walk(value)
-        elif isinstance(node, list):
+                    found.append(entry.get("id") if isinstance(entry, dict) else entry)
+            node = list(node.values())
+        if isinstance(node, list):
             for value in node:
                 walk(value)
 
     walk(payload)
-    return found
+    return found, [], ""
+
+
+_MODEL_FILE_READERS = {"vibe": _vibe_models, "codex": _codex_models}
 
 
 #: `R-A-62`: the listing child is resolved to an absolute executable before it is
@@ -2362,7 +2498,7 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None, None, LISTING_FAILED
@@ -2499,7 +2635,7 @@ def _claude_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resol
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None, None, LISTING_FAILED
@@ -2538,10 +2674,9 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
                     resolve=None):
     """One agent's catalogue: measured by the service, never by a render.
 
-    A load reads the stored catalogue and, absent one, measures it from the files
-    the agent keeps here - no child, no egress. An explicit Refresh runs the one
-    verified listing command and writes the result; a kind with no listing command
-    is not spawned at all and its catalogue states the reason instead.
+    A load reads the stored catalogue and, absent one, measures it. A kind of
+    :data:`AGENT_MODEL_FILES` is read from its file, with no child and no egress;
+    the others run their listing command, and a kind with neither states the reason.
 
     `R-A-62`: the child's exit status is recorded beside the reading time, and a
     child that failed writes no model list - the previous catalogue stands and the
@@ -2549,48 +2684,49 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
 
     `F14`: "a read that failed writes no partial catalogue" holds for the **whole**
     class, so the outcome of the attempt decides, not the mere absence of a list. A
-    non-zero status, a child that never answered, an unresolvable executable and an
-    answer with no model in it all keep the stored measurement (with its reading
-    time) and record why; only a listing that answered, or the agent's own config
-    file as the clause's second form, writes a catalogue.
+    non-zero status, a child that never answered, an unresolvable executable, an
+    unreadable file and an answer with no model in it all keep the stored measurement
+    (with its reading time) and record why.
     """
 
     previous = read_catalogue(root, kind)
     if not refresh and previous is not None:
         return previous
-    models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
-    if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_TIMEOUT, LISTING_EMPTY,
-                   LISTING_UNRESOLVED):
-        # `F23`: one sentence per outcome. Only an answer naming no model says the
-        # agent answered nothing; a child that never answered says that instead.
-        reason = {
-            LISTING_STATUS: REFUSAL_LISTING_FAILED.format(status=status),
-            LISTING_UNRESOLVED: REFUSAL_LISTING_UNRESOLVED,
-            LISTING_FAILED: REFUSAL_LISTING_NOT_STARTED,
-            LISTING_TIMEOUT: REFUSAL_LISTING_TIMEOUT,
-            LISTING_EMPTY: REFUSAL_LISTING_EMPTY,
-        }[outcome]
-        return _kept_catalogue(root, kind, previous, status, reason)
-    source = CATALOGUE_SOURCE_LISTING
-    reason = ""
-    if models is None:
-        models = config_models(kind, home=home)
-        source = CATALOGUE_SOURCE_CONFIG
+    status, recommended = None, []
+    if kind in AGENT_MODEL_FILES:
+        reading = read_model_file(kind, home=home)
+        if reading.failure:
+            return _kept_catalogue(root, kind, previous, status, reading.failure)
+        models, recommended, source = reading.models, reading.recommended, reading.source
+    else:
+        models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
+        if outcome != LISTING_ANSWERED:
+            # `F23`: one sentence per outcome. Only an answer naming no model says the
+            # agent answered nothing; a child that never answered says that instead.
+            reason = {
+                LISTING_STATUS: REFUSAL_LISTING_FAILED.format(status=status),
+                LISTING_UNRESOLVED: REFUSAL_LISTING_UNRESOLVED,
+                LISTING_FAILED: REFUSAL_LISTING_NOT_STARTED,
+                LISTING_TIMEOUT: REFUSAL_LISTING_TIMEOUT,
+                LISTING_EMPTY: REFUSAL_LISTING_EMPTY,
+                LISTING_NO_COMMAND: REFUSAL_NO_CATALOGUE,
+            }[outcome]
+            return _kept_catalogue(root, kind, previous, status, reason)
+        source = CATALOGUE_SOURCE_LISTING
+        # `R-OG-67.5`: a catalogue read can never introduce a name a hand-typed choice
+        # could not.
+        models = [model for model in models if CHOICE_PATTERN.match(str(model))]
         if not models:
-            return _kept_catalogue(root, kind, previous, status, REFUSAL_NO_CATALOGUE)
-    # `R-OG-67.5`: a name the console did not type itself is checked against the same
-    # syntax an operator-typed choice must already pass (`state.CHOICE_PATTERN`), before
-    # it is written - a catalogue read can never introduce a name a hand-typed choice
-    # could not.
-    models = [model for model in models if CHOICE_PATTERN.match(str(model))]
+            return _kept_catalogue(root, kind, previous, status, REFUSAL_LISTING_EMPTY)
     payload = {
         "version": CATALOGUE_VERSION,
         "kind": kind,
         "read_at": _utc_now() if now is None else str(now),
         "source": source,
         "models": models,
+        "recommended": recommended,
         "exit_status": status,
-        "reason": reason,
+        "reason": "",
     }
     write_json_owner_only(catalogue_path(root, kind), payload)
     return payload
@@ -2632,7 +2768,8 @@ def catalogue_action(root, request, spawn=None, resolve=None):
     kind = request.get("kind")
     if not isinstance(kind, str) or kind not in CATALOGUE_KINDS:
         return {"code": BAD_REQUEST, "reason": REFUSAL_UNKNOWN_AGENT}
-    payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve)
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve)
     return {"code": OK, "kind": kind, "catalogue": payload}
 
 
@@ -2648,13 +2785,13 @@ def selection_path(root):
     return views_json.selection_path(root)
 
 
-def _audit_choice(root, action):
-    """One `audit` row for one operator choice, in its own transaction."""
+def _audit_choice(root, action, outcome=None):
+    """One `audit` row for one operator choice or action, in its own transaction."""
 
     store = Store(Path(root))
     try:
         with store.write():
-            store.audit(action=action, outcome=OK, actor="web")
+            store.audit(action=action, outcome=outcome or OK, actor="web")
     finally:
         store.close()
 
@@ -2696,9 +2833,8 @@ def provider_choice(root, request):
     return {"code": OK, "provider": slug, "mode": mode}
 
 
-def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS,
-                    resolve=None):
-    """"Test": the number of models the provider's CLI detects (`R-OG-12.6`).
+def provider_action(root, request, spawn=None, resolve=None, home=None):
+    """"Test": the models the provider's client names, read and stored (`R-OG-12.6`, `R-OG-78`).
 
     A CLI that cannot be run answers :data:`NO_VALUE` with one sentence; the card
     renders its state and one sanitized `Error: ` line rather than a count it did
@@ -2713,36 +2849,210 @@ def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS,
     verb = request.get("verb")
     if verb in PROVIDER_CHOICE_VERBS:
         return provider_choice(root, request)
-    if verb != "test":
+    if verb not in ("test", "update"):
         return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
-    argv = list(PROVIDER_MODEL_COMMANDS[slug])
     resolver = resolve or spawnable_executable
-    executable = resolver(argv[0])
-    if not executable:
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
-    spawn = subprocess.Popen if spawn is None else spawn
+    if not resolver(views_json.PROVIDER_EXECUTABLES[slug]):
+        missing = REFUSAL_NOT_INSTALLED if slug in ("qwen", "kimi") else REFUSAL_NO_PROVIDER_CLI
+        return {"code": NO_VALUE, "reason": missing}
+    if verb == "update":
+        return start_client_update(root, slug, resolve=resolve, home=home)
+    return test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+
+
+#: `R-OG-79.1`: each client's own update command, by provider. The executable is resolved on
+#: this machine and nothing comes from a request. opencode, qwen and kimi have none: no
+#: update command of theirs is verified.
+CLIENT_UPDATE_ARGUMENTS = {"anthropic": ("update",), "google": ("update",), "openai": ("update",)}
+#: `vibe update` prompts and has no yes flag; accepting it runs this `uv` command.
+VIBE_UPDATE_ARGUMENTS = ("tool", "upgrade", "mistral-vibe")
+#: Where `uv tool install` puts vibe on a POSIX host, under the home directory.
+VIBE_TOOL_DIRECTORY = (".local", "share", "uv", "tools", "mistral-vibe")
+NOTE_VIBE_BY_HAND = "To update this client, run `vibe update` in a terminal."
+NOTE_NO_UPDATE = "This client has no update command."
+UPDATE_TIMEOUT_SECONDS = 600
+UPDATE_MESSAGE_LIMIT = 200
+UPDATE_DIRECTORY = "update"
+UPDATE_THREAD_NAME = "client-update"
+RESULT_UPDATE_TIMEOUT = "The update did not finish within 600 seconds and may be incomplete."
+_TERMINAL_CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+#: ``user:password@`` in a URL, or before a host named with no scheme. What follows ``@`` is kept
+#: only when it reads as a package version (one to three numbers). A password may hold an ``@``.
+_URL_CREDENTIALS = re.compile(
+    r"(?<=://)[^/\s]+@"
+    r"|[^\s/@:'\"=]+:[^\s/]+@(?!v?\d+(?:\.\d+){0,2}(?!\.?[\w-]|:\d))(?=[\w\[])")
+
+
+class ClientUpdate(NamedTuple):
+    """What "Update and test" would run for one provider: nothing when ``argv`` is empty."""
+
+    client: str
+    path: str
+    argv: tuple
+    note: str
+
+
+def client_update(slug, resolve=None, home=None):
+    """The update one provider's card offers (`R-OG-79.1`); nothing is started.
+
+    ``path`` is ``""`` when the client is not on this machine.
+    """
+
+    resolver = resolve or spawnable_executable
+    client = views_json.PROVIDER_EXECUTABLES[slug]
+    path = resolver(client)
+    if not path:
+        return ClientUpdate(client, "", (), "")
+    if slug == "mistral":
+        uv = resolver("uv")
+        tool = Path(home or Path.home()).joinpath(*VIBE_TOOL_DIRECTORY)
+        if os.name != "nt" and uv and tool.resolve() in Path(path).resolve().parents:
+            return ClientUpdate(client, path, (uv, *VIBE_UPDATE_ARGUMENTS), "")
+        return ClientUpdate(client, path, (), NOTE_VIBE_BY_HAND)
+    arguments = CLIENT_UPDATE_ARGUMENTS.get(slug)
+    if arguments:
+        return ClientUpdate(client, path, (path, *arguments), "")
+    return ClientUpdate(client, path, (), NOTE_NO_UPDATE)
+
+
+def update_path(root, slug):
+    """Where the last update of one provider's client is recorded."""
+
+    return Path(root) / UPDATE_DIRECTORY / f"{slug}.json"
+
+
+def read_update(root, slug):
+    """The record ``{"state", "result", "at"}`` of one client's last update, or ``None``."""
+
     try:
-        child = spawn(
-            [executable] + argv[1:],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=_environment(),
-        )
-    except OSError:
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
+        payload = json.loads(update_path(root, slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("state") not in ("running", "done"):
+        return None
+    return payload
+
+
+def _write_update(root, slug, state, result):
+    write_json_owner_only(update_path(root, slug),
+                          {"state": state, "result": result, "at": _utc_now()})
+
+
+def close_interrupted_updates(root):
+    """An update left ``running`` by a service that stopped did not finish."""
+
+    if client_update_running(root):
+        return
+    for slug in PROVIDERS:
+        record = read_update(root, slug)
+        if record and record["state"] == "running":
+            _write_update(root, slug, "done",
+                          "Update failed: The console stopped before the update ended.")
+
+
+def update_message(output):
+    """One masked, bounded line of the client's output (`R-OG-79.7`), or ``""``."""
+
+    lines = [line.strip() for line in _TERMINAL_CODES.sub("", output).splitlines()]
+    last = next((line for line in reversed(lines) if line), "")
+    masked = _URL_CREDENTIALS.sub("***@", views_json.mask(last))
+    return textsafe.printable(masked)[:UPDATE_MESSAGE_LIMIT]
+
+
+def update_result(status, output, before, after):
+    """The sentence an update ends with (`R-OG-79.5`, `79.7`)."""
+
+    if status is None:
+        return RESULT_UPDATE_TIMEOUT
+    if status != 0:
+        return f"Update failed: {update_message(output) or f'the client exited with status {status}.'}"
+    if before and not after:
+        return "Update failed: the version could not be read after the update."
+    if after != before:
+        return f"Updated: {before or 'not reported'} to {after}."
+    return f"Nothing to update: {after or 'not reported'}."
+
+
+def start_client_update(root, slug, resolve=None, home=None, timeout=UPDATE_TIMEOUT_SECONDS):
+    """Reserve the console for one update and run it on its own thread (`R-OG-79.3`, `79.4`).
+
+    Answers at once. The reservation and the check for active work are one step: the update
+    lock is taken first and the run and consultation locks are read under it. The thread then
+    reads the models and the usage again, writes one audit row and releases the reservation.
+    """
+
+    update = client_update(slug, resolve=resolve, home=home)
+    if not update.argv:
+        return {"code": DECLINED, "reason": update.note or REFUSAL_NO_PROVIDER_CLI}
+    release = reserve_client_update(root)
+    if release is None:
+        return {"code": DECLINED, "reason": REFUSAL_UPDATE_ACTIVE}
+    started = False
     try:
-        output, _error = child.communicate(timeout=timeout)
-    except (subprocess.TimeoutExpired, OSError):
+        if work_is_active(root):
+            return {"code": DECLINED, "reason": REFUSAL_UPDATE_ACTIVE}
+        _write_update(root, slug, "running", f"Updating with `{' '.join(update.argv)}`.")
+        threading.Thread(target=_update_client, name=UPDATE_THREAD_NAME, daemon=True,
+                         args=(root, slug, update, release, resolve, home, timeout)).start()
+        started = True
+    finally:
+        if not started:
+            release()
+    return {"code": OK, "provider": slug}
+
+
+def _update_client(root, slug, update, release, resolve, home, timeout):
+    result, outcome = "Update failed: the console could not finish the action.", INTERNAL
+    try:
+        directory = str(home or Path.home())
+        before = cli_version(slug, resolve=resolve)
         try:
-            child.kill()
-            child.communicate(timeout=timeout)
-        except (OSError, subprocess.SubprocessError):
-            pass
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
-    if isinstance(output, bytes):
-        output = output.decode("utf-8", "replace")
-    return {"code": OK, "provider": slug, "count": count_models(output or "")}
+            status, output = run_bounded(
+                update.argv, env=updater_environment(home=directory), cwd=directory,
+                timeout=timeout)
+        except OSError:
+            result = "Update failed: the updater could not be started."
+        else:
+            after = cli_version(slug, resolve=resolve) if status == 0 else before
+            result = update_result(status, output, before, after)
+            outcome = OK if status == 0 else NO_VALUE
+        # `R-OG-79.7`: the models and the usage are read again, with the new version.
+        test_models(root, slug, resolve=resolve, home=home)
+        probe_usage(root, {"provider": slug, "confirm": True}, home=home, resolve=resolve)
+    finally:
+        try:
+            _write_update(root, slug, "done", result)
+            _audit_choice(root, "provider:update", outcome)
+        finally:
+            release()
+
+
+def test_models(root, slug, spawn=None, resolve=None, home=None):
+    """Read one provider's models and store them as its agent's catalogue (`R-OG-78.1`, `78.4`).
+
+    A failed read is not a success: it names the source and the reason, and answers the
+    list that stays stored, with its date.
+    """
+
+    kind = PROVIDER_CATALOGUE_KINDS[slug]
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve,
+                                  home=home)
+    reply = {
+        "provider": slug,
+        "models": [views_json.mask(str(model)) for model in payload["models"]],
+        "recommended": [views_json.mask(str(model)) for model in payload.get("recommended") or []],
+        "source": views_json.mask(str(payload["source"])),
+        "read_at": views_json.mask(str(payload["read_at"])),
+    }
+    reason = payload["reason"]
+    if not reason:
+        return {"code": OK, "count": len(payload["models"]), **reply}
+    if slug in ("qwen", "kimi") and not payload["models"]:
+        reason = REFUSAL_NO_MODEL_SOURCE
+    elif kind in LISTING_SOURCE_NAMES:
+        reason = f"{LISTING_SOURCE_NAMES[kind]}: {reason}"
+    return {"code": NO_VALUE, "reason": views_json.mask(reason), **reply}
 
 
 def measurements_path(root):
@@ -2849,14 +3159,65 @@ def close_interrupted_model_actions(root):
             })
 
 
+class _ProbeAcp(OllamaAcp):
+    """The `ollama` agent of the second probe: read-only, every permission refused."""
+
+    def _answer_server_request(self, message):
+        if message.get("method") != "session/request_permission":
+            super()._answer_server_request(message)
+            return
+        options = (message.get("params") or {}).get("options") or []
+        refused = next((option.get("optionId") for option in options
+                        if str(option.get("kind", "")).startswith("reject")), None)
+        outcome = ({"outcome": "cancelled"} if refused is None
+                   else {"outcome": "selected", "optionId": refused})
+        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
+
+
+def structured_outcome_probe(model, endpoint, command=None, time_limit=PROBE_TURN_SECONDS):
+    """Whether ``model`` ends one real turn with a usable outcome (`R-OG-75.2`).
+
+    The `ollama` agent reads a seeded file in a scratch folder. ``True`` needs a tool call
+    followed by a final message that :func:`backends.parse_outcome` accepts with the file's
+    token. ``False`` is every other result once the prompt is sent, the time limit included.
+    ``None`` means the probe could not run: no client, or no session.
+    """
+
+    command = command or agent_server_command("ollama")
+    if command is None:
+        return None
+    token = secrets.token_hex(4)
+    prompted = []
+    with tempfile.TemporaryDirectory(prefix="acpgen-measure-", ignore_cleanup_errors=True) as scratch:
+        workspace = Path(scratch) / "work"
+        workspace.mkdir()
+        (workspace / PROBE_FILE).write_text(token + "\n", encoding="utf-8")
+        prompt = (f"Read the file {PROBE_FILE} in the current folder with your file tool. It holds "
+                  "one word. Then end your answer with exactly this line, with <token> replaced "
+                  'by that word: OUTCOME: {"ok": true, "summary": "<token>"}')
+        try:
+            with _ProbeAcp(workspace, command=command, model=model, endpoint=endpoint,
+                           home=Path(scratch) / "vibe", idle_limit=time_limit + 60) as agent:
+                session = agent.start_or_resume(None, write=False)
+                deadline = time.monotonic() + time_limit
+                agent.run(session, prompt, stopped=lambda: time.monotonic() >= deadline,
+                          record_turn=prompted.append)
+                if time.monotonic() >= deadline:
+                    return False
+                outcome = parse_outcome(agent.message_after_tool)
+        except (WorkflowError, OSError, KeyError, ValueError):
+            return False if prompted else None
+    return bool(outcome and outcome["ok"] and token in outcome["summary"])
+
+
 def model_action(root, request, endpoint=None, timeout=None):
     """Measure, download or uninstall one local model (`R-OG-13.3`, `R-OG-13.4`).
 
     The three verbs are the clause's own, each acts once, and each needs the
     confirmation the protocol already requires. Measure sends one tool-carrying
-    chat request to the loopback interface and records the verdict it got: a
-    native tool call may serve agent runs through OpenCode, a text answer is
-    limited to Discussions. Download's progress limb is deferred (`RS-266`) and
+    chat request to the loopback interface; a model that makes a native tool call
+    then runs one real turn (:func:`structured_outcome_probe`), and the record
+    keeps both results (`R-OG-75`). Download's progress limb is deferred (`RS-266`) and
     the measurement says so rather than inventing a percentage.
     """
 
@@ -2892,10 +3253,12 @@ def model_action(root, request, endpoint=None, timeout=None):
         native = bool((answer.get("message") or {}).get("tool_calls"))
         record = {
             "native_tools": native,
-            "verdict": OLLAMA_AGENT_VERDICT if native else OLLAMA_DISCUSSION_VERDICT,
+            "structured_outcome": (structured_outcome_probe(name, (host, port))
+                                   if native else False),
             "state": "present",
             "progress": "",
         }
+        record["verdict"] = views_json.model_verdict(record)
     elif verb == "download":
         answer, reason = _ollama_call(
             port, "/api/pull", host, "POST", {"model": name, "stream": False}, timeout)
@@ -3040,9 +3403,10 @@ class ServiceThread:
             return
         try:
             close_interrupted_model_actions(self.root)
-            self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
+            close_interrupted_updates(self.root)
             while not self.stopped.is_set():
                 try:
+                    self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
                     connected, _address = self.listener.accept()
                 except socket.timeout:
                     continue

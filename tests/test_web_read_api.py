@@ -318,8 +318,9 @@ class NoSideEffectTests(unittest.TestCase):
         rows = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         # `R-OG-5.10`: the read rows of the closed set, pinned once so a row
         # added to `ROUTE_TABLE` reddens here instead of escaping the crawl. The
-        # `v2.7.1` favicon row (`R-OG-34.5`) is the one read added since.
-        self.assertEqual(len(rows), 30, [row[0] for row in rows])
+        # `v2.7.1` favicon row (`R-OG-34.5`) is one read added since, and the `v2.9.6` run
+        # evidence page (`R-OG-77.5`) the other.
+        self.assertEqual(len(rows), 31, [row[0] for row in rows])
         self.assertEqual(len(self.read_routes()), len(rows), "one path per read row")
         # The control: the crawl is derived, so a planted read row joins it and a
         # hand-written list would answer 23 here.
@@ -525,10 +526,11 @@ class OpenerShapeTests(unittest.TestCase):
     def test_the_public_set_is_the_declared_fifteen_names(self):
         """v2.9.2 changed this count 14 -> 15: `pending_answers` is the tenth read name, the
         one reader of the answers not launched yet that the page and the launch share
-        (R-OG-56.2); it reads and writes nothing."""
+        (R-OG-56.2); it reads and writes nothing. v2.9.6 changed it 15 -> 16: `first_delegation`
+        (R-OG-77.3) reads when the store first recorded a delegation."""
 
         self.assertEqual(self.public_names(), set(reader.PUBLIC_NAMES))
-        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 19)
+        self.assertEqual(len(set(reader.PUBLIC_NAMES)), 20)
 
     def test_the_connection_is_private(self):
         self.assertFalse(hasattr(self.store, "db"))
