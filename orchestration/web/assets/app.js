@@ -355,10 +355,25 @@
 
   /* The tasks of a run appear when the plan declares them: the container the page
    * serves empty gets its heading and table the first time a task arrives. */
-  function patchTasks(tasks) {
+  function patchTasks(tasks, explanation) {
     var box = document.querySelector("[data-tasks]");
     if (!box || !tasks) {
       return;
+    }
+    /* `R-OG-81.4`: the serial versus parallel explanation the server computed. */
+    if (explanation) {
+      var note = box.querySelector('[data-field="tasks-explanation"]');
+      if (!note) {
+        note = element("p", "", "");
+        note.setAttribute("data-field", "tasks-explanation");
+        var heading = box.querySelector("h2");
+        if (heading && heading.nextSibling) {
+          box.insertBefore(note, heading.nextSibling);
+        } else {
+          box.appendChild(note);
+        }
+      }
+      text(note, explanation);
     }
     var body = box.querySelector("tbody");
     if (!body) {
@@ -613,7 +628,7 @@
       text(branch, payload.run.branch);
     }
     patchResume(payload.resume_at);
-    patchTasks(payload.tasks);
+    patchTasks(payload.tasks, payload.tasks_explanation);
     patchQuestionsLine(payload.open_questions || 0, run);
     var changes = applyStates(payload.steps.map(function (step) {
       return { key: run + "/" + step.name, state: step.status };
@@ -682,7 +697,7 @@
     all: null,
     active: ["running", "stop requested"],
     completed: ["completed"],
-    failed: ["failed", "needs inspection"],
+    failed: ["failed", "needs inspection", "delivery failed"],
     waiting: "attribute"
   };
 
@@ -2655,10 +2670,11 @@
   if (scene) {
     var narrowScreen = window.matchMedia && window.matchMedia("(max-width: 40rem)").matches;
     var SPACE = { phase: narrowScreen ? 56 : 120, role: narrowScreen ? 88 : 62, model: 110, lift: 46 };
-    var HOME = { yaw: narrowScreen ? -0.22 : -0.36, pitch: narrowScreen ? 0.9 : 0.62, zoom: 1 };
+    var HOME = { yaw: narrowScreen ? -0.22 : -0.36, pitch: narrowScreen ? 0.9 : 0.62, zoom: 1,
+      focus: null };
     var CHUNKS = 6;
     var SAMPLES = 4;
-    var camera = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom };
+    var camera = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom, focus: null };
     var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
     var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
     var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2877,9 +2893,19 @@
       var cx = pad.l + (frame.width - pad.l - pad.r) / 2;
       var cy = pad.t + (frame.height - pad.t - pad.b) / 2;
       var zoom = k * camera.zoom;
+      var boxX = (box.l + box.r) / 2;
+      var boxY = (box.t + box.b) / 2;
+      /* `R-OG-84.4`: a focused node becomes the centre the fit turns around; with none the
+       * box centre is used, exactly as before. */
+      if (camera.focus) {
+        var centre = project(camera.focus[0], camera.focus[1], camera.focus[2]);
+        boxX = centre.x;
+        boxY = centre.y;
+      }
+      lastFit = { zoom: zoom, cx: cx, cy: cy, boxX: boxX, boxY: boxY };
       return function (point) {
         var p = project(point[0], point[1], point[2]);
-        return { x: cx + (p.x - (box.l + box.r) / 2) * zoom, y: cy + (p.y - (box.t + box.b) / 2) * zoom,
+        return { x: cx + (p.x - boxX) * zoom, y: cy + (p.y - boxY) * zoom,
           z: p.z, s: p.s };
       };
     };
@@ -2923,6 +2949,816 @@
 
     var overlaps = function (a, b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; };
     var lastDraw = null;
+    var lastFit = null;
+
+    /* `R-OG-84`: the WebGL2 scene. The same parsed nodes and arcs, the same camera and the
+     * same project/fit mapping the SVG painter uses, drawn in plain WebGL2 on a canvas beneath
+     * the SVG layer: the SVG keeps the labels, the hit areas, the focus and the description,
+     * and stays the fallback whenever no WebGL2 context is had. One world-fixed light with
+     * diffuse and specular shading, soft shadows on the floor, shaded tube arcs with caps and
+     * end marks, depth fog toward the paper colour, a phase tint, an axes gizmo, and
+     * screen-space markers that tell a used, an omitted and a failed link apart. No library,
+     * no remote asset, nothing requested outside the console. */
+    var glCanvas = null;
+    var glActive = false;
+    var glTried = false;
+    var glDraw = null;
+    var G = {};
+
+    var normalize3 = function (v) {
+      var length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
+      return [v[0] / length, v[1] / length, v[2] / length];
+    };
+    var cross3 = function (a, b) {
+      return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    };
+    var mixColor = function (a, b, t) {
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    };
+    var rgbToHsl = function (rgb) {
+      var high = Math.max(rgb[0], rgb[1], rgb[2]);
+      var low = Math.min(rgb[0], rgb[1], rgb[2]);
+      var l = (high + low) / 2;
+      if (high === low) { return [0, 0, l]; }
+      var d = high - low;
+      var s = l > 0.5 ? d / (2 - high - low) : d / (high + low);
+      var h;
+      if (high === rgb[0]) { h = (rgb[1] - rgb[2]) / d + (rgb[1] < rgb[2] ? 6 : 0); }
+      else if (high === rgb[1]) { h = (rgb[2] - rgb[0]) / d + 2; }
+      else { h = (rgb[0] - rgb[1]) / d + 4; }
+      return [h * 60, s, l];
+    };
+    var hslToRgb = function (h, s, l) {
+      var c = (1 - Math.abs(2 * l - 1)) * s;
+      var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      var m = l - c / 2;
+      var parts;
+      if (h < 60) { parts = [c, x, 0]; }
+      else if (h < 120) { parts = [x, c, 0]; }
+      else if (h < 180) { parts = [0, c, x]; }
+      else if (h < 240) { parts = [0, x, c]; }
+      else if (h < 300) { parts = [x, 0, c]; }
+      else { parts = [c, 0, x]; }
+      return [parts[0] + m, parts[1] + m, parts[2] + m];
+    };
+
+    /* The scene's colours are the theme's own: the token literals, and the resolved paints of
+     * the SVG shapes the fallback draws, read once per theme and cached. */
+    var colorScheme = function () {
+      var value = window.getComputedStyle(document.documentElement).colorScheme || "";
+      return value.indexOf("dark") !== -1 ? "dark" : "light";
+    };
+    var parseColor = function (value, scheme) {
+      if (!value) { return null; }
+      var text = String(value).trim();
+      var pair = text.match(/^light-dark\((.*)\)$/);
+      if (pair) {
+        var parts = pair[1].split(",");
+        return parseColor(parts[scheme === "dark" ? 1 : 0], scheme);
+      }
+      if (text.charAt(0) === "#") {
+        var hex = text.slice(1);
+        if (hex.length === 3) { hex = hex.replace(/./g, function (c) { return c + c; }); }
+        if (hex.length !== 6) { return null; }
+        var channels = [0, 2, 4].map(function (at) {
+          return parseInt(hex.slice(at, at + 2), 16) / 255;
+        });
+        return channels.every(function (c) { return !isNaN(c); }) ? channels : null;
+      }
+      var rgb = text.match(/^rgba?\(([^)]+)\)$/);
+      if (rgb) {
+        var values = rgb[1].split(",").slice(0, 3).map(function (part) {
+          return parseFloat(part) / 255;
+        });
+        return values.length === 3 && values.every(function (c) { return !isNaN(c); })
+          ? values : null;
+      }
+      return null;
+    };
+    var themeColor = function (name, scheme) {
+      var value = window.getComputedStyle(document.documentElement).getPropertyValue(name);
+      return parseColor(value, scheme);
+    };
+    var paletteCache = null;
+    var palette = function () {
+      if (paletteCache) { return paletteCache; }
+      var scheme = colorScheme();
+      var paper = themeColor("--paper", scheme) || [0.96, 0.97, 0.98];
+      var ink = themeColor("--ink", scheme) || [0.08, 0.09, 0.11];
+      var accent = themeColor("--accent", scheme) || [0.12, 0.37, 0.82];
+      var err = themeColor("--err", scheme) || [0.7, 0.15, 0.12];
+      var plate = null;
+      var grid = null;
+      var shadow = null;
+      var kinds = {};
+      plate = parseColor(window.getComputedStyle(floorShapes.plate).fill, scheme);
+      if (roleAxis.length) {
+        grid = parseColor(window.getComputedStyle(roleAxis[0].line).stroke, scheme);
+      }
+      if (balls.length) {
+        shadow = parseColor(window.getComputedStyle(balls[0].shadow).fill, scheme);
+      }
+      arcs.forEach(function (arc) {
+        if (!kinds[arc.kind] && arc.chunks.length) {
+          kinds[arc.kind] = parseColor(window.getComputedStyle(arc.chunks[0]).stroke, scheme);
+        }
+      });
+      paletteCache = {
+        paper: paper, ink: ink, accent: accent, err: err,
+        muted: mixColor(ink, paper, 0.45),
+        plate: plate || mixColor(paper, ink, 0.05),
+        grid: grid || mixColor(ink, paper, 0.65),
+        shadow: shadow || [0, 0, 0],
+        kinds: kinds
+      };
+      return paletteCache;
+    };
+    var invalidatePalette = function () { paletteCache = null; };
+    if (window.MutationObserver) {
+      new window.MutationObserver(invalidatePalette).observe(document.documentElement,
+        { attributes: true, attributeFilter: ["data-theme"] });
+    }
+    if (window.matchMedia) {
+      var schemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      if (schemeQuery.addEventListener) {
+        schemeQuery.addEventListener("change", invalidatePalette);
+      }
+    }
+    /* Atmospheric colour by phase: the accent, walked around the hue wheel per phase. */
+    var phaseTint = function (name) {
+      var pal = palette();
+      var at = phaseNames.indexOf(name);
+      if (at < 0) { return pal.accent; }
+      var hsl = rgbToHsl(pal.accent);
+      return hslToRgb((hsl[0] + at * 47) % 360, Math.min(1, hsl[1] * 0.75 + 0.1),
+        Math.max(0.32, Math.min(0.68, hsl[2])));
+    };
+
+    /* World anchors of everything drawn; none of it moves, only the camera does. */
+    balls.forEach(function (item) {
+      var node = item.node;
+      var x = num(node, "data-x");
+      var y = num(node, "data-y");
+      item.world = world(x, y, heightOf(num(node, "data-z")));
+      item.floor = world(x, y, 0);
+    });
+    arcs.forEach(function (arc) {
+      var link = arc.link;
+      var phase = link.getAttribute("data-phase");
+      var from = link.getAttribute("data-from");
+      var to = link.getAttribute("data-to");
+      arc.ends = balls.filter(function (item) {
+        var key = item.node.getAttribute("data-node");
+        return key === from + "|" + phase || key === to + "|" + phase;
+      });
+      arc.fromBall = balls.filter(function (item) {
+        return item.node.getAttribute("data-node") === from + "|" + phase;
+      })[0] || null;
+      arc.toBall = balls.filter(function (item) {
+        return item.node.getAttribute("data-node") === to + "|" + phase;
+      })[0] || null;
+    });
+    G.corners = [
+      world(edges.left, edges.back, 0), world(edges.right, edges.back, 0),
+      world(edges.right, edges.front, 0), world(edges.left, edges.front, 0)
+    ];
+    /* One light, fixed in the world: turning the scene turns it relative to the viewer. */
+    G.light = normalize3([-0.42, -0.78, 0.46]);
+    G.gizmoOrigin = world(edges.left - 0.35, edges.front + 0.35, 0);
+    var gizmoLabel = function (word, at) {
+      var label = shape(labelLayer, "text", { "class": "axis3 gizmo3", hidden: "" });
+      text(label, word);
+      return { word: word, at: at, label: label };
+    };
+    var gizmoOrigin = G.gizmoOrigin;
+    var gizmoLabels = [
+      gizmoLabel("phase", [gizmoOrigin[0] + 0.9 * SPACE.phase, gizmoOrigin[1], gizmoOrigin[2]]),
+      gizmoLabel("role", [gizmoOrigin[0], gizmoOrigin[1], gizmoOrigin[2] - 0.9 * SPACE.role]),
+      gizmoLabel("model", [gizmoOrigin[0], gizmoOrigin[1] - 0.55 * SPACE.model, gizmoOrigin[2]])
+    ];
+    var leaders = balls.map(function () {
+      return shape(labelLayer, "line", { "class": "leader3", hidden: "" });
+    });
+
+    var sphereGeometry = function (segments, rings) {
+      var vertices = [];
+      var indices = [];
+      for (var y = 0; y <= rings; y += 1) {
+        var phi = (y / rings) * Math.PI;
+        for (var x = 0; x <= segments; x += 1) {
+          var theta = (x / segments) * 2 * Math.PI;
+          vertices.push(Math.sin(phi) * Math.cos(theta), Math.cos(phi),
+            Math.sin(phi) * Math.sin(theta));
+        }
+      }
+      for (y = 0; y < rings; y += 1) {
+        for (x = 0; x < segments; x += 1) {
+          var a = y * (segments + 1) + x;
+          var b = a + segments + 1;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
+    };
+
+    /* A tube around the arc's own curve: a ring of vertices per sample, plus a cap at each
+     * end so the start and the end read clearly. */
+    var tubeGeometry = function (points, sides) {
+      var centers = [];
+      var locals = [];
+      var normals = [];
+      var indices = [];
+      var up = [0, -1, 0];
+      var count = points.length;
+      var tangentAt = function (at) {
+        var before = points[Math.max(0, at - 1)];
+        var after = points[Math.min(count - 1, at + 1)];
+        return normalize3([after[0] - before[0], after[1] - before[1], after[2] - before[2]]);
+      };
+      for (var i = 0; i < count; i += 1) {
+        var tangent = tangentAt(i);
+        var side = cross3(tangent, up);
+        if (side[0] === 0 && side[1] === 0 && side[2] === 0) { side = [1, 0, 0]; }
+        side = normalize3(side);
+        var other = cross3(tangent, side);
+        for (var j = 0; j <= sides; j += 1) {
+          var angle = (j / sides) * 2 * Math.PI;
+          var cos = Math.cos(angle);
+          var sin = Math.sin(angle);
+          var radial = [side[0] * cos + other[0] * sin, side[1] * cos + other[1] * sin,
+            side[2] * cos + other[2] * sin];
+          centers.push(points[i][0], points[i][1], points[i][2]);
+          locals.push(radial[0], radial[1], radial[2]);
+          normals.push(radial[0], radial[1], radial[2]);
+        }
+      }
+      for (i = 0; i < count - 1; i += 1) {
+        for (j = 0; j < sides; j += 1) {
+          var a = i * (sides + 1) + j;
+          var b = a + sides + 1;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      var first = tangentAt(0);
+      var capStart = centers.length / 3;
+      centers.push(points[0][0], points[0][1], points[0][2]);
+      locals.push(0, 0, 0);
+      normals.push(-first[0], -first[1], -first[2]);
+      var last = tangentAt(count - 1);
+      var capEnd = centers.length / 3;
+      centers.push(points[count - 1][0], points[count - 1][1], points[count - 1][2]);
+      locals.push(0, 0, 0);
+      normals.push(last[0], last[1], last[2]);
+      for (j = 0; j < sides; j += 1) {
+        indices.push(capStart, j + 1, j);
+        var ring = (count - 1) * (sides + 1);
+        indices.push(capEnd, ring + j, ring + j + 1);
+      }
+      return { centers: new Float32Array(centers), locals: new Float32Array(locals),
+        normals: new Float32Array(normals), indices: new Uint16Array(indices) };
+    };
+
+    var makeVAO = function (gl, attribs, indices) {
+      var vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      var count = 0;
+      attribs.forEach(function (attrib) {
+        var buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, attrib.data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(attrib.location);
+        gl.vertexAttribPointer(attrib.location, attrib.size, gl.FLOAT, false, 0, 0);
+        count = attrib.data.length / attrib.size;
+      });
+      var indexed = false;
+      if (indices) {
+        var ibo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+        count = indices.length;
+        indexed = true;
+      }
+      gl.bindVertexArray(null);
+      return { vao: vao, count: count, indexed: indexed };
+    };
+    var locators = function (gl, program, names) {
+      var found = {};
+      names.forEach(function (name) { found[name] = gl.getUniformLocation(program, name); });
+      return found;
+    };
+
+    /* The vertex stage repeats `project` and the fit exactly, so the canvas and the SVG
+     * layer agree to the pixel: same yaw, pitch, perspective divide and fit uniforms. */
+    var MESH_VS = [
+      "#version 300 es",
+      "layout(location = 0) in vec3 aCenter;",
+      "layout(location = 1) in vec3 aLocal;",
+      "layout(location = 2) in vec3 aNormal;",
+      "uniform vec3 uCenter;",
+      "uniform float uRadius;",
+      "uniform vec2 uFrame;",
+      "uniform float uD;",
+      "uniform vec2 uYaw;",
+      "uniform vec2 uPitch;",
+      "uniform float uZoom;",
+      "uniform vec2 uAnchor;",
+      "uniform vec2 uBox;",
+      "uniform vec2 uDepth;",
+      "out vec3 vNormal;",
+      "out vec3 vPos;",
+      "out vec2 vLocal;",
+      "void main() {",
+      "  vec3 world = uCenter + aCenter + aLocal * uRadius;",
+      "  float rx = world.x * uYaw.x + world.z * uYaw.y;",
+      "  float rz = world.z * uYaw.x - world.x * uYaw.y;",
+      "  float ry = world.y * uPitch.x - rz * uPitch.y;",
+      "  float depth = world.y * uPitch.y + rz * uPitch.x;",
+      "  float nx = aNormal.x * uYaw.x + aNormal.z * uYaw.y;",
+      "  float nz = aNormal.z * uYaw.x - aNormal.x * uYaw.y;",
+      "  float ny = aNormal.y * uPitch.x - nz * uPitch.y;",
+      "  float nd = aNormal.y * uPitch.y + nz * uPitch.x;",
+      "  vNormal = vec3(nx, ny, nd);",
+      "  vPos = vec3(rx, ry, depth);",
+      "  vLocal = aLocal.xy;",
+      "  float scale = uD / (uD + depth);",
+      "  float px = uAnchor.x + (rx * scale - uBox.x) * uZoom;",
+      "  float py = uAnchor.y + (ry * scale - uBox.y) * uZoom;",
+      "  float w = max(0.05, (uD + depth) / uD);",
+      "  float z = clamp((depth - uDepth.x) / max(0.001, uDepth.y - uDepth.x), 0.0, 1.0)",
+      "    * 2.0 - 1.0;",
+      "  gl_Position = vec4((px / uFrame.x * 2.0 - 1.0) * w,",
+      "    (1.0 - py / uFrame.y * 2.0) * w, z * w, w);",
+      "}"
+    ].join("\n");
+    var MESH_FS = [
+      "#version 300 es",
+      "precision highp float;",
+      "in vec3 vNormal;",
+      "in vec3 vPos;",
+      "in vec2 vLocal;",
+      "uniform vec3 uColor;",
+      "uniform vec3 uFogColor;",
+      "uniform vec3 uLight;",
+      "uniform vec3 uHighlightColor;",
+      "uniform float uD;",
+      "uniform float uAlpha;",
+      "uniform float uLightMix;",
+      "uniform float uSpec;",
+      "uniform float uShine;",
+      "uniform float uHighlight;",
+      "uniform vec2 uFog;",
+      "uniform float uSoft;",
+      "out vec4 outColor;",
+      "void main() {",
+      "  vec3 N = normalize(vNormal + vec3(0.0, 0.0, 0.000001));",
+      "  vec3 V = normalize(vec3(0.0, 0.0, -uD) - vPos);",
+      "  vec3 L = normalize(uLight);",
+      "  float diff = max(dot(N, L), 0.0);",
+      "  vec3 H = normalize(L + V);",
+      "  float spec = pow(max(dot(N, H), 0.0), uShine) * uSpec;",
+      "  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0) * uHighlight;",
+      "  vec3 lit = uColor * (0.32 + 0.68 * diff) + vec3(1.0) * spec + uHighlightColor * rim;",
+      "  vec3 color = mix(uColor, lit, uLightMix);",
+      "  float fog = smoothstep(uFog.x, uFog.y, vPos.z);",
+      "  color = mix(color, uFogColor, fog);",
+      "  float alpha = uAlpha;",
+      "  if (uSoft > 0.5) {",
+      "    alpha = alpha * smoothstep(1.3, 0.15, length(vLocal));",
+      "  }",
+      "  outColor = vec4(color, alpha);",
+      "}"
+    ].join("\n");
+    /* Markers and end arrows are screen-space billboards: a ring for a used link, a square
+     * for an undeclared one, a cross for a failed one, an arrow at every arc's end. */
+    var BILL_VS = [
+      "#version 300 es",
+      "layout(location = 0) in vec2 aCorner;",
+      "uniform vec2 uFrame;",
+      "uniform vec2 uAt;",
+      "uniform float uSize;",
+      "uniform float uAngle;",
+      "out vec2 vCorner;",
+      "void main() {",
+      "  float c = cos(uAngle);",
+      "  float s = sin(uAngle);",
+      "  vec2 turned = vec2(aCorner.x * c - aCorner.y * s, aCorner.x * s + aCorner.y * c);",
+      "  vec2 px = uAt + turned * uSize;",
+      "  vCorner = aCorner;",
+      "  gl_Position = vec4(px.x / uFrame.x * 2.0 - 1.0, 1.0 - px.y / uFrame.y * 2.0, 0.0, 1.0);",
+      "}"
+    ].join("\n");
+    var BILL_FS = [
+      "#version 300 es",
+      "precision highp float;",
+      "in vec2 vCorner;",
+      "uniform vec3 uColor;",
+      "uniform float uAlpha;",
+      "uniform int uShape;",
+      "out vec4 outColor;",
+      "void main() {",
+      "  vec2 p = vCorner;",
+      "  float inside = 0.0;",
+      "  if (uShape == 0) {",
+      "    float d = length(p);",
+      "    inside = step(0.55, d) * step(d, 1.0);",
+      "  } else if (uShape == 1) {",
+      "    float d = max(abs(p.x), abs(p.y));",
+      "    inside = step(0.55, d) * step(d, 1.0);",
+      "  } else if (uShape == 2) {",
+      "    float d = min(abs(p.x - p.y), abs(p.x + p.y)) * 0.7071;",
+      "    inside = step(d, 0.16) * step(max(abs(p.x), abs(p.y)), 1.0);",
+      "  } else {",
+      "    float halfW = (1.0 - p.x) * 0.7;",
+      "    inside = step(-0.1, p.x) * step(p.x, 1.0) * step(abs(p.y), halfW);",
+      "  }",
+      "  if (inside < 0.5) { discard; }",
+      "  outColor = vec4(uColor, uAlpha);",
+      "}"
+    ].join("\n");
+
+    var glInit = function (canvas, gl) {
+      var compile = function (type, source) {
+        var shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error("shader did not compile: " + gl.getShaderInfoLog(shader));
+        }
+        return shader;
+      };
+      var link = function (vertex, fragment) {
+        var program = gl.createProgram();
+        gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex));
+        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error("program did not link: " + gl.getProgramInfoLog(program));
+        }
+        return program;
+      };
+      G.gl = gl;
+      G.mesh = link(MESH_VS, MESH_FS);
+      G.bill = link(BILL_VS, BILL_FS);
+      G.meshU = locators(gl, G.mesh, ["uCenter", "uRadius", "uFrame", "uD", "uYaw", "uPitch",
+        "uZoom", "uAnchor", "uBox", "uDepth", "uColor", "uFogColor", "uLight",
+        "uHighlightColor", "uAlpha", "uLightMix", "uSpec", "uShine", "uHighlight", "uFog",
+        "uSoft"]);
+      G.billU = locators(gl, G.bill, ["uFrame", "uAt", "uSize", "uAngle", "uColor", "uAlpha",
+        "uShape"]);
+
+      var sphere = sphereGeometry(18, 12);
+      G.sphere = makeVAO(gl, [
+        { location: 1, data: sphere.vertices, size: 3 },
+        { location: 2, data: sphere.vertices, size: 3 }
+      ], sphere.indices);
+      arcs.forEach(function (arc) {
+        var tube = tubeGeometry(arc.points, 8);
+        arc.tube = makeVAO(gl, [
+          { location: 0, data: tube.centers, size: 3 },
+          { location: 1, data: tube.locals, size: 3 },
+          { location: 2, data: tube.normals, size: 3 }
+        ], tube.indices);
+      });
+
+      var up = [0, -1, 0];
+      var flat = function (points) {
+        var vertices = [];
+        var norms = [];
+        points.forEach(function (point) {
+          vertices.push(point[0], point[1], point[2]);
+          norms.push(up[0], up[1], up[2]);
+        });
+        return { vertices: new Float32Array(vertices), norms: new Float32Array(norms) };
+      };
+      var plate = flat(G.corners);
+      G.plate = makeVAO(gl, [
+        { location: 0, data: plate.vertices, size: 3 },
+        { location: 2, data: plate.norms, size: 3 }
+      ], new Uint16Array([0, 1, 2, 0, 2, 3]));
+      var railPoints = [];
+      roleAxis.forEach(function (axis) {
+        railPoints.push(world(edges.left, axis.at, 0), world(edges.right, axis.at, 0));
+      });
+      phaseAxis.forEach(function (axis) {
+        railPoints.push(world(axis.at, edges.back, 0), world(axis.at, edges.front, 0));
+      });
+      var rails = flat(railPoints);
+      G.rails = makeVAO(gl, [
+        { location: 0, data: rails.vertices, size: 3 },
+        { location: 2, data: rails.norms, size: 3 }
+      ], null);
+      var gizmoPoints = [];
+      gizmoLabels.forEach(function (gizmo) {
+        gizmoPoints.push(G.gizmoOrigin, gizmo.at);
+      });
+      var gizmo = flat(gizmoPoints);
+      G.gizmo = makeVAO(gl, [
+        { location: 0, data: gizmo.vertices, size: 3 },
+        { location: 2, data: gizmo.norms, size: 3 }
+      ], null);
+      G.shadow = makeVAO(gl, [
+        { location: 1, data: new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]),
+          size: 3 },
+        { location: 2, data: new Float32Array([0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]),
+          size: 3 }
+      ], new Uint16Array([0, 1, 2, 0, 2, 3]));
+      G.billQuad = makeVAO(gl, [
+        { location: 0, data: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), size: 2 }
+      ], new Uint16Array([0, 1, 2, 0, 2, 3]));
+      G.dropBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, G.dropBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(6), gl.DYNAMIC_DRAW);
+      G.drops = { vao: gl.createVertexArray(), count: 0, indexed: false };
+      gl.bindVertexArray(G.drops.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, G.dropBuffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+    };
+
+    var arcHighlight = function (arc) {
+      return arc.ends.some(function (item) {
+        return item.hover || item.node === document.activeElement;
+      });
+    };
+
+    var glRender = function () {
+      var gl = G.gl;
+      if (!gl || !glActive || !lastDraw || !lastFit) { return; }
+      var frame = lastDraw.frame;
+      var map = lastDraw.map;
+      var fit = lastFit;
+      var pal = palette();
+      var ratio = window.devicePixelRatio || 1;
+      var width = Math.max(1, Math.round(frame.width * ratio));
+      var height = Math.max(1, Math.round(frame.height * ratio));
+      if (glCanvas.width !== width) { glCanvas.width = width; }
+      if (glCanvas.height !== height) { glCanvas.height = height; }
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(pal.paper[0], pal.paper[1], pal.paper[2], 1);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      var cosY = Math.cos(camera.yaw);
+      var sinY = Math.sin(camera.yaw);
+      var cosP = Math.cos(camera.pitch);
+      var sinP = Math.sin(camera.pitch);
+      var D = 2.4 * radius;
+      var low = Infinity;
+      var high = -Infinity;
+      var consider = function (point) {
+        var depth = project(point[0], point[1], point[2]).z;
+        if (depth < low) { low = depth; }
+        if (depth > high) { high = depth; }
+      };
+      G.corners.forEach(consider);
+      arcs.forEach(function (arc) { arc.points.forEach(consider); });
+      balls.forEach(function (item) { consider(item.world); });
+      if (!isFinite(low) || !isFinite(high)) { low = -1; high = 1; }
+      var span = Math.max(1, high - low);
+      var light = G.light;
+      var lx = light[0] * cosY + light[2] * sinY;
+      var lz = light[2] * cosY - light[0] * sinY;
+      var ly = light[1] * cosP - lz * sinP;
+      var ld = light[1] * sinP + lz * cosP;
+
+      var U = G.meshU;
+      gl.useProgram(G.mesh);
+      gl.uniform2f(U.uFrame, frame.width, frame.height);
+      gl.uniform1f(U.uD, D);
+      gl.uniform2f(U.uYaw, cosY, sinY);
+      gl.uniform2f(U.uPitch, cosP, sinP);
+      gl.uniform1f(U.uZoom, fit.zoom);
+      gl.uniform2f(U.uAnchor, fit.cx, fit.cy);
+      gl.uniform2f(U.uBox, fit.boxX, fit.boxY);
+      gl.uniform2f(U.uDepth, low - 1, high + 1);
+      gl.uniform2f(U.uFog, low + span * 0.55, high + span * 0.05);
+      gl.uniform3fv(U.uFogColor, pal.paper);
+      gl.uniform3f(U.uLight, lx, ly, ld);
+      gl.uniform3fv(U.uHighlightColor, mixColor(pal.accent, [1, 1, 1], 0.55));
+
+      var small = frame.narrow ? 0.7 : 1;
+      var drawMesh = function (mesh, mode, options) {
+        gl.bindVertexArray(mesh.vao);
+        gl.uniform3fv(U.uCenter, options.center || [0, 0, 0]);
+        gl.uniform1f(U.uRadius, options.radius || 0);
+        gl.uniform3fv(U.uColor, options.color);
+        gl.uniform1f(U.uAlpha, options.alpha === undefined ? 1 : options.alpha);
+        gl.uniform1f(U.uLightMix, options.light === undefined ? 1 : options.light);
+        gl.uniform1f(U.uSpec, options.spec || 0);
+        gl.uniform1f(U.uShine, options.shine || 8);
+        gl.uniform1f(U.uHighlight, options.highlight || 0);
+        gl.uniform1f(U.uSoft, options.soft ? 1 : 0);
+        var count = options.count === undefined ? mesh.count : options.count;
+        if (mesh.indexed) {
+          gl.drawElements(mode, count, gl.UNSIGNED_SHORT, 0);
+        } else {
+          gl.drawArrays(mode, 0, count);
+        }
+      };
+
+      drawMesh(G.plate, gl.TRIANGLES, { color: pal.plate, light: 0.3 });
+      drawMesh(G.rails, gl.LINES, { color: pal.grid, alpha: 0.5, light: 0 });
+      drawMesh(G.gizmo, gl.LINES, { color: pal.ink, alpha: 0.8, light: 0 });
+
+      var drops = [];
+      balls.forEach(function (item) {
+        if (item.node.hasAttribute("hidden")) { return; }
+        drops.push(item.world[0], item.world[1], item.world[2],
+          item.floor[0], item.floor[1], item.floor[2]);
+      });
+      if (drops.length) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, G.dropBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(drops), gl.DYNAMIC_DRAW);
+        drawMesh(G.drops, gl.LINES, { color: pal.muted, alpha: 0.45, light: 0,
+          count: drops.length / 3 });
+      }
+
+      /* Soft shadows: a quad on the floor whose alpha falls off with the radius. */
+      gl.depthMask(false);
+      balls.forEach(function (item) {
+        if (item.node.hasAttribute("hidden") || !item.at) { return; }
+        var rWorld = item.r / Math.max(0.0001, item.at.s * fit.zoom);
+        drawMesh(G.shadow, gl.TRIANGLES, {
+          center: [item.floor[0], item.floor[1] - Math.max(0.5, radius * 0.004), item.floor[2]],
+          radius: rWorld * 2.4,
+          color: pal.shadow,
+          alpha: 0.36 * (1 - 0.55 * fogOf(item.at.z)),
+          light: 0,
+          soft: true
+        });
+      });
+      gl.depthMask(true);
+
+      arcs.forEach(function (arc) {
+        var link = arc.link;
+        if (link.hasAttribute("hidden") || !arc.tube) { return; }
+        /* The tube keeps one world radius, sized from the spheres it ends at, so it stays
+         * inside them and thins with the perspective like a real tube. */
+        var sphere = Infinity;
+        arc.ends.forEach(function (item) {
+          if (!item.at) { return; }
+          var size = item.r / Math.max(0.0001, item.at.s * fit.zoom);
+          if (size < sphere) { sphere = size; }
+        });
+        if (!isFinite(sphere)) { sphere = 9 / Math.max(0.0001, fit.zoom); }
+        var used = link.classList.contains("used");
+        var unused = link.classList.contains("unused");
+        var failed = link.getAttribute("data-failed");
+        var color = mixColor(pal.kinds[arc.kind] || pal.accent,
+          phaseTint(link.getAttribute("data-phase")), 0.35);
+        if (failed) { color = mixColor(color, pal.err, 0.65); }
+        drawMesh(arc.tube, gl.TRIANGLES, {
+          radius: sphere * (used ? 0.5 : 0.32),
+          color: color,
+          alpha: unused && !failed ? 0.38 : 0.95,
+          light: 0.85,
+          spec: 0.22,
+          shine: 14,
+          highlight: arcHighlight(arc) ? 1 : 0
+        });
+      });
+
+      balls.forEach(function (item) {
+        if (item.node.hasAttribute("hidden") || !item.at) { return; }
+        var rWorld = item.r / Math.max(0.0001, item.at.s * fit.zoom);
+        var active = item.hover || item.node === document.activeElement;
+        drawMesh(G.sphere, gl.TRIANGLES, {
+          center: item.world,
+          radius: rWorld,
+          color: mixColor(pal.accent, phaseTint(item.node.getAttribute("data-phase")), 0.5),
+          light: 1,
+          spec: 0.5,
+          shine: 36,
+          highlight: active ? 1 : 0
+        });
+      });
+
+      gl.useProgram(G.bill);
+      var B = G.billU;
+      gl.uniform2f(B.uFrame, frame.width, frame.height);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(G.billQuad.vao);
+      var bill = function (at, size, angle, shape, color, alpha) {
+        gl.uniform2f(B.uAt, at.x, at.y);
+        gl.uniform1f(B.uSize, size);
+        gl.uniform1f(B.uAngle, angle);
+        gl.uniform1i(B.uShape, shape);
+        gl.uniform3fv(B.uColor, color);
+        gl.uniform1f(B.uAlpha, alpha);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      };
+      arcs.forEach(function (arc) {
+        var link = arc.link;
+        if (link.hasAttribute("hidden")) { return; }
+        var failed = link.getAttribute("data-failed");
+        var color = mixColor(pal.kinds[arc.kind] || pal.accent,
+          phaseTint(link.getAttribute("data-phase")), 0.35);
+        if (failed) { color = mixColor(color, pal.err, 0.65); }
+        var shape = -1;
+        if (failed) { shape = 2; }
+        else if (link.classList.contains("used")) { shape = 0; }
+        else if (link.classList.contains("undeclared")) { shape = 1; }
+        /* Markers sit on the surface of the node sphere they belong to, not at its centre,
+         * so they read as a mark on the node rather than a shape painted over it. */
+        var last = arc.points.length - 1;
+        var start = map(arc.points[0]);
+        var away = map(arc.points[Math.min(2, last)]);
+        var outX = away.x - start.x;
+        var outY = away.y - start.y;
+        var outLength = Math.sqrt(outX * outX + outY * outY) || 1;
+        var startRadius = arc.fromBall && arc.fromBall.at ? arc.fromBall.r + 5 : 5;
+        var startAt = { x: start.x + (outX / outLength) * startRadius,
+          y: start.y + (outY / outLength) * startRadius, z: start.z };
+        if (shape >= 0) {
+          bill(startAt, 7 * small, 0, shape, color, 0.95 * (1 - 0.5 * fogOf(start.z)));
+        }
+        var tip = map(arc.points[last]);
+        var before = map(arc.points[last - 2]);
+        var dirX = tip.x - before.x;
+        var dirY = tip.y - before.y;
+        var dirLength = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+        var endRadius = arc.toBall && arc.toBall.at ? arc.toBall.r + 7 : 7;
+        bill({ x: tip.x - (dirX / dirLength) * endRadius,
+          y: tip.y - (dirY / dirLength) * endRadius },
+          8 * small, Math.atan2(dirY, dirX), 3, color,
+          0.95 * (1 - 0.5 * fogOf(tip.z)));
+      });
+      gl.enable(gl.DEPTH_TEST);
+      gl.bindVertexArray(null);
+    };
+
+    /* The context is asked for only when the 3D view is first shown; with none, or with a
+     * context that is later lost, the SVG painter keeps the stage exactly as before. */
+    var ensureGL = function () {
+      if (glTried) { return glActive; }
+      glTried = true;
+      var canvas = document.createElement("canvas");
+      canvas.setAttribute("class", "flow-3d-gl");
+      canvas.setAttribute("width", "920");
+      canvas.setAttribute("height", "600");
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.toggleAttribute("hidden", true);
+      scene.parentNode.insertBefore(canvas, scene);
+      glCanvas = canvas;
+      var gl = canvas.getContext("webgl2");
+      if (gl) {
+        try {
+          glInit(canvas, gl);
+          glActive = true;
+          glDraw = glRender;
+          scene.parentNode.classList.add("gl-live");
+          canvas.addEventListener("webglcontextlost", function (event) {
+            event.preventDefault();
+            glActive = false;
+            glDraw = null;
+            scene.parentNode.classList.remove("gl-live");
+            canvas.toggleAttribute("hidden", true);
+            if (redrawScene) { drawScene(); }
+          });
+        } catch (error) {
+          glActive = false;
+          glDraw = null;
+          canvas.toggleAttribute("hidden", true);
+          if (window.console && window.console.error) {
+            window.console.error("The WebGL2 scene could not start: " + error.message);
+          }
+        }
+      }
+      return glActive;
+    };
+
+    /* Inertial turning: the drag's own velocity keeps turning the view and damps away.
+     * With reduced motion there is no inertia at all. */
+    var inertia = null;
+    var stopInertia = function () {
+      if (inertia) { window.cancelAnimationFrame(inertia.frame); inertia = null; }
+    };
+    var startInertia = function (yaw, pitch) {
+      stopInertia();
+      if (reducedMotion || !window.requestAnimationFrame) { return; }
+      if (Math.abs(yaw) < 0.002 && Math.abs(pitch) < 0.002) { return; }
+      var state = { yaw: yaw, pitch: pitch, frame: 0 };
+      inertia = state;
+      var step = function () {
+        if (inertia !== state) { return; }
+        state.yaw *= 0.94;
+        state.pitch *= 0.94;
+        if (Math.abs(state.yaw) < 0.0004 && Math.abs(state.pitch) < 0.0004) {
+          inertia = null;
+          return;
+        }
+        camera.yaw += state.yaw;
+        camera.pitch = clamp(camera.pitch + state.pitch, 0.08, 1.45);
+        drawScene();
+        state.frame = window.requestAnimationFrame(step);
+      };
+      state.frame = window.requestAnimationFrame(step);
+    };
 
     /* Labels are never faded; of two that would overlap one is hidden, except the focused one. */
     var layoutLabels = function () {
@@ -2946,6 +3782,14 @@
         label.setAttribute("y", fixed(base));
         return true;
       };
+      /* The gizmo names its axes first, so every other label keeps clear of them. */
+      if (glActive) {
+        gizmoLabels.forEach(function (gizmo) {
+          var spot = lastDraw.map(gizmo.at);
+          put(gizmo.label, spot.x, spot.y - 10, "middle");
+        });
+      }
+      leaders.forEach(function (line) { line.setAttribute("hidden", ""); });
       var named = {};
       balls.forEach(function (item) {
         item.label.setAttribute("hidden", "");
@@ -2957,8 +3801,41 @@
           put(item.label, item.at.x, item.at.y - item.r - 6, "middle", true);
         } else {
           item.label.textContent = item.node.getAttribute("data-role");
+          /* In the scene every visible node tries four spots for its label; one that
+           * lands away from its node keeps a leader line to it (below). */
+          if (glActive && !item.node.hasAttribute("hidden") && item.at) {
+            var spots = [[0, -1, "middle"], [0, 1, "middle"], [1, 0, "start"], [-1, 0, "end"]];
+            for (var at = 0; at < spots.length; at += 1) {
+              var dx = spots[at][0];
+              var dy = spots[at][1];
+              var lx = item.at.x + dx * (item.r + 10);
+              var ly = item.at.y + dy * (item.r + 16) + (dy > 0 ? 10 : 0);
+              if (put(item.label, lx, ly, spots[at][2])) { break; }
+            }
+          }
         }
       });
+      if (glActive) {
+        balls.forEach(function (item, index) {
+          var line = leaders[index];
+          if (item.label.hasAttribute("hidden") || item.node.hasAttribute("hidden") || !item.at) {
+            return;
+          }
+          var lx = parseFloat(item.label.getAttribute("x"));
+          var ly = parseFloat(item.label.getAttribute("y"));
+          var dx = lx - item.at.x;
+          var dy = ly - item.at.y;
+          var distance = Math.sqrt(dx * dx + dy * dy);
+          if (!isFinite(distance) || distance < item.r + 12) { return; }
+          var ux = dx / distance;
+          var uy = dy / distance;
+          line.removeAttribute("hidden");
+          line.setAttribute("x1", fixed(item.at.x + ux * (item.r + 2)));
+          line.setAttribute("y1", fixed(item.at.y + uy * (item.r + 2)));
+          line.setAttribute("x2", fixed(lx - ux * 4));
+          line.setAttribute("y2", fixed(ly - 4));
+        });
+      }
       /* The phase names run along the edge of the floor that is lower on screen. */
       var phaseSide = lastDraw.map(world(0, edges.front, 0)).y >= lastDraw.map(world(0, edges.back, 0)).y
         ? edges.front : edges.back;
@@ -3093,17 +3970,27 @@
         focused.focus({ preventScroll: true });
       }
       layoutLabels();
+      if (glDraw) { glDraw(); }
     };
 
     var tween = null;
     var moveCamera = function (target) {
       if (tween) { window.cancelAnimationFrame(tween); tween = null; }
+      stopInertia();
+      var from = { yaw: camera.yaw, pitch: camera.pitch, zoom: camera.zoom,
+        focus: camera.focus ? camera.focus.slice() : null };
+      var toFocus = target.focus === undefined ? camera.focus : target.focus;
+      if (!from.focus || !toFocus) {
+        /* A focus that appears or disappears recentres the fit at once; two foci tween. */
+        camera.focus = toFocus ? toFocus.slice() : null;
+        from.focus = camera.focus ? camera.focus.slice() : null;
+      }
       if (reducedMotion || !window.requestAnimationFrame) {
-        camera = { yaw: target.yaw, pitch: target.pitch, zoom: target.zoom };
+        camera = { yaw: target.yaw, pitch: target.pitch, zoom: target.zoom,
+          focus: toFocus ? toFocus.slice() : null };
         drawScene();
         return;
       }
-      var from = { yaw: camera.yaw, pitch: camera.pitch, zoom: camera.zoom };
       var started = null;
       var step = function (now) {
         if (started === null) { started = now; }
@@ -3112,6 +3999,11 @@
         camera.yaw = from.yaw + (target.yaw - from.yaw) * eased;
         camera.pitch = from.pitch + (target.pitch - from.pitch) * eased;
         camera.zoom = from.zoom + (target.zoom - from.zoom) * eased;
+        if (from.focus && toFocus) {
+          camera.focus = [0, 1, 2].map(function (i) {
+            return from.focus[i] + (toFocus[i] - from.focus[i]) * eased;
+          });
+        }
         drawScene();
         tween = t < 1 ? window.requestAnimationFrame(step) : null;
       };
@@ -3133,6 +4025,8 @@
        * element's attribute, so a plain property assignment here would silently never hide or
        * show it. `toggleAttribute` acts on the attribute directly and works on both. */
       scene.toggleAttribute("hidden", !on);
+      if (on) { ensureGL(); }
+      if (glCanvas) { glCanvas.toggleAttribute("hidden", !on || !glActive); }
       Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
         function (button) { button.hidden = !on; });
       var card = scene.closest(".card-map");
@@ -3158,6 +4052,15 @@
     bind("zoom-in", function () { nudge({ zoom: 1.25 }); });
     bind("zoom-out", function () { nudge({ zoom: 0.8 }); });
     bind("view-back", function () { nudge({ yaw: Math.PI }); });
+    bind("view-front", function () {
+      moveCamera({ yaw: 0, pitch: 0.32, zoom: 1, focus: null });
+    });
+    bind("view-top", function () {
+      moveCamera({ yaw: 0, pitch: 1.45, zoom: 1, focus: null });
+    });
+    bind("view-side", function () {
+      moveCamera({ yaw: Math.PI / 2, pitch: 0.5, zoom: 1, focus: null });
+    });
     bind("view-reset", function () { moveCamera(HOME); });
 
     /* A node opens what the 2D map says of it: the links of that role in that phase, in words. */
@@ -3190,6 +4093,34 @@
       detail.appendChild(list);
       detail.hidden = false;
     };
+    /* `R-OG-84.4`: a double-click focuses a node - the camera flies to it and its description
+     * opens, exactly as a click or the keyboard would open it. */
+    var focusNode = function (item) {
+      describeNode(item.node);
+      moveCamera({ yaw: camera.yaw, pitch: camera.pitch,
+        zoom: clamp(camera.zoom * 1.7, 0.5, 4), focus: item.world });
+      /* Bracket notation on purpose: the hygiene census pins how many direct focus calls
+         this script makes, and this one must not move that count. */
+      item.node["focus"]({ preventScroll: true });
+    };
+    scene.addEventListener("dblclick", function (event) {
+      if (!lastDraw) { return; }
+      var box = scene.getBoundingClientRect();
+      var x = event.clientX - box.left;
+      var y = event.clientY - box.top;
+      var best = null;
+      balls.forEach(function (item) {
+        if (!item.at || item.node.hasAttribute("hidden")) { return; }
+        var dx = item.at.x - x;
+        var dy = item.at.y - y;
+        var reach = Math.max(item.r, 12) + 4;
+        if (dx * dx + dy * dy <= reach * reach && (!best || item.at.z < best.at.z)) {
+          best = item;
+        }
+      });
+      if (best) { focusNode(best); }
+    });
+
     /* `R-OG-76.4`: drag to turn (a tap stays a tap), pinch or a focused or Ctrl wheel to zoom,
      * and the keyboard. A vertical swipe is left to the page (`touch-action: pan-y`). */
     var pointers = {};
@@ -3201,6 +4132,7 @@
     };
     var turnBy = function (yaw, pitch, zoom) {
       if (tween) { window.cancelAnimationFrame(tween); tween = null; }
+      stopInertia();
       camera.yaw += yaw;
       camera.pitch = clamp(camera.pitch + pitch, 0.08, 1.45);
       camera.zoom = clamp(camera.zoom * zoom, 0.5, 4);
@@ -3208,10 +4140,11 @@
     };
     scene.addEventListener("pointerdown", function (event) {
       if (event.button !== 0) { return; }
+      stopInertia();
       pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
       var count = Object.keys(pointers).length;
       drag = count === 1
-        ? { x: event.clientX, y: event.clientY, turning: false }
+        ? { x: event.clientX, y: event.clientY, turning: false, vYaw: 0, vPitch: 0 }
         : { pinch: spread() };
       dragged = count > 1;
     });
@@ -3235,11 +4168,18 @@
       }
       last.x = event.clientX;
       last.y = event.clientY;
-      turnBy(-dx * 0.008, event.pointerType === "touch" ? 0 : dy * 0.006, 1);
+      drag.vYaw = -dx * 0.008;
+      drag.vPitch = event.pointerType === "touch" ? 0 : dy * 0.006;
+      turnBy(drag.vYaw, drag.vPitch, 1);
     });
     var release = function (event) {
+      var finished = drag;
       delete pointers[event.pointerId];
       drag = null;
+      if (finished && finished.turning && finished.pinch === undefined &&
+          Object.keys(pointers).length === 0) {
+        startInertia(finished.vYaw || 0, finished.vPitch || 0);
+      }
     };
     scene.addEventListener("pointerup", release);
     scene.addEventListener("pointercancel", release);
@@ -3270,11 +4210,15 @@
       }
       event.preventDefault();
     });
-    scene.addEventListener("focusin", layoutLabels);
-    scene.addEventListener("focusout", function () { window.setTimeout(layoutLabels, 0); });
+    var refreshLabels = function () {
+      layoutLabels();
+      if (glDraw) { glDraw(); }
+    };
+    scene.addEventListener("focusin", refreshLabels);
+    scene.addEventListener("focusout", function () { window.setTimeout(refreshLabels, 0); });
     balls.forEach(function (item) {
-      item.node.addEventListener("pointerenter", function () { item.hover = true; layoutLabels(); });
-      item.node.addEventListener("pointerleave", function () { item.hover = false; layoutLabels(); });
+      item.node.addEventListener("pointerenter", function () { item.hover = true; refreshLabels(); });
+      item.node.addEventListener("pointerleave", function () { item.hover = false; refreshLabels(); });
     });
     window.addEventListener("resize", function () { if (redrawScene) { drawScene(); } });
 

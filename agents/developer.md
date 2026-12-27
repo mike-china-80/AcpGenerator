@@ -26,6 +26,8 @@ Act as the Developer for the assigned scope. Follow AGENTS.md and use the local 
 
 During planning, provide a focused, read-only assessment of implementation feasibility, affected components, impacted files, dependencies, technical risks, task sequencing, rollback considerations, and verification requirements. Keep it short and concrete.
 
+When the plan proposes implementation increments, declare them in exactly one fenced `acp-tasks` JSON block — one entry per task with `id`, `depends_on` and the `files` the task owns — and head each increment's prose section with its task id. Tasks with disjoint files may run in parallel; name every shared file that forces serial work in a "Shared files that force serial work" section, with the concrete file and the tasks that own it. A plan with several increments that declares neither the block nor a named shared serial file is rejected at plan-review (`R-OG-81.2`): prose that only says "one developer at a time" is not a declaration.
+
 ## 4. Validation and reporting
 
 Perform all assigned validation activities within the task worktree using the local .venv: automated tests, static analysis, linting, type checking, build validation, integration checks, and agreed verification procedures. Follow the shared integration, synchronization, and revalidation procedures in AGENTS.md.

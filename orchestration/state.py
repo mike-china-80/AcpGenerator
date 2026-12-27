@@ -708,6 +708,10 @@ class Store:
         # v2.7.0 (`R-OG-24.2`): the target project of the run, absent for the console's own.
         if "project" not in {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}:
             self.db.execute("ALTER TABLE runs ADD COLUMN project TEXT")
+        # v2.9.7 (`R-OG-83.2`): a failed delivery marks the run; the coded reason is
+        # stored here and the state word derives `delivery failed` from it.
+        if "delivery_error" not in {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}:
+            self.db.execute("ALTER TABLE runs ADD COLUMN delivery_error TEXT")
         # v2.3.0 (§11.5, `R-A-27`): the questions register, added statement by
         # statement in one write transaction, and only when it is absent.
         if not set(REGISTER_TABLES) <= self._tables():
@@ -1567,6 +1571,31 @@ class Store:
     def clear_waiting(self, run_id):
         with self.write():
             self.db.execute("UPDATE runs SET resume_at = NULL WHERE id = ?", (run_id,))
+
+    def set_delivery_error(self, run_id, message):
+        """Record a failed delivery on the run (`R-OG-83.2`); the state word derives
+        `delivery failed` from it. ``message`` is a coded, sanitized reason."""
+
+        with self.write():
+            self.run(run_id)
+            self.db.execute("UPDATE runs SET delivery_error = ? WHERE id = ?",
+                            (str(message)[:500], run_id))
+
+    def clear_delivery_error(self, run_id):
+        """Clear a recorded delivery error after a successful retry (`R-OG-83.4`)."""
+
+        with self.write():
+            self.db.execute("UPDATE runs SET delivery_error = NULL WHERE id = ?", (run_id,))
+
+    def run_id_by_branch(self, branch):
+        """The id of the run that records this branch, or ``None`` (`R-OG-21.1`).
+
+        The manual `deliver` command uses it to mark and clear the delivery
+        error of the run whose task branch this checkout is on.
+        """
+
+        row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        return row[0] if row else None
 
     def resume(self, run_id):
         with self.write():

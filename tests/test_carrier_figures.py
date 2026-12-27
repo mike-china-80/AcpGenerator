@@ -163,9 +163,14 @@ CENSUS_ROW = re.compile(
 # figure the record published. v2.7.1 changed three web modules on purpose (themes, the Ollama
 # card and the usage gauges, `R-OG-34` to `R-OG-36`), so the v2.6.0 record keeps the figures it
 # published for them and no census row is re-stated. v2.9.6 (OP-3) added the command-line cases
-# of the model choice to `test_orchestration_choices`.
+# of the model choice to `test_orchestration_choices`. v2.9.7 added the delivery git-child and
+# delivery-state cases to `test_orchestration_delivery` and `test_orchestration_state`
+# (R-OG-83, G1/G2 and the review fixes), so the v2.6.0 record keeps the figures it published
+# for them and no census row is re-stated.
 REMOVED_BY_V270_PREFIX = "test_acpgen_"
 PUBLISHED_BEFORE_V270 = {
+    "test_orchestration_delivery": 11,
+    "test_orchestration_state": 17,
     "test_design_checklist": 52,
     "test_orchestration_choices": 33,
     "test_static_scans": 16,

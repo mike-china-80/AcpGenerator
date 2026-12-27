@@ -10,7 +10,9 @@
   ``abc`` are refused while ``1`` runs one at a time;
 * one failed task blocks only its dependents, and the others are merged;
 * merges run one at a time, one task per merge call, and a resume runs only the
-  tasks not merged (`R-OG-23.6`).
+  tasks not merged (`R-OG-23.6`);
+* serial versus parallel is measured on a stub of four sleeping tasks and the
+  durations and peak concurrency are printed (`R-OG-81.5`).
 
 The two plants of `R-OG-23.8` are in this module: a pool that lets thirty tasks run
 at once and a merge that takes two tasks in one call. Each must redden its check.
@@ -263,6 +265,51 @@ class FailureTests(unittest.TestCase):
         outcome = parallel.run_waves(plan, 4, run, lambda task: (True, ""), done=("T0", "T2"))
         self.assertEqual(sorted(ran), ["T1", "T3"])
         self.assertTrue(outcome.ok)
+
+
+class MeasureTests(unittest.TestCase):
+    """`R-OG-81.5`: serial versus parallel measured on a stub.
+
+    Four independent tasks (disjoint files, no dependencies) each sleep
+    ``SLEEP_SECONDS``. The same plan runs twice, at ``limit=1`` and at
+    ``limit=4``; the wall-clock duration and the peak concurrency of each run
+    are printed, and the parallel run must beat the serial one with a margin.
+    """
+
+    TASK_COUNT = 4
+    SLEEP_SECONDS = 0.2
+
+    def measure(self, limit):
+        """One run of the stub plan at ``limit``; returns ``(duration, outcome)``."""
+
+        plan = parallel.schedule(parallel.parse_tasks(plan_text(chain(self.TASK_COUNT))))
+
+        def run(task):
+            time.sleep(self.SLEEP_SECONDS)
+            return True, ""
+
+        started = time.perf_counter()
+        outcome = parallel.run_waves(plan, limit, run, lambda task: (True, ""))
+        return time.perf_counter() - started, outcome
+
+    def test_serial_vs_parallel_is_measured_and_parallel_wins(self):
+        serial_duration, serial = self.measure(1)
+        parallel_duration, parallel = self.measure(self.TASK_COUNT)
+        speedup = serial_duration / parallel_duration
+        print(
+            f"R-OG-81.5 stub: {self.TASK_COUNT} tasks x {self.SLEEP_SECONDS}s sleep\n"
+            f"  serial   (limit=1): {serial_duration:.3f}s, peak concurrency {serial.peak}\n"
+            f"  parallel (limit={self.TASK_COUNT}): {parallel_duration:.3f}s, "
+            f"peak concurrency {parallel.peak}\n"
+            f"  speedup: {speedup:.2f}x"
+        )
+        self.assertTrue(serial.ok)
+        self.assertTrue(parallel.ok)
+        self.assertEqual(serial.peak, 1)
+        self.assertEqual(parallel.peak, self.TASK_COUNT)
+        # Ideal speedup is TASK_COUNT; the margin absorbs pool and scheduling overhead.
+        self.assertLess(parallel_duration, serial_duration * 0.6)
+        self.assertGreater(speedup, 1.5)
 
 
 class DenylistTests(unittest.TestCase):

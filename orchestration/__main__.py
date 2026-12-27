@@ -534,6 +534,26 @@ def declared_tasks(workspace, run):
     return parallel.parse_tasks(text)
 
 
+def plan_coverage_errors(workspace, run):
+    """The `R-OG-81.2` errors of the run's recorded plan, or ``[]`` when it passes.
+
+    The plan file is the one ``record_plan`` wrote for the step. A block
+    :func:`parallel.parse_tasks` refuses keeps its refusal, reported as one
+    ``Error:`` line.
+    """
+
+    path = Path(workspace) / "docs" / "plans" / f"run-{run['id']}-plan.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    try:
+        tasks = parallel.parse_tasks(text)
+    except parallel.PlanError as exc:
+        return [f"Error: {exc}"]
+    return parallel.validate_plan_coverage(text, tasks)
+
+
 def _stop_requested(directory, run_id):
     """Whether this process was interrupted or the run stopped; safe from a worker thread."""
 
@@ -738,11 +758,20 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     session_id, prompt, stopped=lambda: store.run(run_id)["paused"],
                     record_turn=lambda turn_id: store.record_context(attempt_id, session_id, turn_id),
                 )
+                recorded = None
                 if step["name"] in ("plan", "plan-review") and status != "stopped":
-                    delivery_module.record_plan(
+                    recorded = delivery_module.record_plan(
                         child_workspace, run, step["name"], status,
                         getattr(agent, "last_message", ""),
                     )
+                if step["name"] == "plan-review" and recorded is not None:
+                    # `R-OG-81.2`: the recorded plan is validated; a plan with several
+                    # increments that declares neither an acp-tasks block nor the shared
+                    # serial file fails the step with one Error: line per problem.
+                    errors = plan_coverage_errors(child_workspace, run)
+                    if errors:
+                        status = "failed"
+                        result = "\n".join(errors + ([result] if result else []))
                 if step["name"] != "implement" and status != "stopped":
                     outcome = parse_outcome(getattr(agent, "last_message", ""))
                     delivery_module.record_consultations(
@@ -1256,8 +1285,19 @@ def _drive_steps(store, workspace, args):
                             release = (delivery_module.detect_release(run["request"])
                                        or delivery_module.spec_release(workspace))
                         delivery_module.deliver(workspace, release=release)
+                        # `R-OG-83.4`: a successful retry clears a recorded error.
+                        store.clear_delivery_error(run_id)
                     except delivery_module.DeliveryError as exc:
-                        print(f"delivery: {exc}", flush=True)
+                        # `R-OG-83.2`: a failed delivery marks the run, not "completed".
+                        # D-12: the stored and printed reason is coded and sanitized.
+                        reason = delivery_module.sanitize_reason(str(exc))
+                        store.set_delivery_error(run_id, reason)
+                        waiting = delivery_module.default_git(
+                            workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                        print(f"delivery: {reason}", flush=True)
+                        print(f"delivery failed: the run is marked 'delivery failed'.", flush=True)
+                        print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
+                        print(f"delivery: waiting commit: {waiting}", flush=True)
                         return 1
         elif current["status"] in ("failed", "uncertain"):
             raise WorkflowError(f"Step {current['name']} is {current['status']}. Inspect it before using retry.")
@@ -1266,6 +1306,27 @@ def _drive_steps(store, workspace, args):
         elif current["name"] == "approval":
             print(f"Review the plan with show {run_id} plan-review, then use approve {run_id}.")
         return 0
+
+
+def _delivery_run(workspace):
+    """``(store, run_id)`` of the run on this checkout's task branch, else ``(None, None)``.
+
+    The manual `deliver` command marks and clears that run's delivery error
+    (`R-OG-83.2`, R-a). A workspace with no console state, no task branch, or no
+    run recorded for the branch has no run to mark; the delivery itself still
+    runs and its result is printed either way. The caller closes the store.
+    """
+
+    state_dir = Path(workspace) / ".acp-orchestrator"
+    branch = delivery_module.current_task_branch(workspace)
+    if not branch or not state_dir.is_dir():
+        return None, None
+    store = Store(state_dir)
+    try:
+        return store, store.run_id_by_branch(branch)
+    except Exception:
+        store.close()
+        return None, None
 
 
 def main(argv=None, workspace=None):
@@ -1337,8 +1398,30 @@ def main(argv=None, workspace=None):
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
                 print("delivery: no vX.Y.Z first row in the version table of the release authority; skipping release", flush=True)
-            delivery_module.deliver(workspace, release=release, push=not args.no_push)
-            return 0
+            # The manual retry marks and clears the run on this checkout's task
+            # branch, like the automatic delivery does (`R-OG-83.2`, R-a).
+            store, run_id = _delivery_run(workspace)
+            try:
+                try:
+                    delivery_module.deliver(workspace, release=release, push=not args.no_push)
+                except delivery_module.DeliveryError as exc:
+                    reason = delivery_module.sanitize_reason(str(exc))
+                    if run_id is not None:
+                        store.set_delivery_error(run_id, reason)
+                    waiting = delivery_module.default_git(
+                        workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                    print(f"delivery: {reason}", flush=True)
+                    print("delivery failed: the run is marked 'delivery failed'.", flush=True)
+                    print("delivery: retry with: python -m orchestration deliver --release", flush=True)
+                    print(f"delivery: waiting commit: {waiting}", flush=True)
+                    return 1
+                if run_id is not None:
+                    # R-a: a successful manual retry clears the recorded error.
+                    store.clear_delivery_error(run_id)
+                return 0
+            finally:
+                if store is not None:
+                    store.close()
         if args.action == "mcp":
             return serve(workspace, sys.stdin, sys.stdout)
         if args.action == "consult-run":

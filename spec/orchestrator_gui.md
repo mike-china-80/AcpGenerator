@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.7` | 2026-12-28 | The request of release v2.9.7: the plan declares its tasks in an `acp-tasks` block and plan-review rejects a multi-increment plan that declares neither a block nor the shared serial file (R-OG-81), a helper delegation is labelled `helper (<type>)` instead of `unidentified` (R-OG-82), a failed delivery marks the run `delivery failed` and prints the retry command and waiting commit (R-OG-83), and the 3D view is a real WebGL2 scene with the SVG view as fallback (R-OG-84). Amends R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 and 77. |
 | `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 and 73.2. The review adds R-OG-73.9: a step that does not write refuses every permission request of an ACP client. |
 | `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | The request of release v2.9.4: the default model of the chosen provider, and every model chosen from a list (R-OG-67), the analysis of a run showing who was invoked (R-OG-68), the 3D view replaying a real run against the declared flow (R-OG-69), a reading of why a run differed from the declared flow (R-OG-70), choosing and adding a target git project from the Launch page (R-OG-71), and Consult's model list and a Consult link in the menu of every page (R-OG-72). The header is unchanged (R-OG-58.6). |
@@ -2511,3 +2512,91 @@ R-OG-67.3 and R-OG-8.1.
   list of <agent> was older than 24 hours and was refreshed.` or `The model list of <agent> is
   older than 24 hours and could not be refreshed: <error>. It shows the list of <date>.` *Check:*
   a seeded stale list gives one request and one of the two sentences.
+
+### 81. The plan declares its tasks and the run page explains serial or parallel (R-OG-81)
+
+Source: request of release v2.9.7, item 1. A run of v2.9.6 said "one developer at a time" in prose
+and declared no `acp-tasks` block, so the console ran implement as one serial attempt. This section
+amends R-OG-19.4 and R-OG-23.1.
+
+- R-OG-81.1 The `plan` step SHALL write exactly one `acp-tasks` block declaring every
+  implementation task with `id`, `depends_on`, and owned `files`. *Check:* a stub plan step
+  produces a block `parallel.parse_tasks` reads back with the same tasks.
+- R-OG-81.2 The `plan-review` step SHALL validate the block and SHALL reject a plan with several
+  increments that declares neither the block nor the shared serial file, with one `Error:` line.
+  *Check:* a multi-increment prose-only plan is refused; a plan with a block or a named shared
+  file passes.
+- R-OG-81.3 A shared file SHALL force serial work; overlapping owned files are serialized in plan
+  order. *Check:* a stub plan with two tasks owning one file runs serially even with `N > 1`.
+- R-OG-81.4 The run page SHALL explain serial versus parallel with the exact strings
+  `serial: the plan declares no tasks`, `serial: tasks T2 and T3 both own <file>`,
+  `serial: N tasks, at most 1 at once`, or `N tasks, at most M at once`. *Check:* seeded runs of
+  each kind show the exact string; one screenshot per kind.
+- R-OG-81.5 Serial versus parallel SHALL be measured on a stub and recorded in the task note with
+  duration and peak concurrency. *Check:* the task note holds both measured figures.
+
+### 82. A helper delegation is labelled, not "unidentified" (R-OG-82)
+
+Source: request of release v2.9.7, item 2. The analysis table of a v2.9.6 run showed 20 delegations
+with the role "unidentified": the team lead called generic helpers that name no role file. This
+section amends R-OG-64.1 and R-OG-68.
+
+- R-OG-82.1 A delegation whose `subagent_type` is not a role id SHALL be stored as
+  `target='helper'` with the type in an additive `subagent_type` column and displayed as
+  `helper (<subagent_type>)`. *Check:* a stub stream with a generic helper renders
+  `helper (<type>)`.
+- R-OG-82.2 A record stored before this release, or with no recorded type, SHALL read
+  `helper, type not recorded`. *Check:* a seeded legacy record renders that sentence.
+- R-OG-82.3 Where the prompt names `agents/<id>.md` or the description names a role, the
+  delegation SHALL stay attributed to that role. *Check:* a prompt naming `agents/tester.md`
+  records `tester`, never a helper label.
+- R-OG-82.4 A helper SHALL never count as a role delegation for R-OG-77 and SHALL appear only in
+  the analysis table and omission table, not as a map role row. *Check:* a run whose only
+  delegation is a helper still yields the R-OG-77.2 sentence for the expected role.
+- R-OG-82.5 The page SHALL explain that a helper is a generic subagent, not one of the twelve
+  roles. *Check:* the explanatory sentence is served.
+
+### 83. A failed delivery marks the run and says how to retry (R-OG-83)
+
+Source: request of release v2.9.7, item 3. At the end of a v2.9.6 run the delivery git child had
+no credentials, the push failed, the run was marked completed, and nothing was merged. This section
+amends R-OG-29.2 and R-OG-57.
+
+- R-OG-83.1 The delivery git child SHALL receive exactly the closed allowlist plus
+  `GIT_TERMINAL_PROMPT=0` and SHALL NOT receive any secret, token, password, or shell string.
+  *Check:* a stub child prints its environment; no credential is present.
+- R-OG-83.2 A failed delivery SHALL mark the run `delivery failed` through an additive
+  `runs.delivery_error` column. *Check:* a stub delivery that fails leaves the run in state
+  `delivery failed`.
+- R-OG-83.3 The Runs page and the run page SHALL show `delivery failed`. *Check:* a seeded
+  `delivery failed` run renders in the list and on its page.
+- R-OG-83.4 The console SHALL print `python -m orchestration deliver --release` plus the waiting
+  commit. *Check:* the printed lines name the command and the waiting commit.
+- R-OG-83.5 A stub git that refuses the push SHALL be used in tests; the ITSO SHALL review the git
+  child environment. *Check:* the stub refusal test and ITSO verdict are recorded.
+
+### 84. The 3D view is a real WebGL2 scene (R-OG-84)
+
+Source: request of release v2.9.7, item 4. The v2.9.6 view was still an SVG perspective
+projection, not a convincing 3D scene. This section amends R-OG-63.4 and R-OG-76.
+
+- R-OG-84.1 The 3D view SHALL be drawn in plain WebGL2 from the console's own same-origin script,
+  with the SVG view as fallback when WebGL2 is unavailable. *Check:* with WebGL2 disabled the
+  fallback draws the same nodes and links.
+- R-OG-84.2 The 3D view SHALL use no library, no remote asset, no external address, an unchanged
+  CSP, and SHALL work offline. *Check:* a scan finds no external address; the CSP header is
+  unchanged.
+- R-OG-84.3 The 2D map and the list SHALL stay authoritative; the 3D view SHALL NOT be the only
+  place a relation appears. *Check:* 2D, list, and 3D hold the same nodes and links.
+- R-OG-84.4 The scene SHALL provide diffuse and specular lighting with one world-fixed light, soft
+  floor shadows, shaded tube arcs with clear start and end, depth fog, atmospheric colour by phase,
+  an axes gizmo labelled `phase`, `role`, `model`, inertial rotation with damping, double-click
+  focus and camera fly, camera presets, labels that never overlap with leader lines, hover or focus
+  highlight, and a clear used/omitted/failed distinction. *Check:* each feature is visible in a
+  real browser screenshot and described in the task note.
+- R-OG-84.5 The view SHALL respect `prefers-reduced-motion`, be usable on touch with one finger
+  turning and two fingers zooming, and be reachable by keyboard. *Check:* real drag, wheel, and
+  touch are tried through CDP; anything not tested is marked "not tested".
+- R-OG-84.6 The view SHALL be checked in a real browser at 390, 1024, and 1440 px, light and dark,
+  without sideways scroll. *Check:* screenshots at the three widths are read and described in the
+  task note.

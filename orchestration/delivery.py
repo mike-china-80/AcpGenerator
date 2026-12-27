@@ -65,17 +65,58 @@ NO_GIT = "E-DELIVERY-NO-GIT"
 GIT_TIMEOUT = "E-DELIVERY-GIT-TIMEOUT"
 REFUSAL_NO_GIT = "git is not an absolute executable on this machine, so no delivery step could run."
 REFUSAL_GIT_TIMEOUT = "git did not answer inside the delivery's time limit; nothing was merged or pushed."
+#: `R-OG-83.5`: the code of a `git` child that answered non-zero. The stub git
+#: of the tests refuses the push under it, so a failed delivery is identifiable
+#: by its code instead of by parsing a sentence.
+GIT_COMMAND_FAILED = "E-DELIVERY-GIT-COMMAND"
 #: A credential prompt must fail the delivery, never wait for a person, and the
 #: child gets the console's own allowlist (`R-OG-11.3`, `L13`) plus this marker -
 #: never the process environment, which carries the operator's tokens.
 GIT_TERMINAL_PROMPT = "0"
 
 
+def _windows_home(source):
+    """The value `HOME` takes on Windows when the process never set it.
+
+    Windows sets `USERPROFILE` (or `HOMEDRIVE`+`HOMEPATH`), not `HOME`, and the
+    allowlist admits neither of those spellings - so a child spawned from a
+    Windows console would receive no home at all and `git` could not find the
+    user's `.gitconfig` and credential helper. Only the *value* is read here:
+    `USERPROFILE` is not on the allowlist and is never passed on, it supplies
+    the value of the allowlisted `HOME`.
+    """
+
+    profile = source.get("USERPROFILE")
+    if profile:
+        return profile
+    drive, path = source.get("HOMEDRIVE"), source.get("HOMEPATH")
+    if drive and path:
+        return drive + path
+    return None
+
+
 def git_environment(environ=None):
-    """The environment one `git` child receives: the allowlist plus its marker."""
+    """The environment one `git` child receives: the allowlist plus its marker.
+
+    `R-OG-83.1`: the keys are exactly the closed allowlist
+    (`bridge.LAUNCH_ENV_KEYS`) plus `GIT_TERMINAL_PROMPT=0` - never the process
+    environment, which carries the operator's tokens, and never a shell string
+    (`GIT_ASKPASS` and its kin stay out). On Windows, when the process set no
+    `HOME`, the allowlisted `HOME` is derived from `USERPROFILE` (or
+    `HOMEDRIVE`+`HOMEPATH`) so `git` finds the user's `.gitconfig` and
+    credential helper: the v2.9.6 delivery failed with "could not read
+    Username for 'https://github.com'" because the child had no home and
+    therefore no credential helper. `GIT_TERMINAL_PROMPT=0` disables only the
+    interactive prompt, not the credential helper, which is what should
+    authenticate the push.
+    """
 
     source = os.environ if environ is None else environ
     environment = {name: source[name] for name in LAUNCH_ENV_KEYS if name in source}
+    if os.name == "nt" and "HOME" not in environment:
+        home = _windows_home(source)
+        if home:
+            environment["HOME"] = home
     environment["GIT_TERMINAL_PROMPT"] = GIT_TERMINAL_PROMPT
     return environment
 
@@ -369,6 +410,31 @@ def detect_release(request):
     match = RELEASE_RE.search(request or "")
     return f"v{match.group(1)}" if match else None
 
+
+#: Decision D-12: what a delivery reason never keeps - a remote URL, a credential
+#: pair, an absolute path (Windows drive or POSIX root).
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
+_CREDENTIAL_RE = re.compile(r"[^\s/:@]+:[^\s@]+@")
+_WINDOWS_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?:[^\s'\"<>|]+)")
+_POSIX_PATH_RE = re.compile(r"(?<![\w:.-])/(?:[\w.-]+/)*[\w.-]+")
+
+
+def sanitize_reason(text, limit=500):
+    """The coded, sanitized reason a failed delivery stores and prints (decision D-12).
+
+    The git child's own words keep their gist - what failed and why stays
+    diagnosable - but a remote URL, a credential pair and an absolute path are
+    replaced by `<url>`, `<credential>` and `<path>`, and the result is bounded.
+    A reason that already holds none of those passes through unchanged.
+    """
+
+    text = _URL_RE.sub("<url>", str(text))
+    text = _CREDENTIAL_RE.sub("<credential>@", text)
+    text = _WINDOWS_PATH_RE.sub("<path>", text)
+    text = _POSIX_PATH_RE.sub("<path>", text)
+    return text[:limit]
+
+
 def default_git(workspace, *args, check=True):
     """One `git` child: absolute, bounded, and handed the minimal environment.
 
@@ -378,7 +444,10 @@ def default_git(workspace, *args, check=True):
     with no `git` is refused in one sentence instead of failing as an `OSError`.
     The environment is the console's allowlist plus `GIT_TERMINAL_PROMPT`, so a
     credential in this process is not handed to the child and a prompt fails the
-    delivery instead of waiting for a person.
+    delivery instead of waiting for a person. A child that answers non-zero
+    raises the coded `GIT_COMMAND_FAILED` (`R-OG-83.5`), its reason sanitized
+    (decision D-12): the gist of the child's own words, never a raw URL, path or
+    credential.
     """
 
     executable = spawnable_executable("git")
@@ -398,7 +467,8 @@ def default_git(workspace, *args, check=True):
         raise DeliveryError(REFUSAL_GIT_TIMEOUT)
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
-        raise DeliveryError(f"git {' '.join(args)} failed: {detail}")
+        raise DeliveryError(sanitize_reason(
+            f"[{GIT_COMMAND_FAILED}] git {' '.join(args)} failed: {detail}"))
     return result
 
 def current_task_branch(workspace, git_fn=None):

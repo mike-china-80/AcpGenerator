@@ -477,7 +477,14 @@ STEP_TASKS = {
         "task notes to prepare after approval. In the summary, record each role's input or why it had "
         "no impact or was unavailable. Identify material decisions and any required-role gaps for review. "
         "Write the complete plan as Markdown in your final message, before the OUTCOME line: the "
-        "console saves that message as the run's plan file."
+        "console saves that message as the run's plan file. Declare the implementation tasks in "
+        "exactly one fenced ```acp-tasks JSON block in the plan, one entry per task with id, "
+        "depends_on and the files it owns, and head each increment's prose section with its task "
+        "id (for example '### P1-plan-gate — the plan gate'). Tasks that own disjoint files may "
+        "run in parallel; name every shared file that forces serial work in a 'Shared files that "
+        "force serial work' section, naming the concrete file and the tasks that own it. A plan "
+        "with several increments that declares neither the block nor a named shared serial file "
+        "is rejected at plan-review (R-OG-81.2)."
     ),
     "plan-review": (
         "Review the draft plan in read-only mode with the Project Lead (team_lead). Reuse the recorded "
@@ -492,7 +499,13 @@ STEP_TASKS = {
         "Write the complete revised plan as Markdown in your final message, before the OUTCOME "
         "line, with every increment of the request: the console saves that message as the run's plan "
         "file. This run delivers all the increments, one after another: never end the cycle or "
-        "defer an increment after the first one, except what the operator excluded."
+        "defer an increment after the first one, except what the operator excluded. "
+        "Validate the task declaration (R-OG-81.2): the plan must carry exactly one fenced "
+        "```acp-tasks JSON block with id, depends_on and files for each implementation task, and "
+        "every increment's prose section must be headed by its task id and covered by a declared "
+        "task; the tasks that share a file must be named in a 'Shared files that force serial work' "
+        "section with the concrete file. Reject a plan with several increments that declares neither "
+        "an acp-tasks block nor a named shared serial file: return ok=false with the reason."
     ),
     "implement": (
         "The operator explicitly approved the reviewed plan through the orchestration console. "

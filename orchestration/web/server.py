@@ -37,7 +37,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
+from .. import bridge, delegations, delivery, flowmap, parallel, pins, projects, textsafe, transcripts, views
 from ..backends import AGENT_KINDS
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
@@ -375,7 +375,12 @@ def projection(target, store, params, query, context):
     if target == "runs":
         return views_json.runs(store, views_json.provider_choices(context.root)["provider"] or None)
     if target == "run":
-        return run_payload(store, params["id"])
+        # The plan file lives in the console's checkout (`R-A-54`), the same tree the
+        # page route reads (`render_run_page`): the poll must recompute the explanation
+        # from that tree too, never from the state directory, or auto-refresh patches
+        # a different string over the one the page served (`R-OG-41.2`, `R-OG-81.4`).
+        return run_payload(store, params["id"],
+                           workspace=getattr(context, "workspace", None) or context.root)
     if target == "history":
         return views_json.step_history(store, params["id"], params["step"])
     if target == "transcript":
@@ -762,7 +767,7 @@ def plan_block(workspace, run_id):
     return f'<h2>Plan</h2>\n<section class="plan">\n{document.render(text)}\n</section>'
 
 
-def run_payload(store, run_id):
+def run_payload(store, run_id, workspace=None):
     """`GET /api/runs/{id}`: :func:`views_json.run_detail` plus the run's tasks and questions.
 
     The page and the poll read this one payload (`R-OG-41.2`), so a value the page
@@ -781,9 +786,60 @@ def run_payload(store, run_id):
         }
         for row in reader.declared_tasks(store, run_id)
     ]
+    detail["tasks_explanation"] = explain_tasks_serial_parallel(
+        workspace, store.run(run_id), run_id)
     detail["questions"] = views_json.questions(store, run_id)["questions"]
     detail["open_questions"] = len(detail["questions"])
     return detail
+
+
+def explain_tasks_serial_parallel(workspace, run, run_id):
+    """The exact string explaining serial versus parallel (`R-OG-81.4`).
+
+    Reads the run's plan file for its `acp-tasks` block and the run's own
+    `max_parallel`. Returns one of the four exact strings: no declared tasks,
+    tasks sharing a file, a limit of 1, or N tasks at most M at once. ``None``
+    when no workspace is available to read the plan from.
+    """
+
+    if workspace is None:
+        return None
+    root = Path(workspace)
+    if not views_json._safe_component(str(run_id)):
+        return None
+    try:
+        text = (root / "docs" / "plans" / f"run-{run_id}-plan.md").read_text(encoding="utf-8")
+    except OSError:
+        return "serial: the plan declares no tasks"
+    try:
+        tasks = parallel.parse_tasks(text)
+    except parallel.PlanError:
+        return "serial: the plan declares no tasks"
+    if not tasks:
+        return "serial: the plan declares no tasks"
+    limit = run["max_parallel"] if "max_parallel" in run.keys() and run["max_parallel"] else 20
+    count = len(tasks)
+    if limit == 1:
+        return f"serial: {count} tasks, at most 1 at once"
+    try:
+        sched = parallel.schedule(tasks)
+    except parallel.PlanError:
+        return f"{count} tasks, at most {limit} at once"
+    by_id = {task.id: task for task in tasks}
+    for task_id in sched.order:
+        task = by_id[task_id]
+        declared = set(task.depends_on)
+        for earlier_id in sched.waits.get(task_id, ()):
+            if earlier_id in declared:
+                continue
+            earlier = by_id.get(earlier_id)
+            if earlier is None:
+                continue
+            for owned in task.files:
+                for other in earlier.files:
+                    if parallel.overlaps(owned, other):
+                        return f"serial: tasks {earlier_id} and {task_id} both own {owned}"
+    return f"{count} tasks, at most {limit} at once"
 
 
 TASK_COLUMNS = (
@@ -792,12 +848,13 @@ TASK_COLUMNS = (
 )
 
 
-def tasks_block(run, tasks):
+def tasks_block(run, tasks, explanation=None):
     """The run's declared tasks, read-only (`R-OG-23.7`): state, agent, worktree and the limit.
 
     A run whose plan declares no tasks shows an empty container the poll fills when
     the first task is declared. The row set is keyed by task name, so the poll
-    patches cells and inserts rows, and never rebuilds the table.
+    patches cells and inserts rows, and never rebuilds the table. The serial versus
+    parallel explanation (`R-OG-81.4`) is served above the table when present.
     """
 
     if not tasks:
@@ -813,10 +870,15 @@ def tasks_block(run, tasks):
             )
             + "</tr>"
         )
+    explanation_html = (
+        f'<p data-field="tasks-explanation">{_escape(explanation)}</p>\n'
+        if explanation else ""
+    )
     return (
         '<div data-tasks>'
         "<h2>Tasks</h2>\n"
-        f'<p>At most <span data-field="max_parallel">{int(limit)}</span> developers at once. '
+        + explanation_html
+        + f'<p>At most <span data-field="max_parallel">{int(limit)}</span> developers at once. '
         "The list is read-only.</p>\n"
         "<table>\n<thead>\n<tr>"
         + "".join(f'<th scope="col">{label}</th>' for _name, label in TASK_COLUMNS)
@@ -827,10 +889,10 @@ def tasks_block(run, tasks):
 def render_run_page(store, run_id, authority, verdict, workspace=None, root=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
-    detail = run_payload(store, run_id)
+    resolved_workspace = workspace if workspace is not None else REPO_ROOT
+    detail = run_payload(store, run_id, workspace=resolved_workspace)
     run = detail["run"]
     rows = step_rows(run_id, detail["steps"])
-    resolved_workspace = workspace if workspace is not None else REPO_ROOT
     # `R-OG-68`: the same three-case record `/map` already tells apart (recorded, reconstructed
     # from a transcript, or no source at all), read once more for this run's own page.
     overlay = run_overlay(store, root, run_id, flowmap.profile_ids(resolved_workspace)) if root else None
@@ -865,7 +927,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + ("\n".join(rows) or '<tr data-empty><td colspan="7">No steps recorded.</td></tr>')
         + "\n</tbody>\n</table></section>"
         + inspection_block(run, detail)
-        + tasks_block(store.run(run_id), detail["tasks"])
+        + tasks_block(store.run(run_id), detail["tasks"], detail.get("tasks_explanation"))
         + role_pairs_block(detail)
         + analysis_jump_link()
         + analysis_block(overlay, FLOW["flow"])
@@ -1088,7 +1150,10 @@ def analysis_block(overlay, flow=None):
         return explain_difference(classification, record.get("outcome"), record.get("source"))
 
     rows = "".join(
-        "<tr>" + "".join(f"<td>{_escape(record[name])}</td>" for name, _label in ANALYSIS_COLUMNS)
+        "<tr>" + "".join(
+            f"<td>{_escape(record.get('display', record[name]) if name == 'target' else record[name])}</td>"
+            for name, _label in ANALYSIS_COLUMNS
+        )
         + f'<td data-field="analysis-why">{_escape(why(record))}</td>'
         + "</tr>"
         for record in records
@@ -1100,10 +1165,18 @@ def analysis_block(overlay, flow=None):
         + "</tr>\n</thead>\n<tbody>\n" + rows + "\n</tbody>\n</table>"
         if records else ""
     )
+    # `R-OG-82.5`: when a helper appears, say what one is.
+    helper_note = ""
+    if any(_is_helper_record(record) for record in records):
+        helper_note = (
+            '<p data-field="helper-note">A helper is a generic subagent doing exploration or '
+            "work for the team lead, not one of the twelve roles.</p>"
+        )
     return (
         '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
         '<h2 id="analysis-title">Analysis: who was invoked</h2>'
         f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
+        + helper_note
         + table + (omissions_table(omissions) if omissions else "") + "</section>"
     )
 
@@ -2875,6 +2948,16 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
                            "cannot say who was consulted.")
 
 
+def _is_helper_record(record):
+    """Whether a delegation record is a generic helper, not one of the twelve roles (`R-OG-82.4`).
+
+    Helpers appear in the analysis table and the omission table but never as a
+    map role row and never count as a role delegation for R-OG-77.
+    """
+
+    return record.get("target") in (delegations.HELPER, delegations.UNIDENTIFIED)
+
+
 def overlay_flow(flow, records, omissions=None):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
@@ -2884,7 +2967,8 @@ def overlay_flow(flow, records, omissions=None):
     row number to :func:`explain_difference`'s own sentence for that marking (`R-OG-70.4`), read
     from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
     - the same single source of truth the 2D map, the 3D player and the analysis section each read.
-    A record whose role is not a role of the table is drawn on a row named ``unidentified``.
+    Helper records (`R-OG-82.4`) are skipped: they never appear as a map role row and never
+    count as a role delegation, so a run whose only delegation is a helper overlays nothing.
     ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
     """
 
@@ -2892,6 +2976,8 @@ def overlay_flow(flow, records, omissions=None):
     declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
     classes, counts, reasons, extra = {}, {}, {}, {}
     for record in records:
+        if _is_helper_record(record):
+            continue  # `R-OG-82.4`: a helper is not a map role row
         key = (record["phase"], record["delegator"], record["target"])
         if key in declared:
             number = declared[key]
@@ -3046,6 +3132,8 @@ def explain_omissions(store, root, workspace, run_id, flow, records):
         records: the run's delegations, recorded or read from its transcripts.
     """
 
+    # `R-OG-82.4`: a helper never counts as a role delegation for R-OG-77.
+    records = [r for r in records if not _is_helper_record(r)]
     run = store.run(run_id)
     state, current = views.run_state(store, run_id)
     steps = {row["name"]: row for row in store.steps(run_id)}
@@ -3409,10 +3497,11 @@ MAP3D_SPHERE = ('<defs><radialGradient id="sphere3" cx="0.35" cy="0.3" r="0.75">
                 '<stop class="shine3" offset="0"/><stop class="body3" offset="0.55"/>'
                 '<stop class="edge3" offset="1"/></radialGradient></defs>')
 MAP3D_NOTE = ("Left to right: phase. Back to front: role. Height: the model the run recorded. Drag to "
-              "turn; with the graphic focused, or with Ctrl held, the wheel zooms.")
+              "turn; with the graphic focused, or with Ctrl held, the wheel zooms. Double-click a node "
+              "to fly to it; the view buttons set the front, top and side presets.")
 
 
-def map_3d(flow, classes=None, models=None, reasons=None):
+def map_3d(flow, classes=None, models=None, reasons=None, omissions=None):
     """The same nodes and links as the 2D map, with their 3D coordinates as data (`R-OG-63.4`).
 
     A node is a role in a phase (an end of a declared or recorded link); time is the phase, the
@@ -3422,6 +3511,9 @@ def map_3d(flow, classes=None, models=None, reasons=None):
     these numbers; it adds no node and no link. ``reasons`` maps a row number to
     :func:`explain_difference`'s own sentence for why it differed (`R-OG-70`), read into the same
     ``<desc>`` the 2D map's own title comes from, so the two never disagree (`R-OG-70.4`).
+    ``omissions`` is :func:`explain_omissions`' result (`R-OG-77`): a link whose delegation was
+    made but failed or never answered carries ``data-failed`` with that outcome word, so the 3D
+    scene can tell a failed link from a used or an omitted one (`R-OG-84.4`).
     """
 
     phases, roles = flow["phases"], flow["roles"]
@@ -3462,6 +3554,8 @@ def map_3d(flow, classes=None, models=None, reasons=None):
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
         reason = (reasons or {}).get(row["n"], "")
+        omission = (omissions or {}).get("links", {}).get(row["n"]) or {}
+        failed = omission.get("failed") or ""
         x1, y1, z1 = point(row["from"], row["phase"])
         x2, y2, z2 = point(row["to"], row["phase"])
         mark = ""
@@ -3476,7 +3570,8 @@ def map_3d(flow, classes=None, models=None, reasons=None):
             f'data-link="{row["n"]}" data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
             f'data-to="{_escape(row["to"])}" data-kind="{_escape(row["kind"])}" '
             f'data-x1="{x1:g}" data-y1="{y1:g}" data-z1="{z1:g}" data-x2="{x2:g}" data-y2="{y2:g}" '
-            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}">'
+            f'data-z2="{z2:g}" data-bulge="{(lane + 1) * MAP3D_LANE_ARC:g}"'
+            + (f' data-failed="{_escape(failed)}"' if failed else "") + '>'
             f'<desc>{_escape(flowmap.sentence(row))}{" (" + OVERLAY_WORDS[overlay] + ")" if overlay else ""}'
             f'{" " + _escape(reason) if reason else ""}</desc>'
             f'<path d="M0 0"{dash}/>{mark}</g>')
@@ -3502,6 +3597,9 @@ def map_3d_controls(phases=None):
         ("zoom-in", "Zoom in", "zoom"),
         ("zoom-out", "Zoom out", "zoom"),
         ("view-back", "Back to front", "turn"),
+        ("view-front", "Front view", "turn"),
+        ("view-top", "Top view", "turn"),
+        ("view-side", "Side view", "turn"),
         ("view-reset", "Reset the view", "turn"),
     )
     playback = ""
@@ -3578,7 +3676,7 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + (overlay_legend() if overlay is not None else "")
             + map_3d_controls(shown["phases"] if overlay is not None else None)
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons, overlay.get("omissions") if overlay else None)}'
             f'<p class="card-note" data-map3d="note" hidden>{_escape(MAP3D_NOTE)}</p></div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"

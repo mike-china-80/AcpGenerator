@@ -98,9 +98,11 @@ class SingleSourceOfTruthTests(unittest.TestCase):
 
 
 class SchemaUnchangedTests(unittest.TestCase):
-    """R-OG-70.3: this section adds no field to the delegation record and no storage column."""
+    """R-OG-70.3 added no field; R-OG-82.1 adds the additive ``subagent_type`` column."""
 
-    def test_the_schema_is_byte_for_byte_unchanged(self):
+    def test_the_schema_is_unchanged_but_the_additive_column_is_separate(self):
+        """The CREATE TABLE is byte-for-byte unchanged; the column is an ALTER."""
+
         self.assertEqual(
             delegations.SCHEMA,
             (
@@ -113,13 +115,17 @@ class SchemaUnchangedTests(unittest.TestCase):
             ),
         )
 
-    def test_record_s_parameter_list_is_unchanged(self):
+    def test_record_s_parameter_list_carries_the_additive_subagent_type(self):
+        """R-OG-82.1: ``subagent_type`` is a new keyword argument with default None."""
+
         signature = inspect.signature(delegations.record)
         self.assertEqual(
             list(signature.parameters),
-            ["db", "run_id", "phase", "delegator", "target", "started", "outcome", "source"],
+            ["db", "run_id", "phase", "delegator", "target", "started", "outcome", "source",
+             "subagent_type"],
         )
         self.assertEqual(signature.parameters["source"].default, "recorded")
+        self.assertIsNone(signature.parameters["subagent_type"].default)
 
 
 class WiredIntoEveryRendererTests(unittest.TestCase):

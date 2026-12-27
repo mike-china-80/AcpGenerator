@@ -11,6 +11,68 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Added (v2.9.7, run 54c9b6d78d59)
+
+- The plan step declares its implementation tasks in one `acp-tasks` block (id, depends_on, files);
+  plan-review rejects a multi-increment plan that declares neither a block nor the shared serial
+  file, with one `Error:` line (`R-OG-81.1`, `R-OG-81.2`, `spec/orchestrator_gui.md`).
+- The run page explains serial versus parallel with the exact strings `serial: the plan declares no
+  tasks`, `serial: tasks T2 and T3 both own <file>`, `serial: N tasks, at most 1 at once`, or
+  `N tasks, at most M at once` (`R-OG-81.4`).
+- Serial versus parallel is measured on a stub: 4 tasks x 0.2 s, serial 0.801 s at peak 1,
+  parallel 0.201 s at peak 4, speedup 3.99x (`R-OG-81.5`, `docs/tasks/P2-parallel-measure.md`).
+- A delegation whose subagent type is not one of the twelve roles is labelled `helper (<type>)`
+  instead of `unidentified`; old records read `helper, type not recorded`; role attribution is
+  preserved when the prompt names `agents/<id>.md`; helpers never count as role delegations for
+  R-OG-77 and never appear as map role rows (`R-OG-82`, `spec/orchestrator_gui.md`).
+- A failed delivery marks the run `delivery failed` in the run list and on the run page, and the
+  console prints `python -m orchestration deliver --release` plus the waiting commit
+  (`R-OG-83`, `spec/orchestrator_gui.md`).
+- The 3D view of `/map` is now drawn in plain WebGL2 by the console's own `app.js`, with the SVG
+  view kept as the fallback when WebGL2 is unavailable (`R-OG-84.1`); no library, no remote
+  asset, no external address, CSP unchanged, works offline (`R-OG-84.2`); the 2D map and the list
+  stay authoritative (`R-OG-84.3`). The scene (`R-OG-84.4`): diffuse + specular lighting from one
+  world-fixed light, soft floor shadows, shaded tube arcs with capped ends and arrowheads, depth
+  fog, atmospheric colour by phase, an axes gizmo labelled `phase`/`role`/`model`, inertial
+  rotation with damping, double-click focus and camera fly, `Front view`/`Top view`/`Side view`
+  presets beside `Reset the view`, labels that never overlap with leader lines, hover/focus
+  highlight, and the used/omitted/failed distinction (ring, faded tube, square, red-tinted tube
+  with a cross via `data-failed`). Touch (one finger turns, two fingers pinch-zoom) and keyboard
+  per `R-OG-84.5`, `prefers-reduced-motion` respected (`spec/orchestrator_gui.md`,
+  `docs/tasks/W2-webgl2-scene.md`).
+
+### Fixed (v2.9.7, run 54c9b6d78d59)
+
+- The delivery git child on Windows derives `HOME` from `USERPROFILE` when `HOME` is absent, so
+  git finds the user's `.gitconfig` and credential helper; the child's key set stays exactly the
+  closed allowlist plus `GIT_TERMINAL_PROMPT=0`, and a non-zero git exit raises a coded
+  `DeliveryError` (`R-OG-83.1`, `R-OG-83.5`, `docs/tasks/G1-delivery-env.md`).
+- Review fixes of run 54c9b6d78d59 (`docs/tasks/review-fixes-run-54c9b6d78d59.md`): a run read
+  back from its transcripts reads `helper, type not recorded` (D-6); a delivery reason is
+  sanitized before it is stored or printed — no raw URL, path or credential (D-12); the manual
+  `deliver` retry marks the run on failure and clears the recorded error on success; a recorded
+  `subagent_type` is bounded to 64 characters of `[A-Za-z0-9._-]`.
+- The auto-refresh poll recomputed the run page's serial/parallel explanation from the state
+  directory and patched `serial: the plan declares no tasks` over the string the page served;
+  the poll now reads the plan from the console's checkout, the same tree as the page route
+  (`R-OG-41.2`, `R-OG-81.4`).
+- The Runs page's Failed filter did not match a `delivery failed` run in the browser; the
+  script's state list now carries the word the server already counted (`R-OG-83.3`).
+- Stale carriers regenerated: the frozen release literals moved to `v2.9.7`, the v2.6.0 census
+  note's drifted rows joined the published-figures skip list, and 24 drifted line anchors of
+  `docs/design/as-built/launch-surface.md` were re-derived from the tree.
+- The carrier updates the R-OG-84.4 camera presets required, applied by the primary thread (OD-8,
+  plan gap): the `/map` controls census `EXPECTED["/map"]` 14 → 17 with `SCRIPT_TOGGLES` extended
+  by `view-front`, `view-top`, `view-side` (`tests/test_web_controls.py`), and the two stale
+  as-built line citations in `docs/design/as-built/launch-surface.md` moved to the preset
+  buttons' new lines in `orchestration/web/server.py` (4455 → 4465 and 3941 → 3951)
+  (`docs/tasks/W2-webgl2-scene.md`, `docs/tasks/run-54c9b6d78d59-decisions.md`).
+
+### Security (v2.9.7, run 54c9b6d78d59)
+
+- The delivery git child receives only the closed allowlist plus `GIT_TERMINAL_PROMPT=0`; a planted
+  credential in the console's environment never reaches the child (`R-OG-83.1`).
+
 ### Security
 
 - A step that does not write now refuses every permission request of a `vibe` or `ollama` agent, as `agy` did; a model misled by repository text can no longer run a command during plan, review or validate (v2.9.6, `R-OG-73.9`, `spec/orchestrator_gui.md`).

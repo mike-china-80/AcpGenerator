@@ -1,4 +1,4 @@
-"""Default-branch resolution in ``orchestration/delivery.py``.
+"""Default-branch resolution and the delivery git child in ``orchestration/delivery.py``.
 
 Spec Part A section 11.1 amendment S1-16: delivery resolves the integration
 branch through the chain *explicit argument*, ``git ls-remote --symref origin
@@ -7,17 +7,27 @@ HEAD``, ``git symbolic-ref refs/remotes/origin/HEAD``, then a coded
 same chain must deliver correctly on a clone whose default branch is ``main``
 **and** on one whose default branch is ``master``.
 
-Everything here is in memory: an injected ``git_fn`` answers every call, no real
-repository is touched, no network call is made and no credential is read. The
-only side effect is the temporary directory ``tempfile.mkdtemp`` creates for the
-delivery worktree, which each test removes again.
+`R-OG-83.1`/`R-OG-83.5`: the delivery git child receives exactly the closed
+allowlist plus ``GIT_TERMINAL_PROMPT=0`` - a credential planted in the process
+never reaches it - and a stub git executable that refuses the push fails the
+delivery with a coded ``DeliveryError``.
+
+Everything here is in memory or in a temporary directory: an injected
+``git_fn`` answers every call, no real repository is touched, no network call
+is made and no credential is read. The only side effects are the temporary
+directory ``tempfile.mkdtemp`` creates for the delivery worktree, which each
+test removes again, and the stub git executable a test writes under its own
+temporary directory.
 """
 
 import ast
+import os
 import re
 import shutil
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from orchestration import delivery
 
@@ -31,7 +41,7 @@ SHORT_SHA = MERGED_SHA[:8]
 FIRST_BRANCH = "main"
 SECOND_BRANCH = "master"
 EXPLICIT_BRANCH = "integration"
-RELEASE_TOKEN = "v2.9.6"
+RELEASE_TOKEN = "v2.9.7"
 
 FORBIDDEN_BRANCH_WORDS = frozenset({FIRST_BRANCH, SECOND_BRANCH})
 RESOLVER_FUNCTION = "resolve_integration_branch"
@@ -469,6 +479,259 @@ class DeliveryEdgeCaseTests(unittest.TestCase):
         self.assertIn("rejected", str(error))
         for command in ("worktree", "merge", "tag"):
             self.assertEqual(fake.commands(command), [])
+
+
+class GitChildEnvironmentTests(unittest.TestCase):
+    """`R-OG-83.1`: the delivery git child receives exactly the closed allowlist
+    plus `GIT_TERMINAL_PROMPT=0` - no secret, token, password or shell string.
+    """
+
+    def test_the_child_environment_is_exactly_the_allowlist_plus_the_marker(self):
+        planted = {
+            "PATH": "/bin",
+            "HOME": "/home/operator",
+            "LANG": "en_US.UTF-8",
+            "GITHUB_TOKEN": "ghp-planted-secret",
+            "ANTHROPIC_API_KEY": "sk-planted",
+            "GIT_ASKPASS": "/bin/echo planted-secret",
+        }
+        environment = delivery.git_environment(planted)
+        self.assertEqual(
+            environment,
+            {
+                "PATH": "/bin",
+                "HOME": "/home/operator",
+                "LANG": "en_US.UTF-8",
+                "GIT_TERMINAL_PROMPT": "0",
+            },
+        )
+
+    def test_a_credential_planted_in_the_process_never_reaches_the_child(self):
+        planted = {
+            "GITHUB_TOKEN": "ghp-planted-secret",
+            "GIT_PASSWORD": "planted-secret",
+            "GIT_ASKPASS": "/bin/echo planted-secret",
+            "SSH_ASKPASS": "/bin/echo planted-secret",
+        }
+        with mock.patch.dict(os.environ, planted):
+            environment = delivery.git_environment()
+        self.assertLessEqual(
+            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+        )
+        for name in planted:
+            self.assertNotIn(name, environment)
+        for value in environment.values():
+            self.assertNotIn("planted-secret", value)
+        self.assertEqual(environment["GIT_TERMINAL_PROMPT"], "0")
+
+    def test_home_is_derived_from_userprofile_on_windows_when_home_is_absent(self):
+        source = {
+            "PATH": "C:\\Tools\\bin",
+            "USERPROFILE": "C:\\Users\\operator",
+            "GITHUB_TOKEN": "ghp-planted-secret",
+        }
+        with mock.patch.object(os, "name", "nt"):
+            environment = delivery.git_environment(source)
+        self.assertEqual(environment["HOME"], "C:\\Users\\operator")
+        self.assertNotIn("USERPROFILE", environment)
+        self.assertNotIn("GITHUB_TOKEN", environment)
+        self.assertLessEqual(
+            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+        )
+
+    def test_home_derivation_falls_back_to_homedrive_and_homopath(self):
+        source = {"HOMEDRIVE": "C:", "HOMEPATH": "\\Users\\operator"}
+        with mock.patch.object(os, "name", "nt"):
+            environment = delivery.git_environment(source)
+        self.assertEqual(environment["HOME"], "C:\\Users\\operator")
+
+    def test_an_existing_home_is_never_overridden_on_windows(self):
+        source = {"HOME": "/home/operator", "USERPROFILE": "C:\\Users\\operator"}
+        with mock.patch.object(os, "name", "nt"):
+            environment = delivery.git_environment(source)
+        self.assertEqual(environment["HOME"], "/home/operator")
+
+    def test_no_home_is_derived_off_windows(self):
+        source = {"PATH": "/bin", "USERPROFILE": "C:\\Users\\operator"}
+        with mock.patch.object(os, "name", "posix"):
+            environment = delivery.git_environment(source)
+        self.assertNotIn("HOME", environment)
+
+
+#: The stub git of `R-OG-83.5`, POSIX shape: an executable shell script that
+#: answers the delivery's read-only probes, refuses every `push`, and appends
+#: the argv and the whole environment it received to a log next to itself.
+STUB_GIT_SH = """#!/bin/sh
+# Stub git (R-OG-83.5): answers the delivery probes and refuses every push.
+# Each invocation appends its argv and its whole environment to a log next to
+# this script, so the test reads what the child actually received.
+log="$(dirname "$0")/stub-git.log"
+{
+    echo "argv: $*"
+    env
+    echo "---"
+} >> "$log"
+if [ "$1" = "-C" ]; then
+    shift
+    shift
+fi
+case "$1" in
+    branch)
+        printf 'task/stub-run\\n'
+        ;;
+    status)
+        ;;
+    ls-remote)
+        printf 'ref: refs/heads/main\\tHEAD\\n'
+        printf '0123456789abcdef0123456789abcdef01234567\\tHEAD\\n'
+        ;;
+    fetch)
+        ;;
+    push)
+        printf 'stub: push refused\\n' >&2
+        exit 1
+        ;;
+esac
+exit 0
+"""
+
+#: The same stub for a Windows host, as a batch file (`%~dp0` is the script's
+#: own directory; the tabs in the `ls-remote` answer are literal).
+STUB_GIT_CMD = """@echo off
+rem Stub git (R-OG-83.5): answers the delivery probes and refuses every push.
+rem Each invocation appends its argv and its whole environment to a log next
+rem to this script, so the test reads what the child actually received.
+set "log=%~dp0stub-git.log"
+>>"%log%" echo argv: %*
+>>"%log%" set
+>>"%log%" echo ---
+if "%1"=="-C" (
+    shift
+    shift
+)
+if "%1"=="branch" (
+    echo task/stub-run
+    exit /b 0
+)
+if "%1"=="status" exit /b 0
+if "%1"=="ls-remote" (
+    echo ref: refs/heads/main	HEAD
+    echo 0123456789abcdef0123456789abcdef01234567	HEAD
+    exit /b 0
+)
+if "%1"=="fetch" exit /b 0
+if "%1"=="push" (
+    echo stub: push refused 1>&2
+    exit /b 1
+)
+exit /b 0
+"""
+
+
+class StubGitPushRefusalTests(unittest.TestCase):
+    """`R-OG-83.5`: a stub git that refuses the push fails the delivery.
+
+    The stub is a real executable spawned through :func:`delivery.default_git`
+    (the resolver is patched to name it), so the child runs with the real
+    :func:`delivery.git_environment`. It answers the read-only probes, refuses
+    every `push`, and appends the environment it received to a log next to
+    itself - `R-OG-83.1`'s check that no credential is present.
+    """
+
+    def setUp(self):
+        self._temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temporary.cleanup)
+        directory = Path(self._temporary.name)
+        if os.name == "nt":
+            self.stub = directory / "git.cmd"
+            self.stub.write_text(STUB_GIT_CMD, encoding="utf-8", newline="\r\n")
+        else:
+            self.stub = directory / "git"
+            self.stub.write_text(STUB_GIT_SH, encoding="utf-8", newline="\n")
+            self.stub.chmod(0o755)
+        self.stub_log = directory / "stub-git.log"
+
+    def test_a_stub_git_that_refuses_the_push_raises_a_coded_error(self):
+        lines = []
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "ghp-planted-secret"}), \
+                mock.patch.object(
+                    delivery, "spawnable_executable",
+                    lambda name, **kwargs: str(self.stub),
+                ):
+            with self.assertRaises(delivery.DeliveryError) as caught:
+                delivery.deliver(REPO_ROOT, git_fn=delivery.default_git, log=lines.append)
+        message = str(caught.exception)
+        self.assertIn(delivery.GIT_COMMAND_FAILED, message)
+        self.assertIn("push", message)
+        self.assertIn("stub: push refused", message)
+        # the delivery stopped at the push: nothing was merged, pushed or synced
+        self.assertFalse(any("pushed" in line for line in lines))
+        # the stub log records the probes and the refused push, and no worktree
+        log = self.stub_log.read_text(encoding="utf-8")
+        self.assertIn("ls-remote --symref origin HEAD", log)
+        self.assertIn("fetch origin", log)
+        self.assertIn("push origin task/stub-run", log)
+        self.assertNotIn("worktree", log)
+        # `R-OG-83.1`'s check in the child's own words: the marker is present
+        # and no planted credential reached the child
+        self.assertIn("GIT_TERMINAL_PROMPT=0", log)
+        self.assertNotIn("GITHUB_TOKEN", log)
+        self.assertNotIn("ghp-planted-secret", log)
+
+
+class SanitizeReasonTests(unittest.TestCase):
+    """Decision D-12: a delivery reason is coded and sanitized - the gist of the
+    git child's words, never a raw URL, path or credential."""
+
+    def test_the_v296_failure_message_is_scrubbed_but_stays_diagnosable(self):
+        reason = delivery.sanitize_reason(
+            "Access to the path 'C:\\Windows\\system-commandline-sentinel-files' is denied. "
+            "could not read Username for 'https://github.com'")
+        self.assertIn("Access to the path '<path>' is denied.", reason)
+        self.assertIn("could not read Username for '<url>'", reason)
+        self.assertNotIn("C:\\Windows", reason)
+        self.assertNotIn("github.com", reason)
+
+    def test_a_credential_pair_never_survives(self):
+        reason = delivery.sanitize_reason(
+            "fatal: unable to access 'https://user:ghp_planted@github.com/org/repo.git/': "
+            "Could not resolve host")
+        self.assertNotIn("ghp_planted", reason)
+        self.assertNotIn("user:", reason)
+        self.assertIn("<url>", reason)
+        reason = delivery.sanitize_reason("login user:secret@host failed")
+        self.assertNotIn("secret", reason)
+        self.assertIn("<credential>@", reason)
+
+    def test_a_posix_absolute_path_is_scrubbed_and_a_relative_name_is_not(self):
+        reason = delivery.sanitize_reason(
+            "fatal: /tmp/acp-deliver-abc123/.git/index.lock': File exists")
+        self.assertNotIn("/tmp/acp-deliver", reason)
+        self.assertIn("<path>", reason)
+        # Branch and file names relative to the workspace keep their shape.
+        clean = "[E-DELIVERY-GIT-COMMAND] git push origin task/v2.9.7 failed: stub: push refused"
+        self.assertEqual(delivery.sanitize_reason(clean), clean)
+
+    def test_the_reason_is_bounded(self):
+        self.assertEqual(len(delivery.sanitize_reason("x" * 1000)), 500)
+
+    def test_default_git_raises_the_coded_sanitized_reason(self):
+        """The spawner itself sanitizes: a child's raw stderr never reaches the message."""
+
+        def fake_run(argv, **kwargs):
+            return FakeResult(1, "", "fatal: unable to access "
+                                   "'https://github.com/org/repo.git/': see /tmp/x/y.log")
+
+        with mock.patch.object(delivery, "spawnable_executable", lambda name, **kw: "/usr/bin/git"), \
+                mock.patch.object(delivery.subprocess, "run", fake_run):
+            with self.assertRaises(delivery.DeliveryError) as caught:
+                delivery.default_git(REPO_ROOT, "push", "origin", "task/x")
+        message = str(caught.exception)
+        self.assertIn(delivery.GIT_COMMAND_FAILED, message)
+        self.assertIn("<url>", message)
+        self.assertIn("<path>", message)
+        self.assertNotIn("github.com", message)
+        self.assertNotIn("/tmp/x", message)
 
 
 if __name__ == "__main__":

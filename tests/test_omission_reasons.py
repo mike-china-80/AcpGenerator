@@ -95,6 +95,10 @@ class Cases(unittest.TestCase):
             cls.runs["passed"] = seed_run(store, passed=("plan", "implement"))
             cls.runs["nothing"] = seed_run(store, passed=("plan",), failed=("plan-review",),
                                            started=NEW)
+            # A run whose only delegation is a generic helper (`R-OG-82.4`).
+            cls.runs["helper"] = seed_run(store, passed=("plan", "implement"))
+            delegations.record(store.db, cls.runs["helper"], "implement", "team_lead", "helper",
+                               FIRST_RECORD, "answered", subagent_type="general-purpose")
         finally:
             store.close()
         cls.decisions = cls.project / "docs" / "tasks" / f"run-{cls.runs['impact']}-decisions.md"
@@ -186,6 +190,22 @@ class Cases(unittest.TestCase):
                              "The step implement passed with no delegation reported.")
         self.assertNotIn("Nothing was recorded", body)
         self.assertIn("0 delegations reported in this step, none to developer", body)
+
+    def test_a_helper_only_run_still_yields_the_omission_sentence(self):
+        """R-OG-82.4: a helper never counts as a role delegation for R-OG-77 - a run
+        whose only delegation is a helper reads on every surface as one with none
+        reported, and the helper never becomes a map role row."""
+
+        run_id = self.runs["helper"]
+        run_page = self.surfaces("helper", link("implement", "team_lead", "developer"),
+                                 "The step implement passed with no delegation reported.")
+        # The helper is listed in the analysis table with its label...
+        self.assertIn("helper (general-purpose)", run_page)
+        # ...but never as a role row of the map or its list.
+        map_page = self.page(f"/map?run={run_id}")
+        listing = map_page.split('id="flow-list"', 1)[1]
+        self.assertNotIn('data-to="helper"', listing)
+        self.assertNotIn('data-from="helper"', listing)
 
     def test_nothing_to_read_says_exactly_that(self):
         self.surfaces("nothing", link("plan-review", "team_lead", "analyst", "consults"),
