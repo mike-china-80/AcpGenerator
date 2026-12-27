@@ -1,6 +1,6 @@
 # Plan of run 54c9b6d78d59
 
-Written by the orchestration console from the `plan` step (passed), phase dev.
+Written by the orchestration console from the `plan-review` step (passed), phase dev.
 
 ## Request
 
@@ -35,16 +35,18 @@ Done means: all items delivered or explained, the full suite green on Windows an
 
 ## Plan
 
-I’ll prepare the v2.9.7 plan in read-only mode: first inspect the repository and role profiles, then dispatch focused read-only consultations in waves, and finally write the complete Markdown plan with the required `OUTCOME` line.I’ve mapped the governing spec sections. Next I’m dispatching a Project Lead coordination read and a read-only exploration read in parallel, then I’ll run the specialist consultations in waves.The Project Lead coordination note is in. I’m starting the first consultation wave in parallel: spec framing, functional analysis, architecture, security, and database impact.Wave 1 is running. I’ll wait for those reports before focusing the implementation, testing, and documentation consultations.The first wave is complete. I’m moving to the second wave in parallel: developer feasibility, tester acceptance strategy, and documentalist requirements.The second wave is complete. I’m starting the UX consultation first, as required for UI, CLI, and visual deliverables; the UI Designer will follow after the UX flow contract.The UX flow contract is in. I’m now consulting the UI Designer on the visual and interaction contract for the 3D scene and the new run-page wording.All specialist waves are complete. I’m sending the material conflicts and open choices back to the Project Lead for a single reconciliation before I write the final plan.# Plan of run 54c9b6d78d59 — release v2.9.7 (phase dev)
+I'll start by reading the draft plan and its Reconnaissance section.Let me check for run-specific contribution files and the decisions file.The draft plan and decisions file are in place. Now I'll verify the Reconnaissance claims against the actual code before finalizing the review.Reconnaissance verified against the tree: pin hashes and line counts match, spec headings exist, no WebGL in `app.js` yet, `WIDTHS` lacks 390, and there is no `delivery failed` state. Now I'll dispatch the Project Lead consultation as required for this review step.The Project Lead review is complete: the plan is accepted with two corrections — (1) the "RUN THE TESTS full suite" rule needs a declared owner task, and (2) W1's acceptance must explicitly require a screenshot per explanation kind. I verified the Reconnaissance against the tree (pin hashes, line counts, spec headings, no WebGL yet, no 390 px width, no `delivery failed` state all match). No files were modified; the revised plan below is what the console saves.
+
+# Plan of run 54c9b6d78d59 — release v2.9.7 (phase dev) — revised at plan-review
 
 ## Request
 
 Release v2.9.7: fix what the v2.9.6 run showed.
 
 1. Implementation never ran in parallel: the plan and plan-review steps must declare and verify an `acp-tasks` block, plan-review must reject a multi-increment plan that declares neither a block nor the shared file forcing serial work, the run page must explain serial versus parallel, and serial versus parallel must be measured on a stub.
-2. “unidentified” delegations must become `helper (<subagent_type>)`; old records read `helper, type not recorded`; helpers never count as a role delegation for R-OG-77.
+2. "unidentified" delegations must become `helper (<subagent_type>)`; old records read `helper, type not recorded`; helpers never count as a role delegation for R-OG-77.
 3. A failed delivery must mark the run `delivery failed`, show it in the run list and run page, and print `python -m orchestration deliver --release` plus the waiting commit.
-4. The 3D view must become a real WebGL2 scene in the console’s own script, with the SVG view as fallback, 2D map and list authoritative, no library, no remote asset, CSP unchanged, offline, touch and keyboard usable.
+4. The 3D view must become a real WebGL2 scene in the console's own script, with the SVG view as fallback, 2D map and list authoritative, no library, no remote asset, CSP unchanged, offline, touch and keyboard usable.
 
 Phase `dev`: nothing blocks. Open decisions are recorded in `docs/tasks/run-54c9b6d78d59-decisions.md`. The run resumes after each usage-limit stop.
 
@@ -52,15 +54,17 @@ Phase `dev`: nothing blocks. Open decisions are recorded in `docs/tasks/run-54c9
 
 The v2.9.6 run showed four concrete gaps:
 
-- the plan said “one developer at a time” and contained no `acp-tasks` block, so the console ran implement as one serial attempt;
+- the plan said "one developer at a time" and contained no `acp-tasks` block, so the console ran implement as one serial attempt;
 - generic helper subagents were recorded as `unidentified`;
-- the delivery git child failed after “Run completed”, the run stayed `completed`, and nothing was merged;
+- the delivery git child failed after "Run completed", the run stayed `completed`, and nothing was merged;
 - the 3D view is still an SVG perspective projection, not a convincing 3D scene.
 
 The current spec authority is `spec/orchestrator_gui.md` with mirror `spec/orchestrator_gui.fr.md`. The first version row is still `v2.9.6`; the new first row must be `v2.9.7` in both files. The current pin is `PINNED_COMMIT = a9eefe20be8a1d1ac0d5888a2758d23a2b6bb97b` with:
 
 - `spec/orchestrator_gui.md`: sha256 `5ce2b8607da61da9d20a80cd01dbc804d7cf7c24efef924f5303576729cfec16`, 2513 lines;
 - `spec/orchestrator_gui.fr.md`: sha256 `5d4e2403d5f1a7566acb8d65dc8e42ccaed2eda9ca4a53b8e05cd85586f8993d`, 2582 lines.
+
+(Verified at plan-review against the working tree: hashes and line counts reproduce.)
 
 ## Reconnaissance
 
@@ -70,7 +74,7 @@ File: `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`.
 
 - `### 23. Parallel implementation (R-OG-23)` — R-OG-23.1 to 23.8: plan task declaration, waves, worktrees, merges, task state, run-page task list.
 - `### 29. Delivery from the launch window (R-OG-29)` — R-OG-29.1 to 29.3: delivery gates and failure behaviour.
-- `### 54. The runs listed (R-OG-54)` and `### 57. A run can be marked failed (R-OG-57)` — run list state and failed-run state.
+- `### 54. The Runs page shows runs (R-OG-54)` and `### 57. Mark a run failed (R-OG-57)` — run list state and failed-run state.
 - `### 63. Who talks to whom, and in which phase: a map in 2D then 3D (R-OG-63)` — R-OG-63.1 to 63.4, including 2D authority and 3D fallback.
 - `### 64. Who really talked to whom in a run (R-OG-64)` — R-OG-64.1 to 64.4, delegation records and `unidentified`.
 - `### 68. The analysis of a run: who was invoked (R-OG-68)` — analysis table and the three source cases.
@@ -97,13 +101,13 @@ File: `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`.
 
 ### Facts later steps need
 
-- The current 3D view is SVG; there is no canvas or WebGL code.
+- The current 3D view is SVG; there is no canvas or WebGL code (verified at plan-review: no `webgl`/`canvas` in `app.js`).
 - The `delegations` table has no `subagent_type` column; `identify()` falls back to prompt and description text before recording `unidentified`.
 - The delivery git child receives only the allowlist `PATH`, `SYSTEMROOT`, `PYTHONPATH`, `HOME`, `LANG` plus `GIT_TERMINAL_PROMPT=0`; it uses `-C <workspace>` and has no `cwd=` argument; credential helpers are not explicitly disabled.
 - An automatic delivery failure prints `delivery: ...` and exits 1 without marking the run.
 - `views.run_state` derives the state word; there is no `delivery failed` state.
 - Only Claude currently reports delegations; other backends report none.
-- `tools/shoot.py` does not yet list 390 px in its default widths; 390 px can be added through CDP emulation or a width flag.
+- `tools/shoot.py` does not list 390 px in its default widths; 390 px can be added through CDP emulation or a width flag (`--widths` exists).
 - No tests or browser checks were run during this plan step.
 
 ## Lessons from earlier reviews
@@ -111,7 +115,7 @@ File: `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`.
 | Class of error | Rule applied here | Acceptance check from the first increment |
 |---|---|---|
 | A function is unit-tested but no surface calls it | Each clause is proved on the served page or CLI | Every feature test asserts on rendered HTML, a route reply, or CLI output |
-| Work is judged with tests and browser never run | An unrun check is “not run” | Each result states host, interpreter, command, and SHA |
+| Work is judged with tests and browser never run | An unrun check is "not run" | Each result states host, interpreter, command, and SHA |
 | Findings are lost to plan mode, a usage limit, or a missing OUTCOME | Increments can be resumed and are recorded | Commit and push each increment; the task note lists what is done; findings go in the decisions file; the last line is `OUTCOME` |
 | A check cannot fail | Red first | Each new test is run on the pre-change code and the failure recorded |
 | Figures, line numbers, or blobs do not reproduce | No hand-copied figure | Figures carry their command and SHA; cite headings; one place per figure |
@@ -122,7 +126,7 @@ File: `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`.
 | An assertion is weakened to pass | Expectations change only when wrong | Each change is justified in the task note |
 | The pin moves together with the write | The pin has its own commit | `test_spec_blob_pin` passes after it |
 | Carrier figures go stale: counts, line numbers, skip lists | Regenerate from the tree | Every figure is reproduced by review and carries its command and SHA |
-| The plan says “serial” but declares no `acp-tasks` block | The plan declares a block or the shared serial file | plan-review rejects a multi-increment plan that declares neither |
+| The plan says "serial" but declares no `acp-tasks` block | The plan declares a block or the shared serial file | plan-review rejects a multi-increment plan that declares neither |
 | A delivery failure is not persisted | The run is marked `delivery failed` | Run list and run page show it; retry command and waiting commit are printed |
 | A helper is labelled `unidentified` | Additive `subagent_type` column; label `helper (<type>)` | Three subagent types and an old record are tested; helpers are not counted as role delegations |
 | The 3D view is not a real 3D scene | WebGL2 primary, SVG fallback | Browser screenshots at 390/1024/1440 px, light and dark, read and described |
@@ -131,20 +135,20 @@ File: `spec/orchestrator_gui.md` and `spec/orchestrator_gui.fr.md`.
 
 | Role | Contribution |
 |---|---|
-| Project Lead (`team_lead`) | Coordination note and reconciliation of the ten material conflicts |
+| Project Lead (`team_lead`) | Coordination note, reconciliation of the ten material conflicts, and the plan-review consultation recorded in this step (mapping, consistency, UX/UI fit, no required-role gap; two corrections applied below) |
 | Functional Analyst (`analyst`) | Functional requirements, open questions, recommended options, acceptance criteria |
 | Architect (`architect`) | Design note: plan-review gate, helper labelling, delivery state, WebGL2 renderer split |
 | Spec Specialist (`spec_specialist`) | Framing and proposed clauses R-OG-81 to R-OG-84, EN/FR parity, pin procedure |
 | DBA/DWH Specialist (`dba_dwh_specialist`) | Additive schema recommendations: `delegations.subagent_type`, `runs.delivery_error`, task timing columns; `drop_run` finding |
 | ITSO (`itso`) | Security controls for git child environment, delivery failure messages, helper labelling, WebGL2 CSP/offline |
-| Developer (`developer`) | Implementation feasibility, seven increments, file ownership, acp-tasks block |
+| Developer (`developer`) | Implementation feasibility, increments, file ownership, acp-tasks block |
 | Tester (`tester`) | Acceptance checks AC-1.1 to AC-4.8, browser and CDP verification strategy |
 | Documentalist (`documentalist`) | Plan file, decisions file, task notes, CHANGELOG, release note structure |
-| UX Analyst (`ux_analyst`) | UX flow contract, exact wording, terminology map |
-| UI Designer (`ui_designer`) | Visual and interaction contract for the WebGL2 scene and run-page wording |
-| Operator Delegate (`operator_delegate`) | No impact: no operator decision without an endorsed recommended option remains |
+| UX Analyst (`ux_analyst`) | UX flow contract, exact wording, terminology map — in scope: items 1, 2 and 4 change page wording and labels |
+| UI Designer (`ui_designer`) | Visual and interaction contract for the WebGL2 scene and run-page wording — in scope: item 4 is a visual deliverable, consulted after the UX flow contract |
+| Operator Delegate (`operator_delegate`) | No impact: no operator decision without an endorsed recommended option remains; all recorded answers are rule-determined |
 
-No required-role gap.
+No required-role gap. UX/UI fit confirmed at plan-review: items 1, 2 and 4 touch user interaction or visuals, so `ux_analyst` then `ui_designer` were correctly consulted; only `operator_delegate` is no-impact, with reason.
 
 ## Material decisions and decisions to record
 
@@ -158,7 +162,7 @@ No required-role gap.
 | D-6 | Old transcript-reconstructed records read `helper, type not recorded` | The request explicitly says runs recorded before this release read that |
 | D-7 | Helpers appear only in the analysis table and the omission table, never as pseudo-role rows on the 2D or 3D maps | R-OG-63.2: the map reads from the declared role flow table; helpers are not roles |
 | D-8 | When the limit is 1, the page reads `serial: N tasks, at most 1 at once` | UX recommendation; keeps the `serial:` prefix consistent |
-| D-9 | Browser checks capture the requested 390, 1024, 1440 px in light and dark, plus the standing 320, 768, 1024, 1440, 2560 set where the tool allows | Superset of the request; any width the tool cannot capture is marked “not tested” |
+| D-9 | Browser checks capture the requested 390, 1024, and 1440 px in light and dark, plus the standing 320, 768, 1024, 1440, 2560 set where the tool allows | Superset of the request; any width the tool cannot capture is marked "not tested" |
 | D-10 | The dark scheme respects the existing theme tokens; no new palette | The request asks for light and dark checks within the existing themes |
 | D-11 | WebGL2 renders on the main thread from the server-rendered SVG data; the SVG remains the accessibility layer and the fallback | CSP unchanged; no worker or OffscreenCanvas |
 | D-12 | Delivery failure messages are coded and sanitized; raw git stderr, paths, remote URLs, and credentials are never stored | ITSO control; fail closed |
@@ -169,17 +173,7 @@ The plan declares one `acp-tasks` block. Tasks with disjoint files may run in pa
 
 ```acp-tasks
 [
-  {"id": "S0-spec", "depends_on": [], "files": ["spec/orchestrator_gui.md", "spec/orchestrator_gui.fr.md", "orchestration/pins.py", "tests/test_spec_blob_pin.py", "docs/tasks/S0-spec.md"]},
-  {"id": "P1-plan-gate", "depends_on": ["S0-spec"], "files": ["orchestration/parallel.py", "orchestration/backends.py", "orchestration/__main__.py", "agents/team_lead.md", "agents/developer.md", "tests/test_plan_tasks_validation.py", "docs/tasks/P1-plan-gate.md"]},
-  {"id": "P2-parallel-measure", "depends_on": ["S0-spec"], "files": ["tests/test_parallel_implement.py", "docs/tasks/P2-parallel-measure.md"]},
-  {"id": "G1-delivery-env", "depends_on": ["S0-spec"], "files": ["orchestration/delivery.py", "tests/test_orchestration_delivery.py", "docs/tasks/G1-delivery-env.md"]},
-  {"id": "W1-run-page-explain", "depends_on": ["P1-plan-gate"], "files": ["orchestration/web/server.py", "orchestration/web/views_json.py", "orchestration/web/assets/app.js", "tests/test_run_page_tasks.py", "docs/tasks/W1-run-page-explain.md"]},
-  {"id": "D1-helper-labels", "depends_on": ["W1-run-page-explain"], "files": ["orchestration/delegations.py", "orchestration/state.py", "orchestration/web/server.py", "orchestration/web/views_json.py", "tests/test_delegations.py", "tests/test_delegation_reason.py", "docs/tasks/D1-helper-labels.md"]},
-  {"id": "W2-webgl2-scene", "depends_on": ["W1-run-page-explain", "D1-helper-labels"], "files": ["orchestration/web/assets/app.js", "orchestration/web/assets/app.css", "orchestration/web/server.py", "tests/test_web_map3d_player.py", "tests/test_static_scans.py", "docs/tasks/W2-webgl2-scene.md"]},
-  {"id": "G2-delivery-state", "depends_on": ["P1-plan-gate", "G1-delivery-env", "D1-helper-labels"], "files": ["orchestration/state.py", "orchestration/__main__.py", "orchestration/delivery.py", "orchestration/web/reader.py", "orchestration/web/views_json.py", "tests/test_orchestration_state.py", "tests/test_orchestration_delivery.py", "docs/tasks/G2-delivery-state.md"]},
-  {"id": "DOC-release", "depends_on": ["S0-spec", "P1-plan-gate", "P2-parallel-measure", "G1-delivery-env", "W1-run-page-explain", "D1-helper-labels", "W2-webgl2-scene", "G2-delivery-state"], "files": ["CHANGELOG.md", "docs/releases/v2.9.7.md", "docs/tasks/DOC-release.md"]}
-]
-```
+n  {\"id\": \"S0-spec\", \"depends_on\": [], \"files\": [\"spec/orchestrator_gui.md\", \"spec/orchestrator_gui.fr.md\", \"orchestration/pins.py\", \"tests/test_spec_blob_pin.py\", \"docs/tasks/S0-spec.md\"]},\n  {\"id\": \"P1-plan-gate\", \"depends_on\": [\"S0-spec\"], \"files\": [\"orchestration/parallel.py\", \"orchestration/backends.py\", \"orchestration/__main__.py\", \"agents/team_lead.md\", \"agents/developer.md\", \"tests/test_plan_tasks_validation.py\", \"docs/tasks/P1-plan-gate.md\"]},\n  {\"id\": \"P2-parallel-measure\", \"depends_on\": [\"S0-spec\"], \"files\": [\"tests/test_parallel_implement.py\", \"docs/tasks/P2-parallel-measure.md\"]},\n  {\"id\": \"G1-delivery-env\", \"depends_on\": [\"S0-spec\"], \"files\": [\"orchestration/delivery.py\", \"tests/test_orchestration_delivery.py\", \"docs/tasks/G1-delivery-env.md\"]},\n  {\"id\": \"W1-run-page-explain\", \"depends_on\": [\"P1-plan-gate\"], \"files\": [\"orchestration/web/server.py\", \"orchestration/web/views_json.py\", \"orchestration/web/assets/app.js\", \"tests/test_run_page_tasks.py\", \"docs/tasks/W1-run-page-explain.md\"]},\n  {\"id\": \"D1-helper-labels\", \"depends_on\": [\"W1-run-page-explain\"], \"files\": [\"orchestration/delegations.py\", \"orchestration/state.py\", \"orchestration/web/server.py\", \"orchestration/web/views_json.py\", \"tests/test_delegations.py\", \"tests/test_delegation_reason.py\", \"docs/tasks/D1-helper-labels.md\"]},\n  {\"id\": \"W2-webgl2-scene\", \"depends_on\": [\"W1-run-page-explain\", \"D1-helper-labels\"], \"files\": [\"orchestration/web/assets/app.js\", \"orchestration/web/assets/app.css\", \"orchestration/web/server.py\", \"tests/test_web_map3d_player.py\", \"tests/test_static_scans.py\", \"docs/tasks/W2-webgl2-scene.md\"]},\n  {\"id\": \"G2-delivery-state\", \"depends_on\": [\"P1-plan-gate\", \"G1-delivery-env\", \"D1-helper-labels\"], \"files\": [\"orchestration/state.py\", \"orchestration/__main__.py\", \"orchestration/delivery.py\", \"orchestration/web/reader.py\", \"orchestration/web/views_json.py\", \"tests/test_orchestration_state.py\", \"tests/test_orchestration_delivery.py\", \"docs/tasks/G2-delivery-state.md\"]},\n  {\"id\": \"VERIFY-full-suite\", \"depends_on\": [\"P1-plan-gate\", \"P2-parallel-measure\", \"G1-delivery-env\", \"W1-run-page-explain\", \"D1-helper-labels\", \"W2-webgl2-scene\", \"G2-delivery-state\"], \"files\": [\"docs/tasks/VERIFY-full-suite.md\"]},\n  {\"id\": \"DOC-release\", \"depends_on\": [\"S0-spec\", \"VERIFY-full-suite\"], \"files\": [\"CHANGELOG.md\", \"docs/releases/v2.9.7.md\", \"docs/tasks/DOC-release.md\"]}\n]\n```
 
 ### Waves
 
@@ -188,7 +182,8 @@ The plan declares one `acp-tasks` block. Tasks with disjoint files may run in pa
 - Wave 2: `W1-run-page-explain`
 - Wave 3: `D1-helper-labels`
 - Wave 4: `W2-webgl2-scene` and `G2-delivery-state` in parallel
-- Wave 5: `DOC-release`
+- Wave 5: `VERIFY-full-suite`
+- Wave 6: `DOC-release`
 
 ### Shared files that force serial work
 
@@ -212,7 +207,7 @@ New clauses start at R-OG-81. The spec write is `S0-spec`: EN and FR in the same
 | R-OG-81.1 | The `plan` step SHALL write exactly one `acp-tasks` block declaring every implementation task with `id`, `depends_on`, and owned `files`. | R-OG-19.4, R-OG-23.1 | A stub plan step produces a block `parallel.parse_tasks` reads back with the same tasks. |
 | R-OG-81.2 | The `plan-review` step SHALL validate the block and SHALL reject a plan with several increments that declares neither the block nor the shared serial file, with one `Error:` line. | R-OG-23.1 | A multi-increment prose-only plan is refused; a plan with a block or a named shared file passes. |
 | R-OG-81.3 | A shared file SHALL force serial work; overlapping owned files are serialized in plan order. | R-OG-23.1, R-OG-23.2 | A stub plan with two tasks owning one file runs serially even with `N > 1`. |
-| R-OG-81.4 | The run page SHALL explain serial versus parallel with the exact strings `serial: the plan declares no tasks`, `serial: tasks T2 and T3 both own <file>`, `serial: N tasks, at most 1 at once`, or `N tasks, at most M at once`. | R-OG-23.7 | Seeded runs of each kind show the exact string. |
+| R-OG-81.4 | The run page SHALL explain serial versus parallel with the exact strings `serial: the plan declares no tasks`, `serial: tasks T2 and T3 both own <file>`, `serial: N tasks, at most 1 at once`, or `N tasks, at most M at once`. | R-OG-23.7 | Seeded runs of each kind show the exact string; one screenshot per kind. |
 | R-OG-81.5 | Serial versus parallel SHALL be measured on a stub and recorded in the task note with duration and peak concurrency. | R-OG-23 new | The task note holds both measured figures. |
 | R-OG-82.1 | A delegation whose `subagent_type` is not a role id SHALL be stored as `target='helper'` with the type in an additive `subagent_type` column and displayed as `helper (<subagent_type>)`. | R-OG-64.1 | A stub stream with a generic helper renders `helper (<type>)`. |
 | R-OG-82.2 | A record stored before this release, or with no recorded type, SHALL read `helper, type not recorded`. | R-OG-64, R-OG-68 | A seeded legacy record renders that sentence. |
@@ -224,11 +219,11 @@ New clauses start at R-OG-81. The spec write is `S0-spec`: EN and FR in the same
 | R-OG-83.3 | The Runs page and the run page SHALL show `delivery failed`. | R-OG-54.2 | A seeded `delivery failed` run renders in the list and on its page. |
 | R-OG-83.4 | The console SHALL print `python -m orchestration deliver --release` plus the waiting commit. | R-OG-29 new | The printed lines name the command and the waiting commit. |
 | R-OG-83.5 | A stub git that refuses the push SHALL be used in tests; the ITSO SHALL review the git child environment. | R-OG-29.2 | The stub refusal test and ITSO verdict are recorded. |
-| R-OG-84.1 | The 3D view SHALL be drawn in plain WebGL2 from the console’s own same-origin script, with the SVG view as fallback when WebGL2 is unavailable. | R-OG-63.4, R-OG-76.1 | With WebGL2 disabled the fallback draws the same nodes and links. |
+| R-OG-84.1 | The 3D view SHALL be drawn in plain WebGL2 from the console's own same-origin script, with the SVG view as fallback when WebGL2 is unavailable. | R-OG-63.4, R-OG-76.1 | With WebGL2 disabled the fallback draws the same nodes and links. |
 | R-OG-84.2 | The 3D view SHALL use no library, no remote asset, no external address, an unchanged CSP, and SHALL work offline. | R-OG-76.7 | A scan finds no external address; the CSP header is unchanged. |
 | R-OG-84.3 | The 2D map and the list SHALL stay authoritative; the 3D view SHALL NOT be the only place a relation appears. | R-OG-63.4, R-OG-76.5 | 2D, list, and 3D hold the same nodes and links. |
 | R-OG-84.4 | The scene SHALL provide diffuse and specular lighting with one world-fixed light, soft floor shadows, shaded tube arcs with clear start and end, depth fog, atmospheric colour by phase, an axes gizmo labelled `phase`, `role`, `model`, inertial rotation with damping, double-click focus and camera fly, camera presets, labels that never overlap with leader lines, hover or focus highlight, and a clear used/omitted/failed distinction. | R-OG-76.2, R-OG-76.3 | Each feature is visible in a real browser screenshot and described in the task note. |
-| R-OG-84.5 | The view SHALL respect `prefers-reduced-motion`, be usable on touch with one finger turning and two fingers zooming, and be reachable by keyboard. | R-OG-76.4 | Real drag, wheel, and touch are tried through CDP; anything not tested is marked “not tested”. |
+| R-OG-84.5 | The view SHALL respect `prefers-reduced-motion`, be usable on touch with one finger turning and two fingers zooming, and be reachable by keyboard. | R-OG-76.4 | Real drag, wheel, and touch are tried through CDP; anything not tested is marked "not tested". |
 | R-OG-84.6 | The view SHALL be checked in a real browser at 390, 1024, and 1440 px, light and dark, without sideways scroll. | R-OG-76.6 | Screenshots at the three widths are read and described in the task note. |
 
 ## Increments and acceptance checks
@@ -272,7 +267,7 @@ Owner: Developer. Depends on `S0-spec`.
 Owner: Developer. Depends on `P1-plan-gate`.
 
 - Extend `tasks_block` and the poll in `orchestration/web/server.py`, `orchestration/web/views_json.py`, and `orchestration/web/assets/app.js`.
-- Acceptance: seeded runs show exactly one of the four exact strings; the table remains read-only and fits 320 px.
+- Acceptance: seeded runs of each kind show exactly one of the four exact strings; one screenshot per kind is captured with `tools/shoot.py`, read and described in the task note; the table remains read-only and fits 320 px.
 
 ### D1-helper-labels — helper delegation labels
 
@@ -288,10 +283,10 @@ Owner: Developer. Depends on `W1-run-page-explain`.
 
 Owner: Developer. Depends on `W1-run-page-explain` and `D1-helper-labels`.
 
-- Add a WebGL2 renderer in the console’s own `app.js`; keep the SVG renderer as fallback.
+- Add a WebGL2 renderer in the console's own `app.js`; keep the SVG renderer as fallback.
 - Implement lighting, shadows, tube arcs, fog, atmospheric colour, axes gizmo, inertial rotation, double-click focus, camera presets, non-overlapping labels with leader lines, hover/focus highlight, and used/omitted/failed distinction.
 - Keep CSP unchanged, offline, touch and keyboard usable, reduced motion respected.
-- Acceptance: browser screenshots at 390, 1024, and 1440 px in light and dark are read and described; real drag, wheel, and touch are tried through CDP; anything not tested is marked “not tested”.
+- Acceptance: browser screenshots at 390, 1024, and 1440 px in light and dark are read and described; real drag, wheel, and touch are tried through CDP; anything not tested is marked "not tested".
 
 ### G2-delivery-state — `delivery failed` state
 
@@ -303,9 +298,18 @@ Owner: Developer. Depends on `P1-plan-gate`, `G1-delivery-env`, and `D1-helper-l
 - Print `python -m orchestration deliver --release` and the waiting commit.
 - Acceptance: a stub git refusing the push leaves the run in state `delivery failed`; the run list and run page show it; the retry command and waiting commit are printed; a successful retry clears the error.
 
+### VERIFY-full-suite — full test suite on Windows and WSL
+
+Owner: Tester. Depends on all implementation tasks.
+
+- Run the full suite on Windows (`.venv\\Scripts\\python.exe -m unittest discover -s tests -v`) and on WSL (`~/.venvs/acpgen/bin/python -m unittest discover -s tests -v`), plus 3.11 parity where required; run the full suite twice per host at the final SHA.
+- Report the real result per host and interpreter with command and SHA; never claim a test passed that was not run; each failure is named with its cause.
+- Run the browser checks of items 1, 2 and 4 with `tools/shoot.py` at the requested widths and themes and read every screenshot into the task notes.
+- Acceptance: the suite is green on Windows and WSL, or each failure is named with its cause in `docs/tasks/VERIFY-full-suite.md`; every screenshot of items 1, 2 and 4 is read and described.
+
 ### DOC-release — documentation
 
-Owner: Documentalist. Depends on all implementation tasks.
+Owner: Documentalist. Depends on `S0-spec` and `VERIFY-full-suite`.
 
 - Write `docs/tasks/run-54c9b6d78d59-decisions.md` with the decisions and reservations.
 - Update `CHANGELOG.md` under `## [Unreleased]`.
@@ -315,11 +319,11 @@ Owner: Documentalist. Depends on all implementation tasks.
 
 ## Verification
 
-No tests or browser checks were run during this plan step.
+No tests or browser checks were run during this plan-review step; the Reconnaissance figures (pin sha256, line counts, version rows, absence of WebGL/390 px/`delivery failed`) were verified read-only against the working tree.
 
-Later verification must run:
+Later verification is owned by `VERIFY-full-suite`:
 
-- Windows: `.venv\Scripts\python.exe -m unittest discover -s tests -v`
+- Windows: `.venv\\Scripts\\python.exe -m unittest discover -s tests -v`
 - WSL: `~/.venvs/acpgen/bin/python -m unittest discover -s tests -v`
 - 3.11 parity where required: `python3 -m unittest discover -s tests -v`
 - Browser: `python tools/shoot.py` with the requested widths and themes, plus CDP drag, wheel, and touch checks
@@ -329,4 +333,4 @@ The full suite must be green on Windows and WSL, or each failure must be named w
 
 ## Operator decisions
 
-None. Phase `dev` records the open decisions in `docs/tasks/run-54c9b6d78d59-decisions.md`.
+None. Phase `dev` records the open decisions in `docs/tasks/run-54c9b6d78d59-decisions.md`; the ten recorded operator answers are binding and reconciled above. The operator needs to decide or authorize nothing for this plan to proceed; the only operator-facing authorization in the whole run is the final integration/delivery approval of the synchronized commit on the default branch.
