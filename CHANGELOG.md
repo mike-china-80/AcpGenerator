@@ -22,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A project can be added while the register is being read on Windows; a write service stopped at once no longer crashes its thread.
 - At 390 px the "What will run" box of Launch and the model fields fit the screen; the analysis table no longer breaks words and stacks below 1024 px.
 - The list under the map stacks below 1280 px, so the map page no longer scrolls sideways or splits words on a tablet.
+- On Python 3.11 with `pytest` in the user site, the two runner-parity tests pass.
+- A vibe model cache dated beyond the clock is reported as unreadable instead of raising.
 - The console imports on Python 3.11 again: three f-strings of the web pages needed 3.12.
 - `tools/shoot.py` captures a page with a query on Windows.
 - A typed Launch request over 4 KiB is no longer refused: the page accepts a body of 72 KiB and the host-side service a line of 512 KiB, the request itself staying at most 64 KiB (`R-OG-31.6`, `spec/orchestrator_gui.md`, commit `fd7a823`).
