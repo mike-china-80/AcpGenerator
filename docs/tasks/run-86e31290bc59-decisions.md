@@ -83,3 +83,11 @@ Reservations (owner; reopen condition):
 - RS-16. vibe and codex have no verified wording for a refused model (`R-OG-80.4`), so such a failure is retried (developer; reopen with OP-3).
 - RS-17. The refresh lock is per process: the console and a run may list the same agent at once (developer; a listing client that fails when run twice).
 - The "cannot be selected" sentence stays for an agent with no way to take a model, and for agy and Ollama refusing at entry; a model absent from a fresh catalogue reads as `R-OG-80.2`.
+
+## OP-3 closed (developer)
+
+- OP-3 is fixed: vibe takes the model with `session/set_config_option`, codex with `thread/start`;
+  both verified with the installed clients (task note). agy and claude were already right.
+- RS-16 is closed: both refusals are verified and end the step without a retry.
+- RS-18. vibe 3.1.5 and 3.2.2 may save the chosen model to the operator's vibe configuration
+  (read from source, not run) (developer; an operator runs an old vibe).

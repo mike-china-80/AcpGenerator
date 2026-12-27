@@ -20,6 +20,7 @@ Six subjects, each with the control that makes it fail-able:
 
 import hashlib
 import io
+import json
 import sqlite3
 import sys
 import warnings
@@ -180,24 +181,98 @@ class AttemptSnapshotTests(unittest.TestCase):
         self.assertIsNone(attempt["model"])
 
 
-class CommandLineTests(unittest.TestCase):
-    """`R-OG-20.3`: the pair reaches the agent's own command line."""
+#: An agent server over stdio that behaves as the installed clients do: it exits on `--model`
+#: (vibe-acp 3.2.9, codex app-server 0.177.4), records every request and takes a model in the
+#: session. ``old`` answers "Method not found" to `session/set_config_option`.
+STUB_SERVER = """
+import json, sys
+log, mode = sys.argv[1], sys.argv[2]
+if "--model" in sys.argv:
+    sys.exit("error: unrecognized arguments: --model")
+for line in sys.stdin:
+    request = json.loads(line)
+    method, params = request.get("method"), request.get("params") or {}
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps([method, params]) + chr(10))
+    if "id" not in request:
+        continue
+    reply = {"id": request["id"], "result": {}}
+    if method == "session/new":
+        reply["result"] = {"sessionId": "s1"}
+    elif method == "config/read":
+        reply["result"] = {"config": {"developer_instructions": "Use the AcpGenerator team workflow"}}
+    elif method in ("thread/start", "thread/resume"):
+        reply["result"] = {"thread": {"id": "t1"}}
+    elif method == "session/set_config_option" and mode == "old":
+        reply = {"id": request["id"], "error": {"code": -32601, "message": "Method not found"}}
+    elif method in ("session/set_config_option", "session/set_model") and \
+            "gone" in (params.get("value") or params.get("modelId")):
+        reply = {"id": request["id"],
+                 "error": {"code": -32602, "message": "Unknown model: gone. Available: fast"}}
+    elif method == "turn/start":
+        reply["result"] = {"turn": {"id": "u1"}}
+    print(json.dumps(reply), flush=True)
+    if method == "turn/start":
+        error = {"message": "The 'gone' model is not supported.", "codexErrorInfo": "modelNotFound"}
+        print(json.dumps({"method": "turn/completed", "params": {
+            "threadId": "t1", "turn": {"id": "u1", "status": "failed", "error": error}}}), flush=True)
+"""
 
-    def test_the_model_is_one_seam_and_names_its_flag(self):
-        self.assertEqual(backends.model_argument("vibe", "m1"), ("--model", "m1"))
-        self.assertEqual(backends.model_argument("codex", "m1"), ("--model", "m1"))
+
+class CommandLineTests(unittest.TestCase):
+    """`R-OG-20.3`: the chosen model reaches the agent the way that agent takes it."""
+
+    def open_session(self, backend, model, mode="new", previous=None):
+        """(session or thread id, recorded requests) of one handshake against the stub."""
+
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        log = Path(scratch.name) / "requests.jsonl"
+        command = [sys.executable, "-c", STUB_SERVER, str(log), mode]
+        with backend(Path(scratch.name), command=command, model=model) as agent:
+            session = agent.start_or_resume(previous, write=True)
+        return session, [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+    def test_only_claude_names_the_model_on_its_command_line(self):
+        self.assertEqual(backends.model_argument("claude", "m1"), ("--model", "m1"))
+        for kind in ("vibe", "codex", "agy", "ollama"):
+            self.assertEqual(backends.model_argument(kind, "m1"), (), kind)
         self.assertIsNone(backends.model_argument("unknown-agent", "m1"))
         self.assertIsNone(backends.model_argument("vibe", None))
 
-    def test_the_backend_carries_the_model_in_its_argv(self):
-        agent = backends.VibeAcp(Path("."), command=["vibe-acp"], model="fast")
-        self.assertEqual(agent.command, ["vibe-acp", "--model", "fast"])
-        codex = backends.Codex(Path("."), command=["codex", "app-server"], model="fast")
-        self.assertEqual(codex.command, ["codex", "app-server", "--model", "fast"])
+    def test_vibe_takes_the_model_in_the_session(self):
+        for previous in (None, "s0"):
+            session, requests = self.open_session(backends.VibeAcp, "fast", previous=previous)
+            self.assertIn(["session/set_config_option",
+                           {"sessionId": session, "configId": "model", "value": "fast"}], requests)
 
-    def test_a_backend_without_the_model_keeps_its_own_argv(self):
-        agent = backends.VibeAcp(Path("."), command=["vibe-acp"])
-        self.assertEqual(agent.command, ["vibe-acp"], "no model, no flag")
+    def test_an_older_vibe_server_takes_it_with_set_model(self):
+        _session, requests = self.open_session(backends.VibeAcp, "fast", mode="old")
+        self.assertIn(["session/set_model", {"sessionId": "s1", "modelId": "fast"}], requests)
+
+    def test_a_model_vibe_does_not_know_is_refused(self):
+        with self.assertRaisesRegex(backends.ModelRefused, "gone"):
+            self.open_session(backends.VibeAcp, "gone")
+
+    def test_codex_takes_the_model_with_the_thread(self):
+        for previous, method in ((None, "thread/start"), ("t0", "thread/resume")):
+            _thread, requests = self.open_session(backends.Codex, "fast", previous=previous)
+            self.assertEqual(dict(requests)[method]["model"], "fast")
+
+    def test_a_model_codex_does_not_know_ends_the_turn_as_a_refusal(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        command = [sys.executable, "-c", STUB_SERVER, str(Path(scratch.name) / "log"), "new"]
+        with backends.Codex(Path(scratch.name), command=command, model="gone") as agent:
+            thread = agent.start_or_resume(None, write=False)
+            with self.assertRaisesRegex(backends.ModelRefused, "is not supported"):
+                agent.run(thread, "p", stopped=lambda: False, record_turn=lambda _turn: None)
+
+    def test_no_model_sends_none(self):
+        _session, requests = self.open_session(backends.VibeAcp, None)
+        self.assertNotIn("session/set_config_option", [method for method, _ in requests])
+        _thread, requests = self.open_session(backends.Codex, None)
+        self.assertNotIn("model", dict(requests)["thread/start"])
 
 
 class VanishedModelTests(unittest.TestCase):

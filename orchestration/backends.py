@@ -28,33 +28,32 @@ AGENT_KINDS = ("vibe", "codex", "claude", "agy", "ollama")
 #: runs, so it is not picked for - derived here from the six, never restated.
 LAUNCH_STEPS = tuple(step for step in AGENT_STEPS if step != "approval")
 
-#: How each agent's own command line selects a model (`R-OG-20.3`, `R-A-60`). One
-#: seam: the console stores a validated literal, this table says where the literal
-#: goes, and a kind the table does not carry answers ``None`` - which fails the step
-#: naming the model rather than running a different one (`R-OG-20.4`).
+#: How each agent is told the model of a step (`R-OG-20.3`, `R-A-60`): a command-line flag, or
+#: the request of its own protocol. A kind the table does not carry answers ``None`` - which
+#: fails the step naming the model rather than running a different one (`R-OG-20.4`).
 #:
-#: The flags are the documented per-agent spellings as of this release; whether an
-#: installed CLI accepts them is **unverified** on this host (`RS-265`,
-#: `BLK-PROVIDER-CLI`), and a flag a CLI rejects fails the step visibly instead of
-#: being ignored.
+#: Checked against the installed clients: claude 2.1.341 takes ``--model``; vibe-acp 3.2.9 and
+#: codex app-server 0.177.4 exit on it, and take the model in the session or with the thread.
 MODEL_ARGUMENT = {
-    "vibe": "--model", "codex": "--model", "claude": "--model",
-    # `R-OG-61.2`: `agy acp` takes no model flag; its model is chosen in the session, with this
-    # ACP method, among the models the session lists. The entry names the method, and `AgyAcp`
-    # never puts it on the command line.
+    "claude": "--model",
+    # Session only: the operator's saved default is not changed (vibe-acp 3.2.9).
+    "vibe": "session/set_config_option",
+    "codex": "thread/start",
+    # `R-OG-61.2`: among the models the session lists.
     "agy": "session/set_model",
-    # The local model is named in the configuration `OllamaAcp` writes, never on the argv.
+    # The local model is named in the configuration `OllamaAcp` writes.
     "ollama": "active_model",
 }
 
 
 def model_argument(kind, model):
-    """The argv that runs ``model`` on ``kind``, or ``None`` when unverified."""
+    """The argv that runs ``model`` on ``kind``: ``()`` when the model is set over the
+    protocol, ``None`` when this agent cannot be told or no model is named."""
 
-    flag = MODEL_ARGUMENT.get(kind)
-    if flag is None or not model:
+    how = MODEL_ARGUMENT.get(kind)
+    if how is None or not model:
         return None
-    return (flag, str(model))
+    return (how, str(model)) if how.startswith("--") else ()
 
 
 def model_selection_refusal(kind, model):
@@ -798,9 +797,7 @@ class Codex(Watched):
             raise WorkflowError("The Codex CLI is not on PATH.")
         self.workspace = workspace
         self.command = command or [executable, "app-server", "--stdio"]
-        if model:
-            # `R-OG-20.3`: the step's own model, on this agent's command line.
-            self.command = [*self.command, *model_argument("codex", model)]
+        self.model = model or None
         self.transcript = transcript
         self.env = env
         self.idle_limit = idle_limit
@@ -843,6 +840,8 @@ class Codex(Watched):
             "cwd": str(self.workspace), "approvalPolicy": "never",
             "sandbox": "workspace-write" if write else "read-only",
         }
+        if self.model:
+            settings["model"] = self.model  # `R-OG-20.3`: the step's own model
         if previous_thread:
             settings.update(threadId=previous_thread, excludeTurns=True)
             response = client.request("thread/resume", settings)
@@ -904,6 +903,9 @@ class Codex(Watched):
             return "stopped", "Codex confirmed interruption. Resume to continue this thread.", []
         if status != "completed":
             error = turn.get("error") or {}
+            if error.get("codexErrorInfo") == "modelNotFound":
+                # `R-OG-80.4`: codex 0.177.4 accepts any name with the thread and refuses here.
+                raise ModelRefused(str(error.get("message") or "Codex does not know the model."))
             return "failed", error.get("message", f"Codex ended the turn with status {status}."), []
         outcome = parse_outcome(agent_message)
         if outcome is None:
@@ -974,9 +976,7 @@ class VibeAcp(Watched):
             raise WorkflowError("The vibe-acp executable is not on PATH.")
         self.workspace = workspace
         self.command = command
-        if model:
-            # `R-OG-20.3`: the step's own model, on this agent's command line.
-            self.command = [*self.command, *model_argument("vibe", model)]
+        self.session_model = model or None
         self.transcript = transcript
         self.env = env
         self.idle_limit = idle_limit
@@ -1035,15 +1035,44 @@ class VibeAcp(Watched):
             client.request("session/load", {
                 "sessionId": previous_session, "cwd": str(self.workspace), "mcpServers": [],
             })
+            self._set_session_model(previous_session)
             return previous_session
         result = client.request("session/new", {"cwd": str(self.workspace), "mcpServers": []})
         session_id = result["sessionId"]
+        self._set_session_model(session_id)
         if write:
             try:
                 client.request("session/set_mode", {"sessionId": session_id, "modeId": "accept-edits"})
             except WorkflowError:
                 pass  # server without session/set_mode: its default mode applies
         return session_id
+
+    def _set_session_model(self, session_id):
+        """Give the session the step's model (`R-OG-20.3`), or refuse: no other model is used.
+
+        ``session/set_model`` is tried for a server without config options. Raises
+        ``ModelRefused`` when the server does not know the model or has neither request.
+        """
+
+        model = self.session_model
+        if not model:
+            return
+        requests = (
+            ("session/set_config_option", {"configId": "model", "value": model}),
+            ("session/set_model", {"modelId": model}),
+        )
+        for method, params in requests:
+            try:
+                self.client.request(method, {"sessionId": session_id, **params})
+                return
+            except WorkflowError as exc:
+                if "Method not found" in str(exc):
+                    continue
+                if "Unknown model" in str(exc):  # vibe-acp 3.2.9's wording (`R-OG-80.4`)
+                    raise ModelRefused(
+                        f"{model_selection_refusal('vibe', model)} {exc}"[:600]) from exc
+                raise
+        raise ModelRefused(model_selection_refusal("vibe", model))
 
     def run(self, session_id, prompt, stopped, record_turn):
         client = self.client
