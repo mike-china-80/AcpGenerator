@@ -109,6 +109,16 @@ class TestReadsAndStores(Home):
         self.assertEqual(reply["reason"], "~/.vibe/model_catalog_cache.json was not found.")
         self.assertEqual((reply["models"], reply["read_at"]), (NEWEST, read_at))
 
+    def test_a_cache_dated_beyond_the_clock_is_refused_not_raised(self):
+        path = self.cache("3_2_9")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for entry in data.values():
+            entry["stored_at_timestamp"] = 1e18
+        path.write_text(json.dumps(data), encoding="utf-8")
+        reply = self.ask("mistral")
+        self.assertEqual(reply["code"], bridge.NO_VALUE, reply)
+        self.assertIn("is not a readable model list", reply["reason"])
+
     def test_a_client_that_is_not_installed_and_one_without_a_source(self):
         self.assertEqual(self.ask("qwen", resolve=lambda _n: "")["reason"], "Not installed.")
         for slug in ("qwen", "kimi"):

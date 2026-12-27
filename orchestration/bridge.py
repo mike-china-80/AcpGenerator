@@ -2270,7 +2270,8 @@ def read_model_file(kind, home=None):
     try:
         payload = json.loads(data.decode("utf-8"))
         names, recommended, dated = _MODEL_FILE_READERS.get(kind, _named_models)(payload)
-    except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, OverflowError,
+            RecursionError):
         return failed("is not a readable model list")
     names = list(dict.fromkeys(name for name in names if _model_name(name)))
     if not names:

@@ -112,7 +112,7 @@ The outcome is all nine items delivered or explained, the full suite run on Wind
   - The agent column dates from 12-13 and delegations from 12-16. The store records no upgrade time.
 
 ### Facts
-- **Hosts.** The operator's console runs in WSL. Clients in `/home/mike/.local/bin`: claude 2.1.341, vibe 3.2.9 (uv tool), codex 0.177.4, agy 1.6.4. opencode, qwen and kimi are not installed. Windows has only claude.
+- **Hosts.** The operator's console runs in WSL. Clients in `~/.local/bin`: claude 2.1.341, vibe 3.2.9 (uv tool), codex 0.177.4, agy 1.6.4. opencode, qwen and kimi are not installed. Windows has only claude.
 - **Interpreters.** Windows `.venv\Scripts\python.exe` (3.14.7); WSL `~/.venvs/acpgen/bin/python` (3.14.10, unittest); floor `python3` 3.11.16. Browsers: Chrome 158, WSL `chromium`.
 - **Watchdog.** On Windows the venv launcher starts the real interpreter as a child, which `Watched._child_running` (`backends.py` 348) counts as a command. This is a production defect. It explains three failures (`TurnTests` x2, `PlantTests` x1).
 - **sqlite.** `tests/test_web_v292.py:213` never closes a `reader.ReadOnlyStore`. With the three above this makes the four failures of `docs/releases/v2.9.5.md:30-31`. The request's "TurnTests x3" would make five, so the baseline run decides.

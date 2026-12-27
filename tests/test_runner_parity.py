@@ -16,6 +16,7 @@ without ``__init__.py``.
 
 import importlib.util
 import os
+import site
 import subprocess
 import sys
 import unittest
@@ -38,6 +39,20 @@ def _unittest_ids():
     return normalised
 
 
+def _child_env():
+    """The environment of the pytest child, with this interpreter's user site.
+
+    The suite names an empty ``HOME``, from which a child would derive an empty
+    user site and lose a ``pytest`` installed there. ``site`` read the real one
+    at start-up.
+    """
+
+    env = os.environ.copy()
+    if site.ENABLE_USER_SITE:
+        env["PYTHONUSERBASE"] = site.getuserbase()
+    return env
+
+
 def _run_pytest():
     return subprocess.run(
         [sys.executable, "-B", "-m", "pytest", *PYTEST_ARGS],
@@ -45,7 +60,7 @@ def _run_pytest():
         capture_output=True,
         text=True,
         timeout=TIMEOUT_SECONDS,
-        env=os.environ.copy(),
+        env=_child_env(),
     )
 
 
