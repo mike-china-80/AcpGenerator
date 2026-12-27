@@ -31,8 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- "Test" on a provider card reads that client's model list, stores it as the agent's catalogue and shows the count and the list; Launch, the step pickers and Consult offer it at once. A failed read names its source and keeps the old list with its date. vibe's default model is the recommended one of its list, and the Mistral card shows the plan and pay-as-you-go state the client reports (v2.9.6, item 7, `R-OG-12.6`, `R-OG-78`, `spec/orchestrator_gui.md`).
 - The model lists of vibe and codex are read from the clients' own caches (`~/.vibe/model_catalog_cache.json`, `~/.codex/models_cache.json`), bounded and name-checked; "Refresh models" lists them without starting a client (v2.9.6, items 7 and 9, `R-OG-78.1` to `78.3`, `spec/orchestrator_gui.md`).
-- Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`); not implemented yet.
+- Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`); implementation in progress.
 - `tools/shoot.py`: `--extra-js`, `--dump-dom`, `--reduced-motion`, and the page's `window.innerWidth` printed beside each image (v2.9.6, run 86e31290bc59).
 - The console's own Ollama container, `acpgen-ollama` (`tools/ollama_container.sh`), with a compressed context cache; the `ollama` agent tells its client the real context length.
 - Release `v2.9.5` (`R-OG-73`): a local Ollama model is an agent of the console (`ollama`), in Consult, in Launch and as `create ollama`, driven by `vibe-acp` on its own configuration; nothing leaves the machine.

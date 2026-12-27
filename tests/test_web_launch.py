@@ -793,7 +793,9 @@ class CatalogueTests(unittest.TestCase):
         body = server.render_launch_page("127.0.0.1:1", "OK", root=self.root)
         for model in ("large-1", "fast-2", "flash-3"):
             with self.subTest(model=model):
-                self.assertIn(f'<option value="{model}">{model}</option>', body)
+                # `R-OG-78.5`: with a vibe catalogue and no table entry in it, the first is chosen.
+                chosen = " selected" if model == "large-1" else ""
+                self.assertIn(f'<option value="{model}"{chosen}>{model}</option>', body)
         self.assertIn("2026-12-09T10:00:00Z", body, "the reading states its time")
         self.assertEqual(body.count('<select id="model-'), 6, "one list per step and the form's own")
 
@@ -839,7 +841,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(second["route"], "/api/catalogue/codex/action")
         first = bindings["plan"]
         self.assertEqual(first["agent"], "vibe")
-        self.assertEqual(first["models"], ["large-1", "fast-2", "mistral-large-latest"])
+        # `R-OG-78.5`: vibe's catalogue carries its own default, so the table entry is not added.
+        self.assertEqual(first["models"], ["large-1", "fast-2"])
         self.assertIn("2026-12-09T10:00:00Z", first["note"])
         self.assertEqual(len({row["agent"] for row in bindings.values()}), 2,
                          "the two agents the form offers are both in use")

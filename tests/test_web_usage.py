@@ -431,17 +431,13 @@ class ProviderActionTests(unittest.TestCase):
         self.directory.cleanup()
 
     def test_a_stub_listing_three_models_answers_three(self):
-        spawn = StubSpawn(b"opus\nsonnet\nhaiku\n")
-        reply = bridge.provider_action(
-            self.root, {"provider": "anthropic", "verb": "test"}, spawn=spawn
-        )
-        self.assertEqual(reply["code"], bridge.OK)
+        with mock.patch.object(bridge, "listing_reading", return_value=(
+                ["opus", "sonnet", "haiku"], 0, bridge.LISTING_ANSWERED)):
+            reply = bridge.provider_action(
+                self.root, {"provider": "anthropic", "verb": "test"},
+                resolve=lambda _name: sys.executable)
+        self.assertEqual(reply["code"], bridge.OK, reply)
         self.assertEqual(reply["count"], 3)
-        command = list(bridge.PROVIDER_MODEL_COMMANDS["anthropic"])
-        self.assertEqual(
-            spawn.calls[0][0], [sys.executable] + command[1:],
-            "`F16`: the resolved executable, then the command's own operands",
-        )
 
     def test_an_unresolvable_cli_is_refused_before_any_spawn(self):
         """`F16`: "cannot be run" covers "not on this machine", with one sentence."""
@@ -458,10 +454,11 @@ class ProviderActionTests(unittest.TestCase):
     def test_an_unreachable_cli_states_one_sentence(self):
         reply = bridge.provider_action(
             self.root, {"provider": "anthropic", "verb": "test"},
-            spawn=StubSpawn(error=OSError("absent")),
+            spawn=StubSpawn(error=OSError("absent")), resolve=lambda _name: sys.executable,
         )
         self.assertEqual(reply["code"], bridge.NO_VALUE)
-        self.assertEqual(reply["reason"], bridge.REFUSAL_NO_PROVIDER_CLI)
+        self.assertEqual(reply["reason"],
+                         f"claude model listing: {bridge.REFUSAL_LISTING_NOT_STARTED}")
         self.assertNotIn("\n", reply["reason"])
 
     def test_an_unknown_verb_is_refused(self):
@@ -1146,7 +1143,7 @@ class ClosedSetTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 self.assertIn(slug, bridge.PROVIDER_STATUS_COMMANDS)
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
-                self.assertIn(slug, bridge.PROVIDER_MODEL_COMMANDS)
+                self.assertIn(slug, bridge.PROVIDER_CATALOGUE_KINDS)
                 self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "agy", "codex", "vibe", "none", "unverified"))
                 # Changed for R-OG-52: three forms are now read (the table pinned the old five).
 
@@ -1167,7 +1164,6 @@ class ClosedSetTests(unittest.TestCase):
                 # that ships beside `vibe`, so its status row names that sibling.
                 expected = bridge.VIBE_APP_SERVER if slug == "mistral" else shared
                 self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS[slug][0], expected)
-                self.assertEqual(bridge.PROVIDER_MODEL_COMMANDS[slug][0], shared)
                 self.assertIn(shared, views_json.PROVIDER_CLI_NAMES[slug],
                               "detection searches the name the probe spawns")
                 self.assertEqual(views_json.PROVIDER_CLI_NAMES[slug][0], shared)

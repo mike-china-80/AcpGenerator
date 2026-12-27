@@ -86,12 +86,11 @@ def available_models(kind):
 CATALOGUE_DIRECTORY = "catalogue"
 CATALOGUE_VERSION = 1
 
-#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): the
-#: two the console drives itself plus `opencode`, the one agent whose listing
-#: command is verified here (`RS-391`). A **closed set** either way: the kind
+#: The agents whose catalogue this build may measure and store (`R-OG-20.5`): those the
+#: console drives, plus the clients "Test" reads that have no agent here (`R-OG-78.1`). A **closed set** either way: the kind
 #: arrives as a URL segment, so it is matched against this tuple and never
 #: interpolated into a file name (`R-A-62`, `F10`).
-CATALOGUE_KINDS = AGENT_KINDS + ("opencode",)
+CATALOGUE_KINDS = AGENT_KINDS + ("opencode", "qwen", "kimi")
 
 
 def catalogue_path(root, kind):

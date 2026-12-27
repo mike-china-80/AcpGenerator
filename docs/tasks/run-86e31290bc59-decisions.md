@@ -91,3 +91,13 @@ Reservations (owner; reopen condition):
 - RS-16 is closed: both refusals are verified and end the step without a retry.
 - RS-18. vibe 3.1.5 and 3.2.2 may save the chosen model to the operator's vibe configuration
   (read from source, not run) (developer; an operator runs an old vibe).
+
+## L4 decisions and reservations (developer)
+
+- `qwen` and `kimi` join `backends.CATALOGUE_KINDS` so that "Test" stores their lists like the
+  others (`R-OG-78.1`); no agent picker offers them.
+- "Plan:" and "Pay-as-you-go:" are on the Mistral card only: only `vibe-app-server` reports them.
+- The count reads `1 models detected.` for one model: the wording of `R-OG-78.4` is kept.
+- RS-19. The card header may read "version not reported" until the page is loaded again after the
+  first usage read (present before L4) (developer; an operator request).
+- RS-20. At 390 px the closed model select clips the end of "(recommended)" (ux_analyst; L10).

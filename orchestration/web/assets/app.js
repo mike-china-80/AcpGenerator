@@ -1182,7 +1182,63 @@
   /* A reading that states a window redraws that one card's usage container. A read
    * that states nothing leaves the card as it was: a failed read never blanks a
    * measured value (`R-OG-20.5`'s rule, applied here). */
+  function renderPlan(slug, reading) {
+    var plan = document.querySelector('[data-plan-for="' + slug + '"]');
+    if (plan && reading) {
+      text(plan, "Plan: " + (reading.plan || "not reported") + ". Pay-as-you-go: " +
+        (reading.payg || "not reported") + ".");
+    }
+  }
+
+  /* `R-OG-78.4`: what "Test" answered - the count and the list under "Details of the report",
+   * or one `Error: ` line with the source and reason, the old list left as it was. */
+  function renderModels(slug, reply) {
+    var slot = document.querySelector('[data-count-for="' + slug + '"]');
+    if (reply.code !== "ok") {
+      var why = " Error: " + String(reply.reason || reply.error || reply.code).replace(/\.+$/, "") +
+        "." + (reply.read_at ? " The list of " + formatTime(reply.read_at) + " is kept." : "");
+      text(slot, why);
+      announce([slug + ":" + why]);
+      return;
+    }
+    var note = ["openrouter", "qwen", "kimi"].indexOf(slug) === -1
+      ? "" : " No agent of this console uses this list.";
+    text(slot, " " + reply.count + " models detected." + note);
+    announce([reply.count + " models detected."]);
+    var box = document.querySelector('[data-usage-windows="' + slug + '"]');
+    if (!box) {
+      return;
+    }
+    var details = box.querySelector("details.usage-notes");
+    if (!details) {
+      details = element("details", "usage-notes");
+      details.appendChild(element("summary", "", "Details of the report"));
+      box.appendChild(details);
+    }
+    var list = details.querySelector("[data-models-list]");
+    if (list) {
+      details.removeChild(list);
+    }
+    list = element("div", "model-report");
+    list.setAttribute("data-models-list", "");
+    var source = element("p", "", "Models from " + reply.source + ", read ");
+    var stamp = document.createElement("time");
+    stamp.setAttribute("data-utc", reply.read_at);
+    source.appendChild(stamp);
+    source.appendChild(document.createTextNode("."));
+    list.appendChild(source);
+    var items = element("ul");
+    reply.models.forEach(function (model) {
+      items.appendChild(element("li", "", model +
+        (reply.recommended.indexOf(model) === -1 ? "" : " (recommended)")));
+    });
+    list.appendChild(items);
+    details.appendChild(list);
+    renderTimes(box);
+  }
+
   function renderUsage(slug, reading) {
+    renderPlan(slug, reading);
     var box = document.querySelector('[data-usage-windows="' + slug + '"]');
     if (!box || !reading || !(reading.windows || []).length) {
       return;
@@ -1204,6 +1260,10 @@
       details.appendChild(element("p", "usage-notice", notice));
     });
     nodes.push(details);
+    var listed = box.querySelector("[data-models-list]");
+    if (listed) {
+      details.appendChild(listed);
+    }
     var open = box.querySelector("details.usage-notes");
     if (open && open.open) {
       details.open = true;
@@ -1243,12 +1303,8 @@
   }
 
   function reportProvider(reply) {
-    var slot = document.querySelector('[data-count-for="' + pending.name + '"]');
-    if (reply.code === "ok" && typeof reply.count === "number") {
-      if (slot) {
-        text(slot, String(reply.count));
-      }
-      announce(["Test found " + reply.count + " models."]);
+    if (pending.verb === "test") {
+      renderModels(pending.name, reply);
       return;
     }
     if (reply.code === "ok" && reply.mode) {
@@ -1844,8 +1900,9 @@
     } else if (!models.length) {
       add("", "chosen by the agent");
     }
+    var recommended = payload.recommended || [];
     models.forEach(function (model) {
-      add(model, model);
+      add(model, recommended.indexOf(model) === -1 ? model : model + " (recommended)");
     });
     field.value = role ? "" : chosen;
   }

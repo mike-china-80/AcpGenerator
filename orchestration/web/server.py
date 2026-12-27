@@ -1388,9 +1388,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
         # default, and the list it may be chosen from is that default together with
         # whatever catalogue was measured - never empty, never a value outside the list.
-        step_default = views_json.default_model(kind)
+        step_default = views_json.default_model(kind, root)
         step_choices = views_json.model_choices(root, kind)
-        step_rows = model_options(step_choices, step_default)
+        step_rows = model_options(step_choices, step_default, recommended=recommended_of(measured))
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
             f'<fieldset class="one-step" id="step-{_escape(step)}"'
@@ -1437,7 +1437,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         stale.add(default_kind)
     # `R-OG-80.6`: the script refreshes each of these once; a GET starts no client.
     stale_mark = f' data-stale="{_escape(" ".join(sorted(stale)))}"' if stale else ""
-    default_value = views_json.default_model(default_kind)
+    default_value = views_json.default_model(default_kind, root)
     default_choices = views_json.model_choices(root, default_kind)
     pair_field = (
         '<fieldset class="agent-pair" id="agent-pair">'
@@ -1457,7 +1457,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         + "</select></p>"
         '<p><label for="model-all">Model</label> '
         '<select id="model-all" data-pair="model" data-catalogue-model="all">'
-        + model_options(default_choices, default_value)
+        + model_options(default_choices, default_value,
+                        recommended=recommended_of(default_catalogue))
         + "</select></p>"
         '<p class="catalogue" data-catalogue-for="all">'
         + (
@@ -1489,7 +1490,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     # opens it is a complete launch.
     role_kind = next((name for name, refusal in role_agents if not refusal), None)
     role_model_options = model_options(
-        views_json.model_choices(root, role_kind) if role_kind else [], "", blank=ROLE_BLANK)
+        views_json.model_choices(root, role_kind) if role_kind else [], "", blank=ROLE_BLANK,
+        recommended=recommended_of(views_json.catalogue(root, role_kind)
+                                   if (role_kind and root) else None))
     role_rows = "".join(
         f'<p class="one-role"><label for="role-agent-{_escape(role)}">'
         f"{_escape(role)}</label> "
@@ -1799,8 +1802,9 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
     # per-step pickers - the same `default_model`/`model_choices` functions, not a second
     # derivation (`launch_models` alone would always be empty: `available_models` is `None`
     # on this host).
-    default_value = views_json.default_model(default_kind)
+    default_value = views_json.default_model(default_kind, root)
     models = views_json.model_choices(root, default_kind) if default_kind else []
+    listed = views_json.catalogue(root, default_kind) if (default_kind and root) else None
     agent_options = "".join(
         f'<option value="{_escape(name)}"' + ("" if available else " disabled")
         + (" selected" if name == default_kind and available else "")
@@ -1831,7 +1835,7 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
         '<select id="consult-model" data-catalogue-model="consult">'
-        + model_options(models, default_value)
+        + model_options(models, default_value, recommended=recommended_of(listed))
         + "</select></p>"
         '<p><label for="consult-question">Question</label> '
         '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
@@ -2295,15 +2299,24 @@ def usage_block(card, service):
         )
     for notice in usage["notices"]:
         notes.append(f'<p class="usage-notice">{_escape(notice)}</p>')
-    if usage["windows"] or usage["notices"]:
+    listed = card["catalogue"]
+    models = listed["models"] if listed else []
+    if usage["windows"] or usage["notices"] or models:
         lines.append(
             '<details class="usage-notes"><summary>Details of the report</summary>'
-            + "".join(notes) + "</details>"
+            + "".join(notes) + model_report(listed) + "</details>"
         )
     else:
         # Nothing to collapse: the version stands alone, so the card adds no control.
         lines.extend(notes)
     lines.append("</div>")
+    if card["id"] == "mistral":
+        # `R-OG-78.6`: only `vibe-app-server` reports these; the script updates them.
+        payg = usage["payg"] or "not reported"
+        lines.append(
+            f'<p class="plan" data-plan-for="mistral">Plan: {_escape(usage["plan"] or "not reported")}. '
+            f'Pay-as-you-go: {_escape(payg)}.</p>'
+        )
     estimate = card["estimate"]
     if estimate is not None:
         lines.append(
@@ -2316,9 +2329,9 @@ def usage_block(card, service):
     lines.append(
         '<p class="test">'
         + action_control("test", card["id"], "Test", service)
-        + '<span class="test-count" data-count-for="'
+        + '<span class="test-count" role="status" data-count-for="'
         + _escape(card["id"])
-        + '"></span></p>'
+        + '">' + _escape(model_count(card["id"], models)) + '</span></p>'
     )
     # `S1-50`: the load-time read's own outcome. The page loads the stored reading
     # above and the script fills this slot from the read it starts, so a person
@@ -2327,6 +2340,29 @@ def usage_block(card, service):
         '<p class="usage-state" data-usage-for="' + _escape(card["id"]) + '"></p>'
     )
     return "\n".join(lines)
+
+
+def model_count(slug, models):
+    """What the card says beside "Test" (`R-OG-78.4`), or nothing without a stored list."""
+
+    if not models:
+        return ""
+    note = " No agent of this console uses this list." if slug in bridge.NO_AGENT_PROVIDERS else ""
+    return f" {len(models)} models detected.{note}"
+
+
+def model_report(listed):
+    """The stored models of one card, inside "Details of the report" (`R-OG-78.3`, `78.4`)."""
+
+    if not listed or not listed["models"]:
+        return ""
+    items = "".join(
+        f'<li>{_escape(name)}{" (recommended)" if name in listed["recommended"] else ""}</li>'
+        for name in listed["models"])
+    return (
+        f'<div class="model-report" data-models-list><p>Models from {_escape(listed["source"])}, '
+        f'read {time_cell(listed["read_at"])}.</p><ul>{items}</ul></div>'
+    )
 
 
 def mode_control(card, service):
@@ -2372,7 +2408,7 @@ def mode_control(card, service):
 
 
 def render_providers_page(snapshot, readings, authority, verdict, service=None,
-                          choices=None):
+                          choices=None, catalogues=None):
     """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
 
     The five `not in this build` rows v2.4.0 carried are retired (`S1-46`): each of
@@ -2389,7 +2425,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
     """
 
     service = SERVICE_DISABLED if service is None else service
-    report = views_json.providers(snapshot, readings, choices)
+    report = views_json.providers(snapshot, readings, choices, catalogues)
     cards = []
     for card in report["providers"]:
         key_area = ""
@@ -2423,7 +2459,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             f'<h3>{_escape(card["label"])}{in_use}</h3>'
             f'<p>State <span class="chip" data-status="passed">'
             f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
-            f'<p>Authentication {_escape(card["auth"])}.</p>'
+            f'<p>Authentication: {_escape(card["auth"])}.</p>'
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
@@ -2493,8 +2529,11 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
 ROLE_BLANK = "the step's model"
 
 
-def model_options(choices, selected, blank=None):
-    """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`)."""
+def model_options(choices, selected, blank=None, recommended=()):
+    """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`).
+
+    A model of ``recommended`` reads ``(recommended)``; its value stays the bare name.
+    """
 
     if blank is None and not choices:
         blank = "chosen by the agent"
@@ -2502,8 +2541,14 @@ def model_options(choices, selected, blank=None):
     return first + "".join(
         f'<option value="{_escape(model)}"'
         + (" selected" if model == selected else "")
-        + f">{_escape(model)}</option>"
+        + f">{_escape(model)}" + (" (recommended)" if model in recommended else "") + "</option>"
         for model in choices)
+
+
+def recommended_of(catalogue):
+    """The recommended names of one catalogue projection, none without a list."""
+
+    return (catalogue or {}).get("recommended", ())
 
 
 def percent_decoded(value):
@@ -3976,6 +4021,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self.server.authority, self.server.verdict,
                 service=service_state(self.server.service),
                 choices=views_json.provider_choices(self.server.root),
+                catalogues=views_json.provider_catalogues(self.server.root),
             ))
             return
         if target == "ollama":
@@ -4172,6 +4218,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         body = {"code": code}
         if sentence:
             body["error"] = str(sentence)
+            # `R-OG-78.4`: a failed "Test" keeps the old list, and the card says its date.
+            if reply.get("read_at"):
+                body["read_at"] = reply["read_at"]
         else:
             # The service's own operand for the outcome, forwarded whole for the
             # keys the page reads: the count "Test" found (`R-OG-12.6`), the
@@ -4180,8 +4229,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # kind it belongs to (`R-OG-20.5`, `F13`: without `catalogue` the
             # Refresh click blanked the list it was meant to fill). A key the
             # service did not answer is absent, so a page never reads a guessed
-            # value.
-            for key in ("count", "reading", "spawned", "provider", "selected", "mode",
+            # value. "Test" also answers its list and its source (`R-OG-78.4`).
+            for key in ("models", "recommended", "source", "read_at", "count", "reading", "spawned", "provider", "selected", "mode",
                         "catalogue", "kind", "run", "phase", "plan", "consultation",
                         "preview", "project", "record"):
                 if key in reply:

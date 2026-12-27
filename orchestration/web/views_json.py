@@ -876,7 +876,7 @@ def catalogue(root, kind):
 
     if kind not in backends.CATALOGUE_KINDS:
         raise ValueError("Unknown agent.")
-    default = default_model(kind)
+    default = default_model(kind, root)
     if kind == "ollama":
         # The local list is read live: it costs nothing and needs no Refresh.
         installed = [mask(name) for name in _installed_local_models()]
@@ -900,6 +900,7 @@ def catalogue(root, kind):
         "measured": payload.get("source") != bridge.NO_CATALOGUE,
         "models": [mask(str(model)) for model in payload.get("models") or []],
         "source": mask(str(payload.get("source") or "")),
+        "recommended": [mask(str(model)) for model in payload.get("recommended") or []],
         "read_at": mask(str(payload.get("read_at") or "")),
         "reason": mask(str(payload.get("reason") or "")),
         "default": default,
@@ -1410,6 +1411,8 @@ def reading_summary(reading, slug):
             "source": "",
             "read_at": "",
             "reason": NO_READING,
+            "plan": "",
+            "payg": "",
         }
     from_cli = reading.get("source") == CLI_SOURCE
     windows = []
@@ -1443,6 +1446,8 @@ def reading_summary(reading, slug):
         "source": mask(reading.get("source") or ""),
         "read_at": mask(reading.get("read_at") or ""),
         "reason": "" if (windows or notices) else NO_READING,
+        "plan": mask(reading.get("plan") or ""),
+        "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
 
 
@@ -1461,8 +1466,11 @@ def _installed_local_models():
     return [row["name"] for row in probe["models"]] if probe else []
 
 
-def default_model(kind):
+def default_model(kind, root=None):
     """The default model `kind`'s model field fills with (`R-OG-67.2`): its provider's own.
+
+    For vibe with a stored catalogue under ``root`` (`R-OG-78.5`): the first model marked
+    recommended, else the table entry when listed, else the first of the list.
 
     Every one of the three pickers (Launch's single pair, a per-step picker, Consult's) calls
     this one function rather than re-deriving the provider from `AGENT_PROVIDER` itself, so the
@@ -1477,7 +1485,13 @@ def default_model(kind):
         installed = _installed_local_models()
         return installed[0] if installed else ""
     provider = AGENT_PROVIDER.get(kind)
-    return bridge.provider_default_model(provider) if provider else ""
+    table = bridge.provider_default_model(provider) if provider else ""
+    stored = bridge.read_catalogue(root, kind) if (kind == "vibe" and root) else None
+    listed = stored["models"] if stored else []
+    if not listed:
+        return table
+    recommended = [name for name in stored.get("recommended") or [] if name in listed]
+    return recommended[0] if recommended else (table if table in listed else listed[0])
 
 
 def model_choices(root, kind):
@@ -1495,7 +1509,7 @@ def model_choices(root, kind):
     if kind == "ollama":
         # Read live: the local list costs nothing and needs no Refresh.
         choices += [name for name in _installed_local_models() if name not in choices]
-    default = default_model(kind)
+    default = default_model(kind, root)
     if default and default not in choices:
         choices.append(default)
     return choices
@@ -1606,7 +1620,15 @@ def provider_choices(root):
     return {"provider": selection, "modes": modes}
 
 
-def providers(snapshot, readings=None, choices=None):
+def provider_catalogues(root):
+    """The stored model list of each provider's client, by provider slug (`R-OG-78.4`)."""
+
+    from .. import bridge
+
+    return {slug: catalogue(root, bridge.PROVIDER_CATALOGUE_KINDS[slug]) for slug in PROVIDER_SLUGS}
+
+
+def providers(snapshot, readings=None, choices=None, catalogues=None):
     """`GET /api/providers`: seven cards, and not one key character (`R-OG-12.1`).
 
     Each card carries the installed version, the state word, its authentication
@@ -1620,6 +1642,7 @@ def providers(snapshot, readings=None, choices=None):
     """
 
     readings = readings or {}
+    catalogues = catalogues or {}
     choices = choices or {"provider": "", "modes": {}}
     modes = choices.get("modes") or {}
     selected = choices.get("provider") or ""
@@ -1673,6 +1696,7 @@ def providers(snapshot, readings=None, choices=None):
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
             "usage": usage,
             "estimate": estimate(snapshot, slug),
+            "catalogue": catalogues.get(slug),
         }
         cards.append(card)
     return {"count": len(cards), "providers": cards, "selected": selected}

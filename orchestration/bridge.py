@@ -248,12 +248,17 @@ PROVIDER_DATA_FILES = {
     "kimi": ".kimi/usage.json",
 }
 
-#: The model-listing argv of each CLI, for `R-OG-12.6`'s "Test". The executable is
-#: the shared literal, so the card that reads "installed" and the child that counts
-#: the models name the same client (`F18`).
-PROVIDER_MODEL_COMMANDS = {
-    slug: (views_json.PROVIDER_EXECUTABLES[slug], "models") for slug in PROVIDERS
+#: The catalogue "Test" reads for each provider (`R-OG-78.1`): the agent kind of its client.
+PROVIDER_CATALOGUE_KINDS = {
+    **{provider: kind for kind, provider in views_json.AGENT_PROVIDER.items()},
+    "openrouter": "opencode", "qwen": "qwen", "kimi": "kimi",
 }
+#: What a failed listing is named by; a file reader names its own file (`R-OG-78.4`).
+LISTING_SOURCE_NAMES = {"claude": "claude model listing", "agy": "agy acp", "opencode": "opencode models"}
+#: The providers whose client no agent of this console drives, and what their card says.
+NO_AGENT_PROVIDERS = ("openrouter", "qwen", "kimi")
+REFUSAL_NOT_INSTALLED = "Not installed."
+REFUSAL_NO_MODEL_SOURCE = "no agent; no verified model source; nothing stored"
 
 #: One default model per provider (`R-OG-67.1`), declared once and never duplicated per page.
 #: Keyed by the same seven names as :data:`PROVIDERS`. A name here is a default, not a claim
@@ -1548,12 +1553,22 @@ def parse_vibe(reply):
 
     result = reply.get("result") if isinstance(reply, dict) else None
     account = result.get("account") if isinstance(result, dict) else None
-    budget = account.get("budget") if isinstance(account, dict) else None
+    account = account if isinstance(account, dict) else {}
+    budget = account.get("budget")
+    plan = account.get("plan") if isinstance(account.get("plan"), dict) else {}
+    title = plan.get("title") or plan.get("name")
+    payg = budget.get("paygEnabled") if isinstance(budget, dict) else None
+    # `R-OG-78.6`: the plan and pay-as-you-go state, when the server reports them. No
+    # identity field of the account is read.
+    stated = {
+        "plan": title[:80] if isinstance(title, str) else "",
+        "payg": ("on" if payg else "off") if isinstance(payg, bool) else "",
+    }
     if not isinstance(budget, dict):
-        return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."]}
+        return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."], **stated}
     used = budget.get("usagePercentage")
     if isinstance(used, bool) or not isinstance(used, (int, float)):
-        return {"windows": [], "notices": []}
+        return {"windows": [], "notices": [], **stated}
     reset = budget.get("resetAt")
     return {"windows": [{
         "name": "Monthly allowance",
@@ -1562,7 +1577,7 @@ def parse_vibe(reply):
         "reset_at": reset if isinstance(reset, str) else "",
         "exhausted": False,
         "refused": "",
-    }], "notices": []}
+    }], "notices": [], **stated}
 
 
 class _RpcChild:
@@ -2002,6 +2017,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
     )
     status = cli_reading(slug, spawn=spawn, timeout=timeout, resolve=resolve, now=when)
     version = cli_version(slug, spawn=spawn, timeout=timeout, resolve=resolve)
+    account = {key: status.get(key, "") for key in ("plan", "payg")}
     sources = (
         (SOURCE_CLI, status["windows"]),
         (SOURCE_DISK, disk_reading(slug, home=home)),
@@ -2023,6 +2039,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
                 "notices": status["notices"] if source == SOURCE_CLI else [],
                 "cli_version": version,
                 "reason": "",
+                **account,
             }
     return {
         "version": READING_VERSION,
@@ -2033,6 +2050,7 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
         "notices": status["notices"],
         "cli_version": version,
         "reason": REFUSAL_NO_READING,
+        **account,
     }
 
 
@@ -2168,12 +2186,6 @@ def _reading_payload(root, slug):
     if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
         return None
     return payload if isinstance(payload.get("windows"), list) else None
-
-
-def count_models(text):
-    """The number of model names a listing report carries (`R-OG-12.6`)."""
-
-    return len([line for line in str(text).splitlines() if line.strip()])
 
 
 class ModelFile(NamedTuple):
@@ -2775,9 +2787,8 @@ def provider_choice(root, request):
     return {"code": OK, "provider": slug, "mode": mode}
 
 
-def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS,
-                    resolve=None):
-    """"Test": the number of models the provider's CLI detects (`R-OG-12.6`).
+def provider_action(root, request, spawn=None, resolve=None, home=None):
+    """"Test": the models the provider's client names, read and stored (`R-OG-12.6`, `R-OG-78`).
 
     A CLI that cannot be run answers :data:`NO_VALUE` with one sentence; the card
     renders its state and one sanitized `Error: ` line rather than a count it did
@@ -2794,34 +2805,39 @@ def provider_action(root, request, spawn=None, timeout=STATUS_TIMEOUT_SECONDS,
         return provider_choice(root, request)
     if verb != "test":
         return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
-    argv = list(PROVIDER_MODEL_COMMANDS[slug])
     resolver = resolve or spawnable_executable
-    executable = resolver(argv[0])
-    if not executable:
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
-    spawn = subprocess.Popen if spawn is None else spawn
-    try:
-        child = spawn(
-            [executable] + argv[1:],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=_environment(),
-        )
-    except OSError:
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
-    try:
-        output, _error = child.communicate(timeout=timeout)
-    except (subprocess.TimeoutExpired, OSError):
-        try:
-            child.kill()
-            child.communicate(timeout=timeout)
-        except (OSError, subprocess.SubprocessError):
-            pass
-        return {"code": NO_VALUE, "reason": REFUSAL_NO_PROVIDER_CLI}
-    if isinstance(output, bytes):
-        output = output.decode("utf-8", "replace")
-    return {"code": OK, "provider": slug, "count": count_models(output or "")}
+    if not resolver(views_json.PROVIDER_EXECUTABLES[slug]):
+        missing = REFUSAL_NOT_INSTALLED if slug in ("qwen", "kimi") else REFUSAL_NO_PROVIDER_CLI
+        return {"code": NO_VALUE, "reason": missing}
+    return test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+
+
+def test_models(root, slug, spawn=None, resolve=None, home=None):
+    """Read one provider's models and store them as its agent's catalogue (`R-OG-78.1`, `78.4`).
+
+    A failed read is not a success: it names the source and the reason, and answers the
+    list that stays stored, with its date.
+    """
+
+    kind = PROVIDER_CATALOGUE_KINDS[slug]
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve,
+                                  home=home)
+    reply = {
+        "provider": slug,
+        "models": [views_json.mask(str(model)) for model in payload["models"]],
+        "recommended": [views_json.mask(str(model)) for model in payload.get("recommended") or []],
+        "source": views_json.mask(str(payload["source"])),
+        "read_at": views_json.mask(str(payload["read_at"])),
+    }
+    reason = payload["reason"]
+    if not reason:
+        return {"code": OK, "count": len(payload["models"]), **reply}
+    if slug in ("qwen", "kimi") and not payload["models"]:
+        reason = REFUSAL_NO_MODEL_SOURCE
+    elif kind in LISTING_SOURCE_NAMES:
+        reason = f"{LISTING_SOURCE_NAMES[kind]}: {reason}"
+    return {"code": NO_VALUE, "reason": views_json.mask(reason), **reply}
 
 
 def measurements_path(root):
