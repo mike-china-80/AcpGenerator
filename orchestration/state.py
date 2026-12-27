@@ -172,6 +172,14 @@ ROLE_PAIR_REFUSAL = (
 )
 
 
+def refuse_local_role_pairs(kind, choices, role_pairs):
+    """`R-OG-73.4`: a run with a step on the local model takes no per-role pair."""
+
+    agents = [agent for agent, _model in (choices or {}).values()]
+    if role_pairs and "ollama" in (kind, *agents):
+        raise WorkflowError("An ollama run takes no per-role model.")
+
+
 def role_pair_refusal(kind):
     """One sentence when ``kind`` cannot receive a role's pair, else ``""``."""
 
@@ -1065,6 +1073,7 @@ class Store:
             raise WorkflowError("phase must be dev or prod.")
         resolved = resolve_choices(choices, [name for name, _args in steps])
         role_pairs = resolve_role_choices(role_choices, roles)
+        refuse_local_role_pairs(kind, choices, role_pairs)
         # `R-OG-23.2`: refused before any row is written; recorded with the run.
         # Imported here: the module stays standard-library-only at import time, so a
         # planted copy of it (tests) loads on its own.

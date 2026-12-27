@@ -97,7 +97,8 @@ from .state import (
     client_update_running,
     reserve_client_update,
     work_is_active,
-    CHOICE_PATTERN, Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of,
+    CHOICE_PATTERN, Store, WorkflowError, refuse_local_role_pairs, resolve_choices,
+    resolve_role_choices, roles_of,
     token_prefix, validate_choice,
 )
 from .web import gate, reader, views_json
@@ -1030,6 +1031,7 @@ def launch(root, request, workspace, spawn=None):
         # profiles this workspace carries - an unknown role is refused here rather
         # than stored and ignored.
         role_choices = resolve_role_choices(request.get("roles"), roles_of(workspace))
+        refuse_local_role_pairs(None, choices, role_choices)
     except WorkflowError as exc:
         return {"code": BAD_REQUEST, "reason": str(exc)}
     # `R-OG-20.5`: the field accepts no value outside the agent's measured
@@ -1099,6 +1101,9 @@ def launch(root, request, workspace, spawn=None):
     for step, (agent, model) in choices.items():
         if agent or model:
             argv.extend(["--choice", f"{step}:{agent or ''}:{model or ''}"])
+    # `R-OG-20.6`/`R-OG-20.7`: a role's pair reaches the run as the command line's own option.
+    for role, (agent, model) in role_choices.items():
+        argv.extend(["--role", f"{role}:{agent or ''}:{model or ''}"])
     environment = _environment()
     try:
         child = spawn(
@@ -2761,7 +2766,8 @@ def catalogue_action(root, request, spawn=None, resolve=None):
     kind = request.get("kind")
     if not isinstance(kind, str) or kind not in CATALOGUE_KINDS:
         return {"code": BAD_REQUEST, "reason": REFUSAL_UNKNOWN_AGENT}
-    payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve)
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True, spawn=spawn, resolve=resolve)
     return {"code": OK, "kind": kind, "catalogue": payload}
 
 
@@ -2868,7 +2874,8 @@ UPDATE_DIRECTORY = "update"
 UPDATE_THREAD_NAME = "client-update"
 RESULT_UPDATE_TIMEOUT = "The update did not finish within 600 seconds and may be incomplete."
 _TERMINAL_CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s@]+@")
+#: ``user:password@`` in a URL, or before a host named with no scheme.
+_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s@]+@|[^\s/@:'\"=]+:[^\s/@]+@(?=[\w.\[-])")
 
 
 class ClientUpdate(NamedTuple):
@@ -3392,9 +3399,9 @@ class ServiceThread:
         try:
             close_interrupted_model_actions(self.root)
             close_interrupted_updates(self.root)
-            self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
             while not self.stopped.is_set():
                 try:
+                    self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
                     connected, _address = self.listener.accept()
                 except socket.timeout:
                     continue

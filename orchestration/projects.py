@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from .state import WorkflowError
@@ -119,6 +120,17 @@ def _unlock(handle):
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+def _when_free(action, attempts=100):
+    """``action``, tried again while Windows refuses a file another reader or writer holds."""
+
+    for _ in range(attempts - 1):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.01)
+    return action()
+
+
 def load(console_root):
     """The listed project paths, in the order they were added. A missing file lists none."""
 
@@ -126,7 +138,7 @@ def load(console_root):
     if not path.is_file():
         return []
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(_when_free(lambda: path.read_text(encoding="utf-8")))
     except (OSError, ValueError) as exc:
         raise WorkflowError(f"The project allow-list {REGISTRY.as_posix()} cannot be read.") from exc
     if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
@@ -139,7 +151,7 @@ def _save(console_root, entries):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    _when_free(lambda: os.replace(temporary, path))
 
 
 def check_repository(path):

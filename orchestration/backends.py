@@ -988,6 +988,9 @@ class VibeAcp(Watched):
     def process(self):
         return self.client.transport.process
 
+    #: Until a step says it writes, every permission request is refused.
+    write = False
+
     @property
     def notifications(self):
         return self.client.notifications
@@ -1006,25 +1009,34 @@ class VibeAcp(Watched):
         self.transport.__exit__(*exc)
 
     def _answer_server_request(self, message):
-        # The console drives this session headlessly, so a permission prompt
-        # must not kill the turn: auto-select the first offered option (the
-        # session mode already constrains what the agent may do). Any other
-        # interactive request keeps the default refusal.
-        if message.get("method") == "session/request_permission":
-            options = (message.get("params") or {}).get("options") or []
-            option_id = options[0].get("optionId", "") if options else ""
-            self.client.transport.send({
-                "id": message["id"],
-                "result": {"outcome": {"outcome": "selected", "optionId": option_id}},
-            })
+        """A permission request is shown nowhere and answered by the step's mode (`R-OG-61.3`, `R-OG-73.9`).
+
+        In a step that does not write, it is refused: the reject option when the agent offers
+        one, else a cancelled outcome. In the implement step the first option is taken, and
+        the mode `accept-edits` already constrains it. Any other
+        interactive request keeps the default refusal.
+        """
+
+        if message.get("method") != "session/request_permission":
+            refuse_interactive(self.client.transport, message)
             return
-        refuse_interactive(self.client.transport, message)
+        options = (message.get("params") or {}).get("options") or []
+        if self.write:
+            option_id = options[0].get("optionId", "") if options else ""
+            outcome = {"outcome": "selected", "optionId": option_id}
+        else:
+            reject = next((option for option in options
+                           if str(option.get("kind", "")).startswith("reject")), None)
+            outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
+                       if reject else {"outcome": "cancelled"})
+        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
 
     @staticmethod
     def _prompt_error(error):
         return f"session/prompt: {error.get('message', 'failed')}"
 
     def start_or_resume(self, previous_session, write):
+        self.write = write
         client = self.client
         client.request("initialize", {
             "protocolVersion": 1,
@@ -1307,29 +1319,6 @@ class AgyAcp(VibeAcp):
     @staticmethod
     def _prompt_error(error):
         return agy_failure(error)
-
-    def _answer_server_request(self, message):
-        """A permission request is shown nowhere and answered by the step's mode (`R-OG-61.3`).
-
-        In a step that does not write, it is refused: the reject option when the agent offers
-        one, else a cancelled outcome. In the implement step the first option is taken, the
-        rule `VibeAcp` applies, and the mode `accept-edits` already constrains it. Any other
-        interactive request keeps the default refusal.
-        """
-
-        if message.get("method") != "session/request_permission":
-            refuse_interactive(self.client.transport, message)
-            return
-        options = (message.get("params") or {}).get("options") or []
-        if self.write:
-            option_id = options[0].get("optionId", "") if options else ""
-            outcome = {"outcome": "selected", "optionId": option_id}
-        else:
-            reject = next((option for option in options
-                           if str(option.get("kind", "")).startswith("reject")), None)
-            outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
-                       if reject else {"outcome": "cancelled"})
-        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
 
     def start_or_resume(self, previous_session, write):
         client = self.client

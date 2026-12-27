@@ -480,6 +480,7 @@ def run_choices(args, steps):
 def _refuse_unknown_models(root, default_agent, choices, role_choices):
     """`R-OG-80.1`: `create` judges every chosen model before a run or a branch exists."""
 
+    state.refuse_local_role_pairs(default_agent, choices, role_choices)
     from .bridge import catalogue_refusal  # lazy: the service module is a heavy import
 
     steps = {step: (agent or default_agent, model) for step, (agent, model) in choices.items()}
