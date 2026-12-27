@@ -125,10 +125,52 @@ Visual design for the delivery-failed display delivered. Key points folded into 
 - Question: Team_lead Q1: under this turn's constraints (phase dev, rule 10, no operator available), confirm the disposition of the stray French line '-corriges le usage de vide dans provider + launch' (OD-FRAG)?
   Answer: Confirmed: keep OD-FRAG as a recorded open decision owned by the operator with a reopen condition; no task may touch the provider/launch env surface (bridge.LAUNCH_ENV_KEYS, bridge._environment) until the operator answers; blocks nothing in dev.
 - Question: Team_lead Q2: does the draft plan pass R-OG-81.2 as it stands?
-  Answer: PASS as it stands (one acp-tasks block, 8 ta***REDACTED*** sections, all shared files named, serial order enforced, T1 parallel T2 disjoint); not approval-ready until corrections C1-C11 are applied - major: S0-spec must also pin R-OG-83.7/83.8/83.9; all corrections applied in the revised plan.
+  Answer: PASS as it stands (one acp-tasks block, 8 task sections, all shared files named, serial order enforced, T1 parallel T2 disjoint); not approval-ready until corrections C1-C11 are applied - major: S0-spec must also pin R-OG-83.7/83.8/83.9; all corrections applied in the revised plan.
 - Question: Team_lead Q3: is every recorded disagreement reconciled?
   Answer: No - rulings applied: ADR subjects mapped (D-85a = D8/T4, D-85b = D10, D-85c = D5, bare labels dropped); A1-A3 added to the decisions file; R11 carried as a reservation (owner console/team_lead, reopen at plan approval); S0-spec pins 83.7-83.9.
 - Question: UI Designer follow-up: deliver the item-3 (T5) and item-4 (T6) design content, state whether findings 86.1-86.8/87.1-87.4 cover it or issue new IDs, and recommend screenshot widths.
   Answer: Delivered: T5 design content as new findings R-OG-86.9-86.13 (paging controls bar, per-message anchors resolved server-side, show-all dialog with a spec'd cap above which the control is disabled, phone layout, nine per-state mocks); T6 design content as R-OG-87.5-87.8 (native registry-fed selector, Run-cell project label, run-page Project: line with three honest cases, states evidence); widths: T4 at 320/390/768/1024/1440/2560 px light and dark, T5 each state at 320/768/1024/1440/2560 plus a 390 px phone check.
 - Question: UX Analyst follow-up: did wave-1 produce flow notes for items 2/3/4 that T7 should persist, and is the consultations table an acceptable durable record?
   Answer: No flow notes for items 2/3/4 exist on disk; ruling: schedule them in T7's file list (replay-a-run.md, read-a-step-transcript.md, launch-a-run.md amendment, journeys.json rows) and do not record 'no notes produced' as fact; the table row is acceptable for the plan but a wave-1 attribution note was added to the decisions file.
+
+## Plan-review round 3 (this turn; read-only review with team_lead, ux_analyst, ui_designer)
+
+### Consultations this round
+- team_lead review subagent (tl-review-r3): R-OG-81.2 structure PASS recomputed independently (one acp-tasks block, 8 entries with id/depends_on/files, 8 task-id-headed prose sections, all 10 multi-task files named in the Shared files section with matching task sets, serial order holds by depends_on reachability, T1 parallel T2 disjoint); Reconnaissance spot-check PASS (25 citations verified against the tree; the launch-selector root-mismatch hedge stays owned by T6, not a citation error). Ruled on the corruption repairs and the note-filename collision (below). No new material gap; only the mechanical emission cleanup (R11/C10).
+- ux_analyst scope-match subagent (ux-scope-r3): PASS on all six UX-affecting tasks (S0-spec, T3, T4, T5, T6, T7); no recorded contribution outside task/spec coverage; T1/T2 correctly carry no ux contribution. Two non-blocking follow-ups: C13 (tests/test_web_journeys.py ownership at T7) and C14 (flow-note authorship).
+- ui_designer scope-match subagent (uid-scope-r3): PASS; team_lead Q3 pin-ALL satisfied (83.7-83.9, 85.1-85.10, 86.1-86.13, 87.1-87.8 all pinned in S0-spec); per-task design content carried by T3/T4/T5/T6; T1/T2/T7 correctly carry no ui contribution. Three minor observations: C15 (full-range inline citations), reservations UR-1 and UR-2 (below).
+
+### Corruption repairs (team_lead ruling, approved)
+- Repairs 1-2: both Request copies read "the non-secret ***REDACTED*** Windows git needs"; restored to the operator's verbatim "the non-secret variables Windows git needs" in the emitted plan.
+- Repairs 3-4: "8 ta***REDACTED*** sections" restored to "8 task sections" (this file's Q2 answer above, and the plan's consultations table row for team_lead round 2).
+- Root cause recorded: the transcript masking token (***REDACTED***, the REDACTED constant used in transcripts.py) leaked into carrier documents through a misfired redaction pass — the recurring carrier-defect class. Emission-time re-check required (R11/C10).
+
+### Corrections applied at emission (round 3)
+- C12 (team_lead ruling): task T5-transcript-pagination's note renamed docs/tasks/T1-transcript-pagination.md -> docs/tasks/T5-transcript-pagination.md (the old name embedded the id of a different task, T1-delivery-env whose note is G3-delivery-env-windows.md; AGENTS.md convention is docs/tasks/<id>.md and R7's reopen condition triggers on a filename starting with another task's id). Updates: the acp-tasks files list of T5 and the C5 mapping above. No such file exists on disk yet — costless today; changes no task scope, code ownership or depends_on.
+- C13 (ux follow-up 1): tests/test_web_journeys.py added to T7's files and acceptance. Verified on disk: the test reads docs/design/journeys.json budgets, iterates every journey and asserts a renderer per page ("add the renderer of a new page here"); T7 writes journeys.json, so the renderer map must be extended for the new pages and the measured current re-checked at the final SHA. Owner: documentalist (T7) with ux_analyst review.
+- C14 (ux follow-up 2): flow-note authorship recorded — the documentalist writes the flow notes at T7; the ux_analyst reviews the content (it originates from the wave-1 and item-1b contracts).
+- C15 (ui follow-up 1): full-range inline citations applied in the emitted plan — T4 carries R-OG-85.1-85.10, T5 carries R-OG-86.1-86.13, T6 carries R-OG-87.1-87.8 (symmetry with T3).
+
+### Reservations opened this round (owner · reopen condition)
+- UR-1 (ui observation 2): the wave-3 content of findings R-OG-86.1-86.8 and R-OG-87.1-87.4 is recorded by ID only, so C2's "duplicates merged" reconciliation is not first-hand verifiable from the record; owner spec_specialist; reopen at the S0-spec commit — the merged §86/§87 clause sets must demonstrate the content.
+- UR-2 (ui observation 3): the item-1b contrast evidence ("WCAG 2.2 measurements over all ten themes") is asserted without the measured values; owner ui_designer; reopen before T3 implementation — attach the measurements where cited (load-bearing for the R-OG-83.7 chip decision).
+
+### Questions asked this round and answers (carried in the step OUTCOME as "consulted")
+- Q1 (to team_lead): rule on the four REDACTED corruption repairs -> approved, apply all four ("variables" in both Request copies; "task sections" in both "8 ta***REDACTED*** sections" places).
+- Q2 (to team_lead): rule on the T5 note-filename collision (docs/tasks/T1-transcript-pagination.md vs task id T1-delivery-env) -> rename to docs/tasks/T5-transcript-pagination.md, record as C12; the C5/R7 mapping is not accepted as-is.
+- Q3 (to team_lead): any material gap remaining before emission? -> none new; only the mechanical emission cleanup (strip the polluted narration block, apply the repairs and C12), which discharges R11/C10 at emission.
+- Q4 (to ux_analyst): do the recorded ux contributions match the task scope, and what gaps remain? -> PASS on S0-spec/T3/T4/T5/T6/T7; two non-blocking follow-ups recorded as C13 and C14.
+- Q5 (to ui_designer): do the recorded ui contributions match the task scope, and what gaps remain? -> PASS; Q3 pin-ALL satisfied; three minor observations recorded as C15, UR-1, UR-2.
+
+## Questions to the Project Lead: plan-review
+
+- Question: team_lead: rule on the four REDACTED corruption repairs (restore 'variables' in both Request copies; 'task sections' in both '8 ta***REDACTED*** sections' places)?
+  Answer: Approved, apply all four; root cause recorded as a misfired redaction pass leaking the transcript masking token into carriers.
+- Question: team_lead: rule on the T5 note-filename collision (docs/tasks/T1-transcript-pagination.md vs task id T1-delivery-env)?
+  Answer: Rename to docs/tasks/T5-transcript-pagination.md, record as correction C12; the C5/R7 mapping is not accepted as-is.
+- Question: team_lead: any material gap remaining before emission of the plan?
+  Answer: None new; only the mechanical emission cleanup (strip narration, apply repairs and C12), which discharges reservation R11/C10 at emission.
+- Question: ux_analyst: do the recorded ux contributions match the task scope, and what gaps remain?
+  Answer: PASS on S0-spec/T3/T4/T5/T6/T7; two non-blocking follow-ups recorded as C13 (tests/test_web_journeys.py at T7) and C14 (flow-note authorship: documentalist writes, ux reviews).
+- Question: ui_designer: do the recorded ui contributions match the task scope, and what gaps remain?
+  Answer: PASS; Q3 pin-ALL satisfied (83.7-83.9, 85.1-85.10, 86.1-86.13, 87.1-87.8); three minor observations recorded as C15 (full-range citations), UR-1 (wave-3 content by ID only, owner spec_specialist) and UR-2 (contrast values unattached, owner ui_designer).
