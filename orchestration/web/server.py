@@ -735,7 +735,7 @@ def step_rows(run_id, steps):
             f'<td><a href="/runs/{_escape(run_id)}/steps/{_escape(step["name"])}">'
             f'{_escape(step["name"])}</a> '
             f'<span class="current" data-field="current">{marker}</span></td>'
-            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step['status'])}">'
+            f'<td data-state-for="{key}" data-field="status" data-status="{_escape(step["status"])}">'
             f"{_escape(step['status'])}</td>"
             f'<td data-field="attempts">{_escape(step.get("attempt_count", 0))} ({_escape(attempt)})</td>'
             f'<td data-field="duration">{_escape(duration_text(step.get("duration")))}</td>'
@@ -1025,13 +1025,14 @@ def role_pairs_block(detail):
     pairs = detail.get("role_pairs") or []
     if not pairs:
         return ""
+    own_agent, own_model = "the step's agent", "the step's model"
     rows = []
     for pair in pairs:
         rows.append(
             f'<tr data-role="{_escape(pair["role"])}">'
             f'<td>{_escape(pair["role"])}</td>'
-            f'<td>{_escape(pair["agent"] or "the step\'s agent")}</td>'
-            f'<td>{_escape(pair["model"] or "the step\'s model")}</td></tr>'
+            f'<td>{_escape(pair["agent"] or own_agent)}</td>'
+            f'<td>{_escape(pair["model"] or own_model)}</td></tr>'
         )
     return (
         "<h2>Models per role</h2>"
@@ -1986,6 +1987,7 @@ def render_consultation_page(store, consult_id, authority, verdict):
     findings = "".join(
         finding_block(found["id"], f, consult.finding_ref(found["id"], f["ordinal"]) in launched)
         for f in found["findings"])
+    empty = '<li class="empty">No finding.</li>'
     body = (
         f'<p><a href="/consult">Back to the consultations</a></p>'
         f'<section class="card" aria-labelledby="one-title"><h2 id="one-title">Consultation '
@@ -2002,7 +2004,7 @@ def render_consultation_page(store, consult_id, authority, verdict):
         '<section class="card" aria-labelledby="findings-title"><h2 id="findings-title">Findings</h2>'
         '<p class="lede">Keep or drop each finding and edit its text. Kept findings join the next '
         'bug-fix run, listed on the <a href="/questions">Questions</a> page with the answers.</p>'
-        f'<ol class="findings">{findings or "<li class=\"empty\">No finding.</li>"}</ol>'
+        f'<ol class="findings">{findings or empty}</ol>'
         '<p class="note" role="status" data-action-status></p></section>'
     )
     return render_document(_template(), "/consult/{id}", body, footer(aside_verdict(authority, verdict)))
