@@ -72,19 +72,21 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(out, [])
 
     def test_a_stub_stream_of_delegations_gives_one_record_each_and_none_of_their_text(self):
-        """R-OG-64.1."""
+        """R-OG-64.1, R-OG-82.1: a role attribution and a helper with its type."""
 
         out = self.run_tracker(stream())
-        self.assertEqual([(d, t, o) for d, t, _s, o in out],
+        self.assertEqual([(d, t, o) for d, t, _s, o, _st in out],
                          [("team_lead", "developer", "answered"), ("team_lead", "tester", "failed"),
-                          ("team_lead", "unidentified", "never answered")])
+                          ("team_lead", "helper", "never answered")])
+        # The third call names no role and carries subagent_type "general-purpose".
+        self.assertEqual(out[2][4], "general-purpose")
         self.assertNotIn(SECRET, json.dumps(out))
 
     def test_a_subagent_delegation_is_attributed_to_the_role_its_parent_went_to(self):
         out = self.run_tracker([call("p", "agents/architect.md"),
                                 call("c", "agents/itso.md", parent="p"),
                                 result("c"), result("p")])
-        self.assertEqual({(d, t) for d, t, _s, _o in out},
+        self.assertEqual({(d, t) for d, t, _s, _o, _st in out},
                          {("team_lead", "architect"), ("architect", "itso")})
 
     def test_other_tools_are_not_delegations(self):
@@ -92,10 +94,57 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(out, [])
 
     def test_the_role_is_found_from_the_description_when_the_prompt_names_none(self):
-        self.assertEqual(delegations.identify({"description": "tester review"}, ROLES), "tester")
-        self.assertEqual(delegations.identify({"subagent_type": "itso"}, ROLES), "itso")
-        self.assertEqual(delegations.identify({"prompt": "agents/nobody.md"}, ROLES), "unidentified")
-        self.assertEqual(delegations.identify("not a dict", ROLES), "unidentified")
+        self.assertEqual(delegations.identify({"description": "tester review"}, ROLES), ("tester", None))
+        self.assertEqual(delegations.identify({"subagent_type": "itso"}, ROLES), ("itso", None))
+        # No role named: a helper, with the subagent type kept (`R-OG-82.1`).
+        self.assertEqual(delegations.identify({"prompt": "agents/nobody.md"}, ROLES), ("helper", None))
+        self.assertEqual(delegations.identify("not a dict", ROLES), ("helper", None))
+        # A generic subagent type that is not a role is kept as the helper's type.
+        self.assertEqual(
+            delegations.identify({"subagent_type": "general-purpose", "prompt": "explore"}, ROLES),
+            ("helper", "general-purpose"))
+        # Role attribution wins over the subagent type (`R-OG-82.3`).
+        self.assertEqual(
+            delegations.identify({"subagent_type": "general-purpose", "prompt": "agents/tester.md"}, ROLES),
+            ("tester", None))
+
+    def test_three_subagent_types_are_labelled_as_helpers(self):
+        """R-OG-82.1: general-purpose, Explore and claude each read `helper (<type>)`."""
+
+        for subagent_type in ("general-purpose", "Explore", "claude"):
+            with self.subTest(subagent_type=subagent_type):
+                target, st = delegations.identify(
+                    {"subagent_type": subagent_type, "prompt": "do something"}, ROLES)
+                self.assertEqual(target, "helper")
+                self.assertEqual(st, subagent_type)
+                self.assertEqual(
+                    delegations._display_target(target, st), f"helper ({subagent_type})")
+
+    def test_an_old_record_reads_helper_type_not_recorded(self):
+        """R-OG-82.2: a legacy `unidentified` record and a helper with no type."""
+
+        self.assertEqual(
+            delegations._display_target("unidentified", None), "helper, type not recorded")
+        self.assertEqual(
+            delegations._display_target("helper", None), "helper, type not recorded")
+
+    def test_a_helper_with_no_type_in_the_stream_reads_type_not_recorded(self):
+        """R-OG-82.2: a tool call with no subagent_type and no role reads the legacy label."""
+
+        out = []
+        tracker = delegations.Tracker(ROLES, lambda *item: out.append(item))
+        tracker.feed({"type": "assistant", "message": {"content": [{
+            "type": "tool_use", "id": "h1", "name": "Agent",
+            "input": {"prompt": "explore the codebase"}}]}})
+        tracker.feed({"type": "user", "message": {"content": [{
+            "type": "tool_result", "tool_use_id": "h1"}]}})
+        tracker.finish()
+        self.assertEqual(len(out), 1)
+        delegator, target, _started, outcome, subagent_type = out[0]
+        self.assertEqual(target, "helper")
+        self.assertIsNone(subagent_type)
+        self.assertEqual(
+            delegations._display_target(target, subagent_type), "helper, type not recorded")
 
 
 DELEGATING_PROGRAM = r"""
@@ -129,7 +178,7 @@ class BackendHookTests(unittest.TestCase):
             status, _result = agent.run(session, "go", stopped=lambda: False, record_turn=lambda t: None)
         tracker.finish()
         self.assertEqual(status, "passed")
-        self.assertEqual([(t, o) for _d, t, _s, o in out],
+        self.assertEqual([(t, o) for _d, t, _s, o, _st in out],
                          [("tester", "answered"), ("itso", "never answered")])
 
 
@@ -147,8 +196,16 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(len(rows), 3)
             columns = [c[1] for c in store.db.execute("PRAGMA table_info(delegations)")]
             self.assertEqual(columns, ["id", "run_id", "phase", "delegator", "target", "started",
-                                       "outcome", "source"])
+                                       "outcome", "source", "subagent_type"])
             self.assertNotIn(SECRET, json.dumps(rows))
+            # The third record is a helper with its subagent type kept (`R-OG-82.1`).
+            self.assertEqual(rows[2]["target"], "helper")
+            self.assertEqual(rows[2]["subagent_type"], "general-purpose")
+            self.assertEqual(rows[2]["display"], "helper (general-purpose)")
+            # A role attribution has no subagent type and displays as the role.
+            self.assertEqual(rows[0]["target"], "developer")
+            self.assertIsNone(rows[0]["subagent_type"])
+            self.assertEqual(rows[0]["display"], "developer")
             with self.assertRaises(Exception):
                 delegations.record(store.db, "r1", "plan", "team_lead", "tester", "t", "silent")
         finally:
@@ -168,6 +225,40 @@ class StoreTests(unittest.TestCase):
         tracker = delegations.step_tracker(Broken(), "r1", "plan", ROLES)
         tracker.feed(call("t", "agents/tester.md"))
         tracker.finish()  # no exception
+
+    def test_an_older_store_gains_the_subagent_type_column(self):
+        """R-OG-82.1: the additive migration; an old row reads `helper, type not recorded`."""
+
+        directory = Path(tempfile.mkdtemp())
+        db = sqlite3.connect(directory / "old.sqlite3")
+        try:
+            # A store from before this release: the table without subagent_type.
+            db.execute(
+                "CREATE TABLE delegations ("
+                " id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, phase TEXT NOT NULL,"
+                " delegator TEXT NOT NULL, target TEXT NOT NULL, started TEXT NOT NULL,"
+                " outcome TEXT NOT NULL CHECK (outcome IN ('answered', 'failed', 'never answered')),"
+                " source TEXT NOT NULL DEFAULT 'recorded' CHECK (source IN ('recorded', 'transcript')))")
+            db.execute(
+                "INSERT INTO delegations (run_id, phase, delegator, target, started, outcome, source)"
+                " VALUES ('r1', 'plan', 'team_lead', 'unidentified', 't', 'answered', 'recorded')")
+            db.commit()
+            # A read on the old store works without the column and derives the label.
+            rows = delegations.rows(db, "r1")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["display"], "helper, type not recorded")
+            self.assertNotIn("subagent_type", rows[0])
+            # The first write migrates additively (`ensure_schema` -> ALTER TABLE).
+            delegations.record(db, "r1", "plan", "team_lead", "helper", "t2", "answered",
+                               subagent_type="Explore")
+            columns = [c[1] for c in db.execute("PRAGMA table_info(delegations)")]
+            self.assertIn("subagent_type", columns)
+            # After the migration both the old row and the new one read correctly.
+            rows = delegations.rows(db, "r1")
+            self.assertEqual(rows[0]["display"], "helper, type not recorded")
+            self.assertEqual(rows[1]["display"], "helper (Explore)")
+        finally:
+            db.close()
 
 
 class OverlayTests(unittest.TestCase):

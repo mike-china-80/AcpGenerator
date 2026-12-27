@@ -3,7 +3,9 @@
 While a step runs, each delegation the agent reports is one row: the run, the phase (the step), who
 delegated, the role it went to, the time and whether it answered, failed or never answered. What was
 said is never stored: the tracker reads the tool call only to find the role, and keeps no prompt, no
-description and no result text. A role the console cannot tell is recorded as ``unidentified``.
+description and no result text. A delegation whose subagent type is not one of the twelve roles is
+recorded as ``helper`` with its type in the additive ``subagent_type`` column (`R-OG-82.1`); a record
+with no recorded type reads ``helper, type not recorded`` (`R-OG-82.2`).
 
 Only Claude's stream-json reports delegations as tool calls (`Task` or `Agent`, measured on the
 captured transcripts of 2026-12-14); another agent kind reports none, and the map says so.
@@ -13,6 +15,7 @@ was; a run that predates it is filled from its transcripts, marked ``transcript`
 """
 
 import re
+import sqlite3
 from datetime import datetime, timezone
 
 from .backends import SUBAGENT_TOOLS
@@ -29,6 +32,8 @@ SCHEMA = (
 )
 
 UNIDENTIFIED = "unidentified"
+#: The target of a delegation whose subagent type is not one of the twelve roles (`R-OG-82.1`).
+HELPER = "helper"
 #: The role that holds the step's own session: the prompts of every step ask it to act as the Project Lead.
 STEP_DELEGATOR = "team_lead"
 OUTCOMES = ("answered", "failed", "never answered")
@@ -41,19 +46,35 @@ TRANSCRIPT_RECORD_LIMIT = 200000
 def ensure_schema(db):
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if TABLE in tables:
+        _ensure_subagent_type_column(db)
         return
     with db:
         db.execute("BEGIN IMMEDIATE")
         for statement in SCHEMA:
             db.execute(statement)
+        _ensure_subagent_type_column(db)
+
+
+def _ensure_subagent_type_column(db):
+    """Add the additive ``subagent_type`` column (`R-OG-82.1`) when it is absent."""
+
+    columns = {row[1] for row in db.execute(f"PRAGMA table_info({TABLE})")}
+    if "subagent_type" not in columns:
+        with db:
+            db.execute(f"ALTER TABLE {TABLE} ADD COLUMN subagent_type TEXT")
 
 
 def has_table(db):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (TABLE,)).fetchone() is not None
 
 
-def record(db, run_id, phase, delegator, target, started, outcome, source="recorded"):
-    """Store one delegation. No text of the delegation is accepted: only the five fields."""
+def record(db, run_id, phase, delegator, target, started, outcome, source="recorded",
+           subagent_type=None):
+    """Store one delegation. No text of the delegation is accepted: only the fields.
+
+    ``subagent_type`` is the generic subagent type when ``target`` is ``helper``
+    (`R-OG-82.1`); it is ``None`` for a role attribution and for a legacy record.
+    """
 
     if outcome not in OUTCOMES:
         raise WorkflowError("A delegation ends answered, failed or never answered.")
@@ -61,19 +82,47 @@ def record(db, run_id, phase, delegator, target, started, outcome, source="recor
     with db:
         db.execute("BEGIN IMMEDIATE")
         db.execute(
-            "INSERT INTO delegations (run_id, phase, delegator, target, started, outcome, source)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (run_id, phase, delegator, target, started, outcome, source))
+            "INSERT INTO delegations (run_id, phase, delegator, target, started, outcome, source,"
+            " subagent_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, phase, delegator, target, started, outcome, source, subagent_type))
+
+
+def _display_target(target, subagent_type):
+    """The label a delegation row shows (`R-OG-82.1`, `R-OG-82.2`).
+
+    A role id reads as itself. A helper with a recorded type reads
+    ``helper (<type>)``; a helper with no recorded type, and a legacy
+    ``unidentified`` record, read ``helper, type not recorded``.
+    """
+
+    if target not in (HELPER, UNIDENTIFIED):
+        return target
+    if subagent_type:
+        return f"helper ({subagent_type})"
+    return "helper, type not recorded"
 
 
 def rows(db, run_id):
-    """One run's recorded delegations, oldest first; none for a store of an earlier release."""
+    """One run's recorded delegations, oldest first; none for a store of an earlier release.
+
+    Each row carries a ``display`` field: the label the page shows (`R-OG-82.1`,
+    `R-OG-82.2`), derived at read time so an old record needs no rewrite.
+    """
 
     if not has_table(db):
         return []
-    return [dict(row) for row in db.execute(
-        "SELECT phase, delegator, target, started, outcome, source FROM delegations"
-        " WHERE run_id = ? ORDER BY id", (str(run_id),))]
+    columns = {row[1] for row in db.execute(f"PRAGMA table_info({TABLE})")}
+    names = ["phase", "delegator", "target", "started", "outcome", "source"]
+    if "subagent_type" in columns:
+        names.append("subagent_type")
+    result = []
+    for row in db.execute(
+            f"SELECT {', '.join(names)} FROM delegations WHERE run_id = ? ORDER BY id",
+            (str(run_id),)):
+        entry = dict(zip(names, row)) if not isinstance(row, sqlite3.Row) else dict(row)
+        entry["display"] = _display_target(entry["target"], entry.get("subagent_type"))
+        result.append(entry)
+    return result
 
 
 def first_recorded(db):
@@ -85,29 +134,34 @@ def first_recorded(db):
 
 
 def identify(arguments, roles):
-    """The role a delegation went to, from the tool call's own fields, else ``unidentified``.
+    """The ``(target, subagent_type)`` a delegation went to, from the tool call's own fields.
 
-    The subagent type when it is a role id, else the first ``agents/<id>.md`` the prompt names, else
-    a role id that is a whole word of the description. Nothing of the prompt is kept.
+    The subagent type when it is a role id, else the first ``agents/<id>.md`` the
+    prompt names, else a role id that is a whole word of the description: role
+    attribution wins (`R-OG-82.3`). When no role is found, the target is
+    ``helper`` and the subagent type is kept in the record (`R-OG-82.1`); a call
+    with no readable type records ``None`` and reads ``helper, type not
+    recorded`` (`R-OG-82.2`). Nothing of the prompt is kept.
     """
 
     if not isinstance(arguments, dict):
-        return UNIDENTIFIED
+        return HELPER, None
     roles = set(roles)
     kind = arguments.get("subagent_type")
-    if isinstance(kind, str) and kind in roles:
-        return kind
+    kind = kind if isinstance(kind, str) and kind.strip() else None
+    if kind is not None and kind in roles:
+        return kind, None
     prompt = arguments.get("prompt")
     if isinstance(prompt, str):
         for found in ROLE_FILE.findall(prompt):
             if found in roles:
-                return found
+                return found, None
     description = arguments.get("description")
     if isinstance(description, str):
         for word in WORD.findall(description.lower()):
             if word in roles:
-                return word
-    return UNIDENTIFIED
+                return word, None
+    return HELPER, kind
 
 
 def _now():
@@ -117,9 +171,10 @@ def _now():
 class Tracker:
     """Reads Claude stream-json records and reports each delegation once it ends.
 
-    ``emit(delegator, target, started, outcome)`` is called per delegation. A tool call that gets a
-    result is ``answered`` (``failed`` when the result is an error); one still open at
-    :meth:`finish` is ``never answered``. A delegation made by a subagent (a record that carries a
+    ``emit(delegator, target, started, outcome, subagent_type)`` is called per
+    delegation. A tool call that gets a result is ``answered`` (``failed`` when
+    the result is an error); one still open at :meth:`finish` is
+    ``never answered``. A delegation made by a subagent (a record that carries a
     ``parent_tool_use_id``) is attributed to the role its parent went to.
     """
 
@@ -145,20 +200,22 @@ class Tracker:
                 continue
             if kind == "assistant" and block.get("type") == "tool_use" and block.get("name") in SUBAGENT_TOOLS:
                 parent = message.get("parent_tool_use_id")
-                target = identify(block.get("input"), self.roles)
+                target, subagent_type = identify(block.get("input"), self.roles)
                 ident = str(block.get("id"))
                 self.open[ident] = (self.targets.get(parent, self.delegator) if parent else self.delegator,
-                                    target, when or _now())
+                                    target, when or _now(), subagent_type)
                 self.targets[ident] = target
             elif kind == "user" and block.get("type") == "tool_result":
                 ident = str(block.get("tool_use_id"))
                 found = self.open.pop(ident, None)
                 if found is not None:
-                    self.emit(*found, "failed" if block.get("is_error") else "answered")
+                    delegator, target, started, subagent_type = found
+                    self.emit(delegator, target, started,
+                              "failed" if block.get("is_error") else "answered", subagent_type)
 
     def finish(self):
-        for delegator, target, started in self.open.values():
-            self.emit(delegator, target, started, "never answered")
+        for delegator, target, started, subagent_type in self.open.values():
+            self.emit(delegator, target, started, "never answered", subagent_type)
         self.open = {}
 
 
@@ -166,11 +223,10 @@ def step_tracker(db, run_id, phase, roles):
     """The tracker a running step feeds: each ended delegation becomes one row, and a row that
     cannot be written never fails the step (the record is a view, not a gate)."""
 
-    import sqlite3
-
-    def emit(delegator, target, started, outcome):
+    def emit(delegator, target, started, outcome, subagent_type=None):
         try:
-            record(db, run_id, phase, delegator, target, started, outcome)
+            record(db, run_id, phase, delegator, target, started, outcome,
+                   subagent_type=subagent_type)
         except (sqlite3.Error, WorkflowError):
             pass
 
@@ -193,9 +249,11 @@ def from_transcripts(directory, run_id, roles, read, listing):
             continue
         found = True
 
-        def emit(delegator, target, started, outcome, phase=phase):
+        def emit(delegator, target, started, outcome, subagent_type=None, phase=phase):
             out.append({"phase": phase, "delegator": delegator, "target": target,
-                        "started": started, "outcome": outcome, "source": "transcript"})
+                        "started": started, "outcome": outcome, "source": "transcript",
+                        "subagent_type": subagent_type,
+                        "display": _display_target(target, subagent_type)})
 
         tracker = Tracker(roles, emit)
         for entry in records[:TRANSCRIPT_RECORD_LIMIT]:

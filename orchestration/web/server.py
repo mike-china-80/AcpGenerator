@@ -1145,7 +1145,10 @@ def analysis_block(overlay, flow=None):
         return explain_difference(classification, record.get("outcome"), record.get("source"))
 
     rows = "".join(
-        "<tr>" + "".join(f"<td>{_escape(record[name])}</td>" for name, _label in ANALYSIS_COLUMNS)
+        "<tr>" + "".join(
+            f"<td>{_escape(record.get('display', record[name]) if name == 'target' else record[name])}</td>"
+            for name, _label in ANALYSIS_COLUMNS
+        )
         + f'<td data-field="analysis-why">{_escape(why(record))}</td>'
         + "</tr>"
         for record in records
@@ -1157,10 +1160,18 @@ def analysis_block(overlay, flow=None):
         + "</tr>\n</thead>\n<tbody>\n" + rows + "\n</tbody>\n</table>"
         if records else ""
     )
+    # `R-OG-82.5`: when a helper appears, say what one is.
+    helper_note = ""
+    if any(_is_helper_record(record) for record in records):
+        helper_note = (
+            '<p data-field="helper-note">A helper is a generic subagent doing exploration or '
+            "work for the team lead, not one of the twelve roles.</p>"
+        )
     return (
         '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
         '<h2 id="analysis-title">Analysis: who was invoked</h2>'
         f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
+        + helper_note
         + table + (omissions_table(omissions) if omissions else "") + "</section>"
     )
 
@@ -2932,6 +2943,16 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
                            "cannot say who was consulted.")
 
 
+def _is_helper_record(record):
+    """Whether a delegation record is a generic helper, not one of the twelve roles (`R-OG-82.4`).
+
+    Helpers appear in the analysis table and the omission table but never as a
+    map role row and never count as a role delegation for R-OG-77.
+    """
+
+    return record.get("target") in (delegations.HELPER, delegations.UNIDENTIFIED)
+
+
 def overlay_flow(flow, records, omissions=None):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
@@ -2942,6 +2963,7 @@ def overlay_flow(flow, records, omissions=None):
     from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
     - the same single source of truth the 2D map, the 3D player and the analysis section each read.
     A record whose role is not a role of the table is drawn on a row named ``unidentified``.
+    Helper records (`R-OG-82.4`) are skipped: they never appear as a map role row.
     ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
     """
 
@@ -2949,6 +2971,8 @@ def overlay_flow(flow, records, omissions=None):
     declared = {(r["phase"], r["from"], r["to"]): r["n"] for r in out["rows"]}
     classes, counts, reasons, extra = {}, {}, {}, {}
     for record in records:
+        if _is_helper_record(record):
+            continue  # `R-OG-82.4`: a helper is not a map role row
         key = (record["phase"], record["delegator"], record["target"])
         if key in declared:
             number = declared[key]
@@ -3103,6 +3127,8 @@ def explain_omissions(store, root, workspace, run_id, flow, records):
         records: the run's delegations, recorded or read from its transcripts.
     """
 
+    # `R-OG-82.4`: a helper never counts as a role delegation for R-OG-77.
+    records = [r for r in records if not _is_helper_record(r)]
     run = store.run(run_id)
     state, current = views.run_state(store, run_id)
     steps = {row["name"]: row for row in store.steps(run_id)}
