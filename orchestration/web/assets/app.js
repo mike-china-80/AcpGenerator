@@ -1941,10 +1941,21 @@
     while (field.firstChild) {
       field.removeChild(field.firstChild);
     }
+    var verdicts = payload.verdicts || {};
+    /* `R-OG-75.4`: a model judged "Discussions only" is disabled in run pickers only. */
+    var runPicker = field.id !== "consult-model";
+    function barred(model) {
+      return runPicker && verdicts[model] === "Discussions only";
+    }
     function add(value, words) {
       var option = document.createElement("option");
       option.value = value;
       option.textContent = words;
+      if (verdicts[value]) {
+        option.setAttribute("data-verdict", verdicts[value]);
+        option.textContent = words + " \u2014 " + verdicts[value];
+        option.disabled = barred(value);
+      }
       field.appendChild(option);
     }
     if (role) {
@@ -1956,7 +1967,22 @@
     models.forEach(function (model) {
       add(model, recommended.indexOf(model) === -1 ? model : model + " (recommended)");
     });
+    if (!role && barred(chosen)) {
+      chosen = models.filter(function (model) { return !barred(model); })[0] || "";
+    }
     field.value = role ? "" : chosen;
+    warnModel(field);
+  }
+
+  /* `R-OG-75.3`: the warning of "tools only" shows under the field. */
+  function warnModel(field) {
+    var line = field.id && document.querySelector('[data-warning-for="' + field.id + '"]');
+    if (!line) {
+      return;
+    }
+    var option = field.options[field.selectedIndex];
+    var verdict = option ? option.getAttribute("data-verdict") : null;
+    text(line, verdict && verdict.indexOf("tools only") === 0 ? verdict : "");
   }
 
   /* `R-OG-80.6`: Launch refreshes a list older than 24 hours, one POST per agent, without a
@@ -2062,6 +2088,11 @@
         retargetCatalogue(step, select.value);
         loadCatalogue(step, select.value);
       });
+    });
+
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue-model]"),
+    function (field) {
+      field.addEventListener("change", function () { warnModel(field); });
     });
 
   var staleNotice = document.querySelector("[data-stale]");

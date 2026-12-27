@@ -9,6 +9,7 @@ when a submitted value is outside it, never a silent clamp (`R-OG-67.4`, `R-OG-7
 
 import sys
 import tempfile
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -132,7 +133,7 @@ class PickerDefaultFillTests(unittest.TestCase):
             with self.subTest(step=step, kind=kind):
                 expected = views_json.default_model(kind)
                 field = body.split(f'<select id="model-{step}"', 1)[1].split("</select>", 1)[0]
-                self.assertIn(f'<option value="{expected}" selected>', field)
+                self.assertRegex(field, f'<option value="{re.escape(expected)}"[^>]* selected>')
 
     def test_consults_picker_fills_with_the_default_agent_s_default(self):
         """`R-OG-72.1`: Consult follows `R-OG-67.2` exactly like Launch's pickers."""

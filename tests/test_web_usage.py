@@ -486,15 +486,16 @@ class LocalModelActionTests(unittest.TestCase):
     def test_measure_records_the_native_tool_verdict(self):
         stub = fixtures.LoopbackOllama({"/api/chat": {"message": {"tool_calls": [{"id": "1"}]}}})
         try:
-            reply = bridge.model_action(
-                self.root, {"model": "llama3:8b", "verb": "measure"},
-                endpoint=("127.0.0.1", stub.port), timeout=5.0,
-            )
+            with mock.patch.object(bridge, "structured_outcome_probe", return_value=True):
+                reply = bridge.model_action(
+                    self.root, {"model": "llama3:8b", "verb": "measure"},
+                    endpoint=("127.0.0.1", stub.port), timeout=5.0,
+                )
         finally:
             stub.close()
         self.assertEqual(reply["code"], bridge.OK)
         self.assertTrue(reply["record"]["native_tools"])
-        self.assertEqual(reply["record"]["verdict"], bridge.OLLAMA_AGENT_VERDICT)
+        self.assertEqual(reply["record"]["verdict"], views_json.VERDICT_STEP)
         self.assertEqual(len(stub.requests), 1)
         self.assertEqual(stub.requests[0][0], "POST")
 
@@ -508,7 +509,7 @@ class LocalModelActionTests(unittest.TestCase):
         finally:
             stub.close()
         self.assertFalse(reply["record"]["native_tools"])
-        self.assertEqual(reply["record"]["verdict"], bridge.OLLAMA_DISCUSSION_VERDICT)
+        self.assertEqual(reply["record"]["verdict"], views_json.VERDICT_DISCUSSION)
 
     def test_download_and_uninstall_act_once_and_are_recorded(self):
         stub = fixtures.LoopbackOllama({"/api/pull": {"status": "success"},
@@ -1085,7 +1086,7 @@ class DisabledControlTests(unittest.TestCase):
         writer.write_json_owner_only(
             writer.measurements_path(self.root),
             {"models": {"mistral:7b-text": {"native_tools": True,
-                                            "verdict": bridge.OLLAMA_AGENT_VERDICT,
+                                            "structured_outcome": True,
                                             "state": "present"}}},
         )
         card = views_json.ollama(
@@ -1095,7 +1096,7 @@ class DisabledControlTests(unittest.TestCase):
         measured = [model for model in card["models"] if model["name"] == "mistral:7b-text"]
         self.assertEqual(len(measured), 1)
         self.assertTrue(measured[0]["selectable"])
-        self.assertEqual(measured[0]["verdict"], bridge.OLLAMA_AGENT_VERDICT)
+        self.assertEqual(measured[0]["verdict"], views_json.VERDICT_STEP)
 
 
 class PageLoadTests(unittest.TestCase):

@@ -1985,3 +1985,15 @@ dialog::backdrop {
 .update-note {
   overflow-wrap: anywhere;
 }
+
+/* `R-OG-75.3`: below 40rem the local model table is a stack of labelled rows. */
+table.models .chip { white-space: normal; }
+@media (max-width: 40rem) {
+  table.models thead { display: none; }
+  table.models, table.models tbody, table.models tr, table.models td { display: block; }
+  table.models tr { border-block-end: 1px solid var(--hairline); padding-block: var(--sp-2); }
+  table.models td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ink-muted, var(--ink));
+  }
+}

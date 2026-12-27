@@ -1397,9 +1397,11 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
         # default, and the list it may be chosen from is that default together with
         # whatever catalogue was measured - never empty, never a value outside the list.
-        step_default = views_json.default_model(kind, root)
+        step_default = views_json.run_default_model(kind, root)
         step_choices = views_json.model_choices(root, kind)
-        step_rows = model_options(step_choices, step_default, recommended=recommended_of(measured))
+        step_verdicts = local_verdicts_of(root, kind, step_choices)
+        step_rows = model_options(step_choices, step_default, recommended=recommended_of(measured),
+                                  verdicts=step_verdicts, barred=True)
         read_at = measured["read_at"] if measured and measured["measured"] else ""
         rows.append(
             f'<fieldset class="one-step" id="step-{_escape(step)}"'
@@ -1413,7 +1415,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f'<select id="model-{_escape(step)}" data-step="{_escape(step)}"'
             f' data-choice="model" data-catalogue-model="{_escape(step)}">'
             f'{step_rows}</select></p>'
-            f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
+            + model_warning(f"model-{step}", step_default, step_verdicts)
+            + f'<p class="catalogue" data-catalogue-for="{_escape(step)}">'
             + (
                 f"Read from {_escape(measured['source'])} at {_escape(read_at)}."
                 if read_at else _escape(model_note)
@@ -1446,8 +1449,9 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         stale.add(default_kind)
     # `R-OG-80.6`: the script refreshes each of these once; a GET starts no client.
     stale_mark = f' data-stale="{_escape(" ".join(sorted(stale)))}"' if stale else ""
-    default_value = views_json.default_model(default_kind, root)
+    default_value = views_json.run_default_model(default_kind, root)
     default_choices = views_json.model_choices(root, default_kind)
+    default_verdicts = local_verdicts_of(root, default_kind, default_choices)
     pair_field = (
         '<fieldset class="agent-pair" id="agent-pair">'
         "<legend>Agent and model</legend>"
@@ -1467,9 +1471,11 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         '<p><label for="model-all">Model</label> '
         '<select id="model-all" data-pair="model" data-catalogue-model="all">'
         + model_options(default_choices, default_value,
-                        recommended=recommended_of(default_catalogue))
+                        recommended=recommended_of(default_catalogue),
+                        verdicts=default_verdicts, barred=True)
         + "</select></p>"
-        '<p class="catalogue" data-catalogue-for="all">'
+        + model_warning("model-all", default_value, default_verdicts)
+        + '<p class="catalogue" data-catalogue-for="all">'
         + (
             f"Read from {_escape(default_catalogue['source'])} at {_escape(default_read)}."
             if default_read else
@@ -1814,6 +1820,7 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
     default_value = views_json.default_model(default_kind, root)
     models = views_json.model_choices(root, default_kind) if default_kind else []
     listed = views_json.catalogue(root, default_kind) if (default_kind and root) else None
+    verdicts = local_verdicts_of(root, default_kind, models)
     agent_options = "".join(
         f'<option value="{_escape(name)}"' + ("" if available else " disabled")
         + (" selected" if name == default_kind and available else "")
@@ -1844,8 +1851,11 @@ def render_consult_page(store, authority, verdict, root=None, service=None):
         f'<select id="consult-agent" data-catalogue="consult">{agent_options}</select></p>'
         '<p><label for="consult-model">Model</label> '
         '<select id="consult-model" data-catalogue-model="consult">'
-        + model_options(models, default_value, recommended=recommended_of(listed))
+        + model_options(models, default_value, recommended=recommended_of(listed),
+                        verdicts=verdicts)
         + "</select></p>"
+        + model_warning("consult-model", default_value, verdicts)
+        +
         '<p><label for="consult-question">Question</label> '
         '<textarea id="consult-question" rows="5" maxlength="8000"></textarea></p>'
         "</fieldset>"
@@ -2570,20 +2580,47 @@ def render_ollama_page(snapshot, measured, authority, verdict, service=None, pro
 ROLE_BLANK = "the step's model"
 
 
-def model_options(choices, selected, blank=None, recommended=()):
+def model_options(choices, selected, blank=None, recommended=(), verdicts=None, barred=False):
     """The options of one model drop-down, ``selected`` chosen (`R-OG-67.3`).
 
-    A model of ``recommended`` reads ``(recommended)``; its value stays the bare name.
+    A model of ``recommended`` reads ``(recommended)`` and a local model of ``verdicts``
+    reads its verdict (`R-OG-75.3`); its value stays the bare name. In a ``barred`` picker,
+    one that fills a run, a model judged `Discussions only` is disabled (`R-OG-75.4`).
     """
 
     if blank is None and not choices:
         blank = "chosen by the agent"
     first = "" if blank is None else f'<option value="">{_escape(blank)}</option>'
-    return first + "".join(
-        f'<option value="{_escape(model)}"'
-        + (" selected" if model == selected else "")
-        + f">{_escape(model)}" + (" (recommended)" if model in recommended else "") + "</option>"
-        for model in choices)
+    verdicts = verdicts or {}
+
+    def option(model):
+        verdict = verdicts.get(model)
+        return (
+            f'<option value="{_escape(model)}"'
+            + (f' data-verdict="{_escape(verdict)}"' if verdict else "")
+            + (" disabled" if barred and verdict == views_json.VERDICT_DISCUSSION else "")
+            + (" selected" if model == selected else "")
+            + f">{_escape(model)}"
+            + (" (recommended)" if model in recommended else "")
+            + (f" \u2014 {_escape(verdict)}" if verdict else "")
+            + "</option>"
+        )
+
+    return first + "".join(option(model) for model in choices)
+
+
+def local_verdicts_of(root, kind, choices):
+    """The verdicts a picker of agent ``kind`` shows: none but the local model's."""
+
+    return views_json.local_verdicts(root, choices) if kind == "ollama" and root else {}
+
+
+def model_warning(field, selected, verdicts):
+    """The line under the model field ``field``: the warning of `tools only` (`R-OG-75.3`)."""
+
+    warning = verdicts.get(selected) if verdicts else None
+    text = warning if warning == views_json.VERDICT_TOOLS else ""
+    return f'<p class="reason" role="status" data-warning-for="{_escape(field)}">{_escape(text)}</p>'
 
 
 def recommended_of(catalogue):
@@ -2627,6 +2664,10 @@ def _model_note(model):
     return f'<span class="reason" role="status"{busy}>{_escape(model["activity"])}</span>'
 
 
+#: The chip of each verdict: the word says it, the colour only repeats it.
+_VERDICT_CHIPS = {views_json.VERDICT_STEP: "passed", views_json.VERDICT_TOOLS: "waiting"}
+
+
 def _render_ollama(card, gate, authority, verdict):
     rows = []
     for model in card["models"]:
@@ -2641,12 +2682,13 @@ def _render_ollama(card, gate, authority, verdict):
         ) if part)
         rows.append(
             "<tr>"
-            f"<td>{_escape(model['name'])}</td>"
-            f"<td>{_escape(model['size'])}</td>"
-            f"<td>{_escape(model['quantization'])}</td>"
-            f"<td>{_escape(model['scope'])}</td>"
-            f"<td>{_escape(model['verdict'])}{_model_note(model)}</td>"
-            f'<td class="model-actions">{controls}</td>'
+            f'<td data-label="Model">{_escape(model["name"])}</td>'
+            f'<td data-label="Size">{_escape(model["size"])}</td>'
+            f'<td data-label="Quantization">{_escape(model["quantization"])}</td>'
+            f'<td data-label="Verdict"><span class="chip" data-status="'
+            f'{_VERDICT_CHIPS.get(model["verdict"], "idle")}">{_escape(model["verdict"])}</span>'
+            f"{_model_note(model)}</td>"
+            f'<td class="model-actions" data-label="Actions">{controls}</td>'
             "</tr>"
         )
     enabled = "Enabled" if card["enabled"] else "Disabled"
@@ -2672,12 +2714,12 @@ def _render_ollama(card, gate, authority, verdict):
         ' disabled>Stop</button>'
         '<span class="reason">Disabled: stopping the local model needs a live '
         "container, which this build does not manage; the models are kept.</span></p>"
-        "<h2>Models</h2>\n<table>\n<thead>\n<tr>"
+        '<h2>Models</h2>\n<table class="models">\n<thead>\n<tr>'
         '<th scope="col">Model</th><th scope="col">Size</th>'
-        '<th scope="col">Quantization</th><th scope="col">Scope</th>'
+        '<th scope="col">Quantization</th>'
         '<th scope="col">Verdict</th><th scope="col">Actions</th>'
         "</tr>\n</thead>\n<tbody>\n"
-        + ("\n".join(rows) or '<tr><td colspan="6">No model reported.</td></tr>')
+        + ("\n".join(rows) or '<tr><td colspan="5">No model reported.</td></tr>')
         + "\n</tbody>\n</table>"
         '<p class="note">Uninstall deletes the model from this machine; Measure and the '
         "other actions change nothing on disk.</p>"
@@ -2685,9 +2727,10 @@ def _render_ollama(card, gate, authority, verdict):
         + "".join(f"<p>{_escape(row['name'])} {_model_note(row)}</p>" for row in card["pending"])
         + '<p class="model-result" id="model-result"></p>'
         "<h2>Selection rule</h2>"
-        "<p>A model that answers with a native tool call can serve agent runs through "
-        "OpenCode. A model that answers in text is limited to Discussions and cannot be "
-        "selected for a run.</p>"
+        "<p>Measure asks the model for a native tool call, then runs one short turn that reads "
+        "a file. A model judged Discussions only makes no tool call and cannot be selected for "
+        "a run. A model judged tools only, or not measured, can be selected. Consult accepts "
+        "every installed model.</p>"
         f"<p>Selectable for a run: {_escape(', '.join(card['selectable']) or 'none')}.</p>"
         + dialog_block()
     )

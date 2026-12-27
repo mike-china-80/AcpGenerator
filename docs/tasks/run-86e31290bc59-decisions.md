@@ -118,3 +118,20 @@ Reservations (owner; reopen condition):
   (developer; a left-over process is seen).
 - RS-23. `sandbox run` is not refused during an update (developer; a sandbox run meets one).
 - RS-24. A consultation left `running` with no lock stops counting after 60 s (developer).
+
+## L6 decisions and reservations (developer)
+
+- The second probe runs on a scratch `VIBE_HOME` with a 600 s limit and refuses every permission
+  request; reading a file in its folder needs none (seen with vibe 3.2.9). Once the prompt is sent,
+  any failure reads `tools only`; before that, `not measured`.
+- The `ollama` agent's environment is the allowlist of the claude child, plus the display variables
+  of a sandbox run. Proxy variables are not passed: the endpoint is loopback.
+- A verdict comes only from the console's own record. The native-tool flag of the seeded host state
+  no longer gives one, and the card's "Scope" column (OpenCode) is removed.
+- A run with no model named takes the first installed one (`R-OG-73.2`); if that one is
+  `Discussions only` the run is refused by name. The pickers preselect the first model that may run.
+- RS-25. One probe is one sample: `qwen3.5:9b` passed 1 of 4 real turns, the other three ended with
+  an empty message (developer; a verdict changes between two Measures, or a `can hold a step` model
+  fails steps).
+- RS-26. At 390 px the closed model select clips a long verdict; the `tools only` warning repeats it
+  under the field, the other verdicts show in the opened list (ux_analyst; L10).

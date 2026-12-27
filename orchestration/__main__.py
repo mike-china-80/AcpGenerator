@@ -483,7 +483,8 @@ def _refuse_unknown_models(root, default_agent, choices, role_choices):
     from .bridge import catalogue_refusal  # lazy: the service module is a heavy import
 
     steps = {step: (agent or default_agent, model) for step, (agent, model) in choices.items()}
-    refusal = catalogue_refusal(root, steps, role_choices)
+    # With no choice at all the run's own agent still runs a model (`R-OG-75.4`).
+    refusal = catalogue_refusal(root, steps or {"": (default_agent, None)}, role_choices)
     if refusal:
         raise WorkflowError(refusal)
 
@@ -646,6 +647,12 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 f"The step's agent {kind} is not installed on this machine. "
                 "No other agent was used."
             ), []
+        if kind == "ollama":
+            from .bridge import run_model_refusal  # lazy: the service module is a heavy import
+
+            refusal = run_model_refusal(store.directory, kind, model_choice)
+            if refusal:
+                return TerminalStatus("failed", MODEL_REFUSED), refusal, []
         if model_choice:
             # `R-OG-20.4`: a model this agent cannot be told to use, or one a fresh catalogue
             # does not list, fails the step by name, with no other model in its place. It is

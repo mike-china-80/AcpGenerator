@@ -1077,6 +1077,8 @@ class VibeAcp(Watched):
         client = self.client
         client.notifications.clear()
         self._take_baseline()
+        #: The answer text since the last tool call; ``None`` while no tool was called.
+        self.message_after_tool = None
         # `R-OG-59.1`: a consultation puts its images and captions before the text.
         prompt_id = client.submit("session/prompt", {
             "sessionId": session_id,
@@ -1120,10 +1122,14 @@ class VibeAcp(Watched):
             params = message.get("params", {})
             if message.get("method") == "session/update" and params.get("sessionId") == session_id:
                 update = params.get("update", {})
+                if update.get("sessionUpdate") == "tool_call":
+                    self.message_after_tool = ""
                 if update.get("sessionUpdate") == "agent_message_chunk":
                     content = update.get("content", {})
                     if content.get("type") == "text":
                         agent_message += content.get("text", "")
+                        if self.message_after_tool is not None:
+                            self.message_after_tool += content.get("text", "")
 
     @staticmethod
     def _outcome(stop_reason, agent_message):
@@ -1176,7 +1182,7 @@ def agy_failure(error):
     return f"agy: {message or 'failed'}"
 
 
-def ollama_vibe_config(model, vision, context=None):
+def ollama_vibe_config(model, vision, context=None, host="127.0.0.1", port=11434):
     """The Vibe configuration of one local model: Ollama on loopback and nothing else."""
 
     quoted = json.dumps(model)
@@ -1191,7 +1197,7 @@ disabled_tools = ["web_search", "web_fetch"]
 
 [[providers]]
 name = "ollama"
-api_base = "http://127.0.0.1:11434/v1"
+api_base = "http://{f"[{host}]" if ":" in host else host}:{port}/v1"
 api_key_env_var = ""
 
 [[models]]
@@ -1206,11 +1212,13 @@ class OllamaAcp(VibeAcp):
     """A model of this machine's Ollama, driven over ACP by `vibe-acp`.
 
     Vibe supplies the agent loop and the tools. It runs on its own `VIBE_HOME`, one per
-    model, so the operator's Vibe settings and keys are neither read nor changed.
+    model, so the operator's Vibe settings and keys are neither read nor changed. The child gets
+    an allowlisted environment, so no provider key reaches it, and the endpoint is loopback only
+    (`R-OG-75.5`).
     """
 
     def __init__(self, workspace, command=None, transcript=None, env=None, model=None,
-                 idle_limit=None, on_activity=None, home=None):
+                 idle_limit=None, on_activity=None, home=None, endpoint=None):
         if command is None:
             command = agent_server_command("ollama")
         if command is None:
@@ -1219,12 +1227,18 @@ class OllamaAcp(VibeAcp):
                          idle_limit=idle_limit, on_activity=on_activity)
         self.model = model or None
         self.home = home
+        self.endpoint = endpoint
         self.model_served = None
 
     def __enter__(self):
-        from .bridge import ollama_context, ollama_probe
+        from .bridge import (OLLAMA_HOST, OLLAMA_PORT, loopback_refusal, ollama_context,
+                             ollama_probe)
+        from .sandbox import DISPLAY_VARIABLES  # lazy: the sandbox imports this module
 
-        probe = ollama_probe(interval=0)
+        host, port = self.endpoint or (OLLAMA_HOST, OLLAMA_PORT)
+        if loopback_refusal(host) is not None:
+            raise WorkflowError(f"The ollama endpoint {host} is not a loopback address.")
+        probe = ollama_probe(host=host, port=port, interval=0)
         installed = {row["name"]: row for row in (probe or {}).get("models") or []}
         if not installed:
             raise WorkflowError("Ollama did not answer, or has no model installed.")
@@ -1235,9 +1249,13 @@ class OllamaAcp(VibeAcp):
         home = Path(self.home or Path.home() / ".cache" / "acpgen" / "ollama-vibe") / slug
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.toml").write_text(
-            ollama_vibe_config(model, installed[model].get("vision"), ollama_context(model)),
+            ollama_vibe_config(model, installed[model].get("vision"),
+                               ollama_context(model, host=host, port=port), host, port),
             encoding="utf-8")
-        self.env = dict(os.environ if self.env is None else self.env, VIBE_HOME=str(home))
+        allowed = CLAUDE_ENV_ALLOWED + (() if self.env is None else DISPLAY_VARIABLES)
+        source = os.environ if self.env is None else self.env
+        self.env = {key: source[key] for key in allowed if key in source}
+        self.env["VIBE_HOME"] = str(home)
         self.model_served = model
         return super().__enter__()
 

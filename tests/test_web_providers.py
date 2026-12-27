@@ -21,6 +21,7 @@ import json
 import re
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -69,13 +70,13 @@ def model_rows(body):
     The list's own table is the one whose first header cell reads ``Model``, so a
     page that grows another table above it does not shift this read. A row's
     cells are returned unstripped of markup, in served order: name, size,
-    quantization, scope, state, actions.
+    quantization, verdict, actions.
     """
 
     cells = {}
     for row in re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL):
         found = re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)
-        if len(found) != 6:
+        if len(found) != 5:
             continue
         cells[found[0]] = found
     return cells
@@ -309,16 +310,20 @@ class KeyAreaTests(unittest.TestCase):
 
 
 class SelectionRuleTests(unittest.TestCase):
-    """`R-OG-13.4`, delivered limb: a text-only model cannot be selected."""
+    """`R-OG-75.4`: only a model judged `Discussions only` cannot be selected."""
 
     @classmethod
     def setUpClass(cls):
         cls.snapshot = fixtures.host_state()
         cls.probe = fixtures.contract_probe()
+        cls.measured = {
+            "llama3:8b-instruct": {"native_tools": True, "structured_outcome": True},
+            "mistral:7b-text": {"native_tools": False, "structured_outcome": False},
+        }
 
     def test_a_text_only_model_cannot_be_selected_for_a_run(self):
         self.assertFalse(views_json.selectable_for_run(
-            self.snapshot, "mistral:7b-text", probe=self.probe))
+            self.snapshot, "mistral:7b-text", self.measured, probe=self.probe))
 
     def test_a_native_tool_model_can_be_selected_for_a_run(self):
         self.assertTrue(views_json.selectable_for_run(
@@ -331,17 +336,18 @@ class SelectionRuleTests(unittest.TestCase):
     def test_a_model_is_not_selectable_while_ollama_does_not_answer(self):
         self.assertFalse(views_json.selectable_for_run(self.snapshot, "llama3:8b-instruct"))
 
-    def test_the_two_scopes_render_as_the_clause_words_them(self):
-        card = views_json.ollama(self.snapshot, probe=self.probe)
-        scopes = {model["name"]: model["scope"] for model in card["models"]}
-        self.assertEqual(scopes["llama3:8b-instruct"], views_json.OLLAMA_AGENT_SCOPE)
-        self.assertEqual(scopes["mistral:7b-text"], views_json.OLLAMA_DISCUSSION_SCOPE)
+    def test_the_card_renders_the_two_verdicts_as_the_clause_words_them(self):
+        card = views_json.ollama(self.snapshot, self.measured, probe=self.probe)
+        verdicts = {model["name"]: model["verdict"] for model in card["models"]}
+        self.assertEqual(verdicts["llama3:8b-instruct"], "can hold a step")
+        self.assertEqual(verdicts["mistral:7b-text"], "Discussions only")
         self.assertEqual(card["selectable"], ["llama3:8b-instruct"])
 
     def test_the_page_says_which_model_is_selectable(self):
         running = providers_running()
         try:
-            _status, _headers, body = running.get("/ollama")
+            with mock.patch.object(views_json, "measurements", return_value=self.measured):
+                _status, _headers, body = running.get("/ollama")
         finally:
             running.close()
         self.assertIn("Discussions only", body)
@@ -427,8 +433,10 @@ class ModelListValueTests(unittest.TestCase):
         # that model alone.
         _status, _headers, body = self.running.get("/ollama")
         self.assertEqual(model_cell_problems(model_rows(body), contracts.OLLAMA_MODEL_CELLS), [])
+        size_cell, quantization_cell = '<td data-label="Size">', '<td data-label="Quantization">'
         swapped = body.replace(
-            "<td>4.7 GB</td><td>Q4_K_M</td>", "<td>Q4_K_M</td><td>4.7 GB</td>", 1
+            f"{size_cell}4.7 GB</td>{quantization_cell}Q4_K_M</td>",
+            f"{size_cell}Q4_K_M</td>{quantization_cell}4.7 GB</td>", 1
         )
         self.assertNotEqual(swapped, body, "the plant must change the served body")
         problems = model_cell_problems(model_rows(swapped), contracts.OLLAMA_MODEL_CELLS)
@@ -440,7 +448,8 @@ class ModelListValueTests(unittest.TestCase):
         # another one, and the parsed cell reads that value.
         _status, _headers, body = self.running.get("/ollama")
         size = contracts.OLLAMA_MODEL_CELLS[0][1]
-        planted = body.replace(f"<td>{size}</td>", "<td>9.9 GB</td>", 1)
+        cell = '<td data-label="Size">'
+        planted = body.replace(f"{cell}{size}</td>", f"{cell}9.9 GB</td>", 1)
         self.assertNotEqual(planted, body, "the plant must change the served body")
         planted_rows = model_rows(planted)
         self.assertEqual(planted_rows["llama3:8b-instruct"][1], "9.9 GB")

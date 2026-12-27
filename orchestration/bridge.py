@@ -64,6 +64,7 @@ import http.client
 import json
 import os
 import re
+import secrets
 import socket
 import stat
 import struct
@@ -86,6 +87,9 @@ from .backends import (
     catalogue_models,
     catalogue_path,
     read_catalogue,
+    OllamaAcp,
+    agent_server_command,
+    parse_outcome,
 )
 from .state import (
     REFUSAL_LAUNCH_DURING_UPDATE,
@@ -418,8 +422,9 @@ OLLAMA_HOST = "127.0.0.1"
 OLLAMA_PORT = 11434
 OLLAMA_MODEL_VERBS = ("measure", "download", "uninstall")
 OLLAMA_MEASUREMENTS = "ollama"
-OLLAMA_AGENT_VERDICT = "native tools: agent runs through OpenCode"
-OLLAMA_DISCUSSION_VERDICT = "text only: Discussions only"
+#: The time the second probe of "Measure" gives one real turn (`R-OG-75.2`).
+PROBE_TURN_SECONDS = 600.0
+PROBE_FILE = "notes.txt"
 
 #: What a probe that may leave the machine is allowed to reach (`R-A-59`, `RS-259`).
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
@@ -957,6 +962,26 @@ def judge_model(root, kind, model):
     return f"The model {model} is not in the {kind} catalogue ({listed}).", ""
 
 
+def run_model_refusal(root, kind, model):
+    """``""``, or why ``model`` of agent ``kind`` may not run a step (`R-OG-75.4`).
+
+    Only a local model judged `Discussions only` is barred. With no model named the local
+    agent takes the first installed one (`R-OG-73.2`), so that one is judged.
+    """
+
+    if kind != "ollama":
+        return ""
+    if not model:
+        rows = (ollama_probe() or {}).get("models") or []
+        if not rows:
+            return ""  # the step itself says that Ollama did not answer
+        model = rows[0]["name"]
+    if views_json.local_verdicts(root, [model])[model] != views_json.VERDICT_DISCUSSION:
+        return ""
+    return (f"The model {model} is judged {views_json.VERDICT_DISCUSSION} and cannot be "
+            "selected for a run.")
+
+
 def catalogue_refusal(root, choices, role_choices=None):
     """The first model refused for the agent it is paired with, or ``""`` (`R-OG-67.3`, `R-OG-80`).
 
@@ -968,7 +993,7 @@ def catalogue_refusal(root, choices, role_choices=None):
     pairs = list((choices or {}).values()) + list((role_choices or {}).values())
     for agent, model in pairs:
         if agent:
-            refusal, _warning = judge_model(root, agent, model)
+            refusal = judge_model(root, agent, model)[0] or run_model_refusal(root, agent, model)
             if refusal:
                 return refusal
     return ""
@@ -3122,14 +3147,65 @@ def close_interrupted_model_actions(root):
             })
 
 
+class _ProbeAcp(OllamaAcp):
+    """The `ollama` agent of the second probe: read-only, every permission refused."""
+
+    def _answer_server_request(self, message):
+        if message.get("method") != "session/request_permission":
+            super()._answer_server_request(message)
+            return
+        options = (message.get("params") or {}).get("options") or []
+        refused = next((option.get("optionId") for option in options
+                        if str(option.get("kind", "")).startswith("reject")), None)
+        outcome = ({"outcome": "cancelled"} if refused is None
+                   else {"outcome": "selected", "optionId": refused})
+        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
+
+
+def structured_outcome_probe(model, endpoint, command=None, time_limit=PROBE_TURN_SECONDS):
+    """Whether ``model`` ends one real turn with a usable outcome (`R-OG-75.2`).
+
+    The `ollama` agent reads a seeded file in a scratch folder. ``True`` needs a tool call
+    followed by a final message that :func:`backends.parse_outcome` accepts with the file's
+    token. ``False`` is every other result once the prompt is sent, the time limit included.
+    ``None`` means the probe could not run: no client, or no session.
+    """
+
+    command = command or agent_server_command("ollama")
+    if command is None:
+        return None
+    token = secrets.token_hex(4)
+    prompted = []
+    with tempfile.TemporaryDirectory(prefix="acpgen-measure-", ignore_cleanup_errors=True) as scratch:
+        workspace = Path(scratch) / "work"
+        workspace.mkdir()
+        (workspace / PROBE_FILE).write_text(token + "\n", encoding="utf-8")
+        prompt = (f"Read the file {PROBE_FILE} in the current folder with your file tool. It holds "
+                  "one word. Then end your answer with exactly this line, with <token> replaced "
+                  'by that word: OUTCOME: {"ok": true, "summary": "<token>"}')
+        try:
+            with _ProbeAcp(workspace, command=command, model=model, endpoint=endpoint,
+                           home=Path(scratch) / "vibe", idle_limit=time_limit + 60) as agent:
+                session = agent.start_or_resume(None, write=False)
+                deadline = time.monotonic() + time_limit
+                agent.run(session, prompt, stopped=lambda: time.monotonic() >= deadline,
+                          record_turn=prompted.append)
+                if time.monotonic() >= deadline:
+                    return False
+                outcome = parse_outcome(agent.message_after_tool)
+        except (WorkflowError, OSError, KeyError, ValueError):
+            return False if prompted else None
+    return bool(outcome and outcome["ok"] and token in outcome["summary"])
+
+
 def model_action(root, request, endpoint=None, timeout=None):
     """Measure, download or uninstall one local model (`R-OG-13.3`, `R-OG-13.4`).
 
     The three verbs are the clause's own, each acts once, and each needs the
     confirmation the protocol already requires. Measure sends one tool-carrying
-    chat request to the loopback interface and records the verdict it got: a
-    native tool call may serve agent runs through OpenCode, a text answer is
-    limited to Discussions. Download's progress limb is deferred (`RS-266`) and
+    chat request to the loopback interface; a model that makes a native tool call
+    then runs one real turn (:func:`structured_outcome_probe`), and the record
+    keeps both results (`R-OG-75`). Download's progress limb is deferred (`RS-266`) and
     the measurement says so rather than inventing a percentage.
     """
 
@@ -3165,10 +3241,12 @@ def model_action(root, request, endpoint=None, timeout=None):
         native = bool((answer.get("message") or {}).get("tool_calls"))
         record = {
             "native_tools": native,
-            "verdict": OLLAMA_AGENT_VERDICT if native else OLLAMA_DISCUSSION_VERDICT,
+            "structured_outcome": (structured_outcome_probe(name, (host, port))
+                                   if native else False),
             "state": "present",
             "progress": "",
         }
+        record["verdict"] = views_json.model_verdict(record)
     elif verb == "download":
         answer, reason = _ollama_call(
             port, "/api/pull", host, "POST", {"model": name, "stream": False}, timeout)

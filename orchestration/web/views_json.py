@@ -138,8 +138,11 @@ PROVIDER_SIGN_IN = {
 OLLAMA_API_TEXT = "127.0.0.1:11434/v1"
 
 #: The two scope words of `R-OG-13.4`.
-OLLAMA_AGENT_SCOPE = "agent runs through OpenCode"
-OLLAMA_DISCUSSION_SCOPE = "Discussions only"
+#: What "Measure" says of a local model, in the words of `R-OG-75`.
+VERDICT_STEP = "can hold a step"
+VERDICT_TOOLS = "tools only: its steps are likely to fail"
+VERDICT_DISCUSSION = "Discussions only"
+VERDICT_UNMEASURED = "not measured"
 
 #: The reading sidecars (`RD-273`): one directory, one file per provider, and the
 #: version a file must carry to be a reading of this build rather than a forgery.
@@ -882,7 +885,7 @@ def catalogue(root, kind):
         installed = [mask(name) for name in _installed_local_models()]
         return {"kind": kind, "measured": bool(installed), "models": installed,
                 "source": "Ollama", "read_at": "", "reason": "", "default": default,
-                "stale": False}
+                "stale": False, "verdicts": local_verdicts(root, installed)}
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {
@@ -1725,6 +1728,41 @@ def measurements(root):
     return models if isinstance(models, dict) else {}
 
 
+def model_verdict(record):
+    """The verdict of one model's record (`R-OG-75.1` to `75.3`).
+
+    A record without ``structured_outcome`` was made before the second probe, or holds no
+    measurement at all, and reads ``not measured``.
+    """
+
+    if not isinstance(record, dict) or "structured_outcome" not in record:
+        return VERDICT_UNMEASURED
+    if not record.get("native_tools"):
+        return VERDICT_DISCUSSION
+    if record["structured_outcome"] is None:
+        return VERDICT_UNMEASURED
+    return VERDICT_STEP if record["structured_outcome"] else VERDICT_TOOLS
+
+
+def local_verdicts(root, names):
+    """``{name: verdict}`` of the local models ``names`` measured under ``root``."""
+
+    measured = measurements(root)
+    return {name: model_verdict(measured.get(name)) for name in names}
+
+
+def run_default_model(kind, root=None):
+    """The model a run picker fills with: the default, unless it is barred (`R-OG-75.4`)."""
+
+    default = default_model(kind, root)
+    if kind != "ollama":
+        return default
+    choices = model_choices(root, kind)
+    verdicts = local_verdicts(root, choices)
+    allowed = [name for name in choices if verdicts[name] != VERDICT_DISCUSSION]
+    return default if default in allowed else next(iter(allowed), "")
+
+
 def _model_activity(record):
     """What a model action is doing, or why it failed, in words."""
 
@@ -1751,9 +1789,9 @@ def ollama(snapshot, measured=None, probe=None):
     from the seeded snapshot's models or version any more: a card states what is
     measured, and says `not reported` for the rest (`R-OG-35.4`). The image comes
     only from the console's own container record, and the GPU from nowhere the
-    console measures. A model is `Discussions only` unless its native tool calls
-    are measured (`R-OG-13.4`), and the verdict is shown when it is measured and
-    `not measured` before (`R-OG-35.2`).
+    console measures. Each model carries the verdict of its record
+    (:func:`model_verdict`), and only `Discussions only` bars it from a run
+    (`R-OG-75.4`).
     """
 
     measured = measured or {}
@@ -1774,24 +1812,16 @@ def ollama(snapshot, measured=None, probe=None):
         name = mask(model.get("name") or "")
         record = measured.get(model.get("name")) if isinstance(measured, dict) else None
         record = record if isinstance(record, dict) else {}
-        # The tool-call verdict is a measurement: the service's record when there is
-        # one, the seeded host state's otherwise (`R-OG-13.4`, `RD-273`). The list
-        # itself is never read from the seeded state.
-        native = (
-            bool(record["native_tools"])
-            if "native_tools" in record
-            else bool((seeded.get(model.get("name")) or {}).get("native_tools"))
-        )
+        verdict = model_verdict(record)
         models.append({
             "name": name,
             "size": mask(model.get("size") or "") or NOT_REPORTED,
             "quantization": mask(model.get("quantization") or "") or NOT_REPORTED,
-            "native_tools": native,
-            # A run can use a model only while Ollama answers (`R-OG-13.4`).
-            "selectable": native and answering,
-            "scope": OLLAMA_AGENT_SCOPE if native else OLLAMA_DISCUSSION_SCOPE,
+            "native_tools": bool(record.get("native_tools")),
+            # A run can use a model only while Ollama answers (`R-OG-75.4`).
+            "selectable": answering and verdict != VERDICT_DISCUSSION,
             "state": mask(record.get("state") or "") or "present",
-            "verdict": mask(record.get("verdict") or "") or "not measured",
+            "verdict": verdict,
             "progress": mask(record.get("progress") or ""),
             **_model_activity(record),
         })
@@ -1821,12 +1851,9 @@ def ollama(snapshot, measured=None, probe=None):
 
 
 def selectable_for_run(snapshot, model_name, measured=None, probe=None):
-    """May ``model_name`` serve a run? `R-OG-13.4`'s delivered limb, in one place.
+    """May ``model_name`` serve a run? `R-OG-75.4`, read from the card.
 
-    A model the snapshot does not name, and a model whose native tool calls are
-    not measured, are both refused: the page renders that refusal as
-    `Discussions only`, and the check calls this function rather than reading the
-    rendering so the rule is one decision and not a formatting detail.
+    A model the card does not list, and a model judged `Discussions only`, are both refused.
     """
 
     for model in ollama(snapshot, measured, probe)["models"]:
