@@ -63,3 +63,6 @@ Reservations (owner; reopen condition):
 - RS-10. `old_spec/acpgen_and_monitor.spec` is not yet amended for v2.9.4 to v2.9.6 (documentalist; the `S1-66` item at L10).
 
 - OP-1 (developer, L1). `test_design_asbuilt` line anchors of `launch-surface.md` fail at `71245f2`, before L0; this is one failure more than the four the request names. Question to the operator: none, fix it in L1.
+- OP-2 (developer, L1). The Windows `.venv` lacked `tzdata`, which `requirements.txt` declares: 17 tests failed for it. `tzdata==2026.6` was installed with the hash of `requirements.lock`; no tracked file changed. Question to the operator: none.
+- RS-11. On `system/init` the process scan takes about 1.5 s on Windows; a command claude started within that scan would join the baseline and not count as running (developer; a long command is ended as idle).
+- RS-12. Row 38 of `docs/design/as-built/launch-surface.md` cites line numbers in prose that no test reads and that are out of date (documentalist; L10).

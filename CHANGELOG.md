@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The idle watchdog no longer takes a process that was running before the turn (the Windows virtual environment launcher's child, an agent's helper) for a running command, so a silent turn is ended (`R-OG-74.6`).
+- `tools/shoot.py` renders phone widths (headless Chrome clamps a window to about 500 px, so the width is emulated) and keeps `?theme=` before a `#` fragment.
+- Tests: the database a Windows test left open, the locale decoding of Node's output, and the line anchors of `docs/design/as-built/launch-surface.md` (v2.9.6, item 1).
 - Every model field is a real drop-down again listing all the models (Launch, each step, each role, Consult): since v2.9.4 the pre-filled text field offered only the one model it already held, and the role fields had no list (`R-OG-67.3`). "Measure" no longer reports "The action could not act: ok.".
 - The Ollama page's model actions send the real model name (`qwen4:35b-a3b`, no longer `qwen4%3A35b-a3b`), and the header says Ollama is enabled on every page.
 - The Ollama page's "Measure", "Download" and "Uninstall" work with large models: they no longer give up after 10 seconds, they run in the background while the page shows their state, a delete that answers with an empty body counts as done, and a failure shows what Ollama said.
