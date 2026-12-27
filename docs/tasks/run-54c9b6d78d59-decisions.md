@@ -21,3 +21,8 @@
   Answer: Capture the requested 390, 1024, and 1440 px in light and dark, plus the standing 320, 768, 1024, 1440, and 2560 set where the tool allows.
 - Question: Dark palette
   Answer: Respect the existing theme scheme; no new palette.
+
+## Questions to the Project Lead: plan-review
+
+- Question: Does every increment of the operator request map to a declared acp-tasks task, are waves/shared-files consistent, are there unresolved conflicts, do UX/UI consultations match scope, and is any required-role gap or ok=false trigger present?
+  Answer: All increments map (one gap found: the full-suite test rule had no owner; fixed with VERIFY-full-suite). Dependencies and shared-file table are consistent wave-by-wave. No unresolved conflicts; the 10 decisions-file answers match D-1..D-10. UX/UI scope fit confirmed. No required-role gap; nothing forces ok=false in dev. Verdict: accept with the two corrections now applied.
