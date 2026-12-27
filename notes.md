@@ -477,6 +477,7 @@ Release v2.9.8: fix what the v2.9.7 run still got wrong. Work in phase dev. Noth
 Rules for the whole run
 - Spec first (R-OG-85 and following, EN and FR, own pin commit, version row v2.9.8 first), as in AGENTS.md.
 - RUN THE TESTS (full suite, Windows and WSL) at the final commit and report the real result with host, interpreter and SHA; never claim a test passed that was not run, and never cite a run made on an earlier tree. Anything visual is checked in a real browser with tools/shoot.py and by reading the screenshots.
+- Do not make any declared task write orchestration/pins.py (or any other file the console never merges from a task, see implementation.py): the re-pin is its own commit after the spec landing. The v2.9.8 run failed 17 times on exactly this: its S0-spec task owned pins.py and the console refused the merge.
 - Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.8.md up to date.
 
 1. Delivery failed again (cause measured, fix it for real)
@@ -498,5 +499,14 @@ Rules for the whole run
 - Check on that run, and record the result of each line in the task note: the task branch is created in the target project and never in the console's checkout; the plans, decisions, requests and transcripts go where the spec says and none leaks into the target's history unless it is meant to; a project without AGENTS.md or agents/ still gets the role profiles of the console (the earlier run on /mnt/c/DEV/gameapp had none and its plan failed); the default branch is resolved there (main or master); a dirty tree, a missing origin, a detached HEAD and a project outside the allow-list are refused with a clear reason that changes nothing; two projects can have runs at once; the run list and the pages say which project each run belongs to; Windows paths and WSL paths (/mnt/c/...) both work.
 - Write docs/using-another-project.md (English): how to add a project, what the console creates in it, what it never touches, how to launch, deliver and clean up, and the known limits. Tests for each check above with synthetic repositories; any check that cannot be run here is named "not run" with the reason.
 
-Done means: all items delivered or explained, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of items 2 and 3 read and described in the task note, the proof of item 4 recorded, v2.9.8 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
+5. Usage shown empty on the Providers and Launch pages
+- Both pages show "usage not reported" (or an empty usage) for some agents (seen: vibe and ollama) even when the client does report one. Find, for each agent, where its usage is read and why it comes back empty, fix it, and where the client truly reports none say so with the reason ("this client reports no usage") instead of leaving it empty. Same sentence on both pages, from one function. Test with fixtures of each client's usage output (reported, not reported, unreadable); screenshot of both pages.
+
+6. A plan must not give a task a file the console never merges
+- Plan-review (and the plan gate in code) must refuse an acp-tasks block whose task owns orchestration/pins.py or any other path implementation.py denies, naming the task and the file, before approval, so the run cannot burn its retries on it. Test with a plan that declares such a file.
+
+7. A step whose agent or model cannot be changed after creation
+- The agent and model of a step are fixed when the run is created (R-OG-20.3), so a run started with an unusable model (seen: mistral-5-0-nano, "Vibe did not return a structured result" on every attempt) can only be changed by editing the store. Give the operator a supported way: "python -m orchestration retry <run> <step> --agent A --model M" (and the same on the run page, with the confirmation naming the pair), allowed only for a step that is failed, stopped or pending and never while it runs, recorded in the audit table with the old and new pair. Spec clause, tests, screenshot.
+
+Done means: all items delivered or explained, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of items 2, 3, 5 and 7 read and described in the task note, the proof of item 4 recorded, v2.9.8 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
 ```
