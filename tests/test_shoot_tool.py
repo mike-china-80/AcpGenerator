@@ -33,6 +33,8 @@ class OwedImagesTests(unittest.TestCase):
     def test_file_names_are_page_theme_width(self):
         self.assertEqual(shoot.file_name("/launch", "dark", 320), "launch-dark-320.png")
         self.assertEqual(shoot.file_name("/", "system", 1024), "runs-system-1024.png")
+        self.assertEqual(shoot.file_name("/map?run={run}#3d", "dark", 390),
+                         "map-run={run}#3d-dark-390.png")
 
     def test_a_complete_set_owes_nothing_and_a_removed_image_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:

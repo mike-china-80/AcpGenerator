@@ -1909,7 +1909,8 @@ def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, int
     key = (host, port)
     clock = time.monotonic() if now is None else float(now)
     remembered = _PROBE_MEMORY.get(key)
-    if remembered is not None and clock - remembered[0] < gap:
+    # An entry stamped later than this clock is not fresh: a caller's ``now`` may run behind.
+    if remembered is not None and 0 <= clock - remembered[0] < gap:
         return remembered[1]
     version = loopback_json(port, "/api/version", host=host, timeout=wait)
     result = None
