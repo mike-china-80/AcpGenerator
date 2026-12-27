@@ -12,6 +12,7 @@ module never signals a pid by number (no `signal` import, no `os.kill`).
 from collections import deque
 from datetime import datetime, timezone
 import json
+import os
 from queue import Empty, Queue
 import subprocess
 from threading import Thread
@@ -26,6 +27,16 @@ INTERACTIVE_REFUSAL = {
     "code": -32601,
     "message": "Interactive requests use the orchestration console.",
 }
+
+
+#: No client updates itself behind the operator's back (`R-OG-79.6`).
+NO_SELF_UPDATE = {"AGY_CLI_DISABLE_AUTO_UPDATE": "1", "DISABLE_AUTOUPDATER": "1"}
+
+
+def client_environment(env=None):
+    """``env`` (the process environment when ``None``) with every self-update switched off."""
+
+    return {**(os.environ if env is None else env), **NO_SELF_UPDATE}
 
 
 def refuse_interactive(transport, message):
@@ -51,7 +62,8 @@ class AcpTransport:
         self.process = subprocess.Popen(
             self.command, cwd=self.workspace, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,  # §16.10: never inherited silently, never lost
-            text=True, encoding="utf-8", bufsize=1, env=self.env,
+            text=True, encoding="utf-8", bufsize=1,
+            env=client_environment(self.env),
         )
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()

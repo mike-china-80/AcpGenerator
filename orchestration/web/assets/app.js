@@ -1076,7 +1076,11 @@
       mode: button.value
     };
     var copy = document.getElementById("confirm-copy");
-    if (pending.verb === "fail") {
+    offerUpdate(button);
+    if (pending.verb === "test" && button.getAttribute("data-client")) {
+      text(copy, "Test provider " + pending.name + "?" + (button.getAttribute("data-command")
+        ? " An update installs the latest version of its client on this machine." : ""));
+    } else if (pending.verb === "fail") {
       /* `R-OG-57.1`: the confirmation names the run. */
       text(copy, "Confirm marking run " + pending.run + " as failed? Its open questions are " +
         "withdrawn; retry stays possible.");
@@ -1116,6 +1120,41 @@
     var cancel = document.getElementById("confirm-cancel");
     if (cancel) {
       cancel.focus();
+    }
+  }
+
+  /* `R-OG-79.2`: "Test" names the client, its path and the exact command, and offers
+   * `Test only` beside `Update and test`; a client with no command only tests. Every other
+   * confirmation has the dialog's two buttons. */
+  function offerUpdate(button) {
+    var accept = document.getElementById("confirm-accept");
+    var alternative = document.getElementById("confirm-alt");
+    var detail = document.getElementById("confirm-detail");
+    accept.hidden = false;
+    accept.removeAttribute("data-verb");
+    text(accept, "Confirm");
+    if (!alternative || !detail) {
+      return;
+    }
+    alternative.hidden = detail.hidden = true;
+    var client = button.getAttribute("data-client");
+    if (button.getAttribute("data-action") !== "test" || !client) {
+      return;
+    }
+    var command = button.getAttribute("data-command");
+    var rows = [["Client", client], ["Path", button.getAttribute("data-path")],
+      command ? ["Command", command] : ["Update", button.getAttribute("data-note")]];
+    detail.textContent = "";
+    rows.forEach(function (row) {
+      detail.appendChild(element("dt", "", row[0]));
+      detail.appendChild(element("dd", "", row[1]));
+    });
+    alternative.hidden = detail.hidden = false;
+    if (command) {
+      text(accept, "Update and test");
+      accept.setAttribute("data-verb", "update");
+    } else {
+      accept.hidden = true;
     }
   }
 
@@ -1303,6 +1342,19 @@
   }
 
   function reportProvider(reply) {
+    if (pending.verb === "update") {
+      if (reply.code === "ok") {
+        window.location.reload();
+        return;
+      }
+      var line = document.querySelector('[data-count-for="' + pending.name + '"]');
+      var why = " " + String(reply.error || reply.code);
+      if (line) {
+        text(line, why);
+      }
+      announce([pending.name + ":" + why]);
+      return;
+    }
     if (pending.verb === "test") {
       renderModels(pending.name, reply);
       return;
@@ -2024,9 +2076,21 @@
   var accept = document.getElementById("confirm-accept");
   if (accept) {
     accept.addEventListener("click", function () {
+      pending.verb = accept.getAttribute("data-verb") || pending.verb;
       applyAction();
       closeConfirm();
     });
+  }
+  var alternativeButton = document.getElementById("confirm-alt");
+  if (alternativeButton) {
+    alternativeButton.addEventListener("click", function () {
+      applyAction();
+      closeConfirm();
+    });
+  }
+  /* An update runs on after its reply: the page is read again until it has ended. */
+  if (document.querySelector("[data-update-busy]")) {
+    window.setTimeout(function () { window.location.reload(); }, 5000);
   }
   var cancelButton = document.getElementById("confirm-cancel");
   if (cancelButton) {

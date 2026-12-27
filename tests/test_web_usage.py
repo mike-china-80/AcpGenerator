@@ -55,6 +55,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from orchestration import acp  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
@@ -266,7 +267,9 @@ class ProbeEnvironmentTests(unittest.TestCase):
         ):
             bridge.cli_reading("anthropic", spawn=spawn)
         _argv, kwargs = spawn.calls[0]
-        self.assertEqual(set(kwargs["env"]), set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
+        # `R-OG-79.6`: a client start also switches the client's self-update off.
+        self.assertEqual(set(kwargs["env"]), (set(bridge.LAUNCH_ENV_KEYS) & set(os.environ))
+                         | set(acp.NO_SELF_UPDATE))
         self.assertNotIn("ANTHROPIC_API_KEY", kwargs["env"])
         self.assertNotIn("sk-ant-planted", json.dumps(kwargs["env"]))
         self.assertEqual(kwargs["stdin"], bridge.subprocess.DEVNULL)

@@ -23,6 +23,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 from .acp import AcpClient, AcpTransport
@@ -228,3 +229,94 @@ def kill(store, agent_id, scan=None, terminate=None):
         )
     (terminate or _terminate_tree)(row["pid"])
     return f"Killed agent {row['id'][:12]}  pid {row['pid']}  kind {row['kind']}"
+
+
+#: All an updater receives (`R-OG-79.4`): the search path, the home, the language, the
+#: Windows system root, and the proxy and certificate settings. No key, no token.
+UPDATE_ENV_KEYS = (
+    "PATH", "HOME", "LANG", "SYSTEMROOT",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
+    "http_proxy", "https_proxy", "no_proxy", "all_proxy",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+    "NODE_EXTRA_CA_CERTS",
+)
+#: How much of the end of an updater's output is held in memory, never on disk.
+OUTPUT_TAIL_BYTES = 8192
+#: The wait between asking an updater to end and killing its group (`R-OG-79.5`).
+TERMINATE_GRACE_SECONDS = 5.0
+
+
+def updater_environment(environ=None, home=None):
+    """The environment of one updater: the allowlist, with absolute ``PATH`` entries only."""
+
+    source = os.environ if environ is None else environ
+    env = {key: source[key] for key in UPDATE_ENV_KEYS if key in source}
+    env["PATH"] = os.pathsep.join(
+        entry for entry in env.get("PATH", "").split(os.pathsep) if os.path.isabs(entry))
+    env.setdefault("HOME", str(home or os.path.expanduser("~")))
+    return env
+
+
+def _kill_group(child):
+    """Kill the updater's whole process group (a tree on Windows)."""
+
+    if os.name == "nt":
+        root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+        subprocess.run([os.path.join(root, "System32", "taskkill.exe"), "/F", "/T", "/PID",
+                        str(child.pid)], stdin=subprocess.DEVNULL, capture_output=True,
+                       check=False, timeout=30)
+        return
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def run_bounded(argv, *, env, cwd, timeout, grace=TERMINATE_GRACE_SECONDS):
+    """Run ``argv`` in its own process group, stdin closed, for at most ``timeout`` seconds.
+
+    Returns ``(status, tail)``: the exit status, or ``None`` when the time ran out and the
+    group was killed, and the last :data:`OUTPUT_TAIL_BYTES` of its merged output.
+
+    Raises:
+        OSError: the program could not be started.
+    """
+
+    group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+             else {"start_new_session": True})
+    child = subprocess.Popen(
+        list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        env=env, cwd=cwd, **group)
+    tail = bytearray()
+
+    def drain():
+        try:
+            while True:
+                chunk = child.stdout.read1(4096)
+                if not chunk:
+                    return
+                tail.extend(chunk)
+                del tail[:-OUTPUT_TAIL_BYTES]
+        except (OSError, ValueError):
+            pass
+
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        status = child.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        status = None
+        # Windows finds the tree through its living parent, so it is not ended first.
+        if os.name != "nt":
+            child.terminate()
+            try:
+                child.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
+        _kill_group(child)
+        child.wait()
+    # A process left behind may hold the pipe open; the result does not wait for it.
+    reader.join(timeout=2)
+    if not reader.is_alive():
+        child.stdout.close()
+    return status, bytes(tail).decode("utf-8", "replace")

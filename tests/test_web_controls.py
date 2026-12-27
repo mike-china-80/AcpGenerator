@@ -114,7 +114,8 @@ EXPECTED = {
     # R-OG-58.4 (v2.9.2): the base of the page, 6; every installed provider adds 3
     # (Use, mode, Test) and a not-installed one adds none. 27 was the v2.9.1 literal
     # for seven installed providers; `expected_count` adds the installed ones.
-    "/providers": 5,
+    # v2.9.6 (R-OG-79.2): the dialog of this page adds its "Test only" button (5 -> 6).
+    "/providers": 6,
     # v2.9.3 (R-OG-60.3/60.4): -1 search, +2 for the name field and the one Download.
     "/ollama": 6,
     # R-OG-31.5: the census of the launch page (the role section adds one selector
@@ -170,7 +171,7 @@ SCRIPT_TOGGLES = ("auto-refresh", "filter-active", "filter-completed", "filter-f
 
 #: The one dialog's own two buttons (`R-OG-8.1`): `app.js` binds them to the
 #: pending action, so they carry no verb of their own. Declared once, here.
-DIALOG_CONTROLS = ("confirm-cancel", "confirm-accept")
+DIALOG_CONTROLS = ("confirm-cancel", "confirm-accept", "confirm-alt")
 
 #: The page documents the census walks: a pattern and the path a seeded root fills
 #: it with.

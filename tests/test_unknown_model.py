@@ -23,7 +23,7 @@ import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import __main__ as main_module  # noqa: E402
 from orchestration import backends, bridge, consult  # noqa: E402
 from orchestration.web import views_json  # noqa: E402
-from test_operator_interrupt import Console, git, passed, task_branch_repo  # noqa: E402
+from support.console_run import Console, git, passed, task_branch_repo  # noqa: E402
 
 #: The turn claude 2.1.341 ends when it refuses ``--model`` (captured, trimmed).
 CLAUDE_REFUSAL = {

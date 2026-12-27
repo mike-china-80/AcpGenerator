@@ -522,6 +522,84 @@ def worker_lock(path):
         yield
 
 
+#: The two refusals of `R-OG-79.3`, and the file whose lock says an update is running.
+REFUSAL_UPDATE_ACTIVE = "An update is refused while a run, a consultation or another update is active."
+REFUSAL_LAUNCH_DURING_UPDATE = "Launch is refused while a client update is running."
+CLIENT_UPDATE_LOCK = "client-update.lock"
+#: A consultation stored but not yet locked by its child counts as active this long.
+CONSULTATION_START_SECONDS = 60
+
+
+def lock_is_held(path):
+    """Whether some process holds the lock file at ``path`` (no file, no holder)."""
+
+    if not path.exists():
+        return False
+    try:
+        with worker_lock(path):
+            return False
+    except (WorkflowError, OSError):
+        return True
+
+
+def reserve_client_update(directory):
+    """Take the one client-update reservation of ``directory``.
+
+    Returns a callable that releases it, or ``None`` when another update holds it. The lock
+    is the reservation, so a process that dies releases it.
+    """
+
+    holder = worker_lock(Path(directory) / CLIENT_UPDATE_LOCK)
+    try:
+        holder.__enter__()
+    except (WorkflowError, OSError):
+        return None
+    return lambda: holder.__exit__(None, None, None)
+
+
+def client_update_running(directory):
+    """Whether a client update is running on the console state under ``directory``."""
+
+    return lock_is_held(Path(directory) / CLIENT_UPDATE_LOCK)
+
+
+def refuse_during_client_update(directory):
+    """Raise :class:`WorkflowError` while a client update runs (`R-OG-79.3`).
+
+    A worker calls this **after** it has taken its run lock, and the updater reads the run
+    locks after it has taken the reservation, so one of the two always sees the other.
+    """
+
+    if client_update_running(directory):
+        raise WorkflowError(REFUSAL_LAUNCH_DURING_UPDATE)
+
+
+def work_is_active(directory):
+    """Whether a run or a consultation is active on the console under ``directory`` (`R-OG-79.3`).
+
+    A held run or consultation lock, a running attempt whose worker still beats (the other
+    operating system's workers hold no lock this one sees), or a consultation just stored
+    whose process has not locked it yet.
+    """
+
+    if any(lock_is_held(path) for path in Path(directory).glob("*.lock")
+           if path.name != CLIENT_UPDATE_LOCK):
+        return True
+    store = Store(Path(directory))
+    try:
+        if any(store._worker_is_live(row) for row in
+               store.db.execute("SELECT * FROM attempts WHERE status = 'running'")):
+            return True
+        if not store.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'consultations'").fetchone():
+            return False
+        return any(heartbeat_is_fresh(row["created"], CONSULTATION_START_SECONDS) for row in
+                   store.db.execute("SELECT created FROM consultations"
+                                    " WHERE status IN ('queued', 'running')"))
+    finally:
+        store.close()
+
+
 class Store:
     def __init__(self, directory: Path):
         self.directory = directory
@@ -1364,6 +1442,13 @@ class Store:
     def lock(self, run_id):
         self.run(run_id)
         return worker_lock(self.directory / f"{run_id}.lock")
+
+    def consultation_lock(self, consult_id):
+        """The lock a consultation's own process holds while it runs (`R-OG-79.3`)."""
+
+        if not re.fullmatch(r"[0-9a-f]{1,64}", str(consult_id)):
+            raise WorkflowError("This is not a consultation id.")
+        return worker_lock(self.directory / f"consult-{consult_id}.lock")
 
     def stop(self, run_id):
         """Pause a run, and close an attempt no worker holds (`R-OG-16.5`).

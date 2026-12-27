@@ -101,3 +101,20 @@ Reservations (owner; reopen condition):
 - RS-19. The card header may read "version not reported" until the page is loaded again after the
   first usage read (present before L4) (developer; an operator request).
 - RS-20. At 390 px the closed model select clips the end of "(recommended)" (ux_analyst; L10).
+
+## L5 decisions and reservations (developer)
+
+- opencode, qwen and kimi read `This client has no update command.`: none is installed here and
+  no update command of theirs is verified (the opencode CLI page documents none).
+- The command shown and run carries full paths (`/…/claude update`, `/…/uv tool upgrade mistral-vibe`).
+- vibe is upgraded only when its executable resolves under `~/.local/share/uv/tools/mistral-vibe`;
+  a custom `UV_TOOL_DIR` reads the "run `vibe update`" sentence, because the updater's environment
+  does not carry that variable.
+- The reservation is a lock on `client-update.lock` in the state folder, so it ends with its process;
+  `start`, `resume`, `retry`, `create`, Launch and Consult refuse under it.
+- RS-21. A console closed during an update leaves the updater running without the reservation
+  (developer; an update is found running after a restart).
+- RS-22. On Windows a process whose parent has already exited is not reached by the tree kill
+  (developer; a left-over process is seen).
+- RS-23. `sandbox run` is not refused during an update (developer; a sandbox run meets one).
+- RS-24. A consultation left `running` with no lock stops counting after 60 s (developer).

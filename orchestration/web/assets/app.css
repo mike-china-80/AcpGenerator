@@ -1944,3 +1944,44 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 @media (prefers-reduced-motion: reduce) {
   .flow-3d, .flow-3d * { transition: none; animation: none; }
 }
+
+/* The confirmation dialog: the theme's own paper, ink and boundary (`R-OG-79.2`). */
+dialog {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: var(--sp-6);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-3);
+}
+
+dialog::backdrop {
+  background: var(--ink);
+  opacity: 0.5;
+}
+
+.confirm-detail dt {
+  font-weight: 600;
+}
+
+.confirm-detail dd {
+  margin: 0 0 var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.confirm-actions [hidden],
+.confirm-detail[hidden] {
+  display: none;
+}
+
+.update-result,
+.update-note {
+  overflow-wrap: anywhere;
+}

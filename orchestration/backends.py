@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from time import monotonic, time as wall_time
 
-from .acp import AcpClient, AcpTransport, refuse_interactive
+from .acp import AcpClient, AcpTransport, refuse_interactive, client_environment
 from . import control
 from .agents import iter_processes
 from .state import WorkflowError
@@ -1420,7 +1420,7 @@ class Claude(Watched):
             extra += list(model_argument("claude", model))
         self.command = [*command, *extra]
         self.transcript = transcript
-        self.env = claude_environment() if env is None else env
+        self.env = client_environment(claude_environment() if env is None else env)
         self.idle_limit = idle_limit
         self.on_activity = on_activity
         self.transport = None

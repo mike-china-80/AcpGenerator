@@ -77,6 +77,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import parallel, projects, textsafe
+from .acp import client_environment
+from .control import run_bounded, updater_environment
 from .backends import (
     CATALOGUE_KINDS,
     CATALOGUE_VERSION,
@@ -86,6 +88,11 @@ from .backends import (
     read_catalogue,
 )
 from .state import (
+    REFUSAL_LAUNCH_DURING_UPDATE,
+    REFUSAL_UPDATE_ACTIVE,
+    client_update_running,
+    reserve_client_update,
+    work_is_active,
     CHOICE_PATTERN, Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of,
     token_prefix, validate_choice,
 )
@@ -977,6 +984,8 @@ def launch(root, request, workspace, spawn=None):
     waits on the child (`R-OG-11.3`).
     """
 
+    if client_update_running(root):
+        return {"code": DECLINED, "reason": REFUSAL_LAUNCH_DURING_UPDATE}
     phase = request.get("phase", "dev")
     if phase not in ("dev", "prod"):
         return {"code": BAD_PHASE, "reason": "phase must be dev or prod."}
@@ -1145,6 +1154,8 @@ def consult_action(root, request, workspace, spawn=None):
             return {"code": OK, "plan": {k: listed[k] for k in
                                          ("agent", "model", "provider", "items", "digest", "summary")}}
         if verb == "send":
+            if client_update_running(root):
+                return {"code": DECLINED, "reason": REFUSAL_LAUNCH_DURING_UPDATE}
             authority = request.get("authority")
             if not isinstance(authority, str) or not consult.AUTHORITY_PATTERN.match(authority):
                 return {"code": BAD_REQUEST, "reason": consult.REFUSAL_AUTHORITY}
@@ -1599,7 +1610,7 @@ class _RpcChild:
         try:
             self.child = spawn(
                 list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, env=_environment(),
+                stderr=subprocess.DEVNULL, env=client_environment(_environment()),
             )
         except OSError:
             self.child = None
@@ -1944,7 +1955,7 @@ def _cli_child(slug, arguments, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, reso
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None
@@ -2139,7 +2150,9 @@ def probe_usage(root, request, spawn=None, home=None, interface=None,
     clock = time.time() if now is None else float(now)
     if not confirmed:
         last = _last_read(root, slug)
-        if last is not None and clock - last < USAGE_INTERVAL_SECONDS:
+        # A load never starts a client that is being replaced (`R-OG-79`).
+        if client_update_running(root) or (
+                last is not None and clock - last < USAGE_INTERVAL_SECONDS):
             reading = _reading_payload(root, slug)
             if reading is not None:
                 return {
@@ -2453,7 +2466,7 @@ def listing_reading(kind, spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resolve
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None, None, LISTING_FAILED
@@ -2590,7 +2603,7 @@ def _claude_listing_reading(spawn=None, timeout=CATALOGUE_TIMEOUT_SECONDS, resol
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env=_environment(),
+            env=client_environment(_environment()),
         )
     except OSError:
         return None, None, LISTING_FAILED
@@ -2739,13 +2752,13 @@ def selection_path(root):
     return views_json.selection_path(root)
 
 
-def _audit_choice(root, action):
-    """One `audit` row for one operator choice, in its own transaction."""
+def _audit_choice(root, action, outcome=None):
+    """One `audit` row for one operator choice or action, in its own transaction."""
 
     store = Store(Path(root))
     try:
         with store.write():
-            store.audit(action=action, outcome=OK, actor="web")
+            store.audit(action=action, outcome=outcome or OK, actor="web")
     finally:
         store.close()
 
@@ -2803,13 +2816,178 @@ def provider_action(root, request, spawn=None, resolve=None, home=None):
     verb = request.get("verb")
     if verb in PROVIDER_CHOICE_VERBS:
         return provider_choice(root, request)
-    if verb != "test":
+    if verb not in ("test", "update"):
         return {"code": BAD_REQUEST, "reason": "Unknown provider action."}
     resolver = resolve or spawnable_executable
     if not resolver(views_json.PROVIDER_EXECUTABLES[slug]):
         missing = REFUSAL_NOT_INSTALLED if slug in ("qwen", "kimi") else REFUSAL_NO_PROVIDER_CLI
         return {"code": NO_VALUE, "reason": missing}
+    if verb == "update":
+        return start_client_update(root, slug, resolve=resolve, home=home)
     return test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+
+
+#: `R-OG-79.1`: each client's own update command, by provider. The executable is resolved on
+#: this machine and nothing comes from a request. opencode, qwen and kimi have none: no
+#: update command of theirs is verified.
+CLIENT_UPDATE_ARGUMENTS = {"anthropic": ("update",), "google": ("update",), "openai": ("update",)}
+#: `vibe update` prompts and has no yes flag; accepting it runs this `uv` command.
+VIBE_UPDATE_ARGUMENTS = ("tool", "upgrade", "mistral-vibe")
+#: Where `uv tool install` puts vibe on a POSIX host, under the home directory.
+VIBE_TOOL_DIRECTORY = (".local", "share", "uv", "tools", "mistral-vibe")
+NOTE_VIBE_BY_HAND = "To update this client, run `vibe update` in a terminal."
+NOTE_NO_UPDATE = "This client has no update command."
+UPDATE_TIMEOUT_SECONDS = 600
+UPDATE_MESSAGE_LIMIT = 200
+UPDATE_DIRECTORY = "update"
+UPDATE_THREAD_NAME = "client-update"
+RESULT_UPDATE_TIMEOUT = "The update did not finish within 600 seconds and may be incomplete."
+_TERMINAL_CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s@]+@")
+
+
+class ClientUpdate(NamedTuple):
+    """What "Update and test" would run for one provider: nothing when ``argv`` is empty."""
+
+    client: str
+    path: str
+    argv: tuple
+    note: str
+
+
+def client_update(slug, resolve=None, home=None):
+    """The update one provider's card offers (`R-OG-79.1`); nothing is started.
+
+    ``path`` is ``""`` when the client is not on this machine.
+    """
+
+    resolver = resolve or spawnable_executable
+    client = views_json.PROVIDER_EXECUTABLES[slug]
+    path = resolver(client)
+    if not path:
+        return ClientUpdate(client, "", (), "")
+    if slug == "mistral":
+        uv = resolver("uv")
+        tool = Path(home or Path.home()).joinpath(*VIBE_TOOL_DIRECTORY)
+        if os.name != "nt" and uv and tool.resolve() in Path(path).resolve().parents:
+            return ClientUpdate(client, path, (uv, *VIBE_UPDATE_ARGUMENTS), "")
+        return ClientUpdate(client, path, (), NOTE_VIBE_BY_HAND)
+    arguments = CLIENT_UPDATE_ARGUMENTS.get(slug)
+    if arguments:
+        return ClientUpdate(client, path, (path, *arguments), "")
+    return ClientUpdate(client, path, (), NOTE_NO_UPDATE)
+
+
+def update_path(root, slug):
+    """Where the last update of one provider's client is recorded."""
+
+    return Path(root) / UPDATE_DIRECTORY / f"{slug}.json"
+
+
+def read_update(root, slug):
+    """The record ``{"state", "result", "at"}`` of one client's last update, or ``None``."""
+
+    try:
+        payload = json.loads(update_path(root, slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("state") not in ("running", "done"):
+        return None
+    return payload
+
+
+def _write_update(root, slug, state, result):
+    write_json_owner_only(update_path(root, slug),
+                          {"state": state, "result": result, "at": _utc_now()})
+
+
+def close_interrupted_updates(root):
+    """An update left ``running`` by a service that stopped did not finish."""
+
+    if client_update_running(root):
+        return
+    for slug in PROVIDERS:
+        record = read_update(root, slug)
+        if record and record["state"] == "running":
+            _write_update(root, slug, "done",
+                          "Update failed: The console stopped before the update ended.")
+
+
+def update_message(output):
+    """One masked, bounded line of the client's output (`R-OG-79.7`), or ``""``."""
+
+    lines = [line.strip() for line in _TERMINAL_CODES.sub("", output).splitlines()]
+    last = next((line for line in reversed(lines) if line), "")
+    masked = _URL_CREDENTIALS.sub("***@", views_json.mask(last))
+    return textsafe.printable(masked)[:UPDATE_MESSAGE_LIMIT]
+
+
+def update_result(status, output, before, after):
+    """The sentence an update ends with (`R-OG-79.5`, `79.7`)."""
+
+    if status is None:
+        return RESULT_UPDATE_TIMEOUT
+    if status != 0:
+        return f"Update failed: {update_message(output) or f'the client exited with status {status}.'}"
+    if before and not after:
+        return "Update failed: the version could not be read after the update."
+    if after != before:
+        return f"Updated: {before or 'not reported'} to {after}."
+    return f"Nothing to update: {after or 'not reported'}."
+
+
+def start_client_update(root, slug, resolve=None, home=None, timeout=UPDATE_TIMEOUT_SECONDS):
+    """Reserve the console for one update and run it on its own thread (`R-OG-79.3`, `79.4`).
+
+    Answers at once. The reservation and the check for active work are one step: the update
+    lock is taken first and the run and consultation locks are read under it. The thread then
+    reads the models and the usage again, writes one audit row and releases the reservation.
+    """
+
+    update = client_update(slug, resolve=resolve, home=home)
+    if not update.argv:
+        return {"code": DECLINED, "reason": update.note or REFUSAL_NO_PROVIDER_CLI}
+    release = reserve_client_update(root)
+    if release is None:
+        return {"code": DECLINED, "reason": REFUSAL_UPDATE_ACTIVE}
+    started = False
+    try:
+        if work_is_active(root):
+            return {"code": DECLINED, "reason": REFUSAL_UPDATE_ACTIVE}
+        _write_update(root, slug, "running", f"Updating with `{' '.join(update.argv)}`.")
+        threading.Thread(target=_update_client, name=UPDATE_THREAD_NAME, daemon=True,
+                         args=(root, slug, update, release, resolve, home, timeout)).start()
+        started = True
+    finally:
+        if not started:
+            release()
+    return {"code": OK, "provider": slug}
+
+
+def _update_client(root, slug, update, release, resolve, home, timeout):
+    result, outcome = "Update failed: the console could not finish the action.", INTERNAL
+    try:
+        directory = str(home or Path.home())
+        before = cli_version(slug, resolve=resolve)
+        try:
+            status, output = run_bounded(
+                update.argv, env=updater_environment(home=directory), cwd=directory,
+                timeout=timeout)
+        except OSError:
+            result = "Update failed: the updater could not be started."
+        else:
+            after = cli_version(slug, resolve=resolve) if status == 0 else before
+            result = update_result(status, output, before, after)
+            outcome = OK if status == 0 else NO_VALUE
+        # `R-OG-79.7`: the models and the usage are read again, with the new version.
+        test_models(root, slug, resolve=resolve, home=home)
+        probe_usage(root, {"provider": slug, "confirm": True}, home=home, resolve=resolve)
+    finally:
+        try:
+            _write_update(root, slug, "done", result)
+            _audit_choice(root, "provider:update", outcome)
+        finally:
+            release()
 
 
 def test_models(root, slug, spawn=None, resolve=None, home=None):
@@ -3135,6 +3313,7 @@ class ServiceThread:
             return
         try:
             close_interrupted_model_actions(self.root)
+            close_interrupted_updates(self.root)
             self.listener.settimeout(ACCEPT_TIMEOUT_SECONDS)
             while not self.stopped.is_set():
                 try:

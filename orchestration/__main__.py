@@ -1029,6 +1029,7 @@ def _drive_steps(store, workspace, args):
         # git repository is refused, naming it.
         workspace = projects.still_a_repository(recorded_project)
     with store.lock(run_id):
+        state.refuse_during_client_update(store.directory)
         store.recover(run_id)
         # `R-OG-21.3`: a resume continues the run's own work, which is the tree of
         # the branch it began on; a checkout on another branch is refused before the
@@ -1325,7 +1326,8 @@ def main(argv=None, workspace=None):
 
             store = Store(workspace / ".acp-orchestrator")
             try:
-                print(consult.execute(store.db, workspace, args.consultation, args.authority))
+                with store.consultation_lock(args.consultation):
+                    print(consult.execute(store.db, workspace, args.consultation, args.authority))
             finally:
                 store.close()
             return 0
@@ -1364,6 +1366,9 @@ def main(argv=None, workspace=None):
         if getattr(args, "project", None) and (
                 args.action == "create" or (args.action == "start" and Path(args.run).is_file())):
             target = projects.resolve(workspace, args.project)
+        if args.action in ("start", "create", "resume", "retry"):
+            # `R-OG-79.3`: refused before a store, a branch or a run exists.
+            state.refuse_during_client_update(workspace / ".acp-orchestrator")
         store = Store(workspace / ".acp-orchestrator")
         try:
             choices = run_choices(args, [name for name in AGENT_STEPS])

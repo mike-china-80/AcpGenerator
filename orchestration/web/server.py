@@ -1166,7 +1166,7 @@ def render_transcript_page(store, run_id, step, authority, verdict):
     )
 
 
-def dialog_block():
+def dialog_block(update=False):
     """The one confirmation dialog every acting page binds to (`R-OG-8.1`).
 
     One factory, one literal: a page that emits a control emits the dialog that
@@ -1176,13 +1176,22 @@ def dialog_block():
     `form-action 'none'`, so the POST is the script's.
     """
 
+    detail = alternative = ""
+    if update:
+        # `R-OG-79.2`: the client, its path and the exact command; `Test only` sits between
+        # `Cancel` and `Update and test`.
+        detail = '<dl id="confirm-detail" class="confirm-detail" hidden></dl>'
+        alternative = '<button type="button" id="confirm-alt" hidden>Test only</button>'
     return (
         '<dialog id="confirm" aria-labelledby="confirm-title">'
         '<h2 id="confirm-title">Confirm this action</h2>'
         '<p id="confirm-copy">Confirm this action?</p>'
+        + detail +
+        '<div class="confirm-actions">'
         '<button type="button" id="confirm-cancel">Cancel</button>'
+        + alternative +
         '<button type="button" id="confirm-accept">Confirm</button>'
-        "</dialog>"
+        "</div></dialog>"
     )
 
 
@@ -2153,7 +2162,8 @@ def action_route(kind, name, scope="provider"):
     return ""
 
 
-def action_control(kind, name, label, service, size="", scope="provider", destructive=False):
+def action_control(kind, name, label, service, size="", scope="provider", destructive=False,
+                   detail=""):
     """One provider or model control: a button that acts, or a disabled one.
 
     A control that cannot act is a disabled `<button>` followed by its reason in
@@ -2170,6 +2180,7 @@ def action_control(kind, name, label, service, size="", scope="provider", destru
         f' class="action" data-action="{_escape(kind)}"{" data-destructive=" + chr(34) + "true" + chr(34) if destructive else ""}'
         f' data-scope="{_escape(scope)}" data-name="{_escape(name)}"{size_attr}'
         f' data-route="{_escape(action_route(kind, name, scope))}"'
+        + detail
     )
     if state == SERVICE_AVAILABLE:
         return f'<button type="button"{attributes}>{_escape(label)}</button>'
@@ -2272,7 +2283,29 @@ def agent_usage_panel(agents, readings):
     )
 
 
-def usage_block(card, service):
+def update_attributes(update):
+    """What the Test button hands the confirmation dialog (`R-OG-79.2`)."""
+
+    if update is None or not update.path:
+        return ""
+    return (f' data-client="{_escape(update.client)}" data-path="{_escape(update.path)}"'
+            f' data-command="{_escape(" ".join(update.argv))}" data-note="{_escape(update.note)}"')
+
+
+def update_lines(slug, update, record):
+    """The card's sentence about updating its client, and the last update's result."""
+
+    lines = []
+    if update is not None and update.note:
+        lines.append(f'<p class="update-note">{_escape(update.note)}</p>')
+    if record:
+        busy = " data-update-busy" if record["state"] == "running" else ""
+        lines.append(f'<p class="update-result" role="status" data-update-result="{_escape(slug)}"'
+                     f'{busy}>{_escape(record["result"])}</p>')
+    return lines
+
+
+def usage_block(card, service, update=None, record=None):
     """One card's usage half: the CLI version, the notices, a gauge per window (`R-OG-36`).
 
     `R-OG-12.4` wants the percentage, its reset, the source and the time. The
@@ -2328,11 +2361,12 @@ def usage_block(card, service):
         )
     lines.append(
         '<p class="test">'
-        + action_control("test", card["id"], "Test", service)
+        + action_control("test", card["id"], "Test", service, detail=update_attributes(update))
         + '<span class="test-count" role="status" data-count-for="'
         + _escape(card["id"])
         + '">' + _escape(model_count(card["id"], models)) + '</span></p>'
     )
+    lines.extend(update_lines(card["id"], update, record))
     # `S1-50`: the load-time read's own outcome. The page loads the stored reading
     # above and the script fills this slot from the read it starts, so a person
     # sees the time of the reading and the source that answered without a click.
@@ -2407,8 +2441,15 @@ def mode_control(card, service):
     )
 
 
+def provider_updates(root):
+    """``{slug: (what an update would run, the last update's record)}``; no child is started."""
+
+    return {slug: (bridge.client_update(slug), bridge.read_update(root, slug))
+            for slug in bridge.PROVIDERS}
+
+
 def render_providers_page(snapshot, readings, authority, verdict, service=None,
-                          choices=None, catalogues=None):
+                          choices=None, catalogues=None, updates=None):
     """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
 
     The five `not in this build` rows v2.4.0 carried are retired (`S1-46`): each of
@@ -2463,7 +2504,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
-            f"{usage_block(card, service)}"
+            f"{usage_block(card, service, *(updates or {}).get(card['id'], (None, None)))}"
             '<p class="selected-provider" data-selected-for="'
             f'{_escape(card["id"])}"></p>'
             "</article>"
@@ -2479,7 +2520,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
         '<div class="card-grid">'
         + "\n".join(cards)
         + "</div>"
-        + dialog_block()
+        + dialog_block(update=True)
     )
     return render_document(_template(), "/providers", body, footer(aside_verdict(authority, verdict)))
 
@@ -4022,6 +4063,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 service=service_state(self.server.service),
                 choices=views_json.provider_choices(self.server.root),
                 catalogues=views_json.provider_catalogues(self.server.root),
+                updates=provider_updates(self.server.root),
             ))
             return
         if target == "ollama":
