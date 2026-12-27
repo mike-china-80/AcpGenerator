@@ -74,6 +74,7 @@ import threading
 import time
 from contextlib import ExitStack
 from pathlib import Path
+from typing import NamedTuple
 
 from . import parallel, projects, textsafe
 from .backends import (
@@ -87,7 +88,7 @@ from .backends import (
 )
 from .state import (
     CHOICE_PATTERN, Store, WorkflowError, resolve_choices, resolve_role_choices, roles_of,
-    token_prefix,
+    token_prefix, validate_choice,
 )
 from .web import gate, reader, views_json
 
@@ -329,11 +330,10 @@ USAGE_STAMP_VERSION = 1
 #: One agent's measured model catalogue, read back from the layout
 #: :mod:`orchestration.backends` states once (`R-OG-20.5`, `S1-53`): this module is
 #: the only writer, and the console is a reader.
-#: The two sources of a catalogue, in the clause's own order: the agent's listing
-#: command, then its configuration on this machine. `NO_CATALOGUE` means neither
-#: answered, and the field then offers that agent's default and its reason.
+#: A catalogue comes from the agent's listing command, or from the file the agent keeps its
+#: models in (:data:`AGENT_MODEL_FILES`), whose path is then the source. `NO_CATALOGUE` means
+#: none answered, and the field then offers that agent's default and its reason.
 CATALOGUE_SOURCE_LISTING = "listing command"
-CATALOGUE_SOURCE_CONFIG = "agent configuration"
 NO_CATALOGUE = "no catalogue read"
 REFUSAL_NO_CATALOGUE = "This agent's model catalogue could not be read on this machine."
 #: A catalogue kind outside the closed set, in one sentence that echoes no operand
@@ -348,17 +348,16 @@ AGENT_MODEL_COMMANDS = {
 #: A listing child is bounded like a status command: one constant argv, no stdin,
 #: the minimal environment, and a wait that ends it.
 CATALOGUE_TIMEOUT_SECONDS = 10.0
-#: The configuration files an agent keeps its models in, by kind (`R-OG-20.5`'s
-#: "its configuration" limb). Read on load, never executed: no egress.
+#: The one fixed file each of these agents keeps its models in (`R-OG-78.1`, `R-OG-78.2`):
+#: no other file is opened, none of them is a credential file, and no command is started.
 AGENT_MODEL_FILES = {
-    "vibe": (".vibe", "config.json"),
-    "claude": (".claude", "settings.json"),
-    "codex": (".codex", "config.json"),
+    "vibe": (".vibe", "model_catalog_cache.json"),
+    "codex": (".codex", "models_cache.json"),
     "qwen": (".qwen", "settings.json"),
     "kimi": (".kimi", "config.json"),
-    "opencode": (".config", "opencode", "opencode.json"),
-    "antigravity": (".antigravity", "config.json"),
 }
+#: The largest model file a reader takes; the codex cache is under 200 KiB.
+MODEL_FILE_LIMIT = 2 * 1024 * 1024
 
 #: A status command is bounded: a CLI that never answers is killed and the card
 #: says so (`R-OG-17.3`), never a probe that holds the service.
@@ -2159,22 +2158,86 @@ def count_models(text):
     return len([line for line in str(text).splitlines() if line.strip()])
 
 
-def config_models(kind, home=None):
-    """The models an agent's own configuration names, read and never executed.
+class ModelFile(NamedTuple):
+    """One agent's model file read: its names, or ``failure`` naming the file and the reason."""
 
-    `R-OG-20.5`'s second form: the catalogue the CLI keeps on this machine. A file
-    that is absent or unparsable names nothing, which is not an error - the listing
-    command has already been tried.
+    models: list
+    recommended: list
+    source: str
+    failure: str
+
+
+def read_model_file(kind, home=None):
+    """The models named by ``kind``'s own file (`R-OG-78.1` to `R-OG-78.3`), read, never executed.
+
+    Only names of the syntax an operator may type are kept (`R-OG-67.5`), each once. The source
+    carries the date the client stored its list, when the file says one. No other field of the
+    file is returned, so no identity or account value leaves this function.
     """
 
-    relative = AGENT_MODEL_FILES.get(kind)
-    if relative is None:
-        return []
-    base = Path(home) if home else Path.home()
+    relative = AGENT_MODEL_FILES[kind]
+    label = "~/" + "/".join(relative)
+
+    def failed(reason):
+        return ModelFile([], [], label, f"{label} {reason}.")
+
+    path = (Path(home) if home else Path.home()).joinpath(*relative)
     try:
-        payload = json.loads((base.joinpath(*relative)).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return failed("is not a file")
+        with path.open("rb") as handle:
+            data = handle.read(MODEL_FILE_LIMIT + 1)
+    except FileNotFoundError:
+        return failed("was not found")
+    except OSError:
+        return failed("could not be read")
+    if len(data) > MODEL_FILE_LIMIT:
+        return failed("is too large and was not read")
+    try:
+        payload = json.loads(data.decode("utf-8"))
+        names, recommended, dated = _MODEL_FILE_READERS.get(kind, _named_models)(payload)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+        return failed("is not a readable model list")
+    names = list(dict.fromkeys(name for name in names if _model_name(name)))
+    if not names:
+        return failed("names no model")
+    source = f"{label} (dated {dated})" if dated else label
+    return ModelFile(names, [name for name in names if name in recommended], source, "")
+
+
+def _model_name(value):
+    try:
+        return isinstance(value, str) and validate_choice(value) is not None
+    except WorkflowError:
+        return False
+
+
+def _vibe_models(payload):
+    """The newest entry of vibe's cache, by id: the aliases are never offered (`R-OG-78.3`)."""
+
+    entry = max(
+        (item for item in payload.values() if isinstance(item, dict)),
+        key=lambda item: item.get("stored_at_timestamp") or 0,
+    )
+    models = [model for model in entry["payload"]["models"] if isinstance(model, dict)]
+    recommended = [model.get("id") for model in models if model.get("recommended") is True]
+    stamp = entry.get("stored_at_timestamp")
+    dated = (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp))
+             if isinstance(stamp, (int, float)) else "")
+    return [model.get("id") for model in models], recommended, dated
+
+
+def _codex_models(payload):
+    models = [model.get("slug") for model in payload["models"]
+              if isinstance(model, dict) and model.get("visibility") == "list"]
+    fetched = payload.get("fetched_at")
+    matched = isinstance(fetched, str) and re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", fetched)
+    return models, [], matched.group(0) + "Z" if matched else ""
+
+
+def _named_models(payload):
+    """The entries of every ``models`` list of a settings file (qwen, kimi)."""
+
     found = []
 
     def walk(node):
@@ -2182,19 +2245,17 @@ def config_models(kind, home=None):
             models = node.get("models")
             if isinstance(models, list):
                 for entry in models:
-                    if isinstance(entry, str) and entry.strip():
-                        found.append(entry.strip())
-                    elif isinstance(entry, dict) and entry.get("id"):
-                        found.append(str(entry["id"]))
-            for value in node.values():
-                if isinstance(value, (dict, list)):
-                    walk(value)
-        elif isinstance(node, list):
+                    found.append(entry.get("id") if isinstance(entry, dict) else entry)
+            node = list(node.values())
+        if isinstance(node, list):
             for value in node:
                 walk(value)
 
     walk(payload)
-    return found
+    return found, [], ""
+
+
+_MODEL_FILE_READERS = {"vibe": _vibe_models, "codex": _codex_models}
 
 
 #: `R-A-62`: the listing child is resolved to an absolute executable before it is
@@ -2538,10 +2599,9 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
                     resolve=None):
     """One agent's catalogue: measured by the service, never by a render.
 
-    A load reads the stored catalogue and, absent one, measures it from the files
-    the agent keeps here - no child, no egress. An explicit Refresh runs the one
-    verified listing command and writes the result; a kind with no listing command
-    is not spawned at all and its catalogue states the reason instead.
+    A load reads the stored catalogue and, absent one, measures it. A kind of
+    :data:`AGENT_MODEL_FILES` is read from its file, with no child and no egress;
+    the others run their listing command, and a kind with neither states the reason.
 
     `R-A-62`: the child's exit status is recorded beside the reading time, and a
     child that failed writes no model list - the previous catalogue stands and the
@@ -2549,48 +2609,49 @@ def agent_catalogue(root, kind, refresh=False, spawn=None, home=None, now=None,
 
     `F14`: "a read that failed writes no partial catalogue" holds for the **whole**
     class, so the outcome of the attempt decides, not the mere absence of a list. A
-    non-zero status, a child that never answered, an unresolvable executable and an
-    answer with no model in it all keep the stored measurement (with its reading
-    time) and record why; only a listing that answered, or the agent's own config
-    file as the clause's second form, writes a catalogue.
+    non-zero status, a child that never answered, an unresolvable executable, an
+    unreadable file and an answer with no model in it all keep the stored measurement
+    (with its reading time) and record why.
     """
 
     previous = read_catalogue(root, kind)
     if not refresh and previous is not None:
         return previous
-    models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
-    if outcome in (LISTING_STATUS, LISTING_FAILED, LISTING_TIMEOUT, LISTING_EMPTY,
-                   LISTING_UNRESOLVED):
-        # `F23`: one sentence per outcome. Only an answer naming no model says the
-        # agent answered nothing; a child that never answered says that instead.
-        reason = {
-            LISTING_STATUS: REFUSAL_LISTING_FAILED.format(status=status),
-            LISTING_UNRESOLVED: REFUSAL_LISTING_UNRESOLVED,
-            LISTING_FAILED: REFUSAL_LISTING_NOT_STARTED,
-            LISTING_TIMEOUT: REFUSAL_LISTING_TIMEOUT,
-            LISTING_EMPTY: REFUSAL_LISTING_EMPTY,
-        }[outcome]
-        return _kept_catalogue(root, kind, previous, status, reason)
-    source = CATALOGUE_SOURCE_LISTING
-    reason = ""
-    if models is None:
-        models = config_models(kind, home=home)
-        source = CATALOGUE_SOURCE_CONFIG
+    status, recommended = None, []
+    if kind in AGENT_MODEL_FILES:
+        reading = read_model_file(kind, home=home)
+        if reading.failure:
+            return _kept_catalogue(root, kind, previous, status, reading.failure)
+        models, recommended, source = reading.models, reading.recommended, reading.source
+    else:
+        models, status, outcome = listing_reading(kind, spawn=spawn, resolve=resolve)
+        if outcome != LISTING_ANSWERED:
+            # `F23`: one sentence per outcome. Only an answer naming no model says the
+            # agent answered nothing; a child that never answered says that instead.
+            reason = {
+                LISTING_STATUS: REFUSAL_LISTING_FAILED.format(status=status),
+                LISTING_UNRESOLVED: REFUSAL_LISTING_UNRESOLVED,
+                LISTING_FAILED: REFUSAL_LISTING_NOT_STARTED,
+                LISTING_TIMEOUT: REFUSAL_LISTING_TIMEOUT,
+                LISTING_EMPTY: REFUSAL_LISTING_EMPTY,
+                LISTING_NO_COMMAND: REFUSAL_NO_CATALOGUE,
+            }[outcome]
+            return _kept_catalogue(root, kind, previous, status, reason)
+        source = CATALOGUE_SOURCE_LISTING
+        # `R-OG-67.5`: a catalogue read can never introduce a name a hand-typed choice
+        # could not.
+        models = [model for model in models if CHOICE_PATTERN.match(str(model))]
         if not models:
-            return _kept_catalogue(root, kind, previous, status, REFUSAL_NO_CATALOGUE)
-    # `R-OG-67.5`: a name the console did not type itself is checked against the same
-    # syntax an operator-typed choice must already pass (`state.CHOICE_PATTERN`), before
-    # it is written - a catalogue read can never introduce a name a hand-typed choice
-    # could not.
-    models = [model for model in models if CHOICE_PATTERN.match(str(model))]
+            return _kept_catalogue(root, kind, previous, status, REFUSAL_LISTING_EMPTY)
     payload = {
         "version": CATALOGUE_VERSION,
         "kind": kind,
         "read_at": _utc_now() if now is None else str(now),
         "source": source,
         "models": models,
+        "recommended": recommended,
         "exit_status": status,
-        "reason": reason,
+        "reason": "",
     }
     write_json_owner_only(catalogue_path(root, kind), payload)
     return payload

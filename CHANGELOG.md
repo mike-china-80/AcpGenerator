@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The model lists of vibe and codex are read from the clients' own caches (`~/.vibe/model_catalog_cache.json`, `~/.codex/models_cache.json`), bounded and name-checked; "Refresh models" lists them without starting a client (v2.9.6, items 7 and 9, `R-OG-78.1` to `78.3`, `spec/orchestrator_gui.md`).
 - Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`); not implemented yet.
 - `tools/shoot.py`: `--extra-js`, `--dump-dom`, `--reduced-motion`, and the page's `window.innerWidth` printed beside each image (v2.9.6, run 86e31290bc59).
 - The console's own Ollama container, `acpgen-ollama` (`tools/ollama_container.sh`), with a compressed context cache; the `ollama` agent tells its client the real context length.

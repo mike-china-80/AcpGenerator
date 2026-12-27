@@ -1074,16 +1074,19 @@ class CatalogueTests(unittest.TestCase):
         self.assertFalse(bridge._spawnable(directory.name))
         self.assertFalse(bridge._spawnable("/nonexistent/acpgen-no-such-file"))
 
+
     def test_the_configuration_form_reads_a_file_and_never_executes(self):
         import json
         import tempfile as temp
 
         with temp.TemporaryDirectory() as home:
-            target = Path(home) / ".vibe" / "config.json"
+            target = Path(home) / ".qwen" / "settings.json"
             target.parent.mkdir(parents=True)
             target.write_text(json.dumps({"models": ["cfg-1", {"id": "cfg-2"}]}), encoding="utf-8")
-            self.assertEqual(bridge.config_models("vibe", home=home), ["cfg-1", "cfg-2"])
-        self.assertEqual(bridge.config_models("vibe", home="/nonexistent-home"), [])
+            with mock.patch.object(bridge.subprocess, "Popen", side_effect=AssertionError("spawn")):
+                reading = bridge.read_model_file("qwen", home)
+            self.assertEqual(reading.models, ["cfg-1", "cfg-2"])
+        self.assertEqual(bridge.read_model_file("qwen", "/nonexistent-home").models, [])
 
 
 class ListingChildTests(unittest.TestCase):
