@@ -195,3 +195,41 @@ Visual design for the delivery-failed display delivered. Key points folded into 
   Answer: PASS: UX-affecting tasks are S0-spec/T3/T4/T5/T6/T7; T1/T2 correctly carry no ux contribution; no recorded contribution outside task/spec coverage; friction log F1-F5 each mapped; two low observations restated (OBS-1 closed by C7/C8, OBS-2 C14 vs agents/ux_analyst.md section 4 to confirm at plan approval).
 - Question: ui_designer: do the recorded ui contributions or no-impact findings match the task scope?
   Answer: PASS: Q3 pin-ALL satisfied (34 finding IDs enumerated in S0-spec); per-task design content carried by T3/T4/T5/T6; UR-1 extended to section 85 (owner spec_specialist, reopen at S0-spec commit); UR-3 opened (ui post-implementation review owner for T3/T5/T6, owner team_lead, reopen at task assignment).
+
+## Plan-review round 5 (this step; read-only review with team_lead, ux_analyst, ui_designer)
+
+### Consultations this round (subagents tl-review-r5, ux-scope-r5, uid-scope-r5; each read AGENTS.md and its own agents/<id>.md first; strictly read-only, no file writes, no git, no test runs)
+- team_lead (tl-review-r5): PASS on all five checks. R-OG-81.2 structure recomputed independently from disk: exactly one acp-tasks block, 8 entries each with id/depends_on/files, all deps resolve, no cycles, all 8 prose sections headed by their task id, all 10 multi-task shared files named in the Shared files section with exactly matching task sets, serial order holds by depends_on reachability (0 unordered owner pairs), T1 parallel T2 disjoint. Reconnaissance spot-check PASS (~25 citations verified; three cosmetic ±1 line-range drifts: §19 cited :720-744 content runs to :745; §24 cited :934-1007 content ends :1006; §83 cited :2559-2577 content ends :2576 — heading anchors all correct, re-anchor-by-heading rule covers them). Scope PASS: all four request items plus the stray French line (OD-FRAG) and the run rules map to tasks/clauses; nothing material missing. Corruption assessment: narration is lines 1-40 plus the prefix of line 41 (title glued mid-line); in-content artifacts at line 58 (Request: restore "variables") and line 145 (consultations table: restore "task sections"); line 211 reproduces the literal masking token in a repair record — recommend rewording at emission. No material gap blocks approval (rule 10). New reservations recorded below.
+- ux_analyst (ux-scope-r5): PASS on all five checks. UX-affecting set {S0-spec, T3, T4, T5, T6, T7} correctly identified and covered; T1/T2 correctly no-impact (internal behavior only); no orphaned contribution; friction log F1-F5 each map to a task (F1/F2/F3/F4/F5 → T3 and/or S0-spec); no UX-affecting task lacks a recorded contribution. Two low observations restated: OBS-1 (T4/T5/T6 ux coverage rests on the wave-1 record, closed by C7/C8, reopen at T7) and OBS-2 (C14 flow-note authorship deviates from agents/ux_analyst.md §4 — confirm at plan approval). Flagged: the on-disk plan still carries the narration block and the corruption artifacts despite the round-4 record claiming emission repairs were applied — the emission state does not match its record.
+- ui_designer (uid-scope-r5): PASS on all five checks. Q3 pin-ALL verified satisfied in S0-spec (34 finding IDs enumerated: 83.7-83.9, 85.1-85.10, 86.1-86.13, 87.1-87.8); per-task design content carried by T3/T4/T5/T6; T1/T2/T7 correctly no-ui-impact; no ui contribution outside task/spec coverage; UR-3 accurately recorded (ui post-implementation review named only for T4 while T3/T5/T6 carry ui design contracts — owner team_lead, reopen at task assignment). Minor observation: the S0-spec acceptance wording "pinned or has a recorded disposal" softens Q3's literal "pin ALL" — disposal only with a recorded reason, as recorded.
+
+### Primary-thread structure validation (R-OG-81.2, computational)
+Recomputed from the acp-tasks block: 8 tasks, unique ids, all depends_on resolve, no cycles; 10 shared files each with totally-ordered owners (serial order holds); T1 ∥ T2 file sets disjoint. Matches the team_lead independent recomputation. PASS.
+
+### Rulings applied at emission (this step)
+- Strip the session-narration block (file lines 1-40 plus the line-41 prefix up to and including the glued title text) — discharges R11/C10 at emission, re-check at approval.
+- Restore the operator's verbatim "variables" at the Request line ("the non-secret variables Windows git needs").
+- Restore "task sections" in the consultations table round-4 team_lead row ("8 task sections").
+- Reword the round-3 corrections paragraph to avoid reproducing the literal masking token (refer to it by description only), per lesson 9.
+- The three ±1 line-range citation drifts (§19, §24, §83) are cosmetic; heading anchors are correct; no plan change required (lesson 7 re-anchor-by-heading rule).
+
+### Reservations opened this round (owner · reopen condition)
+- UR-4 (team_lead observation 4): the plan's pin-state claim "pair PINNED on disk at 5af0dee" could not be verified in the read-only review (git forbidden); the on-disk pin match itself was verified by sha256. Owner: console/team_lead; reopen at plan approval — verify the HEAD commit with git before approval.
+- UR-5 (ux observation): the emission state did not match its record (round 4 recorded repairs as applied but the on-disk file still carried narration and artifacts). Owner: console; reopen at plan approval — verify the emitted plan file is narration-free and artifact-free.
+
+### Questions asked this round and answers (carried in the step OUTCOME as "consulted")
+- Q1 (to team_lead): does the draft pass R-OG-81.2, do the Reconnaissance citations hold, is the scope complete, what corruption repairs are needed, and is any material gap left? -> PASS on structure (independently recomputed), citations (three cosmetic ±1 drifts), and scope; repairs: strip narration (lines 1-40 + line-41 prefix), restore "variables" (line 58) and "task sections" (line 145), reword the literal token quote (line 211); no material gap blocks approval (rule 10).
+- Q2 (to ux_analyst): do the recorded ux contributions or no-impact findings match the task scope? -> PASS on all five checks; UX-affecting set {S0-spec, T3, T4, T5, T6, T7} covered, T1/T2 no-impact, no orphans, F1-F5 mapped; OBS-1/OBS-2 restated.
+- Q3 (to ui_designer): do the recorded ui contributions or no-impact findings match the task scope? -> PASS on all five checks; Q3 pin-ALL satisfied (34 IDs); per-task design content on T3/T4/T5/T6; UR-3 accurately recorded.
+
+### Commit status (recorded as fact)
+Git commit of this round-5 update was denied by the approval callback in this environment (both the direct bash tool and the file_system connector), same as round 4. This update and the round-4 update are uncommitted in the working tree on branch task/v2.9.8.
+
+## Questions to the Project Lead: plan-review
+
+- Question: team_lead: does the draft pass R-OG-81.2, do the Reconnaissance citations hold, is the scope complete, what corruption repairs are needed, and is any material gap left?
+  Answer: PASS on structure (independently recomputed from disk), citations (three cosmetic ±1 line-range drifts, heading anchors correct), and scope. Repairs: strip narration (lines 1-40 plus line-41 prefix), restore verbatim 'variables' at the Request line and 'task sections' in the consultations table, reword the literal masking-token ***REDACTED*** No material gap blocks approval (rule 10).
+- Question: ux_analyst: do the recorded ux contributions or no-impact findings match the task scope?
+  Answer: PASS on all five checks: UX-affecting set {S0-spec, T3, T4, T5, T6, T7} correctly identified and covered; T1/T2 correctly no-impact; no orphaned contribution; friction log F1-F5 each map to a task; OBS-1/OBS-2 restated as low observations.
+- Question: ui_designer: do the recorded ui contributions or no-impact findings match the task scope?
+  Answer: PASS on all five checks: Q3 pin-ALL satisfied (34 finding IDs enumerated in S0-spec); per-task design content carried by T3/T4/T5/T6; T1/T2/T7 correctly no-ui-impact; UR-3 accurately recorded (ui post-implementation review owner for T3/T5/T6, owner team_lead).
