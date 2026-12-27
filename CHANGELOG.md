@@ -35,6 +35,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   git finds the user's `.gitconfig` and credential helper; the child's key set stays exactly the
   closed allowlist plus `GIT_TERMINAL_PROMPT=0`, and a non-zero git exit raises a coded
   `DeliveryError` (`R-OG-83.1`, `R-OG-83.5`, `docs/tasks/G1-delivery-env.md`).
+- Review fixes of run 54c9b6d78d59 (`docs/tasks/review-fixes-run-54c9b6d78d59.md`): a run read
+  back from its transcripts reads `helper, type not recorded` (D-6); a delivery reason is
+  sanitized before it is stored or printed — no raw URL, path or credential (D-12); the manual
+  `deliver` retry marks the run on failure and clears the recorded error on success; a recorded
+  `subagent_type` is bounded to 64 characters of `[A-Za-z0-9._-]`.
+- The auto-refresh poll recomputed the run page's serial/parallel explanation from the state
+  directory and patched `serial: the plan declares no tasks` over the string the page served;
+  the poll now reads the plan from the console's checkout, the same tree as the page route
+  (`R-OG-41.2`, `R-OG-81.4`).
+- The Runs page's Failed filter did not match a `delivery failed` run in the browser; the
+  script's state list now carries the word the server already counted (`R-OG-83.3`).
+- Stale carriers regenerated: the frozen release literals moved to `v2.9.7`, the v2.6.0 census
+  note's drifted rows joined the published-figures skip list, and 24 drifted line anchors of
+  `docs/design/as-built/launch-surface.md` were re-derived from the tree.
 
 ### Security (v2.9.7, run 54c9b6d78d59)
 

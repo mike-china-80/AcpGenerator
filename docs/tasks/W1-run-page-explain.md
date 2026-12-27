@@ -49,3 +49,12 @@ Priority: no-tasks first, then limit=1, then shared-file detection, then paralle
   VERIFY-full-suite, not by this task.
 - The explanation reads the plan file from the workspace; a run whose plan file was deleted
   after the fact reads `serial: the plan declares no tasks`.
+
+## Addendum — implement step 2 (review fixes)
+
+- The auto-refresh poll recomputed the explanation from the state directory and patched
+  `serial: the plan declares no tasks` over the page's string; `projection` now reads the plan
+  from the console's checkout, the same tree as the page route (`R-OG-41.2`). Found by reading
+  the first browser screenshot pass; `ServedExplanationTests` is the red-first regression test.
+- One screenshot per explanation kind was captured in a real browser (390/1024/1440 px, light and
+  dark), read and described in `docs/tasks/review-fixes-run-54c9b6d78d59.md`.

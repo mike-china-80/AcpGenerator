@@ -495,7 +495,7 @@ def runs_overview(facts):
     """The state of the whole environment (`R-OG-48.1`), counted from ``facts``.
 
     * active: runs whose state is `running` or `stop requested`; completed: `completed`;
-      failed: `failed` or `needs inspection`;
+      failed: every word of `FAILED_STATES` (`failed`, `needs inspection`, `delivery failed`);
     * waiting: runs with an open question, or `awaiting approval`, or `waiting for usage limit`
       (D6 of run 9044db6c9e39: "pending" is waiting for the operator or on a usage limit);
     * average duration: the mean of the durations of the completed runs, whole seconds, or

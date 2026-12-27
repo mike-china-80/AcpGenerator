@@ -37,3 +37,14 @@ Owner: Developer (primary thread). Depends on P1-plan-gate, G1-delivery-env, D1-
   VERIFY-full-suite.
 - The ITSO review of the git child environment is owned by G1-delivery-env's task
   note and the integration review.
+
+## Addendum — implement step 2 (review fixes)
+
+- The "coded, sanitized reason" claim is now true: `delivery.sanitize_reason` scrubs remote
+  URLs, credential pairs and absolute paths (D-12), applied in `default_git` and again before
+  the console stores or prints a reason. Reservation R-1 closed.
+- The manual `deliver` command now marks the run on this checkout's task branch when it fails
+  (retry command and waiting commit printed) and clears the recorded error on success
+  (`Store.run_id_by_branch`). Reservation R-a closed; `ManualDeliverTests` covers both.
+- R-OG-83.3's served check exists: `DeliveryFailedServedTests` renders a seeded
+  `delivery failed` run in the run list and on the run page. Finding B2(c) closed.

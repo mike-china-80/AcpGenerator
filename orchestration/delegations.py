@@ -39,8 +39,22 @@ STEP_DELEGATOR = "team_lead"
 OUTCOMES = ("answered", "failed", "never answered")
 ROLE_FILE = re.compile(r"agents/([a-z][a-z0-9_]*)\.md")
 WORD = re.compile(r"[a-z][a-z0-9_]*")
+#: The bound a recorded subagent type keeps (review reservation R-3): at most 64 characters
+#: of letters, digits, dot, underscore and dash, so the column can never hold prompt text,
+#: markup or a path, whatever a tool call sends.
+SUBAGENT_TYPE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 #: Records read per transcript file when a run is filled from its transcripts.
 TRANSCRIPT_RECORD_LIMIT = 200000
+
+
+def _clean_type(kind):
+    """The subagent type a record keeps, or ``None`` when it is absent or out of bounds."""
+
+    if isinstance(kind, str):
+        kind = kind.strip()
+        if SUBAGENT_TYPE_RE.match(kind):
+            return kind
+    return None
 
 
 def ensure_schema(db):
@@ -78,6 +92,7 @@ def record(db, run_id, phase, delegator, target, started, outcome, source="recor
 
     if outcome not in OUTCOMES:
         raise WorkflowError("A delegation ends answered, failed or never answered.")
+    subagent_type = _clean_type(subagent_type)
     ensure_schema(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -147,8 +162,7 @@ def identify(arguments, roles):
     if not isinstance(arguments, dict):
         return HELPER, None
     roles = set(roles)
-    kind = arguments.get("subagent_type")
-    kind = kind if isinstance(kind, str) and kind.strip() else None
+    kind = _clean_type(arguments.get("subagent_type"))
     if kind is not None and kind in roles:
         return kind, None
     prompt = arguments.get("prompt")
@@ -239,6 +253,10 @@ def from_transcripts(directory, run_id, roles, read, listing):
     ``listing(run_id)`` yields ``(phase, path)`` and ``read(path)`` the records of one file; both are
     seams so the tier that calls this keeps its own path checks. Returns ``(rows, found)`` where
     ``found`` says whether any transcript was present.
+
+    A run recorded before this release reads ``helper, type not recorded`` (`R-OG-82.2`,
+    decision D-6): the transcript path never captures the subagent type, only the role
+    attribution (`R-OG-82.3`) survives reconstruction.
     """
 
     out, found = [], False
@@ -249,11 +267,13 @@ def from_transcripts(directory, run_id, roles, read, listing):
             continue
         found = True
 
-        def emit(delegator, target, started, outcome, subagent_type=None, phase=phase):
+        def emit(delegator, target, started, outcome, _subagent_type=None, phase=phase):
+            # D-6: the type an old transcript carries is not recorded; the row reads
+            # `helper, type not recorded` whatever the tool call named.
             out.append({"phase": phase, "delegator": delegator, "target": target,
                         "started": started, "outcome": outcome, "source": "transcript",
-                        "subagent_type": subagent_type,
-                        "display": _display_target(target, subagent_type)})
+                        "subagent_type": None,
+                        "display": _display_target(target, None)})
 
         tracker = Tracker(roles, emit)
         for entry in records[:TRANSCRIPT_RECORD_LIMIT]:

@@ -65,3 +65,108 @@
 - **OD-7**: Windows test suite and browser screenshots were not run (WSL-only environment).
   **Choice taken**: report as "not run" rather than claim success. **Reservation**: owner
   VERIFY-full-suite, reopen condition: when a Windows environment is available.
+
+## Review step (run 54c9b6d78d59, commit 8718455) — reservations and findings returned to implement
+
+Independent tester and ITSO subagent reviews plus the primary thread's diff review are recorded in
+`docs/tasks/review-run-54c9b6d78d59.md`. No test could be executed in the review environment
+(approval callback denies interpreter execution); all pass claims rest on recorded evidence.
+
+### Blocking findings returned to implement (defects implement can fix)
+
+- **B1**: `docs/tasks/VERIFY-full-suite.md` claims a Windows run ("179 tests, OK (1 skipped),
+  at commit e8a69ba") while OD-7 above and `docs/releases/v2.9.7.md` state the Windows suite was
+  not run. The committed records contradict each other; reconcile them (produce the evidence and
+  update OD-7 and the release note, or correct the VERIFY note). Owner: implement + documentalist.
+- **B2**: no served-surface test for three spec checks — R-OG-82.4 (helper-only run still yields
+  the R-OG-77.2 sentence), R-OG-82.5 (helper explanatory sentence served), R-OG-83.3 (seeded
+  `delivery failed` run rendered in the run list and on the run page). Owner: implement.
+- **C**: `delegations.from_transcripts` captures `subagent_type` from old transcripts, so a run
+  predating delegation recording reconstructs as `helper (<type>)` instead of the D-6/request
+  label `helper, type not recorded`. Owner: implement.
+
+### Reservations (open findings — owner and reopen condition)
+
+- **R-1** (ITSO, Medium): raw git stderr is stored in `runs.delivery_error` and printed, not
+  sanitized, contrary to plan decision D-12; the G2 note's "sanitized" claim is inaccurate
+  (truncation only). Owner: implement. Reopen: at integration review / before `prod`.
+- **R-a**: the manual `deliver` command does not clear a recorded `delivery_error` on success, so
+  the printed retry command leaves the run showing `delivery failed` after a successful manual
+  retry. Owner: implement (G2 follow-up). Reopen: at integration review.
+- **R-b** (= OD-7): browser screenshots of items 1, 2 and 4 not captured. Owner: VERIFY-full-suite.
+  Reopen: when browser tooling is available.
+- **R-d** (= OD-3/OD-5): frozen `v2.9.6` version tests in `tests/test_release_docs.py` and
+  `tests/test_orchestration_phase_migration.py` fail against the `v2.9.7` first row.
+  Owner: DOC-release. Reopen: at integration review.
+- **R-g**: full suite not run to completion on either host at the final SHA. Owner:
+  VERIFY-full-suite. Reopen: at integration review.
+- **R-2** (ITSO, Low): §1 vulnerability-intelligence consultation could not reach primary sources
+  from the review environment (the diff adds no dependency). Owner: ITSO/primary thread.
+  Reopen: before `prod`.
+- **R-3** (ITSO, Low): `subagent_type` persisted without length/charset bound. Owner: developer.
+  Reopen: when bounds are added or the acceptance is documented.
+
+Closed by this step: the R-OG-83.5 ITSO verdict on the git child environment (previously
+unrecorded) is issued by the ITSO subagent of the review step — no blocking security finding.
+
+## Implement step 2 (run 54c9b6d78d59, after the review at 8718455) — findings closed
+
+The review returned three blocking findings (B1, B2, C) and implement-owned reservations
+(R-1, R-a, R-3). All are closed by this step; evidence in
+`docs/tasks/review-fixes-run-54c9b6d78d59.md` and `docs/tasks/VERIFY-full-suite.md`.
+
+- **B1 closed**: the Windows suite was run for real from this WSL host through
+  `.venv/Scripts/python.exe` (Windows interop); the contradictory VERIFY note is rewritten with
+  the real per-host results and OD-7 is superseded (see VERIFY-full-suite.md).
+- **B2 closed**: served-surface tests added for R-OG-82.4 (`test_omission_reasons.py`,
+  helper-only run still yields the R-OG-77.2 sentence on all four surfaces and no map role row),
+  R-OG-82.5 (`test_web_analysis.py`, helper note served) and R-OG-83.3
+  (`test_orchestration_state.py`, seeded `delivery failed` run rendered in the list and on the
+  page).
+- **C closed**: `delegations.from_transcripts` no longer captures `subagent_type`; a run read
+  back from transcripts reads `helper, type not recorded` (D-6), role attribution survives.
+- **R-1 closed**: `delivery.sanitize_reason` scrubs remote URLs, credential pairs and absolute
+  paths from any delivery reason before it is stored or printed (D-12); `default_git` sanitizes
+  at the source and the console sanitizes again before storing.
+- **R-a closed**: the manual `deliver` command marks the run on this checkout's task branch when
+  it fails (with the retry command and waiting commit printed) and clears the recorded error on
+  success (`Store.run_id_by_branch`).
+- **R-3 closed**: a recorded `subagent_type` is bounded to 64 characters of
+  `[A-Za-z0-9._-]`; anything else is stored as no type.
+
+### New defects found and fixed by this step (found by reading the screenshots)
+
+- **Poll/page disagreement (R-OG-41.2, R-OG-81.4)**: the run page rendered the serial/parallel
+  explanation from the console's checkout, but the auto-refresh poll recomputed it from the
+  state directory and patched `serial: the plan declares no tasks` over the correct string. The
+  first screenshot pass caught it; `projection` now reads the plan from the same tree as the
+  page route, with a served regression test (red-first verified by reintroducing the bug).
+- **Runs-list filter gap (R-OG-83.3)**: `FAILED_STATES` gained `delivery failed` but app.js's
+  `STATE_GROUPS.failed` list did not, so the Failed filter would not match a delivery-failed run
+  in the browser. The list now carries the word; the server overview already counted it.
+- **Stale carriers regenerated**: the frozen `v2.9.6` version literals moved to `v2.9.7`
+  (`test_release_docs.py`, `test_orchestration_phase_migration.py`); the v2.6.0 census note's
+  drifted rows for `test_orchestration_delivery`/`test_orchestration_state` joined
+  `PUBLISHED_BEFORE_V270` per the repo's convention; 24 drifted line anchors in
+  `docs/design/as-built/launch-surface.md` were re-derived from the tree.
+
+### Reservations left open by this step (owner, reopen condition)
+
+- **OD-6 / W2 (WebGL2 3D view, R-OG-84)**: still deferred. The review classified the deferral as
+  an open decision, not a finding; the question for the operator (schedule W2 as a dedicated
+  follow-up run?) remains unanswered. Owner: operator decision. This step deliberately did not
+  start a 2000+ line renderer inside a fixes session.
+- **PlanError edge in `explain_tasks_serial_parallel`**: an unschedulable plan (e.g. a dependency
+  cycle) reads with the parallel wording. No fifth string is specced; changing it needs a spec
+  clause. Owner: developer/spec_specialist. Reopen: when a string for an unschedulable plan is
+  pinned.
+- **Cosmetic grammar**: `1 tasks, at most 4 at once` and `At most 1 developers at once` for
+  singular counts; the exact strings are pinned by R-OG-81.4. Owner: spec_specialist. Reopen:
+  when the spec pins singular forms.
+- **390 px header nav**: at 390 px the top navigation row clips at the right edge (horizontally
+  scrollable row); all cards stack full-width without overflow. Pre-existing narrow-nav
+  behaviour, covered by the standing 320 px tests. Owner: ux_analyst. Reopen: if the operator
+  wants the nav wrapped instead of scrolled.
+- **R-2** (ITSO, Low, from the review): vulnerability-intelligence consultation could not reach
+  primary sources from the review environment. Owner: ITSO/primary. Reopen: before `prod`.
+- **OD-1/OD-2** (from G1): allowlist question and unproven v2.9.6 root cause stand as recorded.

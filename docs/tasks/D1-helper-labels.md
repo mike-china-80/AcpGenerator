@@ -40,3 +40,14 @@ Owner: Developer (primary thread). Depends on W1-run-page-explain.
 - The R-OG-77 omission-reason filtering was verified by the existing omission tests passing;
   a dedicated test for "a run whose only delegation is a helper still yields the R-OG-77.2
   sentence" could be added in a follow-up.
+
+## Addendum — implement step 2 (review fixes)
+
+- `from_transcripts` no longer captures `subagent_type`: a run read back from transcripts reads
+  `helper, type not recorded` (D-6), role attribution survives. Finding C closed;
+  `TranscriptTests` covers it.
+- A recorded `subagent_type` is bounded to 64 characters of `[A-Za-z0-9._-]` (reservation R-3
+  closed).
+- R-OG-82.4/82.5 served checks exist: `test_a_helper_only_run_still_yields_the_omission_sentence`
+  (all four surfaces, no map role row) and `test_a_helper_delegation_is_labelled_and_explained`.
+  Finding B2(a)/(b) closed.

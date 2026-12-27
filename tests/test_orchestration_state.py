@@ -22,7 +22,9 @@ side refuses a name outside the display set (`sandbox.spawn_env`), so the
 policy lives in one place. The tests below assert that split, not a copy of it.
 """
 
+import contextlib
 import importlib.util
+import io
 import os
 import shutil
 import stat
@@ -30,6 +32,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
@@ -37,8 +40,12 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from orchestration import state  # noqa: E402
+from orchestration import __main__ as console  # noqa: E402
+from orchestration import delivery, state, views  # noqa: E402
 from orchestration.state import Store, WorkflowError  # noqa: E402
+
+import support.seed_orchestration as seeder  # noqa: E402
+import support.web_fixtures as fixtures  # noqa: E402
 
 STATE_PATH = REPO_ROOT / "orchestration" / "state.py"
 STEPS = (("plan", []), ("implement", []))
@@ -284,6 +291,121 @@ class DeliveryErrorTests(unittest.TestCase):
         self.store.set_delivery_error(run_id, "x" * 1000)
         run = self.store.run(run_id)
         self.assertEqual(len(run["delivery_error"]), 500)
+
+    def test_the_run_is_found_by_its_branch(self):
+        run_id = self.store.create("vibe", "a request", [("implement", [])],
+                                   branch="task/x", branch_source="derived",
+                                   checkout="/tmp/checkout")
+        self.assertEqual(self.store.run_id_by_branch("task/x"), run_id)
+        self.assertIsNone(self.store.run_id_by_branch("task/other"))
+        self.assertIsNone(self.store.run_id_by_branch(None))
+
+
+class ManualDeliverTests(unittest.TestCase):
+    """R-a / R-OG-83.2/83.4: the manual `deliver` retry marks the run on this
+    checkout's task branch when it fails, and clears the recorded error when
+    it succeeds - the automatic delivery path does the same."""
+
+    def setUp(self):
+        self.directory = Path(tempfile.mkdtemp(prefix="acp-manual-deliver-"))
+        self.addCleanup(shutil.rmtree, self.directory, True)
+        self.workspace = self.directory / "ws"
+        self.workspace.mkdir()
+        (self.workspace / "AGENTS.md").write_text("# AGENTS.md\n", encoding="utf-8")
+        self.store = Store(self.workspace / ".acp-orchestrator")
+        self.addCleanup(self.store.close)
+        self.run_id = self.store.create(
+            "vibe", "a request", [("implement", [])],
+            branch="task/x", branch_source="derived", checkout=str(self.workspace))
+        with self.store.write():
+            self.store.db.execute(
+                "UPDATE steps SET status = 'passed' WHERE run_id = ?", (self.run_id,))
+
+    def _cli(self, deliver_effect):
+        """Run `python -m orchestration deliver` against the seeded workspace."""
+
+        class _Git:
+            stdout = "abc123def456\n"
+
+        out = io.StringIO()
+        with mock.patch.object(delivery, "current_task_branch", lambda ws: "task/x"), \
+                mock.patch.object(delivery, "deliver", side_effect=deliver_effect), \
+                mock.patch.object(delivery, "default_git", lambda *a, **k: _Git()), \
+                contextlib.redirect_stdout(out):
+            status = console.main(["deliver"], workspace=self.workspace)
+        return status, out.getvalue()
+
+    def test_a_failed_manual_delivery_marks_the_run_and_prints_the_retry(self):
+        status, output = self._cli(
+            delivery.DeliveryError("git push failed: see 'https://github.com' at C:\\x\\y"))
+        self.assertEqual(status, 1)
+        self.assertIn("delivery failed", output)
+        self.assertIn("python -m orchestration deliver --release", output)
+        self.assertIn("waiting commit: abc123def456", output)
+        # D-12: the stored reason is sanitized, not the child's raw words.
+        reason = self.store.run(self.run_id)["delivery_error"]
+        self.assertIsNotNone(reason)
+        self.assertNotIn("github.com", reason)
+        self.assertNotIn("C:\\x", reason)
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], "delivery failed")
+
+    def test_a_successful_manual_retry_clears_the_recorded_error(self):
+        self.store.set_delivery_error(self.run_id, "E-DELIVERY-GIT-COMMAND: push refused")
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], "delivery failed")
+        status, _output = self._cli("delivered-sha")
+        self.assertEqual(status, 0)
+        self.assertIsNone(self.store.run(self.run_id)["delivery_error"])
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], "completed")
+
+    def test_a_workspace_with_no_run_still_delivers_and_prints(self):
+        other = self.directory / "bare"
+        other.mkdir()
+        (other / "AGENTS.md").write_text("# AGENTS.md\n", encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(delivery, "current_task_branch", lambda ws: None), \
+                mock.patch.object(delivery, "deliver", return_value="sha"), \
+                contextlib.redirect_stdout(out):
+            status = console.main(["deliver"], workspace=other)
+        self.assertEqual(status, 0)
+
+
+class DeliveryFailedServedTests(unittest.TestCase):
+    """R-OG-83.3: a seeded `delivery failed` run renders in the run list and on
+    its own page - the served surfaces, not only the state word."""
+
+    @classmethod
+    def setUpClass(cls):
+        def build(root):
+            ids = seeder.seed(root, runs=1, running=False, questions=False)
+            store = Store(root)
+            try:
+                with store.write():
+                    store.db.execute("UPDATE steps SET status = 'passed' WHERE run_id = ?",
+                                     (ids[0],))
+                store.set_delivery_error(ids[0], "E-DELIVERY-GIT-COMMAND: push refused")
+            finally:
+                store.close()
+            return ids
+
+        cls.running = fixtures.RunningServer(build=build)
+        cls.run_id = cls.running.run_ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_the_run_list_shows_delivery_failed(self):
+        import re
+        _status, _headers, body = self.running.get("/")
+        row = re.search(rf'<tr data-run-row="{self.run_id}">.*?</tr>', body, re.S).group(0)
+        self.assertIn('data-status="delivery failed"', row)
+        self.assertIn("delivery failed", row)
+        self.assertIn("python -m orchestration deliver --release", row)
+
+    def test_the_run_page_shows_delivery_failed(self):
+        _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
+        self.assertIn('data-status="delivery failed"', body)
+        self.assertIn("delivery failed", body)
 
 
 if __name__ == "__main__":

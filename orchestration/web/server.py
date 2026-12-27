@@ -375,7 +375,12 @@ def projection(target, store, params, query, context):
     if target == "runs":
         return views_json.runs(store, views_json.provider_choices(context.root)["provider"] or None)
     if target == "run":
-        return run_payload(store, params["id"], workspace=context.root)
+        # The plan file lives in the console's checkout (`R-A-54`), the same tree the
+        # page route reads (`render_run_page`): the poll must recompute the explanation
+        # from that tree too, never from the state directory, or auto-refresh patches
+        # a different string over the one the page served (`R-OG-41.2`, `R-OG-81.4`).
+        return run_payload(store, params["id"],
+                           workspace=getattr(context, "workspace", None) or context.root)
     if target == "history":
         return views_json.step_history(store, params["id"], params["step"])
     if target == "transcript":
@@ -2962,8 +2967,8 @@ def overlay_flow(flow, records, omissions=None):
     row number to :func:`explain_difference`'s own sentence for that marking (`R-OG-70.4`), read
     from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
     - the same single source of truth the 2D map, the 3D player and the analysis section each read.
-    A record whose role is not a role of the table is drawn on a row named ``unidentified``.
-    Helper records (`R-OG-82.4`) are skipped: they never appear as a map role row.
+    Helper records (`R-OG-82.4`) are skipped: they never appear as a map role row and never
+    count as a role delegation, so a run whose only delegation is a helper overlays nothing.
     ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
     """
 

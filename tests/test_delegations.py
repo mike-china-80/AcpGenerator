@@ -146,6 +146,58 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(
             delegations._display_target(target, subagent_type), "helper, type not recorded")
 
+    def test_an_out_of_bounds_subagent_type_is_not_kept(self):
+        """R-3: the recorded type is bounded - no prompt text, markup or path reaches it."""
+
+        self.assertEqual(
+            delegations.identify({"subagent_type": "general-purpose<br>", "prompt": "x"}, ROLES),
+            ("helper", None))
+        self.assertEqual(
+            delegations.identify({"subagent_type": "A" * 65, "prompt": "x"}, ROLES),
+            ("helper", None))
+        self.assertEqual(
+            delegations.identify({"subagent_type": " C:\\temp ", "prompt": "x"}, ROLES),
+            ("helper", None))
+        # A well-formed type survives, whitespace around it ignored.
+        self.assertEqual(
+            delegations.identify({"subagent_type": " Explore ", "prompt": "x"}, ROLES),
+            ("helper", "Explore"))
+
+
+class TranscriptTests(unittest.TestCase):
+    """D-6 / R-OG-82.2: a run read back from its transcripts reads `helper, type not recorded`."""
+
+    def test_a_transcript_helper_reads_type_not_recorded_and_roles_survive(self):
+        records = [
+            dict(call("t1", "Read agents/tester.md."), dir="in", ts="2026-12-01T10:00:00+00:00"),
+            dict(result("t1"), dir="in", ts="2026-12-01T10:01:00+00:00"),
+            # The old tool call carried a subagent_type; D-6 says it is not recorded.
+            dict(call("t2", "no role named here at all"), dir="in", ts="2026-12-01T10:02:00+00:00"),
+            dict(result("t2"), dir="in", ts="2026-12-01T10:03:00+00:00"),
+        ]
+        rows, found = delegations.from_transcripts(
+            "unused", "r1", ROLES,
+            read=lambda path: records,
+            listing=lambda run_id: [("plan", "1.jsonl")])
+        self.assertTrue(found)
+        self.assertEqual([row["target"] for row in rows], ["tester", "helper"])
+        self.assertEqual([row["display"] for row in rows],
+                         ["tester", "helper, type not recorded"])
+        self.assertEqual([row["subagent_type"] for row in rows], [None, None])
+        self.assertTrue(all(row["source"] == "transcript" for row in rows))
+
+    def test_a_record_write_keeps_no_out_of_bounds_type(self):
+        directory = Path(tempfile.mkdtemp())
+        store = Store(directory)
+        try:
+            delegations.record(store.db, "r1", "plan", "team_lead", "helper", "t", "answered",
+                               subagent_type="general-purpose<script>")
+            rows = delegations.rows(store.db, "r1")
+            self.assertIsNone(rows[0]["subagent_type"])
+            self.assertEqual(rows[0]["display"], "helper, type not recorded")
+        finally:
+            store.close()
+
 
 DELEGATING_PROGRAM = r"""
 import json, sys

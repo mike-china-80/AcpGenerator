@@ -1587,6 +1587,16 @@ class Store:
         with self.write():
             self.db.execute("UPDATE runs SET delivery_error = NULL WHERE id = ?", (run_id,))
 
+    def run_id_by_branch(self, branch):
+        """The id of the run that records this branch, or ``None`` (`R-OG-21.1`).
+
+        The manual `deliver` command uses it to mark and clear the delivery
+        error of the run whose task branch this checkout is on.
+        """
+
+        row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        return row[0] if row else None
+
     def resume(self, run_id):
         with self.write():
             self._resume(run_id)

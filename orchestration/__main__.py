@@ -1289,11 +1289,12 @@ def _drive_steps(store, workspace, args):
                         store.clear_delivery_error(run_id)
                     except delivery_module.DeliveryError as exc:
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
-                        reason = str(exc)[:500]
+                        # D-12: the stored and printed reason is coded and sanitized.
+                        reason = delivery_module.sanitize_reason(str(exc))
                         store.set_delivery_error(run_id, reason)
                         waiting = delivery_module.default_git(
                             workspace, "rev-parse", "HEAD", check=False).stdout.strip()
-                        print(f"delivery: {exc}", flush=True)
+                        print(f"delivery: {reason}", flush=True)
                         print(f"delivery failed: the run is marked 'delivery failed'.", flush=True)
                         print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
                         print(f"delivery: waiting commit: {waiting}", flush=True)
@@ -1305,6 +1306,27 @@ def _drive_steps(store, workspace, args):
         elif current["name"] == "approval":
             print(f"Review the plan with show {run_id} plan-review, then use approve {run_id}.")
         return 0
+
+
+def _delivery_run(workspace):
+    """``(store, run_id)`` of the run on this checkout's task branch, else ``(None, None)``.
+
+    The manual `deliver` command marks and clears that run's delivery error
+    (`R-OG-83.2`, R-a). A workspace with no console state, no task branch, or no
+    run recorded for the branch has no run to mark; the delivery itself still
+    runs and its result is printed either way. The caller closes the store.
+    """
+
+    state_dir = Path(workspace) / ".acp-orchestrator"
+    branch = delivery_module.current_task_branch(workspace)
+    if not branch or not state_dir.is_dir():
+        return None, None
+    store = Store(state_dir)
+    try:
+        return store, store.run_id_by_branch(branch)
+    except Exception:
+        store.close()
+        return None, None
 
 
 def main(argv=None, workspace=None):
@@ -1376,8 +1398,30 @@ def main(argv=None, workspace=None):
             release = delivery_module.spec_release(workspace) if args.release else None
             if args.release and not release:
                 print("delivery: no vX.Y.Z first row in the version table of the release authority; skipping release", flush=True)
-            delivery_module.deliver(workspace, release=release, push=not args.no_push)
-            return 0
+            # The manual retry marks and clears the run on this checkout's task
+            # branch, like the automatic delivery does (`R-OG-83.2`, R-a).
+            store, run_id = _delivery_run(workspace)
+            try:
+                try:
+                    delivery_module.deliver(workspace, release=release, push=not args.no_push)
+                except delivery_module.DeliveryError as exc:
+                    reason = delivery_module.sanitize_reason(str(exc))
+                    if run_id is not None:
+                        store.set_delivery_error(run_id, reason)
+                    waiting = delivery_module.default_git(
+                        workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                    print(f"delivery: {reason}", flush=True)
+                    print("delivery failed: the run is marked 'delivery failed'.", flush=True)
+                    print("delivery: retry with: python -m orchestration deliver --release", flush=True)
+                    print(f"delivery: waiting commit: {waiting}", flush=True)
+                    return 1
+                if run_id is not None:
+                    # R-a: a successful manual retry clears the recorded error.
+                    store.clear_delivery_error(run_id)
+                return 0
+            finally:
+                if store is not None:
+                    store.close()
         if args.action == "mcp":
             return serve(workspace, sys.stdin, sys.stdout)
         if args.action == "consult-run":

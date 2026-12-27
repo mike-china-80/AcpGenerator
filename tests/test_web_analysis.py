@@ -106,6 +106,29 @@ class AnalysisBlockTests(unittest.TestCase):
         _status, _headers, body = self.running.get(f"/runs/{self.no_source}")
         self.assertIn("reported no delegation", sentence(body))
 
+    def test_a_helper_delegation_is_labelled_and_explained(self):
+        """R-OG-82.1/82.5: the analysis table shows `helper (<type>)` and the page
+        serves the sentence that says what a helper is. A probe of its own, so no
+        other test's seeded run is disturbed whatever the execution order."""
+
+        probe = fixtures.RunningServer(runs=1, running=False, questions=False)
+        try:
+            run_id = probe.run_ids[0]
+            store = Store(probe.root)
+            try:
+                delegations.record(store.db, run_id, "implement", "team_lead", "helper",
+                                   "2026-12-17T09:10:00+00:00", "answered",
+                                   subagent_type="general-purpose")
+            finally:
+                store.close()
+            _status, _headers, body = probe.get(f"/runs/{run_id}")
+        finally:
+            probe.close()
+        self.assertIn("helper (general-purpose)", body)
+        self.assertIn('data-field="helper-note"', body)
+        self.assertIn("A helper is a generic subagent doing exploration or "
+                      "work for the team lead, not one of the twelve roles.", body)
+
     def test_the_three_sentences_are_pairwise_distinct(self):
         """R-OG-68.3/68.4/68.5's own check: pairwise distinct text, self-contained (no shared
         run id from another test method, so this does not depend on execution order).

@@ -679,5 +679,60 @@ class StubGitPushRefusalTests(unittest.TestCase):
         self.assertNotIn("ghp-planted-secret", log)
 
 
+class SanitizeReasonTests(unittest.TestCase):
+    """Decision D-12: a delivery reason is coded and sanitized - the gist of the
+    git child's words, never a raw URL, path or credential."""
+
+    def test_the_v296_failure_message_is_scrubbed_but_stays_diagnosable(self):
+        reason = delivery.sanitize_reason(
+            "Access to the path 'C:\\Windows\\system-commandline-sentinel-files' is denied. "
+            "could not read Username for 'https://github.com'")
+        self.assertIn("Access to the path '<path>' is denied.", reason)
+        self.assertIn("could not read Username for '<url>'", reason)
+        self.assertNotIn("C:\\Windows", reason)
+        self.assertNotIn("github.com", reason)
+
+    def test_a_credential_pair_never_survives(self):
+        reason = delivery.sanitize_reason(
+            "fatal: unable to access 'https://user:ghp_planted@github.com/org/repo.git/': "
+            "Could not resolve host")
+        self.assertNotIn("ghp_planted", reason)
+        self.assertNotIn("user:", reason)
+        self.assertIn("<url>", reason)
+        reason = delivery.sanitize_reason("login user:secret@host failed")
+        self.assertNotIn("secret", reason)
+        self.assertIn("<credential>@", reason)
+
+    def test_a_posix_absolute_path_is_scrubbed_and_a_relative_name_is_not(self):
+        reason = delivery.sanitize_reason(
+            "fatal: /tmp/acp-deliver-abc123/.git/index.lock': File exists")
+        self.assertNotIn("/tmp/acp-deliver", reason)
+        self.assertIn("<path>", reason)
+        # Branch and file names relative to the workspace keep their shape.
+        clean = "[E-DELIVERY-GIT-COMMAND] git push origin task/v2.9.7 failed: stub: push refused"
+        self.assertEqual(delivery.sanitize_reason(clean), clean)
+
+    def test_the_reason_is_bounded(self):
+        self.assertEqual(len(delivery.sanitize_reason("x" * 1000)), 500)
+
+    def test_default_git_raises_the_coded_sanitized_reason(self):
+        """The spawner itself sanitizes: a child's raw stderr never reaches the message."""
+
+        def fake_run(argv, **kwargs):
+            return FakeResult(1, "", "fatal: unable to access "
+                                   "'https://github.com/org/repo.git/': see /tmp/x/y.log")
+
+        with mock.patch.object(delivery, "spawnable_executable", lambda name, **kw: "/usr/bin/git"), \
+                mock.patch.object(delivery.subprocess, "run", fake_run):
+            with self.assertRaises(delivery.DeliveryError) as caught:
+                delivery.default_git(REPO_ROOT, "push", "origin", "task/x")
+        message = str(caught.exception)
+        self.assertIn(delivery.GIT_COMMAND_FAILED, message)
+        self.assertIn("<url>", message)
+        self.assertIn("<path>", message)
+        self.assertNotIn("github.com", message)
+        self.assertNotIn("/tmp/x", message)
+
+
 if __name__ == "__main__":
     unittest.main()

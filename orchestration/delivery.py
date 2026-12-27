@@ -410,6 +410,31 @@ def detect_release(request):
     match = RELEASE_RE.search(request or "")
     return f"v{match.group(1)}" if match else None
 
+
+#: Decision D-12: what a delivery reason never keeps - a remote URL, a credential
+#: pair, an absolute path (Windows drive or POSIX root).
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
+_CREDENTIAL_RE = re.compile(r"[^\s/:@]+:[^\s@]+@")
+_WINDOWS_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?:[^\s'\"<>|]+)")
+_POSIX_PATH_RE = re.compile(r"(?<![\w:.-])/(?:[\w.-]+/)*[\w.-]+")
+
+
+def sanitize_reason(text, limit=500):
+    """The coded, sanitized reason a failed delivery stores and prints (decision D-12).
+
+    The git child's own words keep their gist - what failed and why stays
+    diagnosable - but a remote URL, a credential pair and an absolute path are
+    replaced by `<url>`, `<credential>` and `<path>`, and the result is bounded.
+    A reason that already holds none of those passes through unchanged.
+    """
+
+    text = _URL_RE.sub("<url>", str(text))
+    text = _CREDENTIAL_RE.sub("<credential>@", text)
+    text = _WINDOWS_PATH_RE.sub("<path>", text)
+    text = _POSIX_PATH_RE.sub("<path>", text)
+    return text[:limit]
+
+
 def default_git(workspace, *args, check=True):
     """One `git` child: absolute, bounded, and handed the minimal environment.
 
@@ -420,7 +445,9 @@ def default_git(workspace, *args, check=True):
     The environment is the console's allowlist plus `GIT_TERMINAL_PROMPT`, so a
     credential in this process is not handed to the child and a prompt fails the
     delivery instead of waiting for a person. A child that answers non-zero
-    raises the coded `GIT_COMMAND_FAILED` (`R-OG-83.5`).
+    raises the coded `GIT_COMMAND_FAILED` (`R-OG-83.5`), its reason sanitized
+    (decision D-12): the gist of the child's own words, never a raw URL, path or
+    credential.
     """
 
     executable = spawnable_executable("git")
@@ -440,7 +467,8 @@ def default_git(workspace, *args, check=True):
         raise DeliveryError(REFUSAL_GIT_TIMEOUT)
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
-        raise DeliveryError(f"[{GIT_COMMAND_FAILED}] git {' '.join(args)} failed: {detail}")
+        raise DeliveryError(sanitize_reason(
+            f"[{GIT_COMMAND_FAILED}] git {' '.join(args)} failed: {detail}"))
     return result
 
 def current_task_branch(workspace, git_fn=None):
