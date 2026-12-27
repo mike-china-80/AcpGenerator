@@ -1850,6 +1850,67 @@
     field.value = role ? "" : chosen;
   }
 
+  /* `R-OG-80.6`: Launch refreshes a list older than 24 hours, one POST per agent, without a
+   * confirmation; the chosen models stay and one sentence says what happened. */
+  var staleAsked = {};
+
+  function refreshStale(kind) {
+    var notice = document.querySelector("[data-stale-notice]");
+    if (!notice || !kind || staleAsked[kind]) {
+      return;
+    }
+    staleAsked[kind] = true;
+    var route = "/api/catalogue/" + encodeURIComponent(kind);
+    window.fetch(route + "/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ verb: "refresh", confirm: true })
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (reply) {
+        return reply.catalogue ? reply.catalogue.reason : (reply.error || reply.code);
+      })
+      .catch(function () { return "The request could not be sent"; })
+      .then(function (error) {
+        return window.fetch(route, { headers: { Accept: "application/json" }, cache: "no-store" })
+          .then(function (response) { return response.json(); })
+          .then(function (payload) {
+            showRefreshed(kind, payload);
+            var sentence = document.createElement("span");
+            sentence.textContent = "The model list of " + kind + (error
+              ? " is older than 24 hours and could not be refreshed: " +
+                String(error).replace(/\.$/, "") + ". It shows the list of " +
+                payload.read_at + ". "
+              : " was older than 24 hours and was refreshed. ");
+            notice.appendChild(sentence);
+          });
+      })
+      .catch(function () { /* the page keeps the lists it has */ });
+  }
+
+  /* Every field showing ``kind`` takes the new list and keeps the model already chosen. */
+  function showRefreshed(kind, payload) {
+    Array.prototype.forEach.call(document.querySelectorAll("select[data-catalogue]"),
+      function (select) {
+        var step = select.getAttribute("data-catalogue");
+        var field = document.querySelector('[data-catalogue-model="' + step + '"]');
+        if (select.value !== kind || !field) {
+          return;
+        }
+        var chosen = field.value;
+        fillCatalogue(step, payload);
+        if (chosen && !Array.prototype.some.call(field.options, function (option) {
+          return option.value === chosen;
+        })) {
+          var option = document.createElement("option");
+          option.value = chosen;
+          option.textContent = chosen;
+          field.appendChild(option);
+        }
+        field.value = chosen;
+      });
+  }
+
   function loadCatalogue(step, kind) {
     if (!step || !kind) {
       return;
@@ -1858,7 +1919,12 @@
       headers: { Accept: "application/json" }, cache: "no-store"
     })
       .then(function (response) { return response.json(); })
-      .then(function (payload) { fillCatalogue(step, payload || {}); })
+      .then(function (payload) {
+        fillCatalogue(step, payload || {});
+        if (payload && payload.stale) {
+          refreshStale(kind);
+        }
+      })
       .catch(function () { /* the field keeps what it had */ });
   }
 
@@ -1888,6 +1954,11 @@
         loadCatalogue(step, select.value);
       });
     });
+
+  var staleNotice = document.querySelector("[data-stale]");
+  if (staleNotice) {
+    staleNotice.getAttribute("data-stale").split(" ").forEach(refreshStale);
+  }
 
   if (document.querySelector("article[data-provider]")) {
     primeUsage();

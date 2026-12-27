@@ -477,6 +477,17 @@ def run_choices(args, steps):
     return choices
 
 
+def _refuse_unknown_models(root, default_agent, choices, role_choices):
+    """`R-OG-80.1`: `create` judges every chosen model before a run or a branch exists."""
+
+    from .bridge import catalogue_refusal  # lazy: the service module is a heavy import
+
+    steps = {step: (agent or default_agent, model) for step, (agent, model) in choices.items()}
+    refusal = catalogue_refusal(root, steps, role_choices)
+    if refusal:
+        raise WorkflowError(refusal)
+
+
 def _chosen(row, column):
     """One stored choice from a row that may predate the column (`R-OG-20.3`)."""
 
@@ -531,7 +542,7 @@ def _stop_requested(directory, run_id):
     return bool(row and row[0])
 
 
-def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons):
+def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons, model=None):
     """One agent turn in ``path``; returns ``(ok, text)``. A developer and the Project Lead both use it.
 
     A turn the agent client interrupted, and a refused model, are added to
@@ -547,6 +558,8 @@ def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons):
     arguments = {"transcript": transcript, "env": None}
     if kind == "claude":
         arguments["write"] = True
+    if model:
+        arguments["model"] = model
     try:
         with backend(path, **arguments) as agent:
             session_id = agent.start_or_resume(None, write=True)
@@ -562,7 +575,7 @@ def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons):
     return status == "passed", result
 
 
-def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks):
+def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks, model=None):
     """The implement step of a plan that declares tasks: parallel, merged, recorded (`R-OG-23`)."""
 
     limit = parallel.parse_max_parallel(run["max_parallel"] if "max_parallel" in run.keys() else None)
@@ -570,14 +583,15 @@ def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks):
         limit = 1  # one local model serves one developer at a time
     print(f"implement: {len(tasks)} declared tasks, at most {limit} at once", flush=True)
     directory, reasons = store.directory, []
+    chosen = {"model": model} if model else {}
 
     def turn(path, task, prompt):
         return _task_turn(directory, run, attempt_id, kind, path, prompt, f"implement-{task.id}",
-                          reasons)
+                          reasons, **chosen)
 
     def conflict_turn(prompt):
         return _task_turn(directory, run, attempt_id, kind, Path(workspace), prompt,
-                          "implement-merge", reasons)
+                          "implement-merge", reasons, **chosen)
 
     status, result = implementation.run_implementation(
         store, workspace, run, tasks, limit, turn, conflict_turn,
@@ -632,27 +646,27 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 f"The step's agent {kind} is not installed on this machine. "
                 "No other agent was used."
             ), []
+        if model_choice:
+            # `R-OG-20.4`: a model this agent cannot be told to use, or one a fresh catalogue
+            # does not list, fails the step by name, with no other model in its place. It is
+            # judged before a declared task starts (`R-OG-80.1`).
+            _argv, refusal = backends_module.select_model(kind, model_choice)
+            warning = ""
+            if refusal is None:
+                from .bridge import judge_model  # lazy: the service module is a heavy import
+
+                refusal, warning = judge_model(store.directory, kind, model_choice)
+            if refusal:
+                return TerminalStatus("failed", MODEL_REFUSED), refusal, []
+            if warning:
+                print(warning, flush=True)
         if step["name"] == "implement":
             # `R-OG-23.1`: a plan that declares tasks runs them in parallel (one developer
             # per task, its own worktree); a plan that declares none runs as before.
             tasks = declared_tasks(workspace, run)
             if tasks:
-                return run_declared_tasks(store, workspace, run, attempt_id, kind, tasks)
-        if model_choice:
-            # `R-OG-20.5`: the attempt reads the agent's own catalogue and refuses a
-            # model it no longer carries, by name. A catalogue this build has not
-            # measured is ``None`` and refuses nothing (`RS-265`), so an unmeasured
-            # console never blocks a choice it cannot check.
-            _argv, refusal = backends_module.select_model(
-                kind, model_choice,
-                available=backends_module.catalogue_models(store.directory, kind),
-            )
-            if refusal is not None:
-                # `R-OG-20.4`: a model this agent cannot be told to use - or no
-                # longer lists - fails the step by name; falling back to the
-                # agent's own default would be the silent substitution the clause
-                # forbids.
-                return TerminalStatus("failed", MODEL_REFUSED), refusal, []
+                return run_declared_tasks(store, workspace, run, attempt_id, kind, tasks,
+                                          model=model_choice)
         prompt = step_prompt(store, run, step, operator_answers, agent=kind)
         # Looked up at call time, by name, so a test double bound to one name is honoured.
         backend = {"vibe": VibeAcp, "codex": Codex, "claude": Claude, "agy": AgyAcp, "ollama": OllamaAcp}[kind]
@@ -1361,6 +1375,7 @@ def main(argv=None, workspace=None):
                 request = Path(args.run).read_text(encoding="utf-8")
                 if not request.strip():
                     raise WorkflowError(f"Empty spec file: {args.run}")
+                _refuse_unknown_models(store.directory, "vibe", choices, role_choices)
                 # `R-OG-21.1`: the branch exists before the first step, and its id
                 # is minted first so a taken name can be suffixed with it.
                 run_id = state.mint_run_id()
@@ -1395,6 +1410,7 @@ def main(argv=None, workspace=None):
                         print(f"Existing run(s) for this request: {ids}")
                         print(f"To resume instead: python -m orchestration start {existing[0]['id']}")
                         print("Starting a fresh run.")
+                    _refuse_unknown_models(store.directory, args.kind, choices, role_choices)
                     new_id = state.mint_run_id()
                     where = target or workspace
                     branch = begin_task_branch(

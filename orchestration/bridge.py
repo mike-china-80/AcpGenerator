@@ -83,7 +83,6 @@ from .backends import (
     LAUNCH_STEPS,
     catalogue_models,
     catalogue_path,
-    model_selection_refusal,
     read_catalogue,
 )
 from .state import (
@@ -920,27 +919,46 @@ def _gzip_into(source, archive):
         os.fsync(raw.fileno())
 
 
+#: One refresh of one agent's catalogue at a time in this process (`R-OG-80.5`).
+_REFRESH_LOCKS = {kind: threading.Lock() for kind in CATALOGUE_KINDS}
+
+
+def judge_model(root, kind, model):
+    """``(refusal, warning)`` for one model on one agent (`R-OG-80.1` to `80.3`), both ``""`` if known.
+
+    The one judgement of Launch, `create`, a step's start and Consult. A model outside the stored
+    catalogue and the provider's default is judged again after one refresh, from listing sources
+    only. Still absent after a successful refresh, it is refused; when the refresh is impossible
+    nothing is established, so it is not refused and the warning says why.
+    """
+
+    if not model or kind not in CATALOGUE_KINDS or model in views_json.model_choices(root, kind):
+        return "", ""
+    with _REFRESH_LOCKS[kind]:
+        payload = agent_catalogue(root, kind, refresh=True)
+    if model in views_json.model_choices(root, kind):
+        return "", ""
+    listed = f"source {payload['source']}, read {payload['read_at'] or 'never'}"
+    if payload["reason"]:
+        return "", (f"Warning: the catalogue of {kind} ({listed}) does not list {model} and could "
+                    f"not be refreshed: {payload['reason'].rstrip('.')}. The step starts.")
+    return f"The model {model} is not in the {kind} catalogue ({listed}).", ""
+
+
 def catalogue_refusal(root, choices, role_choices=None):
-    """The first model outside the list this agent may be given, or ``""`` (`R-OG-20.5`, `R-OG-67.3`).
+    """The first model refused for the agent it is paired with, or ``""`` (`R-OG-67.3`, `R-OG-80`).
 
     A pair that names no model chooses nothing. A pair that names a model and no
     agent names no catalogue to check it against, so nothing is refused here - the
-    agent's own attempt-start refusal covers that case. The list a model is checked
-    against is :func:`orchestration.web.views_json.model_choices`'s own: the
-    measured catalogue (`RS-265`: *not measured* is never *nothing available*)
-    together with the agent's provider's default model (`R-OG-67.1`) - the same
-    function the three pickers render from, so Launch, a per-step picker and
-    Consult (`consult.catalogue_refusal_for`) share one refusal path and message
-    shape (`R-OG-67.4`) rather than each re-deriving the list.
+    step's start covers that case.
     """
 
     pairs = list((choices or {}).values()) + list((role_choices or {}).values())
     for agent, model in pairs:
-        if not model or not agent:
-            continue
-        listing = views_json.model_choices(root, agent)
-        if listing and model not in listing:
-            return model_selection_refusal(agent, model)
+        if agent:
+            refusal, _warning = judge_model(root, agent, model)
+            if refusal:
+                return refusal
     return ""
 
 

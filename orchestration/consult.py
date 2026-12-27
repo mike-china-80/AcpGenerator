@@ -130,23 +130,19 @@ def plan(workspace, request, root=None):
     Each item is ``{"kind": "page" | "file", "name", "detail"}``. The digest covers the agent,
     the model, the question and every item, so a send that carries another digest is refused.
 
-    `R-OG-72.1`: a model is checked the same way Launch and a per-step picker check theirs -
-    against :func:`orchestration.web.views_json.model_choices`'s own list (the measured
-    catalogue, together with the agent's provider's default) - and refused with the shared
-    message :func:`orchestration.backends.model_selection_refusal` builds, so the three
-    pickers share one refusal path and one message shape (`R-OG-67.4`).
+    `R-OG-72.1`, `R-OG-80.1`: a model is judged by :func:`orchestration.bridge.judge_model`, the
+    one judgement of Launch and the command line too (`R-OG-67.4`).
     """
 
-    from .web import views_json
+    from . import bridge
 
     agent = request.get("agent")
     if agent not in backends.AGENT_KINDS:
         raise ConsultRefusal(REFUSAL_AGENT)
     model = validate_choice(request.get("model"))
-    if model:
-        listing = views_json.model_choices(root, agent)
-        if listing and model not in listing:
-            raise ConsultRefusal(backends.model_selection_refusal(agent, model))
+    refusal, _warning = bridge.judge_model(root, agent, model)
+    if refusal:
+        raise ConsultRefusal(refusal)
     question = request.get("question")
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_CHARS:
         raise ConsultRefusal(REFUSAL_QUESTION)

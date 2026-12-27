@@ -1856,6 +1856,10 @@ footer .version {
  * previewed, whatever the generic `button` rule otherwise sets for `display`. */
 .card-launch button[hidden] { display: none !important; }
 .card-consult fieldset { min-width: 0; }
+/* Launch at phone width: a fieldset may be narrower than its widest option or file path. */
+#launch-form fieldset, fieldset.agent-pair, fieldset.step-picker, fieldset.one-step { min-width: 0; }
+fieldset.agent-pair select, fieldset.one-step select { max-width: 100%; }
+p.catalogue { overflow-wrap: anywhere; }
 .card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
 .card-consult textarea { width: 100%; }
 .card-consult ul.checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }

@@ -1371,6 +1371,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         else "No agent client is available, so no role can be given its own pair."
     )
     measured = any(available for _name, available, _reason in agents)
+    stale = set()
     chosen = dict(step_agents or {})
     rows = []
     for step in views_json.launch_steps():
@@ -1382,6 +1383,8 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
         kind = views_json.step_agent(step, chosen.get(step), agents=agents)
         measured = views_json.catalogue(root, kind) if (kind and root) else None
         model_note = (measured["reason"] if measured and not measured["measured"] else "")
+        if measured and measured.get("stale"):
+            stale.add(kind)
         # `R-OG-67.2`/`R-OG-67.3`: the field is always filled with the agent's provider's
         # default, and the list it may be chosen from is that default together with
         # whatever catalogue was measured - never empty, never a value outside the list.
@@ -1430,6 +1433,10 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
                     if default_catalogue and default_catalogue["measured"] else "")
     # `R-OG-67.2`/`R-OG-67.3`: filled with the agent's provider's default, offered from
     # that default together with whatever catalogue was measured.
+    if default_catalogue and default_catalogue.get("stale"):
+        stale.add(default_kind)
+    # `R-OG-80.6`: the script refreshes each of these once; a GET starts no client.
+    stale_mark = f' data-stale="{_escape(" ".join(sorted(stale)))}"' if stale else ""
     default_value = views_json.default_model(default_kind)
     default_choices = views_json.model_choices(root, default_kind)
     pair_field = (
@@ -1465,6 +1472,7 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
             f' data-route="/api/catalogue/{_escape(default_kind)}/action">Refresh models'
             "</button></p>" if default_kind else ""
         )
+        + f'<p class="catalogue" role="status" data-stale-notice{stale_mark}></p>'
         + '<p class="reason" data-default-pair>Default: '
         + _escape(pair_words(default_kind or "the agent", default_value))
         + " (default).</p>"

@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A model the stored catalogue does not list no longer fails a run: the console refreshes that catalogue once and judges again, at Launch, `create`, a step's start and Consult; still absent, the step fails once; an impossible refresh starts the step with a warning. Declared tasks now receive the chosen model, a refusal of the model by claude is not retried, and Launch refreshes a list older than 24 hours and says so (v2.9.6, item 9, `R-OG-80`, `spec/orchestrator_gui.md`).
+- Launch at phone width: the agent and model fields no longer overflow the screen.
 - Ctrl+C or Ctrl+Break on a run now stops it at the current step and is never retried: one `uncertain` attempt, the command that continues the run, exit code 130. A web stop, a turn interrupt and a refused model are not retried either (v2.9.6, item 2, `R-OG-74`, `spec/orchestrator_gui.md`).
 - A declared task's turn no longer reads the store from its worker thread, which sqlite refuses.
 - The idle watchdog no longer takes a process that was running before the turn (the Windows virtual environment launcher's child, an agent's helper) for a running command, so a silent turn is ended (`R-OG-74.6`).

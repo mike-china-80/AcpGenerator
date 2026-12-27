@@ -26,11 +26,13 @@ the same redaction. The ten tools this surface does not mirror are not route
 rows at all - `/api/mcp/<other>` answers `404`.
 """
 
+import calendar
 import datetime
 import html
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from .. import pins, views
@@ -879,7 +881,8 @@ def catalogue(root, kind):
         # The local list is read live: it costs nothing and needs no Refresh.
         installed = [mask(name) for name in _installed_local_models()]
         return {"kind": kind, "measured": bool(installed), "models": installed,
-                "source": "Ollama", "read_at": "", "reason": "", "default": default}
+                "source": "Ollama", "read_at": "", "reason": "", "default": default,
+                "stale": False}
     payload = bridge.read_catalogue(root, kind)
     if payload is None:
         return {
@@ -890,6 +893,7 @@ def catalogue(root, kind):
             "read_at": "",
             "reason": bridge.REFUSAL_NO_CATALOGUE,
             "default": default,
+            "stale": False,
         }
     return {
         "kind": kind,
@@ -899,7 +903,22 @@ def catalogue(root, kind):
         "read_at": mask(str(payload.get("read_at") or "")),
         "reason": mask(str(payload.get("reason") or "")),
         "default": default,
+        "stale": _older_than_a_day(payload.get("read_at")),
     }
+
+
+#: A list older than this is refreshed by the Launch page's script (`R-OG-80.6`).
+CATALOGUE_STALE_SECONDS = 24 * 3600
+
+
+def _older_than_a_day(read_at):
+    """Whether a catalogue read at ``read_at`` is stale; a list never read is not one."""
+
+    try:
+        read = calendar.timegm(time.strptime(str(read_at), "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        return False
+    return time.time() - read > CATALOGUE_STALE_SECONDS
 
 
 def step_duration(step):

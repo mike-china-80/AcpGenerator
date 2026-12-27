@@ -75,3 +75,11 @@ Reservations (owner; reopen condition):
 - RS-13. `consult-run` records an interrupt on SIGINT only; Ctrl+Break ends it without a record (developer; a consultation left `running`).
 - RS-14. A refused model is terminal at the two existing refusals (step check, agy and Ollama entry); the check for declared tasks is L3.
 - RS-15. A forced exit does not end the agent process of a hung turn (developer; a process left behind).
+
+## L4a and L3 (developer)
+
+- OP-3. `vibe-acp --model x` (3.2.9) and `codex app-server --stdio --model x` (0.177.4) exit with "unrecognized arguments": a vibe or codex run with a chosen model cannot start, whatever the catalogue says (checked in WSL). Launch always fills a model. Not fixed: outside L4a and L3. Proposed: vibe `session/set_config_option` (`configId` `model`) after `session/new`, codex the `model` of `thread/start`; neither verified. Question: none; to be taken before the release.
+- OP-4. At 390 px the "What will run" box of Launch is clipped on the right (present before this change).
+- RS-16. vibe and codex have no verified wording for a refused model (`R-OG-80.4`), so such a failure is retried (developer; reopen with OP-3).
+- RS-17. The refresh lock is per process: the console and a run may list the same agent at once (developer; a listing client that fails when run twice).
+- The "cannot be selected" sentence stays for an agent with no way to take a model, and for agy and Ollama refusing at entry; a model absent from a fresh catalogue reads as `R-OG-80.2`.

@@ -35,6 +35,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 
 import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from support.listing_stub import refresh_lists  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
@@ -268,6 +269,8 @@ class LaunchSpawnTests(unittest.TestCase):
         (self.workspace / "spec" / "flow.md").write_text("# flow\n", encoding="utf-8")
         self.root = self.workspace / "state"
         seeder.seed(self.root, runs=1, running=False, questions=False)
+        # `R-OG-80.1`: a name outside the list is refused after a refresh that does not list it.
+        refresh_lists(self, "listed-only")
 
     def spawn(self, reply):
         """A stub spawn answering ``reply`` on its first stdout line."""
@@ -1073,7 +1076,6 @@ class CatalogueTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.assertFalse(bridge._spawnable(directory.name))
         self.assertFalse(bridge._spawnable("/nonexistent/acpgen-no-such-file"))
-
 
     def test_the_configuration_form_reads_a_file_and_never_executes(self):
         import json

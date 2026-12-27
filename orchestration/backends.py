@@ -168,6 +168,8 @@ CLAUDE_HEADLESS = (
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 )
 CLAUDE_INTERFACE = "headless stream-json"
+#: How claude 2.1.341 words its refusal of ``--model``: the turn's result, ``is_error``.
+CLAUDE_MODEL_REFUSAL = "There's an issue with the selected model"
 
 # Long turns print a heartbeat line at this interval so the client stream never
 # goes silent (clients cut connections with no output after ~12 minutes).
@@ -1492,6 +1494,8 @@ class Claude(Watched):
 
     @staticmethod
     def _outcome(message, text):
+        if message.get("is_error") and str(message.get("result", "")).startswith(CLAUDE_MODEL_REFUSAL):
+            raise ModelRefused(message["result"])  # `R-OG-80.4`: a retry cannot help
         if message.get("is_error") or str(message.get("subtype", "success")) != "success":
             reason = text.strip() if isinstance(text, str) and text.strip() else (
                 f"Claude ended the turn with {message.get('subtype', 'an error')}.")
