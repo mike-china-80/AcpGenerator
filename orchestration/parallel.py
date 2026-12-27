@@ -14,6 +14,9 @@ with stub callables:
 * :func:`parse_tasks` reads the block; a missing identifier, a dependency on an
   unknown task, a task without owned files, or a dependency cycle is refused with
   one ``Error:`` line naming the task (`R-OG-23.1`);
+* :func:`validate_plan_coverage` checks that a plan with several increments
+  declares how they run: one ``acp-tasks`` block covering each increment, or the
+  shared serial file that forces serial work (`R-OG-81.2`);
 * :func:`schedule` serializes two tasks whose owned files overlap, in plan order
   (`D-2`), and computes the **waves** of tasks with no unmet dependency
   (`R-OG-23.1`);
@@ -125,6 +128,104 @@ def parse_tasks(plan_text):
             if dependency == task.id:
                 raise PlanError(f"task {task.id} depends on itself.")
     return list(tasks.values())
+
+
+#: A task-style identifier of a prose increment (`L0`, `L1b`, `P1-plan-gate`): it
+#: starts with a letter and carries a digit or a hyphen, which the structural
+#: headings of a plan (`Context`, `Waves`, `Shared files ...`) never carry.
+INCREMENT_ID_RE = r"[A-Za-z][A-Za-z0-9]*(?:[-.][A-Za-z0-9]+)*"
+
+#: A heading whose first token is a task-style identifier (`### P1-plan-gate — ...`).
+INCREMENT_HEADING_RE = re.compile(
+    rf"^#{{1,6}}[ \t]+({INCREMENT_ID_RE})(?=[ \t—:.)\]]|$)", re.M)
+
+#: A bold paragraph lead whose first token is a task-style identifier (`**L0. Spec and pins.**`).
+INCREMENT_BOLD_RE = re.compile(rf"^\*\*({INCREMENT_ID_RE})[.:][^*\n]*\*\*", re.M)
+
+#: The phrase that names a shared file (`shared file`, `shared serial file`).
+SHARED_FILE_RE = re.compile(r"shared[ \t]+(?:serial[ \t]+)?files?", re.IGNORECASE)
+
+#: A concrete file named near the phrase: a backticked token, a path, or a name with an extension.
+FILE_TOKEN_RE = re.compile(r"`[^`\n]+`|[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]*|[A-Za-z0-9_-]+\.[A-Za-z0-9]+")
+
+#: The words that negate a shared-file mention: `no shared file` names nothing.
+NEGATED_SHARED_RE = re.compile(r"(?:^|\W)(?:no|not|without|neither|nor)\W*$", re.IGNORECASE)
+
+
+def plan_increments(plan_text):
+    """The task-style identifiers of the increments a plan declares in prose, in order.
+
+    An increment is a heading or a bold paragraph lead whose first token is a
+    task-style identifier: it starts with a letter and carries a digit or a hyphen
+    (`L0`, `L1b`, `P1-plan-gate`), which the structural headings of a plan
+    (`Context`, `Waves`, `Shared files that force serial work`) never carry.
+    """
+
+    found = []
+    for pattern in (INCREMENT_HEADING_RE, INCREMENT_BOLD_RE):
+        for match in pattern.finditer(plan_text or ""):
+            identifier = match.group(1)
+            if not any(char.isdigit() for char in identifier) and "-" not in identifier:
+                continue
+            if identifier not in found:
+                found.append(identifier)
+    return found
+
+
+def names_shared_serial_file(plan_text):
+    """Whether the plan names a concrete shared file that forces serial work (`R-OG-81.2`).
+
+    The phrase `shared file` or `shared serial file` must appear, and a concrete
+    file (a backticked token, a path, or a name with an extension) must be named
+    with it, on the same line or in the lines that follow up to the next heading.
+    A negated mention (`no shared file`) names nothing.
+    """
+
+    text = plan_text or ""
+    for match in SHARED_FILE_RE.finditer(text):
+        before = text[max(0, match.start() - 12):match.start()]
+        if NEGATED_SHARED_RE.search(before):
+            continue
+        window = text[match.start():match.start() + 600]
+        heading = re.search(r"\n#{1,6} ", window)
+        if heading:
+            window = window[:heading.start()]
+        if FILE_TOKEN_RE.search(window):
+            return True
+    return False
+
+
+def validate_plan_coverage(plan_text, tasks):
+    """The `R-OG-81.2` coverage errors of a plan, one ``Error:`` line per problem.
+
+    A plan that declares several increments in prose must say how they run: either
+    one ``acp-tasks`` block whose declared tasks cover every increment, or the
+    shared serial file that forces the increments to run one at a time. A plan
+    with a single increment needs no declaration: it runs serially by nature.
+    ``tasks`` is what :func:`parse_tasks` read from the plan; an empty list means
+    the plan declares no block.
+
+    Returns the list of ``Error:`` lines; an empty list means the plan passes.
+    """
+
+    errors = []
+    increments = plan_increments(plan_text)
+    declared = {task.id for task in tasks or ()}
+    if declared:
+        for identifier in increments:
+            if identifier not in declared:
+                errors.append(
+                    f"Error: increment {identifier} is declared in prose but not in the acp-tasks block."
+                )
+        return errors
+    if len(increments) < 2 or names_shared_serial_file(plan_text):
+        return errors
+    errors.append(
+        "Error: the plan declares several increments (" + ", ".join(increments) + ") in prose but "
+        "neither an acp-tasks block nor a shared serial file; declare one acp-tasks block with id, "
+        "depends_on and files for each task, or name the shared file that forces serial work."
+    )
+    return errors
 
 
 def _prefix(path):

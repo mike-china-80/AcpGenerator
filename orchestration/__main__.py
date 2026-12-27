@@ -534,6 +534,26 @@ def declared_tasks(workspace, run):
     return parallel.parse_tasks(text)
 
 
+def plan_coverage_errors(workspace, run):
+    """The `R-OG-81.2` errors of the run's recorded plan, or ``[]`` when it passes.
+
+    The plan file is the one ``record_plan`` wrote for the step. A block
+    :func:`parallel.parse_tasks` refuses keeps its refusal, reported as one
+    ``Error:`` line.
+    """
+
+    path = Path(workspace) / "docs" / "plans" / f"run-{run['id']}-plan.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    try:
+        tasks = parallel.parse_tasks(text)
+    except parallel.PlanError as exc:
+        return [f"Error: {exc}"]
+    return parallel.validate_plan_coverage(text, tasks)
+
+
 def _stop_requested(directory, run_id):
     """Whether this process was interrupted or the run stopped; safe from a worker thread."""
 
@@ -738,11 +758,20 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     session_id, prompt, stopped=lambda: store.run(run_id)["paused"],
                     record_turn=lambda turn_id: store.record_context(attempt_id, session_id, turn_id),
                 )
+                recorded = None
                 if step["name"] in ("plan", "plan-review") and status != "stopped":
-                    delivery_module.record_plan(
+                    recorded = delivery_module.record_plan(
                         child_workspace, run, step["name"], status,
                         getattr(agent, "last_message", ""),
                     )
+                if step["name"] == "plan-review" and recorded is not None:
+                    # `R-OG-81.2`: the recorded plan is validated; a plan with several
+                    # increments that declares neither an acp-tasks block nor the shared
+                    # serial file fails the step with one Error: line per problem.
+                    errors = plan_coverage_errors(child_workspace, run)
+                    if errors:
+                        status = "failed"
+                        result = "\n".join(errors + ([result] if result else []))
                 if step["name"] != "implement" and status != "stopped":
                     outcome = parse_outcome(getattr(agent, "last_message", ""))
                     delivery_module.record_consultations(
