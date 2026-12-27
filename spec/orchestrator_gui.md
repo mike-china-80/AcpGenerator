@@ -120,7 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
-| `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.7, 70.1, 70.3, 73 and 73.2. |
+| `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 and 73.2. The review adds R-OG-73.9: a step that does not write refuses every permission request of an ACP client. |
 | `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | The request of release v2.9.4: the default model of the chosen provider, and every model chosen from a list (R-OG-67), the analysis of a run showing who was invoked (R-OG-68), the 3D view replaying a real run against the declared flow (R-OG-69), a reading of why a run differed from the declared flow (R-OG-70), choosing and adding a target git project from the Launch page (R-OG-71), and Consult's model list and a Consult link in the menu of every page (R-OG-72). The header is unchanged (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | The request of release v2.9.3: consult any model from the console and keep what is retained for the next specification (R-OG-59), the retained points of the Gemini review of the other screens (R-OG-60), `agy` as an agent of the console over ACP (R-OG-61), a Launch page that shows its defaults and offers one agent and model for all steps (R-OG-62), the map of who talks to whom in which phase, in 2D then 3D (R-OG-63), the record of who really talked to whom in each run (R-OG-64), the runs sorted by column with the newest created first (R-OG-65) and the version shown in the footer of every page (R-OG-66). The amendment of this release is `S1-65` of `old_spec/acpgen_and_monitor.spec`. |
@@ -2163,6 +2163,7 @@ view.
   at a time, forward or back, and SHALL also be scrubbed directly to a chosen phase. *Check:* the
   control exposes the current phase, moves it one step per activation, and a direct scrub jumps to
   the phase asked.
+  Amended in v2.9.6 by R-OG-76.1: the phase axis runs from left to right, not in depth.
 - R-OG-69.3 A link recorded before or at the current phase of playback SHALL be drawn; one recorded
   after it SHALL NOT be drawn yet. *Check:* scrubbing to an earlier phase hides a link recorded
   only at a later phase.
@@ -2201,6 +2202,7 @@ says nothing of why. The operator wants a reading of that difference, not only i
   resolve to a stated sentence of its own, `no recorded reason`, never left blank and never
   confused with one of the sentences of R-OG-70.1. *Check:* a link seeded with no usable outcome or
   source shows that sentence.
+  Amended in v2.9.6 by R-OG-77.2: the sentence of case 7 supersedes `no recorded reason`.
 - R-OG-70.3 This section SHALL add no field to the delegation record (R-OG-64.1) and no column to
   its storage: every sentence is derived at read time from the marking, the outcome and the source
   the record already carries. *Check:* the delegation record's stored fields are unchanged by this
@@ -2278,6 +2280,10 @@ environment.
   image, the volume and `127.0.0.1:11434`.
 - R-OG-73.8 The agent SHALL give its client the context length Ollama serves the model with.
   *Check:* the written configuration carries it.
+- R-OG-73.9 In a step that does not write, a client driven over ACP SHALL answer every
+  `session/request_permission` with a reject option, or with a cancelled outcome when none is
+  offered. Only the implement step, its declared tasks and their conflict turns MAY accept. *Check:*
+  a stub request is refused outside the implement step and accepted in it.
 
 ### 74. An operator interrupt is never retried (R-OG-74)
 
@@ -2295,19 +2301,20 @@ ending `worker was interrupted` within about 25 seconds. This section amends sec
   print: `<step>: interrupted by the operator (attempt <n>). Not retried. Check for partial work,
   then run: python -m orchestration retry <RUN_ID> <step> --acknowledge-uncertain`, then exit 130.
   It SHALL NOT offer `resume`. Between steps it SHALL print `Interrupted before step <step>. To
-  continue: python -m orchestration start <RUN_ID>`. In a usage wait it SHALL print the `retry`
-  command without `--acknowledge-uncertain`. *Check:* each of the three situations prints its
-  line, and the printed command continues the seeded run.
+  continue: python -m orchestration start <RUN_ID>`. In a usage wait, or after a failed or uncertain
+  attempt, it SHALL print `Interrupted at step <step>. To continue: python -m orchestration retry
+  <RUN_ID> <step>`, with `--acknowledge-uncertain` after an uncertain attempt only. *Check:* each of
+  the three situations prints its line, and the printed command continues the seeded run.
 - R-OG-74.3 A stop asked on the web page, a turn interrupt of an agent client and a refused model
   (R-OG-80.4) SHALL end the step without a retry too. *Check:* each gives exactly one attempt.
 - R-OG-74.4 A further signal within 2 seconds of the first SHALL be ignored, and the record of the
   attempt SHALL NOT be cut short by it. A later one SHALL force exit, try to record, and print
   `Forced exit: attempt <n> may not be recorded. Check: python -m orchestration status <RUN_ID>`.
   *Check:* a burst of signals gives one record; a signal after 2 seconds gives the forced line.
-- R-OG-74.5 The attempt SHALL be recorded as `uncertain`, and the run page SHALL say `Interrupted
-  by the operator at step <step>; not retried. Check for partial work before retrying.` An
-  interrupted consultation SHALL be recorded as `failed`. *Check:* the served run page holds the
-  sentence.
+- R-OG-74.5 The attempt SHALL be recorded as `uncertain`, and the run page SHALL say `Interrupted by
+  the operator at step <step>; not retried. Check for partial work before retrying.` A consultation
+  interrupted by SIGINT SHALL be recorded as `failed`. Ctrl+Break on a consultation is not handled.
+  *Check:* the served run page holds the sentence.
 - R-OG-74.6 A crash and an idle end (R-OG-46.1) SHALL keep their retries. The idle limit SHALL
   take the set of descendant processes after the handshake and before the prompt (Codex, Vibe) or
   at `system/init` (claude). Those processes SHALL NOT count as a running command. A process
@@ -2349,8 +2356,11 @@ Source: request of release v2.9.6, item 5. This section amends R-OG-63.4 and R-O
 
 - R-OG-76.1 The 3D view SHALL be drawn in SVG with a perspective projection over the three axes
   (phase, role, model), with no library and no inline style. A far node SHALL be smaller, more
-  transparent and closer to the paper colour than a near one, and so SHALL a far arc. *Check:* two
-  seeded nodes at different depths differ in radius, opacity and colour.
+  transparent and closer to the paper colour than a near one, and so SHALL a far arc. The phases run
+  from left to right on the floor, the roles from back to front on the floor, and the model is the
+  height. This supersedes "the model as the depth" of R-OG-63.4. *Check:* two seeded nodes at
+  different depths differ in radius, opacity and colour. Two nodes of phases with different models
+  differ in height.
 - R-OG-76.2 A node SHALL be drawn as a shaded sphere (radial gradient) with a floor shadow and a
   drop line to a floor grid. An arc SHALL be a curve in three dimensions, drawn far to near, and
   SHALL keep the end marks of the 2D map. *Check:* a screenshot after a turn shows curved arcs.
@@ -2375,10 +2385,10 @@ Source: request of release v2.9.6, item 5. This section amends R-OG-63.4 and R-O
 Source: request of release v2.9.6, item 6. This section amends R-OG-70.1 and R-OG-70.3.
 
 - R-OG-77.1 One function SHALL return, for each omitted step or link, its sentence, its evidence
-  (step, attempt, file, line) and a link. The 2D list and detail, the 3D detail and the run
-  analysis section SHALL use it. The section SHALL hold a table `Omitted links and steps` with the
-  columns `Item`, `Phase`, `Why`, `Evidence`, and SHALL say `Nothing was left out.` when empty.
-  *Check:* a seeded case shows the identical sentence on the three surfaces.
+  (step, attempt, file, line) and a link. The 2D list, the title of each 2D arrow, the 3D detail and
+  the run analysis section SHALL use it. The section SHALL hold a table `Omitted links and steps`
+  with the columns `Item`, `Phase`, `Why`, `Evidence`, and SHALL say `Nothing was left out.` when
+  empty. *Check:* a seeded case shows the identical sentence on the three surfaces.
 - R-OG-77.2 The first case that applies SHALL be told, in this order:
   1. `The step <step> was never reached: the run <stopped|failed|is still running> at <step>.`
   2. `The delegation to <role> was made but failed (<outcome>).` or `The delegation to <role> was
@@ -2389,16 +2399,21 @@ Source: request of release v2.9.6, item 6. This section amends R-OG-70.1 and R-O
   6. `The step <step> passed with no delegation reported.`
   7. `No recorded reason: this run's own records give nothing to read this difference from.`
 
+  Case 6 applies when no delegation to <role> was recorded, even if the step reported others; the
+  evidence says how many. For an "answers", "approves" or "rejects back" link, <role> is the role
+  the link starts from.
+
   A phase that is not a console step (framing, clarification, approval, delivery) reads `The phase
   <phase> is not a console step: the console records no delegation for it.` A link whose records
   all failed SHALL NOT be marked as used without that failure. *Check:* one seeded run per case.
 - R-OG-77.3 Case 4 SHALL apply only when the run has no delegation record, the step has no
   transcript and the attempt started before the store's first recorded delegation. Declared tasks
   SHALL record delegations like a step. *Check:* a newer run without records does not get case 4.
-- R-OG-77.4 The "no impact" line SHALL be quoted verbatim, only from a line holding both the exact
-  role id and `no impact`, in the decisions or plan file of that run, in that run's project. A file
-  that is gone SHALL read `evidence no longer present`, with no link. *Check:* a line naming
-  another role or a longer role id is not quoted.
+- R-OG-77.4 The "no impact" line SHALL be quoted as its evidence page shows it (masked), cut after
+  500 characters and then followed by `...`, only from a line holding both the exact role id and `no
+  impact`, in the decisions or plan file of that run, in that run's project. A file that is gone
+  SHALL read `evidence no longer present`, with no link. *Check:* a line naming another role or a
+  longer role id is not quoted.
 - R-OG-77.5 `?attempt=N` on a step's page SHALL show that attempt. `GET
   /runs/{id}/evidence/plan` and `/evidence/decisions` SHALL show the file with an anchor `L<n>` per
   line. These routes SHALL read those two files of that run only, contained in the project,
@@ -2429,9 +2444,10 @@ Source: request of release v2.9.6, item 7. This section amends R-OG-12.6 and R-O
 - R-OG-78.5 The default model of vibe SHALL be the first model marked recommended, else the table
   entry when the catalogue lists it, else the first of the catalogue. The table alone applies only
   without a catalogue. The recommended model reads `(recommended)`. *Check:* the three cases.
-- R-OG-78.6 The card SHALL show `Authentication: api_key.` (or its mode) together with `Plan:
-  <title>.` and `Pay-as-you-go: on.` or `Pay-as-you-go: off.` when `vibe-app-server` reports them,
-  and `not reported` otherwise. *Check:* a fixture with a plan and one without.
+- R-OG-78.6 The Mistral card SHALL show `Authentication: api_key.` (or its mode) together with
+  `Plan: <title>.` and `Pay-as-you-go: on.` or `Pay-as-you-go: off.` when `vibe-app-server` reports
+  them, and `not reported` otherwise. No other card shows a `Plan:` or `Pay-as-you-go:` line.
+  *Check:* a fixture with a plan and one without.
 
 ### 79. "Test" can update the client (R-OG-79)
 
@@ -2446,6 +2462,8 @@ Source: request of release v2.9.6, item 8. This section amends R-OG-8.1.
 - R-OG-79.2 A confirmation SHALL name the client, its path and the exact command, and SHALL offer,
   in this order, `Cancel` (focused), `Test only`, `Update and test`. No page load, "Read usage" or
   other action SHALL update a client. *Check:* a stub client runs only after `Update and test`.
+  Without an update command, the confirmation SHALL say why and SHALL offer `Cancel` and `Test only`
+  only.
 - R-OG-79.3 An update SHALL be refused while a run, a consultation or another update is active:
   `An update is refused while a run, a consultation or another update is active.` A launch during
   an update SHALL be refused: `Launch is refused while a client update is running.` The check and
@@ -2481,6 +2499,7 @@ R-OG-67.3 and R-OG-8.1.
 - R-OG-80.3 When the refresh is impossible, the step SHALL start and the console SHALL print:
   `Warning: the catalogue of <agent> (source <source>, read <date>) does not list <model> and could
   not be refreshed: <error>. The step starts.` *Check:* a stub whose refresh fails.
+  Consult then accepts the model and prints no warning.
 - R-OG-80.4 A refusal of the model by the client SHALL end the step without a retry, whatever
   `--max-retries` says. A client wording the console cannot verify is recorded as a reservation.
   *Check:* a fixture of each verified wording gives one attempt.

@@ -131,7 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
-| `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.7, 70.1, 70.3, 73 et 73.2. |
+| `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 et 73.2. La revue ajoute R-OG-73.9 : une étape qui n'écrit pas refuse toute demande de permission d'un client ACP. |
 | `v2.9.5` | 2026-12-17 | La demande de l'opérateur après la v2.9.4 : un modèle de l'Ollama de cette machine est un agent de la console, dans Consulter et dans les runs, et les actions de la page Ollama agissent sur les grands modèles (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | La demande de la version v2.9.4 : un modèle par défaut pour le fournisseur choisi, et chaque modèle choisi dans une liste (R-OG-67), l'analyse d'un run montrant qui a été sollicité (R-OG-68), la vue 3D rejouant un run réel contre le flux déclaré (R-OG-69), une lecture du pourquoi un run a différé du flux déclaré (R-OG-70), choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71), et la liste de modèles de Consulter avec un lien Consulter dans le menu de chaque page (R-OG-72). L'en-tête reste inchangé (R-OG-58.6). |
 | `v2.9.3` | 2026-12-16 | La demande de la version v2.9.3 : consulter n'importe quel modèle depuis la console et garder ce qui est retenu pour la prochaine spécification (R-OG-59), les points retenus de la revue Gemini des autres écrans (R-OG-60), `agy` comme agent de la console via ACP (R-OG-61), une page Lancer qui montre ses valeurs par défaut et offre un seul agent et modèle pour toutes les étapes (R-OG-62), la carte de qui parle à qui dans quelle phase, en 2D puis en 3D (R-OG-63), l'enregistrement de qui a réellement parlé à qui dans chaque run (R-OG-64), les runs triés par colonne, le plus récent d'abord (R-OG-65) et la version affichée dans le pied de page de chaque page (R-OG-66). L'amendement de cette version est `S1-65` de `old_spec/acpgen_and_monitor.spec`. |
@@ -2198,6 +2198,7 @@ la vue 3D.
   temporelle de R-OG-63.4), une phase à la fois, en avant ou en arrière, et SHALL aussi pouvoir
   être amenée directement à une phase choisie. *Check* : le contrôle expose la phase courante, la
   déplace d'un pas par activation, et un saut direct amène à la phase demandée.
+  Amendé en v2.9.6 par R-OG-76.1 : l'axe des phases va de gauche à droite, et non en profondeur.
 - R-OG-69.3 Un lien enregistré avant ou à la phase courante de la lecture SHALL être dessiné ; un
   lien enregistré après elle SHALL NOT être dessiné pour l'instant. *Check* : revenir à une phase
   antérieure cache un lien enregistré seulement à une phase plus tardive.
@@ -2239,6 +2240,7 @@ marquage.
   raisonner SHALL se résoudre en sa propre phrase énoncée, `no recorded reason`, jamais laissée
   vide et jamais confondue avec l'une des phrases de R-OG-70.1. *Check* : un lien ensemencé sans
   issue ni source exploitable montre cette phrase.
+  Amendé en v2.9.6 par R-OG-77.2 : la phrase du cas 7 remplace `no recorded reason`.
 - R-OG-70.3 Cette section SHALL n'ajouter aucun champ à l'enregistrement de délégation (R-OG-64.1)
   et aucune colonne à son stockage : chaque phrase est dérivée à la lecture depuis le marquage,
   l'issue et la source que l'enregistrement porte déjà. *Check* : les champs stockés de
@@ -2320,6 +2322,10 @@ l'agent.
   script nomme l'image, le volume et `127.0.0.1:11434`.
 - R-OG-73.8 L'agent SHALL donner à son client la taille de contexte avec laquelle Ollama sert le
   modèle. *Check* : la configuration écrite la porte.
+- R-OG-73.9 Dans une étape qui n'écrit pas, un client piloté par ACP SHALL répondre à toute demande
+  `session/request_permission` par une option de refus, ou par une issue annulée quand aucune n'est
+  offerte. Seuls l'étape implement, ses tâches déclarées et leurs tours de conflit MAY accepter.
+  *Check* : une demande d'un bouchon est refusée hors de l'étape implement et acceptée dedans.
 
 ### 74. Une interruption de l'opérateur n'est jamais relancée (R-OG-74)
 
@@ -2340,9 +2346,10 @@ section 46.
   Not retried. Check for partial work, then run: python -m orchestration retry <RUN_ID> <step>
   --acknowledge-uncertain`, puis sortir avec 130. Elle SHALL NOT proposer `resume`. Entre deux
   étapes elle SHALL afficher `Interrupted before step <step>. To continue: python -m orchestration
-  start <RUN_ID>`. Dans une attente d'usage elle SHALL afficher la commande `retry` sans
-  `--acknowledge-uncertain`. *Check* : les trois situations affichent leur ligne, et la commande
-  affichée continue le run ensemencé.
+  start <RUN_ID>`. Dans une attente d'usage, ou après une tentative échouée ou incertaine, elle
+  SHALL afficher `Interrupted at step <step>. To continue: python -m orchestration retry <RUN_ID>
+  <step>`, avec `--acknowledge-uncertain` après une tentative incertaine seulement. *Check* : les
+  trois situations affichent leur ligne, et la commande affichée continue le run ensemencé.
 - R-OG-74.3 Un arrêt demandé sur la page web, une interruption de tour d'un client d'agent et un
   modèle refusé (R-OG-80.4) SHALL aussi terminer l'étape sans relance. *Check* : chacun donne
   exactement une tentative.
@@ -2352,9 +2359,9 @@ section 46.
   python -m orchestration status <RUN_ID>`. *Check* : une rafale de signaux donne un seul
   enregistrement ; un signal après 2 secondes donne la ligne de sortie forcée.
 - R-OG-74.5 La tentative SHALL être enregistrée `uncertain`, et la page du run SHALL dire
-  `Interrupted by the operator at step <step>; not retried. Check for partial work before
-  retrying.` Une consultation interrompue SHALL être enregistrée `failed`. *Check* : la page servie
-  du run porte la phrase.
+  `Interrupted by the operator at step <step>; not retried. Check for partial work before retrying.`
+  Une consultation interrompue par SIGINT SHALL être enregistrée `failed`. Ctrl+Break sur une
+  consultation n'est pas traité. *Check* : la page servie du run porte la phrase.
 - R-OG-74.6 Un plantage et une fin pour inactivité (R-OG-46.1) SHALL garder leurs relances. La
   limite d'inactivité SHALL relever les processus descendants après la poignée de main et avant le
   prompt (Codex, Vibe) ou à `system/init` (claude). Ces processus SHALL NOT compter comme une
@@ -2401,8 +2408,10 @@ Source : demande de la version v2.9.6, point 5. Cette section amende R-OG-63.4 e
 - R-OG-76.1 La vue 3D SHALL être dessinée en SVG avec une projection en perspective sur les trois
   axes (phase, rôle, modèle), sans bibliothèque ni style en ligne. Un nœud lointain SHALL être plus
   petit, plus transparent et plus proche de la couleur du papier qu'un nœud proche, et de même un
-  arc lointain. *Check* : deux nœuds ensemencés à des profondeurs différentes diffèrent en rayon,
-  opacité et couleur.
+  arc lointain. Les phases vont de gauche à droite sur le sol, les rôles de l'arrière vers l'avant
+  sur le sol, et le modèle donne la hauteur. Cela remplace « le modèle en profondeur » de R-OG-63.4.
+  *Check* : deux nœuds ensemencés à des profondeurs différentes diffèrent en rayon, opacité et
+  couleur. Deux nœuds de phases de modèles différents diffèrent en hauteur.
 - R-OG-76.2 Un nœud SHALL être dessiné comme une sphère ombrée (dégradé radial) avec une ombre au
   sol et une ligne de chute vers une grille au sol. Un arc SHALL être une courbe en trois
   dimensions, dessinée du plus loin au plus proche, et SHALL garder les marques d'extrémité de la
@@ -2430,11 +2439,11 @@ Source : demande de la version v2.9.6, point 5. Cette section amende R-OG-63.4 e
 Source : demande de la version v2.9.6, point 6. Cette section amende R-OG-70.1 et R-OG-70.3.
 
 - R-OG-77.1 Une seule fonction SHALL rendre, pour chaque étape ou lien omis, sa phrase, sa preuve
-  (étape, tentative, fichier, ligne) et un lien. La liste et le détail 2D, le détail 3D et la
-  section d'analyse du run SHALL l'utiliser. La section SHALL contenir un tableau `Omitted links
-  and steps` avec les colonnes `Item`, `Phase`, `Why`, `Evidence`, et SHALL dire `Nothing was left
-  out.` quand il est vide. *Check* : un cas ensemencé montre la phrase identique sur les trois
-  surfaces.
+  (étape, tentative, fichier, ligne) et un lien. La liste 2D, le titre de chaque flèche 2D, le
+  détail 3D et la section d'analyse du run SHALL l'utiliser. La section SHALL contenir un tableau
+  `Omitted links and steps` avec les colonnes `Item`, `Phase`, `Why`, `Evidence`, et SHALL dire
+  `Nothing was left out.` quand il est vide. *Check* : un cas ensemencé montre la phrase identique
+  sur les trois surfaces.
 - R-OG-77.2 Le premier cas qui s'applique SHALL être dit, dans cet ordre :
   1. `The step <step> was never reached: the run <stopped|failed|is still running> at <step>.`
   2. `The delegation to <role> was made but failed (<outcome>).` ou `The delegation to <role> was
@@ -2445,6 +2454,10 @@ Source : demande de la version v2.9.6, point 6. Cette section amende R-OG-70.1 e
   6. `The step <step> passed with no delegation reported.`
   7. `No recorded reason: this run's own records give nothing to read this difference from.`
 
+  Le cas 6 s'applique quand aucune délégation vers <role> n'est enregistrée, même si l'étape en a
+  rapporté d'autres ; la preuve dit combien. Pour un lien « answers », « approves » ou « rejects
+  back », <role> est le rôle d'où part le lien.
+
   Une phase qui n'est pas une étape de la console (cadrage, clarification, approbation, livraison)
   se lit `The phase <phase> is not a console step: the console records no delegation for it.` Un
   lien dont tous les enregistrements ont échoué SHALL NOT être marqué utilisé sans cet échec.
@@ -2453,9 +2466,10 @@ Source : demande de la version v2.9.6, point 6. Cette section amende R-OG-70.1 e
   délégation, que l'étape n'a pas de transcript et que la tentative a commencé avant la première
   délégation enregistrée du magasin. Les tâches déclarées SHALL enregistrer les délégations comme
   une étape. *Check* : un run plus récent sans enregistrement ne reçoit pas le cas 4.
-- R-OG-77.4 La ligne « no impact » SHALL être citée mot pour mot, seulement d'une ligne portant à
-  la fois l'identifiant exact du rôle et `no impact`, dans le fichier de décisions ou de plan de ce
-  run, dans le projet de ce run. Un fichier disparu SHALL se lire `evidence no longer present`, sans
+- R-OG-77.4 La ligne « no impact » SHALL être citée telle que sa page de preuve la montre (masquée),
+  coupée après 500 caractères puis suivie de `...`, seulement d'une ligne portant à la fois
+  l'identifiant exact du rôle et `no impact`, dans le fichier de décisions ou de plan de ce run,
+  dans le projet de ce run. Un fichier disparu SHALL se lire `evidence no longer present`, sans
   lien. *Check* : une ligne nommant un autre rôle ou un identifiant plus long n'est pas citée.
 - R-OG-77.5 `?attempt=N` sur la page d'une étape SHALL montrer cette tentative. `GET
   /runs/{id}/evidence/plan` et `/evidence/decisions` SHALL montrer le fichier avec une ancre `L<n>`
@@ -2492,9 +2506,10 @@ Source : demande de la version v2.9.6, point 7. Cette section amende R-OG-12.6 e
   l'entrée de la table quand le catalogue la liste, sinon le premier du catalogue. La table seule
   s'applique seulement sans catalogue. Le modèle recommandé se lit `(recommended)`. *Check* : les
   trois cas.
-- R-OG-78.6 La carte SHALL montrer `Authentication: api_key.` (ou son mode) avec `Plan: <title>.`
-  et `Pay-as-you-go: on.` ou `Pay-as-you-go: off.` quand `vibe-app-server` les rapporte, et `not
-  reported` sinon. *Check* : un jeu d'essai avec un abonnement et un sans.
+- R-OG-78.6 La carte Mistral SHALL montrer `Authentication: api_key.` (ou son mode) avec `Plan:
+  <title>.` et `Pay-as-you-go: on.` ou `Pay-as-you-go: off.` quand `vibe-app-server` les rapporte,
+  et `not reported` sinon. Aucune autre carte ne montre de ligne `Plan:` ni `Pay-as-you-go:`.
+  *Check* : un jeu d'essai avec un abonnement et un sans.
 
 ### 79. « Tester » peut mettre à jour le client (R-OG-79)
 
@@ -2511,6 +2526,8 @@ Source : demande de la version v2.9.6, point 8. Cette section amende R-OG-8.1.
   offrir, dans cet ordre, `Cancel` (avec le focus), `Test only`, `Update and test`. Aucun chargement
   de page, « Read usage » ni autre action ne SHALL mettre à jour un client. *Check* : un client
   bouchon ne tourne qu'après `Update and test`.
+  Sans commande de mise à jour, la confirmation SHALL dire pourquoi et SHALL offrir seulement
+  `Cancel` et `Test only`.
 - R-OG-79.3 Une mise à jour SHALL être refusée tant qu'un run, une consultation ou une autre mise à
   jour est active : `An update is refused while a run, a consultation or another update is active.`
   Un lancement pendant une mise à jour SHALL être refusé : `Launch is refused while a client update
@@ -2550,6 +2567,7 @@ R-OG-20.5, R-OG-67.3 et R-OG-8.1.
   afficher : `Warning: the catalogue of <agent> (source <source>, read <date>) does not list <model>
   and could not be refreshed: <error>. The step starts.` *Check* : un bouchon dont l'actualisation
   échoue.
+  Consulter accepte alors le modèle sans afficher d'avertissement.
 - R-OG-80.4 Un refus du modèle par le client SHALL terminer l'étape sans relance, quoi que dise
   `--max-retries`. Une formulation de client que la console ne peut pas vérifier est consignée comme
   réserve. *Check* : un jeu d'essai de chaque formulation vérifiée donne une tentative.
