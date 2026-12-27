@@ -3402,6 +3402,12 @@ def map_filters(flow, runs=(), chosen=None):
 
 MAP3D_LANE_ARC = 0.18
 MAP3D_DEPTH_STEP = 1.0
+#: The light of the spheres; the stylesheet colours the stops from the theme (`R-OG-76.2`).
+MAP3D_SPHERE = ('<defs><radialGradient id="sphere3" cx="0.35" cy="0.3" r="0.75">'
+                '<stop class="shine3" offset="0"/><stop class="body3" offset="0.55"/>'
+                '<stop class="edge3" offset="1"/></radialGradient></defs>')
+MAP3D_NOTE = ("Left to right: phase. Back to front: role. Height: the model the run recorded. Drag to "
+              "turn; with the graphic focused, or with Ctrl held, the wheel zooms.")
 
 
 def map_3d(flow, classes=None, models=None, reasons=None):
@@ -3438,9 +3444,10 @@ def map_3d(flow, classes=None, models=None, reasons=None):
         lane = lanes.get(row["phase"], 0)
         lanes[row["phase"]] = lane + 1
         links.append((row, lane))
-    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="-460 -300 920 600" role="group" '
+    parts = ['<svg class="flow-3d" id="map-3d-svg" viewBox="0 0 920 600" role="group" tabindex="0" '
              'aria-label="3D view of the same flow: roles are nodes, links are arcs. Each node opens '
-             'its description." hidden>']
+             'its description. Arrows turn, plus and minus zoom, 0 resets." hidden>',
+             MAP3D_SPHERE]
     for (role, phase), count in nodes.items():
         x, y, z = point(role, phase)
         parts.append(
@@ -3448,7 +3455,7 @@ def map_3d(flow, classes=None, models=None, reasons=None):
             f'data-role="{_escape(role)}" data-phase="{_escape(phase)}" '
             f'data-x="{x:g}" data-y="{y:g}" data-z="{z:g}" '
             f'aria-label="{_escape(role)} in {_escape(phase)}, {count} link{"" if count == 1 else "s"}. '
-            'Open its description."><circle r="5"/>'
+            'Open its description."><circle class="ball3" r="5" fill="url(#sphere3)"/>'
             f'<text class="n3-name">{_escape(role)}</text></g>')
     for row, lane in links:
         overlay = (classes or {}).get(row["n"], "")
@@ -3569,7 +3576,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + (overlay_legend() if overlay is not None else "")
             + map_3d_controls(shown["phases"] if overlay is not None else None)
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
-            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}</div></section>'
+            + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons)}'
+            f'<p class="card-note" data-map3d="note" hidden>{_escape(MAP3D_NOTE)}</p></div></section>'
             '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )

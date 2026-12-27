@@ -2589,6 +2589,8 @@
    * map or list (`R-OG-69.7`). */
   var phaseOrder = [];
   var playbackLimit = null;
+  /* Set by the 3D view: a filter or a playback step changes what it draws. */
+  var redrawScene = null;
   function phaseIndexOf(name) {
     var at = phaseOrder.indexOf(name);
     return at === -1 ? Infinity : at;
@@ -2630,6 +2632,7 @@
     });
     var count = document.getElementById("map-count");
     if (count) { text(count, shown + " of " + total + " links shown."); }
+    if (redrawScene) { redrawScene(); }
   }
   /* `R-OG-64.2`: choosing a run lays its records over the declared flow; choosing none is the declared flow. */
   var mapRun = document.getElementById("map-run");
@@ -2642,14 +2645,19 @@
     if (select) { select.addEventListener("change", applyMapFilter); }
   });
 
-  /* `R-OG-63.4`: the 3D view. The page carries the coordinates of every node and link as data
-   * (the same ones the 2D map draws); this code only projects them. 2D stays the default, there is
-   * no library, and nothing moves by itself: a turn is a step the person asked for, eased over a
+  /* `R-OG-63.4`, `R-OG-76`: the 3D view. The page carries the coordinates of every node and link
+   * as data (the same ones the 2D map draws); this code only projects them: phases run left to
+   * right over a floor, roles run from the back to the front, and the height is the model. Depth is
+   * told by size, opacity and a blend toward the paper colour. 2D stays the default, there is no
+   * library and no inline style, and nothing moves by itself: a turn is asked for, eased over a
    * quarter of a second unless `prefers-reduced-motion` asks for none. */
   var scene = document.getElementById("map-3d-svg");
   if (scene) {
-    var SPACE = { x: 84, y: 22, z: 56 };
-    var HOME = { yaw: 0.35, pitch: 0.25, zoom: 1 };
+    var narrowScreen = window.matchMedia && window.matchMedia("(max-width: 40rem)").matches;
+    var SPACE = { phase: narrowScreen ? 56 : 120, role: narrowScreen ? 88 : 62, model: 110, lift: 46 };
+    var HOME = { yaw: narrowScreen ? -0.22 : -0.36, pitch: narrowScreen ? 0.9 : 0.62, zoom: 1 };
+    var CHUNKS = 6;
+    var SAMPLES = 4;
     var camera = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom };
     var sceneNodes = Array.prototype.slice.call(scene.querySelectorAll("g.n3"));
     var sceneLinks = Array.prototype.slice.call(scene.querySelectorAll("g.link3"));
@@ -2709,56 +2717,382 @@
       setPhase(phaseOrder.length - 1);
     }
 
-    var project = function (x, y, z) {
-      var px = x * SPACE.x;
-      var py = y * SPACE.y;
-      var pz = z * SPACE.z;
-      var cosYaw = Math.cos(camera.yaw);
-      var sinYaw = Math.sin(camera.yaw);
-      var rx = px * cosYaw + pz * sinYaw;
-      var rz = -px * sinYaw + pz * cosYaw;
-      var cosPitch = Math.cos(camera.pitch);
-      var sinPitch = Math.sin(camera.pitch);
-      var ry = py * cosPitch - rz * sinPitch;
-      var rz2 = py * sinPitch + rz * cosPitch;
-      var scale = 1800 / (1800 + rz2) * camera.zoom;
-      return { x: rx * scale, y: ry * scale, z: rz2, s: scale };
+    var num = function (node, name) { return parseFloat(node.getAttribute(name)); };
+    var unique = function (values) {
+      return values.filter(function (value, at) { return values.indexOf(value) === at; });
+    };
+    var clamp = function (value, low, high) { return Math.max(low, Math.min(high, value)); };
+    var fixed = function (value) { return value.toFixed(1); };
+    var shape = function (parent, name, attributes) {
+      return parent.appendChild(svgNode(parent, name, attributes));
     };
 
-    var num = function (node, name) { return parseFloat(node.getAttribute(name)); };
+    /* The extent of the scene in the units of the data: phases, roles and model levels. */
+    var spanOf = function (name) {
+      var values = sceneNodes.map(function (node) { return num(node, name); });
+      return { low: Math.min.apply(null, values), high: Math.max.apply(null, values) };
+    };
+    var phaseSpan = spanOf("data-x");
+    var roleSpan = spanOf("data-y");
+    var modelSpan = spanOf("data-z");
+    var world = function (phase, role, height) {
+      return [phase * SPACE.phase, -height, -role * SPACE.role];
+    };
+    var heightOf = function (model) { return SPACE.lift + (model - modelSpan.low) * SPACE.model; };
+    var radius = Math.max(
+      (phaseSpan.high - phaseSpan.low) * SPACE.phase,
+      (roleSpan.high - roleSpan.low) * SPACE.role, 1) / 2 + 60;
+
+    /* Turn about the vertical, then tip toward the viewer, then divide by the distance. */
+    var project = function (x, y, z) {
+      var cosYaw = Math.cos(camera.yaw);
+      var sinYaw = Math.sin(camera.yaw);
+      var rx = x * cosYaw + z * sinYaw;
+      var rz = -x * sinYaw + z * cosYaw;
+      var cosPitch = Math.cos(camera.pitch);
+      var sinPitch = Math.sin(camera.pitch);
+      var ry = y * cosPitch - rz * sinPitch;
+      var depth = y * sinPitch + rz * cosPitch;
+      var scale = 2.4 * radius / (2.4 * radius + depth);
+      return { x: rx * scale, y: ry * scale, z: depth, s: scale };
+    };
+
+    /* Six depth bands: the far ones are blended toward the paper colour by the stylesheet. */
+    var fogOf = function (depth) { return clamp((depth / radius + 1) / 2, 0, 1); };
+    var band = function (fog) { return "d" + Math.min(5, Math.floor(fog * 6)); };
+
+    var floorLayer = shape(scene, "g", { "class": "floor3", "aria-hidden": "true" });
+    var itemLayer = shape(scene, "g", { "class": "items3" });
+    var labelLayer = shape(scene, "g", { "class": "labels3", "aria-hidden": "true" });
+
+    var roleNames = unique(sceneNodes.map(function (node) { return node.getAttribute("data-role"); }));
+    var phaseNames = unique(sceneNodes.map(function (node) { return node.getAttribute("data-phase"); }));
+    var axisLabel = function (name, cssClass) {
+      var label = shape(labelLayer, "text", { "class": cssClass });
+      text(label, name);
+      return label;
+    };
+    var roleAxis = roleNames.map(function (name) {
+      var at = sceneNodes.filter(function (node) { return node.getAttribute("data-role") === name; })[0];
+      return { name: name, at: num(at, "data-y"), label: axisLabel(name, "axis3 role3") };
+    });
+    var phaseAxis = phaseNames.map(function (name) {
+      var at = sceneNodes.filter(function (node) { return node.getAttribute("data-phase") === name; })[0];
+      return { name: name, at: num(at, "data-x"), label: axisLabel(name, "axis3 phase3") };
+    });
+
+    var balls = sceneNodes.map(function (node) {
+      var label = node.querySelector("text");
+      labelLayer.appendChild(label);
+      var lit = node.querySelector("circle");
+      node.textContent = "";
+      var ball = {
+        node: node, label: label,
+        hit: shape(node, "circle", { "class": "hit3" }),
+        ball: node.appendChild(lit),
+        fog: shape(node, "circle", { "class": "fog3" }),
+        shadow: shape(floorLayer, "ellipse", { "class": "shadow3" }),
+        drop: shape(floorLayer, "line", { "class": "drop3" })
+      };
+      itemLayer.appendChild(node);
+      return ball;
+    });
+
+    var arcs = sceneLinks.map(function (link) {
+      var source = link.querySelector("path");
+      var dash = source.getAttribute("stroke-dasharray") || "";
+      link.removeChild(source);
+      var kind = link.getAttribute("class").replace("link3 ", "");
+      var chunks = [];
+      for (var i = 0; i < CHUNKS; i += 1) {
+        var path = shape(itemLayer, "path", { "class": "arc3 " + kind });
+        if (dash) { path.setAttribute("stroke-dasharray", dash); }
+        chunks.push(path);
+      }
+      var end = shape(link, "path", { "class": "end3" });
+      itemLayer.appendChild(link);
+      return { link: link, chunks: chunks, end: end, kind: link.getAttribute("data-kind") };
+    });
+
+    var floorShapes = { plate: shape(floorLayer, "path", { "class": "plate3" }), lines: [] };
+    var floorLine = function (cssClass) {
+      var line = shape(floorLayer, "path", { "class": cssClass });
+      floorShapes.lines.push(line);
+      return line;
+    };
+    roleAxis.forEach(function (axis) { axis.line = floorLine("rail3"); });
+    phaseAxis.forEach(function (axis) { axis.line = floorLine("rail3 cross3"); });
+    floorLayer.insertBefore(floorShapes.plate, floorLayer.firstChild);
+    floorShapes.lines.forEach(function (line) { floorLayer.insertBefore(line, floorShapes.plate.nextSibling); });
+
+    var edges = {
+      left: phaseSpan.low - 0.45, right: phaseSpan.high + 0.45,
+      back: roleSpan.low - 0.6, front: roleSpan.high + 0.6
+    };
+
+    /* The arch of one link: a quadratic Bezier in space, lifted by its reach and its lane. */
+    var curveOf = function (link) {
+      var a = world(num(link, "data-x1"), num(link, "data-y1"), heightOf(num(link, "data-z1")));
+      var b = world(num(link, "data-x2"), num(link, "data-y2"), heightOf(num(link, "data-z2")));
+      var lane = Math.round(num(link, "data-bulge") / 0.18) - 1;
+      var reach = Math.abs(num(link, "data-y2") - num(link, "data-y1"));
+      var side = ((lane % 5) - 2) * 0.2 * SPACE.phase;
+      var control = [(a[0] + b[0]) / 2 + side,
+        (a[1] + b[1]) / 2 - (70 + reach * 26 + (lane % 3) * 34), (a[2] + b[2]) / 2];
+      return function (t) {
+        var u = 1 - t;
+        return [0, 1, 2].map(function (i) {
+          return u * u * a[i] + 2 * u * t * control[i] + t * t * b[i];
+        });
+      };
+    };
+    arcs.forEach(function (arc) {
+      var curve = curveOf(arc.link);
+      arc.points = [];
+      for (var i = 0; i <= CHUNKS * SAMPLES; i += 1) { arc.points.push(curve(i / (CHUNKS * SAMPLES))); }
+    });
+
+    var size = function () {
+      var width = scene.clientWidth || scene.getBoundingClientRect().width || 920;
+      var height = scene.clientHeight || scene.getBoundingClientRect().height || 600;
+      scene.setAttribute("viewBox", "0 0 " + Math.round(width) + " " + Math.round(height));
+      return { width: width, height: height, narrow: width < 560 };
+    };
+
+    /* Fits everything drawn into the frame; the zoom then multiplies that fit. */
+    var fitOf = function (frame) {
+      var box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      var take = function (point) {
+        var p = project(point[0], point[1], point[2]);
+        box.l = Math.min(box.l, p.x); box.r = Math.max(box.r, p.x);
+        box.t = Math.min(box.t, p.y); box.b = Math.max(box.b, p.y);
+      };
+      [edges.left, edges.right].forEach(function (x) {
+        [edges.back, edges.front].forEach(function (y) { take(world(x, y, 0)); });
+      });
+      arcs.forEach(function (arc) { arc.points.forEach(take); });
+      var pad = frame.narrow ? { l: 86, r: 16, t: 14, b: 58 } : { l: 124, r: 30, t: 24, b: 40 };
+      var k = Math.min((frame.width - pad.l - pad.r) / Math.max(1, box.r - box.l),
+        (frame.height - pad.t - pad.b) / Math.max(1, box.b - box.t));
+      var cx = pad.l + (frame.width - pad.l - pad.r) / 2;
+      var cy = pad.t + (frame.height - pad.t - pad.b) / 2;
+      var zoom = k * camera.zoom;
+      return function (point) {
+        var p = project(point[0], point[1], point[2]);
+        return { x: cx + (p.x - (box.l + box.r) / 2) * zoom, y: cy + (p.y - (box.t + box.b) / 2) * zoom,
+          z: p.z, s: p.s };
+      };
+    };
+
+    var pathOf = function (points) {
+      return points.map(function (p, i) { return (i ? "L" : "M") + fixed(p.x) + " " + fixed(p.y); }).join(" ");
+    };
+
+    /* The end marks of the 2D map, turned along the arc where it meets its node. */
+    var endMark = function (kind, at, from, back, scale) {
+      var dx = at.x - from.x;
+      var dy = at.y - from.y;
+      var length = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ux = dx / length;
+      var uy = dy / length;
+      var spot = function (along, across) {
+        var x = at.x - ux * (back + along * scale) - uy * across * scale;
+        var y = at.y - uy * (back + along * scale) + ux * across * scale;
+        return fixed(x) + " " + fixed(y);
+      };
+      if (kind === "consults") {
+        var r = 4 * scale;
+        var x = at.x - ux * (back + r);
+        var y = at.y - uy * (back + r);
+        return "M" + fixed(x - r) + " " + fixed(y) + "a" + fixed(r) + " " + fixed(r) + " 0 1 0 " +
+          fixed(2 * r) + " 0a" + fixed(r) + " " + fixed(r) + " 0 1 0 " + fixed(-2 * r) + " 0";
+      }
+      if (kind === "approves") {
+        return "M" + spot(10, -5) + "L" + spot(4, 0) + "M" + spot(4, 0) + "L" + spot(1, -9);
+      }
+      if (kind === "rejects back") {
+        return "M" + spot(0, -4) + "L" + spot(8, 4) + "M" + spot(0, 4) + "L" + spot(8, -4);
+      }
+      return "M" + spot(9, -4.5) + "L" + spot(0, 0) + "L" + spot(9, 4.5) + "Z";
+    };
+
+    /* The phase playback stands at, when it holds something back. */
+    var replayed = function () {
+      return playbackLimit === null || playbackLimit >= phaseOrder.length - 1 ? "" : phaseOrder[playbackLimit];
+    };
+
+    var overlaps = function (a, b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; };
+    var lastDraw = null;
+
+    /* Labels are never faded; of two that would overlap one is hidden, except the focused one. */
+    var layoutLabels = function () {
+      if (!lastDraw) { return; }
+      var frame = lastDraw.frame;
+      var placed = [];
+      var put = function (label, x, y, anchor, force) {
+        label.removeAttribute("hidden");
+        var width = (label.getComputedTextLength ? label.getComputedTextLength() : 0) ||
+          label.textContent.length * 7;
+        var left = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
+        left = clamp(left, 4, Math.max(4, frame.width - width - 4));
+        var base = clamp(y, 14, frame.height - 5);
+        var box = { l: left - 2, r: left + width + 2, t: base - 12, b: base + 4 };
+        if (!force && placed.some(function (other) { return overlaps(box, other); })) {
+          label.setAttribute("hidden", "");
+          return false;
+        }
+        placed.push(box);
+        label.setAttribute("x", fixed(left));
+        label.setAttribute("y", fixed(base));
+        return true;
+      };
+      var named = {};
+      balls.forEach(function (item) {
+        item.label.setAttribute("hidden", "");
+        var active = item.node === document.activeElement || item.hover;
+        if (active && !item.node.hasAttribute("hidden")) {
+          put(item.label, item.at.x, item.at.y - item.r - 6, "middle", true);
+          item.label.textContent = item.node.getAttribute("data-role") + ", " +
+            item.node.getAttribute("data-phase");
+          put(item.label, item.at.x, item.at.y - item.r - 6, "middle", true);
+        } else {
+          item.label.textContent = item.node.getAttribute("data-role");
+        }
+      });
+      /* The phase names run along the edge of the floor that is lower on screen. */
+      var phaseSide = lastDraw.map(world(0, edges.front, 0)).y >= lastDraw.map(world(0, edges.back, 0)).y
+        ? edges.front : edges.back;
+      var current = replayed();
+      var phaseSpots = phaseAxis.map(function (axis) {
+        return { axis: axis, p: lastDraw.map(world(axis.at, phaseSide, 0)) };
+      }).sort(function (a, b) {
+        return (b.axis.name === current) - (a.axis.name === current) || a.p.z - b.p.z;
+      });
+      phaseSpots.forEach(function (spot) {
+        spot.axis.label.setAttribute("data-current", spot.axis.name === current ? "true" : "false");
+        /* A second line where the first is taken keeps more names on a narrow frame. */
+        if (!put(spot.axis.label, spot.p.x, spot.p.y + 15, "middle") &&
+            !put(spot.axis.label, spot.p.x, spot.p.y + 31, "middle")) {
+          put(spot.axis.label, spot.p.x, spot.p.y + 47, "middle");
+        }
+      });
+      roleAxis.map(function (axis) {
+        var a = lastDraw.map(world(edges.left, axis.at, 0));
+        var b = lastDraw.map(world(edges.right, axis.at, 0));
+        return { axis: axis, p: a.x <= b.x ? a : b };
+      }).sort(function (a, b) { return a.p.z - b.p.z; }).forEach(function (spot) {
+        named[spot.axis.name] = put(spot.axis.label, spot.p.x - 6, spot.p.y + 4, "end");
+      });
+      /* A role whose rail name found no room is named beside one of its spheres. */
+      balls.slice().sort(function (a, b) { return a.at.z - b.at.z; }).forEach(function (item) {
+        var role = item.node.getAttribute("data-role");
+        if (!named[role] && !item.node.hasAttribute("hidden") && item.label.hasAttribute("hidden")) {
+          named[role] = put(item.label, item.at.x + item.r + 4, item.at.y + 4, "start");
+        }
+      });
+    };
 
     var drawScene = function () {
+      var frame = size();
+      var map = fitOf(frame);
       var ordered = [];
-      sceneNodes.forEach(function (node) {
-        var p = project(num(node, "data-x"), num(node, "data-y"), num(node, "data-z"));
-        node.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
-        node.firstChild.setAttribute("r", (5 * p.s).toFixed(1));
-        var label = node.lastChild;
-        label.setAttribute("x", (8 * p.s).toFixed(1));
-        label.setAttribute("y", (3 * p.s).toFixed(1));
-        label.setAttribute("font-size", (10 * p.s).toFixed(1));
-        ordered.push({ node: node, z: p.z });
+      lastDraw = { frame: frame, map: map };
+
+      var corners = [[edges.left, edges.back], [edges.right, edges.back],
+        [edges.right, edges.front], [edges.left, edges.front]].map(function (c) {
+          return map(world(c[0], c[1], 0));
+        });
+      floorShapes.plate.setAttribute("d", pathOf(corners) + "Z");
+      roleAxis.forEach(function (axis) {
+        axis.line.setAttribute("d", pathOf([map(world(edges.left, axis.at, 0)),
+          map(world(edges.right, axis.at, 0))]));
       });
-      sceneLinks.forEach(function (link) {
-        var a = project(num(link, "data-x1"), num(link, "data-y1"), num(link, "data-z1"));
-        var b = project(num(link, "data-x2"), num(link, "data-y2"), num(link, "data-z2"));
-        var bulge = num(link, "data-bulge");
-        var c = project((num(link, "data-x1") + num(link, "data-x2")) / 2,
-          (num(link, "data-y1") + num(link, "data-y2")) / 2,
-          (num(link, "data-z1") + num(link, "data-z2")) / 2 + bulge);
-        var path = link.querySelector("path");
-        path.setAttribute("d", "M" + a.x.toFixed(1) + " " + a.y.toFixed(1) + " Q" + c.x.toFixed(1) +
-          " " + c.y.toFixed(1) + " " + b.x.toFixed(1) + " " + b.y.toFixed(1));
-        var mid = { x: 0.25 * a.x + 0.5 * c.x + 0.25 * b.x, y: 0.25 * a.y + 0.5 * c.y + 0.25 * b.y };
+      var current = replayed();
+      phaseAxis.forEach(function (axis) {
+        axis.line.setAttribute("d", pathOf([map(world(axis.at, edges.back, 0)),
+          map(world(axis.at, edges.front, 0))]));
+        axis.line.setAttribute("data-current", axis.name === current ? "true" : "false");
+      });
+
+      var small = frame.narrow ? 0.7 : 1;
+      balls.forEach(function (item) {
+        var node = item.node;
+        var phase = num(node, "data-x");
+        var role = num(node, "data-y");
+        var p = map(world(phase, role, heightOf(num(node, "data-z"))));
+        var floor = map(world(phase, role, 0));
+        var fog = fogOf(p.z);
+        var r = clamp(9 * Math.pow(p.s, 2.2) * small * Math.sqrt(camera.zoom), 4.5, 18);
+        item.at = p;
+        item.r = r;
+        [item.ball, item.fog].forEach(function (circle) {
+          circle.setAttribute("cx", fixed(p.x));
+          circle.setAttribute("cy", fixed(p.y));
+          circle.setAttribute("r", fixed(r));
+        });
+        item.hit.setAttribute("cx", fixed(p.x));
+        item.hit.setAttribute("cy", fixed(p.y));
+        item.hit.setAttribute("r", fixed(Math.max(12, r)));
+        item.ball.setAttribute("opacity", (1 - 0.25 * fog).toFixed(2));
+        item.fog.setAttribute("opacity", (0.62 * fog).toFixed(2));
+        item.shadow.setAttribute("cx", fixed(floor.x));
+        item.shadow.setAttribute("cy", fixed(floor.y));
+        item.shadow.setAttribute("rx", fixed(r * 1.1));
+        item.shadow.setAttribute("ry", fixed(r * 0.45));
+        item.shadow.setAttribute("opacity", (0.3 - 0.2 * fog).toFixed(2));
+        item.drop.setAttribute("x1", fixed(p.x));
+        item.drop.setAttribute("y1", fixed(p.y));
+        item.drop.setAttribute("x2", fixed(floor.x));
+        item.drop.setAttribute("y2", fixed(floor.y));
+        item.drop.setAttribute("opacity", (0.8 - 0.55 * fog).toFixed(2));
+        [item.shadow, item.drop].forEach(function (mark) {
+          mark.toggleAttribute("hidden", node.hasAttribute("hidden"));
+        });
+        ordered.push({ node: node, z: p.z - 1 });
+      });
+
+      arcs.forEach(function (arc) {
+        var link = arc.link;
+        var hidden = link.hasAttribute("hidden");
+        var used = link.classList.contains("used");
+        var points = arc.points.map(map);
+        var run = 0;
+        arc.chunks.forEach(function (path, index) {
+          var part = points.slice(index * SAMPLES, (index + 1) * SAMPLES + 1);
+          var middle = part[SAMPLES / 2];
+          var fog = fogOf(middle.z);
+          path.setAttribute("d", pathOf(part));
+          path.setAttribute("class", "arc3 " + link.getAttribute("class").replace("link3 ", "") + " " + band(fog));
+          path.setAttribute("stroke-width", fixed(2.4 * (1.35 - 0.6 * fog) * (used ? 1.6 : 1) * small));
+          path.setAttribute("opacity", ((link.classList.contains("unused") ? 0.45 : 0.95) * (1 - 0.3 * fog)).toFixed(2));
+          path.setAttribute("stroke-dashoffset", fixed(run));
+          path.toggleAttribute("hidden", hidden);
+          for (var i = 1; i < part.length; i += 1) {
+            run += Math.sqrt(Math.pow(part[i].x - part[i - 1].x, 2) + Math.pow(part[i].y - part[i - 1].y, 2));
+          }
+          ordered.push({ node: path, z: middle.z });
+        });
+        var last = points.length - 1;
+        var tip = points[last];
+        var fog = fogOf(tip.z);
+        var toRole = clamp(9 * Math.pow(tip.s, 2.2) * small, 4.5, 18);
+        arc.end.setAttribute("d", endMark(arc.kind, tip, points[last - 3], toRole, (1.25 - 0.5 * fog) * small));
+        arc.end.setAttribute("class", "end3 " + (arc.kind === "approves" || arc.kind === "rejects back" ? "open3 " : "") + band(fog));
+        var mid = points[Math.floor(last / 2)];
         var ring = link.querySelector(".ring3");
-        if (ring) { ring.setAttribute("cx", mid.x.toFixed(1)); ring.setAttribute("cy", mid.y.toFixed(1)); }
+        if (ring) { ring.setAttribute("cx", fixed(mid.x)); ring.setAttribute("cy", fixed(mid.y)); }
         var box = link.querySelector(".box3");
-        if (box) { box.setAttribute("x", (mid.x - 6).toFixed(1)); box.setAttribute("y", (mid.y - 6).toFixed(1)); }
-        ordered.push({ node: link, z: (a.z + b.z) / 2 + 0.5 });
+        if (box) { box.setAttribute("x", fixed(mid.x - 6)); box.setAttribute("y", fixed(mid.y - 6)); }
+        ordered.push({ node: link, z: tip.z - 0.5 });
       });
-      /* Far to near, so a near node is drawn over a far one. */
+      /* Far to near, so a near thing is drawn over a far one; moving a node would drop its focus. */
+      var focused = document.activeElement;
       ordered.sort(function (left, right) { return right.z - left.z; });
-      ordered.forEach(function (item) { scene.appendChild(item.node); });
+      ordered.forEach(function (item) { itemLayer.appendChild(item.node); });
+      if (focused && itemLayer.contains(focused) && document.activeElement !== focused) {
+        focused.focus({ preventScroll: true });
+      }
+      layoutLabels();
     };
 
     var tween = null;
@@ -2787,8 +3121,8 @@
     var nudge = function (change) {
       moveCamera({
         yaw: camera.yaw + (change.yaw || 0),
-        pitch: Math.max(-1.2, Math.min(1.2, camera.pitch + (change.pitch || 0))),
-        zoom: Math.max(0.5, Math.min(3, camera.zoom * (change.zoom || 1)))
+        pitch: clamp(camera.pitch + (change.pitch || 0), 0.08, 1.45),
+        zoom: clamp(camera.zoom * (change.zoom || 1), 0.5, 4)
       });
     };
 
@@ -2801,11 +3135,14 @@
       scene.toggleAttribute("hidden", !on);
       Array.prototype.forEach.call(document.querySelectorAll("[data-map3d]:not([data-map3d=view])"),
         function (button) { button.hidden = !on; });
+      var card = scene.closest(".card-map");
+      if (card) { card.setAttribute("data-view", on ? "3d" : "2d"); }
+      redrawScene = on ? drawScene : null;
       var button3 = document.getElementById("view-3d");
       var button2 = document.getElementById("view-2d");
       if (button3) { button3.setAttribute("aria-pressed", on ? "true" : "false"); }
       if (button2) { button2.setAttribute("aria-pressed", on ? "false" : "true"); }
-      if (on) { drawScene(); applyMapFilter(); }
+      if (on) { applyMapFilter(); }
     };
 
     var bind = function (id, action) {
@@ -2853,10 +3190,102 @@
       detail.appendChild(list);
       detail.hidden = false;
     };
+    /* `R-OG-76.4`: drag to turn (a tap stays a tap), pinch or a focused or Ctrl wheel to zoom,
+     * and the keyboard. A vertical swipe is left to the page (`touch-action: pan-y`). */
+    var pointers = {};
+    var drag = null;
+    var dragged = false;
+    var spread = function () {
+      var ids = Object.keys(pointers);
+      return Math.hypot(pointers[ids[0]].x - pointers[ids[1]].x, pointers[ids[0]].y - pointers[ids[1]].y);
+    };
+    var turnBy = function (yaw, pitch, zoom) {
+      if (tween) { window.cancelAnimationFrame(tween); tween = null; }
+      camera.yaw += yaw;
+      camera.pitch = clamp(camera.pitch + pitch, 0.08, 1.45);
+      camera.zoom = clamp(camera.zoom * zoom, 0.5, 4);
+      drawScene();
+    };
+    scene.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) { return; }
+      pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+      var count = Object.keys(pointers).length;
+      drag = count === 1
+        ? { x: event.clientX, y: event.clientY, turning: false }
+        : { pinch: spread() };
+      dragged = count > 1;
+    });
+    scene.addEventListener("pointermove", function (event) {
+      var last = pointers[event.pointerId];
+      if (!last || !drag) { return; }
+      var dx = event.clientX - last.x;
+      var dy = event.clientY - last.y;
+      if (drag.pinch !== undefined) {
+        last.x = event.clientX;
+        last.y = event.clientY;
+        var now = spread();
+        if (drag.pinch > 0 && now > 0) { turnBy(0, 0, now / drag.pinch); drag.pinch = now; }
+        return;
+      }
+      if (!drag.turning) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) { return; }
+        drag.turning = true;
+        dragged = true;
+        scene.setPointerCapture(event.pointerId);
+      }
+      last.x = event.clientX;
+      last.y = event.clientY;
+      turnBy(-dx * 0.008, event.pointerType === "touch" ? 0 : dy * 0.006, 1);
+    });
+    var release = function (event) {
+      delete pointers[event.pointerId];
+      drag = null;
+    };
+    scene.addEventListener("pointerup", release);
+    scene.addEventListener("pointercancel", release);
+    scene.addEventListener("wheel", function (event) {
+      if (!event.ctrlKey && !scene.contains(document.activeElement)) { return; }
+      event.preventDefault();
+      turnBy(0, 0, Math.exp(-clamp(event.deltaY, -100, 100) * 0.002));
+    }, { passive: false });
+    scene.addEventListener("keydown", function (event) {
+      var moves = {
+        ArrowLeft: { yaw: -0.2 }, ArrowRight: { yaw: 0.2 }, ArrowUp: { pitch: 0.12 },
+        ArrowDown: { pitch: -0.12 }, "+": { zoom: 1.25 }, "=": { zoom: 1.25 }, "-": { zoom: 0.8 }
+      };
+      if (event.ctrlKey || event.metaKey || event.altKey) { return; }
+      if (moves[event.key]) {
+        nudge(moves[event.key]);
+      } else if (event.key === "0") {
+        moveCamera(HOME);
+      } else if (event.key === "Escape") {
+        var detail = document.getElementById("node-detail");
+        if (detail) { detail.hidden = true; }
+        Array.prototype.forEach.call(document.querySelectorAll("tr.link[data-focus]"),
+          function (row) { row.removeAttribute("data-focus"); });
+        scene.focus({ preventScroll: true });
+        layoutLabels();
+      } else {
+        return;
+      }
+      event.preventDefault();
+    });
+    scene.addEventListener("focusin", layoutLabels);
+    scene.addEventListener("focusout", function () { window.setTimeout(layoutLabels, 0); });
+    balls.forEach(function (item) {
+      item.node.addEventListener("pointerenter", function () { item.hover = true; layoutLabels(); });
+      item.node.addEventListener("pointerleave", function () { item.hover = false; layoutLabels(); });
+    });
+    window.addEventListener("resize", function () { if (redrawScene) { drawScene(); } });
+
+    /* The detail opens under the graphic, so a tap does not push the graphic away. */
+    var detailBox = document.getElementById("node-detail");
+    if (detailBox) { scene.parentNode.insertBefore(detailBox, scene.nextSibling); }
+
     /* `/map#3d` opens the 3D view directly; any other address keeps the 2D map. */
     if (window.location.hash === "#3d") { show3d(true); }
     sceneNodes.forEach(function (node) {
-      node.addEventListener("click", function () { describeNode(node); });
+      node.addEventListener("click", function () { if (!dragged) { describeNode(node); } });
       node.addEventListener("keydown", function (event) {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();

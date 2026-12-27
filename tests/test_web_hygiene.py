@@ -368,13 +368,14 @@ class ScriptDisciplineTests(unittest.TestCase):
                 self.assertNotIn(forbidden, SCRIPT)
 
     def test_the_refresh_moves_no_focus(self):
-        """`.focus(` belongs to the confirmation, which must return it (`R-OG-8.1`)."""
+        """`.focus(` belongs to the confirmation, which must return it (`R-OG-8.1`), and to the
+        3D view, which keeps the focus of a node it redraws and takes it on Esc (`R-OG-76.4`)."""
 
         refresh = SCRIPT.split("function refresh()", 1)[1].split("function start()", 1)[0]
         self.assertNotIn(".focus(", refresh)
         self.assertIn("trigger.focus();", SCRIPT)
         self.assertIn("cancel.focus();", SCRIPT, "the safe choice takes the focus")
-        self.assertEqual(SCRIPT.count(".focus("), 3)
+        self.assertEqual(SCRIPT.count(".focus("), 5)
 
 
 class ServedMarkupTests(unittest.TestCase):

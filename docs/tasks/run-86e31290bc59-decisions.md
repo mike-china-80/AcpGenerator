@@ -149,3 +149,15 @@ Reservations (owner; reopen condition):
   for each of them (developer; a misleading quote is seen).
 - RS-28. The 2D map has no click detail: its sentence is in the arrow's title and in the list
   (ux_analyst; an operator request).
+
+## L8 decisions and reservations (developer)
+
+- The floor holds phase (left to right) and role (back to front); height is the model. The plan put
+  roles vertical: with one model per run that is a flat sheet, which the operator rejected.
+- The view is refitted to the frame at every draw, so a turn never leaves the drawing out of it.
+- `test_web_hygiene` now counts five `.focus(` calls (two are the 3D view's), and the map test of the
+  640 px hide rule now asserts it is gone (`R-OG-76.6`).
+- RS-29. On a phone a far turn makes the drawing small (developer; an operator request).
+- RS-30. The 3D behaviour in the browser has no test in the suite, which has no browser driver
+  (tester; a 3D regression is seen).
+
