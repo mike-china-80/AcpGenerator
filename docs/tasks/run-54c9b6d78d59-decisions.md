@@ -26,3 +26,42 @@
 
 - Question: Does every increment of the operator request map to a declared acp-tasks task, are waves/shared-files consistent, are there unresolved conflicts, do UX/UI consultations match scope, and is any required-role gap or ok=false trigger present?
   Answer: All increments map (one gap found: the full-suite test rule had no owner; fixed with VERIFY-full-suite). Dependencies and shared-file table are consistent wave-by-wave. No unresolved conflicts; the 10 decisions-file answers match D-1..D-10. UX/UI scope fit confirmed. No required-role gap; nothing forces ok=false in dev. Verdict: accept with the two corrections now applied.
+
+## Open decisions recorded during implement (phase dev — nothing blocks)
+
+### From G1-delivery-env (subagent report)
+
+- **OD-1**: Whether `LAUNCH_ENV_KEYS` (bridge.py) should gain `USERPROFILE` on Windows.
+  **Choice taken**: derive `HOME` from `USERPROFILE` instead, keeping R-OG-83.1's "exactly the
+  closed allowlist" literally true. **Reason**: the spec pins the allowlist; adding a key would
+  need a spec change. **Question for the operator**: should `USERPROFILE` be added to the
+  allowlist in a future spec clause?
+- **OD-2**: The v2.9.6 root cause (missing `HOME` on Windows) is inferred from the symptom, not
+  proven from run logs. **Reservation**: owner ITSO, reopen condition: if the delivery fails again
+  with a credential error after this fix.
+- **OD-3 (finding)**: `tests/test_release_docs.py::test_the_release_version_did_not_move`
+  hard-codes `v2.9.6` and fails against the spec's `v2.9.7` first row. **Reservation**: owner
+  DOC-release, reopen condition: when that test file is updated.
+
+### From P1-plan-gate (subagent report)
+
+- **OD-4**: The spec pins no machine-readable marker for "several increments" or "names the shared
+  serial file"; the console reads task-id headings and the `shared (serial) file` phrase.
+  **Choice taken**: prose heuristics documented in the prompts and role profiles.
+  **Question for the operator**: should the spec specialist pin an exact marker (e.g. a
+  `serial-file:` line) in a future clause?
+- **OD-5 (finding)**: Pre-existing full-suite failures (stale carrier figures, frozen `v2.9.6`
+  version tests in `test_release_docs.py`). **Reservation**: owner VERIFY-full-suite /
+  DOC-release, reopen condition: at integration review.
+
+### From the primary thread (implement session)
+
+- **OD-6**: Item 4 (WebGL2 3D view, R-OG-84) was not implemented in this session. The spec clauses
+  are written; the v2.9.6 SVG 3D view remains. **Choice taken**: defer W2, document as a
+  limitation in the release notes. **Reason**: the WebGL2 rework is a very large change (est.
+  2000+ lines of JavaScript) and the session context was exhausted after delivering items 1–3 and
+  the supporting infrastructure. **Question for the operator**: schedule W2 as a dedicated follow-up
+  run?
+- **OD-7**: Windows test suite and browser screenshots were not run (WSL-only environment).
+  **Choice taken**: report as "not run" rather than claim success. **Reservation**: owner
+  VERIFY-full-suite, reopen condition: when a Windows environment is available.
