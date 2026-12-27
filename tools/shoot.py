@@ -26,6 +26,7 @@ import base64
 import http.server
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -64,7 +65,7 @@ def find_browser():
 
 
 def file_name(page, theme, width):
-    slug = page.strip("/").replace("/", "-") or "runs"
+    slug = re.sub(r'[/?*:"<>|\\]+', "-", page.strip("/")) or "runs"
     return f"{slug}-{theme}-{width}.png"
 
 

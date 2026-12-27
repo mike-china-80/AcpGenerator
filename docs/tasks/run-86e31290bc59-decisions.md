@@ -203,3 +203,13 @@ F3). Recorded:
 - RS-40. A model name with one trailing newline passes `CHOICE_PATTERN` (developer; before v2.9.6).
 - RS-41. Specification notes for the next write: `R-OG-63.4` has no inline amendment note; `R-OG-73.9`
   sits in the Ollama section; case 6 of `R-OG-77.2` reads oddly when other roles were reported.
+
+## L10 last sweep (developer)
+
+- RS-42. The Runs list (`/`) scrolls sideways at 768 px and prints its dates one character per line.
+  `main` does the same (both measured 843 px in 768). Not changed: older than this release. Question to
+  the operator: fix in the next release, or now? (developer; the operator asks).
+- RS-43. Consult scrolls sideways at 320 and 390 px (its table of consultations, 445 px), as on `main`.
+  Not changed, same question (developer; the operator asks).
+- RS-44. The narrowed password pattern keeps what follows `@` when it reads as a version, so a password
+  before a host written as one to three numbers is shown (ITSO-2, ITSO-3; no real proxy is so named).

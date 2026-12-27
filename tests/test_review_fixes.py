@@ -140,5 +140,17 @@ class RegisterTests(unittest.TestCase):
             self.assertEqual(projects.load(directory), ["a"])
 
 
+class ShootNameTests(unittest.TestCase):
+    """A page with a query gets a file name every host accepts."""
+
+    def test_a_query_page_has_a_legal_file_name(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+        import shoot
+
+        self.assertEqual(shoot.file_name("/map?run={run}#3d", "dark", 390),
+                         "map-run={run}#3d-dark-390.png")
+        self.assertEqual(shoot.file_name("/", "system", 768), "runs-system-768.png")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1931,7 +1931,10 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 .flow-list tr[hidden] { display: none; }
 @media (max-width: 40rem) {
   .map-2d, .card-map .legend { display: none; }
-  /* The list is the phone's map: one line per link, "phase: from kind to". */
+}
+/* The list stacks below 80rem: its five columns and the reason do not fit a narrower screen. */
+@media (max-width: 79.99rem) {
+  /* One line per link, "phase: from kind to": the phone's map. */
   .flow-list thead, .flow-list td:nth-child(5) { display: none; }
   .flow-list, .flow-list tbody { display: block; }
   .flow-list tr { display: block; padding: 0.4rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
@@ -1949,7 +1952,10 @@ button[data-destructive] { border-color: var(--danger, #b3261e); color: var(--da
 /* v2.9.6 (R-OG-77): an omitted row says why in words, so it is not faded. */
 .flow-list td.why, table.omissions td[data-field="omission-why"] { overflow-wrap: anywhere; }
 @media (min-width: 40.01rem) {
-  .flow-list td:not(.why), table.omissions td[data-label="Phase"] { overflow-wrap: normal; word-break: normal; }
+  table.omissions td[data-label="Phase"] { overflow-wrap: normal; word-break: normal; }
+}
+@media (min-width: 80rem) {
+  .flow-list td:not(.why) { overflow-wrap: normal; word-break: normal; }
   .flow-list td.why { min-inline-size: 18rem; }
 }
 .evidence-detail { font-size: 0.9em; }
