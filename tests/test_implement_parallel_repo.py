@@ -196,7 +196,7 @@ class ImplementationRepoTests(unittest.TestCase):
         scratch = Scratch(self, tasks)
         stubs = StubBackends(developer_behaviour({
             "A": {"shared.txt": "from a\n"}, "B": {"shared.txt": "from b\n"},
-        }))
+        }), barrier=threading.Barrier(2))  # both branch before either merges, else no conflict
         status, result, _ = self.run_tasks(scratch, stubs, conflict=lambda p, q: project_lead_resolves(p, q))
         self.assertEqual(status, "passed", result)
         self.assertEqual((scratch.workspace / "shared.txt").read_text(encoding="utf-8"), "a and b\n")
@@ -211,7 +211,7 @@ class ImplementationRepoTests(unittest.TestCase):
         scratch = Scratch(self, tasks)
         stubs = StubBackends(developer_behaviour({
             "A": {"shared.txt": "from a\n"}, "B": {"shared.txt": "from b\n"},
-        }))
+        }), barrier=threading.Barrier(2))  # both branch before either merges, else no conflict
         status, result, _ = self.run_tasks(
             scratch, stubs, conflict=lambda p, q: ("failed", "I cannot decide"))
         self.assertEqual(status, "failed")

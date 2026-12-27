@@ -201,12 +201,12 @@ class BaselineTests(unittest.TestCase):
                     record_turn=lambda t: None)
         return status
 
-    def vibe_status(self, *arguments, give_up_after=15.0):
+    def vibe_status(self, *arguments, give_up_after=25.0):
         started = monotonic()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
             agent = backends.VibeAcp(
                 Path(scratch), command=[sys.executable, "-c", ACP_SERVER, *arguments],
-                idle_limit=3)
+                idle_limit=5)  # the command (1 s to 9 s) spans the first check, whatever the scan costs
             with agent:
                 session = agent.start_or_resume(None, write=False)
                 status, _ = agent.run(
