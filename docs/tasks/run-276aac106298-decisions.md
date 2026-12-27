@@ -142,7 +142,7 @@ Visual design for the delivery-failed display delivered. Key points folded into 
 
 ### Corruption repairs (team_lead ruling, approved)
 - Repairs 1-2: both Request copies read "the non-secret ***REDACTED*** Windows git needs"; restored to the operator's verbatim "the non-secret variables Windows git needs" in the emitted plan.
-- Repairs 3-4: "8 ta***REDACTED*** sections" restored to "8 task sections" (this file's Q2 answer above, and the plan's consultations table row for team_lead round 2).
+- Repairs 3-4: "8 ta***REDACTED*** sections" restored to "8 task sections" (this file's Q2 answer above, and the plan's consultations table row for team_lead round 3 (attribution corrected in round 4; on disk the corrupted row is the round-3 row, the round-2 row reads clean).
 - Root cause recorded: the transcript masking token (***REDACTED***, the REDACTED constant used in transcripts.py) leaked into carrier documents through a misfired redaction pass — the recurring carrier-defect class. Emission-time re-check required (R11/C10).
 
 ### Corrections applied at emission (round 3)
@@ -174,3 +174,24 @@ Visual design for the delivery-failed display delivered. Key points folded into 
   Answer: PASS on S0-spec/T3/T4/T5/T6/T7; two non-blocking follow-ups recorded as C13 (tests/test_web_journeys.py at T7) and C14 (flow-note authorship: documentalist writes, ux reviews).
 - Question: ui_designer: do the recorded ui contributions match the task scope, and what gaps remain?
   Answer: PASS; Q3 pin-ALL satisfied (83.7-83.9, 85.1-85.10, 86.1-86.13, 87.1-87.8); three minor observations recorded as C15 (full-range citations), UR-1 (wave-3 content by ID only, owner spec_specialist) and UR-2 (contrast values unattached, owner ui_designer).
+
+## Plan-review round 4 (this step; read-only review with team_lead, ux_analyst, ui_designer)
+
+### Consultations this round (subagents tl-review-r4, ux-scope-r4, uid-scope-r4; each read AGENTS.md and its own agents/<id>.md first; strictly read-only, no file writes, no git, no test runs)
+- team_lead (tl-review-r4): PASS with findings. R-OG-81.2 structure recomputed independently from disk: exactly one acp-tasks block, 8 entries each with id/depends_on/files, all deps resolve, no cycles, all 8 prose sections headed by their task id, all 10 multi-task shared files named in the Shared files section with exactly matching task sets, serial order enforced by depends_on reachability, T1 parallel T2 disjoint. Reconnaissance spot-check PASS (delivery.py :78/:98-121/:422/:438, bridge.py LAUNCH_ENV_KEYS :222 value matches, spec section lines incl. highest existing section 84, pins.py values, RUN_FIELDS omits delivery_error and project). Ruled: the four corruption repairs APPROVED (restore the operator's verbatim "variables" in both Request copies; "task sections" in the consultations table) and narration-free emission — discharges R11/C10 at emission, re-check at approval. No material gap remains before emission. Record-hygiene note: one corrupted artifact had been attributed to the plan's round-2 consultations row; on disk it is the round-3 row — attribution corrected in the Corruption repairs section above.
+- ux_analyst (ux-scope-r4): PASS. UX-affecting tasks confirmed as S0-spec, T3, T4, T5, T6, T7; T1/T2 correctly carry no ux contribution (internal behavior only, AGENTS.md no-design-impact class); no recorded ux contribution lies outside task/spec coverage; friction log F1-F5 each mapped to a task; the recovery flow's clearing step is existing behavior (clear_delivery_error), needs no task coverage. Two low observations restated: OBS-1 (T4/T5/T6 ux coverage rests on the wave-1 record, closed by C7/C8 with reopen at T7) and OBS-2 (C14 flow-note authorship deviates from agents/ux_analyst.md section 4 — confirm at plan approval).
+- ui_designer (uid-scope-r4): PASS with minor observations. Q3 pin-ALL verified satisfied in S0-spec (34 finding IDs enumerated: 83.7-83.9, 85.1-85.10, 86.1-86.13, 87.1-87.8); per-task design content carried by T3/T4/T5/T6; T1/T2/T7 correctly carry no ui contribution. New findings: UR-1 extended — the by-ID-only verifiability also applies to wave-3 R-OG-85.1-85.10, so UR-1's reopen condition now names sections 85, 86 and 87 (owner spec_specialist, reopen at the S0-spec commit); UR-3 opened — ui post-implementation review is named only for T4 (C6) while T3, T5 and T6 also carry ui design contracts (owner team_lead, reopen at task assignment). The corrupted plan-file artifacts it flagged fall under R11/C10 and were covered by the team_lead emission ruling.
+
+### Rulings applied at emission (this step)
+- The emitted plan restores the operator's verbatim request text ("variables" in the Request section) and "task sections" in the consultations table; the session-narration block is stripped (R11/C10 discharged at emission, re-check at approval).
+- UR-1 reopen condition extended to sections 85/86/87; UR-3 opened as above.
+- Emission hygiene: the literal transcript masking token is not reproduced in the emitted plan; the repair record refers to it by description only.
+
+## Questions to the Project Lead: plan-review
+
+- Question: team_lead: does the draft pass R-OG-81.2, do the Reconnaissance citations hold, are the corruption repairs and narration-free emission approved, and is any material gap left?
+  Answer: PASS on structure (recomputed independently from disk: one acp-tasks block, 8 entries, 8 ta***REDACTED*** sections, all 10 shared files named with matching task sets, serial order holds, T1 parallel T2 disjoint) and on citations; all four repairs approved (restore verbatim 'variables' and 'task sections'); narration-free emission discharges R11/C10 at emission; no material gap before emission.
+- Question: ux_analyst: do the recorded ux contributions or no-impact findings match the task scope?
+  Answer: PASS: UX-affecting tasks are S0-spec/T3/T4/T5/T6/T7; T1/T2 correctly carry no ux contribution; no recorded contribution outside task/spec coverage; friction log F1-F5 each mapped; two low observations restated (OBS-1 closed by C7/C8, OBS-2 C14 vs agents/ux_analyst.md section 4 to confirm at plan approval).
+- Question: ui_designer: do the recorded ui contributions or no-impact findings match the task scope?
+  Answer: PASS: Q3 pin-ALL satisfied (34 finding IDs enumerated in S0-spec); per-task design content carried by T3/T4/T5/T6; UR-1 extended to section 85 (owner spec_specialist, reopen at S0-spec commit); UR-3 opened (ui post-implementation review owner for T3/T5/T6, owner team_lead, reopen at task assignment).
