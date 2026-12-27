@@ -956,6 +956,45 @@ def plan_text(workspace, run_id):
     return mask(text)
 
 
+#: The two files of a run that hold the "no impact" reasons (`R-OG-77.5`), and no other.
+EVIDENCE_FILES = {
+    "plan": "docs/plans/run-{}-plan.md",
+    "decisions": "docs/tasks/run-{}-decisions.md",
+}
+#: The most of one evidence file that is read.
+EVIDENCE_LIMIT = 512 * 1024
+
+
+def evidence_lines(project, run_id, name):
+    """``(status, lines, truncated)`` for one evidence file of one run (`R-OG-77.5`).
+
+    ``status`` is ``"ok"``, ``"missing"`` or ``"refused"``. The file is one of
+    :data:`EVIDENCE_FILES` under ``project``; a run id that is not one segment, an
+    unknown name and a path that a link takes elsewhere are refused unread. At most
+    :data:`EVIDENCE_LIMIT` bytes are read and the text is masked before it is split.
+    """
+
+    root = _as_path(project)
+    if root is None or name not in EVIDENCE_FILES or not _safe_component(str(run_id)):
+        return "refused", [], False
+    try:
+        root = root.resolve()
+        path = root / EVIDENCE_FILES[name].format(run_id)
+        if path.resolve() != path:
+            return "refused", [], False
+        if not path.is_file():
+            return "missing", [], False
+        with path.open("rb") as handle:
+            data = handle.read(EVIDENCE_LIMIT + 1)
+    except OSError:
+        return "missing", [], False
+    text = mask(data[:EVIDENCE_LIMIT].decode("utf-8", errors="replace"))
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    if lines and not lines[-1]:
+        lines.pop()
+    return "ok", lines, len(data) > EVIDENCE_LIMIT
+
+
 #: The console's six steps, in the order `R-OG-19.1` names them.
 AGENT_STEP_ORDER = ("plan", "plan-review", "approval", "implement", "review", "validate")
 

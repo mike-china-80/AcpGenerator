@@ -135,3 +135,17 @@ Reservations (owner; reopen condition):
   fails steps).
 - RS-26. At 390 px the closed model select clips a long verdict; the `tools only` warning repeats it
   under the field, the other verdicts show in the opened list (ux_analyst; L10).
+
+## L7 decisions and reservations (developer)
+
+- "The step <step> passed with no delegation reported." is told when no delegation went to that
+  link's role, even if the step reported others; the evidence says how many, and none to the role.
+- An "answers", "approves" or "rejects back" link asks about the role it starts from; a reply whose
+  delegation was answered reads "No recorded reason" (only delegations are recorded).
+- A run awaiting approval, or with a pending step, "stopped" at it; a usage wait "is still running".
+- "evidence no longer present" is told for the plan file of a dev run whose plan step passed; no
+  other file is known to have existed.
+- RS-27. A "no impact" line is matched on the role id alone, so a line about several roles is quoted
+  for each of them (developer; a misleading quote is seen).
+- RS-28. The 2D map has no click detail: its sentence is in the arrow's title and in the list
+  (ux_analyst; an operator request).

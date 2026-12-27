@@ -27,8 +27,9 @@ class FixedSentenceSetTests(unittest.TestCase):
     """R-OG-70.1: every marking kind a seeded run can produce resolves to the fixed set."""
 
     def test_unused_resolves_without_an_outcome(self):
-        sentence = server.explain_difference("unused")
-        self.assertIn("no delegation in this run used it", sentence)
+        """`R-OG-77` took the omission sentences over: without the run's records it is the last case."""
+
+        self.assertEqual(server.explain_difference("unused"), server.NO_RECORDED_REASON)
 
     def test_used_resolves_per_outcome(self):
         for outcome in delegations.OUTCOMES:
@@ -45,12 +46,12 @@ class FixedSentenceSetTests(unittest.TestCase):
                 self.assertNotEqual(sentence, server.NO_RECORDED_REASON)
 
     def test_every_produced_sentence_is_pairwise_distinct(self):
-        produced = {server.explain_difference("unused")}
+        produced = set()
         for classification in ("used", "undeclared"):
             for outcome in delegations.OUTCOMES:
                 produced.add(server.explain_difference(classification, outcome, "recorded"))
         produced.add(server.NO_RECORDED_REASON)
-        self.assertEqual(len(produced), 1 + 2 * len(delegations.OUTCOMES) + 1)
+        self.assertEqual(len(produced), 2 * len(delegations.OUTCOMES) + 1)
 
 
 class NoRecordedReasonTests(unittest.TestCase):

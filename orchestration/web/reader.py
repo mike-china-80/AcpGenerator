@@ -58,6 +58,7 @@ READ_NAMES = (
     "current",
     "delegations",
     "directory",
+    "first_delegation",
     "history",
     "list_agents",
     "list_runs",
@@ -269,6 +270,13 @@ class ReadOnlyStore:
         from .. import delegations
 
         return delegations.rows(self._db, run_id)
+
+    def first_delegation(self):
+        """When this store first recorded a delegation as it ran, or ``None`` (`R-OG-77.3`)."""
+
+        from .. import delegations
+
+        return delegations.first_recorded(self._db)
 
     def consultations(self):
         from .. import consult

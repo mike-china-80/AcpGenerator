@@ -561,13 +561,26 @@ def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons, m
         arguments["write"] = True
     if model:
         arguments["model"] = model
+    database = tracker = None
     try:
         with backend(path, **arguments) as agent:
+            if kind == "claude":
+                # `R-OG-77.3`: a declared task's delegations are recorded like a step's.
+                # This runs in a worker thread, so it takes its own connection.
+                database = sqlite3.connect(directory / "state.sqlite3", timeout=5)
+                tracker = delegations_module.step_tracker(
+                    database, run["id"], "implement", flowmap_module.profile_ids(path))
+                agent.on_message = tracker.feed
             session_id = agent.start_or_resume(None, write=True)
-            status, result = agent.run(
-                session_id, prompt, stopped=lambda: _stop_requested(directory, run["id"]),
-                record_turn=lambda turn_id: None,
-            )
+            try:
+                status, result = agent.run(
+                    session_id, prompt, stopped=lambda: _stop_requested(directory, run["id"]),
+                    record_turn=lambda turn_id: None,
+                )
+            finally:
+                if tracker is not None:
+                    tracker.finish()
+                    database.close()
     except backends_module.ModelRefused:
         reasons.append(MODEL_REFUSED)
         raise

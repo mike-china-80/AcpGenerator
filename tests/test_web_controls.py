@@ -47,6 +47,7 @@ PAGES = (
     "/",
     "/runs/{id}",
     "/runs/{id}/steps/{step}",
+    "/runs/{id}/evidence/{name}",
     "/questions",
     "/profiles",
     "/profiles/{id}",
@@ -106,6 +107,8 @@ EXPECTED = {
     "/": 23,
     "/runs/{id}": 7,
     "/runs/{id}/steps/{step}": 1,
+    # v2.9.6 (R-OG-77.5): a run's plan or decisions file, read-only: the theme picker alone.
+    "/runs/{id}/evidence/{name}": 1,
     "/questions": 9,
     "/profiles": 1,
     "/profiles/{id}": 1,
@@ -185,7 +188,7 @@ def fill(pattern, run_id):
         return "/consult/c0ffee000001"
     if pattern.startswith("/profiles/"):
         return pattern.replace("{id}", DEVELOPER)
-    return pattern.replace("{id}", run_id).replace("{step}", "plan")
+    return pattern.replace("{id}", run_id).replace("{step}", "plan").replace("{name}", "plan")
 
 
 def controls(body):

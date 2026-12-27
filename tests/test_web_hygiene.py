@@ -309,7 +309,7 @@ class ReferenceScanTests(unittest.TestCase):
         patterns = [row[0] for row in server.ROUTE_TABLE if row[2].startswith("page")]
         self.assertTrue(patterns)
         for pattern in patterns:
-            path = pattern.replace("{id}", self.run_id)
+            path = pattern.replace("{id}", self.run_id).replace("{name}", "plan")
             _status, _headers, body = self.running.get(path)
             for reference in references(body):
                 with self.subTest(document=path, reference=reference):

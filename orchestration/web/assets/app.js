@@ -2838,8 +2838,14 @@
         if (matches) {
           row.setAttribute("data-focus", "true");
           var cells = row.children;
-          list.appendChild(element("li", "", cells[1].textContent + " " + cells[2].textContent + " " +
-            cells[3].textContent + " (declared in " + cells[4].textContent + ")"));
+          var item = element("li", "", cells[1].textContent + " " + cells[2].textContent + " " +
+            cells[3].textContent + " (declared in " + cells[4].textContent + ")");
+          /* `R-OG-77.1`: the detail says why in the row's own words and links its evidence. */
+          var why = row.querySelector("[data-why]");
+          if (why) { item.appendChild(element("span", "", " " + why.textContent)); }
+          var evidence = row.querySelector("[data-evidence]");
+          if (evidence) { item.appendChild(element("span", "", " ")); item.appendChild(evidence.cloneNode(true)); }
+          list.appendChild(item);
         } else {
           row.removeAttribute("data-focus");
         }

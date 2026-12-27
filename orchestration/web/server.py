@@ -33,10 +33,12 @@ import html
 import re
 import sys
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .. import bridge, delegations, delivery, flowmap, pins, projects, textsafe, transcripts, views
+from ..backends import AGENT_KINDS
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
 from .reader import ReadOnlyStore, masked
@@ -85,6 +87,7 @@ ROUTE_TABLE = (
     ("/", ("HEAD", "GET"), "page", HTML_TYPE),
     ("/runs/{id}", ("HEAD", "GET"), "page:run", HTML_TYPE),
     ("/runs/{id}/steps/{step}", ("HEAD", "GET"), "page:transcript", HTML_TYPE),
+    ("/runs/{id}/evidence/{name}", ("HEAD", "GET"), "page:evidence", HTML_TYPE),
     ("/questions", ("HEAD", "GET"), "page:questions", HTML_TYPE),
     ("/profiles", ("HEAD", "GET"), "page:profiles", HTML_TYPE),
     ("/profiles/{id}", ("HEAD", "GET"), "page:profile", HTML_TYPE),
@@ -430,13 +433,15 @@ REFRESH_ROUTES = ("/", "/runs/{id}", "/questions", "/providers")
 # A detail page marks its own section in the navigation.
 # `R-OG-58.6` keeps the navigation as it is: Consult has no nav item. Its current-page
 # marking now comes from the footer's Consult link (`R-OG-72.2`), not from this table.
-NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/", "/profiles/{id}": "/profiles"}
+NAV_CURRENT = {"/runs/{id}": "/", "/runs/{id}/steps/{step}": "/",
+               "/runs/{id}/evidence/{name}": "/", "/profiles/{id}": "/profiles"}
 
 # The document title of each page, which is also its `<h1>` (`2.4.6`).
 PAGE_TITLES = {
     "/": "Runs",
     "/runs/{id}": "Run detail",
     "/runs/{id}/steps/{step}": "Step transcript",
+    "/runs/{id}/evidence/{name}": "Run evidence",
     "/launch": "Launch a run",
     "/map": "Map",
     "/consult": "Consult a model",
@@ -829,6 +834,9 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
     # `R-OG-68`: the same three-case record `/map` already tells apart (recorded, reconstructed
     # from a transcript, or no source at all), read once more for this run's own page.
     overlay = run_overlay(store, root, run_id, flowmap.profile_ids(resolved_workspace)) if root else None
+    if overlay is not None and FLOW["flow"] is not None:
+        overlay["omissions"] = explain_omissions(
+            store, root, resolved_workspace, run_id, FLOW["flow"], overlay["records"])
     # Brief "daily tasks": reading why a step failed is one link, first in `main`
     # (R2 "selected node": the failed node is the one to open). The slot is always
     # served, empty and hidden when no step failed, so the poll fills it (`R-OG-41.2`).
@@ -1066,11 +1074,15 @@ def analysis_block(overlay, flow=None):
     sentence = overlay["sentence"] if overlay is not None else NO_RUN_SENTENCE
     records = overlay["records"] if overlay is not None else []
     declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]} if flow is not None else None
+    omissions = overlay.get("omissions") if overlay is not None else None
+    omitted = {o["key"]: o["why"] for o in omissions["links"].values()} if omissions else {}
 
     def why(record):
         if declared is None:
             return NO_RECORDED_REASON
         key = (record["phase"], record["delegator"], record["target"])
+        if key in omitted:  # every record of this declared link failed (`R-OG-77.2`)
+            return omitted[key]
         classification = "used" if key in declared else "undeclared"
         return explain_difference(classification, record.get("outcome"), record.get("source"))
 
@@ -1091,11 +1103,37 @@ def analysis_block(overlay, flow=None):
         '<section class="card card-analysis" id="run-analysis" aria-labelledby="analysis-title">'
         '<h2 id="analysis-title">Analysis: who was invoked</h2>'
         f'<p data-field="analysis-sentence">{_escape(sentence)}</p>'
-        + table + "</section>"
+        + table + (omissions_table(omissions) if omissions else "") + "</section>"
     )
 
 
-def render_transcript_page(store, run_id, step, authority, verdict):
+def render_evidence_page(store, run_id, name, workspace, authority, verdict):
+    """The plan or the decisions file of one run, one anchored line each (`R-OG-77.5`).
+
+    ``None`` when the name is not one of the two, or the file is refused.
+    """
+
+    run = store.run(run_id)
+    project = Path((run["project"] if "project" in run.keys() else None) or workspace)
+    status, lines, truncated = views_json.evidence_lines(project, run_id, name)
+    if status == "refused":
+        return None
+    path = views_json.EVIDENCE_FILES[name].format(run_id)
+    if status == "missing":
+        content = f"<p>{_escape(path)}: {EVIDENCE_GONE}.</p>"
+    else:
+        content = ('<ol class="evidence">'
+                   + "".join(f'<li id="L{n}">{_escape(line)}</li>' for n, line in enumerate(lines, 1))
+                   + "</ol>"
+                   + ("<p>The file is longer than what is shown here.</p>" if truncated else ""))
+    body = (f"<h2>{_escape(path)}</h2>{content}"
+            f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>')
+    return render_document(
+        _template(), "/runs/{id}/evidence/{name}", body, footer(aside_verdict(authority, verdict))
+    )
+
+
+def render_transcript_page(store, run_id, step, authority, verdict, attempt=None):
     """One step's transcript, readable, with the raw view one click away (`19.2`).
 
     The records come from the read-only opener's resolved path and are masked with
@@ -1104,15 +1142,21 @@ def render_transcript_page(store, run_id, step, authority, verdict):
     projection and appends what arrived, so a running step is followed live. A
     step the run does not carry is a `404`; a step that has no attempt or no
     transcript yet is a `200` saying so, because the step exists and the operator
-    asked for it.
+    asked for it. ``attempt`` shows that attempt instead of the current one
+    (`R-OG-77.5`), and an attempt the step does not have is a `404`; an earlier
+    attempt is not followed live.
     """
 
-    if step not in {row["name"] for row in store.steps(run_id)}:
+    current = {row["name"]: row["current_attempt"] for row in store.steps(run_id)}
+    if step not in current:
         raise views.WorkflowError(f"Run {run_id} has no step {step}.")
+    if attempt is not None and attempt not in {row["id"] for row in store.history(run_id, step)}:
+        raise views.WorkflowError(f"Unknown attempt {attempt} for step {step}.")
+    earlier = attempt is not None and attempt != current[step]
     entries = []
-    attempt_id = None
+    attempt_id = attempt
     try:
-        attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
+        attempt_id = views.resolve_transcript_attempt(store, run_id, step, attempt)
         path = store.transcript_path(run_id, step, attempt_id)
         details = transcripts.read_transcript_details(path)
     except views.WorkflowError:
@@ -1138,6 +1182,8 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         if details["present"] else
         "<p>The raw view appears once this attempt has a transcript.</p>"
     )
+    if earlier:
+        raw_link = "<p>This is an earlier attempt. The raw view shows the current one only.</p>"
     produced = interface = views_json.NOT_RECORDED
     if attempt_id is not None:
         try:
@@ -1155,8 +1201,9 @@ def render_transcript_page(store, run_id, step, authority, verdict):
         + "</h2>"
         f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
         f"Produced by: {_escape(produced)}<br>{_escape(interface)}</p>"
-        f'<div class="transcript" id="transcript" data-transcript-for="'
-        f'{_escape(run_id)}/{_escape(step)}" data-transcript-count="{_escape(len(entries))}">'
+        '<div class="transcript" id="transcript" data-transcript-for="'
+        f'{"" if earlier else _escape(run_id) + "/" + _escape(step)}" '
+        f'data-transcript-count="{_escape(len(entries))}">'
         f"{markup}{absent}</div>"
         f"{raw_link}"
         f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
@@ -2826,7 +2873,7 @@ SENTENCE_NO_REPORT_KIND = ("The agent of this run ({kind}) does not report deleg
                            "cannot say who was consulted.")
 
 
-def overlay_flow(flow, records):
+def overlay_flow(flow, records, omissions=None):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
     Returns ``(flow, classes, counts, reasons)``: ``flow`` is a copy that also holds one row per
@@ -2836,6 +2883,7 @@ def overlay_flow(flow, records):
     from the first record that matched it, chronologically (`delegations.rows`' own `ORDER BY id`)
     - the same single source of truth the 2D map, the 3D player and the analysis section each read.
     A record whose role is not a role of the table is drawn on a row named ``unidentified``.
+    ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
     """
 
     out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
@@ -2865,18 +2913,15 @@ def overlay_flow(flow, records):
     for row in out["rows"]:
         classes.setdefault(row["n"], "unused")
         reasons.setdefault(row["n"], explain_difference("unused"))
+    for number, omission in (omissions or {}).get("links", {}).items():
+        reasons[number] = omission["why"]
     return out, classes, counts, reasons
 
 
-#: `R-OG-70`: one fixed sentence per `overlay_flow` marking, read at render time - never stored.
-#: `"unused"` names no delegation, so it carries no outcome; `"used"`/`"undeclared"` each pair with
-#: one of `delegations.OUTCOMES`. Keyed by `(classification, outcome)` so the set stays literal
-#: and finite rather than generated prose.
+#: `R-OG-70`: one fixed sentence per marking that names a delegation, read at render time - never
+#: stored. `"used"`/`"undeclared"` each pair with one of `delegations.OUTCOMES`; the sentences of an
+#: omission are :func:`explain_omissions`' (`R-OG-77`).
 DIFFERENCE_SENTENCES = {
-    ("unused", None): (
-        "This link is declared, but no delegation in this run used it: the phase it belongs to "
-        "ran without it."
-    ),
     ("used", "answered"): (
         "This link is declared, and the delegation it describes happened and was answered."
     ),
@@ -2913,20 +2958,245 @@ def explain_difference(classification, outcome=None, source=None):
 
     `classification` is `overlay_flow`'s own `"used"`, `"unused"` or `"undeclared"`; `outcome` and
     `source` are the matching delegation's own fields (`delegations.OUTCOMES`,
-    :data:`DELEGATION_SOURCES`) - `None` when the marking is `"unused"`, which names no delegation
-    to read them from. Every call with the same arguments returns the same literal sentence: this
+    :data:`DELEGATION_SOURCES`). An `"unused"` link names no delegation: its reason is
+    :func:`explain_omissions`' (`R-OG-77`), and without the run's records it is the last case. Every call with the same arguments returns the same literal sentence: this
     is the one place the 2D map, the 3D player and the run analysis section (`R-OG-68`) each read
     it from, so none of them can drift from the others (`R-OG-70.4`). No field or column is read or
     written beyond what `overlay_flow` and `delegations.rows` already carry (`R-OG-70.3`).
     """
 
-    if classification == "unused":
-        return DIFFERENCE_SENTENCES[("unused", None)]
     if classification in ("used", "undeclared") and outcome in delegations.OUTCOMES and (
         source in DELEGATION_SOURCES
     ):
         return DIFFERENCE_SENTENCES[(classification, outcome)]
     return NO_RECORDED_REASON
+
+
+#: The phases that are console steps the console records delegations for (`R-OG-77.2`).
+DELEGATING_STEPS = tuple(name for name in views_json.AGENT_STEP_ORDER if name != "approval")
+#: A link of these kinds goes back to the delegator: the role asked is the one it leaves from.
+REPLY_KINDS = ("answers", "approves", "rejects back")
+#: The most of a quoted "no impact" line that a sentence carries.
+QUOTE_LIMIT = 500
+NOTHING_LEFT_OUT = "Nothing was left out."
+EVIDENCE_GONE = "evidence no longer present"
+
+
+def _instant(text):
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _before(first, second):
+    """Whether the time ``first`` is earlier than ``second``; false when either cannot be read."""
+
+    first, second = _instant(first), _instant(second)
+    try:
+        return first is not None and second is not None and first < second
+    except TypeError:  # one carries a zone and the other none
+        return False
+
+
+def _attempt_evidence(run_id, step, attempt, detail=""):
+    """The evidence that is one attempt of one step, or the step itself when it has none."""
+
+    base = f"/runs/{run_id}/steps/{step}"
+    number = None if attempt is None else attempt["id"]
+    return {
+        "step": step, "attempt": number, "file": None, "line": None,
+        "href": base if number is None else f"{base}?attempt={number}",
+        "label": f"Step {step}, no attempt" if number is None else f"Attempt {number} of {step}",
+        "detail": detail,
+    }
+
+
+def _no_evidence(label):
+    return {"step": None, "attempt": None, "file": None, "line": None, "href": None,
+            "label": label, "detail": ""}
+
+
+def _no_impact_line(files, role):
+    """``(name, number, line)`` of the first line holding the role id and "no impact", or ``None``."""
+
+    word = re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(role)}(?![A-Za-z0-9_-])")
+    for name in ("decisions", "plan"):
+        for number, line in enumerate(files[name][1], 1):
+            if "no impact" in line.lower() and word.search(line):
+                return name, number, line.strip()
+    return None
+
+
+def explain_omissions(store, root, workspace, run_id, flow, records):
+    """Why each step and link of one run was left out (`R-OG-77`), for every surface.
+
+    Returns ``{"links": {row number: omission}, "steps": [omission]}``. An omission is the
+    ``item``, its ``phase``, the sentence ``why`` and the ``evidence`` (step, attempt, file,
+    line, link). The 2D map, its list, the 3D view and the run analysis all read this one result.
+
+    Args:
+        store: the read-only store.
+        root: the console's state directory.
+        workspace: the console's own checkout, used when the run names no project.
+        run_id: the run.
+        flow: the declared flow.
+        records: the run's delegations, recorded or read from its transcripts.
+    """
+
+    run = store.run(run_id)
+    state, current = views.run_state(store, run_id)
+    steps = {row["name"]: row for row in store.steps(run_id)}
+    history = {name: [dict(row) for row in store.history(run_id, name)] for name in steps}
+    project = Path((run["project"] if "project" in run.keys() else None) or workspace)
+    dev = "phase" in run.keys() and run["phase"] == "dev"
+    files = ({name: views_json.evidence_lines(project, run_id, name)
+              for name in views_json.EVIDENCE_FILES} if dev else {})
+    # The plan step writes the plan file, so its absence after that step passed is a lost file.
+    plan_gone = bool(dev and files["plan"][0] == "missing"
+                     and "plan" in steps and steps["plan"]["status"] == "passed")
+    first_recorded = store.first_delegation()
+
+    def unreached(name):
+        step = steps.get(name)
+        if step is None or history[name] or step["status"] == "passed":
+            return False
+        return not (current is not None and current["name"] == name
+                    and state in ("running", "awaiting approval"))
+
+    def latest(name):
+        attempts = history.get(name)
+        return attempts[-1] if attempts else None
+
+    def never_reached(name):
+        where = current["name"] if current is not None else name
+        if state == "failed":
+            verb = "failed"
+        elif state in ("stopped", "needs inspection", "pending", "awaiting approval"):
+            verb = "stopped"
+        else:
+            verb = "is still running"
+        return (f"The step {name} was never reached: the run {verb} at {where}.",
+                _attempt_evidence(run_id, where, latest(where)))
+
+    def has_transcript(name):
+        for attempt in history[name]:
+            try:
+                if store.transcript_path(run_id, name, attempt["id"]).is_file():
+                    return True
+            except WorkflowError:
+                return True  # present but refused: it cannot be said that none exists
+        if name != "implement" or not views_json._safe_component(str(run_id)):
+            return False
+        return any(Path(root, "transcripts", run_id).glob("implement-*/*.jsonl"))
+
+    def reason(row):
+        phase = row["phase"]
+        role = row["from"] if row["kind"] in REPLY_KINDS else row["to"]
+        if phase not in DELEGATING_STEPS:
+            return (f"The phase {phase} is not a console step: the console records no "
+                    "delegation for it.", _no_evidence("Not a console step"))
+        step = steps.get(phase)
+        if unreached(phase):
+            return never_reached(phase)
+        attempt = latest(phase) if step is not None else None
+        in_phase = [r for r in records if r["phase"] == phase]
+        link = [r for r in in_phase
+                if (r["delegator"], r["target"]) == (row["from"], row["to"])]
+        asked = [r for r in in_phase if r["target"] == role]
+        related = link or asked
+        if related and all(r["outcome"] != "answered" for r in related):
+            last = related[-1]
+            made = [a for a in history.get(phase, ())
+                    if not _before(last["started"], a["started"])]
+            evidence = _attempt_evidence(run_id, phase, made[-1] if made else attempt)
+            if last["outcome"] == "failed":
+                return f"The delegation to {role} was made but failed (failed).", evidence
+            return f"The delegation to {role} was made but never answered.", evidence
+        if dev:
+            found = _no_impact_line(files, role)
+            if found:
+                name, number, line = found
+                if len(line) > QUOTE_LIMIT:
+                    line = line[:QUOTE_LIMIT] + "..."
+                path = views_json.EVIDENCE_FILES[name].format(run_id)
+                return (f'Phase dev: {role} was not consulted: "{line}".', {
+                    "step": phase, "attempt": None if attempt is None else attempt["id"],
+                    "file": path, "line": number,
+                    "href": f"/runs/{run_id}/evidence/{name}#L{number}",
+                    "label": f"Line {number} of {path}",
+                    "detail": f"step {phase}" + ("" if attempt is None
+                                                 else f", attempt {attempt['id']}"),
+                })
+        evidence = _attempt_evidence(run_id, phase, attempt)
+        if plan_gone:
+            path = views_json.EVIDENCE_FILES["plan"].format(run_id)
+            evidence = dict(_no_evidence(f"{path}: {EVIDENCE_GONE}"), step=phase,
+                            attempt=evidence["attempt"], file=path)
+        if step is None or attempt is None:
+            return NO_RECORDED_REASON, evidence
+        if (not records and first_recorded and not has_transcript(phase)
+                and _before(attempt["started"], first_recorded)):
+            return "Nothing was recorded for this attempt.", evidence
+        agent = attempt.get("agent") or run["kind"]
+        if agent in AGENT_KINDS and agent != "claude":
+            return f"The agent {agent} does not report delegations.", evidence
+        if step["status"] == "passed" and not asked:
+            if evidence["href"]:
+                count = len(in_phase)
+                evidence["detail"] = (f"{count} delegation{'' if count == 1 else 's'} reported "
+                                      f"in this step, none to {role}")
+            return f"The step {phase} passed with no delegation reported.", evidence
+        return NO_RECORDED_REASON, evidence
+
+    declared = {(r["phase"], r["from"], r["to"]) for r in flow["rows"]}
+    links = {}
+    for row in flow["rows"]:
+        mine = [r for r in records
+                if (r["phase"], r["delegator"], r["target"]) == (row["phase"], row["from"], row["to"])]
+        if any(r["outcome"] == "answered" for r in mine):
+            continue
+        why, evidence = reason(row)
+        links[row["n"]] = {
+            "item": f'{row["from"]} {row["kind"]} {row["to"]}', "phase": row["phase"],
+            "key": (row["phase"], row["from"], row["to"]), "why": why, "evidence": evidence,
+            "failed": mine[-1]["outcome"] if mine else None,
+        }
+    assert all(links[n]["key"] in declared for n in links)
+    left = []
+    for name in steps:
+        if unreached(name):
+            why, evidence = never_reached(name)
+            left.append({"item": f"step {name}", "phase": name, "why": why, "evidence": evidence})
+    return {"links": links, "steps": left}
+
+
+def evidence_markup(evidence):
+    """One evidence cell: the descriptive link, or the words when there is nothing to open."""
+
+    label = _escape(evidence["label"])
+    if evidence["href"]:
+        label = f'<a href="{_escape(evidence["href"])}">{label}</a>'
+    return label + (f' <span class="evidence-detail">({_escape(evidence["detail"])})</span>'
+                    if evidence["detail"] else "")
+
+
+def omissions_table(omissions):
+    """The table "Omitted links and steps" of the run analysis (`R-OG-77.1`)."""
+
+    title = "<h3>Omitted links and steps</h3>"
+    entries = omissions["steps"] + list(omissions["links"].values())
+    if not entries:
+        return title + f"<p>{NOTHING_LEFT_OUT}</p>"
+    rows = "".join(
+        f'<tr><td data-label="Item">{_escape(entry["item"])}</td>'
+        f'<td data-label="Phase">{_escape(entry["phase"])}</td>'
+        f'<td data-label="Why" data-field="omission-why">{_escape(entry["why"])}</td>'
+        f'<td data-label="Evidence">{evidence_markup(entry["evidence"])}</td></tr>'
+        for entry in entries)
+    head = "".join(f'<th scope="col">{label}</th>' for label in ("Item", "Phase", "Why", "Evidence"))
+    return (title + f'\n<table class="omissions">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
+            + rows + "\n</tbody>\n</table>")
 
 
 def run_overlay(store, root, run_id, roles):
@@ -3081,13 +3351,28 @@ def map_legend():
     return '<ul class="legend" aria-label="Kinds of link">' + "".join(items) + "</ul>"
 
 
-def map_list(flow, classes=None, words=None):
-    """The same content as a list: one line per row of the table (`R-OG-63.3`)."""
+def map_list(flow, classes=None, words=None, reasons=None, omissions=None):
+    """The same content as a list: one line per row of the table (`R-OG-63.3`).
+
+    With a run chosen each row also says why (``reasons``), and an omitted link names its
+    evidence (``omissions``, :func:`explain_omissions`).
+    """
+
+    omitted = (omissions or {}).get("links", {})
 
     lines = []
     for row in flow["rows"]:
         overlay = (classes or {}).get(row["n"], "")
         word = (words or {}).get(overlay, "")
+        omission = omitted.get(row["n"])
+        if omission and omission["failed"]:
+            word += f' ({omission["failed"]})'
+        why = ""
+        if words is not None:
+            why = f'<td class="why"><span data-why>{_escape((reasons or {}).get(row["n"], ""))}</span>'
+            if omission:
+                why += f' <span data-evidence>{evidence_markup(omission["evidence"])}</span>'
+            why += "</td>"
         lines.append(
             f'<tr class="link{" " + overlay if overlay else ""}" data-link="{row["n"]}" '
             f'data-phase="{_escape(row["phase"])}" data-from="{_escape(row["from"])}" '
@@ -3095,10 +3380,11 @@ def map_list(flow, classes=None, words=None):
             f'<td>{_escape(row["phase"])}</td><td>{_escape(row["from"])}</td>'
             f'<td>{_escape(row["kind"])}</td><td>{_escape(row["to"])}</td>'
             f'<td>{_escape(row["source"])}</td>'
-            + (f'<td>{_escape(word)}</td>' if words is not None else "") + "</tr>")
+            + (f'<td>{_escape(word)}</td>' if words is not None else "") + why + "</tr>")
     head = ("<th scope=\"col\">Phase</th><th scope=\"col\">From</th><th scope=\"col\">Link</th>"
             "<th scope=\"col\">To</th><th scope=\"col\">Declared in</th>"
-            + ('<th scope="col">In this run</th>' if words is not None else ""))
+            + ('<th scope="col">In this run</th><th scope="col">Why</th>' if words is not None
+               else ""))
     return (f'<table class="flow-list" id="flow-list">\n<thead>\n<tr>{head}</tr>\n</thead>\n<tbody>\n'
             + "\n".join(lines) + "\n</tbody>\n</table>")
 
@@ -3258,7 +3544,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
         classes = counts = words = reasons = None
         shown = flow
         if overlay is not None:
-            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"])
+            omissions = overlay.get("omissions")
+            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"], omissions)
             words = {name: label for name, label in OVERLAY_WORDS.items()}
         statement = (
             f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'
@@ -3267,7 +3554,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
                    f"{n} {name}" for name, n in sorted(overlay["outcomes"].items()))) + ".</p>"
                   if overlay["outcomes"] else "")
                if overlay is not None else f'<p id="run-sentence">{_escape(NO_RUN_SENTENCE)}</p>'))
-        listing = map_list(shown, classes, words)
+        listing = map_list(shown, classes, words, reasons,
+                           overlay.get("omissions") if overlay is not None else None)
         if counts:
             for number, count in counts.items():
                 if count > 1:
@@ -4017,6 +4305,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     roles = flowmap.profile_ids(self.server.workspace)
                     overlay = run_overlay(store, self.server.root, run_id, roles)
                     if overlay is not None:
+                        if FLOW["flow"] is not None:
+                            overlay["omissions"] = explain_omissions(
+                                store, self.server.root, self.server.workspace, run_id,
+                                FLOW["flow"], overlay["records"])
                         current = views.run_state(store, run_id)[1]
                         current = current["name"] if current is not None else None
             except READ_FAILURES + (WorkflowError,):
@@ -4141,10 +4433,24 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                         workspace=self.server.workspace, root=self.server.root,
                     )
                 elif target == "transcript":
+                    asked = parse_query(self.path).get("attempt")
+                    if asked is not None and not (asked.isascii() and asked.isdigit()
+                                                  and len(asked) < 19):
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                     body = render_transcript_page(
                         store, params["id"], params["step"],
                         self.server.authority, self.server.verdict,
+                        attempt=None if asked is None else int(asked),
                     )
+                elif target == "evidence":
+                    body = render_evidence_page(
+                        store, params["id"], params["name"], self.server.workspace,
+                        self.server.authority, self.server.verdict,
+                    )
+                    if body is None:
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                 else:
                     body = render_questions_page(
                         store, self.server.authority, self.server.verdict
