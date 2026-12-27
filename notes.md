@@ -511,3 +511,56 @@ Rules for the whole run
 
 Done means: all items delivered or explained, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of items 2, 3, 5 and 7 read and described in the task note, the proof of item 4 recorded, v2.9.8 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
 ```
+
+## Launch v2.9.9 (lessons learned from the v2.9.6 to v2.9.8 runs) from the orchestrator GUI
+
+Launch only after the v2.9.8 run is delivered. Branch `task/v2.9.9`, phase dev, agent claude, model `sonnet`, Deliver at the end checked. Paste the block below as the typed request.
+
+```text
+Release v2.9.9: lessons learned from the v2.9.6 to v2.9.8 runs, written into the specification and fixed through this run. Work in phase dev. Nothing blocks in dev: record open decisions in docs/tasks/run-<RUN_ID>-decisions.md and go on. Resume after each usage-limit stop.
+
+Rules for the whole run
+- Spec first: the spec_specialist writes one normative clause (RFC 2119 keyword, stable id, *Check:*) per lesson below, EN and FR, in one landing, with the blob-pin procedure of AGENTS.md (own pin commit, version row v2.9.9 first). The spec is amended through this GUI run, never by hand. Add a section "Lessons learned" to docs/team-workflow.md that lists each lesson, its evidence (run id, attempt, message) and the clause that now covers it.
+- No declared task writes orchestration/pins.py or any file the console never merges.
+- RUN THE TESTS (full suite, Windows and WSL) at the final commit and report the real result with host, interpreter and SHA; never claim a test passed that was not run, never cite a run made on an earlier tree. Anything visual is checked in a real browser with tools/shoot.py and by reading the screenshots.
+- Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.9.md up to date.
+
+Lessons learned (each one: clause, fix, test, evidence in the task note)
+
+L1. A run is started, followed and recovered from the GUI, not from a terminal
+- Seen: a run started by a command line from an agent session died 42 s later when that session closed ("The Claude Code closed before a final result"), the step stayed "uncertain", the page said only "needs inspection", and the operator could not tell the run was alone. Another run was seen by the command line but not by the GUI for a while.
+- The GUI must show for every run whether a worker is alive (process id, host, last heartbeat) and say "no worker is running this run since <time>" when it is not; "needs inspection" must always carry its reason and the one action to take (Resume, Retry with acknowledgement). The GUI launch and Resume start the worker detached from the page and from any terminal, on the host that owns the run. A worker started from a terminal is shown as such ("started from a terminal; it stops when the terminal closes").
+- Test with a stub worker that exits, a stale heartbeat, and a worker started from a terminal; screenshots of each state.
+
+L2. A run belongs to one host
+- Seen: a run created under WSL could not be continued from Windows: its worktrees are /mnt/c/... paths, and git said "the task worktree could not be created".
+- Record the host (Windows or WSL distribution) and the interpreter that created each run and its worktrees. Starting, resuming or retrying it from another host is refused before any step, with the reason and the host to use. The run page says which host owns it.
+- Test with a stub store recording each host; screenshot.
+
+L3. Never retry the same failure blindly
+- Seen: 17 attempts in a row failed with the identical result ("Vibe did not return a structured result") and 10 attempts failed in one second on a refused model.
+- After 3 consecutive failures with the same result text on the same step, auto-retry stops and the step reads "stopped after 3 identical failures", quoting the result, with the likely causes and the fix (change the model of the step, see L4). A refusal that cannot change between attempts (model refused, file the console never merges, host mismatch) is never retried at all. --max-retries keeps its meaning as the upper bound.
+- Test with stubs: identical failures, different failures, a refusal.
+
+L4. The agent and model of a step can be changed before it runs
+- The choice is fixed when the run is created, so a run started with an unusable model could only be changed by editing the store. Provide "python -m orchestration retry <run> <step> --agent A --model M" and the same action on the run page (confirmation naming the old and new pair), for a step that is failed, stopped, uncertain or pending, never while it runs, recorded in the audit table. If v2.9.8 already delivered it, verify it end to end and close any gap.
+- Test with stubs; screenshot of the confirmation.
+
+L5. A plan is checked before it is approved
+- Seen: a plan gave a task a file the console never merges, and the run burnt its retries on it.
+- If v2.9.8 delivered the plan gate, verify it with three seeded plans (forbidden file, two tasks sharing a file without a dependency, a task with no files) and extend it to those cases, each refusal naming the task and the file. Plan-review reads the same function.
+- Test and screenshot of the refusal on the run page.
+
+L6. Models and clients move under the console
+- Seen: a stale model catalogue refused a new model; Vibe changed its CLI between versions; a weak local model passed "Measure" yet could not end a step.
+- Verify items 7, 8 and 9 of v2.9.6 on the real clients installed on this machine, read-only where a real update would run, and list in the task note, per client, what was checked and what was not. Fix what is broken. Every provider card shows "last checked <time>, client version <v>".
+
+L7. A delivery either happens or says exactly why not
+- Verify that the delivery environment fix of v2.9.8 works through the console: deliver this very release and record whether the push, the merge --no-ff, the version branch and the tag were done. A failed delivery reads "completed, delivery failed" with the masked git message and the retry command; show it in the list and on the run page.
+
+L8. A prompt is not lost on the way
+- Seen: a typed request of about 9 KB was refused by two size limits that disagreed with the documented 64 KiB; a relaunch reused an older request text.
+- The Launch page shows, before confirming, the size of the request and a short fingerprint, and the run page shows the fingerprint of the request it runs, so the operator can tell that two runs share a text. A request refused for size says which limit and its value. Test with a request of 8 KB, 60 KB and 64 KB plus one byte; screenshot.
+
+Done means: each lesson delivered or explained with its clause, the section in docs/team-workflow.md written, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of L1, L2, L3, L4 and L8 read and described in the task note, v2.9.9 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
+```
