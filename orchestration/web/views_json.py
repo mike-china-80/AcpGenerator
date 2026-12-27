@@ -322,7 +322,7 @@ def backends_kinds():
 
 
 ACTIVE_STATES = ("running", "stop requested")
-FAILED_STATES = ("failed", "needs inspection")
+FAILED_STATES = ("failed", "needs inspection", "delivery failed")
 WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
 #: The five node states of the Agent Activity Map (`R-OG-48.2`): a word, a shape and a colour.
 NODE_STATES = ("failed", "running", "waiting", "passed", "idle")
@@ -414,6 +414,8 @@ def blocker_text(state, questions, step):
         return "awaits your approval"
     if state == views.WAITING_STATE:
         return "waits for the usage limit to reset"
+    if state == "delivery failed":
+        return "delivery failed; run: python -m orchestration deliver --release"
     if state == "failed":
         return f"step {step} failed" if step else "failed"
     if state == "needs inspection":
@@ -435,8 +437,8 @@ def run_rank(fact):
 
 #: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
 STATE_URGENCY = (
-    "needs inspection", "failed", "awaiting approval", views.WAITING_STATE, "running",
-    "stop requested", "pending", "stopped", "completed",
+    "needs inspection", "failed", "delivery failed", "awaiting approval", views.WAITING_STATE,
+    "running", "stop requested", "pending", "stopped", "completed",
 )
 #: A cell that says only that it holds no value sorts after every value (`R-OG-65.2`).
 NO_VALUE_WORDS = ("", "none", "not recorded", "not finished", "-")

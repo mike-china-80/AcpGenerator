@@ -221,6 +221,11 @@ def run_state(store, run_id):
     steps = store.steps(run_id)
     current = next((step for step in steps if step["status"] != "passed"), None)
     if current is None:
+        # `R-OG-83.2`: a failed delivery marks the run `delivery failed` even
+        # though every step passed; a successful retry clears the error.
+        delivery_error = run["delivery_error"] if "delivery_error" in run.keys() else None
+        if delivery_error:
+            return "delivery failed", None
         return "completed", None
     if current["status"] == "uncertain":
         return "needs inspection", current
