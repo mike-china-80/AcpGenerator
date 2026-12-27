@@ -184,3 +184,22 @@ tester's F2 to F5, ITSO F3 and F5, and the specification wording B1 and N1 to N9
   pinned by tag and runs as root (ITSO F7; a shared host is used).
 - RS-35. Vendor advisories of Microsoft, Python, Node.js and Oracle were not consulted (ITSO F8;
   blocks a `prod` approval).
+
+## L10 re-check at `244fa0a`
+
+spec_specialist: conform. ITSO: pass with reservations (dev). Tester: reject, the analysis table was
+cut off on phones; fixed (rows stack below 48rem), and the proxy-password pattern narrowed (tester F2,
+F3). Recorded:
+
+- RS-36. A password holding `/` or a space, before a host with no scheme, is not masked (developer; such
+  an updater message is seen).
+- RS-37. With readers that never pause, a register save can still raise `PermissionError` on Windows
+  (developer; `projects add` fails).
+- RS-38. Masking a very long updater line is slow in the older `redact_text`; the updater's output is
+  cut before it (developer; a slow card).
+- RS-39. `R-OG-73.9` governs only requests the client sends; a tool that vibe's own settings approve is
+  not stopped. A consultation may accept when the operator allowed commands (`R-OG-59.2`), which the
+  clause does not say (spec_specialist; next write of the pair).
+- RS-40. A model name with one trailing newline passes `CHOICE_PATTERN` (developer; before v2.9.6).
+- RS-41. Specification notes for the next write: `R-OG-63.4` has no inline amendment note; `R-OG-73.9`
+  sits in the Ollama section; case 6 of `R-OG-77.2` reads oddly when other roles were reported.

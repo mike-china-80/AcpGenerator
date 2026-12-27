@@ -2874,8 +2874,11 @@ UPDATE_DIRECTORY = "update"
 UPDATE_THREAD_NAME = "client-update"
 RESULT_UPDATE_TIMEOUT = "The update did not finish within 600 seconds and may be incomplete."
 _TERMINAL_CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-#: ``user:password@`` in a URL, or before a host named with no scheme.
-_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s@]+@|[^\s/@:'\"=]+:[^\s/@]+@(?=[\w.\[-])")
+#: ``user:password@`` in a URL, or before a host named with no scheme (a port, or a name with a
+#: letter, so a package version after ``@`` is kept). A password may itself hold an ``@``.
+_URL_CREDENTIALS = re.compile(
+    r"(?<=://)[^/\s]+@"
+    r"|[^\s/@:'\"=]+:[^\s/]+@(?=(?:[\w.-]+:\d{1,5}|\[|[\w-]*[A-Za-z][\w.-]*)(?![\w.-]))")
 
 
 class ClientUpdate(NamedTuple):

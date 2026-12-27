@@ -109,12 +109,15 @@ class MaskTests(unittest.TestCase):
     """`R-OG-79.7`: an updater's line shows no proxy password, scheme or not."""
 
     def test_credentials_are_masked_with_and_without_a_scheme(self):
-        for line in ("cannot reach http://bob:hunter2@proxy:3128", "proxy bob:hunter2@proxy:3128"):
+        for line in ("cannot reach http://bob:hunter2@proxy:3128", "proxy bob:hunter2@proxy:3128",
+                     "proxy bob:hun@hunter2@proxy.local"):
             with self.subTest(line):
                 self.assertNotIn("hunter2", bridge.update_message(line))
 
     def test_an_address_without_a_password_is_kept(self):
-        self.assertIn("npm i pkg@1.2.3", bridge.update_message("run: npm i pkg@1.2.3"))
+        for line in ("run: npm i pkg@1.2.3", "installed npm:claude-code@2.0.1"):
+            with self.subTest(line):
+                self.assertEqual(bridge.update_message(line), line)
 
 
 class RegisterTests(unittest.TestCase):
