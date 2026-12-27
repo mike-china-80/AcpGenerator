@@ -1408,7 +1408,7 @@ td.act {
 
 .summary dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--sp-1) var(--sp-4);
   margin: 0;
 }
@@ -1420,6 +1420,7 @@ td.act {
 .summary dd {
   margin: 0;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 /* Focus, motion. */
@@ -1860,6 +1861,10 @@ footer .version {
 #launch-form fieldset, fieldset.agent-pair, fieldset.step-picker, fieldset.one-step { min-width: 0; }
 fieldset.agent-pair select, fieldset.one-step select { max-width: 100%; }
 p.catalogue { overflow-wrap: anywhere; }
+/* A model label with its mark or verdict takes the whole row of a phone. */
+@media (max-width: 40rem) {
+  fieldset.agent-pair select, fieldset.one-step select { inline-size: 100%; }
+}
 .card-consult select, .card-consult textarea, .card-consult input[type="text"] { max-width: 100%; box-sizing: border-box; }
 .card-consult textarea { width: 100%; }
 .card-consult ul.checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
