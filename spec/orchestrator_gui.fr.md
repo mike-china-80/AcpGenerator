@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.7` | 2026-12-28 | La demande de la version v2.9.7 : le plan déclare ses tâches dans un bloc `acp-tasks` et plan-review rejette un plan à plusieurs increments qui ne déclare ni bloc ni fichier série partagé (R-OG-81), une délégation helper est étiquetée `helper (<type>)` au lieu de `unidentified` (R-OG-82), une livraison échouée marque le run `delivery failed` et affiche la commande de nouvelle tentative et le commit en attente (R-OG-83), et la vue 3D est une vraie scène WebGL2 avec la vue SVG en repli (R-OG-84). Amende R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 et 77. |
 | `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 et 73.2. La revue ajoute R-OG-73.9 : une étape qui n'écrit pas refuse toute demande de permission d'un client ACP. |
 | `v2.9.5` | 2026-12-17 | La demande de l'opérateur après la v2.9.4 : un modèle de l'Ollama de cette machine est un agent de la console, dans Consulter et dans les runs, et les actions de la page Ollama agissent sur les grands modèles (R-OG-73). |
 | `v2.9.4` | 2026-12-17 | La demande de la version v2.9.4 : un modèle par défaut pour le fournisseur choisi, et chaque modèle choisi dans une liste (R-OG-67), l'analyse d'un run montrant qui a été sollicité (R-OG-68), la vue 3D rejouant un run réel contre le flux déclaré (R-OG-69), une lecture du pourquoi un run a différé du flux déclaré (R-OG-70), choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71), et la liste de modèles de Consulter avec un lien Consulter dans le menu de chaque page (R-OG-72). L'en-tête reste inchangé (R-OG-58.6). |
@@ -2580,3 +2581,100 @@ R-OG-20.5, R-OG-67.3 et R-OG-8.1.
   list of <agent> was older than 24 hours and was refreshed.` ou `The model list of <agent> is older
   than 24 hours and could not be refreshed: <error>. It shows the list of <date>.` *Check* : une
   liste périmée ensemencée donne une requête et l'une des deux phrases.
+
+### 81. Le plan déclare ses tâches et la page du run explique série ou parallèle (R-OG-81)
+
+Source : demande de la version v2.9.7, point 1. Un run de la v2.9.6 disait « un développeur à la
+fois » en prose et ne déclarait aucun bloc `acp-tasks`, donc la console a exécuté implement comme
+une seule tentative série. Cette section amende R-OG-19.4 et R-OG-23.1.
+
+- R-OG-81.1 L'étape `plan` SHALL écrire exactement un bloc `acp-tasks` déclarant chaque tâche
+  d'implémentation avec `id`, `depends_on` et les `files` possédés. *Check* : une étape plan
+  bouchon produit un bloc que `parallel.parse_tasks` relit avec les mêmes tâches.
+- R-OG-81.2 L'étape `plan-review` SHALL valider le bloc et SHALL rejeter un plan à plusieurs
+  increments qui ne déclare ni le bloc ni le fichier série partagé, avec une ligne `Error:`.
+  *Check* : un plan à plusieurs increments en prose seule est refusé ; un plan avec un bloc ou un
+  fichier partagé nommé passe.
+- R-OG-81.3 Un fichier partagé SHALL forcer le travail série ; les fichiers possédés qui se
+  chevauchent sont sérialisés dans l'ordre du plan. *Check* : un plan bouchon avec deux tâches
+  possédant un même fichier s'exécute en série même avec `N > 1`.
+- R-OG-81.4 La page du run SHALL expliquer série ou parallèle avec les chaînes exactes
+  `serial: the plan declares no tasks`, `serial: tasks T2 and T3 both own <file>`,
+  `serial: N tasks, at most 1 at once`, ou `N tasks, at most M at once`. *Check* : des runs
+  ensemencés de chaque kind montrent la chaîne exacte ; une capture d'écran par kind.
+- R-OG-81.5 Série ou parallèle SHALL être mesuré sur un bouchon et consigné dans la note de tâche
+  avec la durée et la concurrence maximale. *Check* : la note de tâche contient les deux chiffres
+  mesurés.
+
+### 82. Une délégation helper est étiquetée, pas « unidentified » (R-OG-82)
+
+Source : demande de la version v2.9.7, point 2. Le tableau d'analyse d'un run v2.9.6 montrait 20
+délégations avec le rôle « unidentified » : le chef d'équipe appelait des helpers génériques qui ne
+nommant aucun fichier de rôle. Cette section amende R-OG-64.1 et R-OG-68.
+
+- R-OG-82.1 Une délégation dont le `subagent_type` n'est pas un identifiant de rôle SHALL être
+  enregistrée comme `target='helper'` avec le type dans une colonne additive `subagent_type` et
+  affichée comme `helper (<subagent_type>)`. *Check* : un flux bouchon avec un helper générique
+  affiche `helper (<type>)`.
+- R-OG-82.2 Un enregistrement stocké avant cette version, ou sans type enregistré, SHALL lire
+  `helper, type not recorded`. *Check* : un enregistrement legacy ensemencé affiche cette phrase.
+- R-OG-82.3 Quand le prompt nomme `agents/<id>.md` ou la description nomme un rôle, la délégation
+  SHALL rester attribuée à ce rôle. *Check* : un prompt nommant `agents/tester.md` enregistre
+  `tester`, jamais une étiquette helper.
+- R-OG-82.4 Un helper SHALL ne jamais compter comme délégation de rôle pour R-OG-77 et SHALL
+  n'apparaître que dans le tableau d'analyse et le tableau d'omission, pas comme ligne de rôle sur
+  la carte. *Check* : un run dont la seule délégation est un helper produit quand même la phrase
+  R-OG-77.2 pour le rôle attendu.
+- R-OG-82.5 La page SHALL expliquer qu'un helper est un sous-agent générique, pas l'un des douze
+  rôles. *Check* : la phrase explicative est servie.
+
+### 83. Une livraison échouée marque le run et dit comment réessayer (R-OG-83)
+
+Source : demande de la version v2.9.7, point 3. À la fin d'un run v2.9.6, le processus git enfant
+de la livraison n'avait pas d'identifiants, le push a échoué, le run a été marqué completed, et
+rien n'a été fusionné. Cette section amende R-OG-29.2 et R-OG-57.
+
+- R-OG-83.1 Le processus git enfant de la livraison SHALL recevoir exactement la liste blanche
+  fermée plus `GIT_TERMINAL_PROMPT=0` et SHALL NE recevoir aucun secret, token, mot de passe ou
+  chaîne shell. *Check* : un enfant bouchon affiche son environnement ; aucun identifiant n'y
+  figure.
+- R-OG-83.2 Une livraison échouée SHALL marquer le run `delivery failed` par une colonne additive
+  `runs.delivery_error`. *Check* : une livraison bouchon qui échoue laisse le run dans l'état
+  `delivery failed`.
+- R-OG-83.3 La page Runs et la page du run SHALL afficher `delivery failed`. *Check* : un run
+  `delivery failed` ensemencé s'affiche dans la liste et sur sa page.
+- R-OG-83.4 La console SHALL afficher `python -m orchestration deliver --release` plus le commit en
+  attente. *Check* : les lignes affichées nomment la commande et le commit en attente.
+- R-OG-83.5 Un git bouchon qui refuse le push SHALL être utilisé dans les tests ; l'ITSO SHALL
+  relire l'environnement du processus git enfant. *Check* : le test de refus bouchon et le verdict
+  ITSO sont consignés.
+
+### 84. La vue 3D est une vraie scène WebGL2 (R-OG-84)
+
+Source : demande de la version v2.9.7, point 4. La vue v2.9.6 était encore une projection
+perspective SVG, pas une scène 3D convaincante. Cette section amende R-OG-63.4 et R-OG-76.
+
+- R-OG-84.1 La vue 3D SHALL être dessinée en WebGL2 pur depuis le script same-origin de la console,
+  avec la vue SVG en repli quand WebGL2 est indisponible. *Check* : avec WebGL2 désactivé, le repli
+  dessine les mêmes nœuds et liens.
+- R-OG-84.2 La vue 3D SHALL n'utiliser aucune bibliothèque, aucun asset distant, aucune adresse
+  externe, un CSP inchangé, et SHALL fonctionner hors ligne. *Check* : un scan ne trouve aucune
+  adresse externe ; l'en-tête CSP est inchangé.
+- R-OG-84.3 La carte 2D et la liste SHALL rester faisant autorité ; la vue 3D SHALL NE être le
+  seul endroit où une relation apparaît. *Check* : 2D, liste et 3D contiennent les mêmes nœuds et
+  liens.
+- R-OG-84.4 La scène SHALL fournir un éclairage diffus et spéculaire avec une lumière fixe dans le
+  monde, des ombres douces au sol, des arcs en tubes ombrés avec début et fin clairs, un brouillard
+  de profondeur, une couleur atmosphérique par phase, un gizmo d'axes étiqueté `phase`, `role`,
+  `model`, une rotation inertielle avec amortissement, un focus au double-clic et un vol de caméra,
+  des préréglages de caméra, des étiquettes qui ne se chevauchent jamais avec des lignes de rappel,
+  une surbrillance au survol ou au focus, et une distinction claire utilisé/omis/échoué. *Check* :
+  chaque fonctionnalité est visible dans une capture d'écran de navigateur réel et décrite dans la
+  note de tâche.
+- R-OG-84.5 La vue SHALL respecter `prefers-reduced-motion`, être utilisable au tactile avec un
+  doigt qui tourne et deux doigts qui zooment, et être accessible au clavier. *Check* : le glisser,
+  la molette et le tactile réels sont essayés via CDP ; tout ce qui n'est pas testé est marqué
+  « non testé ».
+- R-OG-84.6 La vue SHALL être vérifiée dans un navigateur réel à 390, 1024 et 1440 px, clair et
+  sombre, sans défilement latéral. *Check* : les captures d'écran aux trois largeurs sont lues et
+  décrites dans la note de tâche.
