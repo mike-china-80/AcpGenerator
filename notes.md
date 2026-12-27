@@ -432,3 +432,37 @@ python -m orchestration web --port 8765
 The page files are read at start: restart it after a delivery, then `Ctrl+F5`.
 To kill every web server, see "Kill every web frontend".
 
+## Launch v2.9.7 (what the v2.9.6 run showed) from the orchestrator GUI
+
+Branch `task/v2.9.7`, phase dev, agent claude, model `sonnet` (the catalogue now refreshes itself), Deliver at the end checked. Paste the block below as the typed request.
+
+```text
+Release v2.9.7: fix what the v2.9.6 run showed. Work in phase dev. Nothing blocks in dev: record open decisions in docs/tasks/run-<RUN_ID>-decisions.md and go on. Resume after each usage-limit stop.
+
+Rules for the whole run
+- Spec first (R-OG-81 and following, EN and FR, own pin commit, version row v2.9.7 first), as in AGENTS.md.
+- RUN THE TESTS (full suite, Windows and WSL) and report the real result; never claim a test passed that was not run. Anything visual is checked in a real browser with tools/shoot.py and by reading the screenshots.
+- Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.7.md up to date.
+
+1. Implementation never ran in parallel
+- Seen in run 86e31290bc59: the plan said "One developer writes at a time" and contained no acp-tasks block, so the console ran implement as one claude attempt (26 min, developers called one after another). The console only parallelises a plan that declares its tasks in an acp-tasks block with the files each task owns (parallel.parse_tasks).
+- The plan step and the plan-review step must say, for the increments of a plan: which ones own disjoint files and can run at once (declared in an acp-tasks block with id, depends_on, files), and which ones share a file and must be serial, naming the shared file. Update the plan prompt, agents/team_lead.md and agents/developer.md, and make plan-review reject a plan with several increments that declares neither a block nor the shared file that forces serial work.
+- The run page says why implement was serial or parallel: "serial: the plan declares no tasks", "serial: tasks T2 and T3 both own <file>", or "N tasks, at most M at once". Spec clause, tests with plans of each kind, a screenshot of each.
+- Measure and record, in the task note, how long a run of this size takes serial and parallel on a stub, so the gain is known.
+
+2. "unidentified" delegations
+- The analysis table shows 20 delegations with the role "unidentified". The transcripts show why: the team lead calls generic helpers (subagent_type general-purpose, Explore or claude) that name no role file, so delegations.identify finds no role.
+- Show such a delegation as "helper (<subagent_type>)" instead of "unidentified", keep the subagent type in the record (the type only, nothing of the prompt), and say on the page what a helper is: a generic agent doing exploration or work for the team lead, not one of the twelve roles. Runs recorded before this release read "helper, type not recorded".
+- Where the prompt names a role file (agents/<id>.md) or the description a role, keep attributing it to that role. The flow table and the omission reasons (R-OG-77) must not count a helper as the delegation of any role. Test with the three subagent types and an old record; screenshot of the table.
+
+3. Delivery failed after "Run completed"
+- At the end of run 86e31290bc59 the console printed "git push origin task/... failed: Access to the path 'C:\Windows\system-commandline-sentinel-files' is denied. could not read Username for 'https://github.com'". The run was marked completed, nothing was merged, and the operator had to merge by hand.
+- Find why the git child of delivery has no credentials (its environment, its working directory, the credential helper) and fix it without passing any secret, token or password through the console and without a shell string. A delivery that fails must leave the run marked "delivery failed", say so in the run list and on the run page, and print the exact command to retry (python -m orchestration deliver --release) and which commit is waiting. Spec clause, test with a stub git that refuses the push, ITSO review of the environment the git child gets.
+
+4. A better 3D view
+- The v2.9.6 view is still not convincing. Rework it until it reads as a real 3D scene: real lighting on the spheres (diffuse and specular, one light that does not turn with the scene), soft shadows on the floor, arcs drawn as tubes with shading and a clear start and end, depth fog, atmospheric colour by phase, axes gizmo with the labels phase, role, model, smooth inertial rotation with damping, double-click to focus a node and fly the camera to it, camera presets (front, top, side, reset), labels that never overlap (leader lines), highlight of the node and its arcs on hover or focus, a clear difference between used, omitted and failed.
+- Use plain WebGL2 written in the console's own script, with the SVG view kept as the fallback when WebGL is missing, and the 2D map and the list authoritative (R-OG-63.4). No library, no remote asset, CSP unchanged, works offline, prefers-reduced-motion respected, usable on a phone with touch (one finger turns, two fingers zoom), reachable by keyboard.
+- Check it in a real browser at 390, 1024 and 1440 px, light and dark, read every screenshot and describe it in the task note; try real drag, wheel and touch through CDP and mark what was not tested.
+
+Done means: all items delivered or explained, the full suite green on Windows and WSL (or each failure named with its cause), the screenshots of items 1, 2 and 4 read and described in the task note, v2.9.7 integrated into main with --no-ff, and the release note written. If delivery fails again, say so plainly and print the command to run.
+```
