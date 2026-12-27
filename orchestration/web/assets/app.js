@@ -355,10 +355,25 @@
 
   /* The tasks of a run appear when the plan declares them: the container the page
    * serves empty gets its heading and table the first time a task arrives. */
-  function patchTasks(tasks) {
+  function patchTasks(tasks, explanation) {
     var box = document.querySelector("[data-tasks]");
     if (!box || !tasks) {
       return;
+    }
+    /* `R-OG-81.4`: the serial versus parallel explanation the server computed. */
+    if (explanation) {
+      var note = box.querySelector('[data-field="tasks-explanation"]');
+      if (!note) {
+        note = element("p", "", "");
+        note.setAttribute("data-field", "tasks-explanation");
+        var heading = box.querySelector("h2");
+        if (heading && heading.nextSibling) {
+          box.insertBefore(note, heading.nextSibling);
+        } else {
+          box.appendChild(note);
+        }
+      }
+      text(note, explanation);
     }
     var body = box.querySelector("tbody");
     if (!body) {
@@ -613,7 +628,7 @@
       text(branch, payload.run.branch);
     }
     patchResume(payload.resume_at);
-    patchTasks(payload.tasks);
+    patchTasks(payload.tasks, payload.tasks_explanation);
     patchQuestionsLine(payload.open_questions || 0, run);
     var changes = applyStates(payload.steps.map(function (step) {
       return { key: run + "/" + step.name, state: step.status };

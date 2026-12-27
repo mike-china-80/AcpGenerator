@@ -2,9 +2,11 @@
 
 The page is rendered from a read-only handle on a store that a real ``Store`` wrote.
 A message that carries markup is escaped, a run without declared tasks shows no
-section, and the worktree is shown relative to the console store.
+section, and the worktree is shown relative to the console store. The serial versus
+parallel explanation of `R-OG-81.4` is tested for each of its four kinds.
 """
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -27,10 +29,22 @@ class RunPageTasksTests(unittest.TestCase):
             run_id=state.mint_run_id(), max_parallel=4,
         )
 
-    def page(self, run_id):
+    def page(self, run_id, workspace=None):
         handle = reader.ReadOnlyStore(self.store_directory)
         self.addCleanup(handle.close)
-        return server.tasks_block(handle.run(run_id), server.run_payload(handle, run_id)["tasks"])
+        payload = server.run_payload(handle, run_id, workspace=workspace)
+        return server.tasks_block(handle.run(run_id), payload["tasks"],
+                                  payload.get("tasks_explanation"))
+
+    def write_plan(self, run_id, tasks):
+        """Write a plan file with an acp-tasks block into a scratch workspace."""
+        workspace = self.directory / "workspace"
+        plans = workspace / "docs" / "plans"
+        plans.mkdir(parents=True, exist_ok=True)
+        block = "```acp-tasks\n" + json.dumps(tasks) + "\n```\n"
+        (plans / f"run-{run_id}-plan.md").write_text(
+            f"# Plan of run {run_id}\n\n{block}", encoding="utf-8")
+        return workspace
 
     def test_the_page_lists_each_task_with_its_state_agent_and_the_limit(self):
         self.writer.task_put(self.run_id, "I1", status="merged", agent="vibe",
@@ -64,6 +78,89 @@ class RunPageTasksTests(unittest.TestCase):
         )
         self.writer.task_put(other, "T1", status="queued", agent="vibe")
         self.assertIn('>20</span> developers at once.', self.page(other))
+
+    # -- R-OG-81.4: the four serial/parallel explanation kinds --------------------
+
+    def test_explanation_no_tasks_declared(self):
+        """No plan file and no acp-tasks block: 'serial: the plan declares no tasks'."""
+        self.writer.task_put(self.run_id, "T1", status="queued", agent="vibe")
+        workspace = self.directory / "workspace"
+        (workspace / "docs" / "plans").mkdir(parents=True, exist_ok=True)
+        # No plan file at all.
+        handle = reader.ReadOnlyStore(self.store_directory)
+        self.addCleanup(handle.close)
+        explanation = server.explain_tasks_serial_parallel(
+            workspace, handle.run(self.run_id), self.run_id)
+        self.assertEqual(explanation, "serial: the plan declares no tasks")
+
+    def test_explanation_parallel_tasks(self):
+        """Disjoint files, limit > 1: 'N tasks, at most M at once'."""
+        self.writer.task_put(self.run_id, "T1", status="queued", agent="vibe")
+        self.writer.task_put(self.run_id, "T2", status="queued", agent="vibe")
+        workspace = self.write_plan(self.run_id, [
+            {"id": "T1", "depends_on": [], "files": ["a/one.py"]},
+            {"id": "T2", "depends_on": [], "files": ["b/two.py"]},
+        ])
+        handle = reader.ReadOnlyStore(self.store_directory)
+        self.addCleanup(handle.close)
+        explanation = server.explain_tasks_serial_parallel(
+            workspace, handle.run(self.run_id), self.run_id)
+        self.assertEqual(explanation, "2 tasks, at most 4 at once")
+
+    def test_explanation_shared_file_forces_serial(self):
+        """Two tasks owning one file: 'serial: tasks T1 and T2 both own <file>'."""
+        self.writer.task_put(self.run_id, "T1", status="queued", agent="vibe")
+        self.writer.task_put(self.run_id, "T2", status="queued", agent="vibe")
+        workspace = self.write_plan(self.run_id, [
+            {"id": "T1", "depends_on": [], "files": ["shared.py"]},
+            {"id": "T2", "depends_on": [], "files": ["shared.py"]},
+        ])
+        handle = reader.ReadOnlyStore(self.store_directory)
+        self.addCleanup(handle.close)
+        explanation = server.explain_tasks_serial_parallel(
+            workspace, handle.run(self.run_id), self.run_id)
+        self.assertEqual(explanation, "serial: tasks T1 and T2 both own shared.py")
+
+    def test_explanation_limit_one_is_serial(self):
+        """Limit of 1: 'serial: N tasks, at most 1 at once'."""
+        other = self.writer.create(
+            "vibe", "serial run", [("implement", [])],
+            run_id=state.mint_run_id(), max_parallel=1,
+        )
+        self.writer.task_put(other, "T1", status="queued", agent="vibe")
+        self.writer.task_put(other, "T2", status="queued", agent="vibe")
+        workspace = self.write_plan(other, [
+            {"id": "T1", "depends_on": [], "files": ["a/one.py"]},
+            {"id": "T2", "depends_on": [], "files": ["b/two.py"]},
+        ])
+        handle = reader.ReadOnlyStore(self.store_directory)
+        self.addCleanup(handle.close)
+        explanation = server.explain_tasks_serial_parallel(
+            workspace, handle.run(other), other)
+        self.assertEqual(explanation, "serial: 2 tasks, at most 1 at once")
+
+    def test_explanation_appears_in_the_served_block(self):
+        """The explanation string is rendered in the tasks block HTML."""
+        self.writer.task_put(self.run_id, "T1", status="queued", agent="vibe")
+        self.writer.task_put(self.run_id, "T2", status="queued", agent="vibe")
+        workspace = self.write_plan(self.run_id, [
+            {"id": "T1", "depends_on": [], "files": ["a/one.py"]},
+            {"id": "T2", "depends_on": [], "files": ["b/two.py"]},
+        ])
+        html = self.page(self.run_id, workspace=workspace)
+        self.assertIn('data-field="tasks-explanation"', html)
+        self.assertIn("2 tasks, at most 4 at once", html)
+
+    def test_explanation_appears_in_the_json_payload(self):
+        """The poll reads the explanation from the same payload (`R-OG-41.2`)."""
+        self.writer.task_put(self.run_id, "T1", status="queued", agent="vibe")
+        workspace = self.write_plan(self.run_id, [
+            {"id": "T1", "depends_on": [], "files": ["a/one.py"]},
+        ])
+        handle = reader.ReadOnlyStore(self.store_directory)
+        self.addCleanup(handle.close)
+        payload = server.run_payload(handle, self.run_id, workspace=workspace)
+        self.assertEqual(payload["tasks_explanation"], "1 tasks, at most 4 at once")
 
 
 if __name__ == "__main__":
