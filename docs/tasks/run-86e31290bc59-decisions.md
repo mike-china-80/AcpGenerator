@@ -161,3 +161,26 @@ Reservations (owner; reopen condition):
 - RS-30. The 3D behaviour in the browser has no test in the suite, which has no browser driver
   (tester; a 3D regression is seen).
 
+## L10 review (tester, ITSO, spec_specialist at `30fe6c5`)
+
+Verdicts at `30fe6c5`: tester reject (R-OG-73.4 only), ITSO pass with reservations in dev (1 Medium),
+spec_specialist not conform (B1, the 3D axes). Fixed: the three blocking or Medium findings, the
+tester's F2 to F5, ITSO F3 and F5, and the specification wording B1 and N1 to N9.
+
+- OD-6. A read-only step of `vibe` or `ollama` now refuses every permission request (`R-OG-73.9`,
+  ITSO-296-12), as `agy` did. Reason: a model misled by repository text could otherwise run a command
+  during review. Question to the operator: a `vibe` or `ollama` validate step can no longer run a
+  command that needs approval (for example a test run); is that accepted? No real `vibe` step was run.
+- OD-7. The web Launch page now passes its per-role choices to the run (`--role`); it dropped them
+  since before v2.9.6. Reason: a control that does nothing. Question: none.
+- RS-31. Measure, "Test" and a catalogue refresh can start a client while it is updated (ITSO F2; an
+  update breaks one of them).
+- RS-32. The Consult preview may refresh a catalogue, so it can start a listing command before the
+  send is confirmed (ITSO F4; developer; an operator objects).
+- RS-33. The qwen and kimi readers open the client's settings file, which may also hold a key; only
+  model names are returned (ITSO F6; `R-OG-78.2`; either client is installed).
+- RS-34. The update command is resolved again at the POST and may differ from the path shown; the
+  DevTools port of `tools/shoot.py` is open to local users during a capture; the container image is
+  pinned by tag and runs as root (ITSO F7; a shared host is used).
+- RS-35. Vendor advisories of Microsoft, Python, Node.js and Oracle were not consulted (ITSO F8;
+  blocks a `prod` approval).

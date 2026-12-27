@@ -837,6 +837,7 @@ details.card > summary {
   border-color: var(--err);
 }
 
+.card-analysis h3 { margin-block-start: var(--sp-4); }
 /* The delegation table keeps its words whole; only the reason wraps inside one. */
 table.analysis th,
 table.analysis td:not([data-field="analysis-why"]) { overflow-wrap: normal; }

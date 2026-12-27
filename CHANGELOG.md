@@ -11,8 +11,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Security
+
+- A step that does not write now refuses every permission request of a `vibe` or `ollama` agent, as `agy` did; a model misled by repository text can no longer run a command during plan, review or validate (v2.9.6, `R-OG-73.9`, `spec/orchestrator_gui.md`).
+- A proxy password written without a URL scheme is masked in an update's message.
+
 ### Fixed
 
+- The per-role model choices of the Launch page reach the run; they were dropped. An `ollama` run refuses them (`R-OG-73.4`).
+- A project can be added while the register is being read on Windows; a write service stopped at once no longer crashes its thread.
+- At 390 px the "What will run" box of Launch and the model fields fit the screen; the analysis table no longer breaks words.
 - A typed Launch request over 4 KiB is no longer refused: the page accepts a body of 72 KiB and the host-side service a line of 512 KiB, the request itself staying at most 64 KiB (`R-OG-31.6`, `spec/orchestrator_gui.md`, commit `fd7a823`).
 - A vibe or codex run with a chosen model starts again: vibe-acp 3.2.9 and codex app-server 0.177.4 exit on `--model`. The console now sets the model in the vibe session (`session/set_config_option`, else `session/set_model`) and with the codex thread, and a model either client does not know ends the step without a retry (v2.9.6, run 86e31290bc59, OP-3; `R-OG-20.3`, `R-OG-80.4`, `spec/orchestrator_gui.md`).
 - A model the stored catalogue does not list no longer fails a run: the console refreshes that catalogue once and judges again, at Launch, `create`, a step's start and Consult; still absent, the step fails once; an impossible refresh starts the step with a warning. Declared tasks now receive the chosen model, a refusal of the model by claude is not retried, and Launch refreshes a list older than 24 hours and says so (v2.9.6, item 9, `R-OG-80`, `spec/orchestrator_gui.md`).
@@ -38,7 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Test" can update the provider's client: the confirmation names the client, its path and the exact command (`Cancel`, `Test only`, `Update and test`); claude, codex and agy run their own `update`, a uv-installed vibe `uv tool upgrade mistral-vibe`. The updater gets an allowlisted environment, its own process group and 600 seconds; the card shows the version before and after or one masked line. Refused while a run, a consultation or another update is active, and a launch is refused during an update. Every other client start now disables self-updating (v2.9.6, item 8, `R-OG-79`, `spec/orchestrator_gui.md`).
 - "Test" on a provider card reads that client's model list, stores it as the agent's catalogue and shows the count and the list; Launch, the step pickers and Consult offer it at once. A failed read names its source and keeps the old list with its date. vibe's default model is the recommended one of its list, and the Mistral card shows the plan and pay-as-you-go state the client reports (v2.9.6, item 7, `R-OG-12.6`, `R-OG-78`, `spec/orchestrator_gui.md`).
 - The model lists of vibe and codex are read from the clients' own caches (`~/.vibe/model_catalog_cache.json`, `~/.codex/models_cache.json`), bounded and name-checked; "Refresh models" lists them without starting a client (v2.9.6, items 7 and 9, `R-OG-78.1` to `78.3`, `spec/orchestrator_gui.md`).
-- Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`); implementation in progress.
+- Specification of release v2.9.6 (`R-OG-74` to `R-OG-80`, `spec/orchestrator_gui.md`).
 - `tools/shoot.py`: `--extra-js`, `--dump-dom`, `--reduced-motion`, and the page's `window.innerWidth` printed beside each image (v2.9.6, run 86e31290bc59).
 - The console's own Ollama container, `acpgen-ollama` (`tools/ollama_container.sh`), with a compressed context cache; the `ollama` agent tells its client the real context length.
 - Release `v2.9.5` (`R-OG-73`): a local Ollama model is an agent of the console (`ollama`), in Consult, in Launch and as `create ollama`, driven by `vibe-acp` on its own configuration; nothing leaves the machine.
