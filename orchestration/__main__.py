@@ -1285,8 +1285,18 @@ def _drive_steps(store, workspace, args):
                             release = (delivery_module.detect_release(run["request"])
                                        or delivery_module.spec_release(workspace))
                         delivery_module.deliver(workspace, release=release)
+                        # `R-OG-83.4`: a successful retry clears a recorded error.
+                        store.clear_delivery_error(run_id)
                     except delivery_module.DeliveryError as exc:
+                        # `R-OG-83.2`: a failed delivery marks the run, not "completed".
+                        reason = str(exc)[:500]
+                        store.set_delivery_error(run_id, reason)
+                        waiting = delivery_module.default_git(
+                            workspace, "rev-parse", "HEAD", check=False).stdout.strip()
                         print(f"delivery: {exc}", flush=True)
+                        print(f"delivery failed: the run is marked 'delivery failed'.", flush=True)
+                        print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
+                        print(f"delivery: waiting commit: {waiting}", flush=True)
                         return 1
         elif current["status"] in ("failed", "uncertain"):
             raise WorkflowError(f"Step {current['name']} is {current['status']}. Inspect it before using retry.")

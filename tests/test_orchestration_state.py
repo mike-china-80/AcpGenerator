@@ -237,5 +237,54 @@ class SandboxForRunTests(unittest.TestCase):
         self.assertIsNone(self.store.sandbox_for_run(run_id))
 
 
+class DeliveryErrorTests(unittest.TestCase):
+    """R-OG-83.2, R-OG-83.3: a failed delivery marks the run `delivery failed`."""
+
+    def setUp(self):
+        self.directory = Path(tempfile.mkdtemp(prefix="acp-delivery-state-"))
+        self.addCleanup(shutil.rmtree, self.directory, True)
+        self.store = Store(self.directory / ".acp-orchestrator")
+        self.addCleanup(self.store.close)
+
+    def _pass_all_steps(self, run_id):
+        """Mark every step of the run passed, so the run would read `completed`."""
+
+        with self.store.write():
+            self.store.db.execute(
+                "UPDATE steps SET status = 'passed' WHERE run_id = ?", (run_id,))
+
+    def test_the_column_is_additive_and_absent_by_default(self):
+        run_id = self.store.create("vibe", "a request", [("implement", [])])
+        run = self.store.run(run_id)
+        self.assertIn("delivery_error", run.keys())
+        self.assertIsNone(run["delivery_error"])
+
+    def test_a_completed_run_with_a_delivery_error_reads_delivery_failed(self):
+        from orchestration import views
+
+        run_id = self.store.create("vibe", "a request", [("implement", [])])
+        self._pass_all_steps(run_id)
+        self.assertEqual(views.run_state(self.store, run_id)[0], "completed")
+        self.store.set_delivery_error(run_id, "E-DELIVERY-GIT-COMMAND: push refused")
+        state, _current = views.run_state(self.store, run_id)
+        self.assertEqual(state, "delivery failed")
+
+    def test_a_successful_retry_clears_the_error(self):
+        from orchestration import views
+
+        run_id = self.store.create("vibe", "a request", [("implement", [])])
+        self._pass_all_steps(run_id)
+        self.store.set_delivery_error(run_id, "push refused")
+        self.assertEqual(views.run_state(self.store, run_id)[0], "delivery failed")
+        self.store.clear_delivery_error(run_id)
+        self.assertEqual(views.run_state(self.store, run_id)[0], "completed")
+
+    def test_the_error_is_sanitized_to_500_characters(self):
+        run_id = self.store.create("vibe", "a request", [("implement", [])])
+        self.store.set_delivery_error(run_id, "x" * 1000)
+        run = self.store.run(run_id)
+        self.assertEqual(len(run["delivery_error"]), 500)
+
+
 if __name__ == "__main__":
     unittest.main()
