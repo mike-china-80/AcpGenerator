@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.8` | 2026-12-27 | The request of release v2.9.8: a delivery that fails after the work is done marks the run `completed, delivery failed` and shows the masked git message, the waiting commit, the exact retry command and its working directory, and the delivery git child receives the Windows variables Git Credential Manager needs (R-OG-83); the 3D view, the 2D map and the list replay the whole run on a time-based playhead that tells serial and parallel work apart (R-OG-85); the transcripts of a step paginate on the server, fifty records per page (R-OG-86); and the console runs on another git project, the project named on every page (R-OG-87). Amends R-OG-5.3, 5.4, 8.3, 19.2, 19.3, 24.1 to 24.4, 69.2, 69.3, 69.5, 69.7, 69.8 and 77.5; adds R-OG-24.9, R-OG-71.3, R-OG-83.6 to R-OG-83.9 and new sections 85 to 87. |
 | `v2.9.7` | 2026-12-28 | The request of release v2.9.7: the plan declares its tasks in an `acp-tasks` block and plan-review rejects a multi-increment plan that declares neither a block nor the shared serial file (R-OG-81), a helper delegation is labelled `helper (<type>)` instead of `unidentified` (R-OG-82), a failed delivery marks the run `delivery failed` and prints the retry command and waiting commit (R-OG-83), and the 3D view is a real WebGL2 scene with the SVG view as fallback (R-OG-84). Amends R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 and 77. |
 | `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 and 73.2. The review adds R-OG-73.9: a step that does not write refuses every permission request of an ACP client. |
 | `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
@@ -338,10 +339,16 @@ served through the read-only opener of R-OG-14.4.
   step, refreshed client-side every second. *Check:* fields match the console state.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL return the attempt history of
   one step. *Check:* attempts match the console state.
+  Amended in v2.9.8 by R-OG-86.1: the attempt history is served one attempt at a
+  time, the latest first, the other attempts listed as links.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL return the redacted
   transcript with a live tail. *Check:* a planted secret
   renders `***REDACTED***`, also under `raw`, and the same body carries a benign
   marker so the absence cannot pass on an empty response.
+  Amended in v2.9.8 by R-OG-86.3 and R-OG-86.5: the endpoint gains an opt-in
+  paged shape (`page`/`size`) while the whole-text shape stays for the MCP mirror
+  (R-OG-5.8), and the live tail fetches only the records appended since the
+  reader's position.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzip
   oversized transcripts, under the discipline of
   R-OG-14.2. *Check:* a dry run at `max_bytes` `1` leaves every transcript
@@ -423,6 +430,8 @@ served through the read-only opener of R-OG-14.4.
   `0600`; the mode limb is blocked on this host (`BLK-POSIX-MODE`) and is never
   claimed green. *Check:* planted secrets appear in no response, and a planted
   `os.stat_result` with a widened mode makes the refusal check redden.
+  Amended in v2.9.8 by R-OG-86.4: the pages of a transcript are cut after the
+  read-time redaction, never before it.
 - R-OG-8.4 Error responses SHALL carry no local path, credential or environment
   value. *Check:* a forced error is one sanitized `Error: ` line.
 - R-OG-8.5 State-changing routes SHALL require same-origin requests. *Check:* a
@@ -734,9 +743,15 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   collapsed, errors highlighted, no raw JSON; the raw view stays one click away.
   *Check:* a message sent in three chunks renders as one paragraph, no JSON brace
   appears, and no line of another step is present.
+  Amended in v2.9.8 by R-OG-86.1 and R-OG-86.2: the transcript of a step is shown
+  one attempt at a time, the latest first, and within the attempt by pages of
+  fifty records (section 86).
 - R-OG-19.3 The view of a running step SHALL follow it live, and secrets are
   masked as in R-OG-5.4. *Check:* an appended record appears without a reload, and
   a planted secret is masked in both views.
+  Amended in v2.9.8 by R-OG-86.5: the live follow fetches only the records
+  appended since the reader's position and never moves the reader's page
+  silently.
 - R-OG-19.4 The run page SHALL let the operator read the run's plan, the file the
   console writes at `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), formatted as a
   document (headings, lists, tables) from the plan step onwards; while there is
@@ -937,11 +952,13 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   project**: `--project PATH` at creation on the command line and a "Project"
   field in the launch window (inside the collapsed section of R-OG-20.6); without
   it the target is the console's own checkout, as before. The path SHALL be an
-  existing git repository with a clean working tree and an `origin` that can be
-  reached; otherwise the creation is refused with one `Error: ` line, no run and no
+  existing git repository with a clean working tree, not a detached HEAD, and an
+  `origin` that can be reached; otherwise the creation is refused with one `Error: ` line, no run and no
   branch created. *Check:* a scratch repository is accepted; a plain folder, a
-  dirty repository and a repository without `origin` are each refused with one
+  dirty repository, a repository without `origin` and a detached HEAD are each refused with one
   line and leave nothing behind.
+  Amended in v2.9.8 by R-OG-87.2: a detached HEAD is refused at registration and
+  again at branch creation, with a clear reason that changes nothing.
 - R-OG-24.2 The run's workspace SHALL be the target project, and the console
   SHALL keep its own files out of it: the run's state, its logs and its worktrees
   (R-OG-23) live in the console's own store (`.acp-orchestrator/projects/<id>/`),
@@ -953,6 +970,10 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   project leaves the console's checkout byte-identical and the target's working
   tree free of any `.acp-orchestrator/` content; a resume from another folder acts
   on the project; a removed project is refused naming the path.
+  Amended in v2.9.8 by R-OG-87.1 and R-OG-87.4: the project is served with the
+  run and named on the Runs list and the run page, and the plan card and the
+  run's records are read from the run's own target project, never from the
+  console's checkout.
 - R-OG-24.3 Only registered projects SHALL be accepted. The console keeps a list
   of allowed projects: `projects add PATH`, `projects list` and `projects remove
   PATH` on the command line, and the window offers that list in a selector, never
@@ -960,6 +981,10 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   location, or that contains `..` SHALL be refused with one `Error: ` line. *Check:*
   an unlisted path, a symbolic link out of a listed one and a path with `..` are
   each refused; a listed one is accepted.
+  Amended in v2.9.8 by R-OG-87.2: the console's own checkout is refused as a
+  registered target project at registry level (`projects add` and the Launch
+  selector), with a clear reason; the default target without `--project` is
+  unchanged.
 - R-OG-24.4 The role profiles SHALL come from the console's own `agents/` and
   `AGENTS.md`, and the target project MAY override them: a file `agents/<id>.md`
   or an `AGENTS.md` at the project's root wins over the console's copy for that
@@ -967,6 +992,10 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   shows it. *Check:* with no override every role reads the console's profile; a
   project `agents/tester.md` replaces only the tester's; the page names the source
   of each role.
+  Amended in v2.9.8: a project without `AGENTS.md` and without `agents/` SHALL
+  still receive the console's role profiles; the fallback is mandatory, and the
+  run records the source of each role. *Check:* a real run on a project with no
+  `AGENTS.md` reads the console's profiles.
 - R-OG-24.5 For a target project other than the console's own, the release version
   SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
   and a missing or malformed file SHALL stop the delivery before any merge with a
@@ -1004,6 +1033,14 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   `.github/workflows/acp.yml` fails its task naming the path; no console verb or
   served control carries an install, copy or deploy action (the census of
   R-OG-22.4 lists none).
+- R-OG-24.9 At most one active run SHALL exist per project, and two different
+  projects SHALL be able to have runs at once. The guards that refuse a second
+  run (`another_run_in_progress` and the branch-creation guard) SHALL compare
+  `runs.project`, and the search of the runs by request SHALL be project-aware.
+  The single-store concurrency under two projects SHALL be measured, and the
+  delete-journal risk named in the task note. *Check:* two seeded projects each
+  hold an active run at the same time; a second run on the same project is
+  refused, naming the project. Pinned by R-OG-87.3.
 
 ### 25. The version authority (R-OG-25)
 
@@ -2165,9 +2202,14 @@ view.
   control exposes the current phase, moves it one step per activation, and a direct scrub jumps to
   the phase asked.
   Amended in v2.9.6 by R-OG-76.1: the phase axis runs from left to right, not in depth.
+  Amended in v2.9.8 by R-OG-85.1: playback moves on a time-based playhead over
+  the recorded intervals, not one phase at a time; the phase axis remains the
+  direct-scrub target.
 - R-OG-69.3 A link recorded before or at the current phase of playback SHALL be drawn; one recorded
   after it SHALL NOT be drawn yet. *Check:* scrubbing to an earlier phase hides a link recorded
   only at a later phase.
+  Amended in v2.9.8 by R-OG-85.2: a link SHALL be drawn once its recorded interval has started
+  at the playhead position, not by phase.
 - R-OG-69.4 The declared-versus-recorded overlay of R-OG-64.2 (declared and used, declared and not
   used, used and not declared) SHALL stay legible throughout playback: the three kinds remain
   told apart by word and shape at every phase shown. *Check:* each phase of a seeded run keeps the
@@ -2175,6 +2217,8 @@ view.
 - R-OG-69.5 Playback SHALL offer a play/pause control that advances one phase per fixed interval
   while playing. *Check:* starting play advances the phase without further input; pausing stops
   it.
+  Amended in v2.9.8 by R-OG-85.3: play advances the playhead at the chosen speed
+  (x1, x4, x16), not one phase per fixed interval.
 - R-OG-69.6 Playback SHALL respect `prefers-reduced-motion` the same way the existing 3D view does
   (R-OG-63.4): camera motion between phases is skipped, the view jumps directly to the chosen
   phase. *Check:* with the preference set, no intermediate camera frame is drawn between two
@@ -2184,9 +2228,12 @@ view.
   unchanged by this section. *Check:* at 390 px the 3D view and its playback control stay hidden.
   Amended in v2.9.6 by R-OG-76.6: the rule that hides the 3D view below 640 px is superseded,
   and so is the check above. At 390 px the 3D view and its playback are offered on request.
+  Amended in v2.9.8 by R-OG-85.4: the same playback is offered on the 2D map and the list,
+  which stay authoritative (R-OG-84.3).
 - R-OG-69.8 The behaviour of this section SHALL be covered offline, with a seeded run of at least
   three phases driven through play, pause and a direct scrub. *Check:* the suite covers all three
   actions without a live browser.
+  Amended in v2.9.8 by R-OG-85.10: coverage uses seeded serial, parallel and failed runs.
 
 ### 70. Why a run differed from the declared flow (R-OG-70)
 
@@ -2229,6 +2276,11 @@ register outside the console. The operator wants to add one from the Launch page
   register's read-modify-write SHALL be serialised so each addition is read, merged and saved in
   turn. *Check:* two near-simultaneous additions both end up registered, and the register parses
   as well-formed after both.
+- R-OG-71.3 The Project selector of the Launch page SHALL be fed from the registry, each option
+  carrying the project's workspace root; the first option SHALL be `The console's own checkout`.
+  The selector SHALL NOT be fed from the state directory. *Check:* the options match
+  `projects list`, and the first option is the console's own checkout. The visual contract of
+  the selector is R-OG-87.5.
 
 ### 72. Consult's model list, and Consult in the menu (R-OG-72)
 
@@ -2420,6 +2472,8 @@ Source: request of release v2.9.6, item 6. This section amends R-OG-70.1 and R-O
   line. These routes SHALL read those two files of that run only, contained in the project,
   size-capped, masked and escaped. *Check:* a hostile line is inert text, and a symbolic link or a
   `..` path is refused.
+  Amended in v2.9.8 by R-OG-86.7: a per-message deep link `?attempt=N#msg-<global
+  ordinal>` SHALL resolve server-side to the page that contains the message.
 
 ### 78. "Test" reads the models and the usage of each provider (R-OG-78)
 
@@ -2561,19 +2615,63 @@ section amends R-OG-64.1 and R-OG-68.
 Source: request of release v2.9.7, item 3. At the end of a v2.9.6 run the delivery git child had
 no credentials, the push failed, the run was marked completed, and nothing was merged. This section
 amends R-OG-29.2 and R-OG-57.
+Amended in v2.9.8 by the request of release v2.9.8, item 1: the delivery failed again on Windows,
+and the state word, the display and the child environment are pinned here.
 
 - R-OG-83.1 The delivery git child SHALL receive exactly the closed allowlist plus
-  `GIT_TERMINAL_PROMPT=0` and SHALL NOT receive any secret, token, password, or shell string.
-  *Check:* a stub child prints its environment; no credential is present.
-- R-OG-83.2 A failed delivery SHALL mark the run `delivery failed` through an additive
-  `runs.delivery_error` column. *Check:* a stub delivery that fails leaves the run in state
-  `delivery failed`.
-- R-OG-83.3 The Runs page and the run page SHALL show `delivery failed`. *Check:* a seeded
-  `delivery failed` run renders in the list and on its page.
+  `GIT_TERMINAL_PROMPT=0` and SHALL NOT receive any secret, token, password, or shell string;
+  never `GIT_ASKPASS`. On Windows only, the delivery code SHALL add to that child environment the
+  non-secret variables Git Credential Manager needs, copied from the process environment: `USERPROFILE`,
+  `TEMP` and `TMP` always, and `LOCALAPPDATA`, `APPDATA` and `ProgramData` only when the one-by-one
+  measurement recorded in the task note proves Git Credential Manager needs them (without a profile
+  directory and a temporary folder it falls back to `C:\Windows` and the push fails). The change is
+  delivery-only: the agent-launch allowlist `bridge.LAUNCH_ENV_KEYS` and `bridge._environment()`
+  SHALL NOT change. *Check:* a stub child prints its environment; no credential is present; on
+  Windows the named variables are present and no other variable is added.
+  Replaced in v2.9.8: the v2.9.7 text named no Windows variable.
+- R-OG-83.2 A failed delivery SHALL mark the run `completed, delivery failed` through an additive
+  `runs.delivery_error` column, and the waiting commit SHALL be persisted additively as
+  `runs.delivery_waiting_commit` in the same transaction. The exact state word SHALL come from the
+  single decision point `views.run_state`, so the command line and the web cannot disagree.
+  *Check:* a stub delivery that fails leaves the run in state `completed, delivery failed` and
+  stores the waiting commit.
+  Amended in v2.9.8: the v2.9.7 word `delivery failed` is replaced by the exact word
+  `completed, delivery failed` (D2); the waiting commit is persisted (D3).
+- R-OG-83.3 The Runs page and the run page SHALL show `completed, delivery failed`, the failing
+  git message masked at write AND at read, the waiting commit, the exact retry command
+  `python -m orchestration deliver --release`, and on the run page the working directory the
+  command must run from (`Run from: <path>`). Every consumer of the state word (`FAILED_STATES`,
+  `STATE_URGENCY`, `blocker_text`, the sort keys, the overview counts and the `data-status` chip
+  attribute) SHALL accept the new word in the same landing.
+  *Check:* a seeded `completed, delivery failed` run renders in the list and on its page with all
+  five elements, and no consumer still matches only `delivery failed`.
+  Amended in v2.9.8 per the UX follow-up wording (D2, D4 and the ripple rule).
 - R-OG-83.4 The console SHALL print `python -m orchestration deliver --release` plus the waiting
   commit. *Check:* the printed lines name the command and the waiting commit.
+  Amended in v2.9.8: the command stays unchanged for a project run (D4); the run page shows it
+  with its working directory (R-OG-83.3).
 - R-OG-83.5 A stub git that refuses the push SHALL be used in tests; the ITSO SHALL review the git
   child environment. *Check:* the stub refusal test and ITSO verdict are recorded.
+- R-OG-83.6 A test SHALL fail on the v2.9.7 code: the planted-Windows-env assertion test is the
+  designated red carrier (ruling R5); the real `git push --dry-run` against a local bare repository
+  and the real `git ls-remote` of origin are integration limbs, expected green on both trees, and
+  skipped with the reason said when the network is off; the sentinel message never appears.
+  *Check:* the env-assertion test is red on the v2.9.7 worktree and green on this one.
+- R-OG-83.7 The state chip SHALL reuse the triangle shape and the `--err` treatment of the failed
+  states, with an exact-match selector `[data-status="completed, delivery failed"]`; a substring
+  match would render the wrong shape, and a missing selector falls back to the ring (idle), a
+  wrong-state signal. The state word is always `--ink`. *Check:* the exact-match selector renders
+  the triangle chip for the new word, and no substring selector matches it as `completed`.
+- R-OG-83.8 The run page SHALL carry one `.attention` detail block with a labelled definition list:
+  the masked message in pre-wrap monospace, the waiting commit in monospace with an honest
+  `not recorded` when absent, the retry command as plain selectable monospace text, and
+  `Run from: <path>` under the command. The Runs list Blocked-by cell SHALL stay a scan surface
+  with a ≤200-character masked excerpt plus a link to the run page. The detail slot SHALL always be
+  served, hidden when empty, and filled by the poll with `role="status"`. *Check:* the detail block
+  renders on the run page; the list excerpt is cut at 200 characters and links to the page.
+- R-OG-83.9 Every exact-match comparison of the state word SHALL be updated in the same landing as
+  the new word: no consumer may keep matching only `delivery failed`. *Check:* a scan of the web
+  assets finds the new exact word wherever the old one was matched.
 
 ### 84. The 3D view is a real WebGL2 scene (R-OG-84)
 
@@ -2600,3 +2698,157 @@ projection, not a convincing 3D scene. This section amends R-OG-63.4 and R-OG-76
 - R-OG-84.6 The view SHALL be checked in a real browser at 390, 1024, and 1440 px, light and dark,
   without sideways scroll. *Check:* screenshots at the three widths are read and described in the
   task note.
+
+### 85. The 3D view, the 2D map and the list replay the whole run (R-OG-85)
+
+Source: request of release v2.9.8, item 2. Today Play only ever shows the phase being studied; the
+operator wants the whole run replayed, serial and parallel, on the 3D view, the 2D map and the list.
+This section amends R-OG-69.2, 69.3, 69.5, 69.7 and 69.8, and builds on R-OG-63.4, R-OG-64 and
+R-OG-84.
+
+- R-OG-85.1 Playback SHALL move on a time-based playhead over the recorded intervals of the
+  attempts, the delegations and the tasks (their started and finished times), on the 3D view, the
+  2D map and the list alike; the 2D map and the list SHALL stay authoritative (R-OG-84.3). *Check:*
+  a seeded run with recorded intervals renders the playhead at the recorded times on the three
+  surfaces.
+- R-OG-85.2 A node or a link SHALL be lit once its recorded interval has started at the playhead
+  position; steps that ran in parallel SHALL be lit together, drawn side by side with a join bar,
+  and serial ones one after the other. *Check:* a seeded parallel case lights the parallel branches
+  together and shows the join point; a serial case lights them one after the other.
+- R-OG-85.3 The playback controls SHALL keep the existing buttons (zoom, views, reset,
+  earlier/later phase, play) and add a whole-run Play, a per-step step forward and back, a
+  keyboard-operable time bar with `aria-valuetext`, the elapsed and the total time, a speed control
+  (x1, x4, x16) and a pause. *Check:* each control acts on the playhead, and the time bar is
+  operable by keyboard.
+- R-OG-85.4 The same playback SHALL be offered on the 2D map and the list; while a run is live,
+  `/map` SHALL be a static snapshot with the always-visible wording `reload to refresh`. *Check:*
+  the wording is present on `/map` while a run is live, and the 2D map and the list offer the same
+  playback as the 3D view.
+- R-OG-85.5 The phase name and the roles active at the playhead position SHALL be always visible,
+  in text, with `role="status"` for assistive technology. *Check:* at any playhead position of a
+  seeded run the phase name and the active roles are shown in text.
+- R-OG-85.6 The status of every step, branch and link SHALL be told by word AND shape AND colour
+  (running, passed, failed, omitted, uncertain), never by colour alone, and the status words SHALL
+  always be `--ink`. *Check:* each of the five statuses renders with its word and its shape in the
+  light and the dark theme.
+- R-OG-85.7 A legend SHALL be always visible at every width (today it is hidden at 40 rem and
+  below), the background SHALL be calmer than the previous scene, and the view SHALL stay
+  consistent with the light and dark themes and the other pages. *Check:* the legend is visible at
+  320 px, and both themes render.
+- R-OG-85.8 The view SHALL be usable at 390 px and at 320 px without sideways scroll, reachable by
+  keyboard, and SHALL respect `prefers-reduced-motion` as instant jumps with no intermediate
+  frame. *Check:* screenshots at 320 and 390 px show no sideways scroll; with the preference set no
+  intermediate frame is drawn.
+- R-OG-85.9 The WebGL2 scene and the SVG fallback SHALL show identical words and shapes; the view
+  SHALL stay offline, use no library, and keep the CSP unchanged (R-OG-84.2). *Check:* with WebGL2
+  disabled the fallback shows the same words and shapes, and the CSP header is unchanged.
+- R-OG-85.10 The behaviour of this section SHALL be covered offline with seeded serial, parallel
+  and failed runs, a test per case on the served data; the server SHALL serve the playback data as
+  JSON (attempts, delegations and tasks with their times) through the pinned serving sets, and the
+  new playback JSON fields SHALL pass the masking gate; the new playback components (controls bar,
+  time bar, legend, join bar) SHALL get rows in `docs/design/component-inventory.md`, kept green by
+  `tests/test_design_checklist.py`; `tools/shoot.py` SHALL gain a `--webgl` flag plus a CDP
+  assertion that a webgl2 context was created, and a CDP Input attempt for real drag, wheel, touch
+  and Play, whatever cannot be driven being named `not run` with the reason (D13); the view SHALL
+  be checked in a real browser at 320, 390, 768, 1024, 1440 and 2560 px, light and dark, each PNG
+  read and described in the task note (the operator's 390/1024/1440 are a subset of this
+  six-width set). *Check:* the three seeded cases pass on the served data, the
+  component-inventory test is green, and the screenshots are recorded.
+
+### 86. The transcripts of a step paginate on the server (R-OG-86)
+
+Source: request of release v2.9.8, item 3. The page of one step prints every attempt's transcript
+at once, which is far too long; the operator wants the latest attempt first and the messages by
+pages, and the browser must never receive a whole big transcript. This section amends R-OG-5.3,
+5.4, 8.3, 19.2, 19.3 and 77.5.
+
+- R-OG-86.1 The step page SHALL show the attempts of a step latest first, each with its number,
+  status, start and duration as a link; `?attempt=N` SHALL keep working, and one attempt SHALL be
+  loaded at a time. *Check:* a seeded step with three attempts lists them latest first, and
+  `?attempt=2` loads only the second one.
+- R-OG-86.2 Within the loaded attempt, the messages SHALL be shown by pages of 50 JSONL records
+  with Previous, Next, a page number and `n messages`; the server SHALL cut the pages. *Check:* a
+  seeded transcript of 51 records renders two pages, the first holding 50.
+- R-OG-86.3 The browser SHALL never receive a whole big transcript: the JSON transcript endpoint
+  SHALL gain an opt-in paged shape (`page`/`size`, a bounded response), while the whole-text shape
+  stays for the MCP mirror (R-OG-5.8). *Check:* the default response holds one page, and the
+  whole-text shape still answers the MCP mirror.
+- R-OG-86.4 The pages SHALL be cut after the read-time redaction, and the scan SHALL stream over
+  the archives and the live file, never a whole-file read. *Check:* a planted secret is masked on
+  every page, and the scan never reads a whole archive into memory.
+- R-OG-86.5 The live follow SHALL fetch only the records appended since the reader's position
+  (offset-delta). *Check:* an appended record arrives without a reload and without resending the
+  whole transcript.
+- R-OG-86.6 The masking of secrets and the escaping SHALL apply on every page, as at write and at
+  read. *Check:* a planted secret and a planted tag are inert on every page of a seeded
+  transcript.
+- R-OG-86.7 The deep link to an attempt SHALL be kept (`?attempt=N`), and a per-message deep link
+  SHALL resolve server-side to the page containing that message, the anchor being the global record
+  ordinal (D10). *Check:* `?attempt=N#msg-<ordinal>` lands on the page that contains the message,
+  on any page size.
+- R-OG-86.8 The behaviour of this section SHALL be covered offline with seeded transcripts of 5, 50,
+  51 and 5000 messages: page counts, the first and the last message of each page, no message lost
+  or repeated, a measurement of the reply size before and after, and a screenshot of each state.
+  *Check:* the four seeded cases pass, and the size measurement is recorded in the task note.
+- R-OG-86.9 A paging controls bar SHALL sit above and below the transcript block, reusing the
+  existing `button` component: Previous and Next `disabled` with the reason in text per R-OG-13.5,
+  `Page k of n` in tabular figures, `Showing messages a–b of N` in `--ink`, the bar hidden entirely
+  on a single page, and wrapping at 40 rem and below with no horizontal scroll. The paging bar
+  SHALL get a component-inventory row, kept green by `tests/test_design_checklist.py`. *Check:* the
+  bar renders above and below the block, hides on a single page, and the inventory test is green.
+- R-OG-86.10 Each message SHALL carry a per-message anchor `id="msg-<global ordinal>"` with
+  labelled ordinal links and a `:target` outline. *Check:* the anchor of a message resolves, and
+  the targeted message is outlined.
+- R-OG-86.11 "Show all" SHALL be a link-styled button: a direct load at 200 messages or fewer; above
+  200 the existing `#confirm` dialog (Cancel first and focused, per R-OG-8.1) naming the attempt and
+  the count; above the cap of 2000 messages the control SHALL render `disabled` with the reason in
+  text per R-OG-13.5, so the browser never receives a whole big transcript. *Check:* at 200 messages
+  the load is direct, at 201 the dialog asks first, and at 2001 the control is disabled with its
+  reason.
+- R-OG-86.12 The phone layout at 320 and 390 px SHALL have no sideways scroll, the attempt rows
+  SHALL stack with `data-label`, and the records SHALL wrap per R-OG-22.3. *Check:* screenshots at
+  320 and 390 px show no sideways scroll and the stacked rows.
+- R-OG-86.13 Per-state mocks SHALL cover the nine states, and the live follow SHALL never move the
+  reader's page silently. *Check:* a mock per state renders, and an appended record leaves the
+  reader's page untouched.
+
+### 87. The console names the project of every run (R-OG-87)
+
+Source: request of release v2.9.8, item 4. The console must run on another git repository and prove
+it; every page must say which project a run belongs to, and the refusals and the concurrency must
+hold per project. This section amends R-OG-24.1 to 24.4, adds R-OG-24.9, and pins R-OG-71.3.
+
+- R-OG-87.1 The project SHALL be recorded with the run and served in the run fields (`project`); the
+  Runs list and the run page SHALL name the project each run belongs to, and the search of the runs
+  by request SHALL be project-aware. *Check:* a seeded run on a target project is listed and shown
+  with its project, and a search by request returns only that project's runs.
+- R-OG-87.2 The refusals SHALL hold at registration and at branch creation: a detached HEAD is
+  refused with a clear reason that changes nothing, and the console's own checkout is refused as a
+  registered target project at registry level (`projects add` and the Launch selector), with a clear
+  reason; the default target without `--project` is unchanged. *Check:* a detached HEAD and the
+  console's own checkout are each refused at registration, and nothing is created.
+- R-OG-87.3 At most one active run SHALL exist per project, and two different projects SHALL be able
+  to have runs at once; the guards (`another_run_in_progress` and the branch-creation guard) SHALL
+  compare `runs.project`. *Check:* two seeded projects each hold an active run at the same time, and
+  a second run on the same project is refused naming the project. This pins R-OG-24.9.
+- R-OG-87.4 The Launch page's Project selector SHALL be fed from the registry with the workspace
+  root (R-OG-71.3), and the plan card of a run SHALL read the plan of the run's own target project,
+  never the console's checkout. *Check:* the selector options match the registry, and the plan card
+  of a run on a target project shows that project's plan.
+- R-OG-87.5 The selector SHALL be the native labelled `select#launch-project` (no custom widget),
+  fed from the registry with the workspace root, its first option `The console's own checkout`
+  (byte-identical wording with the run page's `Project:` line of R-OG-87.7), the paths quoted
+  exactly, `max-width: 100%`, an empty-registry reason line, and `disabled` with the reason in text
+  per R-OG-13.5. *Check:* the selector renders as a native select with the registry's options and
+  the first option as stated.
+- R-OG-87.6 The project label SHALL ride inside the Run cell of the Runs list as a poll-patchable
+  unit span (`data-field="project"`), inline at 40 rem and below, with no new column; the `.unit`
+  token delta SHALL land in `app.css`. *Check:* the label updates by poll without a reload, and no
+  new column appears in the list.
+- R-OG-87.7 The run page SHALL carry a `Project:` line with the three honest cases: the recorded
+  path, `The console's own checkout` (byte-identical wording with the selector's first option of
+  R-OG-87.5), or `not recorded`. *Check:* a run with a recorded path, a run on the console's own
+  checkout and a run without a recorded project each render their case.
+- R-OG-87.8 The selector and the label states SHALL be evidenced at 320, 768, 1024, 1440 and 2560 px,
+  light and dark. *Check:* the screenshots at the five widths are read and described in the task
+  note.

@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.8` | 2026-12-27 | La demande de la version v2.9.8 : une livraison qui échoue après le travail terminé marque le run `completed, delivery failed` et affiche le message git masqué, le commit en attente, la commande exacte de nouvelle tentative et son répertoire de travail, et le processus git enfant de la livraison reçoit les variables Windows dont Git Credential Manager a besoin (R-OG-83) ; la vue 3D, la carte 2D et la liste rejouent tout le run sur une tête de lecture temporelle qui distingue le travail série et parallèle (R-OG-85) ; les transcripts d'une étape paginent côté serveur, cinquante enregistrements par page (R-OG-86) ; et la console fonctionne sur un autre projet git, le projet nommé sur chaque page (R-OG-87). Amende R-OG-5.3, 5.4, 8.3, 19.2, 19.3, 24.1 à 24.4, 69.2, 69.3, 69.5, 69.7, 69.8 et 77.5 ; ajoute R-OG-24.9, R-OG-71.3, R-OG-83.6 à R-OG-83.9 et les nouvelles sections 85 à 87. |
 | `v2.9.7` | 2026-12-28 | La demande de la version v2.9.7 : le plan déclare ses tâches dans un bloc `acp-tasks` et plan-review rejette un plan à plusieurs increments qui ne déclare ni bloc ni fichier série partagé (R-OG-81), une délégation helper est étiquetée `helper (<type>)` au lieu de `unidentified` (R-OG-82), une livraison échouée marque le run `delivery failed` et affiche la commande de nouvelle tentative et le commit en attente (R-OG-83), et la vue 3D est une vraie scène WebGL2 avec la vue SVG en repli (R-OG-84). Amende R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 et 77. |
 | `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 et 73.2. La revue ajoute R-OG-73.9 : une étape qui n'écrit pas refuse toute demande de permission d'un client ACP. |
 | `v2.9.5` | 2026-12-17 | La demande de l'opérateur après la v2.9.4 : un modèle de l'Ollama de cette machine est un agent de la console, dans Consulter et dans les runs, et les actions de la page Ollama agissent sur les grands modèles (R-OG-73). |
@@ -318,10 +319,17 @@ l'ouvreur de R-OG-14.4.
   champs correspondent.
 - R-OG-5.3 `GET /api/runs/{id}/steps/{step}` SHALL renvoyer l'historique des
   tentatives d'une étape. *Check* : les tentatives correspondent.
+  Amendé en v2.9.8 par R-OG-86.1 : l'historique des tentatives est servi une
+  tentative à la fois, la plus récente d'abord, les autres tentatives listées en
+  liens.
 - R-OG-5.4 `GET /api/runs/{id}/transcript?raw=&last=` SHALL renvoyer le
   transcript redacté avec suivi en direct. *Check* : un
   secret planté s'affiche `***REDACTED***`, même en `raw`, à côté d'un repère
   bénin.
+  Amendé en v2.9.8 par R-OG-86.3 et R-OG-86.5 : le point d'accès gagne une forme
+  paginée en option (`page`/`size`) pendant que la forme texte entier reste pour
+  le miroir MCP (R-OG-5.8), et le suivi en direct ne récupère que les
+  enregistrements ajoutés depuis la position du lecteur.
 - R-OG-5.7 `POST /api/transcripts/rotate?max_bytes=&dry_run=` SHALL gzipper les
   transcripts trop gros, selon R-OG-14.2. *Check* : un essai à blanc avec
   `max_bytes` 1 ne change aucun octet ; la rotation réelle gzippe le fichier.
@@ -389,6 +397,8 @@ l'ouvreur de R-OG-14.4.
   avec les droits `0600` ; la partie droits est bloquée sur cet hôte et n'est
   jamais déclarée verte. *Check* : aucun secret planté dans les réponses ; un
   `stat` planté avec des droits élargis fait échouer le contrôle.
+  Amendé en v2.9.8 par R-OG-86.4 : les pages d'un transcript sont découpées après
+  la redaction de lecture, jamais avant.
 - R-OG-8.4 Les réponses d'erreur SHALL NOT contenir de chemin local, d'identifiant
   secret ou de valeur d'environnement. *Check* : une erreur forcée donne une
   seule ligne `Error: ` assainie.
@@ -641,9 +651,15 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   JSON brut ; la vue brute reste à un clic. *Check* : un message en trois
   fragments s'affiche comme un paragraphe, aucune accolade JSON n'apparaît, et
   aucune ligne d'une autre étape n'est présente.
+  Amendé en v2.9.8 par R-OG-86.1 et R-OG-86.2 : le transcript d'une étape s'affiche
+  une tentative à la fois, la plus récente d'abord, et dans la tentative par pages
+  de cinquante enregistrements (section 86).
 - R-OG-19.3 La vue d'une étape en cours SHALL suivre en direct, et le masquage des
   secrets s'applique comme à R-OG-5.4. *Check* : un enregistrement ajouté apparaît
   sans rechargement, et un secret planté est masqué dans les deux vues.
+  Amendé en v2.9.8 par R-OG-86.5 : le suivi en direct ne récupère que les
+  enregistrements ajoutés depuis la position du lecteur et ne déplace jamais la
+  page du lecteur à son insu.
 - R-OG-19.4 La page d'un run SHALL permettre de lire son plan, le fichier que la
   console écrit dans `docs/plans/run-<RUN_ID>-plan.md` (R-A-54), mis en forme
   (titres, listes, tableaux) dès l'étape plan ; tant qu'il n'existe pas, la page
@@ -857,11 +873,13 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   cible** : `--project CHEMIN` à la création en ligne de commande et un champ
   « Projet » dans la fenêtre de lancement (dans la section repliée de R-OG-20.6) ;
   sans lui la cible est le checkout propre de la console, comme avant. Le chemin
-  SHALL être un dépôt git existant, à arbre de travail propre et dont l'`origin`
-  est joignable ; sinon la création est refusée par une ligne `Error: `, sans run
+  SHALL être un dépôt git existant, à arbre de travail propre, pas un HEAD détaché, et dont
+  l'`origin` est joignable ; sinon la création est refusée par une ligne `Error: `, sans run
   ni branche créés. *Check* : un dépôt jetable est accepté ; un dossier simple, un
-  dépôt sale et un dépôt sans `origin` sont refusés chacun par une ligne et ne
+  dépôt sale, un dépôt sans `origin` et un HEAD détaché sont refusés chacun par une ligne et ne
   laissent rien.
+  Amendé en v2.9.8 par R-OG-87.2 : un HEAD détaché est refusé à l'enregistrement et
+  encore à la création de branche, avec une raison claire qui ne change rien.
 - R-OG-24.2 L'espace de travail du run SHALL être le projet cible, et la console
   SHALL en garder ses propres fichiers à l'écart : l'état du run, ses journaux et
   ses worktrees (R-OG-23) vivent dans le stockage propre de la console
@@ -875,6 +893,10 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   l'arbre de travail de la cible sans aucun contenu `.acp-orchestrator/` ; une
   reprise depuis un autre dossier agit sur le projet ; un projet supprimé est
   refusé en nommant le chemin.
+  Amendé en v2.9.8 par R-OG-87.1 et R-OG-87.4 : le projet est servi avec le run et
+  nommé sur la liste Runs et la page du run, et la carte du plan et les
+  enregistrements du run sont lus depuis le projet cible propre du run, jamais
+  depuis le checkout de la console.
 - R-OG-24.3 Seuls les projets enregistrés SHALL être acceptés. La console tient une
   liste de projets autorisés : `projects add CHEMIN`, `projects list` et `projects
   remove CHEMIN` en ligne de commande, et la fenêtre propose cette liste dans un
@@ -883,6 +905,10 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   une ligne `Error: `. *Check* : un chemin non listé, un lien symbolique sortant
   d'un chemin listé et un chemin avec `..` sont refusés chacun ; un chemin listé
   est accepté.
+  Amendé en v2.9.8 par R-OG-87.2 : le checkout propre de la console est refusé
+  comme projet cible enregistré au niveau du registre (`projects add` et le
+  sélecteur de la page Lancer), avec une raison claire ; la cible par défaut sans
+  `--project` est inchangée.
 - R-OG-24.4 Les profils de rôle SHALL venir de `agents/` et `AGENTS.md` de la
   console, et le projet cible PEUT les surcharger : un fichier `agents/<id>.md` ou
   un `AGENTS.md` à la racine du projet l'emporte sur la copie de la console pour ce
@@ -890,6 +916,10 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   run l'affiche. *Check* : sans surcharge chaque rôle lit le profil de la console ;
   un `agents/tester.md` du projet ne remplace que celui du tester ; la page nomme
   la source de chaque rôle.
+  Amendé en v2.9.8 : un projet sans `AGENTS.md` et sans `agents/` SHALL recevoir
+  quand même les profils de rôle de la console ; le repli est obligatoire, et le
+  run enregistre la source de chaque rôle. *Check* : un run réel sur un projet
+  sans `AGENTS.md` lit les profils de la console.
 - R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
   livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
   (`vX.Y.Z` ou `X.Y.Z`), et un fichier absent ou mal formé SHALL arrêter la
@@ -930,6 +960,15 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   chemin ; aucun verbe de la console ni contrôle servi ne porte une action
   d'installation, de copie ou de déploiement (le recensement de R-OG-22.4 n'en
   liste aucun).
+- R-OG-24.9 Au plus un run actif SHALL exister par projet, et deux projets
+  différents SHALL pouvoir avoir des runs en même temps. Les gardes qui refusent
+  un second run (`another_run_in_progress` et la garde de création de branche)
+  SHALL comparer `runs.project`, et la recherche des runs par demande SHALL être
+  sensible au projet. La concurrence du magasin unique sous deux projets SHALL être
+  mesurée, et le risque du journal « delete » nommé dans la note de tâche.
+  *Check* : deux projets ensemencés ont chacun un run actif en même temps ; un
+  second run sur le même projet est refusé en nommant le projet. Épinglé par
+  R-OG-87.3.
 
 ### 25. L'autorité de version (R-OG-25)
 
@@ -2200,9 +2239,14 @@ la vue 3D.
   être amenée directement à une phase choisie. *Check* : le contrôle expose la phase courante, la
   déplace d'un pas par activation, et un saut direct amène à la phase demandée.
   Amendé en v2.9.6 par R-OG-76.1 : l'axe des phases va de gauche à droite, et non en profondeur.
+  Amendé en v2.9.8 par R-OG-85.1 : la lecture se déplace sur une tête de lecture
+  temporelle sur les intervalles enregistrés, pas une phase à la fois ; l'axe des
+  phases reste la cible du saut direct.
 - R-OG-69.3 Un lien enregistré avant ou à la phase courante de la lecture SHALL être dessiné ; un
   lien enregistré après elle SHALL NOT être dessiné pour l'instant. *Check* : revenir à une phase
   antérieure cache un lien enregistré seulement à une phase plus tardive.
+  Amendé en v2.9.8 par R-OG-85.2 : un lien SHALL être dessiné une fois son intervalle
+  enregistré commencé à la position de la tête de lecture, pas par phase.
 - R-OG-69.4 La superposition déclaré-contre-enregistré de R-OG-64.2 (déclaré et utilisé, déclaré
   et non utilisé, utilisé et non déclaré) SHALL rester lisible pendant toute la lecture : les trois
   sortes restent distinguées par mot et par forme à chaque phase montrée. *Check* : chaque phase
@@ -2210,6 +2254,8 @@ la vue 3D.
 - R-OG-69.5 La lecture SHALL offrir un contrôle lecture/pause qui avance d'une phase par intervalle
   fixe pendant la lecture. *Check* : démarrer la lecture avance la phase sans autre saisie ; la
   mettre en pause l'arrête.
+  Amendé en v2.9.8 par R-OG-85.3 : la lecture avance la tête de lecture à la vitesse
+  choisie (x1, x4, x16), pas une phase par intervalle fixe.
 - R-OG-69.6 La lecture SHALL respecter `prefers-reduced-motion` de la même façon que la vue 3D
   existante (R-OG-63.4) : le mouvement de caméra entre les phases est sauté, la vue va directement
   à la phase choisie. *Check* : avec la préférence activée, aucune image de caméra intermédiaire
@@ -2220,9 +2266,13 @@ la vue 3D.
   contrôle de lecture restent cachés.
   Amendé en v2.9.6 par R-OG-76.6 : la règle qui cache la vue 3D sous 640 px est remplacée,
   ainsi que le contrôle ci-dessus. À 390 px la vue 3D et sa lecture sont offertes sur demande.
+  Amendé en v2.9.8 par R-OG-85.4 : la même lecture est offerte sur la carte 2D et la
+  liste, qui restent faisant autorité (R-OG-84.3).
 - R-OG-69.8 Le comportement de cette section SHALL être couvert hors-ligne, avec un run ensemencé
   d'au moins trois phases conduit à travers lecture, pause et un saut direct. *Check* : la suite
   couvre les trois actions sans navigateur réel.
+  Amendé en v2.9.8 par R-OG-85.10 : la couverture utilise des runs ensemencés série, parallèle
+  et en échec.
 
 ### 70. Pourquoi un run a différé du flux déclaré (R-OG-70)
 
@@ -2268,6 +2318,11 @@ registre en dehors de la console. L'opérateur veut en ajouter un depuis la page
   lecture-modification-écriture du registre SHALL être sérialisée de sorte que chaque ajout soit
   lu, fusionné et sauvegardé à son tour. *Check* : deux ajouts quasi simultanés se retrouvent tous
   deux enregistrés, et le registre s'analyse comme bien formé après les deux.
+- R-OG-71.3 Le sélecteur de Projet de la page Lancer SHALL être alimenté depuis le registre, chaque
+  option portant la racine de l'espace de travail du projet ; la première option SHALL être
+  `The console's own checkout`. Le sélecteur SHALL NOT être alimenté depuis le répertoire de
+  l'état. *Check* : les options correspondent à `projects list`, et la première option est le
+  checkout propre de la console. Le contrat visuel du sélecteur est R-OG-87.5.
 
 ### 72. La liste de modèles de Consulter, et Consulter dans le menu (R-OG-72)
 
@@ -2477,6 +2532,8 @@ Source : demande de la version v2.9.6, point 6. Cette section amende R-OG-70.1 e
   par ligne. Ces routes SHALL lire ces deux fichiers de ce run seulement, contenus dans le projet,
   plafonnés en taille, masqués et échappés. *Check* : une ligne hostile est du texte inerte, et un
   lien symbolique ou un chemin `..` est refusé.
+  Amendé en v2.9.8 par R-OG-86.7 : un lien profond par message `?attempt=N#msg-<ordinal global>`
+  SHALL être résolu côté serveur jusqu'à la page qui contient le message.
 
 ### 78. « Tester » lit les modèles et l'utilisation de chaque fournisseur (R-OG-78)
 
@@ -2633,21 +2690,72 @@ nommant aucun fichier de rôle. Cette section amende R-OG-64.1 et R-OG-68.
 Source : demande de la version v2.9.7, point 3. À la fin d'un run v2.9.6, le processus git enfant
 de la livraison n'avait pas d'identifiants, le push a échoué, le run a été marqué completed, et
 rien n'a été fusionné. Cette section amende R-OG-29.2 et R-OG-57.
+Amendé en v2.9.8 par la demande de la version v2.9.8, point 1 : la livraison a de nouveau échoué
+sous Windows, et le mot d'état, l'affichage et l'environnement de l'enfant sont épinglés ici.
 
 - R-OG-83.1 Le processus git enfant de la livraison SHALL recevoir exactement la liste blanche
   fermée plus `GIT_TERMINAL_PROMPT=0` et SHALL NE recevoir aucun secret, token, mot de passe ou
-  chaîne shell. *Check* : un enfant bouchon affiche son environnement ; aucun identifiant n'y
-  figure.
-- R-OG-83.2 Une livraison échouée SHALL marquer le run `delivery failed` par une colonne additive
-  `runs.delivery_error`. *Check* : une livraison bouchon qui échoue laisse le run dans l'état
-  `delivery failed`.
-- R-OG-83.3 La page Runs et la page du run SHALL afficher `delivery failed`. *Check* : un run
-  `delivery failed` ensemencé s'affiche dans la liste et sur sa page.
+  chaîne shell ; jamais `GIT_ASKPASS`. Uniquement sous Windows, le code de la livraison SHALL ajouter
+  à cet environnement d'enfant les variables non secrètes dont Git Credential Manager a besoin,
+  copiées depuis l'environnement du processus : `USERPROFILE`, `TEMP` et `TMP` toujours, et
+  `LOCALAPPDATA`, `APPDATA` et `ProgramData` seulement quand la mesure un par un consignée dans la
+  note de tâche prouve que Git Credential Manager en a besoin (sans répertoire de profil et sans
+  dossier temporaire, il retombe sur `C:\Windows` et le push échoue). Le changement est réservé à la
+  livraison : la liste blanche de lancement des agents `bridge.LAUNCH_ENV_KEYS` et
+  `bridge._environment()` SHALL NE pas changer. *Check* : un enfant bouchon affiche son
+  environnement ; aucun identifiant n'y figure ; sous Windows les variables nommées y sont
+  présentes et aucune autre variable n'est ajoutée.
+  Remplacé en v2.9.8 : le texte de la v2.9.7 ne nommait aucune variable Windows.
+- R-OG-83.2 Une livraison échouée SHALL marquer le run `completed, delivery failed` par une colonne
+  additive `runs.delivery_error`, et le commit en attente SHALL être persisté additivement comme
+  `runs.delivery_waiting_commit` dans la même transaction. Le mot d'état exact SHALL venir du
+  point de décision unique `views.run_state`, pour que la ligne de commande et le web ne
+  puissent pas diverger. *Check* : une livraison bouchon qui échoue laisse le run dans l'état
+  `completed, delivery failed` et stocke le commit en attente.
+  Amendé en v2.9.8 : le mot de la v2.9.7 `delivery failed` est remplacé par le mot exact
+  `completed, delivery failed` (D2) ; le commit en attente est persisté (D3).
+- R-OG-83.3 La page Runs et la page du run SHALL afficher `completed, delivery failed`, le message
+  git en échec masqué à l'écriture ET à la lecture, le commit en attente, la commande exacte de
+  nouvelle tentative `python -m orchestration deliver --release`, et sur la page du run le
+  répertoire de travail d'où la commande doit être lancée (`Run from: <path>`). Tout consommateur
+  du mot d'état (`FAILED_STATES`, `STATE_URGENCY`, `blocker_text`, les clés de tri, les compteurs
+  de vue d'ensemble et l'attribut `data-status` de la puce) SHALL accepter le nouveau mot dans la
+  même livraison.
+  *Check* : un run ensemencé `completed, delivery failed` s'affiche dans la liste et sur sa page
+  avec les cinq éléments, et aucun consommateur ne correspond plus seulement à `delivery failed`.
+  Amendé en v2.9.8 selon la formulation de suivi UX (D2, D4 et la règle de ripple).
 - R-OG-83.4 La console SHALL afficher `python -m orchestration deliver --release` plus le commit en
   attente. *Check* : les lignes affichées nomment la commande et le commit en attente.
+  Amendé en v2.9.8 : la commande reste inchangée pour un run de projet (D4) ; la page du run la
+  montre avec son répertoire de travail (R-OG-83.3).
 - R-OG-83.5 Un git bouchon qui refuse le push SHALL être utilisé dans les tests ; l'ITSO SHALL
   relire l'environnement du processus git enfant. *Check* : le test de refus bouchon et le verdict
   ITSO sont consignés.
+- R-OG-83.6 Un test SHALL échouer sur le code de la v2.9.7 : le test d'assertion d'environnement
+  Windows planté est le porteur rouge désigné (ruling R5) ; le vrai `git push --dry-run` contre un
+  dépôt bare local et le vrai `git ls-remote` de l'origin sont des limbs d'intégration, attendus
+  verts sur les deux arbres, et ignorés en disant la raison quand le réseau est coupé ; le message
+  sentinelle n'apparaît jamais. *Check* : le test d'assertion d'environnement est rouge sur le
+  worktree de la v2.9.7 et vert sur celui-ci.
+- R-OG-83.7 La puce d'état SHALL réutiliser la forme triangle et le traitement `--err` des états en
+  échec, avec un sélecteur à correspondance exacte
+  `[data-status="completed, delivery failed"]` ; une correspondance par sous-chaîne rendrait la
+  mauvaise forme, et un sélecteur manquant retombe sur l'anneau (idle), un signal d'état faux. Le
+  mot d'état est toujours `--ink`. *Check* : le sélecteur à correspondance exacte rend la puce
+  triangle pour le nouveau mot, et aucun sélecteur par sous-chaîne ne le correspond comme
+  `completed`.
+- R-OG-83.8 La page du run SHALL porter un bloc de détail `.attention` avec une liste de définitions
+  étiquetée : le message masqué en monospace à retour à la ligne, le commit en attente en monospace
+  avec un honnête `not recorded` quand il est absent, la commande de nouvelle tentative en texte
+  monospace simple sélectionnable, et `Run from: <path>` sous la commande. La cellule Blocked-by de
+  la liste Runs SHALL rester une surface de scan avec un extrait masqué de ≤200 caractères plus un
+  lien vers la page du run. Le slot de détail SHALL être toujours servi, caché quand il est vide,
+  et rempli par le poll avec `role="status"`. *Check* : le bloc de détail s'affiche sur la page du
+  run ; l'extrait de la liste est coupé à 200 caractères et renvoie à la page.
+- R-OG-83.9 Toute comparaison à correspondance exacte du mot d'état SHALL être mise à jour dans la
+  même livraison que le nouveau mot : aucun consommateur ne peut continuer à ne correspondre qu'à
+  `delivery failed`. *Check* : un scan des assets web trouve le nouveau mot exact partout où
+  l'ancien était correspondant.
 
 ### 84. La vue 3D est une vraie scène WebGL2 (R-OG-84)
 
@@ -2678,3 +2786,174 @@ perspective SVG, pas une scène 3D convaincante. Cette section amende R-OG-63.4 
 - R-OG-84.6 La vue SHALL être vérifiée dans un navigateur réel à 390, 1024 et 1440 px, clair et
   sombre, sans défilement latéral. *Check* : les captures d'écran aux trois largeurs sont lues et
   décrites dans la note de tâche.
+
+### 85. La vue 3D, la carte 2D et la liste rejouent tout le run (R-OG-85)
+
+Source : demande de la version v2.9.8, point 2. Aujourd'hui, Play ne montre jamais que la phase
+étudiée ; l'opérateur veut rejouer tout le run, série et parallèle, sur la vue 3D, la carte 2D et la
+liste. Cette section amende R-OG-69.2, 69.3, 69.5, 69.7 et 69.8, et s'appuie sur R-OG-63.4, R-OG-64
+et R-OG-84.
+
+- R-OG-85.1 La lecture SHALL se déplacer sur une tête de lecture temporelle sur les intervalles
+  enregistrés des tentatives, des délégations et des tâches (leurs temps started et finished), sur
+  la vue 3D, la carte 2D et la liste de la même façon ; la carte 2D et la liste SHALL rester faisant autorité
+  (R-OG-84.3). *Check* : un run ensemencé avec des intervalles enregistrés rend la tête de lecture
+  aux temps enregistrés sur les trois surfaces.
+- R-OG-85.2 Un nœud ou un lien SHALL être allumé une fois son intervalle enregistré commencé à la
+  position de la tête de lecture ; les étapes qui ont tourné en parallèle SHALL être allumées
+  ensemble, dessinées côte à côte avec une barre de jonction, et les séries une après l'autre.
+  *Check* : un cas parallèle ensemencé allume les branches parallèles ensemble et montre le point de
+  jonction ; un cas série les allume une après l'autre.
+- R-OG-85.3 Les contrôles de lecture SHALL garder les boutons existants (zoom, vues, reset,
+  phase précédente/suivante, play) et ajouter un Play sur tout le run, un pas en avant et en arrière
+  par étape, une barre de temps opérable au clavier avec `aria-valuetext`, le temps écoulé et le
+  temps total, un contrôle de vitesse (x1, x4, x16) et une pause. *Check* : chaque contrôle agit
+  sur la tête de lecture, et la barre de temps est opérable au clavier.
+- R-OG-85.4 La même lecture SHALL être offerte sur la carte 2D et la liste ; pendant qu'un run est
+  en cours, `/map` SHALL être un instantané statique avec la formulation toujours visible
+  `reload to refresh`. *Check* : la formulation est présente sur `/map` pendant qu'un run est en
+  cours, et la carte 2D et la liste offrent la même lecture que la vue 3D.
+- R-OG-85.5 Le nom de la phase et les rôles actifs à la position de la tête de lecture SHALL être
+  toujours visibles, en texte, avec `role="status"` pour la technologie d'assistance. *Check* : à
+  toute position de la tête de lecture d'un run ensemencé, le nom de la phase et les rôles actifs
+  sont montrés en texte.
+- R-OG-85.6 Le statut de chaque étape, branche et lien SHALL être dit par mot ET forme ET couleur
+  (running, passed, failed, omitted, uncertain), jamais par couleur seule, et les mots de statut
+  SHALL toujours être `--ink`. *Check* : chacun des cinq statuts s'affiche avec son mot et sa forme
+  dans le thème clair et dans le thème sombre.
+- R-OG-85.7 Une légende SHALL être toujours visible à toute largeur (aujourd'hui elle est cachée à
+  40 rem et en dessous), l'arrière-plan SHALL être plus calme que la scène précédente, et la vue
+  SHALL rester cohérente avec les thèmes clair et sombre et les autres pages. *Check* : la légende
+  est visible à 320 px, et les deux thèmes rendent.
+- R-OG-85.8 La vue SHALL être utilisable à 390 px et à 320 px sans défilement latéral, accessible au
+  clavier, et SHALL respecter `prefers-reduced-motion` comme des sauts instantanés sans image
+  intermédiaire. *Check* : les captures d'écran à 320 et 390 px ne montrent aucun défilement
+  latéral ; avec la préférence activée, aucune image intermédiaire n'est dessinée.
+- R-OG-85.9 La scène WebGL2 et le repli SVG SHALL montrer des mots et des formes identiques ; la vue
+  SHALL rester hors ligne, sans bibliothèque, et garder le CSP inchangé (R-OG-84.2). *Check* : avec
+  WebGL2 désactivé, le repli montre les mêmes mots et formes, et l'en-tête CSP est inchangé.
+- R-OG-85.10 Le comportement de cette section SHALL être couvert hors-ligne avec des runs ensemencés
+  série, parallèle et en échec, un test par cas sur les données servies ; le serveur SHALL servir
+  les données de lecture en JSON (tentatives, délégations et tâches avec leurs temps) à travers les
+  ensembles de service épinglés, et les nouveaux champs JSON de lecture SHALL passer la barrière de
+  masquage ; les nouveaux composants de lecture (barre de contrôles, barre de temps, légende, barre
+  de jonction) SHALL recevoir des lignes dans `docs/design/component-inventory.md`, gardées vertes
+  par `tests/test_design_checklist.py` ; `tools/shoot.py` SHALL gagner un drapeau `--webgl` plus une
+  assertion CDP qu'un contexte webgl2 a été créé, et une tentative CDP Input pour le glisser, la
+  molette, le tactile et Play réels, ce qui ne peut pas être piloté étant nommé `not run` avec la
+  raison (D13) ; la vue SHALL être vérifiée dans un navigateur réel à 320, 390, 768, 1024, 1440 et
+  2560 px, clair et sombre, chaque PNG lu et décrit dans la note de tâche (les 390/1024/1440 de
+  l'opérateur sont un sous-ensemble de cet ensemble de six largeurs). *Check* : les trois cas
+  ensemencés passent sur les données servies, le test de l'inventaire des composants est vert, et
+  les captures d'écran sont consignées.
+
+### 86. Les transcripts d'une étape paginent côté serveur (R-OG-86)
+
+Source : demande de la version v2.9.8, point 3. La page d'une étape imprime le transcript de chaque
+tentative d'un coup, ce qui est beaucoup trop long ; l'opérateur veut la tentative la plus récente
+d'abord et les messages par pages, et le navigateur ne doit jamais recevoir un grand transcript
+entier. Cette section amende R-OG-5.3, 5.4, 8.3, 19.2, 19.3 et 77.5.
+
+- R-OG-86.1 La page d'une étape SHALL montrer les tentatives de cette étape, la plus récente
+  d'abord, chacune avec son numéro, son statut, son début et sa durée en liens ; `?attempt=N`
+  SHALL continuer à fonctionner, et une seule tentative SHALL être chargée à la fois. *Check* : une
+  étape ensemencée avec trois tentatives les liste de la plus récente à la plus ancienne, et
+  `?attempt=2` ne charge que la deuxième.
+- R-OG-86.2 Dans la tentative chargée, les messages SHALL être montrés par pages de 50 enregistrements
+  JSONL avec Previous, Next, un numéro de page et `n messages` ; le serveur SHALL découper les
+  pages. *Check* : un transcript ensemencé de 51 enregistrements rend deux pages, la première en
+  contenant 50.
+- R-OG-86.3 Le navigateur SHALL ne jamais recevoir un grand transcript entier : le point d'accès JSON
+  du transcript SHALL gagner une forme paginée en option (`page`/`size`, une réponse bornée),
+  pendant que la forme texte entier reste pour le miroir MCP (R-OG-5.8). *Check* : la réponse par
+  défaut ne contient qu'une page, et la forme texte entier répond encore au miroir MCP.
+- R-OG-86.4 Les pages SHALL être découpées après la redaction de lecture, et le scan SHALL diffuser
+  sur les archives et le fichier vivant, jamais une lecture de fichier entier. *Check* : un secret
+  planté est masqué sur chaque page, et le scan ne lit jamais une archive entière en mémoire.
+- R-OG-86.5 Le suivi en direct SHALL ne récupérer que les enregistrements ajoutés depuis la position
+  du lecteur (offset-delta). *Check* : un enregistrement ajouté arrive sans rechargement et sans
+  renvoyer le transcript entier.
+- R-OG-86.6 Le masquage des secrets et l'échappement SHALL s'appliquer sur chaque page, comme à
+  l'écriture et à la lecture. *Check* : un secret planté et une balise plantée sont inertes sur
+  chaque page d'un transcript ensemencé.
+- R-OG-86.7 Le lien profond vers une tentative SHALL être gardé (`?attempt=N`), et un lien profond
+  par message SHALL être résolu côté serveur jusqu'à la page contenant ce message, l'ancre étant
+  l'ordinal global de l'enregistrement (D10). *Check* : `?attempt=N#msg-<ordinal>` arrive sur la
+  page qui contient le message, quelle que soit la taille de page.
+- R-OG-86.8 Le comportement de cette section SHALL être couvert hors-ligne avec des transcripts
+  ensemencés de 5, 50, 51 et 5000 messages : nombres de pages, premier et dernier message de chaque
+  page, aucun message perdu ou répété, une mesure de la taille de la réponse avant et après, et une
+  capture d'écran de chaque état. *Check* : les quatre cas ensemencés passent, et la mesure de
+  taille est consignée dans la note de tâche.
+- R-OG-86.9 Une barre de contrôles de pagination SHALL se tenir au-dessus et au-dessous du bloc de
+  transcript, en réutilisant le composant `button` existant : Previous et Next `disabled` avec la
+  raison en texte selon R-OG-13.5, `Page k of n` en chiffres tabulaires, `Showing messages a–b of N`
+  en `--ink`, la barre cachée entièrement sur une page unique, et un retour à la ligne à 40 rem et
+  en dessous sans défilement horizontal. La barre de pagination SHALL recevoir une ligne
+de l'inventaire des composants, gardée verte par `tests/test_design_checklist.py`. *Check* : la barre
+  s'affiche au-dessus et au-dessous du bloc, se cache sur une page unique, et le test de
+  l'inventaire est vert.
+- R-OG-86.10 Chaque message SHALL porter une ancre par message `id="msg-<ordinal global>"` avec des
+  liens d'ordinal étiquetés et un contour `:target`. *Check* : l'ancre d'un message se résout, et le
+  message ciblé est contouré.
+- R-OG-86.11 « Show all » SHALL être un bouton stylisé en lien : un chargement direct à 200 messages
+  ou moins ; au-dessus de 200, la boîte de dialogue `#confirm` existante (Cancel en premier et avec
+  le focus, selon R-OG-8.1) nommant la tentative et le nombre ; au-dessus du plafond de 2000
+  messages, le contrôle SHALL s'afficher `disabled` avec la raison en texte selon R-OG-13.5, pour que
+  le navigateur ne reçoive jamais un grand transcript entier. *Check* : à 200 messages le chargement
+  est direct, à 201 la boîte de dialogue demande d'abord, et à 2001 le contrôle est désactivé avec
+  sa raison.
+- R-OG-86.12 La mise en page téléphone à 320 et 390 px SHALL n'avoir aucun défilement latéral, les
+  lignes de tentatives SHALL s'empiler avec `data-label`, et les enregistrements SHALL passer à la
+  ligne selon R-OG-22.3. *Check* : les captures d'écran à 320 et 390 px ne montrent aucun
+  défilement latéral et les lignes empilées.
+- R-OG-86.13 Des mocks par état SHALL couvrir les neuf états, et le suivi en direct SHALL ne jamais
+  déplacer la page du lecteur à son insu. *Check* : un mock par état s'affiche, et un
+  enregistrement ajouté laisse la page du lecteur intacte.
+
+### 87. La console nomme le projet de chaque run (R-OG-87)
+
+Source : demande de la version v2.9.8, point 4. La console doit fonctionner sur un autre dépôt git
+et le prouver ; chaque page doit dire de quel projet appartient un run, et les refus et la
+concurrence doivent tenir par projet. Cette section amende R-OG-24.1 à 24.4, ajoute R-OG-24.9, et
+épingle R-OG-71.3.
+
+- R-OG-87.1 Le projet SHALL être enregistré avec le run et servi dans les champs du run
+  (`project`) ; la liste Runs et la page du run SHALL nommer le projet de chaque run, et la recherche
+  des runs par demande SHALL être sensible au projet. *Check* : un run ensemencé sur un projet cible
+  est listé et montré avec son projet, et une recherche par demande ne retourne que les runs de ce
+  projet.
+- R-OG-87.2 Les refus SHALL tenir à l'enregistrement et à la création de branche : un HEAD détaché
+  est refusé avec une raison claire qui ne change rien, et le checkout propre de la console est
+  refusé comme projet cible enregistré au niveau du registre (`projects add` et le sélecteur de la
+  page Lancer), avec une raison claire ; la cible par défaut sans `--project` est inchangée.
+  *Check* : un HEAD détaché et le checkout propre de la console sont chacun refusés à
+  l'enregistrement, et rien n'est créé.
+- R-OG-87.3 Au plus un run actif SHALL exister par projet, et deux projets différents SHALL pouvoir
+  avoir des runs en même temps ; les gardes (`another_run_in_progress` et la garde de création de
+  branche) SHALL comparer `runs.project`. *Check* : deux projets ensemencés ont chacun un run actif
+  en même temps, et un second run sur le même projet est refusé en nommant le projet. Cela épingle
+  R-OG-24.9.
+- R-OG-87.4 Le sélecteur de Projet de la page Lancer SHALL être alimenté depuis le registre avec la
+  racine de l'espace de travail (R-OG-71.3), et la carte du plan d'un run SHALL lire le plan du
+  propre projet cible du run, jamais le checkout de la console. *Check* : les options du sélecteur
+  correspondent au registre, et la carte du plan d'un run sur un projet cible montre le plan de ce
+  projet.
+- R-OG-87.5 Le sélecteur SHALL être le `select#launch-project` natif étiqueté (pas de widget
+  personnalisé), alimenté depuis le registre avec la racine de l'espace de travail, sa première
+  option `The console's own checkout` (formulation identique à l'octet avec la ligne `Project:` de
+  la page du run de R-OG-87.7), les chemins cités exactement, `max-width: 100%`, une ligne de
+  raison de registre vide, et `disabled` avec la raison en texte selon R-OG-13.5. *Check* : le
+  sélecteur s'affiche comme un select natif avec les options du registre et la première option
+  telle qu'énoncée.
+- R-OG-87.6 L'étiquette du projet SHALL prendre place dans la cellule Run de la liste Runs comme un
+  span d'unité patchable par poll (`data-field="project"`), en ligne à 40 rem et en dessous, sans
+  nouvelle colonne ; le delta du token `.unit` SHALL atterrir dans `app.css`. *Check* : l'étiquette
+  se met à jour par poll sans rechargement, et aucune nouvelle colonne n'apparaît dans la liste.
+- R-OG-87.7 La page du run SHALL porter une ligne `Project:` avec les trois cas honnêtes : le chemin
+  enregistré, `The console's own checkout` (formulation identique à l'octet avec la première option
+  du sélecteur de R-OG-87.5), ou `not recorded`. *Check* : un run avec un chemin enregistré, un run
+  sur le checkout propre de la console et un run sans projet enregistré rendent chacun leur cas.
+- R-OG-87.8 Les états du sélecteur et de l'étiquette SHALL être prouvés à 320, 768, 1024, 1440 et
+  2560 px, clair et sombre. *Check* : les captures d'écran aux cinq largeurs sont lues et décrites
+  dans la note de tâche.
