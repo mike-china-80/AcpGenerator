@@ -12,18 +12,138 @@ it also accepts external (process-scan) agents, but applies the same pid-reuse
 guard (the live pid must match the registered kind and masked command) before
 terminating the process tree. `orchestration/agents.py` itself stays read-only
 and never signals a detected process.
+
+The module also holds what an operator interrupt of a run needs (`R-OG-74`):
+the signal latch of the worker process and the step status no retry follows.
 """
 
+from contextlib import contextmanager
 import json
 import os
 import signal
 import subprocess
+import sys
+import time
 
 from .acp import AcpClient, AcpTransport
 from .agents import classify, mask_command, require_managed, scan_procs
 from .state import WorkflowError
 
 INTERRUPT_METHODS = ("initialize", "turn/interrupt", "session/cancel")  # + the "initialized" notification
+
+#: Why a step status is terminal (`R-OG-74.1`, `R-OG-74.3`).
+OPERATOR_INTERRUPT = "operator interrupt"
+OPERATOR_STOP = "operator stop"
+MODEL_REFUSED = "model refused"
+
+
+class TerminalStatus(str):
+    """A step status that no retry, usage wait, chaining or escalation follows."""
+
+    def __new__(cls, status, reason):
+        terminal = super().__new__(cls, status)
+        terminal.reason = reason
+        return terminal
+
+
+class InterruptLatch:
+    """Remembers that the operator interrupted this process (`R-OG-74`).
+
+    The handler sets :attr:`requested` and raises ``KeyboardInterrupt`` once, so the
+    latch, not the error a dying child raises first, says why a step ended. A plain
+    flag, not an ``Event``: a handler that takes a lock the main thread holds hangs.
+    """
+
+    #: A further signal inside this window is ignored (`R-OG-74.4`).
+    REPEAT_SECONDS = 2.0
+    #: How long a failed step waits for a signal its child may have received first.
+    SETTLE_SECONDS = 0.5
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.requested = False
+        self.forced = False
+        self._signalled = 0.0
+        self._shielded = 0
+        self._step = self._attempt = self._run = None
+
+    @contextmanager
+    def listening(self, run_id):
+        """Install the handler for SIGINT and SIGBREAK for one run, then restore."""
+
+        self.requested = self.forced = False
+        self._run = run_id
+        numbers = [signal.SIGINT]
+        if hasattr(signal, "SIGBREAK"):
+            numbers.append(signal.SIGBREAK)
+        previous = [(number, signal.signal(number, self.handle)) for number in numbers]
+        try:
+            yield self
+        finally:
+            for number, handler in previous:
+                signal.signal(number, handler)
+            self.requested = False
+            self._step = self._attempt = None
+
+    def attempting(self, step, attempt_id):
+        """Name the attempt the messages speak of; ``(None, None)`` between steps."""
+
+        self._step, self._attempt = step, attempt_id
+
+    @contextmanager
+    def shielded(self):
+        """A first signal is noted but raises nothing while a record is written."""
+
+        self._shielded += 1
+        try:
+            yield
+        finally:
+            self._shielded -= 1
+
+    def handle(self, _signum=None, _frame=None):
+        now = self.clock()
+        if self.requested:
+            if now - self._signalled < self.REPEAT_SECONDS:
+                return
+            self.forced = True
+            self._signalled = now
+            if self._attempt is not None:
+                self._say(f"Forced exit: attempt {self._attempt} may not be recorded. Check: "
+                          f"python -m orchestration status {self._run}")
+            raise KeyboardInterrupt
+        self.requested = True
+        self._signalled = now
+        if self._attempt is not None:
+            self._say(f"Interrupt received: stopping at step {self._step} (attempt {self._attempt}) "
+                      "and recording it. Press Ctrl+C again after 2 seconds to force exit.")
+        if not self._shielded:
+            raise KeyboardInterrupt
+
+    @staticmethod
+    def _say(line):
+        try:
+            print(line, flush=True)
+        except RuntimeError:  # the signal landed inside a write of the same stream
+            os.write(sys.__stdout__.fileno(), (line + "\n").encode("utf-8"))
+
+    def check(self):
+        """Raise ``KeyboardInterrupt`` before starting anything after an interrupt."""
+
+        if self.requested:
+            raise KeyboardInterrupt
+
+    def settle(self):
+        """Wait briefly for a signal that is still on its way; return whether one came."""
+
+        deadline = time.monotonic() + self.SETTLE_SECONDS
+        with self.shielded():
+            while not self.requested and time.monotonic() < deadline:
+                time.sleep(0.05)
+        return self.requested
+
+
+#: The latch of this process: one console process drives one run.
+INTERRUPT = InterruptLatch()
 
 
 def interrupt(store, agent_id, scan=None):

@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import pins, transcripts
 from .bridge import LAUNCH_ENV_KEYS, spawnable_executable
+from .control import INTERRUPT
 
 
 class DeliveryError(Exception):
@@ -716,7 +717,12 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
     :func:`resolve_integration_branch`. Returns the published integration
     commit sha. `git_fn` is injectable for tests.
     """
-    git = git_fn or default_git
+    run_git = git_fn or default_git
+
+    def git(*args, **options):
+        INTERRUPT.check()  # no delivery operation starts after an interrupt (`R-OG-74.1`)
+        return run_git(*args, **options)
+
     workspace = Path(workspace)
     task = git(workspace, "branch", "--show-current").stdout.strip()
     if not task.startswith("task/"):
@@ -759,7 +765,7 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
         else:
             log(f"delivery: merged locally at {delivered[:8]} (--no-push)")
     finally:
-        git(workspace, "worktree", "remove", tmp, "--force", check=False)
+        run_git(workspace, "worktree", "remove", tmp, "--force", check=False)
 
     if release:
         if not re.fullmatch(r"v\d+\.\d+\.\d+", release):

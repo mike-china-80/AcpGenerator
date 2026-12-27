@@ -343,6 +343,7 @@ def execute(db, workspace, consult_id, authority, make_agent=None, renderer=None
         db.execute("BEGIN IMMEDIATE")
         db.execute("UPDATE consultations SET status = 'running' WHERE id = ?", (consult_id,))
     log, answer, served, error = [], None, None, None
+    interrupted = False
     try:
         blocks, text = prompt_parts(workspace, row, authority, renderer or default_renderer)
         with tempfile.TemporaryDirectory(prefix="consult-") as scratch:
@@ -361,6 +362,8 @@ def execute(db, workspace, consult_id, authority, make_agent=None, renderer=None
                     error = result
     except (WorkflowError, OSError, KeyError, ValueError) as exc:
         error = str(exc)
+    except KeyboardInterrupt:
+        interrupted, error = True, "The consultation was interrupted."
     answer = redact_text(answer) if answer else answer
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -373,6 +376,8 @@ def execute(db, workspace, consult_id, authority, make_agent=None, renderer=None
             for ordinal, finding in enumerate(parse_findings(answer), 1):
                 db.execute("INSERT INTO consult_findings (consult_id, ordinal, text) VALUES (?, ?, ?)",
                            (consult_id, ordinal, finding))
+    if interrupted:
+        raise KeyboardInterrupt  # recorded first (`R-OG-74.5`); the command still exits 130
     return "answered" if answer else "failed"
 
 

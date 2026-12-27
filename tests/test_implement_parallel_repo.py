@@ -146,7 +146,7 @@ class ImplementationRepoTests(unittest.TestCase):
             "docs", "plans", f"run-{scratch.run_id}-plan.md").read_text(encoding="utf-8"))
         original = console._task_turn
 
-        def fake_turn(store, run, attempt_id, kind, path, prompt, label):
+        def fake_turn(store, run, attempt_id, kind, path, prompt, label, reasons):
             if Path(path) == scratch.workspace:
                 # The Project Lead's turn, in the task branch checkout.
                 if conflict is None:

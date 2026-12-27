@@ -333,6 +333,10 @@ def claude_doing(message):
     return {"user": "reading a tool result", "system": "starting"}.get(kind, str(kind))
 
 
+class ModelRefused(WorkflowError):
+    """The agent cannot be given the model the step names: a retry cannot help."""
+
+
 class Watched:
     """What the three turn loops share for the watchdog (`R-OG-46.1`, `R-OG-46.2`)."""
 
@@ -1196,7 +1200,7 @@ class OllamaAcp(VibeAcp):
             raise WorkflowError("Ollama did not answer, or has no model installed.")
         model = self.model or next(iter(installed))
         if model not in installed:
-            raise WorkflowError(model_selection_refusal("ollama", model))
+            raise ModelRefused(model_selection_refusal("ollama", model))
         slug = re.sub(r"[^A-Za-z0-9._-]", "_", model)
         home = Path(self.home or Path.home() / ".cache" / "acpgen" / "ollama-vibe") / slug
         home.mkdir(parents=True, exist_ok=True)
@@ -1305,11 +1309,11 @@ class AgyAcp(VibeAcp):
         self.model_served = str(current) if current else None
         if self.model and self.model != self.model_served:
             if self.models and self.model not in self.models:
-                raise WorkflowError(model_selection_refusal("agy", self.model))
+                raise ModelRefused(model_selection_refusal("agy", self.model))
             try:
                 client.request("session/set_model", {"sessionId": session_id, "modelId": self.model})
             except WorkflowError as exc:
-                raise WorkflowError(model_selection_refusal("agy", self.model)) from exc
+                raise ModelRefused(model_selection_refusal("agy", self.model)) from exc
             self.model_served = self.model
         mode = AGY_WRITE_MODE if write else AGY_READ_ONLY_MODE
         try:

@@ -66,3 +66,12 @@ Reservations (owner; reopen condition):
 - OP-2 (developer, L1). The Windows `.venv` lacked `tzdata`, which `requirements.txt` declares: 17 tests failed for it. `tzdata==2026.6` was installed with the hash of `requirements.lock`; no tracked file changed. Question to the operator: none.
 - RS-11. On `system/init` the process scan takes about 1.5 s on Windows; a command claude started within that scan would join the baseline and not count as running (developer; a long command is ended as idle).
 - RS-12. Row 38 of `docs/design/as-built/launch-surface.md` cites line numbers in prose that no test reads and that are out of date (documentalist; L10).
+
+## L2 decisions and reservations (developer)
+
+- A step that passed although the signal arrived keeps `passed`; the run stops before the next step (`R-OG-74.1`, `74.5`).
+- `R-OG-74.2` gives no wording for an interrupt in a usage wait or after a failed attempt: the console prints `Interrupted at step <step>. To continue: python -m orchestration retry <RUN_ID> <step>`, with `--acknowledge-uncertain` for an uncertain attempt.
+- Ctrl+C in the web console's terminal reaches the runs it launched, which share its process group, and interrupts them. Intended.
+- RS-13. `consult-run` records an interrupt on SIGINT only; Ctrl+Break ends it without a record (developer; a consultation left `running`).
+- RS-14. A refused model is terminal at the two existing refusals (step check, agy and Ollama entry); the check for declared tasks is L3.
+- RS-15. A forced exit does not end the agent process of a hung turn (developer; a process left behind).

@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Ctrl+C or Ctrl+Break on a run now stops it at the current step and is never retried: one `uncertain` attempt, the command that continues the run, exit code 130. A web stop, a turn interrupt and a refused model are not retried either (v2.9.6, item 2, `R-OG-74`, `spec/orchestrator_gui.md`).
+- A declared task's turn no longer reads the store from its worker thread, which sqlite refuses.
 - The idle watchdog no longer takes a process that was running before the turn (the Windows virtual environment launcher's child, an agent's helper) for a running command, so a silent turn is ended (`R-OG-74.6`).
 - `tools/shoot.py` renders phone widths (headless Chrome clamps a window to about 500 px, so the width is emulated) and keeps `?theme=` before a `#` fragment.
 - Tests: the database a Windows test left open, the locale decoding of Node's output, and the line anchors of `docs/design/as-built/launch-surface.md` (v2.9.6, item 1).

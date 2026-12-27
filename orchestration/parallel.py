@@ -35,6 +35,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
+from .control import INTERRUPT
+
 #: The fenced block the plan declares its tasks in.
 TASKS_BLOCK_RE = re.compile(r"^```acp-tasks[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)
 
@@ -238,6 +240,7 @@ def run_waves(plan, limit, run_task, merge, done=(), executor_factory=None, log=
     running_now = {"count": 0, "peak": 0}
 
     def tracked(task):
+        INTERRUPT.check()  # a queued task never starts after an interrupt (`R-OG-74.1`)
         running_now["count"] += 1
         running_now["peak"] = max(running_now["peak"], running_now["count"])
         try:
@@ -247,6 +250,7 @@ def run_waves(plan, limit, run_task, merge, done=(), executor_factory=None, log=
 
     with factory(limit) as pool:
         for wave in plan.waves:
+            INTERRUPT.check()
             pending = []
             for task_id in wave:
                 if task_id in status:
@@ -265,7 +269,7 @@ def run_waves(plan, limit, run_task, merge, done=(), executor_factory=None, log=
                 watch(task_id, RUNNING, "")
                 emit(f"{task_id}: running")
                 futures[pool.submit(tracked, tasks[task_id])] = task_id
-            for future in concurrent.futures.as_completed(futures):
+            for future in _completed(pool, futures):
                 task_id = futures[future]
                 try:
                     ok, text = future.result()
@@ -278,6 +282,7 @@ def run_waves(plan, limit, run_task, merge, done=(), executor_factory=None, log=
                     emit(f"{task_id}: failed. {text}")
                     continue
                 status[task_id] = DONE
+                INTERRUPT.check()
                 try:
                     merged, merge_text = merge(tasks[task_id])
                 except Exception as exc:
@@ -299,6 +304,24 @@ def run_waves(plan, limit, run_task, merge, done=(), executor_factory=None, log=
             watch(task_id, BLOCKED, message[task_id])
         message.setdefault(task_id, "")
     return Outcome(status=status, message=message, peak=running_now["peak"])
+
+
+def _completed(pool, futures):
+    """``as_completed``, cancelling the queued tasks when the wait is interrupted.
+
+    The wait wakes by itself: a signal delivered to a worker thread, or on Windows,
+    runs its handler only once the coordinating thread runs again.
+    """
+
+    pending = set(futures)
+    try:
+        while pending:
+            done, pending = concurrent.futures.wait(
+                pending, timeout=0.2, return_when=concurrent.futures.FIRST_COMPLETED)
+            yield from done
+    except KeyboardInterrupt:
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
 
 
 #: Paths no developer may change in a target project (`R-OG-24.8`), as prefixes.

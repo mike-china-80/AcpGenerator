@@ -221,7 +221,7 @@ python -m orchestration start RUN_ID
 
 Replace `RUN_ID` with the ID printed by `create`. The Codex sequence is `plan`, `plan-review`, `approval`, `implement`, `review`, and `validate`. The console pauses at approval. Only the implementation step has workspace write access.
 
-In a second terminal, use `status RUN_ID --watch` to monitor the active step and `stop RUN_ID` to request a stop. Codex is interrupted through its App Server. `resume RUN_ID` continues a stopped Codex step in its existing thread. `retry RUN_ID STEP` runs only the named step in a fresh attempt and invalidates downstream results. Retrying either planning step requires a new plan approval. Use `start RUN_ID` to continue after a retry. These controls preserve any filesystem changes already made.
+In a second terminal, use `status RUN_ID --watch` to monitor the active step and `stop RUN_ID` to request a stop. Codex is interrupted through its App Server. Ctrl+C (or Ctrl+Break) in the console's own terminal stops the run at the current step, is never retried and prints the command that continues it. `resume RUN_ID` continues a stopped Codex step in its existing thread. `retry RUN_ID STEP` runs only the named step in a fresh attempt and invalidates downstream results. Retrying either planning step requires a new plan approval. Use `start RUN_ID` to continue after a retry. These controls preserve any filesystem changes already made.
 
 For ACP, save an ordered manifest and use `create acp path/to/manifest.json`, then
 `start RUN_ID`. A manifest contains named `acpgen` invocations with each argument
