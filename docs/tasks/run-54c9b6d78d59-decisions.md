@@ -170,3 +170,10 @@ The review returned three blocking findings (B1, B2, C) and implement-owned rese
 - **R-2** (ITSO, Low, from the review): vulnerability-intelligence consultation could not reach
   primary sources from the review environment. Owner: ITSO/primary. Reopen: before `prod`.
 - **OD-1/OD-2** (from G1): allowlist question and unproven v2.9.6 root cause stand as recorded.
+
+## Questions to the Project Lead: validate
+
+- Question: In phase dev, does the W2 deferral (OD-6, open operator decision) keep validate ok=true with remaining=[W2-webgl2-scene], or does undelivered item 4 force ok=false?
+  Answer: Project Lead: ok=true with W2 in remaining. Rule 10 (nothing blocks in dev) overrides blocking rules in dev; OD-6 is correctly recorded with choice, reason, operator question and owner; the second review classified it as an open decision, not a finding; the deferral is documented honestly in release note and CHANGELOG. The console continues with implement and the OD stays visible for the operator batch.
+- Question: Should the missing docs/tasks/DOC-release.md task note put DOC-release in the remaining list, or is DOC-release delivered in substance with the note recorded only as a gap?
+  Answer: Project Lead: delivered in substance — CHANGELOG, docs/releases/v2.9.7.md and the decisions file exist and are consistent, second reviewer marked Pass (static). The missing note is a documentation gap against the plan's declared file ownership: record as a reservation (owner documentalist, reopen/close before the version branch or next landing), not in remaining; flag that AGENTS.md requires the note before delivery.
