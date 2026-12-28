@@ -913,6 +913,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
         + branch_line(run)
         + resume_line(detail)
+        + delivery_line(detail)
         + "</section>"
         # `R-OG-60.2`: the request comes before the steps.
         + request_card(run)
@@ -940,6 +941,19 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def delivery_line(detail):
+    """`R-OG-85.2`: a run whose delivery failed says why, what waits, and how to retry."""
+
+    failure = detail.get("delivery")
+    if not failure:
+        return ""
+    return (
+        '<p class="delivery-failure" data-delivery-failed>'
+        f'Delivery failed: <span data-field="delivery-reason">{_escape(failure["reason"])}</span> '
+        f'Commit waiting: <code data-field="delivery-commit">{_escape(failure["commit"] or "not recorded")}</code>. '
+        f'Retry with <code data-field="delivery-command">{_escape(failure["command"])}</code>.</p>')
 
 
 def flow_card(run_id, current):

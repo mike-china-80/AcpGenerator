@@ -815,6 +815,7 @@ details.card > summary {
 }
 
 [data-status="failed"]::before,
+[data-status="completed, delivery failed"]::before,
 [data-status="needs inspection"]::before {
   border: 0;
   background: var(--err);
@@ -833,6 +834,7 @@ details.card > summary {
 }
 
 [data-status="failed"],
+[data-status="completed, delivery failed"],
 [data-status="needs inspection"] {
   border-color: var(--err);
 }

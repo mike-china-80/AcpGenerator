@@ -168,7 +168,7 @@ class RunsPageTests(unittest.TestCase):
         script = (ASSETS / "app.js").read_text(encoding="utf-8")
         for key in ("active", "completed", "failed", "waiting"):
             self.assertIn(f'"filter-{key}"', script)
-        self.assertIn('failed: ["failed", "needs inspection", "delivery failed"]', script)
+        self.assertIn('failed: ["failed", "needs inspection", "completed, delivery failed"]', script)
 
     def test_the_waiting_figure_and_the_row_flag_agree(self):
         _status, payload = self.running.json("/api/runs")

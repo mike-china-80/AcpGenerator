@@ -1291,11 +1291,12 @@ def _drive_steps(store, workspace, args):
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
                         # D-12: the stored and printed reason is coded and sanitized.
                         reason = delivery_module.sanitize_reason(str(exc))
-                        store.set_delivery_error(run_id, reason)
                         waiting = delivery_module.default_git(
                             workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                        store.set_delivery_error(
+                            run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{waiting}")
                         print(f"delivery: {reason}", flush=True)
-                        print(f"delivery failed: the run is marked 'delivery failed'.", flush=True)
+                        print("delivery failed: the run is marked 'completed, delivery failed'.", flush=True)
                         print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
                         print(f"delivery: waiting commit: {waiting}", flush=True)
                         return 1
@@ -1406,12 +1407,13 @@ def main(argv=None, workspace=None):
                     delivery_module.deliver(workspace, release=release, push=not args.no_push)
                 except delivery_module.DeliveryError as exc:
                     reason = delivery_module.sanitize_reason(str(exc))
-                    if run_id is not None:
-                        store.set_delivery_error(run_id, reason)
                     waiting = delivery_module.default_git(
                         workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                    if run_id is not None:
+                        store.set_delivery_error(
+                            run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{waiting}")
                     print(f"delivery: {reason}", flush=True)
-                    print("delivery failed: the run is marked 'delivery failed'.", flush=True)
+                    print("delivery failed: the run is marked 'completed, delivery failed'.", flush=True)
                     print("delivery: retry with: python -m orchestration deliver --release", flush=True)
                     print(f"delivery: waiting commit: {waiting}", flush=True)
                     return 1

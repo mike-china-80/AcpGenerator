@@ -697,7 +697,7 @@
     all: null,
     active: ["running", "stop requested"],
     completed: ["completed"],
-    failed: ["failed", "needs inspection", "delivery failed"],
+    failed: ["failed", "needs inspection", "completed, delivery failed"],
     waiting: "attribute"
   };
 

@@ -1578,8 +1578,12 @@ class Store:
 
         with self.write():
             self.run(run_id)
+            # `R-OG-85.2`: the first line is the reason; a second line may carry the
+            # waiting commit, which the cut must never drop.
+            reason, _, rest = str(message).partition("\n")
+            stored = reason[:400] + "\n" + rest[:100] if rest else reason[:500]
             self.db.execute("UPDATE runs SET delivery_error = ? WHERE id = ?",
-                            (str(message)[:500], run_id))
+                            (stored, run_id))
 
     def clear_delivery_error(self, run_id):
         """Clear a recorded delivery error after a successful retry (`R-OG-83.4`)."""

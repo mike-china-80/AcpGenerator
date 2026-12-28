@@ -322,7 +322,7 @@ def backends_kinds():
 
 
 ACTIVE_STATES = ("running", "stop requested")
-FAILED_STATES = ("failed", "needs inspection", "delivery failed")
+FAILED_STATES = ("failed", "needs inspection", views.DELIVERY_FAILED_STATE)
 WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
 #: The five node states of the Agent Activity Map (`R-OG-48.2`): a word, a shape and a colour.
 NODE_STATES = ("failed", "running", "waiting", "passed", "idle")
@@ -401,11 +401,11 @@ def run_facts(store, run):
         "duration_text": views.duration_words(duration),
         "questions": questions,
         "step": step_name or NOT_RECORDED_WORD,
-        "blocker": blocker_text(state, questions, step_name),
+        "blocker": blocker_text(state, questions, step_name, views.delivery_failure(run)),
     }
 
 
-def blocker_text(state, questions, step):
+def blocker_text(state, questions, step, delivery=None):
     """What blocks a run, in words (`R-OG-54.2`); ``none`` when nothing does."""
 
     if questions:
@@ -414,8 +414,10 @@ def blocker_text(state, questions, step):
         return "awaits your approval"
     if state == views.WAITING_STATE:
         return "waits for the usage limit to reset"
-    if state == "delivery failed":
-        return "delivery failed; run: python -m orchestration deliver --release"
+    if state == views.DELIVERY_FAILED_STATE:
+        if delivery:
+            return f"{state}: {views.delivery_failure_text(delivery)}"
+        return f"{state}; run: {views.DELIVERY_RETRY_COMMAND}"
     if state == "failed":
         return f"step {step} failed" if step else "failed"
     if state == "needs inspection":
@@ -437,7 +439,7 @@ def run_rank(fact):
 
 #: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
 STATE_URGENCY = (
-    "needs inspection", "failed", "delivery failed", "awaiting approval", views.WAITING_STATE,
+    "needs inspection", "failed", views.DELIVERY_FAILED_STATE, "awaiting approval", views.WAITING_STATE,
     "running", "stop requested", "pending", "stopped", "completed",
 )
 #: A cell that says only that it holds no value sorts after every value (`R-OG-65.2`).
@@ -495,7 +497,7 @@ def runs_overview(facts):
     """The state of the whole environment (`R-OG-48.1`), counted from ``facts``.
 
     * active: runs whose state is `running` or `stop requested`; completed: `completed`;
-      failed: every word of `FAILED_STATES` (`failed`, `needs inspection`, `delivery failed`);
+      failed: every word of `FAILED_STATES` (`failed`, `needs inspection`, `completed, delivery failed`);
     * waiting: runs with an open question, or `awaiting approval`, or `waiting for usage limit`
       (D6 of run 9044db6c9e39: "pending" is waiting for the operator or on a usage limit);
     * average duration: the mean of the durations of the completed runs, whole seconds, or
@@ -739,6 +741,8 @@ def run_detail(store, run_id):
         "resume_at": (views.waiting_until(run).astimezone(datetime.timezone.utc)
                       .isoformat(timespec="seconds")
                       if state == views.WAITING_STATE else None),
+        # `R-OG-85.2`: the masked git message, the waiting commit and the retry command.
+        "delivery": views.delivery_failure(run) if state == views.DELIVERY_FAILED_STATE else None,
         "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
