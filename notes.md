@@ -512,18 +512,19 @@ Rules for the whole run
 Done means: all items delivered or explained, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of items 2, 3, 5 and 7 read and described in the task note, the proof of item 4 recorded, v2.9.8 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
 ```
 
-## Launch v2.9.9 (lessons learned from the v2.9.6 to v2.9.8 runs) from the orchestrator GUI
+## Launch v2.9.X (lessons learned from the v2.9.6 to v2.9.8 runs) from the orchestrator GUI
 
-Launch only after the v2.9.8 run is delivered. Branch `task/v2.9.9`, phase dev, agent claude, model `sonnet`, Deliver at the end checked. Paste the block below as the typed request.
+Launch only after the v2.9.8 run is delivered. Branch `task/v2.9.X` (X is the patch number that follows the first row of the version table of spec/orchestrator_gui.md on the day of the launch; replace it in the branch field), phase dev, agent claude, model `sonnet`, Deliver at the end checked. Paste the block below as the typed request.
 
 ```text
-Release v2.9.9: lessons learned from the v2.9.6 to v2.9.8 runs, written into the specification and fixed through this run. Work in phase dev. Nothing blocks in dev: record open decisions in docs/tasks/run-<RUN_ID>-decisions.md and go on. Resume after each usage-limit stop.
+Release v2.9.X: lessons learned from the v2.9.6 to v2.9.8 runs, written into the specification and fixed through this run. Work in phase dev. Nothing blocks in dev: record open decisions in docs/tasks/run-<RUN_ID>-decisions.md and go on. Resume after each usage-limit stop.
 
 Rules for the whole run
-- Spec first: the spec_specialist writes one normative clause (RFC 2119 keyword, stable id, *Check:*) per lesson below, EN and FR, in one landing, with the blob-pin procedure of AGENTS.md (own pin commit, version row v2.9.9 first). The spec is amended through this GUI run, never by hand. Add a section "Lessons learned" to docs/team-workflow.md that lists each lesson, its evidence (run id, attempt, message) and the clause that now covers it.
+- Spec first: the spec_specialist writes one normative clause (RFC 2119 keyword, stable id, *Check:*) per lesson below, EN and FR, in one landing, with the blob-pin procedure of AGENTS.md (own pin commit, version row v2.9.X first). The spec is amended through this GUI run, never by hand. Add a section "Lessons learned" to docs/team-workflow.md that lists each lesson, its evidence (run id, attempt, message) and the clause that now covers it.
+- The release number is v2.9.X, where X is the patch number that follows the first row of the version table of spec/orchestrator_gui.md at the start of the run (read it, do not guess it, and write the real number everywhere: version rows in both spec files, release note, CHANGELOG, task notes, pins).
 - No declared task writes orchestration/pins.py or any file the console never merges.
 - RUN THE TESTS (full suite, Windows and WSL) at the final commit and report the real result with host, interpreter and SHA; never claim a test passed that was not run, never cite a run made on an earlier tree. Anything visual is checked in a real browser with tools/shoot.py and by reading the screenshots.
-- Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.9.md up to date.
+- Do not delete any branch. Keep CHANGELOG.md, docs/tasks/<id>.md and docs/releases/v2.9.X.md up to date.
 
 Lessons learned (each one: clause, fix, test, evidence in the task note)
 
@@ -569,5 +570,5 @@ L9. A run diagnosis in the GUI as precise as an operator's own investigation
 - For a plan with declared tasks: why tasks run serial or parallel, which task blocks which, and any task that can never merge (L5).
 - Everything is read-only, masked and size-bounded, with no new write path; it refreshes with the page. Spec clause, tests with seeded runs (running, failed with work done, failed with no work, worker gone, uncertain), one screenshot of each state, and a section in docs/using-the-console.md or the nearest existing guide.
 
-Done means: each lesson delivered or explained with its clause, the section in docs/team-workflow.md written, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of L1, L2, L3, L4, L8 and L9 read and described in the task note, v2.9.9 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
+Done means: each lesson delivered or explained with its clause, the section in docs/team-workflow.md written, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of L1, L2, L3, L4, L8 and L9 read and described in the task note, v2.9.X integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
 ```
