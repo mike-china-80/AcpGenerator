@@ -2135,3 +2135,51 @@ table.models .chip { white-space: normal; }
 .attempt-list table { width: 100%; }
 .rt-message { scroll-margin-block-start: 4rem; }
 .rt-message:target { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* `R-OG-86`: the replay of a run. The seven tokens only; a status is a shape and a word, the clock
+ * lights what runs (a thick accent border and a tint), what is done keeps a plain border and what
+ * is still to come is dashed and quiet. */
+.card-replay .rp-note { max-inline-size: 70ch; }
+.rp-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block: 0.5rem; }
+.rp-controls button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+.rp-speeds { display: inline-flex; gap: 0.25rem; }
+.rp-speed[aria-pressed="true"] { border-color: var(--accent); border-width: 2px; font-weight: 600; }
+#rp-time { flex: 1 1 12rem; min-inline-size: 8rem; min-block-size: 2.75rem; }
+.rp-now { min-block-size: 1.5rem; font-weight: 600; }
+.rp-scroll { max-inline-size: 100%; }
+.rp-flow { max-inline-size: 100%; block-size: auto; }
+.rp-flow .flow-link, .rp-flow .fork { fill: none; stroke: var(--rule); stroke-width: 2; }
+.rp-flow .arrowhead, .rp-flow .join polygon { fill: var(--rule); stroke: var(--rule); }
+.rp-node .body { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.rp-node .glyph { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.rp-node .glyph.dashed { stroke-dasharray: 3 2; }
+.rp-node .mark { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.rp-node .mark-text { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.rp-node .name { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.rp-node .state { fill: var(--ink); font-size: 11px; }
+.rp-node.rp-future .body { stroke-dasharray: 5 4; stroke: var(--rule); }
+.rp-node.rp-future { opacity: 0.7; }
+.rp-node.rp-done .body { stroke: var(--ink); }
+.rp-node.rp-lit .body { stroke: var(--accent); stroke-width: 4; fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
+.rp-node:focus-visible .body { stroke: var(--focus); stroke-width: 4; }
+.rp-list tr.rp-lit { outline: 3px solid var(--accent); outline-offset: -3px; font-weight: 600; }
+.rp-list tr.rp-future { opacity: 0.7; }
+.rp-legend .swatch .glyph { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.rp-legend .swatch .mark { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.rp-legend .swatch .dashed { stroke-dasharray: 3 2; }
+.rp-legend .swatch .mark-text { fill: var(--ink); font-size: 11px; }
+.rp-legend .swatch .flow-link, .rp-legend .swatch .fork { fill: none; stroke: var(--ink); stroke-width: 2; }
+.rp-legend .swatch { inline-size: 1.75rem; block-size: 1.75rem; }
+.rp-legend .rp-mode .swatch { inline-size: 2.5rem; }
+@media (max-width: 40rem) {
+  .rp-controls { gap: 0.4rem; }
+  #rp-time { flex-basis: 100%; }
+  table.rp-list thead { display: none; }
+  table.rp-list, table.rp-list tbody, table.rp-list tr, table.rp-list td { display: block; }
+  table.rp-list tr { padding: 0.4rem 0; border-bottom: 1px solid var(--rule); }
+  table.rp-list td { border: 0; padding: 0.1rem 0; }
+  table.rp-list td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-node, .rp-node .body { transition: none; }
+}

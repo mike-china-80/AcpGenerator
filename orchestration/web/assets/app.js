@@ -2241,7 +2241,7 @@
     window.setInterval(followTranscript, POLL_MS);
     /* `R-OG-87.2`: a link to one message (`#m123`) on a page that does not hold it opens the page
      * that does, in the same attempt. */
-    var wanted = /^#m(\d+)$/.exec(window.location.hash || "");
+    var wanted = (window.location.hash || "").match(/^#m(\d+)$/);
     var size = parseInt(transcript.getAttribute("data-page-size") || "50", 10);
     if (wanted && !document.getElementById("m" + wanted[1]) && window.location.search.indexOf("all=1") === -1) {
       var query = window.location.search.replace(/([?&])page=\d+&?/, "$1").replace(/[?&]$/, "");
@@ -2720,6 +2720,131 @@
     if (select) { select.addEventListener("change", applyMapFilter); }
   });
 
+  /* `R-OG-86`: the replay of a whole run. The clock is the run's own recorded time; x1 plays the run
+   * in 30 seconds (or in real time when it is shorter), x4 and x16 are faster. A node is lit while
+   * one of its spans holds the clock, done after it, and still to come before it, so parallel
+   * branches light together. The list rows follow the same clock. Nothing is drawn by script:
+   * the markup already carries every span. */
+  var replayPanel = document.getElementById("replay");
+  var replayApi = null;
+  if (replayPanel && replayPanel.getAttribute("data-duration")) {
+    var rpDuration = parseFloat(replayPanel.getAttribute("data-duration")) || 0;
+    var rpBoundaries = (replayPanel.getAttribute("data-boundaries") || "").split(",")
+      .map(parseFloat).filter(function (value) { return !isNaN(value); });
+    var rpTime = document.getElementById("rp-time");
+    var rpPlay = document.getElementById("rp-play");
+    var rpBack = document.getElementById("rp-back");
+    var rpForward = document.getElementById("rp-forward");
+    var rpElapsed = document.getElementById("rp-elapsed");
+    var rpNow = document.getElementById("rp-now");
+    var rpSpeeds = Array.prototype.slice.call(replayPanel.querySelectorAll(".rp-speed"));
+    var rpItems = Array.prototype.slice.call(replayPanel.querySelectorAll("[data-ev][data-spans]")).map(function (node) {
+      var spans = (node.getAttribute("data-spans") || "").split(";").filter(Boolean).map(function (pair) {
+        var ends = pair.split("-");
+        return { start: parseFloat(ends[0]), end: parseFloat(ends[1]) };
+      });
+      return { node: node, spans: spans, step: node.getAttribute("data-step") || "",
+        role: node.getAttribute("data-role") || "" };
+    });
+    var rpClock = 0;
+    var rpSpeed = 1;
+    var rpTimer = null;
+    var rpLast = 0;
+    var rpPad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var rpClockText = function (seconds) {
+      seconds = Math.max(0, Math.round(seconds));
+      return seconds >= 3600 ? Math.floor(seconds / 3600) + ":" + rpPad(Math.floor(seconds % 3600 / 60)) + ":" +
+        rpPad(seconds % 60) : rpPad(Math.floor(seconds / 60)) + ":" + rpPad(seconds % 60);
+    };
+    var rpRender = function () {
+      var stepsLit = [];
+      var roles = [];
+      rpItems.forEach(function (item) {
+        var lit = item.spans.some(function (span) { return rpClock >= span.start && rpClock < span.end; });
+        var done = !lit && item.spans.some(function (span) { return rpClock >= span.end; });
+        var state = lit ? "lit" : (done ? "done" : "future");
+        if (lit && !item.role && item.node.tagName.toLowerCase() === "g") { stepsLit.push(item.step); }
+        if (lit && item.role) { roles.push(item.role); }
+        ["lit", "done", "future"].forEach(function (name) {
+          if (name === state) { item.node.classList.add("rp-" + name); } else { item.node.classList.remove("rp-" + name); }
+        });
+        item.node.setAttribute("data-replay", state);
+      });
+      var phase = stepsLit.length ? stepsLit[stepsLit.length - 1] : "";
+      roles = roles.filter(function (value, at) { return roles.indexOf(value) === at; });
+      if (rpTime) { rpTime.value = String(Math.round(rpClock * 10)); }
+      if (rpElapsed) { text(rpElapsed, rpClockText(rpClock) + " / " + rpClockText(rpDuration)); }
+      if (rpNow) {
+        var sentence = rpClock <= 0 && !rpTimer ? "Press Play, or move the time bar." :
+          (phase ? "Phase " + phase + "." : (rpClock >= rpDuration ? "The run is over." : "Between two steps."));
+        text(rpNow, sentence + (roles.length ? " Active: " + roles.join(", ") + "." : ""));
+      }
+      /* The 3D view follows the clock along its phase axis. */
+      if (phaseOrder.length && phase && phaseOrder.indexOf(phase) !== -1) {
+        playbackLimit = phaseOrder.indexOf(phase);
+        var scrubber = document.getElementById("map-3d-scrub");
+        if (scrubber) { scrubber.value = String(playbackLimit); }
+        var label = document.getElementById("map-3d-phase-label");
+        if (label) { text(label, phase); }
+        applyMapFilter();
+      }
+    };
+    var rpSet = function (seconds) {
+      rpClock = Math.max(0, Math.min(rpDuration, seconds));
+      rpRender();
+    };
+    var rpButtons = function (playing) {
+      [rpPlay, document.getElementById("map-3d-play")].forEach(function (button) {
+        if (button) {
+          text(button, playing ? "Pause" : "Play");
+          button.setAttribute("aria-pressed", playing ? "true" : "false");
+        }
+      });
+    };
+    var rpStop = function () {
+      if (rpTimer) { window.clearInterval(rpTimer); rpTimer = null; }
+      rpButtons(false);
+    };
+    var rpStart = function () {
+      if (rpTimer || rpDuration <= 0) { return; }
+      if (rpClock >= rpDuration) { rpClock = 0; }
+      rpButtons(true);
+      rpLast = Date.now();
+      rpTimer = window.setInterval(function () {
+        var now = Date.now();
+        var next = rpClock + (now - rpLast) / 1000 * Math.max(rpDuration / 30, 1) * rpSpeed;
+        rpLast = now;
+        if (next >= rpDuration) { rpStop(); rpSet(rpDuration); } else { rpSet(next); }
+      }, 100);
+      rpRender();
+    };
+    var rpJump = function (direction) {
+      rpStop();
+      var points = [0].concat(rpBoundaries, [rpDuration]).filter(function (value, at, all) {
+        return all.indexOf(value) === at;
+      }).sort(function (a, b) { return a - b; });
+      var target = direction > 0 ? rpDuration : 0;
+      if (direction > 0) {
+        for (var i = 0; i < points.length; i += 1) { if (points[i] > rpClock + 0.001) { target = points[i]; break; } }
+      } else {
+        for (var j = points.length - 1; j >= 0; j -= 1) { if (points[j] < rpClock - 0.001) { target = points[j]; break; } }
+      }
+      rpSet(target);
+    };
+    if (rpPlay) { rpPlay.addEventListener("click", function () { if (rpTimer) { rpStop(); } else { rpStart(); } }); }
+    if (rpBack) { rpBack.addEventListener("click", function () { rpJump(-1); }); }
+    if (rpForward) { rpForward.addEventListener("click", function () { rpJump(1); }); }
+    if (rpTime) { rpTime.addEventListener("input", function () { rpStop(); rpSet(parseInt(rpTime.value, 10) / 10); }); }
+    rpSpeeds.forEach(function (button) {
+      button.addEventListener("click", function () {
+        rpSpeed = parseFloat(button.getAttribute("data-speed")) || 1;
+        rpSpeeds.forEach(function (other) { other.setAttribute("aria-pressed", other === button ? "true" : "false"); });
+      });
+    });
+    replayApi = { set: rpSet, start: rpStart, stop: rpStop, jump: rpJump };
+    rpSet(0);
+  }
+
   /* `R-OG-63.4`, `R-OG-76`: the 3D view. The page carries the coordinates of every node and link
    * as data (the same ones the 2D map draws); this code only projects them: phases run left to
    * right over a floor, roles run from the back to the front, and the height is the model. Depth is
@@ -2786,6 +2911,11 @@
       }
       if (playButton) {
         playButton.addEventListener("click", function () {
+          /* `R-OG-86.1`: with a run replay on the page, Play replays the whole run on its clock. */
+          if (replayApi) {
+            if (playButton.getAttribute("aria-pressed") === "true") { replayApi.stop(); } else { replayApi.start(); }
+            return;
+          }
           if (playTimer) { stopPlay(); } else { startPlay(); }
         });
       }

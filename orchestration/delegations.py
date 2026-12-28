@@ -70,12 +70,13 @@ def ensure_schema(db):
 
 
 def _ensure_subagent_type_column(db):
-    """Add the additive ``subagent_type`` column (`R-OG-82.1`) when it is absent."""
+    """Add the additive ``subagent_type`` (`R-OG-82.1`) and ``ended`` (`R-OG-86.1`) columns when absent."""
 
     columns = {row[1] for row in db.execute(f"PRAGMA table_info({TABLE})")}
-    if "subagent_type" not in columns:
-        with db:
-            db.execute(f"ALTER TABLE {TABLE} ADD COLUMN subagent_type TEXT")
+    for column in ("subagent_type", "ended"):
+        if column not in columns:
+            with db:
+                db.execute(f"ALTER TABLE {TABLE} ADD COLUMN {column} TEXT")
 
 
 def has_table(db):
@@ -83,7 +84,7 @@ def has_table(db):
 
 
 def record(db, run_id, phase, delegator, target, started, outcome, source="recorded",
-           subagent_type=None):
+           subagent_type=None, ended=None):
     """Store one delegation. No text of the delegation is accepted: only the fields.
 
     ``subagent_type`` is the generic subagent type when ``target`` is ``helper``
@@ -98,8 +99,8 @@ def record(db, run_id, phase, delegator, target, started, outcome, source="recor
         db.execute("BEGIN IMMEDIATE")
         db.execute(
             "INSERT INTO delegations (run_id, phase, delegator, target, started, outcome, source,"
-            " subagent_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (run_id, phase, delegator, target, started, outcome, source, subagent_type))
+            " subagent_type, ended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, phase, delegator, target, started, outcome, source, subagent_type, ended))
 
 
 def _display_target(target, subagent_type):
@@ -128,8 +129,9 @@ def rows(db, run_id):
         return []
     columns = {row[1] for row in db.execute(f"PRAGMA table_info({TABLE})")}
     names = ["phase", "delegator", "target", "started", "outcome", "source"]
-    if "subagent_type" in columns:
-        names.append("subagent_type")
+    for optional in ("subagent_type", "ended"):
+        if optional in columns:
+            names.append(optional)
     result = []
     for row in db.execute(
             f"SELECT {', '.join(names)} FROM delegations WHERE run_id = ? ORDER BY id",
@@ -198,6 +200,7 @@ class Tracker:
         self.delegator = delegator
         self.open = {}
         self.targets = {}
+        self.last_ended = None
 
     def feed(self, message, when=None):
         if not isinstance(message, dict):
@@ -224,11 +227,15 @@ class Tracker:
                 found = self.open.pop(ident, None)
                 if found is not None:
                     delegator, target, started, subagent_type = found
+                    # `R-OG-86.1`: the end of a delegation is the moment its result arrives;
+                    # `last_ended` is what an emit that records it reads.
+                    self.last_ended = when or _now()
                     self.emit(delegator, target, started,
                               "failed" if block.get("is_error") else "answered", subagent_type)
 
     def finish(self):
         for delegator, target, started, subagent_type in self.open.values():
+            self.last_ended = _now()
             self.emit(delegator, target, started, "never answered", subagent_type)
         self.open = {}
 
@@ -240,11 +247,12 @@ def step_tracker(db, run_id, phase, roles):
     def emit(delegator, target, started, outcome, subagent_type=None):
         try:
             record(db, run_id, phase, delegator, target, started, outcome,
-                   subagent_type=subagent_type)
+                   subagent_type=subagent_type, ended=tracker.last_ended)
         except (sqlite3.Error, WorkflowError):
             pass
 
-    return Tracker(roles, emit)
+    tracker = Tracker(roles, emit)
+    return tracker
 
 
 def from_transcripts(directory, run_id, roles, read, listing):
@@ -271,7 +279,8 @@ def from_transcripts(directory, run_id, roles, read, listing):
             # D-6: the type an old transcript carries is not recorded; the row reads
             # `helper, type not recorded` whatever the tool call named.
             out.append({"phase": phase, "delegator": delegator, "target": target,
-                        "started": started, "outcome": outcome, "source": "transcript",
+                        "started": started, "ended": tracker.last_ended, "outcome": outcome,
+                        "source": "transcript",
                         "subagent_type": None,
                         "display": _display_target(target, None)})
 
