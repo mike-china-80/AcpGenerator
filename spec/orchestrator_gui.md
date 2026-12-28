@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.8` | 2026-12-28 | The request of release v2.9.8: the delivery git child gets the Windows variables git needs and a run whose delivery failed reads `completed, delivery failed` (R-OG-85), Play replays the whole run in the 3D view (R-OG-86), a step page paginates its transcripts on the server (R-OG-87), the console is proven on another git project (R-OG-88), usage is never shown empty (R-OG-89), a plan never gives a task a file the console does not merge (R-OG-90), and the agent and model of a step that has not run can be changed by an audited command (R-OG-91). Amends R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 and 83. |
 | `v2.9.7` | 2026-12-28 | The request of release v2.9.7: the plan declares its tasks in an `acp-tasks` block and plan-review rejects a multi-increment plan that declares neither a block nor the shared serial file (R-OG-81), a helper delegation is labelled `helper (<type>)` instead of `unidentified` (R-OG-82), a failed delivery marks the run `delivery failed` and prints the retry command and waiting commit (R-OG-83), and the 3D view is a real WebGL2 scene with the SVG view as fallback (R-OG-84). Amends R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 and 77. |
 | `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 and 73.2. The review adds R-OG-73.9: a step that does not write refuses every permission request of an ACP client. |
 | `v2.9.5` | 2026-12-17 | The operator's request after v2.9.4: a model of this machine's Ollama is an agent of the console, in Consult and in runs, and the Ollama page's model actions act on large models (R-OG-73). |
@@ -2600,3 +2601,125 @@ projection, not a convincing 3D scene. This section amends R-OG-63.4 and R-OG-76
 - R-OG-84.6 The view SHALL be checked in a real browser at 390, 1024, and 1440 px, light and dark,
   without sideways scroll. *Check:* screenshots at the three widths are read and described in the
   task note.
+
+### 85. The delivery git child and the delivery state (R-OG-85)
+
+Source: request of release v2.9.8, item 1. The v2.9.7 child still failed on Windows with
+`Access to the path 'C:\Windows\system-commandline-sentinel-files' is denied` then `could not
+read Username`: with no profile and no temporary folder, Git Credential Manager fell back to
+`C:\Windows`. Measured with `git push --dry-run origin main` and the v2.9.7 environment: it fails;
+adding `USERPROFILE` alone, `TEMP` alone or `TMP` alone makes it reach the remote; adding
+`LOCALAPPDATA`, `APPDATA` or `ProgramData` alone does not change the failure. This section amends
+R-OG-83.1.
+
+- R-OG-85.1 On Windows only, the delivery git child SHALL receive, besides the closed allowlist
+  and `GIT_TERMINAL_PROMPT=0`, exactly `USERPROFILE`, `TEMP` and `TMP`, copied from the process
+  environment when set (the profile so the credential helper finds its home, the temporary folder
+  so it does not fall back to `C:\Windows`). It SHALL NOT receive any other variable, any token,
+  any `GIT_ASKPASS` or any shell string, and the allowlist SHALL stay closed. *Check:* the child
+  environment on Windows holds those three and nothing else beyond the allowlist; a real
+  `git push --dry-run` against a local bare repository never prints
+  `system-commandline-sentinel-files`; a real `git ls-remote origin` runs when the network is on
+  and is skipped, saying so, when it is off; the test fails on the v2.9.7 environment.
+- R-OG-85.2 A run that completed but whose delivery failed SHALL read `completed, delivery failed`
+  (not `completed`) in the run list and on the run page, a label over the stored `delivery failed`
+  state with no new column, with the failing git message (masked), the commit waiting and the exact
+  command to retry. *Check:* a seeded run shows the label in the list and on its page.
+
+### 86. Play replays the whole run in the 3D view (R-OG-86)
+
+Source: request of release v2.9.8, item 2. Play only ever showed the phase being studied. This
+section amends R-OG-63.4 and R-OG-84.
+
+- R-OG-86.1 Play SHALL replay the run from the recorded start and end times of the attempts and of
+  the delegations: phases in order, each step lit while it runs, steps that ran in parallel lit
+  together, serial ones one after the other, with a time bar, the elapsed time, a speed control
+  (x1, x4, x16), pause, step forward and back, and the phase name and the roles active at that
+  moment. *Check:* served data of a seeded serial run, parallel run and failed run give the
+  expected frames; Play, pause, speed and step are driven in a real browser.
+- R-OG-86.2 Serial and parallel work SHALL differ by shape: parallel branches are drawn side by
+  side with a join point, and a status (running, passed, failed, omitted, uncertain) SHALL never
+  rely on colour alone (a shape and a label too). *Check:* a screenshot of each case is read and
+  described.
+- R-OG-86.3 The view SHALL show the phase and role labels always, a legend, a calm background
+  consistent with the light and dark themes, and SHALL keep the buttons (zoom, views, reset,
+  earlier and later phase, play), WebGL2 with the SVG fallback, no library, an unchanged CSP,
+  reduced motion, a phone layout and keyboard reach. The 2D map and the list stay authoritative
+  (R-OG-63.4, R-OG-69). *Check:* screenshots at 390, 1024 and 1440 px, light and dark, are read;
+  real drag, wheel, touch and Play are tried through CDP; anything not tested is marked "not
+  tested".
+
+### 87. A step page paginates its transcripts (R-OG-87)
+
+Source: request of release v2.9.8, item 3. The page of one step printed every attempt's transcript
+at once.
+
+- R-OG-87.1 The step page SHALL show the latest attempt first and a short list of the others
+  (number, status, start, duration), SHALL load one attempt at a time, and within an attempt SHALL
+  cut the messages into pages of 50 on the server, with Previous, Next, a page number and `n
+  messages`; the browser SHALL NOT receive a whole large transcript. A "show all" SHALL ask first
+  when the attempt holds more than 500 messages. *Check:* seeded transcripts of 5, 50, 51 and 5000
+  messages give 1, 1, 2 and 100 pages, the first and last message of each page are the expected
+  ones, no message is lost or repeated; the size of the reply is measured before and after.
+- R-OG-87.2 The deep links to an attempt and to a message, the masking of secrets, the escaping and
+  the phone layout SHALL be kept. *Check:* a link to a message on page 3 opens page 3; a seeded
+  secret is masked and a seeded tag is escaped; a screenshot of each state is read.
+
+### 88. The console works on another git project (R-OG-88)
+
+Source: request of release v2.9.8, item 4. This section amends R-OG-24.
+
+- R-OG-88.1 A run on a project added with `python -m orchestration projects add` SHALL go from
+  the page (Project selector) or the command line (`--project`) through plan, review, approval,
+  implement, review, validate and delivery up to the merge on that project's default branch and the
+  push to its origin. *Check:* a synthetic repository with a local bare origin completes a run with
+  a stub agent from both entries.
+- R-OG-88.2 The task branch SHALL be created in the target project and never in the console's
+  checkout; plans, decisions, requests and transcripts SHALL go where this specification says;
+  a project without `AGENTS.md` or `agents/` SHALL still get the console's role profiles; the
+  default branch SHALL be resolved there (`main` or `master`). *Check:* one test per line.
+- R-OG-88.3 A dirty tree, a missing origin, a detached HEAD and a project outside the allow-list
+  SHALL be refused with a clear reason and SHALL change nothing; two projects SHALL be able to have
+  runs at once; the run list and the pages SHALL say which project each run belongs to; Windows and
+  WSL paths SHALL both work. *Check:* one test per line, any line that cannot be run here is named
+  "not run" with the reason.
+- R-OG-88.4 `docs/using-another-project.md` SHALL state how to add a project, what the console
+  creates in it, what it never touches, how to launch, deliver and clean up, and the known limits.
+  *Check:* the file exists and each topic has a heading.
+
+### 89. Usage is never shown empty (R-OG-89)
+
+Source: request of release v2.9.8, item 5. The Providers and Launch pages showed `usage not
+reported` for agents (vibe, ollama) whose client does report one. This section amends R-OG-52.
+
+- R-OG-89.1 Usage SHALL never be shown empty: it is a value or a reason, produced by one function
+  that both the Providers page and the Launch page call, with the same sentence on both; where the
+  client reports none the sentence says `this client reports no usage`, and where the report cannot
+  be read it says so. *Check:* fixtures of each client's usage output (reported, not reported,
+  unreadable) give a value or a reason; both served pages carry the same sentence; a screenshot of
+  both pages is read.
+
+### 90. A task never owns a file the console does not merge (R-OG-90)
+
+Source: request of release v2.9.8, item 6. The v2.9.7 run failed 17 times because a declared task
+owned `orchestration/pins.py`, which the merge denies. This section amends R-OG-81.
+
+- R-OG-90.1 A task SHALL NOT own a file the console does not merge, and the plan gate SHALL refuse
+  an `acp-tasks` block that does, naming the task and the file, before approval. *Check:* a plan
+  declaring `orchestration/pins.py` is refused by name; a plan without it is accepted.
+- R-OG-90.2 The plan gate and the merge SHALL apply one denial list, the same function, to every
+  workspace; code the console itself needs lands outside declared tasks. *Check:* the gate and the
+  merge call the same function.
+
+### 91. The agent and model of a step can be changed (R-OG-91)
+
+Source: request of release v2.9.8, item 7. A run started with an unusable model could only be
+repaired by editing the store. This section amends R-OG-20.3.
+
+- R-OG-91.1 The agent and model of a step that has not run SHALL be changeable by
+  `python -m orchestration retry <run> <step> --agent A --model M` and by the same action on the
+  run page, which asks for a confirmation naming the pair, and never by editing the store; each
+  change SHALL be recorded in the audit table with the old and the new pair. *Check:* the command
+  changes the pair and one audit row holds both pairs; the page confirmation names the pair.
+- R-OG-91.2 The change SHALL be allowed only for a step that is failed, stopped or pending, never
+  while it runs. *Check:* each state is allowed or refused with a clear reason that changes nothing.

@@ -37,7 +37,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from .. import bridge, delegations, delivery, flowmap, parallel, pins, projects, textsafe, transcripts, views
+from .. import bridge, delegations, delivery, flowmap, parallel, pins, projects, textsafe, timeline, transcripts, views
 from ..backends import AGENT_KINDS
 from ..state import DEFAULT_PHASE, WorkflowError, role_pair_refusal
 from . import client, document, gate, reader, views_json
@@ -109,6 +109,7 @@ ROUTE_TABLE = (
     ("/api/runs/{id}", ("HEAD", "GET"), "json:run", JSON_TYPE),
     ("/api/runs/{id}/steps/{step}", ("HEAD", "GET"), "json:history", JSON_TYPE),
     ("/api/runs/{id}/transcript", ("HEAD", "GET"), "json:transcript", JSON_TYPE),
+    ("/api/runs/{id}/timeline", ("HEAD", "GET"), "json:timeline", JSON_TYPE),
     ("/api/questions/{id}", ("HEAD", "GET"), "json:questions", JSON_TYPE),
     ("/api/od-report", ("HEAD", "GET"), "json:od_report", JSON_TYPE),
     ("/api/mcp/{slug}", ("HEAD", "GET"), "json:mcp", JSON_TYPE),
@@ -388,6 +389,9 @@ def projection(target, store, params, query, context):
             store, params["id"], query.get("step"),
             raw=flag_value(query, "raw"), last=last_value(query),
         )
+    if target == "timeline":
+        return run_timeline(store, context.root, getattr(context, "workspace", None) or context.root,
+                            params["id"])
     if target == "questions":
         return views_json.questions(store, params["id"])
     if target == "od_report":
@@ -911,8 +915,10 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         f"data-status=\"{_escape(detail['state'])}\">"
         f"{_escape(detail['state'])}</span>, phase "
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
+        + f'<p>Project <span data-field="project">{_escape(detail["project"])}</span>.</p>'
         + branch_line(run)
         + resume_line(detail)
+        + delivery_line(detail)
         + "</section>"
         # `R-OG-60.2`: the request comes before the steps.
         + request_card(run)
@@ -940,6 +946,19 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + "</section>"
     )
     return render_document(_template(), "/runs/{id}", body, footer(aside_verdict(authority, verdict)))
+
+
+def delivery_line(detail):
+    """`R-OG-85.2`: a run whose delivery failed says why, what waits, and how to retry."""
+
+    failure = detail.get("delivery")
+    if not failure:
+        return ""
+    return (
+        '<p class="delivery-failure" data-delivery-failed>'
+        f'Delivery failed: <span data-field="delivery-reason">{_escape(failure["reason"])}</span> '
+        f'Commit waiting: <code data-field="delivery-commit">{_escape(failure["commit"] or "not recorded")}</code>. '
+        f'Retry with <code data-field="delivery-command">{_escape(failure["command"])}</code>.</p>')
 
 
 def flow_card(run_id, current):
@@ -1207,7 +1226,97 @@ def render_evidence_page(store, run_id, name, workspace, authority, verdict):
     )
 
 
-def render_transcript_page(store, run_id, step, authority, verdict, attempt=None):
+#: `R-OG-87.1`: messages per page, and the size above which "show all" asks first.
+TRANSCRIPT_PAGE_SIZE = 50
+TRANSCRIPT_CONFIRM_ABOVE = 500
+
+
+def transcript_window(total, page, show_all=False, confirmed=False):
+    """The slice of ``total`` messages one request gets (`R-OG-87.1`).
+
+    Returns ``(start, end, page, pages, refused)``: zero-based ``[start, end)``, the page clamped
+    into ``1..pages``, the page count (at least one), and whether a "show all" was refused because
+    the attempt is large and the request did not carry its confirmation.
+    """
+
+    pages = max(1, -(-total // TRANSCRIPT_PAGE_SIZE))
+    refused = bool(show_all and total > TRANSCRIPT_CONFIRM_ABOVE and not confirmed)
+    if show_all and not refused:
+        return 0, total, 1, pages, False
+    page = min(max(1, page), pages)
+    start = (page - 1) * TRANSCRIPT_PAGE_SIZE
+    return start, min(total, start + TRANSCRIPT_PAGE_SIZE), page, pages, refused
+
+
+def transcript_href(run_id, step, attempt_id, page=None, show_all=False, confirmed=False):
+    """One link of the step page: its attempt, its page, its "show all" (`R-OG-87.2`)."""
+
+    query = []
+    if attempt_id is not None:
+        query.append(f"attempt={attempt_id}")
+    if show_all:
+        query.append("all=1" + ("&confirm=1" if confirmed else ""))
+    elif page and page > 1:
+        query.append(f"page={page}")
+    return f"/runs/{_escape(run_id)}/steps/{_escape(step)}" + ("?" + "&amp;".join(query) if query else "")
+
+
+def transcript_attempts(run_id, step, history, shown):
+    """The attempts of a step other than the one shown, newest first (`R-OG-87.1`)."""
+
+    others = [row for row in reversed(list(history)) if row["id"] != shown]
+    if not others:
+        return ""
+    numbers = {row["id"]: number for number, row in enumerate(history, 1)}
+    rows = []
+    for row in others:
+        started, finished = row["started"], row["finished"]
+        seconds = views_json.elapsed_seconds(started, finished) if started and finished else None
+        rows.append(
+            "<tr>"
+            f'<td data-label="Attempt"><a href="{transcript_href(run_id, step, row["id"])}">'
+            f'Attempt {numbers[row["id"]]}</a> (id {_escape(row["id"])})</td>'
+            f'<td data-label="Status" data-status="{_escape(row["status"])}">{_escape(row["status"])}</td>'
+            f'<td data-label="Started">{time_cell(started)}</td>'
+            f'<td data-label="Duration">{_escape(duration_text(seconds))}</td></tr>')
+    return (
+        '<section class="attempt-list" aria-labelledby="attempts-title">'
+        '<h3 id="attempts-title">Other attempts</h3>'
+        '<table class="attempts"><thead><tr><th scope="col">Attempt</th><th scope="col">Status</th>'
+        '<th scope="col">Started</th><th scope="col">Duration</th></tr></thead><tbody>'
+        + "".join(rows) + "</tbody></table></section>")
+
+
+def transcript_pager(run_id, step, attempt_id, total, page, pages, shown_all, refused):
+    """Previous, Next, the page number, `n messages` and "show all" (`R-OG-87.1`)."""
+
+    noun = "message" if total == 1 else "messages"
+    parts = [f'<nav class="transcript-pager" aria-label="Transcript pages" data-pages="{pages}" '
+             f'data-page="{page}" data-total="{total}">']
+    if pages > 1 and not shown_all:
+        previous = (f'<a rel="prev" href="{transcript_href(run_id, step, attempt_id, page - 1)}">Previous</a>'
+                    if page > 1 else '<span class="disabled" aria-disabled="true">Previous</span>')
+        following = (f'<a rel="next" href="{transcript_href(run_id, step, attempt_id, page + 1)}">Next</a>'
+                     if page < pages else '<span class="disabled" aria-disabled="true">Next</span>')
+        parts += [previous, f'<span class="page-number">Page {page} of {pages}</span>', following]
+    elif shown_all:
+        parts.append(f'<a href="{transcript_href(run_id, step, attempt_id, 1)}">Back to pages of '
+                     f'{TRANSCRIPT_PAGE_SIZE}</a>')
+    parts.append(f'<span class="message-count">{total} {noun}</span>')
+    if pages > 1 and not shown_all:
+        large = total > TRANSCRIPT_CONFIRM_ABOVE
+        parts.append(
+            f'<a class="show-all" href="{transcript_href(run_id, step, attempt_id, show_all=True, confirmed=large)}"'
+            + (f' data-confirm-all="{total}"' if large else "") + ">Show all</a>")
+    if refused:
+        parts.append(f'<span class="notice" role="status">This attempt holds {total} messages: '
+                     "confirm before they are all sent.</span>")
+    parts.append("</nav>")
+    return "".join(parts)
+
+
+def render_transcript_page(store, run_id, step, authority, verdict, attempt=None, page=1,
+                           show_all=False, confirmed=False):
     """One step's transcript, readable, with the raw view one click away (`19.2`).
 
     The records come from the read-only opener's resolved path and are masked with
@@ -1241,7 +1350,16 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
             else {"raw": transcripts.redact_text(entry["raw"])}
             for entry in details["entries"]
         ]
-    markup = document.render_transcript(entries)
+    messages, note = document.transcript_messages(entries)
+    total = len(messages)
+    start, end, page, pages, refused = transcript_window(total, page, show_all, confirmed)
+    # `R-OG-87.2`: a message keeps one anchor (`#m<number>`) whatever page it is on; the cut is the
+    # server's, so the rest of a large transcript never reaches the browser.
+    markup = "\n".join(
+        f'<div class="rt-message" id="m{number}" data-message="{number}">{messages[number - 1]}</div>'
+        for number in range(start + 1, end + 1))
+    if note and end == total:
+        markup += ("\n" if markup else "") + note
     if markup:
         absent = ""
     elif attempt_id is None:
@@ -1250,6 +1368,13 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
         absent = "<p>No transcript was captured for this attempt yet.</p>"
     else:
         absent = "<p>No record in this transcript yet.</p>"
+    try:
+        history = list(store.history(run_id, step))
+    except views.WorkflowError:
+        history = []
+    pager = (transcript_pager(run_id, step, attempt_id, total, page, pages, show_all and not refused, refused)
+             if total else "")
+    attempts_list = transcript_attempts(run_id, step, history, attempt_id)
     raw_link = (
         f'<p><a href="/api/runs/{_escape(run_id)}/transcript?step={_escape(step)}&raw=1">'
         "Raw view</a>: the console's own stored lines.</p>"
@@ -1275,12 +1400,16 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
         + "</h2>"
         f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
         f"Produced by: {_escape(produced)}<br>{_escape(interface)}</p>"
+        f"{attempts_list}{pager}"
         '<div class="transcript" id="transcript" data-transcript-for="'
-        f'{"" if earlier else _escape(run_id) + "/" + _escape(step)}" '
-        f'data-transcript-count="{_escape(len(entries))}">'
+        f'{"" if (earlier or end < total) else _escape(run_id) + "/" + _escape(step)}" '
+        f'data-transcript-count="{_escape(len(entries))}" data-attempt="{_escape(attempt_id or "")}" '
+        f'data-page-size="{TRANSCRIPT_PAGE_SIZE}">'
         f"{markup}{absent}</div>"
+        f"{pager if pages > 1 else ''}"
         f"{raw_link}"
         f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
+        + dialog_block()
     )
     return render_document(
         _template(), "/runs/{id}/steps/{step}", body, footer(aside_verdict(authority, verdict))
@@ -1351,7 +1480,42 @@ def render_control_block(run_id, steps, state=None):
         "<p>Nothing changes until you confirm. Every action goes through the host-side "
         "write service.</p>"
         + "\n".join(buttons)
+        + choice_panel(run_id, steps, route)
         + dialog_block()
+    )
+
+
+def choice_panel(run_id, steps, route):
+    """`R-OG-91.1`: change the agent and model of a failed or pending step, behind a confirmation.
+
+    Only steps `Store.CHOICE_CHANGE_STATUSES` allows are offered, so a running or passed
+    step never appears; the server refuses them anyway. The confirmation names the old
+    and the new pair (`app.js`).
+    """
+
+    options = [step for step in steps if step["status"] in ("failed", "pending") and step["name"] != "approval"]
+    if not options:
+        return ""
+    rows = "".join(
+        f'<option value="{_escape(step["name"])}" '
+        f'data-pair="{_escape(pair_words(step.get("agent") or "none", step.get("model") or ""))}">'
+        f'{_escape(step["name"])} ({_escape(step["status"])})</option>'
+        for step in options)
+    agents = "".join(f'<option value="{_escape(kind)}">{_escape(kind)}</option>' for kind in AGENT_KINDS)
+    return (
+        '<fieldset class="choice-panel" data-choice-panel>'
+        "<legend>Change the agent and model of a step</legend>"
+        "<p>Only a failed or pending step can change, never one that is running. The change is audited.</p>"
+        '<label for="choose-step">Step</label> '
+        f'<select id="choose-step">{rows}</select> '
+        '<label for="choose-agent">Agent</label> '
+        f'<select id="choose-agent">{agents}</select> '
+        '<label for="choose-model">Model</label> '
+        '<input id="choose-model" type="text" maxlength="128" autocomplete="off" '
+        'placeholder="model name (empty keeps the current one)"> '
+        f'<button type="button" class="action" data-action="choose" data-run="{_escape(run_id)}" '
+        f'data-route="{_escape(route)}">Change agent and model</button>'
+        "</fieldset>"
     )
 
 
@@ -2388,19 +2552,18 @@ def agent_usage_panel(agents, readings):
 
     The most consumed window of the agent's stored reading, drawn as every other usage
     is: its percentage in text, the bar and the reset. At or above 80 percent the line
-    carries a warning in text; the launch stays possible. An agent with no reading says
-    `usage not reported` and draws no bar. A load of this page starts no child.
+    carries a warning in text; the launch stays possible. An agent with no window says why
+    (`R-OG-89.1`, `views_json.usage_state`): never an empty usage and no bare `usage not
+    reported`. A load of this page starts no child.
     """
 
     items = []
     for name, _available, _reason in agents:
-        slug = views_json.AGENT_PROVIDER.get(name)
-        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
-        best = views_json.most_consumed_window(summary) if summary else None
-        if best is None:
-            body = '<span class="usage-none">usage not reported</span>'
+        state = views_json.usage_state(name, readings)
+        if state["kind"] == "reason":
+            body = f'<span class="usage-none" data-usage-sentence>{_escape(state["text"])}</span>'
         else:
-            window, value = best
+            window, value = state["window"], state["value"]
             body = usage_window_line(window)
             if value >= views_json.USAGE_WARNING_PERCENT:
                 body += ('<span class="usage-warning"> Warning: at or above 80 percent of '
@@ -2454,8 +2617,9 @@ def usage_block(card, service, update=None, record=None):
     lines = [f'<div class="usage-windows" data-usage-windows="{_escape(card["id"])}">']
     for window in usage["windows"]:
         lines.append(usage_window_line(window))
-    if not usage["windows"] and usage["reason"]:
-        lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
+    if not usage["windows"]:
+        # `R-OG-89.1`: the sentence the Launch page prints for the same reading.
+        lines.append(f'<p class="usage-none" data-usage-sentence>{_escape(views_json.usage_reason(usage))}</p>')
     notes = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
     if usage["windows"]:
         notes.append(
@@ -2829,6 +2993,8 @@ def _render_ollama(card, gate, authority, verdict):
         + reason
         + f"<p>Ollama version {_escape(card['version'])}.</p>"
         f"<p>Image {_escape(card['image'])}, GPU {_escape(card['gpu'])}.</p>"
+        f'<p class="usage-none" data-usage-sentence data-agent-usage="ollama">Usage: '
+        f'{_escape(views_json.usage_state("ollama", {})["text"])}</p>'
         f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
         "on loopback only: Ollama has no authentication.</p>"
         '<p><button type="button" data-action="stop" data-scope="model" '
@@ -3289,6 +3455,197 @@ def omissions_table(omissions):
             + rows + "\n</tbody>\n</table>")
 
 
+def run_timeline(store, root, workspace, run_id):
+    """`GET /api/runs/{id}/timeline`: what ran when, from the recorded attempts and delegations (`R-OG-86.1`)."""
+
+    run_overlay_record = run_overlay(store, root, run_id, flowmap.profile_ids(workspace))
+    if run_overlay_record is None:
+        raise views.WorkflowError(f"Unknown run {run_id}.")
+    return timeline.build(store, run_id, run_overlay_record["records"])
+
+
+#: What a status is drawn with: a shape and a word, never a colour alone (`R-OG-86.2`).
+REPLAY_GLYPHS = {
+    "running": '<polygon points="0,-6 9,0 0,6" class="glyph"/>',
+    "passed": '<circle r="7" class="glyph"/><path d="M-3.5,0.5 L-1,3.5 L4,-3" class="mark"/>',
+    "failed": '<rect x="-7" y="-7" width="14" height="14" class="glyph"/><path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" class="mark"/>',
+    "omitted": '<circle r="7" class="glyph dashed"/><path d="M-3.5,0 L3.5,0" class="mark"/>',
+    "uncertain": '<polygon points="0,-8 8,0 0,8 -8,0" class="glyph"/><text y="3.5" class="mark-text" text-anchor="middle">?</text>',
+}
+REPLAY_STATUS_WORDS = {"running": "running", "passed": "passed", "failed": "failed",
+                       "omitted": "omitted", "uncertain": "uncertain"}
+REPLAY_BOX = (132, 42, 14)  # width, height, gap
+
+
+def _clock(seconds):
+    seconds = max(0, int(round(seconds or 0)))
+    return f"{seconds // 3600:d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}" if seconds >= 3600 else (
+        f"{seconds // 60:02d}:{seconds % 60:02d}")
+
+
+def _spans(items):
+    return ";".join(f"{item['start']:.3f}-{max(item['end'], item['start'] + timeline.MINIMUM_SECONDS):.3f}"
+                    for item in items)
+
+
+def replay_node(x, y, ident, label, status, spans, step, role="", kind="delegation", note=""):
+    width, height, _gap = REPLAY_BOX
+    word = REPLAY_STATUS_WORDS.get(status, status)
+    text = label if len(label) <= 17 else label[:16] + "\u2026"
+    title = f"{label}: {word}" + (f", {note}" if note else "")
+    return (
+        f'<g class="rp-node st-{status} kind-{kind}" data-ev="{_escape(ident)}" data-spans="{spans}" '
+        f'data-step="{_escape(step)}" data-role="{_escape(role)}" data-status="{status}" '
+        f'transform="translate({x:.0f},{y:.0f})" tabindex="0" role="img" aria-label="{_escape(title)}">'
+        f'<title>{_escape(title)}</title>'
+        f'<rect class="body" width="{width}" height="{height}" rx="8"/>'
+        f'<g class="shape" transform="translate(16,{height / 2:.0f})">{REPLAY_GLYPHS[status]}</g>'
+        f'<text class="name" x="32" y="17">{_escape(text)}</text>'
+        f'<text class="state" x="32" y="33">{_escape(word)}</text></g>')
+
+
+def replay_svg(data):
+    """The run as a vertical flow: steps in order, parallel branches side by side, a join after them (`R-OG-86.2`)."""
+
+    width, height, gap = REPLAY_BOX
+    pad, step_gap = 14, 26
+    widest = max([1] + [group["size"] for step in data["steps"] for group in step["groups"]])
+    total_width = pad * 2 + max(2, widest) * (width + gap) - gap
+    middle = total_width / 2
+    parts, y = [], pad
+    previous_bottom = None
+    for step in data["steps"]:
+        head_x = middle - width / 2
+        if previous_bottom is not None:
+            parts.append(f'<path class="flow-link" d="M{middle:.0f},{previous_bottom:.0f} V{y:.0f}" marker-end="url(#rp-arrow)"/>')
+        spans = _spans(step["attempts"]) if step["attempts"] else ""
+        extra = f"{len(step['attempts'])} attempts" if len(step["attempts"]) > 1 else ""
+        parts.append(replay_node(head_x, y, f"{step['name']}#step", step["name"], step["status"], spans,
+                                 step["name"], kind="step", note=extra))
+        bottom = y + height
+        by_group = {}
+        for event in step["events"]:
+            by_group.setdefault(event["group"], []).append(event)
+        for index in sorted(by_group):
+            members = by_group[index]
+            count = max(event["lane"] for event in members) + 1
+            row_width = count * (width + gap) - gap
+            left = middle - row_width / 2
+            top = bottom + step_gap
+            parts.append(f'<path class="flow-link" d="M{middle:.0f},{bottom:.0f} V{top - 10:.0f}"/>')
+            if count > 1:
+                parts.append(f'<path class="fork" d="M{left + width / 2:.0f},{top - 10:.0f} H{left + row_width - width / 2:.0f}"/>')
+            for event in members:
+                x = left + event["lane"] * (width + gap)
+                if count > 1:
+                    parts.append(f'<path class="flow-link" d="M{x + width / 2:.0f},{top - 10:.0f} V{top:.0f}"/>')
+                parts.append(replay_node(x, top, event["id"], event["label"], event["status"], _spans([event]),
+                                         step["name"], role=event["role"],
+                                         note="in parallel" if event["parallel"] else "one after the other"))
+            bottom = top + height
+            if count > 1:
+                join_y = bottom + 14
+                for event in members:
+                    x = left + event["lane"] * (width + gap) + width / 2
+                    parts.append(f'<path class="flow-link" d="M{x:.0f},{bottom:.0f} V{join_y:.0f}"/>')
+                parts.append(f'<path class="fork" d="M{left + width / 2:.0f},{join_y:.0f} H{left + row_width - width / 2:.0f}"/>')
+                parts.append(f'<g class="join" transform="translate({middle:.0f},{join_y + 12:.0f})">'
+                             f'<polygon points="0,-8 8,0 0,8 -8,0"/><title>join: {count} branches end here</title></g>')
+                bottom = join_y + 20
+        previous_bottom = bottom
+        y = bottom + step_gap
+    total_height = y - step_gap + pad
+    return (
+        f'<svg class="rp-flow" id="rp-flow" viewBox="0 0 {total_width:.0f} {total_height:.0f}" '
+        f'width="{total_width:.0f}" height="{total_height:.0f}" role="group" aria-label="Flow of the run: steps in order, '
+        f'branches that ran in parallel side by side">'
+        '<defs><marker id="rp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+        'orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>'
+        + "".join(parts) + "</svg>")
+
+
+def replay_list(data):
+    """The same events as a table: authoritative beside the drawing (`R-OG-63.4`, `R-OG-69`)."""
+
+    rows = []
+    for step in data["steps"]:
+        if not step["attempts"]:
+            rows.append(
+                f'<tr data-ev="{_escape(step["name"])}#step" data-spans="" data-status="omitted">'
+                f'<td data-label="Step">{_escape(step["name"])}</td><td data-label="What">step</td>'
+                '<td data-label="Mode">serial</td>'
+                '<td data-label="Status">omitted</td>'
+                '<td data-label="Start">not reached</td><td data-label="Duration">-</td></tr>')
+        for attempt in step["attempts"]:
+            rows.append(
+                f'<tr data-ev="{_escape(step["name"])}#step" data-spans="{_spans([attempt])}" data-status="{attempt["status"]}">'
+                f'<td data-label="Step">{_escape(step["name"])}</td><td data-label="What">{_escape(attempt["label"])}</td>'
+                '<td data-label="Mode">serial</td>'
+                f'<td data-label="Status">{attempt["status"]}</td>'
+                f'<td data-label="Start">{_clock(attempt["start"])}</td>'
+                f'<td data-label="Duration">{_escape(duration_text(attempt["end"] - attempt["start"]))}</td></tr>')
+        for event in step["events"]:
+            mode = f"parallel (group {event['group'] + 1}, branch {event['lane'] + 1})" if event["parallel"] else "serial"
+            rows.append(
+                f'<tr data-ev="{_escape(event["id"])}" data-spans="{_spans([event])}" data-status="{event["status"]}">'
+                f'<td data-label="Step">{_escape(step["name"])}</td><td data-label="What">{_escape(event["label"])}</td>'
+                f'<td data-label="Mode">{_escape(mode)}</td>'
+                f'<td data-label="Status">{event["status"]}</td>'
+                f'<td data-label="Start">{_clock(event["start"])}</td>'
+                f'<td data-label="Duration">{_escape(duration_text(event["end"] - event["start"]))}</td></tr>')
+    return ('<table class="rp-list" id="rp-list"><thead><tr><th scope="col">Step</th><th scope="col">What</th>'
+            '<th scope="col">Mode</th><th scope="col">Status</th><th scope="col">Start</th>'
+            '<th scope="col">Duration</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>")
+
+
+def replay_legend():
+    """Every status with its shape and word, and the two ways work runs (`R-OG-86.2`)."""
+
+    def shape(status):
+        return (f'<svg class="swatch st-{status}" viewBox="-10 -10 20 20" width="20" height="20" '
+                f'aria-hidden="true">{REPLAY_GLYPHS[status]}</svg>')
+
+    items = "".join(f'<li data-status="{status}">{shape(status)} <b>{status}</b></li>' for status in timeline.STATUSES)
+    return (
+        '<ul class="legend rp-legend" aria-label="Legend of the replay">' + items +
+        '<li class="rp-mode"><svg class="swatch" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">'
+        '<path class="flow-link" d="M20,0 V20"/></svg> <b>serial</b>, one after the other</li>'
+        '<li class="rp-mode"><svg class="swatch" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">'
+        '<path class="fork" d="M6,4 H34"/><path class="flow-link" d="M6,4 V20 M34,4 V20"/></svg> '
+        '<b>parallel</b>, side by side, a join below</li></ul>')
+
+
+def render_replay(data, run_id):
+    """The replay panel of a chosen run: controls, flow, legend and list (`R-OG-86`)."""
+
+    if data.get("empty") or not data["steps"]:
+        return ('<section class="card card-replay" id="replay" aria-labelledby="replay-title">'
+                '<h2 id="replay-title">Replay</h2><p>This run recorded no time to replay yet.</p></section>')
+    duration = data["duration"]
+    return (
+        f'<section class="card card-replay" id="replay" aria-labelledby="replay-title" data-run="{_escape(run_id)}" '
+        f'data-duration="{duration:.3f}" data-boundaries="{",".join(f"{b:.3f}" for b in data["boundaries"])}" '
+        f'data-steps="{_escape(",".join(step["name"] for step in data["steps"]))}">'
+        f'<h2 id="replay-title">Replay of run {_escape(run_id)}</h2>'
+        '<p class="rp-note">Play walks the whole run in the order it ran: a step is lit while it runs, '
+        'branches that ran together are lit together. At x1 the run plays in 30 seconds (or in real time '
+        'when it is shorter); x4 and x16 are four and sixteen times faster. Times are recorded to the second.</p>'
+        '<div class="rp-controls" role="group" aria-label="Replay controls">'
+        '<button type="button" id="rp-back">Step back</button>'
+        '<button type="button" id="rp-play" aria-pressed="false">Play</button>'
+        '<button type="button" id="rp-forward">Step forward</button>'
+        '<span class="rp-speeds" role="group" aria-label="Speed">'
+        '<button type="button" class="rp-speed" data-speed="1" aria-pressed="true">x1</button>'
+        '<button type="button" class="rp-speed" data-speed="4" aria-pressed="false">x4</button>'
+        '<button type="button" class="rp-speed" data-speed="16" aria-pressed="false">x16</button></span>'
+        f'<input type="range" id="rp-time" min="0" max="{max(1, int(round(duration * 10)))}" value="0" step="1" '
+        'aria-label="Time in the run">'
+        f'<output id="rp-elapsed" for="rp-time">{_clock(0)} / {_clock(duration)}</output></div>'
+        '<p id="rp-now" class="rp-now" role="status" aria-live="polite">Press Play, or move the time bar.</p>'
+        f'<div class="rp-scroll">{replay_svg(data)}</div>'
+        + replay_legend() + '<h3>The same, as a list</h3>' + replay_list(data) + "</section>")
+
+
 def run_overlay(store, root, run_id, roles):
     """What the map says of one run: the records, where they come from, and the sentence.
 
@@ -3678,7 +4035,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
             + f'<div class="map-2d" id="map-2d">{map_svg(shown, current, classes, reasons)}</div>'
             + f'<div class="map-3d" id="map-3d">{map_3d(shown, classes, overlay["models"] if overlay else None, reasons, overlay.get("omissions") if overlay else None)}'
             f'<p class="card-note" data-map3d="note" hidden>{_escape(MAP3D_NOTE)}</p></div></section>'
-            '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
+            + (render_replay(overlay["timeline"], overlay["id"]) if overlay is not None and overlay.get("timeline") else "")
+            + '<section class="card" aria-labelledby="list-title"><h2 id="list-title">The same, as a list</h2>'
             + listing + "</section>"
         )
     return render_document(_template(), "/map", body, footer(aside_verdict(authority, verdict)))
@@ -3786,7 +4144,8 @@ def run_row(fact):
         f' data-sort="{key["state"]}" data-status="{_escape(fact["state"])}">'
         f'{_escape(fact["state"])}</td>'
         f'<td class="id" data-label="Run" data-sort="{key["run"]}"><a href="/runs/{run_id}">'
-        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
+        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span> '
+        f'<span class="unit">project <span data-field="project">{_escape(fact["project"])}</span></span></td>'
         f'<td data-field="request" data-label="Request" data-sort="{key["request"]}">'
         f'{_escape(fact["request"])}</td>'
         f'<td data-field="step" data-label="Step" data-sort="{key["step"]}">'
@@ -4417,6 +4776,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                             overlay["omissions"] = explain_omissions(
                                 store, self.server.root, self.server.workspace, run_id,
                                 FLOW["flow"], overlay["records"])
+                        overlay["timeline"] = timeline.build(store, run_id, overlay["records"])
                         current = views.run_state(store, run_id)[1]
                         current = current["name"] if current is not None else None
             except READ_FAILURES + (WorkflowError,):
@@ -4546,10 +4906,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                                                   and len(asked) < 19):
                         self._send(404, BODY_NOT_FOUND)
                         return
+                    query = parse_query(self.path)
+                    page_text = query.get("page", "1")
+                    if not (page_text.isascii() and page_text.isdigit() and len(page_text) < 9):
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                     body = render_transcript_page(
                         store, params["id"], params["step"],
                         self.server.authority, self.server.verdict,
                         attempt=None if asked is None else int(asked),
+                        page=int(page_text), show_all=query.get("all") == "1",
+                        confirmed=query.get("confirm") == "1",
                     )
                 elif target == "evidence":
                     body = render_evidence_page(

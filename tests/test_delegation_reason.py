@@ -122,7 +122,7 @@ class SchemaUnchangedTests(unittest.TestCase):
         self.assertEqual(
             list(signature.parameters),
             ["db", "run_id", "phase", "delegator", "target", "started", "outcome", "source",
-             "subagent_type"],
+             "subagent_type", "ended"],
         )
         self.assertEqual(signature.parameters["source"].default, "recorded")
         self.assertIsNone(signature.parameters["subagent_type"].default)

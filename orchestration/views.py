@@ -204,6 +204,39 @@ def runs_text(store):
     )
 
 
+#: `R-OG-85.2`: the word of a run whose steps all passed but whose delivery failed.
+#: It never reads plain "completed": nothing was merged.
+DELIVERY_FAILED_STATE = "completed, delivery failed"
+
+
+#: The exact command that retries a delivery (`R-OG-83.4`, `R-OG-85.2`).
+DELIVERY_RETRY_COMMAND = "python -m orchestration deliver --release"
+WAITING_COMMIT_MARK = "waiting commit: "
+
+
+def delivery_failure(run):
+    """What a run's recorded delivery error says (`R-OG-85.2`), or ``None``.
+
+    ``reason`` is the masked git message, ``commit`` the commit waiting to be
+    delivered (the stored error carries it after a newline, so no column is
+    added, D-3), ``command`` the exact retry command.
+    """
+
+    error = run["delivery_error"] if "delivery_error" in run.keys() else None
+    if not error:
+        return None
+    reason, _, rest = str(error).partition("\n")
+    commit = rest[len(WAITING_COMMIT_MARK):] if rest.startswith(WAITING_COMMIT_MARK) else None
+    return {"reason": reason, "commit": commit or None, "command": DELIVERY_RETRY_COMMAND}
+
+
+def delivery_failure_text(failure):
+    """The one sentence the list and the run page print for a failed delivery."""
+
+    commit = failure["commit"] or "not recorded"
+    return (f"{failure['reason']} Waiting commit: {commit}. Retry: {failure['command']}")
+
+
 def run_state(store, run_id):
     """The run's state word **and** its current step, decided once (`R-OG-5.2`).
 
@@ -225,7 +258,7 @@ def run_state(store, run_id):
         # though every step passed; a successful retry clears the error.
         delivery_error = run["delivery_error"] if "delivery_error" in run.keys() else None
         if delivery_error:
-            return "delivery failed", None
+            return DELIVERY_FAILED_STATE, None
         return "completed", None
     if current["status"] == "uncertain":
         return "needs inspection", current

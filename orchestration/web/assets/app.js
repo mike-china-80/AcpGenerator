@@ -72,6 +72,7 @@
     window.acpTime = { formatTime: formatTime, formatDuration: formatDuration };
   }
 
+  var FOLLOW_TAIL = 60;
   var POLL_MS = 1000;
   var toggle = document.getElementById("auto-refresh");
   var live = document.getElementById("live");
@@ -157,6 +158,8 @@
     request: function (run) { return run.request; },
     agent: function (run) { return run.agent; },
     kind: function (run) { return run.kind; },
+    /* `R-OG-88.3`: the project each run belongs to. */
+    project: function (run) { return run.project; },
     state: function (run) { return run.state; },
     step: function (run) { return run.step; },
     /* `blocker` is plain text unless the run has open questions, whose link `patchRunExtras`
@@ -276,6 +279,12 @@
     var kind = element("span", "unit");
     kind.setAttribute("data-field", "kind");
     first.appendChild(kind);
+    first.appendChild(document.createTextNode(" "));
+    var project = element("span", "unit", "project ");
+    var projectName = element("span", "");
+    projectName.setAttribute("data-field", "project");
+    project.appendChild(projectName);
+    first.appendChild(project);
     row.appendChild(first);
     fieldCells(row, ["request", "step", "agent", "blocker", "created", "duration", "action"]);
     Object.keys(RUN_LABELS).forEach(function (name) {
@@ -697,7 +706,7 @@
     all: null,
     active: ["running", "stop requested"],
     completed: ["completed"],
-    failed: ["failed", "needs inspection", "delivery failed"],
+    failed: ["failed", "needs inspection", "completed, delivery failed"],
     waiting: "attribute"
   };
 
@@ -1095,6 +1104,18 @@
     if (pending.verb === "test" && button.getAttribute("data-client")) {
       text(copy, "Test provider " + pending.name + "?" + (button.getAttribute("data-command")
         ? " An update installs the latest version of its client on this machine." : ""));
+    } else if (pending.verb === "choose") {
+      /* `R-OG-91.1`: the confirmation names the step, the pair it has and the pair it will have. */
+      var chosenStep = document.getElementById("choose-step");
+      var chosenAgent = document.getElementById("choose-agent");
+      var chosenModel = document.getElementById("choose-model");
+      var option = chosenStep ? chosenStep.options[chosenStep.selectedIndex] : null;
+      pending.step = chosenStep ? chosenStep.value : "";
+      pending.agent = chosenAgent ? chosenAgent.value : "";
+      pending.model = chosenModel ? chosenModel.value.trim() : "";
+      text(copy, "Confirm changing step " + pending.step + " of run " + pending.run + " from " +
+        (option ? option.getAttribute("data-pair") : "its recorded pair") + " to " + pending.agent +
+        " \u00b7 " + (pending.model || "the model it has") + "? The change is audited.");
     } else if (pending.verb === "fail") {
       /* `R-OG-57.1`: the confirmation names the run. */
       text(copy, "Confirm marking run " + pending.run + " as failed? Its open questions are " +
@@ -1670,6 +1691,10 @@
     if (!pending) {
       return;
     }
+    if (pending.scope === "showall") {
+      window.location.assign(pending.href);
+      return;
+    }
     if (pending.scope === "consult") {
       sendConsultation();
       return;
@@ -1743,6 +1768,10 @@
     if (pending.step) {
       body.step = pending.step;
     }
+    if (pending.verb === "choose") {
+      body.agent = pending.agent;
+      body.model = pending.model;
+    }
     if (pending.verb === "answer" || pending.verb === "unanswer") {
       body.attempt = parseInt(pending.attempt, 10);
       body.ordinal = parseInt(pending.ordinal, 10);
@@ -1767,7 +1796,7 @@
         if (reply.code === "ok") {
           reportAction(verb + " on run " + run + ": ok.");
           /* `R-OG-20.5`: the counts, the list and the buttons follow without a manual reload. */
-          if (verb === "answer" || verb === "unanswer") {
+          if (verb === "answer" || verb === "unanswer" || verb === "choose") {
             window.location.reload();
           } else {
             refresh();
@@ -2174,7 +2203,8 @@
       return;
     }
     var count = parseInt(transcript.getAttribute("data-transcript-count") || "0", 10);
-    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?step=" +
+    /* `R-OG-87.1`: only the tail is asked for; `count` is the whole transcript's. */
+    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?last=" + FOLLOW_TAIL + "&step=" +
       encodeURIComponent(parts[1]);
     window.fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
       .then(function (response) { return response.ok ? response.json() : null; })
@@ -2188,13 +2218,19 @@
         /* The console's rendering is the source: one appended record is one new
          * tail line, and the header is never a record. */
         var tail = lines.slice(1);
-        if (tail.length <= count) {
+        var total = typeof payload.count === "number" ? payload.count : tail.length;
+        if (total <= count) {
           return;
         }
-        var added = tail.slice(count);
+        if (total - count > tail.length) {
+          /* More arrived than the tail holds: the next page of the server is the truth. */
+          window.location.reload();
+          return;
+        }
+        var added = tail.slice(tail.length - (total - count));
         added.forEach(function (line) { transcript.appendChild(speechNode(line, "")); });
-        transcript.setAttribute("data-transcript-count", String(tail.length));
-        announce(["The transcript has " + tail.length + " records."]);
+        transcript.setAttribute("data-transcript-count", String(total));
+        announce(["The transcript has " + total + " records."]);
       })
       .catch(function () {
         /* A failed poll is left to the next tick. */
@@ -2203,6 +2239,30 @@
 
   if (transcript) {
     window.setInterval(followTranscript, POLL_MS);
+    /* `R-OG-87.2`: a link to one message (`#m123`) on a page that does not hold it opens the page
+     * that does, in the same attempt. */
+    var wanted = (window.location.hash || "").match(/^#m(\d+)$/);
+    var size = parseInt(transcript.getAttribute("data-page-size") || "50", 10);
+    if (wanted && !document.getElementById("m" + wanted[1]) && window.location.search.indexOf("all=1") === -1) {
+      var query = window.location.search.replace(/([?&])page=\d+&?/, "$1").replace(/[?&]$/, "");
+      var number = Math.max(1, Math.ceil(parseInt(wanted[1], 10) / size));
+      var joiner = query ? query + "&" : "?";
+      window.location.replace(window.location.pathname + joiner + "page=" + number + window.location.hash);
+    }
+    /* A "show all" over 500 messages asks first, in the page's own dialog. */
+    var everything = document.querySelector("a.show-all[data-confirm-all]");
+    if (everything && dialog) {
+      everything.addEventListener("click", function (event) {
+        event.preventDefault();
+        trigger = everything;
+        pending = { scope: "showall", verb: "showall", href: everything.getAttribute("href") };
+        text(document.getElementById("confirm-copy"), "This attempt holds " +
+          everything.getAttribute("data-confirm-all") + " messages. Load all of them in one page?");
+        dialog.showModal();
+        var cancelNow = document.getElementById("confirm-cancel");
+        if (cancelNow) { cancelNow.focus(); }
+      });
+    }
   }
 
   /* `R-OG-18.1`/`18.2`: eleven choices, the choice remembered, and a cleared
@@ -2660,6 +2720,131 @@
     if (select) { select.addEventListener("change", applyMapFilter); }
   });
 
+  /* `R-OG-86`: the replay of a whole run. The clock is the run's own recorded time; x1 plays the run
+   * in 30 seconds (or in real time when it is shorter), x4 and x16 are faster. A node is lit while
+   * one of its spans holds the clock, done after it, and still to come before it, so parallel
+   * branches light together. The list rows follow the same clock. Nothing is drawn by script:
+   * the markup already carries every span. */
+  var replayPanel = document.getElementById("replay");
+  var replayApi = null;
+  if (replayPanel && replayPanel.getAttribute("data-duration")) {
+    var rpDuration = parseFloat(replayPanel.getAttribute("data-duration")) || 0;
+    var rpBoundaries = (replayPanel.getAttribute("data-boundaries") || "").split(",")
+      .map(parseFloat).filter(function (value) { return !isNaN(value); });
+    var rpTime = document.getElementById("rp-time");
+    var rpPlay = document.getElementById("rp-play");
+    var rpBack = document.getElementById("rp-back");
+    var rpForward = document.getElementById("rp-forward");
+    var rpElapsed = document.getElementById("rp-elapsed");
+    var rpNow = document.getElementById("rp-now");
+    var rpSpeeds = Array.prototype.slice.call(replayPanel.querySelectorAll(".rp-speed"));
+    var rpItems = Array.prototype.slice.call(replayPanel.querySelectorAll("[data-ev][data-spans]")).map(function (node) {
+      var spans = (node.getAttribute("data-spans") || "").split(";").filter(Boolean).map(function (pair) {
+        var ends = pair.split("-");
+        return { start: parseFloat(ends[0]), end: parseFloat(ends[1]) };
+      });
+      return { node: node, spans: spans, step: node.getAttribute("data-step") || "",
+        role: node.getAttribute("data-role") || "" };
+    });
+    var rpClock = 0;
+    var rpSpeed = 1;
+    var rpTimer = null;
+    var rpLast = 0;
+    var rpPad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var rpClockText = function (seconds) {
+      seconds = Math.max(0, Math.round(seconds));
+      return seconds >= 3600 ? Math.floor(seconds / 3600) + ":" + rpPad(Math.floor(seconds % 3600 / 60)) + ":" +
+        rpPad(seconds % 60) : rpPad(Math.floor(seconds / 60)) + ":" + rpPad(seconds % 60);
+    };
+    var rpRender = function () {
+      var stepsLit = [];
+      var roles = [];
+      rpItems.forEach(function (item) {
+        var lit = item.spans.some(function (span) { return rpClock >= span.start && rpClock < span.end; });
+        var done = !lit && item.spans.some(function (span) { return rpClock >= span.end; });
+        var state = lit ? "lit" : (done ? "done" : "future");
+        if (lit && !item.role && item.node.tagName.toLowerCase() === "g") { stepsLit.push(item.step); }
+        if (lit && item.role) { roles.push(item.role); }
+        ["lit", "done", "future"].forEach(function (name) {
+          if (name === state) { item.node.classList.add("rp-" + name); } else { item.node.classList.remove("rp-" + name); }
+        });
+        item.node.setAttribute("data-replay", state);
+      });
+      var phase = stepsLit.length ? stepsLit[stepsLit.length - 1] : "";
+      roles = roles.filter(function (value, at) { return roles.indexOf(value) === at; });
+      if (rpTime) { rpTime.value = String(Math.round(rpClock * 10)); }
+      if (rpElapsed) { text(rpElapsed, rpClockText(rpClock) + " / " + rpClockText(rpDuration)); }
+      if (rpNow) {
+        var sentence = rpClock <= 0 && !rpTimer ? "Press Play, or move the time bar." :
+          (phase ? "Phase " + phase + "." : (rpClock >= rpDuration ? "The run is over." : "Between two steps."));
+        text(rpNow, sentence + (roles.length ? " Active: " + roles.join(", ") + "." : ""));
+      }
+      /* The 3D view follows the clock along its phase axis. */
+      if (phaseOrder.length && phase && phaseOrder.indexOf(phase) !== -1) {
+        playbackLimit = phaseOrder.indexOf(phase);
+        var scrubber = document.getElementById("map-3d-scrub");
+        if (scrubber) { scrubber.value = String(playbackLimit); }
+        var label = document.getElementById("map-3d-phase-label");
+        if (label) { text(label, phase); }
+        applyMapFilter();
+      }
+    };
+    var rpSet = function (seconds) {
+      rpClock = Math.max(0, Math.min(rpDuration, seconds));
+      rpRender();
+    };
+    var rpButtons = function (playing) {
+      [rpPlay, document.getElementById("map-3d-play")].forEach(function (button) {
+        if (button) {
+          text(button, playing ? "Pause" : "Play");
+          button.setAttribute("aria-pressed", playing ? "true" : "false");
+        }
+      });
+    };
+    var rpStop = function () {
+      if (rpTimer) { window.clearInterval(rpTimer); rpTimer = null; }
+      rpButtons(false);
+    };
+    var rpStart = function () {
+      if (rpTimer || rpDuration <= 0) { return; }
+      if (rpClock >= rpDuration) { rpClock = 0; }
+      rpButtons(true);
+      rpLast = Date.now();
+      rpTimer = window.setInterval(function () {
+        var now = Date.now();
+        var next = rpClock + (now - rpLast) / 1000 * Math.max(rpDuration / 30, 1) * rpSpeed;
+        rpLast = now;
+        if (next >= rpDuration) { rpStop(); rpSet(rpDuration); } else { rpSet(next); }
+      }, 100);
+      rpRender();
+    };
+    var rpJump = function (direction) {
+      rpStop();
+      var points = [0].concat(rpBoundaries, [rpDuration]).filter(function (value, at, all) {
+        return all.indexOf(value) === at;
+      }).sort(function (a, b) { return a - b; });
+      var target = direction > 0 ? rpDuration : 0;
+      if (direction > 0) {
+        for (var i = 0; i < points.length; i += 1) { if (points[i] > rpClock + 0.001) { target = points[i]; break; } }
+      } else {
+        for (var j = points.length - 1; j >= 0; j -= 1) { if (points[j] < rpClock - 0.001) { target = points[j]; break; } }
+      }
+      rpSet(target);
+    };
+    if (rpPlay) { rpPlay.addEventListener("click", function () { if (rpTimer) { rpStop(); } else { rpStart(); } }); }
+    if (rpBack) { rpBack.addEventListener("click", function () { rpJump(-1); }); }
+    if (rpForward) { rpForward.addEventListener("click", function () { rpJump(1); }); }
+    if (rpTime) { rpTime.addEventListener("input", function () { rpStop(); rpSet(parseInt(rpTime.value, 10) / 10); }); }
+    rpSpeeds.forEach(function (button) {
+      button.addEventListener("click", function () {
+        rpSpeed = parseFloat(button.getAttribute("data-speed")) || 1;
+        rpSpeeds.forEach(function (other) { other.setAttribute("aria-pressed", other === button ? "true" : "false"); });
+      });
+    });
+    replayApi = { set: rpSet, start: rpStart, stop: rpStop, jump: rpJump };
+    rpSet(0);
+  }
+
   /* `R-OG-63.4`, `R-OG-76`: the 3D view. The page carries the coordinates of every node and link
    * as data (the same ones the 2D map draws); this code only projects them: phases run left to
    * right over a floor, roles run from the back to the front, and the height is the model. Depth is
@@ -2726,6 +2911,11 @@
       }
       if (playButton) {
         playButton.addEventListener("click", function () {
+          /* `R-OG-86.1`: with a run replay on the page, Play replays the whole run on its clock. */
+          if (replayApi) {
+            if (playButton.getAttribute("aria-pressed") === "true") { replayApi.stop(); } else { replayApi.start(); }
+            return;
+          }
           if (playTimer) { stopPlay(); } else { startPlay(); }
         });
       }

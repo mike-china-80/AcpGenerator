@@ -41,7 +41,7 @@ SHORT_SHA = MERGED_SHA[:8]
 FIRST_BRANCH = "main"
 SECOND_BRANCH = "master"
 EXPLICIT_BRANCH = "integration"
-RELEASE_TOKEN = "v2.9.7"
+RELEASE_TOKEN = "v2.9.8"
 
 FORBIDDEN_BRANCH_WORDS = frozenset({FIRST_BRANCH, SECOND_BRANCH})
 RESOLVER_FUNCTION = "resolve_integration_branch"
@@ -516,7 +516,7 @@ class GitChildEnvironmentTests(unittest.TestCase):
         with mock.patch.dict(os.environ, planted):
             environment = delivery.git_environment()
         self.assertLessEqual(
-            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+            set(environment), set(delivery.LAUNCH_ENV_KEYS) | set(delivery.GIT_WINDOWS_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}  # R-OG-85.1: the three Windows profile variables, no credential
         )
         for name in planted:
             self.assertNotIn(name, environment)
@@ -533,10 +533,12 @@ class GitChildEnvironmentTests(unittest.TestCase):
         with mock.patch.object(os, "name", "nt"):
             environment = delivery.git_environment(source)
         self.assertEqual(environment["HOME"], "C:\\Users\\operator")
-        self.assertNotIn("USERPROFILE", environment)
+        # v2.9.8 (R-OG-85.1): USERPROFILE itself now joins the Windows child.
+        self.assertEqual(environment["USERPROFILE"], "C:\\Users\\operator")
         self.assertNotIn("GITHUB_TOKEN", environment)
         self.assertLessEqual(
-            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+            set(environment),
+            set(delivery.LAUNCH_ENV_KEYS) | set(delivery.GIT_WINDOWS_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"},
         )
 
     def test_home_derivation_falls_back_to_homedrive_and_homopath(self):

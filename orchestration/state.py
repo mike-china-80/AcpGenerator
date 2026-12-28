@@ -191,7 +191,7 @@ def role_pair_refusal(kind):
 #: a fresh store and by `_migrate_branch` on an existing one, so the uniqueness is
 #: the store's own and not a caller's convention.
 BRANCH_INDEX_DDL = (
-    "CREATE UNIQUE INDEX IF NOT EXISTS runs_branch ON runs (branch)"
+    "CREATE UNIQUE INDEX IF NOT EXISTS runs_branch ON runs (branch, COALESCE(checkout, ''))"
     " WHERE branch IS NOT NULL"
 )
 
@@ -804,6 +804,13 @@ class Store:
             for column in BRANCH_COLUMNS:
                 if column not in present:
                     self.db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
+            # `R-OG-88.3`: one branch carries one run **per checkout**, so two projects may each
+            # have a `task/<slug>` of the same name; a store that still carries the earlier index
+            # (on the branch alone) gets the new one.
+            old = self.db.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'runs_branch'").fetchone()
+            if old is not None and "checkout" not in (old[0] or ""):
+                self.db.execute("DROP INDEX runs_branch")
             self.db.execute(BRANCH_INDEX_DDL)
             self.db.execute("COMMIT")
         except WorkflowError:
@@ -1108,7 +1115,7 @@ class Store:
                      for ordinal, (name, args) in enumerate(steps)],
                 )
         except sqlite3.IntegrityError as exc:
-            if "runs.branch" in str(exc):
+            if "runs.branch" in str(exc) or "index 'runs_branch'" in str(exc):
                 raise WorkflowError(
                     "A run already records this branch; one branch carries one run."
                 ) from exc
@@ -1578,8 +1585,12 @@ class Store:
 
         with self.write():
             self.run(run_id)
+            # `R-OG-85.2`: the first line is the reason; a second line may carry the
+            # waiting commit, which the cut must never drop.
+            reason, _, rest = str(message).partition("\n")
+            stored = reason[:400] + "\n" + rest[:100] if rest else reason[:500]
             self.db.execute("UPDATE runs SET delivery_error = ? WHERE id = ?",
-                            (str(message)[:500], run_id))
+                            (stored, run_id))
 
     def clear_delivery_error(self, run_id):
         """Clear a recorded delivery error after a successful retry (`R-OG-83.4`)."""
@@ -1587,14 +1598,21 @@ class Store:
         with self.write():
             self.db.execute("UPDATE runs SET delivery_error = NULL WHERE id = ?", (run_id,))
 
-    def run_id_by_branch(self, branch):
+    def run_id_by_branch(self, branch, checkout=None):
         """The id of the run that records this branch, or ``None`` (`R-OG-21.1`).
 
         The manual `deliver` command uses it to mark and clear the delivery
-        error of the run whose task branch this checkout is on.
+        error of the run whose task branch this checkout is on. With ``checkout``
+        only a run of that checkout (or one that recorded none) answers, so a
+        same-named branch of another project is never taken for it (`R-OG-88.3`).
         """
 
-        row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        if checkout is None:
+            row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        else:
+            row = self.db.execute(
+                "SELECT id FROM runs WHERE branch = ? AND (checkout = ? OR checkout IS NULL)",
+                (branch, str(checkout))).fetchone()
         return row[0] if row else None
 
     def resume(self, run_id):
@@ -1872,6 +1890,66 @@ class Store:
             (run_id, selected["ordinal"]),
         )
         self.db.execute("UPDATE runs SET paused = 0 WHERE id = ?", (run_id,))
+
+    #: `R-OG-91.2`: the only step statuses whose agent and model may change. A step
+    #: that is running, passed or uncertain keeps the pair it ran with.
+    CHOICE_CHANGE_STATUSES = ("failed", "pending")
+    CHOICE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,127}$")
+
+    def set_step_choice_in_transaction(self, run_id, name, agent, model):
+        """Change a step's agent and model **inside the caller's** transaction (`R-OG-91.1`).
+
+        Allowed only for a step that is failed or pending (a stopped run's step is
+        one of those) and never while an attempt of it runs (`R-OG-91.2`); every
+        refusal is one sentence and changes nothing. ``agent`` or ``model`` may be
+        ``None`` to keep the recorded one. Returns ``(old, new)`` as ``(agent, model)``
+        pairs. The caller writes the audit row.
+        """
+
+        from .backends import AGENT_KINDS  # lazy: backends imports this module's neighbours
+
+        self.run(run_id)
+        step = next((row for row in self.steps(run_id) if row["name"] == name), None)
+        if step is None or name == "approval":
+            raise WorkflowError("Unknown step: this step has no agent and model to change.")
+        if agent is None and model is None:
+            raise WorkflowError("Give --agent, --model or both.")
+        if agent is not None and agent not in AGENT_KINDS:
+            raise WorkflowError(f"Unknown agent {agent}; choose one of " + ", ".join(AGENT_KINDS) + ".")
+        if model is not None and not self.CHOICE_MODEL_RE.match(model):
+            raise WorkflowError("The model name is not valid: letters, digits and . _ : / @ + - only.")
+        live = self.db.execute(
+            "SELECT 1 FROM attempts WHERE run_id = ? AND step = ? AND status = 'running'",
+            (run_id, name)).fetchone()
+        if step["status"] == "running" or live is not None:
+            raise WorkflowError(f"The step {name} is running; stop the run before changing its agent and model.")
+        if step["status"] not in self.CHOICE_CHANGE_STATUSES:
+            raise WorkflowError(
+                f"The step {name} is {step['status']}; only a failed, stopped or pending step can change "
+                "its agent and model.")
+        old = (step["agent"], step["model"])
+        new = (agent if agent is not None else old[0], model if model is not None else old[1])
+        self.db.execute("UPDATE steps SET agent = ?, model = ? WHERE run_id = ? AND name = ?",
+                        (new[0], new[1], run_id, name))
+        return old, new
+
+    @staticmethod
+    def choice_outcome(step, old, new):
+        """The audit outcome of a change: the step and both pairs, never a secret."""
+
+        def pair(value):
+            return f"{value[0] or 'none'}/{value[1] or 'none'}"
+
+        return f"ok: {step} {pair(old)} -> {pair(new)}"
+
+    def set_step_choice(self, run_id, name, agent, model, actor="cli"):
+        """:meth:`set_step_choice_in_transaction` plus its audit row, as one transaction."""
+
+        with self.write():
+            old, new = self.set_step_choice_in_transaction(run_id, name, agent, model)
+            self.audit(action="control:choose", outcome=self.choice_outcome(name, old, new),
+                       run_id=run_id, actor=actor)
+        return old, new
 
     def running_attempt_ids(self):
         return {row["id"] for row in self.db.execute(

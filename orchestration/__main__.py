@@ -236,6 +236,13 @@ def parser():
                 "--acknowledge-uncertain", action="store_true",
                 help="Confirm that any partial effects have been checked before retrying.",
             )
+            command.add_argument(
+                "--agent", default=None, metavar="AGENT",
+                help="Run the step with this agent from now on (R-OG-91); a failed, stopped or "
+                     "pending step only, never one that is running; audited.")
+            command.add_argument(
+                "--model", default=None, metavar="MODEL",
+                help="Run the step with this model from now on (R-OG-91); see --agent.")
         if name == "status":
             command.add_argument("--watch", action="store_true")
         if name in ("start", "resume", "retry"):
@@ -880,17 +887,26 @@ def print_questions(store, run_id, attempt_id, questions):
     write_block(views.questions_text(store, run_id))
 
 
-def another_run_in_progress(store, run_id=None):
+def another_run_in_progress(store, run_id=None, checkout=None):
     """Whether a run other than `run_id` holds this checkout (`R-OG-21.2`).
 
     One sentence per refusal needs one predicate: a run is in progress when one of
     its attempts is `running`. The run about to be created has no row yet, so it
-    cannot count itself.
+    cannot count itself. `R-OG-88.3`: a run holds the checkout it was created on, so a
+    run on one project never blocks a run on another; ``checkout`` names the checkout
+    the new run begins on, and a run that recorded none is the console's own.
     """
 
     for run in store.list_runs():
         if run["id"] == run_id:
             continue
+        if checkout is not None:
+            held = run["checkout"] if "checkout" in run.keys() else None
+            if held and os.path.normcase(os.path.abspath(str(held))) != os.path.normcase(
+                    os.path.abspath(str(checkout))):
+                continue
+            if not held and ("project" in run.keys() and run["project"]):
+                continue
         current = store.current(run["id"])
         if current is not None and current["status"] == "running":
             return True
@@ -911,7 +927,7 @@ def begin_task_branch(store, workspace, request, name=None, run_id=None):
         return None
     return delivery_module.create_task_branch(
         workspace, request, run_id=run_id, name=name,
-        running_fn=lambda: another_run_in_progress(store, run_id),
+        running_fn=lambda: another_run_in_progress(store, run_id, workspace),
     )
 
 
@@ -1092,7 +1108,23 @@ def _drive_steps(store, workspace, args):
         if args.action == "resume":
             store.resume(run_id)
         elif args.action == "retry":
-            store.retry(run_id, args.step, args.acknowledge_uncertain)
+            if getattr(args, "agent", None) or getattr(args, "model", None):
+                # `R-OG-91.1`: the change and its audit row land first, and a refusal
+                # leaves the step and the run exactly as they were.
+                old, new = store.set_step_choice(
+                    run_id, args.step, args.agent, args.model, actor="cli")
+                print(f"step {args.step}: {old[0] or 'none'} · {old[1] or 'none'} -> "
+                      f"{new[0] or 'none'} · {new[1] or 'none'} (audited).", flush=True)
+                current_step = next(
+                    (row for row in store.steps(run_id) if row["name"] == args.step), None)
+                if current_step is not None and current_step["status"] == "pending":
+                    # A pending step needs no retry, only a run that is not stopped.
+                    if store.run(run_id)["paused"]:
+                        store.resume(run_id)
+                else:
+                    store.retry(run_id, args.step, args.acknowledge_uncertain)
+            else:
+                store.retry(run_id, args.step, args.acknowledge_uncertain)
         elif getattr(args, "max_retries", 0):
             current = store.current(run_id)
             if current is not None and current["status"] in ("failed", "uncertain"):
@@ -1291,11 +1323,12 @@ def _drive_steps(store, workspace, args):
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
                         # D-12: the stored and printed reason is coded and sanitized.
                         reason = delivery_module.sanitize_reason(str(exc))
-                        store.set_delivery_error(run_id, reason)
                         waiting = delivery_module.default_git(
                             workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                        store.set_delivery_error(
+                            run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{waiting}")
                         print(f"delivery: {reason}", flush=True)
-                        print(f"delivery failed: the run is marked 'delivery failed'.", flush=True)
+                        print("delivery failed: the run is marked 'completed, delivery failed'.", flush=True)
                         print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
                         print(f"delivery: waiting commit: {waiting}", flush=True)
                         return 1
@@ -1323,7 +1356,7 @@ def _delivery_run(workspace):
         return None, None
     store = Store(state_dir)
     try:
-        return store, store.run_id_by_branch(branch)
+        return store, store.run_id_by_branch(branch, checkout=workspace)
     except Exception:
         store.close()
         return None, None
@@ -1406,12 +1439,13 @@ def main(argv=None, workspace=None):
                     delivery_module.deliver(workspace, release=release, push=not args.no_push)
                 except delivery_module.DeliveryError as exc:
                     reason = delivery_module.sanitize_reason(str(exc))
-                    if run_id is not None:
-                        store.set_delivery_error(run_id, reason)
                     waiting = delivery_module.default_git(
                         workspace, "rev-parse", "HEAD", check=False).stdout.strip()
+                    if run_id is not None:
+                        store.set_delivery_error(
+                            run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{waiting}")
                     print(f"delivery: {reason}", flush=True)
-                    print("delivery failed: the run is marked 'delivery failed'.", flush=True)
+                    print("delivery failed: the run is marked 'completed, delivery failed'.", flush=True)
                     print("delivery: retry with: python -m orchestration deliver --release", flush=True)
                     print(f"delivery: waiting commit: {waiting}", flush=True)
                     return 1

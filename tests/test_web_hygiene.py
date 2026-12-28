@@ -375,7 +375,7 @@ class ScriptDisciplineTests(unittest.TestCase):
         self.assertNotIn(".focus(", refresh)
         self.assertIn("trigger.focus();", SCRIPT)
         self.assertIn("cancel.focus();", SCRIPT, "the safe choice takes the focus")
-        self.assertEqual(SCRIPT.count(".focus("), 5)
+        self.assertEqual(SCRIPT.count(".focus("), 6)  # + the "show all" dialog (R-OG-87.2)
 
 
 class ServedMarkupTests(unittest.TestCase):

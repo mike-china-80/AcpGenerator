@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":2,"error":{"code":"unauthorized","message":"Missing MISTRAL_API_KEY environment variable for mistral provider","data":{"provider":"mistral"}}}

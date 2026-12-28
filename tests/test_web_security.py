@@ -117,8 +117,9 @@ class NoWritableOpenerTests(unittest.TestCase):
         # the provider choice that writes its one `audit` row (`R-OG-22.1`). v2.9.2 adds
         # the fourth: the `launch-bugfix` audit row that names the launched answers
         # (`R-OG-56.3`); the launch reads the pending answers through the read-only opener.
-        self.assertEqual(len(calls_in(service, "Store")), 6, "one open per mutation path")
-        self.assertEqual(len(calls_in(service, "lock")), 2, "one run lock per mutation path")
+        # v2.9.8 (`R-OG-91.1`) adds the seventh: the step choice, one transaction with its audit row.
+        self.assertEqual(len(calls_in(service, "Store")), 7, "one open per mutation path")
+        self.assertEqual(len(calls_in(service, "lock")), 3, "one run lock per mutation path")  # + the step choice
         # The lock is the store's own, so the tier never names `worker_lock` and
         # the seam the check looks for stays where `state.py` declares it.
         self.assertEqual(calls_in(service, "worker_lock"), [])
@@ -200,8 +201,9 @@ class RouteShapeTests(unittest.TestCase):
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
         self.assertEqual(len(writes), 9)
         # v2.9.6 (`R-OG-77.5`) adds one read, a run's plan or decisions file.
-        self.assertEqual(len(reads), 31)
-        self.assertEqual(len(server.ROUTE_TABLE), 40)
+        # v2.9.8 (`R-OG-86.1`) adds one read, a run's timeline.
+        self.assertEqual(len(reads), 32)
+        self.assertEqual(len(server.ROUTE_TABLE), 41)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

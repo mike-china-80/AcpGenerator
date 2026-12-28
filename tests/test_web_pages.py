@@ -503,7 +503,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 # v2.9.3 (R-OG-60.4): the run search is on the Runs page only.
                 self.assertEqual(body.count('<input type="search" id="find"'), 1 if pattern == "/" else 0)
                 # The Runs page adds the filter of its executions (R-OG-48.1): a search field.
-                self.assertEqual(body.count("<input"), 2 if pattern == "/" else (1 if pattern == "/ollama" else 0),  # the Ollama page's one model-name field (R-OG-60.3)
+                self.assertEqual(body.count("<input"), 2 if pattern == "/" else (1 if pattern in ("/ollama", "/runs/{id}") else 0),  # the Ollama page's one model-name field (R-OG-60.3); the run page's one model field of the step choice (R-OG-91.1)
                                  "the search fields and no other input")
                 # One theme picker, plus the seven mode choices of `R-OG-22.1` on
                 # `/providers` - a mode is a provider choice, never an answer.
@@ -512,7 +512,7 @@ class NoAnswerPathTests(unittest.TestCase):
                 # R-OG-65.3 (v2.9.3): the Runs page adds the phone's sort picker.
                 # R-OG-63.3 (v2.9.3): the map adds its phase and role filters.
                 expected = (1 + body.count('<article class="card" ')
-                            if pattern == "/providers" else (3 if pattern == "/" else (4 if pattern == "/map" else 1)))
+                            if pattern == "/providers" else (3 if pattern == "/" else (4 if pattern == "/map" else (3 if pattern == "/runs/{id}" else 1))))  # R-OG-91.1: the step choice adds a step and an agent select
                 self.assertEqual(body.count("<select"), expected,
                                  "one theme picker, no answer")
                 self.assertNotIn("data-choice=", body, "no launch picker here")

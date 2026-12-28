@@ -322,7 +322,7 @@ def backends_kinds():
 
 
 ACTIVE_STATES = ("running", "stop requested")
-FAILED_STATES = ("failed", "needs inspection", "delivery failed")
+FAILED_STATES = ("failed", "needs inspection", views.DELIVERY_FAILED_STATE)
 WAITING_STATES = ("awaiting approval", views.WAITING_STATE)
 #: The five node states of the Agent Activity Map (`R-OG-48.2`): a word, a shape and a colour.
 NODE_STATES = ("failed", "running", "waiting", "passed", "idle")
@@ -367,6 +367,14 @@ def _merge_state(states):
     return "idle"
 
 
+def project_label(run):
+    """The project a run belongs to as the list and the page name it (`R-OG-88.3`)."""
+
+    from .. import projects
+
+    return mask(projects.label(run["project"] if "project" in run.keys() else None))
+
+
 def run_facts(store, run):
     """What one run's row of the overview shows, all of it read from the store (`R-OG-48.1`).
 
@@ -394,6 +402,8 @@ def run_facts(store, run):
     return {
         "id": run["id"], "kind": run["kind"], "phase": views.phase_label(run["phase"]),
         "created": run["created"], "state": state, "steps": steps,
+        # `R-OG-88.3`: the project each run belongs to, by folder name only.
+        "project": project_label(run),
         "request": _excerpt(mask(run["request"])),
         "agent": agent or NOT_RECORDED_WORD,
         "model": model or (MODEL_NOT_REPORTED if agent else NOT_RECORDED_WORD),
@@ -401,11 +411,11 @@ def run_facts(store, run):
         "duration_text": views.duration_words(duration),
         "questions": questions,
         "step": step_name or NOT_RECORDED_WORD,
-        "blocker": blocker_text(state, questions, step_name),
+        "blocker": blocker_text(state, questions, step_name, views.delivery_failure(run)),
     }
 
 
-def blocker_text(state, questions, step):
+def blocker_text(state, questions, step, delivery=None):
     """What blocks a run, in words (`R-OG-54.2`); ``none`` when nothing does."""
 
     if questions:
@@ -414,8 +424,10 @@ def blocker_text(state, questions, step):
         return "awaits your approval"
     if state == views.WAITING_STATE:
         return "waits for the usage limit to reset"
-    if state == "delivery failed":
-        return "delivery failed; run: python -m orchestration deliver --release"
+    if state == views.DELIVERY_FAILED_STATE:
+        if delivery:
+            return f"{state}: {views.delivery_failure_text(delivery)}"
+        return f"{state}; run: {views.DELIVERY_RETRY_COMMAND}"
     if state == "failed":
         return f"step {step} failed" if step else "failed"
     if state == "needs inspection":
@@ -437,7 +449,7 @@ def run_rank(fact):
 
 #: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
 STATE_URGENCY = (
-    "needs inspection", "failed", "delivery failed", "awaiting approval", views.WAITING_STATE,
+    "needs inspection", "failed", views.DELIVERY_FAILED_STATE, "awaiting approval", views.WAITING_STATE,
     "running", "stop requested", "pending", "stopped", "completed",
 )
 #: A cell that says only that it holds no value sorts after every value (`R-OG-65.2`).
@@ -495,7 +507,7 @@ def runs_overview(facts):
     """The state of the whole environment (`R-OG-48.1`), counted from ``facts``.
 
     * active: runs whose state is `running` or `stop requested`; completed: `completed`;
-      failed: every word of `FAILED_STATES` (`failed`, `needs inspection`, `delivery failed`);
+      failed: every word of `FAILED_STATES` (`failed`, `needs inspection`, `completed, delivery failed`);
     * waiting: runs with an open question, or `awaiting approval`, or `waiting for usage limit`
       (D6 of run 9044db6c9e39: "pending" is waiting for the operator or on a usage limit);
     * average duration: the mean of the durations of the completed runs, whole seconds, or
@@ -650,6 +662,7 @@ def runs_data(store, provider=None):
     for run, fact in pairs:
         rows.append(_row(run, RUN_FIELDS) | {
             "phase": fact["phase"],
+            "project": fact["project"],
             "state": fact["state"],
             "request": fact["request"],
             "step": fact["step"],
@@ -739,6 +752,9 @@ def run_detail(store, run_id):
         "resume_at": (views.waiting_until(run).astimezone(datetime.timezone.utc)
                       .isoformat(timespec="seconds")
                       if state == views.WAITING_STATE else None),
+        # `R-OG-85.2`: the masked git message, the waiting commit and the retry command.
+        "delivery": views.delivery_failure(run) if state == views.DELIVERY_FAILED_STATE else None,
+        "project": project_label(run),
         "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,
@@ -1047,7 +1063,14 @@ def transcript(store, run_id, step=None, raw=False, last=None):
     step = step or current_step_name(store, run_id)
     attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
     text = views.transcript_text(store, run_id, step, None, bool(raw), last)
+    count = None
+    if last is not None and not raw:
+        # `R-OG-87.1`: a poll asks for the tail only; the count of rendered lines is the whole's, so the
+        # page appends what arrived without receiving the whole transcript every few seconds.
+        whole = views.transcript_text(store, run_id, step, None, False, None)
+        count = max(0, len([line for line in whole.split("\n") if line.strip() and "/" in line]) - 1)
     return {
+        "count": count,
         "run_id": run_id,
         "step": step,
         "attempt": attempt_id,
@@ -1489,7 +1512,10 @@ def reading_summary(reading, slug):
         "cli_version": mask(version) if isinstance(version, str) and version else NOT_REPORTED,
         "source": mask(reading.get("source") or ""),
         "read_at": mask(reading.get("read_at") or ""),
-        "reason": "" if (windows or notices) else NO_READING,
+        # `R-OG-89.1`: never empty - the client's own stored reason, else its first notice,
+        # else the sentence that nothing was recorded. A reading with windows needs none.
+        "reason": "" if windows else (
+            mask(reading.get("reason") or "") or (notices[0] if notices else NO_READING)),
         "plan": mask(reading.get("plan") or ""),
         "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
@@ -1499,6 +1525,52 @@ def reading_summary(reading, slug):
 #: The three clients this console drives itself; an agent outside the map shows
 #: `usage not reported`.
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
+#: How a provider's client is named in a reason (`R-OG-89.1`).
+AGENT_NAME = {"anthropic": "Claude", "mistral": "Vibe", "openai": "Codex", "google": "Antigravity"}
+#: `R-OG-89.1`: the agents whose client truly reports no usage, with the reason. Ollama runs
+#: its models on this machine and publishes no allowance; the sentence is the same on the
+#: Launch page and the Providers page.
+NO_USAGE_REASON = "this client reports no usage"
+NO_USAGE_CLIENTS = {"ollama": NO_USAGE_REASON + ": Ollama runs models on this machine and has no allowance."}
+UNREADABLE_USAGE = "The stored usage reading could not be read."
+
+
+def usage_reason(summary):
+    """The one sentence both pages print when a provider has no window to draw (`R-OG-89.1`)."""
+
+    return (summary.get("reason") if isinstance(summary, dict) else "") or NO_READING
+
+
+def usage_state(name, readings):
+    """What one agent's usage is: a value or a reason, never empty (`R-OG-89.1`).
+
+    ``name`` is an agent of the launch window (`claude`, `vibe`, `codex`, `agy`, `ollama`) or a
+    provider id of the Providers page; ``readings`` maps a provider id to its stored reading.
+    The Launch page and the Providers page both draw their no-window sentence from here, so the
+    two cannot disagree. Returns ``{"name", "provider", "kind", "text", "window", "value"}``
+    where ``kind`` is ``"value"`` (a window was read) or ``"reason"`` (the sentence says why not):
+    a client that reports none, no reading yet, the client's own refusal, or an unreadable file.
+    """
+
+    provider = AGENT_PROVIDER.get(name) or (name if name in AGENT_NAME else None)
+    state = {"name": name, "provider": provider, "kind": "reason", "text": "", "window": None, "value": None}
+    if provider is None:
+        state["text"] = NO_USAGE_CLIENTS.get(name, NO_USAGE_REASON + ".")
+        return state
+    reading = (readings or {}).get(provider)
+    if reading is not None and not isinstance(reading, dict):
+        state["text"] = UNREADABLE_USAGE
+        return state
+    summary = reading_summary(reading, provider)
+    best = most_consumed_window(summary)
+    if best is None:
+        state["text"] = usage_reason(summary)
+        return state
+    window, value = best
+    state.update(kind="value", window=window, value=value,
+                 text=f"{window['name']}: {window['percent']}% used" if window["percent"] is not None
+                 else f"{window['name']}: exhausted")
+    return state
 
 
 def _installed_local_models():
@@ -1585,7 +1657,7 @@ def most_consumed_window(summary):
     """
 
     best = None
-    for window in summary.get("windows") or []:
+    for window in (summary or {}).get("windows") or []:
         value = 100 if window.get("exhausted") else window.get("percent")
         if not isinstance(value, int) or isinstance(value, bool):
             continue

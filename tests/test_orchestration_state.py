@@ -274,7 +274,7 @@ class DeliveryErrorTests(unittest.TestCase):
         self.assertEqual(views.run_state(self.store, run_id)[0], "completed")
         self.store.set_delivery_error(run_id, "E-DELIVERY-GIT-COMMAND: push refused")
         state, _current = views.run_state(self.store, run_id)
-        self.assertEqual(state, "delivery failed")
+        self.assertEqual(state, "completed, delivery failed")
 
     def test_a_successful_retry_clears_the_error(self):
         from orchestration import views
@@ -282,7 +282,7 @@ class DeliveryErrorTests(unittest.TestCase):
         run_id = self.store.create("vibe", "a request", [("implement", [])])
         self._pass_all_steps(run_id)
         self.store.set_delivery_error(run_id, "push refused")
-        self.assertEqual(views.run_state(self.store, run_id)[0], "delivery failed")
+        self.assertEqual(views.run_state(self.store, run_id)[0], "completed, delivery failed")
         self.store.clear_delivery_error(run_id)
         self.assertEqual(views.run_state(self.store, run_id)[0], "completed")
 
@@ -347,11 +347,11 @@ class ManualDeliverTests(unittest.TestCase):
         self.assertIsNotNone(reason)
         self.assertNotIn("github.com", reason)
         self.assertNotIn("C:\\x", reason)
-        self.assertEqual(views.run_state(self.store, self.run_id)[0], "delivery failed")
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], "completed, delivery failed")
 
     def test_a_successful_manual_retry_clears_the_recorded_error(self):
         self.store.set_delivery_error(self.run_id, "E-DELIVERY-GIT-COMMAND: push refused")
-        self.assertEqual(views.run_state(self.store, self.run_id)[0], "delivery failed")
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], "completed, delivery failed")
         status, _output = self._cli("delivered-sha")
         self.assertEqual(status, 0)
         self.assertIsNone(self.store.run(self.run_id)["delivery_error"])
@@ -382,7 +382,8 @@ class DeliveryFailedServedTests(unittest.TestCase):
                 with store.write():
                     store.db.execute("UPDATE steps SET status = 'passed' WHERE run_id = ?",
                                      (ids[0],))
-                store.set_delivery_error(ids[0], "E-DELIVERY-GIT-COMMAND: push refused")
+                store.set_delivery_error(
+                    ids[0], "E-DELIVERY-GIT-COMMAND: push refused\nwaiting commit: 0123abc")
             finally:
                 store.close()
             return ids
@@ -398,14 +399,27 @@ class DeliveryFailedServedTests(unittest.TestCase):
         import re
         _status, _headers, body = self.running.get("/")
         row = re.search(rf'<tr data-run-row="{self.run_id}">.*?</tr>', body, re.S).group(0)
-        self.assertIn('data-status="delivery failed"', row)
+        self.assertIn('data-status="completed, delivery failed"', row)
         self.assertIn("delivery failed", row)
         self.assertIn("python -m orchestration deliver --release", row)
+        # R-OG-85.2: the masked message and the waiting commit are in the row too.
+        self.assertIn("push refused", row)
+        self.assertIn("Waiting commit: 0123abc", row)
 
     def test_the_run_page_shows_delivery_failed(self):
         _status, _headers, body = self.running.get(f"/runs/{self.run_id}")
-        self.assertIn('data-status="delivery failed"', body)
-        self.assertIn("delivery failed", body)
+        self.assertIn('data-status="completed, delivery failed"', body)
+        self.assertIn("completed, delivery failed", body)
+        self.assertIn("push refused", body)
+        self.assertIn("0123abc", body)
+        self.assertIn("python -m orchestration deliver --release", body)
+        self.assertNotIn('data-status="completed"', body)
+
+    def test_the_run_list_never_reads_plain_completed_for_it(self):
+        import re
+        _status, _headers, body = self.running.get("/")
+        row = re.search(rf'<tr data-run-row="{self.run_id}">.*?</tr>', body, re.S).group(0)
+        self.assertNotIn('data-status="completed"', row)
 
 
 if __name__ == "__main__":

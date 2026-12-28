@@ -11,6 +11,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Added (v2.9.8, run 6b88cd91ef8c)
+
+- Replay of a whole run on the map page: serial and parallel branches, a time bar, elapsed time, speed
+  x1/x4/x16, pause, step forward and back, and the phase and active roles; delegations record an end time
+  (`R-OG-86`, `spec/orchestrator_gui.md`, `docs/tasks/v2.9.8-replay.md`).
+- The step page paginates transcripts on the server, 50 messages per page, latest attempt first, with a
+  confirmed `Show all` (`R-OG-87`).
+- The console is proved on another git project end to end, with `docs/using-another-project.md`; the run list
+  shows the project (`R-OG-88`).
+- `retry <run> <step> --agent A --model M` and a run-page panel change a failed or pending step's agent and
+  model, audited (`R-OG-91`).
+- A run whose delivery failed reads `completed, delivery failed` with the reason, the waiting commit and the
+  retry command (`R-OG-85.2`).
+
+### Fixed (v2.9.8, run 6b88cd91ef8c)
+
+- The delivery git child on Windows gets `USERPROFILE`, `TEMP` and `TMP`; `git ls-remote origin` no longer
+  fails with the sentinel-files message (`R-OG-85.1`).
+- Usage is never shown empty: a value or a reason; Vibe's `MISTRAL_API_KEY` refusal and Ollama's "reports no
+  usage" are said (`R-OG-89`).
+- The plan gate refuses a task that owns `orchestration/pins.py` or any file the console never merges
+  (`R-OG-90`).
+- A second project no longer collides with the first: the run guard and the branch index are per checkout; a
+  detached HEAD is refused; a project without `AGENTS.md` gets the console's profile paths (`R-OG-88`).
+
 ### Added (v2.9.7, run 54c9b6d78d59)
 
 - The plan step declares its implementation tasks in one `acp-tasks` block (id, depends_on, files);

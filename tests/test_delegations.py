@@ -248,7 +248,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(len(rows), 3)
             columns = [c[1] for c in store.db.execute("PRAGMA table_info(delegations)")]
             self.assertEqual(columns, ["id", "run_id", "phase", "delegator", "target", "started",
-                                       "outcome", "source", "subagent_type"])
+                                       "outcome", "source", "subagent_type", "ended"])
             self.assertNotIn(SECRET, json.dumps(rows))
             # The third record is a helper with its subagent type kept (`R-OG-82.1`).
             self.assertEqual(rows[2]["target"], "helper")

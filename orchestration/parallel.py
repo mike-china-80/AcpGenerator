@@ -195,6 +195,26 @@ def names_shared_serial_file(plan_text):
     return False
 
 
+def unmerged_file_errors(tasks):
+    """The `R-OG-90.1` errors: one ``Error:`` line per task file the console never merges.
+
+    A declared task that owns a path :func:`denied_paths` denies (`R-OG-24.8`:
+    ``orchestration/pins.py``, anything under ``orchestration/``, ``agents/``,
+    ``AGENTS.md`` ...) can never land, because the merge refuses it with the same
+    function (`R-OG-90.2`); the v2.9.7 run burned 17 retries on such a task. The
+    line names the task and the file so the plan is corrected before approval.
+    """
+
+    errors = []
+    for task in tasks or ():
+        for path in denied_paths(task.files):
+            errors.append(
+                f"Error: task {task.id} owns {path}, a file the console never merges "
+                "(R-OG-24.8, R-OG-90.1); give it to no declared task and land it outside the block."
+            )
+    return errors
+
+
 def validate_plan_coverage(plan_text, tasks):
     """The `R-OG-81.2` coverage errors of a plan, one ``Error:`` line per problem.
 
@@ -208,7 +228,7 @@ def validate_plan_coverage(plan_text, tasks):
     Returns the list of ``Error:`` lines; an empty list means the plan passes.
     """
 
-    errors = []
+    errors = unmerged_file_errors(tasks)
     increments = plan_increments(plan_text)
     declared = {task.id for task in tasks or ()}
     if declared:
