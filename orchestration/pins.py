@@ -39,12 +39,12 @@ PINNED_COMMIT = "d582746a9507b04ec60ddf8fbcaf111b631974e8"
 #: The pins of the pair, keyed by the file name: ``(sha256, line count)``.
 PINS = {
     "orchestrator_gui.md": (
-        "3b1e57a0411b57e2d4ab952c22ab44d93cc29622097ff90b13815597630d09d9",
-        2602,
+        "3a0729ca2b3fb2829a4ffd9ec88300aaaece984810394c0a55df03aec4868f5b",
+        2725,
     ),
     "orchestrator_gui.fr.md": (
-        "63ba57417a2536ebbb9a4afce581d3e09f20f676b43447e4abf1374cafb4aff2",
-        2680,
+        "0472c905230987a4b88b2eb47086b819f3696b2d4e904bc3cff89a14a7dd8c78",
+        2814,
     ),
 }
 PINNED = "pinned"
