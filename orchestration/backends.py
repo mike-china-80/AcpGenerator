@@ -722,6 +722,12 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
     role_block = role_prompt(store, run)
     if role_block:
         sections.append(role_block)
+    project = run["project"] if "project" in run.keys() else None
+    if project:
+        # `R-OG-88.2`: a project with no AGENTS.md or agents/ still gets the console's profiles.
+        from . import projects
+
+        sections.append(projects.profile_section(store.directory.parent, project))
     if name in ("plan", "plan-review"):
         lessons = earlier_findings(store, run["id"])
         if lessons:

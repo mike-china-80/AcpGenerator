@@ -887,17 +887,26 @@ def print_questions(store, run_id, attempt_id, questions):
     write_block(views.questions_text(store, run_id))
 
 
-def another_run_in_progress(store, run_id=None):
+def another_run_in_progress(store, run_id=None, checkout=None):
     """Whether a run other than `run_id` holds this checkout (`R-OG-21.2`).
 
     One sentence per refusal needs one predicate: a run is in progress when one of
     its attempts is `running`. The run about to be created has no row yet, so it
-    cannot count itself.
+    cannot count itself. `R-OG-88.3`: a run holds the checkout it was created on, so a
+    run on one project never blocks a run on another; ``checkout`` names the checkout
+    the new run begins on, and a run that recorded none is the console's own.
     """
 
     for run in store.list_runs():
         if run["id"] == run_id:
             continue
+        if checkout is not None:
+            held = run["checkout"] if "checkout" in run.keys() else None
+            if held and os.path.normcase(os.path.abspath(str(held))) != os.path.normcase(
+                    os.path.abspath(str(checkout))):
+                continue
+            if not held and ("project" in run.keys() and run["project"]):
+                continue
         current = store.current(run["id"])
         if current is not None and current["status"] == "running":
             return True
@@ -918,7 +927,7 @@ def begin_task_branch(store, workspace, request, name=None, run_id=None):
         return None
     return delivery_module.create_task_branch(
         workspace, request, run_id=run_id, name=name,
-        running_fn=lambda: another_run_in_progress(store, run_id),
+        running_fn=lambda: another_run_in_progress(store, run_id, workspace),
     )
 
 
@@ -1347,7 +1356,7 @@ def _delivery_run(workspace):
         return None, None
     store = Store(state_dir)
     try:
-        return store, store.run_id_by_branch(branch)
+        return store, store.run_id_by_branch(branch, checkout=workspace)
     except Exception:
         store.close()
         return None, None

@@ -911,6 +911,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         f"data-status=\"{_escape(detail['state'])}\">"
         f"{_escape(detail['state'])}</span>, phase "
         f'<span data-field="phase">{_escape(run["phase"])}</span>.</p>'
+        + f'<p>Project <span data-field="project">{_escape(detail["project"])}</span>.</p>'
         + branch_line(run)
         + resume_line(detail)
         + delivery_line(detail)
@@ -3947,7 +3948,8 @@ def run_row(fact):
         f' data-sort="{key["state"]}" data-status="{_escape(fact["state"])}">'
         f'{_escape(fact["state"])}</td>'
         f'<td class="id" data-label="Run" data-sort="{key["run"]}"><a href="/runs/{run_id}">'
-        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span></td>'
+        f'{run_id}</a> <span class="unit" data-field="kind">{_escape(fact["kind"])}</span> '
+        f'<span class="unit">project <span data-field="project">{_escape(fact["project"])}</span></span></td>'
         f'<td data-field="request" data-label="Request" data-sort="{key["request"]}">'
         f'{_escape(fact["request"])}</td>'
         f'<td data-field="step" data-label="Step" data-sort="{key["step"]}">'

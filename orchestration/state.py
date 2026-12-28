@@ -191,7 +191,7 @@ def role_pair_refusal(kind):
 #: a fresh store and by `_migrate_branch` on an existing one, so the uniqueness is
 #: the store's own and not a caller's convention.
 BRANCH_INDEX_DDL = (
-    "CREATE UNIQUE INDEX IF NOT EXISTS runs_branch ON runs (branch)"
+    "CREATE UNIQUE INDEX IF NOT EXISTS runs_branch ON runs (branch, COALESCE(checkout, ''))"
     " WHERE branch IS NOT NULL"
 )
 
@@ -804,6 +804,13 @@ class Store:
             for column in BRANCH_COLUMNS:
                 if column not in present:
                     self.db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
+            # `R-OG-88.3`: one branch carries one run **per checkout**, so two projects may each
+            # have a `task/<slug>` of the same name; a store that still carries the earlier index
+            # (on the branch alone) gets the new one.
+            old = self.db.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'runs_branch'").fetchone()
+            if old is not None and "checkout" not in (old[0] or ""):
+                self.db.execute("DROP INDEX runs_branch")
             self.db.execute(BRANCH_INDEX_DDL)
             self.db.execute("COMMIT")
         except WorkflowError:
@@ -1108,7 +1115,7 @@ class Store:
                      for ordinal, (name, args) in enumerate(steps)],
                 )
         except sqlite3.IntegrityError as exc:
-            if "runs.branch" in str(exc):
+            if "runs.branch" in str(exc) or "index 'runs_branch'" in str(exc):
                 raise WorkflowError(
                     "A run already records this branch; one branch carries one run."
                 ) from exc
@@ -1591,14 +1598,21 @@ class Store:
         with self.write():
             self.db.execute("UPDATE runs SET delivery_error = NULL WHERE id = ?", (run_id,))
 
-    def run_id_by_branch(self, branch):
+    def run_id_by_branch(self, branch, checkout=None):
         """The id of the run that records this branch, or ``None`` (`R-OG-21.1`).
 
         The manual `deliver` command uses it to mark and clear the delivery
-        error of the run whose task branch this checkout is on.
+        error of the run whose task branch this checkout is on. With ``checkout``
+        only a run of that checkout (or one that recorded none) answers, so a
+        same-named branch of another project is never taken for it (`R-OG-88.3`).
         """
 
-        row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        if checkout is None:
+            row = self.db.execute("SELECT id FROM runs WHERE branch = ?", (branch,)).fetchone()
+        else:
+            row = self.db.execute(
+                "SELECT id FROM runs WHERE branch = ? AND (checkout = ? OR checkout IS NULL)",
+                (branch, str(checkout))).fetchone()
         return row[0] if row else None
 
     def resume(self, run_id):

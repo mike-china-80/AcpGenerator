@@ -40,7 +40,7 @@ ASSETS = REPO_ROOT / "orchestration" / "web" / "assets"
 #: blocker, creation time and duration (written in hours, minutes and seconds, so the key is
 #: `duration_text`) and its `Mark failed` action (R-OG-57.1); kind, phase and model left the row.
 RUN_ROW_FIELDS = {"state": ("state",), "created": ("created",), "request": ("request",),
-                  "kind": ("kind",),
+                  "kind": ("kind",), "project": ("project",),  # v2.9.8 (R-OG-88.3)
                   "step": ("step",), "agent": ("agent",), "blocker": ("blocker",),
                   "duration": ("duration_text",), "action": ("state",)}
 STEP_ROW_FIELDS = {

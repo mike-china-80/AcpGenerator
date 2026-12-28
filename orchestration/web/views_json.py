@@ -367,6 +367,14 @@ def _merge_state(states):
     return "idle"
 
 
+def project_label(run):
+    """The project a run belongs to as the list and the page name it (`R-OG-88.3`)."""
+
+    from .. import projects
+
+    return mask(projects.label(run["project"] if "project" in run.keys() else None))
+
+
 def run_facts(store, run):
     """What one run's row of the overview shows, all of it read from the store (`R-OG-48.1`).
 
@@ -394,6 +402,8 @@ def run_facts(store, run):
     return {
         "id": run["id"], "kind": run["kind"], "phase": views.phase_label(run["phase"]),
         "created": run["created"], "state": state, "steps": steps,
+        # `R-OG-88.3`: the project each run belongs to, by folder name only.
+        "project": project_label(run),
         "request": _excerpt(mask(run["request"])),
         "agent": agent or NOT_RECORDED_WORD,
         "model": model or (MODEL_NOT_REPORTED if agent else NOT_RECORDED_WORD),
@@ -652,6 +662,7 @@ def runs_data(store, provider=None):
     for run, fact in pairs:
         rows.append(_row(run, RUN_FIELDS) | {
             "phase": fact["phase"],
+            "project": fact["project"],
             "state": fact["state"],
             "request": fact["request"],
             "step": fact["step"],
@@ -743,6 +754,7 @@ def run_detail(store, run_id):
                       if state == views.WAITING_STATE else None),
         # `R-OG-85.2`: the masked git message, the waiting commit and the retry command.
         "delivery": views.delivery_failure(run) if state == views.DELIVERY_FAILED_STATE else None,
+        "project": project_label(run),
         "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
         "steps": steps,

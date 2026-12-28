@@ -158,6 +158,8 @@
     request: function (run) { return run.request; },
     agent: function (run) { return run.agent; },
     kind: function (run) { return run.kind; },
+    /* `R-OG-88.3`: the project each run belongs to. */
+    project: function (run) { return run.project; },
     state: function (run) { return run.state; },
     step: function (run) { return run.step; },
     /* `blocker` is plain text unless the run has open questions, whose link `patchRunExtras`
@@ -277,6 +279,12 @@
     var kind = element("span", "unit");
     kind.setAttribute("data-field", "kind");
     first.appendChild(kind);
+    first.appendChild(document.createTextNode(" "));
+    var project = element("span", "unit", "project ");
+    var projectName = element("span", "");
+    projectName.setAttribute("data-field", "project");
+    project.appendChild(projectName);
+    first.appendChild(project);
     row.appendChild(first);
     fieldCells(row, ["request", "step", "agent", "blocker", "created", "duration", "action"]);
     Object.keys(RUN_LABELS).forEach(function (name) {

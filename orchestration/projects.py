@@ -168,6 +168,8 @@ def check_repository(path):
         raise WorkflowError(f"The project path is not the top of a git repository: {path.name}.")
     if not _ok(_git(path, "remote", "get-url", "origin")):
         raise WorkflowError(f"The project has no origin remote: {path.name}.")
+    if not _ok(_git(path, "symbolic-ref", "-q", "HEAD")):
+        raise WorkflowError(f"The project is on a detached HEAD; check out its default branch: {path.name}.")
     status = _git(path, "status", "--porcelain")
     if not _ok(status) or status.stdout.strip():
         raise WorkflowError(f"The project working tree is not clean: {path.name}.")
@@ -284,6 +286,44 @@ def role_profile(console_root, project_path, role):
     """The profile of ``role``: ``agents/<role>.md`` of the project or of the console."""
 
     return profile_source(console_root, project_path, Path(PROFILE_DIRECTORY) / f"{role}.md")
+
+
+def label(project_path):
+    """How a run names its project in the list and on its page (`R-OG-88.3`): the folder name.
+
+    The console's own checkout is ``the console's own checkout``. Only the last path component
+    is shown, so no absolute path of this machine reaches a page.
+    """
+
+    if not project_path:
+        return "the console's own checkout"
+    name = re.split(r"[\\/]", str(project_path).rstrip("\\/"))[-1]
+    return name or "the console's own checkout"
+
+
+def profile_section(console_root, project_path):
+    """The prompt section that points a run on a target project at the console's profiles (`R-OG-88.2`).
+
+    A project without `AGENTS.md` or `agents/` has nothing for "follow AGENTS.md from the current
+    worktree" to name, which failed the first run on another project at its plan. The section names
+    the exact absolute path of `AGENTS.md` and of every role profile, the project's own copy when it
+    carries one (`R-OG-24.4`) and the console's otherwise, and says they are read, never copied into
+    the project (`R-OG-24.8`).
+    """
+
+    console = Path(console_root)
+    agents, source = profile_source(console, project_path, CONSOLE_PROFILE_FILE)
+    rows = [f"- AGENTS.md: {agents} ({source})"]
+    directory = console / PROFILE_DIRECTORY
+    roles = sorted(path.stem for path in directory.glob("*.md")) if directory.is_dir() else []
+    for role in roles:
+        path, where = role_profile(console, project_path, role)
+        rows.append(f"- agents/{role}.md: {path} ({where})")
+    return (
+        f"This run works on the target project {label(project_path)}. Its working tree may carry no AGENTS.md "
+        "and no agents/ folder: read the profiles at these exact paths instead of from the current "
+        "worktree, give each subagent the path of its role, and never copy, create or commit them in the "
+        "project.\n" + "\n".join(rows))
 
 
 def read_version(project_path):
