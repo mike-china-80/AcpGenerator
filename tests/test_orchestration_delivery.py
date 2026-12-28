@@ -533,10 +533,12 @@ class GitChildEnvironmentTests(unittest.TestCase):
         with mock.patch.object(os, "name", "nt"):
             environment = delivery.git_environment(source)
         self.assertEqual(environment["HOME"], "C:\\Users\\operator")
-        self.assertNotIn("USERPROFILE", environment)
+        # v2.9.8 (R-OG-85.1): USERPROFILE itself now joins the Windows child.
+        self.assertEqual(environment["USERPROFILE"], "C:\\Users\\operator")
         self.assertNotIn("GITHUB_TOKEN", environment)
         self.assertLessEqual(
-            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+            set(environment),
+            set(delivery.LAUNCH_ENV_KEYS) | set(delivery.GIT_WINDOWS_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"},
         )
 
     def test_home_derivation_falls_back_to_homedrive_and_homopath(self):

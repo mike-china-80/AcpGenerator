@@ -73,6 +73,14 @@ GIT_COMMAND_FAILED = "E-DELIVERY-GIT-COMMAND"
 #: child gets the console's own allowlist (`R-OG-11.3`, `L13`) plus this marker -
 #: never the process environment, which carries the operator's tokens.
 GIT_TERMINAL_PROMPT = "0"
+#: `R-OG-85.1`: the only variables a Windows git child receives beyond the closed
+#: allowlist. Measured with `git push --dry-run origin main` and the v2.9.7
+#: environment (fails): `USERPROFILE` alone, `TEMP` alone or `TMP` alone makes the
+#: push reach the remote; `LOCALAPPDATA`, `APPDATA` or `ProgramData` alone change
+#: nothing, so they stay out. Without a profile and a temporary folder Git
+#: Credential Manager fell back to `C:\Windows\system-commandline-sentinel-files`.
+#: None of these is a secret; the tuple is closed and never widened by a caller.
+GIT_WINDOWS_ENV_KEYS = ("USERPROFILE", "TEMP", "TMP")
 
 
 def _windows_home(source):
@@ -108,7 +116,12 @@ def git_environment(environ=None):
     Username for 'https://github.com'" because the child had no home and
     therefore no credential helper. `GIT_TERMINAL_PROMPT=0` disables only the
     interactive prompt, not the credential helper, which is what should
-    authenticate the push.
+    authenticate the push. `R-OG-85.1`: the v2.9.7 child still failed with
+    "Access to the path 'C:\\Windows\\system-commandline-sentinel-files' is
+    denied", because the credential manager had neither a profile nor a
+    temporary folder; on Windows only, `USERPROFILE`, `TEMP` and `TMP`
+    (`GIT_WINDOWS_ENV_KEYS`, each non-secret, copied from the process
+    environment) join the child.
     """
 
     source = os.environ if environ is None else environ
@@ -117,6 +130,10 @@ def git_environment(environ=None):
         home = _windows_home(source)
         if home:
             environment["HOME"] = home
+    if os.name == "nt":
+        for name in GIT_WINDOWS_ENV_KEYS:
+            if source.get(name):
+                environment[name] = source[name]
     environment["GIT_TERMINAL_PROMPT"] = GIT_TERMINAL_PROMPT
     return environment
 
