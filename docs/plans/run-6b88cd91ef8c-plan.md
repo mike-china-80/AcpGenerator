@@ -153,7 +153,12 @@ Phase `dev`. Branch `task/v2.9.8-6b88cd91ef8c`. This review was read-only becaus
 
 ## Tasks
 
-```acp-tasks
+> Operator ruling (implement runs serial): the console refuses every declared task that owns a path under
+> `orchestration/` (D-8), so the task block below is kept as a plan of work only (fence `json`, not `acp-tasks`).
+> The implement step is one Project Lead turn that does the work in the order of the block, writing code on the task
+> branch and committing after each task.
+
+```json
 [
  {"id":"T0-spec","depends_on":[],"files":["spec/orchestrator_gui.md","spec/orchestrator_gui.fr.md","docs/tasks/v2.9.8-spec.md"]},
  {"id":"T1-git-env","depends_on":["T0-spec"],"files":["tests/test_delivery_git_env.py","docs/tasks/v2.9.8-git-env.md"]},
