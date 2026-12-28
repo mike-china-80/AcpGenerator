@@ -1877,6 +1877,66 @@ class Store:
         )
         self.db.execute("UPDATE runs SET paused = 0 WHERE id = ?", (run_id,))
 
+    #: `R-OG-91.2`: the only step statuses whose agent and model may change. A step
+    #: that is running, passed or uncertain keeps the pair it ran with.
+    CHOICE_CHANGE_STATUSES = ("failed", "pending")
+    CHOICE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,127}$")
+
+    def set_step_choice_in_transaction(self, run_id, name, agent, model):
+        """Change a step's agent and model **inside the caller's** transaction (`R-OG-91.1`).
+
+        Allowed only for a step that is failed or pending (a stopped run's step is
+        one of those) and never while an attempt of it runs (`R-OG-91.2`); every
+        refusal is one sentence and changes nothing. ``agent`` or ``model`` may be
+        ``None`` to keep the recorded one. Returns ``(old, new)`` as ``(agent, model)``
+        pairs. The caller writes the audit row.
+        """
+
+        from .backends import AGENT_KINDS  # lazy: backends imports this module's neighbours
+
+        self.run(run_id)
+        step = next((row for row in self.steps(run_id) if row["name"] == name), None)
+        if step is None or name == "approval":
+            raise WorkflowError("Unknown step: this step has no agent and model to change.")
+        if agent is None and model is None:
+            raise WorkflowError("Give --agent, --model or both.")
+        if agent is not None and agent not in AGENT_KINDS:
+            raise WorkflowError(f"Unknown agent {agent}; choose one of " + ", ".join(AGENT_KINDS) + ".")
+        if model is not None and not self.CHOICE_MODEL_RE.match(model):
+            raise WorkflowError("The model name is not valid: letters, digits and . _ : / @ + - only.")
+        live = self.db.execute(
+            "SELECT 1 FROM attempts WHERE run_id = ? AND step = ? AND status = 'running'",
+            (run_id, name)).fetchone()
+        if step["status"] == "running" or live is not None:
+            raise WorkflowError(f"The step {name} is running; stop the run before changing its agent and model.")
+        if step["status"] not in self.CHOICE_CHANGE_STATUSES:
+            raise WorkflowError(
+                f"The step {name} is {step['status']}; only a failed, stopped or pending step can change "
+                "its agent and model.")
+        old = (step["agent"], step["model"])
+        new = (agent if agent is not None else old[0], model if model is not None else old[1])
+        self.db.execute("UPDATE steps SET agent = ?, model = ? WHERE run_id = ? AND name = ?",
+                        (new[0], new[1], run_id, name))
+        return old, new
+
+    @staticmethod
+    def choice_outcome(step, old, new):
+        """The audit outcome of a change: the step and both pairs, never a secret."""
+
+        def pair(value):
+            return f"{value[0] or 'none'}/{value[1] or 'none'}"
+
+        return f"ok: {step} {pair(old)} -> {pair(new)}"
+
+    def set_step_choice(self, run_id, name, agent, model, actor="cli"):
+        """:meth:`set_step_choice_in_transaction` plus its audit row, as one transaction."""
+
+        with self.write():
+            old, new = self.set_step_choice_in_transaction(run_id, name, agent, model)
+            self.audit(action="control:choose", outcome=self.choice_outcome(name, old, new),
+                       run_id=run_id, actor=actor)
+        return old, new
+
     def running_attempt_ids(self):
         return {row["id"] for row in self.db.execute(
             "SELECT id FROM attempts WHERE status = 'running'"

@@ -1095,6 +1095,18 @@
     if (pending.verb === "test" && button.getAttribute("data-client")) {
       text(copy, "Test provider " + pending.name + "?" + (button.getAttribute("data-command")
         ? " An update installs the latest version of its client on this machine." : ""));
+    } else if (pending.verb === "choose") {
+      /* `R-OG-91.1`: the confirmation names the step, the pair it has and the pair it will have. */
+      var chosenStep = document.getElementById("choose-step");
+      var chosenAgent = document.getElementById("choose-agent");
+      var chosenModel = document.getElementById("choose-model");
+      var option = chosenStep ? chosenStep.options[chosenStep.selectedIndex] : null;
+      pending.step = chosenStep ? chosenStep.value : "";
+      pending.agent = chosenAgent ? chosenAgent.value : "";
+      pending.model = chosenModel ? chosenModel.value.trim() : "";
+      text(copy, "Confirm changing step " + pending.step + " of run " + pending.run + " from " +
+        (option ? option.getAttribute("data-pair") : "its recorded pair") + " to " + pending.agent +
+        " \u00b7 " + (pending.model || "the model it has") + "? The change is audited.");
     } else if (pending.verb === "fail") {
       /* `R-OG-57.1`: the confirmation names the run. */
       text(copy, "Confirm marking run " + pending.run + " as failed? Its open questions are " +
@@ -1743,6 +1755,10 @@
     if (pending.step) {
       body.step = pending.step;
     }
+    if (pending.verb === "choose") {
+      body.agent = pending.agent;
+      body.model = pending.model;
+    }
     if (pending.verb === "answer" || pending.verb === "unanswer") {
       body.attempt = parseInt(pending.attempt, 10);
       body.ordinal = parseInt(pending.ordinal, 10);
@@ -1767,7 +1783,7 @@
         if (reply.code === "ok") {
           reportAction(verb + " on run " + run + ": ok.");
           /* `R-OG-20.5`: the counts, the list and the buttons follow without a manual reload. */
-          if (verb === "answer" || verb === "unanswer") {
+          if (verb === "answer" || verb === "unanswer" || verb === "choose") {
             window.location.reload();
           } else {
             refresh();

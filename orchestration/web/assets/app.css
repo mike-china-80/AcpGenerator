@@ -2105,3 +2105,18 @@ table.models .chip { white-space: normal; }
     color: var(--ink-muted, var(--ink));
   }
 }
+
+/* R-OG-91.1: the panel that changes the agent and model of a failed or pending step. */
+.choice-panel {
+  margin-block-start: var(--sp-4);
+  border: 1px solid var(--line, currentColor);
+  border-radius: 6px;
+  padding: var(--sp-3, 0.75rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2, 0.5rem);
+  align-items: center;
+}
+.choice-panel legend { font-weight: 600; padding-inline: 0.25rem; }
+.choice-panel p { flex-basis: 100%; margin: 0; }
+.choice-panel input[type="text"] { min-width: 12rem; flex: 1 1 12rem; }

@@ -137,7 +137,7 @@ ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalog
            "project")
 
 #: The verbs run control admits (`R-OG-14.3`, and `fail` of `R-OG-57`).
-CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer")
+CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer", "choose")
 #: The verbs that name one question of the run instead of a step (`R-OG-56.1`).
 ANSWER_VERBS = ("answer", "unanswer")
 
@@ -764,6 +764,27 @@ def run_control(root, request):
             return {"code": BAD_REQUEST, "reason": "An answer names a question by its attempt and ordinal."}
         question = (attempt, ordinal)
         step = f"{attempt}/{ordinal}"
+    if verb == "choose":
+        # `R-OG-91.1`: change a step's agent and model; no token, one transaction, one audit row.
+        agent, model = request.get("agent"), request.get("model")
+        if not isinstance(step, str) or not step or not (isinstance(agent, str) or isinstance(model, str)):
+            return {"code": BAD_REQUEST, "reason": "choose needs a step and an agent or a model."}
+        store = Store(Path(root))
+        try:
+            try:
+                store.run(run_id)
+            except WorkflowError:
+                return {"code": UNKNOWN_RUN, "reason": "Unknown run."}
+            try:
+                with store.lock(run_id):
+                    old, new = store.set_step_choice(
+                        run_id, step, agent or None, model or None, actor="web")
+            except WorkflowError as exc:
+                return {"code": DECLINED, "reason": str(exc)}
+            return {"code": OK, "action": verb, "run": run_id, "step": step,
+                    "old": list(old), "new": list(new)}
+        finally:
+            store.close()
     if verb == "retry":
         if not isinstance(step, str) or not step:
             return {"code": BAD_REQUEST, "reason": "retry needs a step."}

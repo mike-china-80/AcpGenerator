@@ -1365,7 +1365,42 @@ def render_control_block(run_id, steps, state=None):
         "<p>Nothing changes until you confirm. Every action goes through the host-side "
         "write service.</p>"
         + "\n".join(buttons)
+        + choice_panel(run_id, steps, route)
         + dialog_block()
+    )
+
+
+def choice_panel(run_id, steps, route):
+    """`R-OG-91.1`: change the agent and model of a failed or pending step, behind a confirmation.
+
+    Only steps `Store.CHOICE_CHANGE_STATUSES` allows are offered, so a running or passed
+    step never appears; the server refuses them anyway. The confirmation names the old
+    and the new pair (`app.js`).
+    """
+
+    options = [step for step in steps if step["status"] in ("failed", "pending") and step["name"] != "approval"]
+    if not options:
+        return ""
+    rows = "".join(
+        f'<option value="{_escape(step["name"])}" '
+        f'data-pair="{_escape(pair_words(step.get("agent") or "none", step.get("model") or ""))}">'
+        f'{_escape(step["name"])} ({_escape(step["status"])})</option>'
+        for step in options)
+    agents = "".join(f'<option value="{_escape(kind)}">{_escape(kind)}</option>' for kind in AGENT_KINDS)
+    return (
+        '<fieldset class="choice-panel" data-choice-panel>'
+        "<legend>Change the agent and model of a step</legend>"
+        "<p>Only a failed or pending step can change, never one that is running. The change is audited.</p>"
+        '<label for="choose-step">Step</label> '
+        f'<select id="choose-step">{rows}</select> '
+        '<label for="choose-agent">Agent</label> '
+        f'<select id="choose-agent">{agents}</select> '
+        '<label for="choose-model">Model</label> '
+        '<input id="choose-model" type="text" maxlength="128" autocomplete="off" '
+        'placeholder="model name (empty keeps the current one)"> '
+        f'<button type="button" class="action" data-action="choose" data-run="{_escape(run_id)}" '
+        f'data-route="{_escape(route)}">Change agent and model</button>'
+        "</fieldset>"
     )
 
 

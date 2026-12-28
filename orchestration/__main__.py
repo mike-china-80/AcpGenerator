@@ -236,6 +236,13 @@ def parser():
                 "--acknowledge-uncertain", action="store_true",
                 help="Confirm that any partial effects have been checked before retrying.",
             )
+            command.add_argument(
+                "--agent", default=None, metavar="AGENT",
+                help="Run the step with this agent from now on (R-OG-91); a failed, stopped or "
+                     "pending step only, never one that is running; audited.")
+            command.add_argument(
+                "--model", default=None, metavar="MODEL",
+                help="Run the step with this model from now on (R-OG-91); see --agent.")
         if name == "status":
             command.add_argument("--watch", action="store_true")
         if name in ("start", "resume", "retry"):
@@ -1092,7 +1099,23 @@ def _drive_steps(store, workspace, args):
         if args.action == "resume":
             store.resume(run_id)
         elif args.action == "retry":
-            store.retry(run_id, args.step, args.acknowledge_uncertain)
+            if getattr(args, "agent", None) or getattr(args, "model", None):
+                # `R-OG-91.1`: the change and its audit row land first, and a refusal
+                # leaves the step and the run exactly as they were.
+                old, new = store.set_step_choice(
+                    run_id, args.step, args.agent, args.model, actor="cli")
+                print(f"step {args.step}: {old[0] or 'none'} · {old[1] or 'none'} -> "
+                      f"{new[0] or 'none'} · {new[1] or 'none'} (audited).", flush=True)
+                current_step = next(
+                    (row for row in store.steps(run_id) if row["name"] == args.step), None)
+                if current_step is not None and current_step["status"] == "pending":
+                    # A pending step needs no retry, only a run that is not stopped.
+                    if store.run(run_id)["paused"]:
+                        store.resume(run_id)
+                else:
+                    store.retry(run_id, args.step, args.acknowledge_uncertain)
+            else:
+                store.retry(run_id, args.step, args.acknowledge_uncertain)
         elif getattr(args, "max_retries", 0):
             current = store.current(run_id)
             if current is not None and current["status"] in ("failed", "uncertain"):
