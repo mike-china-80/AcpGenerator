@@ -1493,7 +1493,10 @@ def reading_summary(reading, slug):
         "cli_version": mask(version) if isinstance(version, str) and version else NOT_REPORTED,
         "source": mask(reading.get("source") or ""),
         "read_at": mask(reading.get("read_at") or ""),
-        "reason": "" if (windows or notices) else NO_READING,
+        # `R-OG-89.1`: never empty - the client's own stored reason, else its first notice,
+        # else the sentence that nothing was recorded. A reading with windows needs none.
+        "reason": "" if windows else (
+            mask(reading.get("reason") or "") or (notices[0] if notices else NO_READING)),
         "plan": mask(reading.get("plan") or ""),
         "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
@@ -1503,6 +1506,52 @@ def reading_summary(reading, slug):
 #: The three clients this console drives itself; an agent outside the map shows
 #: `usage not reported`.
 AGENT_PROVIDER = {"claude": "anthropic", "vibe": "mistral", "codex": "openai", "agy": "google"}
+#: How a provider's client is named in a reason (`R-OG-89.1`).
+AGENT_NAME = {"anthropic": "Claude", "mistral": "Vibe", "openai": "Codex", "google": "Antigravity"}
+#: `R-OG-89.1`: the agents whose client truly reports no usage, with the reason. Ollama runs
+#: its models on this machine and publishes no allowance; the sentence is the same on the
+#: Launch page and the Providers page.
+NO_USAGE_REASON = "this client reports no usage"
+NO_USAGE_CLIENTS = {"ollama": NO_USAGE_REASON + ": Ollama runs models on this machine and has no allowance."}
+UNREADABLE_USAGE = "The stored usage reading could not be read."
+
+
+def usage_reason(summary):
+    """The one sentence both pages print when a provider has no window to draw (`R-OG-89.1`)."""
+
+    return (summary.get("reason") if isinstance(summary, dict) else "") or NO_READING
+
+
+def usage_state(name, readings):
+    """What one agent's usage is: a value or a reason, never empty (`R-OG-89.1`).
+
+    ``name`` is an agent of the launch window (`claude`, `vibe`, `codex`, `agy`, `ollama`) or a
+    provider id of the Providers page; ``readings`` maps a provider id to its stored reading.
+    The Launch page and the Providers page both draw their no-window sentence from here, so the
+    two cannot disagree. Returns ``{"name", "provider", "kind", "text", "window", "value"}``
+    where ``kind`` is ``"value"`` (a window was read) or ``"reason"`` (the sentence says why not):
+    a client that reports none, no reading yet, the client's own refusal, or an unreadable file.
+    """
+
+    provider = AGENT_PROVIDER.get(name) or (name if name in AGENT_NAME else None)
+    state = {"name": name, "provider": provider, "kind": "reason", "text": "", "window": None, "value": None}
+    if provider is None:
+        state["text"] = NO_USAGE_CLIENTS.get(name, NO_USAGE_REASON + ".")
+        return state
+    reading = (readings or {}).get(provider)
+    if reading is not None and not isinstance(reading, dict):
+        state["text"] = UNREADABLE_USAGE
+        return state
+    summary = reading_summary(reading, provider)
+    best = most_consumed_window(summary)
+    if best is None:
+        state["text"] = usage_reason(summary)
+        return state
+    window, value = best
+    state.update(kind="value", window=window, value=value,
+                 text=f"{window['name']}: {window['percent']}% used" if window["percent"] is not None
+                 else f"{window['name']}: exhausted")
+    return state
 
 
 def _installed_local_models():

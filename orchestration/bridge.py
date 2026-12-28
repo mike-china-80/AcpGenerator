@@ -1579,7 +1579,7 @@ def parse_codex(reply):
 
     result = reply.get("result") if isinstance(reply, dict) else None
     if not isinstance(result, dict):
-        return {"windows": [], "notices": []}
+        return {"windows": [], "notices": [], "reason": "Codex's app server answered something unreadable."}
     limits = result.get("rateLimitsByLimitId")
     if not isinstance(limits, dict) or not limits:
         single = result.get("rateLimits")
@@ -1607,6 +1607,8 @@ def parse_codex(reply):
                 "exhausted": False,
                 "refused": "",
             })
+    if not windows:
+        return {"windows": [], "notices": [], "reason": "Codex's app server reported no rate limit."}
     return {"windows": windows, "notices": []}
 
 
@@ -1630,7 +1632,8 @@ def parse_vibe(reply):
         return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."], **stated}
     used = budget.get("usagePercentage")
     if isinstance(used, bool) or not isinstance(used, (int, float)):
-        return {"windows": [], "notices": [], **stated}
+        return {"windows": [], "notices": [], **stated,
+                "reason": "Vibe's app server reported a budget with no usage percentage."}
     reset = budget.get("resetAt")
     return {"windows": [{
         "name": "Monthly allowance",
@@ -1657,6 +1660,10 @@ class _RpcChild:
         self.lines = queue.Queue()
         self.child = None
         self.next_id = 0
+        #: `R-OG-89.1`: why the last call answered nothing - the server's own error
+        #: (its code and message), or ``None`` for a timeout or a closed pipe - so a
+        #: reading that comes back empty can say why instead of saying nothing.
+        self.last_error = None
         spawn = subprocess.Popen if spawn is None else spawn
         try:
             self.child = spawn(
@@ -1733,7 +1740,11 @@ class _RpcChild:
             except ValueError:
                 continue
             if isinstance(reply, dict) and reply.get("id") == self.next_id:
-                return None if "error" in reply else reply
+                if "error" in reply:
+                    error = reply.get("error")
+                    self.last_error = error if isinstance(error, dict) else {"message": str(error)}
+                    return None
+                return reply
 
     def close(self):
         child, self.child = self.child, None
@@ -1762,25 +1773,44 @@ def _rpc_reading(slug, spawn=None, timeout=RPC_TIMEOUT_SECONDS, resolve=None):
 
     command = PROVIDER_STATUS_COMMANDS[slug]
     executable = (resolve or spawnable_executable)(command[0])
+    name = views_json.AGENT_NAME.get(slug, slug)
     if not executable:
-        return None
+        return {"windows": [], "notices": [], "reason": f"{command[0]} is not installed on this machine."}
     child = _RpcChild([executable] + list(command[1:]), spawn, timeout)
+
+    def refused(step):
+        """The reason one app-server call gave no answer: its own error, or silence."""
+
+        error = child.last_error
+        if error:
+            code = error.get("code")
+            message = str(error.get("message") or "")
+            say = f"{name}'s app server refused the usage read at {step}"
+            say += f" ({code})" if code else ""
+            return {"windows": [], "notices": [],
+                    "reason": (say + (": " + message if message else "") + ".")[:300]}
+        return {"windows": [], "notices": [],
+                "reason": f"{name}'s app server gave no answer to {step} in time."}
+
     try:
         if not child.alive:
-            return None
+            return {"windows": [], "notices": [],
+                    "reason": f"{command[0]} could not be started on this machine."}
         if child.call("initialize", {"clientInfo": RPC_CLIENT}) is None:
-            return None
+            return refused("initialize")
         child.notify("initialized", {})
         if slug == "openai":
-            return parse_codex(child.call("account/rateLimits/read"))
+            reply = child.call("account/rateLimits/read")
+            return parse_codex(reply) if reply is not None else refused("account/rateLimits/read")
         started = child.call("session/start", {
             "kind": "ephemeral", "agentConfig": {"cwd": tempfile.gettempdir()},
         })
         try:
             session = started["result"]["state"]["session"]["id"]
         except (KeyError, TypeError):
-            return None
-        return parse_vibe(child.call("account/read", {"sessionId": session}))
+            return refused("session/start")
+        reply = child.call("account/read", {"sessionId": session})
+        return parse_vibe(reply) if reply is not None else refused("account/read")
     finally:
         child.close()
 
@@ -2037,8 +2067,7 @@ def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None, 
     if form == UNREADABLE_FORM:
         return {"windows": [], "notices": []}
     if form in ("codex", "vibe"):
-        reading = _rpc_reading(slug, spawn=spawn, resolve=resolve)
-        return reading if reading is not None else {"windows": [], "notices": []}
+        return _rpc_reading(slug, spawn=spawn, resolve=resolve)
     output = _cli_child(
         slug, PROVIDER_STATUS_COMMANDS[slug][1:], spawn=spawn, timeout=timeout,
         resolve=resolve,
@@ -2112,7 +2141,8 @@ def usage_reading(slug, spawn=None, home=None, interface=None,
         "windows": [],
         "notices": status["notices"],
         "cli_version": version,
-        "reason": REFUSAL_NO_READING,
+        # `R-OG-89.1`: the client's own reason when it gave one, never an empty usage.
+        "reason": status.get("reason") or REFUSAL_NO_READING,
         **account,
     }
 

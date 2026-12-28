@@ -2437,19 +2437,18 @@ def agent_usage_panel(agents, readings):
 
     The most consumed window of the agent's stored reading, drawn as every other usage
     is: its percentage in text, the bar and the reset. At or above 80 percent the line
-    carries a warning in text; the launch stays possible. An agent with no reading says
-    `usage not reported` and draws no bar. A load of this page starts no child.
+    carries a warning in text; the launch stays possible. An agent with no window says why
+    (`R-OG-89.1`, `views_json.usage_state`): never an empty usage and no bare `usage not
+    reported`. A load of this page starts no child.
     """
 
     items = []
     for name, _available, _reason in agents:
-        slug = views_json.AGENT_PROVIDER.get(name)
-        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
-        best = views_json.most_consumed_window(summary) if summary else None
-        if best is None:
-            body = '<span class="usage-none">usage not reported</span>'
+        state = views_json.usage_state(name, readings)
+        if state["kind"] == "reason":
+            body = f'<span class="usage-none" data-usage-sentence>{_escape(state["text"])}</span>'
         else:
-            window, value = best
+            window, value = state["window"], state["value"]
             body = usage_window_line(window)
             if value >= views_json.USAGE_WARNING_PERCENT:
                 body += ('<span class="usage-warning"> Warning: at or above 80 percent of '
@@ -2503,8 +2502,9 @@ def usage_block(card, service, update=None, record=None):
     lines = [f'<div class="usage-windows" data-usage-windows="{_escape(card["id"])}">']
     for window in usage["windows"]:
         lines.append(usage_window_line(window))
-    if not usage["windows"] and usage["reason"]:
-        lines.append(f'<p class="usage-none">{_escape(usage["reason"])}</p>')
+    if not usage["windows"]:
+        # `R-OG-89.1`: the sentence the Launch page prints for the same reading.
+        lines.append(f'<p class="usage-none" data-usage-sentence>{_escape(views_json.usage_reason(usage))}</p>')
     notes = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
     if usage["windows"]:
         notes.append(
@@ -2878,6 +2878,8 @@ def _render_ollama(card, gate, authority, verdict):
         + reason
         + f"<p>Ollama version {_escape(card['version'])}.</p>"
         f"<p>Image {_escape(card['image'])}, GPU {_escape(card['gpu'])}.</p>"
+        f'<p class="usage-none" data-usage-sentence data-agent-usage="ollama">Usage: '
+        f'{_escape(views_json.usage_state("ollama", {})["text"])}</p>'
         f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
         "on loopback only: Ollama has no authentication.</p>"
         '<p><button type="button" data-action="stop" data-scope="model" '

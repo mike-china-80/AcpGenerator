@@ -233,9 +233,10 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("Warning: at or above 80 percent", line)
         self.assertNotIn('value="vibe" disabled', body)
 
-    def test_an_agent_with_no_reading_shows_usage_not_reported(self):
+    def test_an_agent_with_no_reading_says_why_not_bare_usage_not_reported(self):
         line = self.agent_line(self.page(), "codex")
-        self.assertIn("usage not reported", line)
+        self.assertIn("No usage reading recorded for this provider.", line)  # R-OG-89.1: a reason
+        self.assertNotIn("usage not reported", line)
         self.assertNotIn("% used", line)
         self.assertNotIn("<meter", line)
 
