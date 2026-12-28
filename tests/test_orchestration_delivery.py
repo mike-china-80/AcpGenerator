@@ -516,7 +516,7 @@ class GitChildEnvironmentTests(unittest.TestCase):
         with mock.patch.dict(os.environ, planted):
             environment = delivery.git_environment()
         self.assertLessEqual(
-            set(environment), set(delivery.LAUNCH_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}
+            set(environment), set(delivery.LAUNCH_ENV_KEYS) | set(delivery.GIT_WINDOWS_ENV_KEYS) | {"GIT_TERMINAL_PROMPT"}  # R-OG-85.1: the three Windows profile variables, no credential
         )
         for name in planted:
             self.assertNotIn(name, environment)

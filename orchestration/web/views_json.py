@@ -1657,7 +1657,7 @@ def most_consumed_window(summary):
     """
 
     best = None
-    for window in summary.get("windows") or []:
+    for window in (summary or {}).get("windows") or []:
         value = 100 if window.get("exhausted") else window.get("percent")
         if not isinstance(value, int) or isinstance(value, bool):
             continue

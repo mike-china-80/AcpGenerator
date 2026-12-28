@@ -2162,7 +2162,8 @@ table.models .chip { white-space: normal; }
 .rp-node.rp-done .body { stroke: var(--ink); }
 .rp-node.rp-lit .body { stroke: var(--accent); stroke-width: 4; fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
 .rp-node:focus-visible .body { stroke: var(--focus); stroke-width: 4; }
-.rp-list tr.rp-lit { outline: 3px solid var(--accent); outline-offset: -3px; font-weight: 600; }
+.rp-list tr.rp-lit td { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); font-weight: 600; }
+.rp-list tr.rp-lit td:first-child { border-inline-start: 6px solid var(--accent); }
 .rp-list tr.rp-future { opacity: 0.7; }
 .rp-legend .swatch .glyph { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
 .rp-legend .swatch .mark { fill: none; stroke: var(--ink); stroke-width: 1.8; }

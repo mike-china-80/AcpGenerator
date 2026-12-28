@@ -290,7 +290,7 @@ class CodexFormTests(unittest.TestCase):
     def test_a_server_that_does_not_answer_states_no_window(self):
         result, stub = rpc_reading("openai", {"initialize": {"result": {}}})
         self.assertEqual(result["windows"], [])
-        self.assertEqual(result["reason"], bridge.REFUSAL_NO_READING)
+        self.assertEqual(result["reason"], "Codex's app server gave no answer to account/rateLimits/read in time.")  # R-OG-89.1: the reason names the call
 
     def test_a_missing_executable_spawns_nothing(self):
         stub = AppServerStub(self.ANSWERS)

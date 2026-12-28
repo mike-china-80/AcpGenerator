@@ -125,7 +125,7 @@ class Env:
         return False
 
 
-@unittest.skipUnless(POSIX, "not run on Windows: the stub agent is reached through a POSIX `vibe-acp` shim")
+@unittest.skipUnless(POSIX, "not run: the POSIX shell that runs the `vibe-acp` shim is not on the path of a Windows host")
 class EndToEndTests(unittest.TestCase):
     """Lines 1, 2, 3, 4 and 7 of the request, from the command line, and the web launch."""
 
@@ -257,6 +257,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(labels, ["projB", "projC"])
 
 
+@unittest.skipUnless(POSIX, "not run: the POSIX shell that runs the `vibe-acp` shim is not on the path of a Windows host")
 class RefusalTests(unittest.TestCase):
     """Line 5: a refusal is one clear line and changes nothing."""
 
@@ -344,7 +345,7 @@ class DefaultBranchAndPathTests(unittest.TestCase):
             resolved = delivery.resolve_integration_branch(project)
             self.assertEqual(resolved[0] if isinstance(resolved, tuple) else resolved, branch)
 
-    @unittest.skipUnless(POSIX and Path("/mnt/c").is_dir(), "not run: no /mnt/c here (a WSL path needs WSL)")
+    @unittest.skipUnless(POSIX and Path("/mnt/c").is_dir(), "not run: /mnt/c is not on the path of this host (a WSL path needs WSL)")
     def test_a_wsl_path_under_mnt_c_is_accepted(self):
         base = Path("/mnt/c") / f"acp-wsl-path-{os.getpid()}"
         base.mkdir()
@@ -355,7 +356,7 @@ class DefaultBranchAndPathTests(unittest.TestCase):
         self.assertEqual(env.cli("projects", "add", str(project))[0], 0)
         self.assertEqual(projects.resolve(env.console, str(project)), project)
 
-    @unittest.skipUnless(os.name == "nt", "not run: a Windows drive path (C:\\...) needs a Windows host")
+    @unittest.skipUnless(os.name == "nt", "not run: a Windows drive path (C:\\...) is not on the path of a non-Windows host")
     def test_a_windows_drive_path_is_accepted(self):
         env = Env(self)
         project, _bare = make_project(env.root, "win")

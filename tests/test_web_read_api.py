@@ -320,7 +320,7 @@ class NoSideEffectTests(unittest.TestCase):
         # added to `ROUTE_TABLE` reddens here instead of escaping the crawl. The
         # `v2.7.1` favicon row (`R-OG-34.5`) is one read added since, and the `v2.9.6` run
         # evidence page (`R-OG-77.5`) the other.
-        self.assertEqual(len(rows), 31, [row[0] for row in rows])
+        self.assertEqual(len(rows), 32, [row[0] for row in rows])  # + the v2.9.8 run timeline (R-OG-86.1)
         self.assertEqual(len(self.read_routes()), len(rows), "one path per read row")
         # The control: the crawl is derived, so a planted read row joins it and a
         # hand-written list would answer 23 here.
