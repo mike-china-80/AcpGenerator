@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.8` | 2026-12-28 | La demande de la version v2.9.8 : le processus git de la livraison reçoit les variables Windows dont git a besoin et un run dont la livraison a échoué se lit `completed, delivery failed` (R-OG-85), Lecture rejoue tout le run dans la vue 3D (R-OG-86), la page d'une étape pagine ses transcriptions côté serveur (R-OG-87), la console est prouvée sur un autre projet git (R-OG-88), l'utilisation n'est jamais affichée vide (R-OG-89), un plan ne donne jamais à une tâche un fichier que la console ne fusionne pas (R-OG-90), et l'agent et le modèle d'une étape qui n'a pas tourné se changent par une commande auditée (R-OG-91). Amende R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 et 83. |
 | `v2.9.7` | 2026-12-28 | La demande de la version v2.9.7 : le plan déclare ses tâches dans un bloc `acp-tasks` et plan-review rejette un plan à plusieurs increments qui ne déclare ni bloc ni fichier série partagé (R-OG-81), une délégation helper est étiquetée `helper (<type>)` au lieu de `unidentified` (R-OG-82), une livraison échouée marque le run `delivery failed` et affiche la commande de nouvelle tentative et le commit en attente (R-OG-83), et la vue 3D est une vraie scène WebGL2 avec la vue SVG en repli (R-OG-84). Amende R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 et 77. |
 | `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 et 73.2. La revue ajoute R-OG-73.9 : une étape qui n'écrit pas refuse toute demande de permission d'un client ACP. |
 | `v2.9.5` | 2026-12-17 | La demande de l'opérateur après la v2.9.4 : un modèle de l'Ollama de cette machine est un agent de la console, dans Consulter et dans les runs, et les actions de la page Ollama agissent sur les grands modèles (R-OG-73). |
@@ -2678,3 +2679,136 @@ perspective SVG, pas une scène 3D convaincante. Cette section amende R-OG-63.4 
 - R-OG-84.6 La vue SHALL être vérifiée dans un navigateur réel à 390, 1024 et 1440 px, clair et
   sombre, sans défilement latéral. *Check* : les captures d'écran aux trois largeurs sont lues et
   décrites dans la note de tâche.
+
+### 85. Le processus git de la livraison et l'état de livraison (R-OG-85)
+
+Source : demande de la version v2.9.8, point 1. Le processus v2.9.7 échouait encore sous Windows
+avec `Access to the path 'C:\Windows\system-commandline-sentinel-files' is denied` puis `could
+not read Username` : sans profil ni dossier temporaire, Git Credential Manager se rabattait sur
+`C:\Windows`. Mesuré avec `git push --dry-run origin main` et l'environnement v2.9.7 : échec ;
+ajouter `USERPROFILE` seul, `TEMP` seul ou `TMP` seul atteint le dépôt distant ; ajouter
+`LOCALAPPDATA`, `APPDATA` ou `ProgramData` seul ne change pas l'échec. Cette section amende
+R-OG-83.1.
+
+- R-OG-85.1 Sous Windows uniquement, le processus git de la livraison SHALL recevoir, en plus de la
+  liste fermée et de `GIT_TERMINAL_PROMPT=0`, exactement `USERPROFILE`, `TEMP` et `TMP`, copiés de
+  l'environnement du processus quand ils sont définis (le profil pour que l'assistant
+  d'identifiants trouve son dossier, le dossier temporaire pour qu'il ne se rabatte pas sur
+  `C:\Windows`). Il SHALL NE recevoir aucune autre variable, aucun jeton, aucun `GIT_ASKPASS` ni
+  chaîne de shell, et la liste SHALL rester fermée. *Check* : l'environnement du processus sous
+  Windows contient ces trois variables et rien d'autre au-delà de la liste ; un vrai
+  `git push --dry-run` vers un dépôt nu local n'affiche jamais `system-commandline-sentinel-files` ;
+  un vrai `git ls-remote origin` s'exécute quand le réseau est actif et est ignoré, en le disant,
+  quand il est coupé ; le test échoue sur l'environnement v2.9.7.
+- R-OG-85.2 Un run terminé dont la livraison a échoué SHALL se lire `completed, delivery failed`
+  (et non `completed`) dans la liste et sur la page du run, une étiquette posée sur l'état
+  `delivery failed` enregistré, sans nouvelle colonne, avec le message git en échec (masqué), le
+  commit en attente et la commande exacte pour réessayer. *Check* : un run semé montre l'étiquette
+  dans la liste et sur sa page.
+
+### 86. Lecture rejoue tout le run dans la vue 3D (R-OG-86)
+
+Source : demande de la version v2.9.8, point 2. Lecture ne montrait que la phase étudiée. Cette
+section amende R-OG-63.4 et R-OG-84.
+
+- R-OG-86.1 Lecture SHALL rejouer le run depuis les heures de début et de fin enregistrées des
+  tentatives et des délégations : les phases dans l'ordre, chaque étape éclairée pendant qu'elle
+  tourne, les étapes parallèles éclairées ensemble, les étapes séries l'une après l'autre, avec une
+  barre de temps, le temps écoulé, une vitesse (x1, x4, x16), pause, avance et retour d'une étape,
+  et le nom de la phase et les rôles actifs à cet instant. *Check* : les données servies d'un run
+  série, d'un run parallèle et d'un run en échec semés donnent les images attendues ; Lecture,
+  pause, vitesse et pas sont pilotés dans un navigateur réel.
+- R-OG-86.2 Le travail série et le travail parallèle SHALL différer par la forme : les branches
+  parallèles sont dessinées côte à côte avec un point de jonction, et un statut (en cours, réussi,
+  échoué, omis, incertain) SHALL NE jamais reposer sur la seule couleur (une forme et une étiquette
+  aussi). *Check* : une capture de chaque cas est lue et décrite.
+- R-OG-86.3 La vue SHALL toujours montrer les étiquettes des phases et des rôles, une légende, un
+  fond calme cohérent avec les thèmes clair et sombre, et SHALL garder les boutons (zoom, vues,
+  réinitialiser, phase précédente et suivante, lecture), WebGL2 avec le repli SVG, aucune
+  bibliothèque, un CSP inchangé, le mouvement réduit, une mise en page mobile et l'accès clavier. La
+  carte 2D et la liste restent faisant autorité (R-OG-63.4, R-OG-69). *Check* : captures à 390, 1024
+  et 1440 px, clair et sombre, lues ; glisser, molette, tactile et Lecture réels essayés via CDP ;
+  tout ce qui n'est pas testé est marqué « non testé ».
+
+### 87. La page d'une étape pagine ses transcriptions (R-OG-87)
+
+Source : demande de la version v2.9.8, point 3. La page d'une étape imprimait d'un coup la
+transcription de chaque tentative.
+
+- R-OG-87.1 La page d'étape SHALL montrer la dernière tentative d'abord et une courte liste des
+  autres (numéro, statut, début, durée), SHALL charger une tentative à la fois, et dans une
+  tentative SHALL découper les messages en pages de 50 sur le serveur, avec Précédent, Suivant, un
+  numéro de page et `n messages` ; le navigateur SHALL NE PAS recevoir une grande transcription
+  entière. Un « tout afficher » SHALL demander d'abord confirmation quand la tentative dépasse 500
+  messages. *Check* : des transcriptions semées de 5, 50, 51 et 5000 messages donnent 1, 1, 2 et 100
+  pages, le premier et le dernier message de chaque page sont les attendus, aucun message n'est
+  perdu ni répété ; la taille de la réponse est mesurée avant et après.
+- R-OG-87.2 Les liens profonds vers une tentative et un message, le masquage des secrets,
+  l'échappement et la mise en page mobile SHALL être conservés. *Check* : un lien vers un message de
+  la page 3 ouvre la page 3 ; un secret semé est masqué et une balise semée est échappée ; une
+  capture de chaque état est lue.
+
+### 88. La console fonctionne sur un autre projet git (R-OG-88)
+
+Source : demande de la version v2.9.8, point 4. Cette section amende R-OG-24.
+
+- R-OG-88.1 Un run sur un projet ajouté par `python -m orchestration projects add` SHALL aller, de
+  la page (sélecteur de projet) ou de la ligne de commande (`--project`), du plan, de la revue, de
+  l'approbation, de l'implémentation, de la revue et de la validation jusqu'à la livraison : fusion
+  sur la branche par défaut du projet et poussée vers son origine. *Check* : un dépôt synthétique
+  avec une origine nue locale termine un run avec un agent factice depuis les deux entrées.
+- R-OG-88.2 La branche de tâche SHALL être créée dans le projet cible et jamais dans le dépôt de la
+  console ; plans, décisions, demandes et transcriptions SHALL aller là où cette spécification le
+  dit ; un projet sans `AGENTS.md` ni `agents/` SHALL tout de même recevoir les profils de rôle de
+  la console ; la branche par défaut SHALL y être résolue (`main` ou `master`). *Check* : un test
+  par ligne.
+- R-OG-88.3 Un arbre modifié, une origine absente, un HEAD détaché et un projet hors de la liste
+  autorisée SHALL être refusés avec une raison claire et SHALL ne rien changer ; deux projets SHALL
+  pouvoir avoir des runs en même temps ; la liste des runs et les pages SHALL dire à quel projet
+  chaque run appartient ; les chemins Windows et WSL SHALL fonctionner. *Check* : un test par ligne,
+  toute ligne qui ne peut pas être exécutée ici est nommée « non exécutée » avec la raison.
+- R-OG-88.4 `docs/using-another-project.md` SHALL dire comment ajouter un projet, ce que la console
+  y crée, ce qu'elle ne touche jamais, comment lancer, livrer et nettoyer, et les limites connues.
+  *Check* : le fichier existe et chaque sujet a un titre.
+
+### 89. L'utilisation n'est jamais affichée vide (R-OG-89)
+
+Source : demande de la version v2.9.8, point 5. Les pages Fournisseurs et Lancement affichaient
+`usage not reported` pour des agents (vibe, ollama) dont le client en rapporte une. Cette section
+amende R-OG-52.
+
+- R-OG-89.1 L'utilisation SHALL ne jamais être affichée vide : c'est une valeur ou une raison,
+  produite par une seule fonction qu'appellent la page Fournisseurs et la page Lancement, avec la
+  même phrase sur les deux ; quand le client n'en rapporte aucune, la phrase dit
+  `this client reports no usage`, et quand le rapport est illisible elle le dit. *Check* : des
+  fixtures de la sortie de chaque client (rapportée, non rapportée, illisible) donnent une valeur
+  ou une raison ; les deux pages servies portent la même phrase ; une capture des deux pages est
+  lue.
+
+### 90. Une tâche ne possède jamais un fichier que la console ne fusionne pas (R-OG-90)
+
+Source : demande de la version v2.9.8, point 6. Le run v2.9.7 a échoué 17 fois parce qu'une tâche
+déclarée possédait `orchestration/pins.py`, que la fusion refuse. Cette section amende R-OG-81.
+
+- R-OG-90.1 Une tâche SHALL NE PAS posséder un fichier que la console ne fusionne pas, et la porte
+  du plan SHALL refuser un bloc `acp-tasks` qui en déclare un, en nommant la tâche et le fichier,
+  avant l'approbation. *Check* : un plan qui déclare `orchestration/pins.py` est refusé par son nom ;
+  un plan sans ce fichier est accepté.
+- R-OG-90.2 La porte du plan et la fusion SHALL appliquer une seule liste de refus, la même
+  fonction, à tout espace de travail ; le code dont la console elle-même a besoin arrive hors des
+  tâches déclarées. *Check* : la porte et la fusion appellent la même fonction.
+
+### 91. L'agent et le modèle d'une étape peuvent être changés (R-OG-91)
+
+Source : demande de la version v2.9.8, point 7. Un run lancé avec un modèle inutilisable ne pouvait
+être réparé qu'en modifiant la base. Cette section amende R-OG-20.3.
+
+- R-OG-91.1 L'agent et le modèle d'une étape qui n'a pas tourné SHALL être modifiables par
+  `python -m orchestration retry <run> <step> --agent A --model M` et par la même action sur la page
+  du run, qui demande une confirmation nommant le couple, et jamais en modifiant la base ; chaque
+  changement SHALL être consigné dans la table d'audit avec l'ancien et le nouveau couple. *Check* :
+  la commande change le couple et une ligne d'audit contient les deux couples ; la confirmation de la
+  page nomme le couple.
+- R-OG-91.2 Le changement SHALL être permis seulement pour une étape en échec, arrêtée ou en
+  attente, jamais pendant qu'elle tourne. *Check* : chaque état est permis ou refusé avec une raison
+  claire qui ne change rien.
