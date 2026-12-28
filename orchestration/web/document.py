@@ -422,7 +422,19 @@ def _line_markup(block, count):
 
 
 def render_transcript(entries, ended=True):
-    """One attempt's records as readable markup (`R-OG-19.2`, `R-OG-28`).
+    """One attempt's records as readable markup (`R-OG-19.2`, `R-OG-28`)."""
+
+    messages, note = transcript_messages(entries, ended)
+    return "\n".join(messages + ([note] if note else []))
+
+
+def transcript_messages(entries, ended=True):
+    """One attempt as ``(messages, note)``: one markup string per message, and the closing note.
+
+    A *message* is one rendered block (`R-OG-87.1`): a paragraph of speech, a thought, a tool
+    line, an error or result line (with its repeat count), or a stored line the console labels
+    `RAW`. The server cuts pages out of this list, so the browser never receives the rest. The
+    note is the closing count of technical records (`R-OG-28.1`), or ``""``.
 
     ``entries`` is what ``transcripts.read_transcript_details`` returns -
     ``{"record": ...}`` and ``{"raw": line}`` items, already masked by the caller.
@@ -512,8 +524,6 @@ def render_transcript(entries, ended=True):
             rendered.append(_tool_markup(block, ended))
     if previous is not None:
         rendered.append(_line_markup(previous_block, count))
-    if technical:
-        rendered.append(
-            f'<p class="rt-note">{escaped(str(technical))} {escaped(TECHNICAL_NOTE)}</p>'
-        )
-    return "\n".join(rendered)
+    note = (f'<p class="rt-note">{escaped(str(technical))} {escaped(TECHNICAL_NOTE)}</p>'
+            if technical else "")
+    return rendered, note

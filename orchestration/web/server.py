@@ -1221,7 +1221,97 @@ def render_evidence_page(store, run_id, name, workspace, authority, verdict):
     )
 
 
-def render_transcript_page(store, run_id, step, authority, verdict, attempt=None):
+#: `R-OG-87.1`: messages per page, and the size above which "show all" asks first.
+TRANSCRIPT_PAGE_SIZE = 50
+TRANSCRIPT_CONFIRM_ABOVE = 500
+
+
+def transcript_window(total, page, show_all=False, confirmed=False):
+    """The slice of ``total`` messages one request gets (`R-OG-87.1`).
+
+    Returns ``(start, end, page, pages, refused)``: zero-based ``[start, end)``, the page clamped
+    into ``1..pages``, the page count (at least one), and whether a "show all" was refused because
+    the attempt is large and the request did not carry its confirmation.
+    """
+
+    pages = max(1, -(-total // TRANSCRIPT_PAGE_SIZE))
+    refused = bool(show_all and total > TRANSCRIPT_CONFIRM_ABOVE and not confirmed)
+    if show_all and not refused:
+        return 0, total, 1, pages, False
+    page = min(max(1, page), pages)
+    start = (page - 1) * TRANSCRIPT_PAGE_SIZE
+    return start, min(total, start + TRANSCRIPT_PAGE_SIZE), page, pages, refused
+
+
+def transcript_href(run_id, step, attempt_id, page=None, show_all=False, confirmed=False):
+    """One link of the step page: its attempt, its page, its "show all" (`R-OG-87.2`)."""
+
+    query = []
+    if attempt_id is not None:
+        query.append(f"attempt={attempt_id}")
+    if show_all:
+        query.append("all=1" + ("&confirm=1" if confirmed else ""))
+    elif page and page > 1:
+        query.append(f"page={page}")
+    return f"/runs/{_escape(run_id)}/steps/{_escape(step)}" + ("?" + "&amp;".join(query) if query else "")
+
+
+def transcript_attempts(run_id, step, history, shown):
+    """The attempts of a step other than the one shown, newest first (`R-OG-87.1`)."""
+
+    others = [row for row in reversed(list(history)) if row["id"] != shown]
+    if not others:
+        return ""
+    numbers = {row["id"]: number for number, row in enumerate(history, 1)}
+    rows = []
+    for row in others:
+        started, finished = row["started"], row["finished"]
+        seconds = views_json.elapsed_seconds(started, finished) if started and finished else None
+        rows.append(
+            "<tr>"
+            f'<td data-label="Attempt"><a href="{transcript_href(run_id, step, row["id"])}">'
+            f'Attempt {numbers[row["id"]]}</a> (id {_escape(row["id"])})</td>'
+            f'<td data-label="Status" data-status="{_escape(row["status"])}">{_escape(row["status"])}</td>'
+            f'<td data-label="Started">{time_cell(started)}</td>'
+            f'<td data-label="Duration">{_escape(duration_text(seconds))}</td></tr>')
+    return (
+        '<section class="attempt-list" aria-labelledby="attempts-title">'
+        '<h3 id="attempts-title">Other attempts</h3>'
+        '<table class="attempts"><thead><tr><th scope="col">Attempt</th><th scope="col">Status</th>'
+        '<th scope="col">Started</th><th scope="col">Duration</th></tr></thead><tbody>'
+        + "".join(rows) + "</tbody></table></section>")
+
+
+def transcript_pager(run_id, step, attempt_id, total, page, pages, shown_all, refused):
+    """Previous, Next, the page number, `n messages` and "show all" (`R-OG-87.1`)."""
+
+    noun = "message" if total == 1 else "messages"
+    parts = [f'<nav class="transcript-pager" aria-label="Transcript pages" data-pages="{pages}" '
+             f'data-page="{page}" data-total="{total}">']
+    if pages > 1 and not shown_all:
+        previous = (f'<a rel="prev" href="{transcript_href(run_id, step, attempt_id, page - 1)}">Previous</a>'
+                    if page > 1 else '<span class="disabled" aria-disabled="true">Previous</span>')
+        following = (f'<a rel="next" href="{transcript_href(run_id, step, attempt_id, page + 1)}">Next</a>'
+                     if page < pages else '<span class="disabled" aria-disabled="true">Next</span>')
+        parts += [previous, f'<span class="page-number">Page {page} of {pages}</span>', following]
+    elif shown_all:
+        parts.append(f'<a href="{transcript_href(run_id, step, attempt_id, 1)}">Back to pages of '
+                     f'{TRANSCRIPT_PAGE_SIZE}</a>')
+    parts.append(f'<span class="message-count">{total} {noun}</span>')
+    if pages > 1 and not shown_all:
+        large = total > TRANSCRIPT_CONFIRM_ABOVE
+        parts.append(
+            f'<a class="show-all" href="{transcript_href(run_id, step, attempt_id, show_all=True, confirmed=large)}"'
+            + (f' data-confirm-all="{total}"' if large else "") + ">Show all</a>")
+    if refused:
+        parts.append(f'<span class="notice" role="status">This attempt holds {total} messages: '
+                     "confirm before they are all sent.</span>")
+    parts.append("</nav>")
+    return "".join(parts)
+
+
+def render_transcript_page(store, run_id, step, authority, verdict, attempt=None, page=1,
+                           show_all=False, confirmed=False):
     """One step's transcript, readable, with the raw view one click away (`19.2`).
 
     The records come from the read-only opener's resolved path and are masked with
@@ -1255,7 +1345,16 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
             else {"raw": transcripts.redact_text(entry["raw"])}
             for entry in details["entries"]
         ]
-    markup = document.render_transcript(entries)
+    messages, note = document.transcript_messages(entries)
+    total = len(messages)
+    start, end, page, pages, refused = transcript_window(total, page, show_all, confirmed)
+    # `R-OG-87.2`: a message keeps one anchor (`#m<number>`) whatever page it is on; the cut is the
+    # server's, so the rest of a large transcript never reaches the browser.
+    markup = "\n".join(
+        f'<div class="rt-message" id="m{number}" data-message="{number}">{messages[number - 1]}</div>'
+        for number in range(start + 1, end + 1))
+    if note and end == total:
+        markup += ("\n" if markup else "") + note
     if markup:
         absent = ""
     elif attempt_id is None:
@@ -1264,6 +1363,13 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
         absent = "<p>No transcript was captured for this attempt yet.</p>"
     else:
         absent = "<p>No record in this transcript yet.</p>"
+    try:
+        history = list(store.history(run_id, step))
+    except views.WorkflowError:
+        history = []
+    pager = (transcript_pager(run_id, step, attempt_id, total, page, pages, show_all and not refused, refused)
+             if total else "")
+    attempts_list = transcript_attempts(run_id, step, history, attempt_id)
     raw_link = (
         f'<p><a href="/api/runs/{_escape(run_id)}/transcript?step={_escape(step)}&raw=1">'
         "Raw view</a>: the console's own stored lines.</p>"
@@ -1289,12 +1395,16 @@ def render_transcript_page(store, run_id, step, authority, verdict, attempt=None
         + "</h2>"
         f'<p data-produced-by="{_escape(attempt_id if attempt_id is not None else "")}">'
         f"Produced by: {_escape(produced)}<br>{_escape(interface)}</p>"
+        f"{attempts_list}{pager}"
         '<div class="transcript" id="transcript" data-transcript-for="'
-        f'{"" if earlier else _escape(run_id) + "/" + _escape(step)}" '
-        f'data-transcript-count="{_escape(len(entries))}">'
+        f'{"" if (earlier or end < total) else _escape(run_id) + "/" + _escape(step)}" '
+        f'data-transcript-count="{_escape(len(entries))}" data-attempt="{_escape(attempt_id or "")}" '
+        f'data-page-size="{TRANSCRIPT_PAGE_SIZE}">'
         f"{markup}{absent}</div>"
+        f"{pager if pages > 1 else ''}"
         f"{raw_link}"
         f'<p><a href="/runs/{_escape(run_id)}">Back to the run</a>.</p>'
+        + dialog_block()
     )
     return render_document(
         _template(), "/runs/{id}/steps/{step}", body, footer(aside_verdict(authority, verdict))
@@ -4597,10 +4707,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                                                   and len(asked) < 19):
                         self._send(404, BODY_NOT_FOUND)
                         return
+                    query = parse_query(self.path)
+                    page_text = query.get("page", "1")
+                    if not (page_text.isascii() and page_text.isdigit() and len(page_text) < 9):
+                        self._send(404, BODY_NOT_FOUND)
+                        return
                     body = render_transcript_page(
                         store, params["id"], params["step"],
                         self.server.authority, self.server.verdict,
                         attempt=None if asked is None else int(asked),
+                        page=int(page_text), show_all=query.get("all") == "1",
+                        confirmed=query.get("confirm") == "1",
                     )
                 elif target == "evidence":
                     body = render_evidence_page(

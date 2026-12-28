@@ -105,8 +105,11 @@ EXPECTED = {
     # v2.9.3 (R-OG-60.4): the run search is on the Runs page only, so every other page loses
     # the one search field of the navigation: -1 on each row below.
     "/": 23,
-    "/runs/{id}": 7,
-    "/runs/{id}/steps/{step}": 1,
+    # v2.9.8 (R-OG-91.1): the panel that changes a failed or pending step's agent and model adds its
+    # step, agent and model fields and its one button (7 -> 11).
+    "/runs/{id}": 11,
+    # v2.9.8 (R-OG-87.1): the step page carries the confirmation dialog of "show all" (1 -> 3).
+    "/runs/{id}/steps/{step}": 3,
     # v2.9.6 (R-OG-77.5): a run's plan or decisions file, read-only: the theme picker alone.
     "/runs/{id}/evidence/{name}": 1,
     "/questions": 9,
@@ -146,7 +149,7 @@ EXPECTED = {
 #: table with the route table in both directions (`F9`).
 VERBS_BY_ROUTE = {
     # v2.9.2: `fail` (R-OG-57.1), `answer` and `unanswer` (R-OG-56.1) are control verbs.
-    "/api/runs/{id}/control": ("stop", "resume", "retry", "fail", "answer", "unanswer"),
+    "/api/runs/{id}/control": ("stop", "resume", "retry", "fail", "answer", "unanswer", "choose"),
     "/api/transcripts/rotate": ("rotate",),
     # v2.9.2: the bug-fix launch is the existing launch with `bugfix: true` (R-OG-56.3).
     "/api/flows": ("launch", "bugfix"),

@@ -1051,7 +1051,14 @@ def transcript(store, run_id, step=None, raw=False, last=None):
     step = step or current_step_name(store, run_id)
     attempt_id = views.resolve_transcript_attempt(store, run_id, step, None)
     text = views.transcript_text(store, run_id, step, None, bool(raw), last)
+    count = None
+    if last is not None and not raw:
+        # `R-OG-87.1`: a poll asks for the tail only; the count of rendered lines is the whole's, so the
+        # page appends what arrived without receiving the whole transcript every few seconds.
+        whole = views.transcript_text(store, run_id, step, None, False, None)
+        count = max(0, len([line for line in whole.split("\n") if line.strip() and "/" in line]) - 1)
     return {
+        "count": count,
         "run_id": run_id,
         "step": step,
         "attempt": attempt_id,

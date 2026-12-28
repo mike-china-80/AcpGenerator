@@ -72,6 +72,7 @@
     window.acpTime = { formatTime: formatTime, formatDuration: formatDuration };
   }
 
+  var FOLLOW_TAIL = 60;
   var POLL_MS = 1000;
   var toggle = document.getElementById("auto-refresh");
   var live = document.getElementById("live");
@@ -1682,6 +1683,10 @@
     if (!pending) {
       return;
     }
+    if (pending.scope === "showall") {
+      window.location.assign(pending.href);
+      return;
+    }
     if (pending.scope === "consult") {
       sendConsultation();
       return;
@@ -2190,7 +2195,8 @@
       return;
     }
     var count = parseInt(transcript.getAttribute("data-transcript-count") || "0", 10);
-    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?step=" +
+    /* `R-OG-87.1`: only the tail is asked for; `count` is the whole transcript's. */
+    var url = "/api/runs/" + encodeURIComponent(parts[0]) + "/transcript?last=" + FOLLOW_TAIL + "&step=" +
       encodeURIComponent(parts[1]);
     window.fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
       .then(function (response) { return response.ok ? response.json() : null; })
@@ -2204,13 +2210,19 @@
         /* The console's rendering is the source: one appended record is one new
          * tail line, and the header is never a record. */
         var tail = lines.slice(1);
-        if (tail.length <= count) {
+        var total = typeof payload.count === "number" ? payload.count : tail.length;
+        if (total <= count) {
           return;
         }
-        var added = tail.slice(count);
+        if (total - count > tail.length) {
+          /* More arrived than the tail holds: the next page of the server is the truth. */
+          window.location.reload();
+          return;
+        }
+        var added = tail.slice(tail.length - (total - count));
         added.forEach(function (line) { transcript.appendChild(speechNode(line, "")); });
-        transcript.setAttribute("data-transcript-count", String(tail.length));
-        announce(["The transcript has " + tail.length + " records."]);
+        transcript.setAttribute("data-transcript-count", String(total));
+        announce(["The transcript has " + total + " records."]);
       })
       .catch(function () {
         /* A failed poll is left to the next tick. */
@@ -2219,6 +2231,30 @@
 
   if (transcript) {
     window.setInterval(followTranscript, POLL_MS);
+    /* `R-OG-87.2`: a link to one message (`#m123`) on a page that does not hold it opens the page
+     * that does, in the same attempt. */
+    var wanted = /^#m(\d+)$/.exec(window.location.hash || "");
+    var size = parseInt(transcript.getAttribute("data-page-size") || "50", 10);
+    if (wanted && !document.getElementById("m" + wanted[1]) && window.location.search.indexOf("all=1") === -1) {
+      var query = window.location.search.replace(/([?&])page=\d+&?/, "$1").replace(/[?&]$/, "");
+      var number = Math.max(1, Math.ceil(parseInt(wanted[1], 10) / size));
+      var joiner = query ? query + "&" : "?";
+      window.location.replace(window.location.pathname + joiner + "page=" + number + window.location.hash);
+    }
+    /* A "show all" over 500 messages asks first, in the page's own dialog. */
+    var everything = document.querySelector("a.show-all[data-confirm-all]");
+    if (everything && dialog) {
+      everything.addEventListener("click", function (event) {
+        event.preventDefault();
+        trigger = everything;
+        pending = { scope: "showall", verb: "showall", href: everything.getAttribute("href") };
+        text(document.getElementById("confirm-copy"), "This attempt holds " +
+          everything.getAttribute("data-confirm-all") + " messages. Load all of them in one page?");
+        dialog.showModal();
+        var cancelNow = document.getElementById("confirm-cancel");
+        if (cancelNow) { cancelNow.focus(); }
+      });
+    }
   }
 
   /* `R-OG-18.1`/`18.2`: eleven choices, the choice remembered, and a cleared

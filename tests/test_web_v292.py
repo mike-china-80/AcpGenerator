@@ -684,7 +684,7 @@ class CarrierTests(unittest.TestCase):
             cli.main(["--help"])
         self.assertIn("fail", out.getvalue())
         self.assertEqual(bridge.CONTROL_VERBS,
-                         ("stop", "resume", "retry", "fail", "answer", "unanswer"))
+                         ("stop", "resume", "retry", "fail", "answer", "unanswer", "choose"))
         self.assertEqual(bridge.ACTIONS,
                          ("control", "rotate", "launch", "usage", "provider", "model", "catalogue",
                           "consult", "project"),

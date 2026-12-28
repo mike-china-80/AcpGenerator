@@ -2120,3 +2120,18 @@ table.models .chip { white-space: normal; }
 .choice-panel legend { font-weight: 600; padding-inline: 0.25rem; }
 .choice-panel p { flex-basis: 100%; margin: 0; }
 .choice-panel input[type="text"] { min-width: 12rem; flex: 1 1 12rem; }
+
+/* R-OG-87.1: the transcript pager and the list of the other attempts. */
+.transcript-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3, 0.75rem);
+  align-items: center;
+  margin-block: var(--sp-3, 0.75rem);
+}
+.transcript-pager .disabled { opacity: 0.55; }
+.transcript-pager .message-count { font-weight: 600; }
+.transcript-pager a, .transcript-pager .disabled { padding: 0.25rem 0.5rem; }
+.attempt-list table { width: 100%; }
+.rt-message { scroll-margin-block-start: 4rem; }
+.rt-message:target { outline: 2px solid currentColor; outline-offset: 2px; }
