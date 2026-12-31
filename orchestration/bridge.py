@@ -1548,6 +1548,9 @@ AGY_LINE = re.compile(
     r"(?:\t(?P<reset>\S+))?\s*$"
 )
 RPC_CLIENT = {"name": "acpgen-usage", "version": "0"}
+#: `R-OG-96.4`: what Vibe's app server is told. It chooses the credential by the client's entrypoint:
+#: unnamed, it read an API key while the operator's own `vibe` used the signed-in plan.
+VIBE_RPC_CLIENT = {**RPC_CLIENT, "entrypoint": "cli"}
 #: The bound of one app-server exchange, the whole of it (spawn to answer).
 RPC_TIMEOUT_SECONDS = 15.0
 
@@ -1649,6 +1652,10 @@ def parse_codex(reply):
     return {"windows": windows, "notices": []}
 
 
+#: `R-OG-96.4`: an API plan has no allowance, so it is not a source that could not be read.
+VIBE_API_PLAN_REASON = "this client reports no usage: Vibe answered with an API key, which is billed per use."
+
+
 def parse_vibe(reply):
     """The monthly allowance of one ``account/read`` answer (`R-OG-52.3`)."""
 
@@ -1666,6 +1673,8 @@ def parse_vibe(reply):
         "payg": ("on" if payg else "off") if isinstance(payg, bool) else "",
     }
     if not isinstance(budget, dict):
+        if plan.get("kind") == "api":
+            return {"windows": [], "notices": [], **stated, "reason": VIBE_API_PLAN_REASON}
         return {"windows": [], "notices": ["This Vibe plan reports no usage allowance."], **stated}
     used = budget.get("usagePercentage")
     if isinstance(used, bool) or not isinstance(used, (int, float)):
@@ -1877,7 +1886,8 @@ def _rpc_reading(slug, spawn=None, timeout=RPC_TIMEOUT_SECONDS, resolve=None):
         if not child.alive:
             return {"windows": [], "notices": [],
                     "reason": f"{command[0]} could not be started on this machine."}
-        if child.call("initialize", {"clientInfo": RPC_CLIENT}) is None:
+        client = VIBE_RPC_CLIENT if slug == "mistral" else RPC_CLIENT
+        if child.call("initialize", {"clientInfo": client}) is None:
             return refused("initialize")
         child.notify("initialized", {})
         if slug == "openai":

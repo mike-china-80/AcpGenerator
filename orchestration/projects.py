@@ -343,6 +343,36 @@ def read_version(project_path):
     return f"v{match.group(1)}"
 
 
+def ensure_version(project_path, request, branch, git):
+    """:func:`read_version`, after creating and committing a missing ``VERSION`` (`R-OG-24.5`).
+
+    The version is the request's ``release vX.Y.Z``, else the one the branch name carries, else
+    the patch after the highest ``vX.Y.Z`` tag, else ``v0.1.0``. Only ``VERSION`` is committed; a
+    file that exists is never rewritten. ``git`` is ``delivery.default_git``.
+    """
+
+    path = Path(project_path) / VERSION_FILE
+    if not path.exists():
+        named = (re.search(r"release\s+v(\d+\.\d+\.\d+)", request or "", re.IGNORECASE)
+                 or re.search(r"v(\d+\.\d+\.\d+)$", branch or ""))
+        if named:
+            version = named.group(1)
+        else:
+            listed = git(project_path, "tag", "--list", "v*", check=False).stdout.split()
+            tags = [tuple(map(int, found.group(1).split(".")))
+                    for found in map(VERSION_RE.match, listed) if found]
+            major, minor, patch = max(tags, default=(0, 1, -1))
+            version = f"{major}.{minor}.{patch + 1}"
+        path.write_text(f"v{version}\n", encoding="utf-8")
+        added = git(project_path, "add", "--", VERSION_FILE, check=False)
+        committed = added.returncode == 0 and git(
+            project_path, "commit", "-m", f"chore: add {VERSION_FILE} v{version} for delivery",
+            "--", VERSION_FILE, check=False).returncode == 0
+        if not committed:
+            raise WorkflowError(f"The {VERSION_FILE} file was created but could not be committed.")
+    return read_version(project_path)
+
+
 def still_a_repository(project_path):
     """Refuse a recorded project that is no longer a git repository, naming it (`R-OG-24.2`)."""
 

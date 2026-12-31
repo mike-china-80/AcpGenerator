@@ -1,0 +1,18 @@
+{
+  "id": 3,
+  "result": {
+    "account": {
+      "status": "ready",
+      "plan": {
+        "kind": "chat",
+        "name": "PRO",
+        "title": "Pro"
+      },
+      "budget": {
+        "usagePercentage": 4.6,
+        "resetAt": "2027-01-30T00:00:00Z",
+        "paygEnabled": false
+      }
+    }
+  }
+}

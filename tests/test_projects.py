@@ -348,6 +348,40 @@ class VersionFileTests(Fixture):
             projects.read_version(self.target)
 
 
+class MissingVersionTests(Fixture):
+    """`R-OG-24.5`: a missing VERSION file is created and committed before the delivery."""
+
+    def fake_git(self, tags=""):
+        calls = []
+
+        def git(_path, *args, **_options):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, tags, "")
+
+        return git, calls
+
+    def test_the_version_comes_from_request_branch_tags_or_default(self):
+        cases = (
+            ("release v2.0.0", "task/v1.1.0", "", "v2.0.0"),
+            ("add a mode", "task/v1.1.0", "", "v1.1.0"),
+            ("add a mode", "task/abc", "v1.9.0\nv1.10.2\nother\n", "v1.10.3"),
+            ("add a mode", "task/abc", "", "v0.1.0"),
+        )
+        for request, branch, tags, expected in cases:
+            with self.subTest(expected):
+                (self.target / "VERSION").unlink(missing_ok=True)
+                git, calls = self.fake_git(tags)
+                self.assertEqual(projects.ensure_version(self.target, request, branch, git), expected)
+                self.assertEqual(calls[-1][-2:], ("--", "VERSION"))
+
+    def test_an_existing_file_is_never_rewritten(self):
+        (self.target / "VERSION").write_text("latest\n", encoding="utf-8")
+        git, calls = self.fake_git()
+        with self.assertRaisesRegex(WorkflowError, "VERSION"):
+            projects.ensure_version(self.target, "release v2.0.0", "task/x", git)
+        self.assertEqual(calls, [])
+
+
 class ConsolePathDenialTests(Fixture):
     """`R-OG-24.8`: a merge whose diff names a console path is refused before it runs."""
 

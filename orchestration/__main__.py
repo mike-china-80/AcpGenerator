@@ -1379,7 +1379,10 @@ def _drive_steps(store, workspace, args):
                 if delivery_module.current_task_branch(workspace):
                     try:
                         if recorded_project:
-                            release = projects.read_version(workspace)
+                            release = projects.ensure_version(
+                                workspace, run["request"],
+                                delivery_module.current_task_branch(workspace),
+                                delivery_module.default_git)
                         else:
                             delivery_module.check_authority_mirror(workspace)
                             release = (delivery_module.detect_release(run["request"])
@@ -1387,7 +1390,7 @@ def _drive_steps(store, workspace, args):
                         delivery_module.deliver(workspace, release=release)
                         # `R-OG-83.4`: a successful retry clears a recorded error.
                         store.clear_delivery_error(run_id)
-                    except delivery_module.DeliveryError as exc:
+                    except (delivery_module.DeliveryError, WorkflowError) as exc:
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
                         # D-12: the stored and printed reason is coded and sanitized.
                         reason = delivery_module.sanitize_reason(str(exc), limit=8000)

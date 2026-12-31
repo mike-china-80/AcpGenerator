@@ -972,11 +972,15 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   of each role.
 - R-OG-24.5 For a target project other than the console's own, the release version
   SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
-  and a missing or malformed file SHALL stop the delivery before any merge with a
-  coded error naming the file. The authority of R-OG-25, its blob pin and the
+  and a malformed file SHALL stop the delivery before any merge with a coded error
+  naming the file. A missing file SHALL be created and committed alone on the task
+  branch before the merge, its version taken from the request's `release vX.Y.Z`,
+  else the branch name, else the patch after the highest `vX.Y.Z` tag, else
+  `v0.1.0`. The authority of R-OG-25, its blob pin and the
   specification gate apply to the console's own repository only and are never
   required of a target project. *Check:* a project with `VERSION` delivers that
-  version; a project without it, or with `latest`, stops before the merge; the pin
+  version; a project without it gets the file, in each of the four cases; one with
+  `latest` stops before the merge; the pin
   test is unchanged for the console's repository.
 - R-OG-24.6 The task note, the plan and the release note of a run on a target
   project SHALL be written in that project, under `docs/tasks/`, `docs/plans/` and
@@ -2855,8 +2859,11 @@ survived v2.9.8. This section amends R-OG-89. New in v2.9.10.
   on the served page; a screenshot of Providers, Launch and the run page is read.
 - R-OG-96.4 Vibe SHALL show its plan name and pay-as-you-go state beside `Authentication api_key`
   when both are true; Ollama SHALL show its local models, the container state and the context
-  actually served, not a percent. *Check:* the Vibe fixture reads `plan` and `pay-as-you-go`; the
-  Ollama fixture reads the models and the served context.
+  actually served, not a percent. The console SHALL name itself to Vibe's app server with the
+  `cli` entrypoint, so it reads the credential the operator's own `vibe` uses; an API plan, which
+  has no allowance, SHALL read `this client reports no usage`. *Check:* the Vibe fixture reads
+  `plan` and `pay-as-you-go`; a stub app server receives the `cli` entrypoint; an API-plan answer
+  gives that reason; the Ollama fixture reads the models and the served context.
 - R-OG-96.5 A fixture SHALL hold no account id, email, organisation, token, absolute home path,
   session id, exact timestamp or reset identifier; the masking writer is an allowlist. *Check:* a
   scan of `tests/fixtures/usage/` for each of those fails on a planted leak.
