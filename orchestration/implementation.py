@@ -90,7 +90,8 @@ def _commit_developer_work(path, task_id, base_branch):
     return True, "committed"
 
 
-def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn, log=print):
+def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn, log=print,
+                       agent_kind=None):
     """Run the declared tasks of ``run`` and merge them; return ``(status, result)``.
 
     ``tasks`` is :func:`parallel.parse_tasks`'s list. ``turn(path, task, prompt)``
@@ -112,7 +113,7 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
         store.task_put(run_id, task.id,
                        worktree=worktree_path(store_directory, workspace, run_id, task.id)
                        .relative_to(store_directory).as_posix(),
-                       branch=sub_branch(run_id, task.id), agent=kind_of(run))
+                       branch=sub_branch(run_id, task.id), agent=agent_kind or kind_of(run))
 
     def run_task(task):
         path = worktree_path(store_directory, workspace, run_id, task.id)
@@ -124,8 +125,11 @@ def run_implementation(store, workspace, run, tasks, limit, turn, conflict_turn,
         if not _ok(added):
             return False, "the task worktree could not be created"
         ok, text = turn(path, task, _developer_prompt(task, base, _profile_hint(store, workspace)))
-        if not ok:
+        if not ok and not (_only_missing_outcome(text) and _has_work(path, base)):
             return False, text or "the developer did not finish the task"
+        if not ok:
+            log(f"task {task.id}: no structured result, but the worktree holds work; "
+                "the console's own checks decide")
         committed, message = _commit_developer_work(path, task.id, base)
         if not committed:
             return False, message
@@ -254,13 +258,36 @@ def _profile_hint(store, workspace):
     return (f"the developer profile {profile} ({source}) and AGENTS.md {agents} ({agents_source})")
 
 
+OUTCOME_FORMAT = (
+    'Your very last line MUST be exactly this, as JSON on one line: '
+    'OUTCOME: {"ok": true, "summary": "<one sentence>"} '
+    '(use "ok": false and say why when you could not finish). '
+    'Example: OUTCOME: {"ok": true, "summary": "wrote docs/spec.md, acceptance checks pass"}. '
+    "Plain text after OUTCOME: is not read."
+)
+
+
+def _only_missing_outcome(text):
+    """True when the turn failed only because no structured OUTCOME came back."""
+    return (text or "").rstrip().endswith("did not return a structured result.")
+
+
+def _has_work(path, base):
+    """True when the task worktree holds uncommitted changes or commits ahead of ``base``."""
+    status = _git(path, "status", "--porcelain")
+    if _ok(status) and (status.stdout or "").strip():
+        return True
+    ahead = _git(path, "rev-list", "--count", f"{base}..HEAD")
+    return _ok(ahead) and (ahead.stdout or "0").strip() not in ("", "0")
+
+
 def _developer_prompt(task, base, profile_hint="agents/developer.md"):
     return (
         f"Implement task {task.id} only, in this worktree. Follow {profile_hint} "
         f"from this worktree. Own exactly these files: {', '.join(task.files)}. Do not change any other "
         "file, and do not delegate further. Run the acceptance checks of this task in this worktree "
         f"before you report done. Your work is merged into {base} by the console; leave it uncommitted "
-        "or committed on this branch, whichever is simpler. End with the OUTCOME line."
+        "or committed on this branch, whichever is simpler. " + OUTCOME_FORMAT
     )
 
 
@@ -269,5 +296,5 @@ def _conflict_prompt(task, branch, files):
         f"A merge of {branch} (task {task.id}) into the task branch conflicts in: "
         f"{', '.join(files) or 'files not listed'}. As Project Lead, resolve the conflict in this checkout "
         "keeping both tasks' intent, stage the resolved files and say what you decided in one line, then "
-        "end with the OUTCOME line. Do not commit; the console commits the resolution."
+        "do not commit; the console commits the resolution. " + OUTCOME_FORMAT
     )

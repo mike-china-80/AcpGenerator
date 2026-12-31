@@ -181,6 +181,21 @@ requête se retrace, et comment le GUI explique un run.
   usage » ; une lecture de plus d'un jour DOIT le dire ; une fenêtre épuisée DOIT montrer
   la date de remise à zéro dans le fuseau de l'opérateur et ce que la console en fait.
 
+## L14. Un tour développeur énonce son format OUTCOME et son absence ne perd pas la tâche (R-OG-L14)
+
+- R-OG-L14.1 Tout prompt qui demande une ligne OUTCOME à un agent (développeur,
+  résolution de conflit, tout rôle) DOIT énoncer la ligne exacte, `OUTCOME: {"ok": true,
+  "summary": "<une phrase>"}`, avec un exemple, depuis une constante partagée. *Check :* un
+  scan échoue quand un prompt dit « OUTCOME » sans cette constante.
+- R-OG-L14.2 Quand le tour d'une tâche déclarée échoue seulement par « did not return a
+  structured result. » et que son worktree contient des changements ou des commits en
+  avance sur la branche de tâche, la console DOIT poursuivre vers commit, fusion et portes,
+  qui tranchent ; sans travail elle DOIT échouer la tâche comme avant. *Check :*
+  `tests/test_task_outcome_format.py`.
+- R-OG-L14.3 La table des tâches DOIT montrer l'agent de l'étape, pas le type du run.
+  *Preuve :* runs 804a21a90a58 (17 tentatives échouées, claude) et e3e23116f488 (mistral a
+  écrit `OUTCOME: P1 complete ...` après un travail correct).
+
 ## Acceptation de la version
 
 Chaque leçon est livrée ou expliquée avec sa clause ; la section « Lessons learned » de
