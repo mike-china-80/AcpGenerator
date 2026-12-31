@@ -200,11 +200,15 @@ class NoRetryTests(Console):
         self.assertEqual((len(self.attempts()), code), (1, 1), out)
 
     def test_a_crash_and_an_idle_end_keep_their_retries(self):
+        # Three identical failures in a row stop a step (`R-OG-95.3`), so each attempt here fails
+        # with its own text: the retry budget, not the identical-failure rule, is what is measured.
+        counter = iter(range(1000))
+
         def crash(_stopped):
-            raise OSError("the agent crashed")
+            raise OSError(f"the agent crashed (attempt {next(counter)} words)")
 
         def idle(_stopped):
-            return "failed", f"{backends.IDLE_REASON_PREFIX} no new record."
+            return "failed", f"{backends.IDLE_REASON_PREFIX} no new record, quiet for {next(counter)} words."
 
         for turn in (crash, idle):
             with self.subTest(turn=turn.__name__):
