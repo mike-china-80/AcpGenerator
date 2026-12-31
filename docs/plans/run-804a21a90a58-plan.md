@@ -219,7 +219,7 @@ The UX and UI contributions match the task scope. Items 2, 3 and 5 change visibl
 ## Increments and tasks
 Declared tasks own only files that a task merge carries. All code under `orchestration/`, the two `agents/` profiles, `orchestration/pins.py`, `tools/shoot.py`, `tests/test_shoot_tool.py` and `.gitignore` are written on `task/v2.9.10` by the implement turn (D-8 of run 6b88cd91ef8c). No declared task writes `orchestration/`, `agents/` or `AGENTS.md`.
 
-```acp-tasks
+```json
 [
   {"id": "P0-spec", "depends_on": [], "files": ["spec/orchestrator_gui.md", "spec/orchestrator_gui.fr.md", "spec/orchestrator_lessons.md", "spec/orchestrator_lessons.fr.md"]},
   {"id": "P1-usage-fixtures", "depends_on": ["P0-spec"], "files": ["tools/read_usage.py", "tests/fixtures/usage/"]},
