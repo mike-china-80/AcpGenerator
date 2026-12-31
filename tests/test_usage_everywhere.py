@@ -12,6 +12,7 @@ Red-first (P2-tests), item 2 of run 804a21a90a58 (L13). Five groups:
 
 import ast
 import contextlib
+import importlib.util
 import io
 import re
 import sys
@@ -22,17 +23,20 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
-for _entry in (REPO_ROOT, TESTS_DIR, REPO_ROOT / "tools"):
+for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-import read_usage  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import __main__ as console  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.state import Store  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 from orchestration.web.reader import ReadOnlyStore  # noqa: E402
+
+_SPEC = importlib.util.spec_from_file_location("usage_tool", REPO_ROOT / "tools" / "read_usage.py")
+read_usage = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(read_usage)
 
 PACKAGE = REPO_ROOT / "orchestration"
 FIXTURES = TESTS_DIR / "fixtures" / "usage"
