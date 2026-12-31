@@ -1,0 +1,4 @@
+source: none (card)
+client version: unknown
+host: linux
+not run: a provider card with no client on this machine
