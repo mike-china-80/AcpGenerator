@@ -11,6 +11,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Added (v2.9.10, run 804a21a90a58)
+
+- The `acp-tasks` block is described once, with a literal example (`TASKS_BLOCK_EXAMPLE`) in
+  the `plan` and `plan-review` prompts and in `agents/developer.md` and `agents/team_lead.md`;
+  the parser accepts a bare list or `{"tasks": [...]}` and names both shapes when it refuses
+  (`R-OG-95.1`, `spec/orchestrator_gui.md`, `docs/tasks/v2.9.10.md`).
+- The console runs the plan parser and the coverage check before it accepts a plan review, and
+  the retry prompt carries the exact refusal (`R-OG-95.2`).
+- A run delivered outside the console reads `completed, delivered by hand` (neutral badge) when
+  its waiting commit is an ancestor of the default branch (`R-OG-97`).
+- An uncertain step may change its agent and model with `--acknowledge-uncertain` or the
+  "This step may have partly run" confirmation; the audit row records the acknowledgement
+  (`R-OG-99`).
+- `tools/read_usage.py` and masked usage fixtures under `tests/fixtures/usage/`
+  (`R-OG-96.2`, `R-OG-96.5`).
+- Seven test modules for items 1 to 5 (`tests/test_tasks_block_example.py` and six others).
+
+### Changed (v2.9.10, run 804a21a90a58)
+
+- Usage comes from one function on every page, route and CLI command, as a value or one of the
+  closed one-sentence reasons, with its age, a `stale` marker after a day and the reset date in
+  the operator's time zone; Vibe shows its plan and pay-as-you-go state, Ollama its models,
+  container state and served context (`R-OG-96`, amends `R-OG-89`).
+- A step stops after 3 identical failures, independent of `--max-retries` (`R-OG-95.3`).
+- After a passing `review` or `validate` step the console commits that step's report by explicit
+  path, and an unclean-tree refusal lists the files, the writing step and the commit command
+  (`R-OG-98`).
+- `spec/orchestrator_gui.md` and its French mirror carry the `v2.9.10` first row and sections 95
+  to 99; the lessons R-OG-L10 to L13 are folded in.
+
 ### Added (v2.9.9, run 1027f6f3c9ed)
 
 - Attention banner on every polled page when a run's open-question count rises from zero:
