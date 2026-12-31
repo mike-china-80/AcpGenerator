@@ -167,6 +167,21 @@ delivery ends, how a request is traced, and how the GUI explains a run.
   reading older than a day SHALL say so; an exhausted window SHALL show the reset date in
   the operator's time zone and what the console does about it.
 
+## L14. A developer turn states its OUTCOME format and a missing one is not a lost task (R-OG-L14)
+
+- R-OG-L14.1 Every prompt that asks an agent for an OUTCOME line (developer, conflict
+  resolution, every role) SHALL state the exact line, `OUTCOME: {"ok": true, "summary":
+  "<one sentence>"}`, with one example, from one shared constant. *Check:* a scan fails
+  when a prompt says "OUTCOME" without that constant.
+- R-OG-L14.2 When a declared task's turn fails only with "did not return a structured
+  result." and its worktree holds changes or commits ahead of the task branch, the
+  console SHALL go on to commit, merge and the gates, which decide; with no work it SHALL
+  fail the task as before. *Check:* `tests/test_task_outcome_format.py` (free-text
+  OUTCOME with work passes; none without work fails; other failures still fail).
+- R-OG-L14.3 The task table SHALL show the step's agent, not the run's kind.
+  *Evidence:* runs 804a21a90a58 (17 failed attempts, claude) and e3e23116f488 (mistral
+  wrote `OUTCOME: P1 complete ...` after correct work).
+
 ## Acceptance of the release
 
 Each lesson is delivered or explained with its clause; the section "Lessons learned" of

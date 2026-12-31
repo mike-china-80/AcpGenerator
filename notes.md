@@ -610,3 +610,5 @@ Rules for the whole run
 
 Done means: all items delivered or explained, each with its clause; the full suite green on Windows and WSL at the final SHA (or each failure named with its cause); the screenshots of items 2, 3 and 5 read and described in the task note; the real usage fixtures of item 2 committed and described; v2.9.10 integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed); and the release note written.
 ```
+
+Addendum (fixed directly on main before the v2.9.10 run): lesson L14 of spec/orchestrator_lessons.md (OUTCOME format stated in every prompt, a missing structured result with work present is not a lost task, real agent in the task table). The v2.9.10 run SHALL fold R-OG-L14 into spec/orchestrator_gui.md (+ .fr.md) under the blob-pin procedure and add the scan of R-OG-L14.1.

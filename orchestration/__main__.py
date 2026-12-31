@@ -637,7 +637,7 @@ def run_declared_tasks(store, workspace, run, attempt_id, kind, tasks, model=Non
 
     status, result = implementation.run_implementation(
         store, workspace, run, tasks, limit, turn, conflict_turn,
-        log=lambda text: print(f"implement: {text}", flush=True),
+        log=lambda text: print(f"implement: {text}", flush=True), agent_kind=kind,
     )
     if status == "passed":
         # `R-OG-26.3`: one full-suite gate after the last merge; the per-task checks never replace it.
