@@ -1,0 +1,4 @@
+source: ollama (not on PATH)
+client version: unknown
+host: linux
+not run: not installed

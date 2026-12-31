@@ -1,0 +1,4 @@
+source: agy
+client version: 1.6.4
+host: linux
+not run: agy's usage view is interactive-only; its CLI has no non-interactive usage command (measured with --help)
