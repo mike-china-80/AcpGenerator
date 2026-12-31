@@ -1,4 +1,26 @@
 
+## Decisions taken at implement (dev, rule 10 — recorded, nothing blocked)
+
+- Measured form of the Vibe CLI `/usage` read (owner: T1 first act, done 2026-12-31 on
+  vibe 3.2.9): `vibe /usage < /dev/null` exits 1 with `Error: Interactive mode needs a
+  terminal. Use -p/--prompt to run without one.` and an empty stdout (fixture
+  `tests/fixtures/usage/vibe_usage_cli.txt`); `vibe -p "/usage"` sends the word as a
+  prompt and spends a model call, so it is never used (ITSO A4). Question for the
+  operator: none — the measured form is pinned and stub-asserted.
+- CLI probe table (choice): the `/usage` probe lives in a new `bridge.PROVIDER_CLI_PROBES`
+  table run before the app-server fallback inside `SOURCE_CLI`, instead of rewriting
+  `PROVIDER_STATUS_COMMANDS["mistral"]`. Reason: `tests/test_carrier_figures.py` pins the
+  historical carrier table in `docs/tasks/orchestrator-gui-v2.6.0.md` to the app-server
+  argv; behaviour is identical (CLI first, RPC fallback in-source). Question for the
+  operator: none.
+- Reservation: ITSO §1 vulnerability-intel re-issue at the new spec blob (owner: ITSO, at
+  the integration review of the synced commit). Reopen condition: the next landing. Accepted
+  in dev with this reservation; not a blocker.
+- Reservation: on vibe 3.2.9 the CLI probe never yields a window (the command is
+  interactive-only), so the app server remains the source that reports the allowance on
+  this host (owner: T1; reopen condition: a Vibe release with a non-interactive `/usage`
+  form, then the measured form is re-captured into the fixture).
+
 ## Questions to the Project Lead: plan
 
 - Question: Exact non-interactive form of the Vibe CLI /usage read?
