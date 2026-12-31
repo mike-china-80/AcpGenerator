@@ -1591,8 +1591,9 @@ class Store:
             reason, mark, waiting = str(message).rpartition("\nwaiting commit: ")
             if not mark:
                 reason, waiting = waiting, ""
-            if len(reason) > 2000:
-                reason = reason[:2000].rsplit("\n", 1)[0] + "\n(the list is cut; run deliver to read all of it)"
+            if len(reason) > 500:
+                head = reason[:501]
+                reason = head.rsplit("\n", 1)[0] if "\n" in head else reason[:500]
             stored = reason + (mark + waiting[:80] if mark else "")
             self.db.execute("UPDATE runs SET delivery_error = ? WHERE id = ?",
                             (stored, run_id))

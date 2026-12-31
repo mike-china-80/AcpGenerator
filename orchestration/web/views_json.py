@@ -1763,7 +1763,7 @@ def usage_state(name, readings, ollama=None, now=None, installed=None):
     if reading is not None and not isinstance(reading, dict):
         state["text"] = UNREADABLE_USAGE
         return state
-    summary = reading_summary(reading, provider)
+    summary = reading_summary(reading, provider) or {}
     best = most_consumed_window(summary)
     tail = []
     if reading is not None:

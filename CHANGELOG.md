@@ -11,6 +11,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed (v2.9.10, review of run 804a21a90a58)
+
+- A step stops at 3 identical console refusals whatever the model writes under them, counted per
+  step (`R-OG-95.4`).
+- Usage reads the same everywhere: one reset per window, closed reasons, `Test` reads it, the run
+  page shows it (`R-OG-96`).
+- A run merged by hand shows the merge that brought it in, keeps its waiting commit on a multi-line
+  refusal and counts as completed; a failed release publication stays failed (`R-OG-97.3`).
+- An unknown model is refused before an agent and model change (`R-OG-99.1`).
+
+### Security (v2.9.10, run 804a21a90a58)
+
+- Step reports are redacted before the console commits them; the suggested commit command names
+  step reports only; the delivered-by-hand git children use the hardened launcher (`R-OG-98.3`,
+  `R-OG-97.3`).
+
 ### Added (v2.9.10, run 804a21a90a58)
 
 - The `acp-tasks` block is described once, with a literal example (`TASKS_BLOCK_EXAMPLE`) in

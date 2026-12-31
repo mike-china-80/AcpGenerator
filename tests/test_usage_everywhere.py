@@ -22,10 +22,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = Path(__file__).resolve().parent
-for _entry in (REPO_ROOT, TESTS_DIR):
+for _entry in (REPO_ROOT, TESTS_DIR, REPO_ROOT / "tools"):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import read_usage  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import __main__ as console  # noqa: E402
 from orchestration import bridge  # noqa: E402
@@ -373,6 +374,7 @@ class RealClientFixtures(unittest.TestCase):
         for path in client_fixtures():
             with self.subTest(path.name):
                 self.assertEqual(leaks(path.read_text(encoding="utf-8")), [])
+                self.assertEqual(read_usage.scan(path.read_text(encoding="utf-8")), [])
 
     def test_a_planted_leak_of_each_kind_reddens_the_scan(self):
         plants = {

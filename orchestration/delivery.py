@@ -440,7 +440,7 @@ _POSIX_PATH_RE = re.compile(r"(?<![\w:.-])/(?:[\w.-]+/)*[\w.-]+")
 RELEASE_FAILED_MARK = "release publication failed for "
 
 
-def sanitize_reason(text, limit=2000):
+def sanitize_reason(text, limit=500):
     """The coded, sanitized reason a failed delivery stores and prints (decision D-12).
 
     The git child's own words keep their gist - what failed and why stays
@@ -453,7 +453,16 @@ def sanitize_reason(text, limit=2000):
     text = _CREDENTIAL_RE.sub("<credential>@", text)
     text = _WINDOWS_PATH_RE.sub("<path>", text)
     text = _POSIX_PATH_RE.sub("<path>", text)
-    return text[:limit]
+    return cut_lines(text, limit)
+
+
+def cut_lines(text, limit):
+    """``text`` within ``limit``; a text of several lines loses whole ones, never half a command."""
+
+    if len(text) <= limit:
+        return text
+    head = text[:limit + 1]
+    return head.rsplit("\n", 1)[0] if "\n" in head else text[:limit]
 
 
 def default_git(workspace, *args, check=True):
@@ -720,16 +729,14 @@ def unclean_tree_refusal(porcelain):
             if path:
                 paths.append(path)
     lines = ["Uncommitted changes in the worktree; commit them on the task branch first:"]
-    reports = []
-    for path in paths:
-        match = _REPORT_PATH_RE.fullmatch(path)
-        if match:
-            reports.append(path)
-        shown = path if _SAFE_PATH_RE.fullmatch(path) else repr(path)
-        lines.append(f"  {shown}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
+    reports = [path for path in paths if _REPORT_PATH_RE.fullmatch(path)]
     if reports:
         joined = " ".join(reports)
         lines.append(f'Commit the step reports with one command: git add -- {joined} && git commit -m "docs: commit step files" -- {joined}')
+    for path in paths:
+        match = _REPORT_PATH_RE.fullmatch(path)
+        shown = path if _SAFE_PATH_RE.fullmatch(path) else repr(path)
+        lines.append(f"  {shown}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
     if len(reports) < len(paths):
         lines.append("Review each file that is not a step report, then commit or remove it yourself.")
     return "\n".join(lines)

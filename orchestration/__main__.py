@@ -1390,7 +1390,7 @@ def _drive_steps(store, workspace, args):
                     except delivery_module.DeliveryError as exc:
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
                         # D-12: the stored and printed reason is coded and sanitized.
-                        reason = delivery_module.sanitize_reason(str(exc))
+                        reason = delivery_module.sanitize_reason(str(exc), limit=8000)
                         waiting = delivery_module.default_git(
                             workspace, "rev-parse", "HEAD", check=False).stdout.strip()
                         store.set_delivery_error(
@@ -1536,7 +1536,7 @@ def main(argv=None, workspace=None):
                 try:
                     delivery_module.deliver(workspace, release=release, push=not args.no_push)
                 except delivery_module.DeliveryError as exc:
-                    reason = delivery_module.sanitize_reason(str(exc))
+                    reason = delivery_module.sanitize_reason(str(exc), limit=8000)
                     waiting = delivery_module.default_git(
                         workspace, "rev-parse", "HEAD", check=False).stdout.strip()
                     if run_id is not None:
